@@ -12,6 +12,8 @@ pub struct Needs {
     pub goes_round: bool,
     /// Some object is handed over, or stands somewhere, without a pointer to it.
     pub owns_objects: bool,
+    /// Python has objects of it, on any of its threads.
+    pub goes_to_python: bool,
 }
 
 impl Needs {
@@ -21,6 +23,7 @@ impl Needs {
         self.copies_deeply |= program.needs.copies_deeply;
         self.goes_round |= program.needs.goes_round;
         self.owns_objects |= program.needs.owns_objects;
+        self.goes_to_python |= program.needs.goes_to_python;
         program.library.values().for_each(|one| self.note(&one.0));
     }
 }

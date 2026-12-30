@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::form::rust::{Enum, Helper, Module, Record, Standard, Struct};
+use crate::form::rust::{Enum, Helper, Module, Pointers, Record, Standard, Struct};
 use crate::lower::declarations::Lowerer;
 use crate::lower::names::{handle_name, type_name};
 use crate::lower::types::owned;
@@ -31,6 +31,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
     let (distinct, python) = (scalars(&mut lowerer, program), lowerer.python(program));
 
     Module {
+        pointers: Pointers::Spelled,
         stands_alone,
         library: library(program, stands_alone),
         doc: program.doc.clone(),

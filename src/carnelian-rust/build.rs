@@ -48,7 +48,7 @@ fn library(manifest: &Path) {
     }
     for path in found {
         let name = path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
-        if !name.ends_with("tests.rs") {
+        if !name.ends_with("tests.rs") && !name.contains("/tests/") {
             out.push_str(&format!("    ({name:?}, include_str!({:?})),\n", path.to_string_lossy()));
         }
     }

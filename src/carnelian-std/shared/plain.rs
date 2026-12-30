@@ -10,9 +10,15 @@ pub type Shared<T> = Rc<RefCell<T>>;
 /// A list that several names hold.
 pub type List<T> = Shared<Vec<T>>;
 
-/// One object with parts that stand right inside of it and can have names, for `own`.
-#[cfg(feature = "own")]
-pub type Whole<T> = Rc<crate::own::Root<T>>;
+/// What an object holds, if this is its only name.
+pub fn alone<T>(one: Shared<T>) -> Option<T> {
+    one.try_into_inside().ok()
+}
+
+/// Where an object is.
+pub fn place<T>(one: &Shared<T>) -> *const () {
+    HandleExt::place(one)
+}
 
 /// Stands where the pointers for Python have a proof.
 #[doc(hidden)]
@@ -31,22 +37,15 @@ impl Attached<'_> {
 
 /// A new object.
 #[inline(always)]
-pub fn new<T>(value: T) -> Shared<T> {
+pub fn shared<T>(value: T) -> Shared<T> {
     Rc::new(RefCell::new(value))
-}
-
-/// A new object whose parts can have names.
-#[cfg(feature = "own")]
-#[inline(always)]
-pub fn whole<T>(value: T) -> Whole<T> {
-    crate::own::Root::new(value)
 }
 
 /// A new object with a name inside of a function.
 #[doc(hidden)]
 #[inline(always)]
 pub fn new_in<T>(_: &Attached<'_>, value: T) -> Shared<T> {
-    new(value)
+    shared(value)
 }
 
 /// A pointer of a program: [`Shared`], or a class around one.

@@ -1,7 +1,7 @@
 //! Functions over a class as the compiler would write them: a public one that enters, and its body.
 
 use super::enter;
-use crate::shared::python::{new, Attached, HandleExt, Held, Shared};
+use crate::shared::python::{shared, Attached, HandleExt, Held, Shared};
 
 /// The fields of the class.
 pub(super) struct Player {
@@ -53,6 +53,6 @@ pub(super) fn rescue(team: &Team, rounds: usize) {
 
 /// A team of this many players.
 pub(super) fn team(size: i64) -> Team {
-    let made = |hp| new(Player { hp });
-    new((0..size).map(|at| made(size - at)).collect())
+    let made = |hp| shared(Player { hp });
+    shared((0..size).map(|at| made(size - at)).collect())
 }

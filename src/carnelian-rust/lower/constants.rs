@@ -54,6 +54,7 @@ impl Lowerer<'_> {
             value,
             is_made,
             thread_local,
+            for_python: false,
             is_forward: false,
             span: one.span,
         }

@@ -55,6 +55,10 @@ pub fn module(
         doc: program.doc.clone(),
         copied: program.copied.clone(),
         needs: program.needs,
+        pointers: match program.needs.goes_to_python {
+            true => rust::Pointers::Python,
+            false => rust::Pointers::Plain,
+        },
         distinct: program
             .distinct
             .iter()
@@ -147,6 +151,8 @@ impl File<'_> {
                     is_made,
                     thread_local: is_made
                         && !layout::abilities(self.program, ty, Home::Shared).send,
+                    for_python: self.program.needs.goes_to_python
+                        && layout::goes_between_threads(self.program, ty),
 
                     is_forward: matches!(
                         one.value.kind,

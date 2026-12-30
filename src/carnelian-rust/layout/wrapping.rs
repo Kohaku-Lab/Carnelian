@@ -4,20 +4,30 @@ use crate::layout::types::stored;
 use crate::program::Param;
 use crate::types::Type;
 
-/// The pointer shared by the names of a mutable object.
+/// The pointer shared by the names of a mutable object. `mod crn` of the file says what it is.
 pub fn shared(inside: &str) -> String {
-    format!("std::rc::Rc<std::cell::RefCell<{inside}>>")
+    format!("crn::Shared<{inside}>")
 }
 
 /// The expression that puts an object behind a new shared pointer.
 pub fn share(value: &str) -> String {
-    format!("std::rc::Rc::new(std::cell::RefCell::new({value}))")
+    format!("crn::shared({value})")
+}
+
+/// The pointer to an object with parts that stand right inside of it.
+pub fn whole(inside: &str) -> String {
+    format!("crn::own::Shared<{inside}>")
+}
+
+/// The expression that puts an object with such parts behind a new pointer.
+pub fn share_whole(value: &str) -> String {
+    format!("crn::own::shared({value})")
 }
 
 /// A shared collection that can have names for the places inside it.
 pub(super) fn collection(ty: &Type, inside: &str) -> String {
     if ty.has_own_parts() {
-        format!("std::rc::Rc<carnelian_std::own::Root<{inside}>>")
+        whole(inside)
     } else {
         shared(inside)
     }

@@ -10,11 +10,11 @@ use pyo3::prelude::*;
 use pyo3::types::{PyCFunction, PyDict};
 
 use super::{attached, child, is_child, stops};
-use crate::shared::python::{new, Constant, HandleExt, List, Unusable};
+use crate::shared::python::{shared, Constant, HandleExt, List, Unusable};
 
 #[test]
 fn every_thread_has_the_same_one() {
-    static HITS: Constant<List<i64>> = Constant::new(|| new(vec![1]));
+    static HITS: Constant<List<i64>> = Constant::new(|| shared(vec![1]));
 
     attached(|py| {
         HITS.get().borrow_mut().push(2);
@@ -50,7 +50,7 @@ fn two_threads_that_need_it_first_do_not_wait_for_each_other() {
                 thread::sleep(Duration::from_millis(200));
             })
         });
-        new(vec![1])
+        shared(vec![1])
     });
 
     if !is_child() {
@@ -82,7 +82,7 @@ fn one_that_could_not_be_made_is_made_later() {
     static TRIES: AtomicUsize = AtomicUsize::new(0);
     static HITS: Constant<List<i64>> = Constant::new(|| {
         assert!(TRIES.fetch_add(1, SeqCst) > 0, "not yet");
-        new(vec![1])
+        shared(vec![1])
     });
 
     attached(|_| {
@@ -96,7 +96,7 @@ fn a_detached_thread_does_not_make_it() {
     static MADE: AtomicUsize = AtomicUsize::new(0);
     static HITS: Constant<List<i64>> = Constant::new(|| {
         MADE.fetch_add(1, SeqCst);
-        new(vec![1])
+        shared(vec![1])
     });
 
     attached(|py| {
@@ -123,7 +123,7 @@ fn one_that_needs_itself_stops() {
 #[test]
 fn one_that_is_asked_for_before_it_begins_stops() {
     static SEEN: Mutex<Vec<Option<Unusable>>> = Mutex::new(Vec::new());
-    static HITS: Constant<List<i64>> = Constant::new(|| new(vec![1]));
+    static HITS: Constant<List<i64>> = Constant::new(|| shared(vec![1]));
 
     if !is_child() {
         let output =

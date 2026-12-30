@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 use crate::shared::python::tests::player::{self, Player, Team};
 use crate::shared::python::tests::{attached, enter};
-use crate::shared::python::{new, HandleExt, Shared};
+use crate::shared::python::{shared, HandleExt, Shared};
 
 use pyo3::prelude::*;
 
@@ -34,8 +34,8 @@ fn one_round(team: &Team, index: usize) {
 #[test]
 fn counts_and_values_are_exact_after_threads_took_turns() {
     attached(|py| {
-        let made = |hp| new(Player { hp });
-        let team: Team = new((0..10).map(|_| made(0)).collect());
+        let made = |hp| shared(Player { hp });
+        let team: Team = shared((0..10).map(|_| made(0)).collect());
 
         let work = || (0..ROUNDS).for_each(|at| one_round(&team, at as usize % 10));
         py.detach(|| {
@@ -60,7 +60,7 @@ fn an_object_that_holds_its_own_class_is_for_all_threads() {
     }
 
     attached(|_| {
-        let node = new(Node { next: Some(new(Node { next: None })) });
+        let node = shared(Node { next: Some(shared(Node { next: None })) });
         for_all_threads(&node);
         assert!(node.borrow().next.as_ref().unwrap().borrow().next.is_none());
     });
@@ -73,7 +73,7 @@ fn what_a_thread_keeps_until_its_end_is_not_let_go() {
     }
 
     attached(|py| {
-        let object = new(1);
+        let object = shared(1);
         py.detach(|| {
             std::thread::scope(|scope| {
                 let keep = || Python::attach(|_| KEPT.set(Some(object.clone())));

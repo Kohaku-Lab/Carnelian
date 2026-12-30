@@ -4,4 +4,4 @@ mod copies;
 mod file;
 
 pub use copies::{Copy, Scan, Why};
-pub use file::{Module, Standard};
+pub use file::{Module, Pointers, Standard};

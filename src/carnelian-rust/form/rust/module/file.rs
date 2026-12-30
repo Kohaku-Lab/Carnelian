@@ -15,9 +15,22 @@ pub enum Standard {
     Shared(String),
 }
 
+/// What the pointers are that several names share.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pointers {
+    /// Each is spelled out where it stands.
+    #[default]
+    Spelled,
+    /// `crn::Shared`, for one thread.
+    Plain,
+    /// `crn::Shared`, for all threads of Python when the crate is built for it.
+    Python,
+}
+
 /// A Rust file.
 #[derive(Clone, Debug, Default)]
 pub struct Module {
+    pub pointers: Pointers,
     /// Whether nobody keeps the `.crn` file, so that no message may name it.
     pub stands_alone: bool,
     pub library: BTreeMap<String, Standard>,

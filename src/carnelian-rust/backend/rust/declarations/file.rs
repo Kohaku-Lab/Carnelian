@@ -19,6 +19,7 @@ use crate::source::SourceFile;
 /// The text of a Rust file that comes from `file`.
 pub fn print(module: &Module, file: &SourceFile) -> Rust {
     let mut out = Rust::default();
+    out.pointers = module.pointers;
 
     let name = (!module.stands_alone).then_some(file.name.as_str());
 
@@ -251,8 +252,25 @@ fn constant(out: &mut Rust, one: &Const) {
     }
 }
 
-/// A pointer constant lives past thread teardown, which can run without Python's GIL.
+/// A constant with pointers in it: one for each thread, or one for all of them where Python has it.
 pub(super) fn local_static(one: &Const, vis: &str, name: &str) -> String {
+    if !one.for_python {
+        return thread_static(one, vis, name);
+    }
+
+    let (ty, init) = (&one.ty, value(&one.value, 0));
+    let constant = "carnelian_std::shared::python::Constant";
+    let of_thread = thread_static(one, vis, name);
+    format!(
+        "#[cfg(feature = \"python\")]
+{vis}static {name}: {constant}<{ty}> = {constant}::new(|| {init});
+#[cfg(not(feature = \"python\"))]
+{of_thread}"
+    )
+}
+
+/// A pointer constant lives past thread teardown, which can run without Python's GIL.
+fn thread_static(one: &Const, vis: &str, name: &str) -> String {
     let ty = &one.ty;
     let init = value(&one.value, 0).replace('\n', "\n        ");
     format!(

@@ -2,11 +2,11 @@
 
 use crate::backend::rust::declarations::classes::shown::shown;
 use crate::backend::rust::declarations::classes::written::{
-    cell, default_new, has_lower_type_param,
+    default_new, has_lower_type_param, pointer,
 };
 use crate::backend::rust::declarations::functions::head;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::Struct;
+use crate::form::rust::{Pointers, Struct};
 use crate::lower::has_upper;
 
 /// The default value of a class or a shared handle.
@@ -36,8 +36,14 @@ pub fn data(out: &mut Rust, one: &Struct) {
             signature.body.clear();
             out.line(1, &format!("{} {{", head(&signature)), origin);
 
+            let is_spelled = out.pointers == Pointers::Spelled;
             let take = |object: &str| {
-                format!("std::rc::Rc::into_inner({object}.0).expect(\"the new object is shared\").into_inner()")
+                let last = "expect(\"the new object is shared\")";
+                match (is_spelled, one.owns_parts) {
+                    (true, _) => format!("std::rc::Rc::into_inner({object}.0).{last}.into_inner()"),
+                    (_, true) => format!("crn::own::alone({object}.0).{last}"),
+                    _ => format!("crn::alone({object}.0).{last}"),
+                }
             };
             let body = if maker.raises {
                 format!("{call}.map(|object| {})", take("object"))
@@ -82,6 +88,13 @@ pub fn new(out: &mut Rust, one: &Struct) {
 
 /// Wrapping data shares its fields. Formatting it shows the data, not the wrapper.
 pub fn forward(out: &mut Rust, one: &Struct) {
+    let made = match (out.pointers, one.owns_parts) {
+        (Pointers::Spelled, true) => "Self(carnelian_std::own::Root::new(data))",
+        (Pointers::Spelled, false) => "Self(std::rc::Rc::new(std::cell::RefCell::new(data)))",
+        (_, true) => "Self(crn::own::shared(data))",
+        (_, false) => "Self(crn::shared(data))",
+    };
+
     let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
     let (name, data) = (&one.name, &one.data);
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
@@ -89,13 +102,7 @@ pub fn forward(out: &mut Rust, one: &Struct) {
 
     line(0, &format!("{allow}impl{holds} From<{data}{args}> for {name}{args} {{"));
     line(1, &format!("fn from(data: {data}{args}) -> Self {{"));
-    line(
-        2,
-        match one.owns_parts {
-            true => "Self(carnelian_std::own::Root::new(data))",
-            false => "Self(std::rc::Rc::new(std::cell::RefCell::new(data)))",
-        },
-    );
+    line(2, made);
     line(1, "}");
     line(0, "}\n");
 
@@ -120,10 +127,9 @@ pub fn forward(out: &mut Rust, one: &Struct) {
 
 /// What an object needs to leave its pointer, and to be shown without one.
 pub fn alone(out: &mut Rust, one: &Struct) {
-    let (name, data, cell) = (&one.name, &one.data, cell(one));
+    let (name, data, pointer) = (&one.name, &one.data, pointer(one, out.pointers));
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
     let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
-    let pointer = format!("std::rc::Rc<{cell}<{data}{args}>>");
 
     line(0, &format!("\nimpl{holds} From<{name}{args}> for {pointer} {{"));
     line(1, &format!("fn from(object: {name}{args}) -> Self {{"));
@@ -142,12 +148,17 @@ pub fn alone(out: &mut Rust, one: &Struct) {
 pub fn place(out: &mut Rust, one: &Struct) {
     let (name, data) = (&one.name, &one.data);
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
+    let is_spelled = out.pointers == Pointers::Spelled;
     let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
     line(0, &format!("\nimpl{holds} carnelian_std::own::At<{data}{args}> for {name}{args} {{"));
 
-    for (way, guard) in [("borrow", "Ref"), ("borrow_mut", "RefMut")] {
-        line(1, &format!("fn {way}(&self) -> std::cell::{guard}<'_, {data}{args}> {{"));
-        line(2, &format!("carnelian_std::own::At::{way}(&*self.0)"));
+    let (guards, inside) = match is_spelled {
+        true => (["std::cell::Ref", "std::cell::RefMut"], "&*self.0"),
+        false => (["carnelian_std::own::Looking", "carnelian_std::own::Changing"], "&self.0"),
+    };
+    for (way, guard) in ["borrow", "borrow_mut"].into_iter().zip(guards) {
+        line(1, &format!("fn {way}(&self) -> {guard}<'_, {data}{args}> {{"));
+        line(2, &format!("carnelian_std::own::At::{way}({inside})"));
         line(1, "}\n");
     }
 

@@ -6,7 +6,7 @@ use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 
 use super::attachment::{require, Attached};
-use super::pointer::{new, Shared};
+use super::pointer::{shared, Shared};
 
 /// A pointer of a program: [`Shared`], or a class around one.
 pub trait Handle: Sized {
@@ -113,7 +113,7 @@ impl<T> Handle for Shared<T> {
 #[doc(hidden)]
 #[inline(always)]
 pub fn new_in<'a, T>(at: &'a Attached<'_>, value: T) -> Held<'a, Shared<T>> {
-    new(value).hold_in(at)
+    shared(value).hold_in(at)
 }
 
 /// A name inside of a function. It lets go without a check.

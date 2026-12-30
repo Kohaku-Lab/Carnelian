@@ -21,7 +21,7 @@ const POINTER: Abilities = Abilities { copy: false, clone: true, send: false };
 
 /// The abilities of a type in its home, with class and enum definitions from the program.
 pub fn abilities(program: &Program, ty: &Type, home: Home) -> Abilities {
-    let mut check = Check { program, active: BTreeSet::new(), done: BTreeMap::new() };
+    let mut check = Check::new(program, false);
     match home {
         Home::View(_) => Abilities { send: false, ..SCALAR },
         Home::Change(_) => Abilities::default(),
@@ -31,19 +31,35 @@ pub fn abilities(program: &Program, ty: &Type, home: Home) -> Abilities {
     }
 }
 
+/// Whether every thread of Python can use a stored value, where its pointers are those for Python.
+pub fn goes_between_threads(program: &Program, ty: &Type) -> bool {
+    Check::new(program, true).entry(ty).send
+}
+
 /// The definitions on the path to a field. A recursive edge adds no new requirements.
 struct Check<'a> {
     program: &'a Program,
     active: BTreeSet<Type>,
     done: BTreeMap<Type, Abilities>,
+    /// Whether the pointers are those that Python has, too, which go where their objects may.
+    for_python: bool,
 }
 
-impl Check<'_> {
+impl<'a> Check<'a> {
+    /// A check that has seen nothing yet.
+    fn new(program: &'a Program, for_python: bool) -> Self {
+        Self { program, active: BTreeSet::new(), done: BTreeMap::new(), for_python }
+    }
+
+    /// A pointer to an object.
+    fn pointer(&mut self, ty: &Type) -> Abilities {
+        Abilities { send: self.for_python && self.data(ty).send, ..POINTER }
+    }
     /// What a container, tuple or class holds in a particular position.
     fn entry(&mut self, ty: &Type) -> Abilities {
         match ty {
-            Type::Class(name, _) if !name.is_error && !is_of_project(name) => POINTER,
-            Type::List(_) | Type::Dict(..) | Type::Set(_) => POINTER,
+            Type::Class(name, _) if !name.is_error && !is_of_project(name) => self.pointer(ty),
+            Type::List(_) | Type::Dict(..) | Type::Set(_) => self.pointer(ty),
             Type::Rust(one) if !one.is_copy && !one.borrows => POINTER,
             _ => self.data(ty),
         }

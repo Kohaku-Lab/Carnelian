@@ -2,9 +2,10 @@
 
 use std::collections::BTreeSet;
 
+use crate::backend::rust::helpers::pointers;
 use crate::backend::rust::helpers::table::source;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::Helper;
+use crate::form::rust::{Helper, Pointers};
 
 /// How a file calls a helper.
 pub fn path(helper: Helper) -> String {
@@ -32,10 +33,6 @@ pub fn write(
     has_copied: bool,
     for_tests: bool,
 ) {
-    if needed.is_empty() {
-        return;
-    }
-
     // The name stands inside a text that has braces of its own.
     let name =
         name.map(|name| name.escape_debug().to_string().replace('{', "{{").replace('}', "}}"));
@@ -43,7 +40,9 @@ pub fn write(
     let mut sources: Vec<String> = needed
         .iter()
         .map(|helper| {
-            let source = without_head(source(*helper));
+            let of_pointers =
+                pointers::source(*helper).filter(|_| out.pointers != Pointers::Spelled);
+            let source = without_head(of_pointers.unwrap_or_else(|| source(*helper)));
             match &name {
                 Some(_) if has_copied => with_at(&source),
                 Some(name) => source.replace("{FILE}", name),
@@ -56,10 +55,16 @@ pub fn write(
         sources.insert(0, AT_PLACE.to_owned());
     }
 
+    let mut all = pointers::definitions(out.pointers, &out.text, &sources);
+    all.append(&mut sources);
+    if all.is_empty() {
+        return;
+    }
+
     // What only a test calls is not there otherwise.
     let mark = if for_tests { "#[allow(dead_code)]\n" } else { "" };
     out.line(0, &format!("\n{mark}mod crn {{"), None);
-    out.line(1, sources.join("\n").trim_end(), None);
+    out.line(1, all.join("\n").trim_end(), None);
     out.line(0, "}", None);
 }
 

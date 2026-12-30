@@ -4,7 +4,7 @@ use pyo3::ffi;
 
 use crate::shared::python::attachment::is_attached;
 use crate::shared::python::tests::{attached, child, is_child, stops};
-use crate::shared::python::{new, own, HandleExt};
+use crate::shared::python::{own, shared, HandleExt};
 
 /// Runs `test` on a new thread, attached to this interpreter.
 unsafe fn in_interpreter<R>(interpreter: usize, test: impl FnOnce() -> R) -> R {
@@ -29,7 +29,7 @@ fn only_the_main_interpreter_can_own() {
 
     pyo3::Python::initialize();
     pyo3::Python::attach(|py| {
-        let object = new(1);
+        let object = shared(1);
         // Interpreters come and go, and may get the same address again. None of them owns anything.
         for _ in 0..3 {
             // SAFETY: the old state comes back before anything else uses Python.
@@ -62,7 +62,7 @@ fn another_interpreter_is_refused() {
     }
 
     attached(|py| {
-        let object = new(1);
+        let object = shared(1);
         // SAFETY: the old state comes back before anything else uses Python.
         unsafe {
             let mine = ffi::PyThreadState_Get();

@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::form::rust::{Const, Struct};
+use crate::form::rust::{Const, Pointers, Struct};
 use crate::lower::{has_upper, is_lower_type};
 
 /// Writes a struct and its `new`.
@@ -92,13 +92,17 @@ fn handle(out: &mut Rust, one: &Struct) {
     let (word, name) = (public(one.public), &one.name);
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     let holds = &one.abilities.holds;
-    let inside = format!("{}<{}{args}>", cell(one), one.data);
+    let pointer = pointer(one, out.pointers);
+    let inside = match out.pointers {
+        Pointers::Spelled => format!("{}<{}{args}>", cell(one), one.data),
+        _ => pointer.clone(),
+    };
 
     let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
     let text = format!(
         "\
 #[derive({traits})]
-{word}struct {name}{holds}(std::rc::Rc<{inside}>);
+{word}struct {name}{holds}({pointer});
 
 {allow}impl{generics} std::ops::Deref for {name}{args} {{
     type Target = {inside};
@@ -112,8 +116,18 @@ fn handle(out: &mut Rust, one: &Struct) {
     out.line(0, &text, Some(one.span));
 }
 
+/// The pointer in a handle.
+pub fn pointer(one: &Struct, pointers: Pointers) -> String {
+    let inside = format!("{}{}", one.data, one.abilities.args);
+    match (pointers, one.owns_parts) {
+        (Pointers::Spelled, _) => format!("std::rc::Rc<{}<{inside}>>", cell(one)),
+        (_, true) => format!("crn::own::Shared<{inside}>"),
+        (_, false) => format!("crn::Shared<{inside}>"),
+    }
+}
+
 /// What the pointer to an object points to, which holds the data.
-pub fn cell(one: &Struct) -> &'static str {
+fn cell(one: &Struct) -> &'static str {
     match one.owns_parts {
         true => "carnelian_std::own::Root",
         false => "std::cell::RefCell",

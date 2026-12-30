@@ -1,8 +1,9 @@
 //! Things with parts that stand right inside of them, and the names for these.
 
 use super::{attached, hand_over, stops, while_detached};
+use crate::own::python::{shared as whole, Shared as Whole};
 use crate::own::{moving, At, Changing, Field, Given, Item, LentMut, Looking, Trail};
-use crate::shared::python::{new, whole, Whole};
+use crate::shared::python::shared;
 
 /// Where all of this stands.
 const LINE: &str = "a.crn:7";
@@ -50,7 +51,7 @@ fn a_name_for_a_part_changes_it_and_keeps_it_there() {
 fn a_detached_thread_can_do_nothing_with_them() {
     attached(|py| {
         let team = team();
-        let list = new(vec![1]);
+        let list = shared(vec![1]);
         let name = Item::new(rows(team.clone()), 0, LINE);
 
         py.detach(|| {
@@ -86,7 +87,7 @@ fn a_borrow_that_ends_while_detached_stays() {
         assert_eq!(team.borrow().rows.len(), 2);
         assert!(stops("still borrowed", || drop(team.borrow_mut())));
 
-        let list = new(vec![1]);
+        let list = shared(vec![1]);
         let all = At::borrow_mut(&list);
         while_detached(py, || drop(all));
         assert!(stops("still being changed", || drop(At::borrow(&list))));

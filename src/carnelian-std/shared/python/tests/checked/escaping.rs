@@ -4,14 +4,14 @@ use pyo3::Python;
 
 use crate::shared::python::attachment::is_attached;
 use crate::shared::python::tests::{attached, stops, while_detached};
-use crate::shared::python::{new, Shared};
+use crate::shared::python::{shared, Shared};
 
 /// Runs `test` with an object, on a thread that is not attached.
 fn beside(test: impl FnOnce(&Shared<i64>) + Send) {
     attached(|py| {
         py.detach(|| {
             std::thread::scope(|scope| {
-                scope.spawn(|| test(&new(42))).join().unwrap();
+                scope.spawn(|| test(&shared(42))).join().unwrap();
             })
         })
     });
@@ -82,7 +82,7 @@ fn an_object_left_borrowed_is_freed_with_its_last_name() {
 
     let (freed, told) = std::sync::mpsc::channel();
     attached(|py| {
-        let object = new(Freed(freed));
+        let object = shared(Freed(freed));
         let reading = object.borrow();
         while_detached(py, || drop(reading));
         drop(object);

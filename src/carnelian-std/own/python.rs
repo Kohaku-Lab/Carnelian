@@ -7,11 +7,31 @@ use crate::own::at::At;
 use crate::own::given::{still as has_another, Given};
 use crate::own::guards::{Changing, Looking};
 use crate::own::parts::Trail;
-use crate::shared::python::{is_attached, require, still, HandleExt, Shared};
-pub use crate::shared::python::{whole, Whole};
+use crate::own::root::Root;
+use crate::shared::python::{self, is_attached, require, still, HandleExt, Pointer};
+
+/// One object with parts that stand right inside of it and can have names.
+pub type Shared<T> = Pointer<Root<T>>;
+
+/// A new object. Nobody else has it, so there is nothing to check.
+#[inline]
+pub fn shared<T>(value: T) -> Shared<T> {
+    Pointer::from_rc(Root::new(value))
+}
+
+/// What an object holds, if this is its only name.
+pub fn alone<T>(one: Shared<T>) -> Option<T> {
+    require();
+    Rc::into_inner(one.into_rc()).map(Root::into_inner)
+}
+
+/// Where an object is. Nothing is looked at there, so there is nothing to check.
+pub fn place<T>(one: &Shared<T>) -> *const () {
+    Rc::as_ptr(one.rc()).cast()
+}
 
 /// A thing without parts of its own that a name can stand for.
-impl<T> At<T> for Shared<T> {
+impl<T> At<T> for python::Shared<T> {
     #[inline]
     fn borrow(&self) -> Looking<'_, T> {
         require();
@@ -30,7 +50,7 @@ impl<T> At<T> for Shared<T> {
     }
 }
 
-impl<T> At<T> for Whole<T> {
+impl<T> At<T> for Shared<T> {
     #[inline]
     fn borrow(&self) -> Looking<'_, T> {
         require();
@@ -52,35 +72,35 @@ impl<T> At<T> for Whole<T> {
     }
 }
 
-impl<T> Given<T> for Shared<T> {
+impl<T> Given<T> for python::Shared<T> {
     fn given(self, line: &str) -> T {
         self.try_into_inside().unwrap_or_else(|_| has_another(line))
     }
 }
 
-impl<T> Given<T> for Whole<T> {
+impl<T> Given<T> for Shared<T> {
     fn given(self, line: &str) -> T {
         require();
-        Rc::<crate::own::Root<T>>::given(self.into_rc(), line)
+        Rc::<Root<T>>::given(self.into_rc(), line)
     }
 }
 
-impl<T: Default> Default for Whole<T> {
+impl<T: Default> Default for Shared<T> {
     fn default() -> Self {
-        whole(T::default())
+        shared(T::default())
     }
 }
 
 /// Two things that look the same are equal, whichever names stand for their parts.
-impl<T: PartialEq> PartialEq for Whole<T> {
+impl<T: PartialEq> PartialEq for Shared<T> {
     fn eq(&self, other: &Self) -> bool {
         *At::borrow(self) == *At::borrow(other)
     }
 }
 
-impl<T: Eq> Eq for Whole<T> {}
+impl<T: Eq> Eq for Shared<T> {}
 
-impl<T: Debug> Debug for Whole<T> {
+impl<T: Debug> Debug for Shared<T> {
     /// Shows the thing. It never stops.
     fn fmt(&self, out: &mut Formatter<'_>) -> Result {
         let mut out = out.debug_struct("Root");

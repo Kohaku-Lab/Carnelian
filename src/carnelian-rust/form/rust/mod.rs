@@ -15,7 +15,7 @@ pub use declarations::{
     RecordField, Struct, Union, Variant,
 };
 pub use helpers::Helper;
-pub use module::{Copy, Module, Scan, Standard, Why};
+pub use module::{Copy, Module, Pointers, Scan, Standard, Why};
 pub use python::{
     Binding, Owns, PyClass, PyConst, PyDefault, PyEnum, PyFunction, PyNear, PyParam, PyVariant, Way,
 };

@@ -6,12 +6,12 @@ use std::fmt::{Debug, Formatter, Result};
 use super::entered::HandleExt;
 #[cfg(feature = "serde")]
 use super::pointer::Unusable;
-use super::pointer::{new, Shared};
+use super::pointer::{shared, Shared};
 use crate::{Apart, FieldError, FromJson, JsonReader, JsonToken, JsonWriter, ToJson};
 
 impl<T: Default> Default for Shared<T> {
     fn default() -> Self {
-        new(T::default())
+        shared(T::default())
     }
 }
 
@@ -48,7 +48,7 @@ impl<T: Debug> Debug for Shared<T> {
 
 impl<T: Apart> Apart for Shared<T> {
     fn apart(&self) -> Self {
-        new(self.borrow().apart())
+        shared(self.borrow().apart())
     }
 }
 
@@ -59,7 +59,7 @@ impl<T: FromJson> FromJson for Shared<T> {
         start: usize,
         token: JsonToken<'_>,
     ) -> std::result::Result<Self, FieldError> {
-        T::from_json(reader, start, token).map(new)
+        T::from_json(reader, start, token).map(shared)
     }
 }
 
@@ -90,6 +90,6 @@ impl<T: serde::Serialize> serde::Serialize for Shared<T> {
 impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for Shared<T> {
     /// Reads a value into a new object.
     fn deserialize<D: serde::Deserializer<'de>>(from: D) -> std::result::Result<Self, D::Error> {
-        T::deserialize(from).map(new)
+        T::deserialize(from).map(shared)
     }
 }

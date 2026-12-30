@@ -29,9 +29,11 @@ impl Library {
                     self.runtime |= part == "block_on";
                 } else if prefix == 3 {
                     self.needed = true;
-                    if part.starts_with(|c: char| c.is_ascii_lowercase()) {
+                    if part.starts_with(|c: char| c.is_ascii_lowercase()) && part != "shared" {
                         self.features.insert(part.to_owned());
                     }
+                } else if prefix == 6 && part == "python" {
+                    self.features.insert(part.to_owned());
                 }
 
                 prefix = match part {
@@ -39,7 +41,9 @@ impl Library {
                         helper = part == "crn";
                         1
                     }
-                    ":" if matches!(prefix, 1 | 2) => prefix + 1,
+                    // Two modules have a part of their own for Python.
+                    "shared" | "own" if prefix == 3 && !helper => 4,
+                    ":" if matches!(prefix, 1 | 2 | 4 | 5) => prefix + 1,
                     _ => 0,
                 };
             });

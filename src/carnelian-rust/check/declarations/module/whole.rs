@@ -168,6 +168,7 @@ impl Checker {
             copies_deeply: !self.copied_types.is_empty(),
             goes_round: self.by_steps && program.has_rounds(),
             owns_objects: self.by_steps && self.owns_objects,
+            goes_to_python: program.needs.goes_to_python,
         }
     }
 }

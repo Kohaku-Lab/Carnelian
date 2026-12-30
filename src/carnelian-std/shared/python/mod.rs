@@ -29,6 +29,4 @@ pub use entered::{new_in, Handle, HandleExt, Held, ReadingIn, WritingIn};
 pub use guards::{Reading, Writing};
 #[cfg(feature = "own")]
 pub(crate) use pointer::still;
-pub use pointer::{new, List, Pointer, Shared, Unusable};
-#[cfg(feature = "own")]
-pub use pointer::{whole, Whole};
+pub use pointer::{alone, place, shared, List, Pointer, Shared, Unusable};

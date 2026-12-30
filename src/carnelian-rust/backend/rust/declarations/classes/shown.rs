@@ -3,10 +3,11 @@
 use crate::backend::rust::declarations::classes::written::has_lower_type_param;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::form::rust::Struct;
+use crate::form::rust::{Pointers, Struct};
 
 /// Writes how an object is written as text, which is how the program makes it.
 pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool) {
+    let is_spelled = out.pointers == Pointers::Spelled;
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
 
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
@@ -29,7 +30,16 @@ pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool) {
     // It may be in itself, however far inside.
     let is_once = goes_round && one.is_shared;
     if is_once {
-        line(2, "carnelian_std::Once::write(&**self, \"...\", out, |out| {");
+        line(
+            2,
+            match (is_spelled, one.owns_parts) {
+                (true, _) => "carnelian_std::Once::write(&**self, \"...\", out, |out| {",
+                (_, true) => {
+                    "carnelian_std::Once::write_at(crn::own::place(self), \"...\", out, |out| {"
+                }
+                _ => "carnelian_std::Once::write_at(crn::place(self), \"...\", out, |out| {",
+            },
+        );
     }
     fields_shown(out, one, is_foreign, if is_once { 3 } else { 2 });
 

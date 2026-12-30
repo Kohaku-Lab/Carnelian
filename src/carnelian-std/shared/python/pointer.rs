@@ -5,6 +5,7 @@ use std::mem::{forget, ManuallyDrop};
 use std::rc::Rc;
 
 use super::attachment::{is_attached, require};
+use super::entered::HandleExt;
 use super::guards::{Reading, Writing};
 #[cfg(feature = "own")]
 use crate::own::Root;
@@ -18,10 +19,6 @@ pub type Shared<T> = Pointer<RefCell<T>>;
 /// A list that several names, and Python, can hold.
 pub type List<T> = Shared<Vec<T>>;
 
-/// One object with parts that stand right inside of it and can have names, for `own`.
-#[cfg(feature = "own")]
-pub type Whole<T> = Pointer<Root<T>>;
-
 // SAFETY: the counts and the borrow flag change only on a thread that is attached to the owner, so
 // its GIL orders the changes. `Send` lets another thread change or drop the value; `Sync` lets two
 // threads read it, as both may have a `&T` while one of them is detached.
@@ -30,27 +27,30 @@ unsafe impl<T: Send + Sync> Sync for Shared<T> {}
 
 // SAFETY: the same. The names for its parts are looked at and changed only by who is attached.
 #[cfg(feature = "own")]
-unsafe impl<T: Send + Sync> Send for Whole<T> {}
+unsafe impl<T: Send + Sync> Send for Pointer<Root<T>> {}
 #[cfg(feature = "own")]
-unsafe impl<T: Send + Sync> Sync for Whole<T> {}
+unsafe impl<T: Send + Sync> Sync for Pointer<Root<T>> {}
 
 /// A new object. Nobody else has it, so there is nothing to check.
 #[inline(always)]
-pub fn new<T>(value: T) -> Shared<T> {
+pub fn shared<T>(value: T) -> Shared<T> {
     Shared::from_rc(Rc::new(RefCell::new(value)))
 }
 
-/// A new object whose parts can have names.
-#[cfg(feature = "own")]
-#[inline(always)]
-pub fn whole<T>(value: T) -> Whole<T> {
-    Whole::from_rc(Root::new(value))
+/// What an object holds, if this is its only name.
+pub fn alone<T>(one: Shared<T>) -> Option<T> {
+    one.try_into_inside().ok()
+}
+
+/// Where an object is. Nothing is looked at there, so there is nothing to check.
+pub fn place<T>(one: &Shared<T>) -> *const () {
+    HandleExt::place(one)
 }
 
 impl<C> Pointer<C> {
     /// Wraps a counted pointer.
     #[inline(always)]
-    pub(super) fn from_rc(rc: Rc<C>) -> Self {
+    pub(crate) fn from_rc(rc: Rc<C>) -> Self {
         Self(ManuallyDrop::new(rc))
     }
 

@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use super::{attached, stops};
 use crate::shared::plain::{self, HandleExt as _};
-use crate::shared::python::{new, HandleExt, Shared};
+use crate::shared::python::{shared, HandleExt, Shared};
 use crate::{Apart, JsonWriter, ToJson};
 
 /// The JSON of a value.
@@ -16,9 +16,9 @@ fn json(value: &impl ToJson) -> String {
 #[test]
 fn it_compares_and_shows_the_value() {
     attached(|_| {
-        let (one, same, more) = (new(vec![1]), new(vec![1]), new(vec![2]));
+        let (one, same, more) = (shared(vec![1]), shared(vec![1]), shared(vec![2]));
         assert!(one == same && one < more && one.cmp(&same).is_eq());
-        assert_eq!(Shared::<Vec<i64>>::default(), new(Vec::new()));
+        assert_eq!(Shared::<Vec<i64>>::default(), shared(Vec::new()));
 
         let plain = Rc::new(RefCell::new(vec![1]));
         assert_eq!(format!("{one:?}"), format!("{plain:?}"));
@@ -30,7 +30,7 @@ fn it_compares_and_shows_the_value() {
 #[test]
 fn a_copy_apart_has_nothing_in_common() {
     attached(|_| {
-        let one = new(vec![new(1)]);
+        let one = shared(vec![shared(1)]);
         let copy = one.apart();
         *copy.borrow()[0].borrow_mut() += 1;
         assert_eq!((*one.borrow()[0].borrow(), *copy.borrow()[0].borrow()), (1, 2));
@@ -40,12 +40,12 @@ fn a_copy_apart_has_nothing_in_common() {
 #[test]
 fn a_value_that_somebody_else_has_is_copied_out() {
     attached(|_| {
-        let one = new(vec![1]);
+        let one = shared(vec![1]);
         let second = one.clone();
         assert_eq!((one.into_inside(), second.count()), (vec![1], 1));
         assert_eq!(second.into_inside(), [1]);
 
-        let one = plain::new(vec![1]);
+        let one = plain::shared(vec![1]);
         let second = one.clone();
         assert_eq!((one.into_inside(), plain::HandleExt::count(&second)), (vec![1], 1));
     });
@@ -62,10 +62,10 @@ fn json_has_a_shared_value_twice_but_never_inside_itself() {
     }
 
     attached(|_| {
-        let inner = new(vec![1i64]);
-        assert_eq!(json(&new(vec![inner.clone(), inner])), "[[1],[1]]");
+        let inner = shared(vec![1i64]);
+        assert_eq!(json(&shared(vec![inner.clone(), inner])), "[[1],[1]]");
 
-        let node = new(Node(Vec::new()));
+        let node = shared(Node(Vec::new()));
         let itself = node.clone();
         node.borrow_mut().0.push(itself);
         assert!(stops("inside itself", || drop(json(&node))));
@@ -79,8 +79,8 @@ fn a_thing_leaves_its_pointer_only_alone() {
     use crate::own::Given;
 
     attached(|_| {
-        assert_eq!(new(1).given("line 1"), 1);
-        let one = new(1);
+        assert_eq!(shared(1).given("line 1"), 1);
+        let one = shared(1);
         let _second = one.clone();
         assert!(stops("line 2: somebody else", || assert_eq!(one.given("line 2"), 1)));
     });

@@ -5,7 +5,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll, Waker};
 
 use crate::shared::python::tests::{attached, hand_over, stops, while_detached};
-use crate::shared::python::{new, HandleExt, Shared};
+use crate::shared::python::{shared, HandleExt, Shared};
 
 /// Waits for one step.
 struct Once(bool);
@@ -49,7 +49,7 @@ fn can_travel<T: Send>(value: T) -> T {
 #[test]
 fn steps_can_run_on_different_threads() {
     attached(|_| {
-        let object = new(0);
+        let object = shared(0);
         let mut future = can_travel(Box::pin(heal(object.clone())));
         assert_eq!(step(&mut future), Poll::Pending);
         assert_eq!(object.count(), 3);
@@ -62,7 +62,7 @@ fn steps_can_run_on_different_threads() {
 #[test]
 fn a_step_while_detached_stops_and_changes_nothing() {
     attached(|py| {
-        let object = new(0);
+        let object = shared(0);
         let mut future = Box::pin(heal(object.clone()));
         assert_eq!(step(&mut future), Poll::Pending);
 
@@ -74,7 +74,7 @@ fn a_step_while_detached_stops_and_changes_nothing() {
 #[test]
 fn a_cancelled_function_lets_go_when_attached() {
     attached(|py| {
-        let object = new(0);
+        let object = shared(0);
         let mut future = Box::pin(heal(object.clone()));
         assert_eq!(step(&mut future), Poll::Pending);
         drop(future);
@@ -90,7 +90,7 @@ fn a_cancelled_function_lets_go_when_attached() {
 #[test]
 fn a_cancelled_borrow_ends_when_attached_and_stays_when_not() {
     attached(|py| {
-        let object = new(0);
+        let object = shared(0);
         let mut future = Box::pin(keeps_a_borrow(object.clone()));
         assert_eq!(step(&mut future), Poll::Pending);
         drop(future);

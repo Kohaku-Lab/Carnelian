@@ -1,5 +1,6 @@
 //! A Rust file while it is being written.
 
+use crate::form::rust::Pointers;
 use crate::source::Span;
 
 /// The Carnelian file, line, and function name for a line of Rust.
@@ -18,6 +19,8 @@ pub struct Rust {
     pub origins: Vec<Option<Span>>,
     /// For each line of `text`, its resolved Carnelian traceback frame.
     pub frames: Vec<Option<Frame>>,
+    /// What the pointers in it are.
+    pub pointers: Pointers,
     scope: Option<String>,
     scopes: Vec<Option<String>>,
 }

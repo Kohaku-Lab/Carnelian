@@ -17,7 +17,7 @@ fn player() -> Type {
 fn each_layer_decides_separately() {
     let team = Type::List(Box::new(player()));
     let packed = Type::List(Box::new(Type::Own(Box::new(player()))));
-    assert_eq!(stored(&team), "std::rc::Rc<std::cell::RefCell<Vec<PlayerRef>>>");
+    assert_eq!(stored(&team), "crn::Shared<Vec<PlayerRef>>");
     assert_eq!(rust(&team, Home::Own), "Vec<PlayerRef>");
     assert_eq!(rust(&packed, Home::View(Layer::Data)), "&[Player]");
     assert_eq!(rust(&packed, Home::Change(Layer::Data)), "&mut Vec<Player>");
@@ -26,7 +26,7 @@ fn each_layer_decides_separately() {
 
     let pair = Type::Tuple(vec![team, Type::Own(Box::new(packed))]);
     assert_eq!(stored(&pair), format!("({}, Vec<Player>)", shared("Vec<PlayerRef>")));
-    assert_eq!(share("one"), "std::rc::Rc::new(std::cell::RefCell::new(one))");
+    assert_eq!(share("one"), "crn::shared(one)");
 }
 
 /// The heads do not depend on whether the body happens to keep an input.

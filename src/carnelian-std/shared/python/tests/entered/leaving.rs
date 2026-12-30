@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 use crate::shared::python::attachment::is_attached;
 use crate::shared::python::tests::{attached, enter, stops};
-use crate::shared::python::{new, new_in, Attached, HandleExt, Shared};
+use crate::shared::python::{new_in, shared, Attached, HandleExt, Shared};
 
 thread_local! {
     static SEEN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -63,7 +63,7 @@ fn body(at: &Attached<'_>, way: Way, object: &Shared<i64>) -> Result<i64, String
 fn every_way_out_lets_go_in_order() {
     attached(|_| {
         for way in [Way::End, Way::Return, Way::Error, Way::Break, Way::Panic] {
-            let object = new(0);
+            let object = shared(0);
             SEEN.take();
 
             let run = || drop(enter(|at| body(at, way, &object)));
@@ -90,7 +90,7 @@ fn a_drop_that_panics_leaves_the_others_right() {
     }
 
     attached(|_| {
-        let object = new(0);
+        let object = shared(0);
         assert!(stops("in drop", || {
             enter(|at| {
                 let held = object.clone_in(at);
@@ -105,7 +105,7 @@ fn a_drop_that_panics_leaves_the_others_right() {
 #[test]
 fn a_name_that_leaves_is_counted_once() {
     attached(|_| {
-        let object = new(0);
+        let object = shared(0);
         let out = enter(|at| object.clone_in(at).into_handle());
         assert_eq!(object.count(), 2);
         drop(out);

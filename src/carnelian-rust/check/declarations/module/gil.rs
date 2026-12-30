@@ -24,6 +24,7 @@ impl Checker {
         if self.pythons.is_empty() && !program.functions.iter().any(|one| one.is_python) {
             return;
         }
+        program.needs.goes_to_python = true;
 
         for class in program.classes.iter().filter(|one| one.is_python && !one.is_error) {
             program.needs.copies_deeply = true;

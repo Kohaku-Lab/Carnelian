@@ -4,7 +4,7 @@ use std::cell::Cell;
 
 use crate::shared::python::attachment::is_attached;
 use crate::shared::python::tests::{attached, enter, hand_over, stops};
-use crate::shared::python::{new, new_in, HandleExt, Shared};
+use crate::shared::python::{new_in, shared, HandleExt, Shared};
 
 use pyo3::prelude::*;
 
@@ -27,7 +27,7 @@ impl PartialEq for Outside<'_> {
 #[test]
 fn a_drop_from_outside_returns_attached() {
     attached(|_| {
-        let object = new(0);
+        let object = shared(0);
         enter(|at| {
             let held = object.clone_in(at);
             drop(Outside(&object));
@@ -43,7 +43,7 @@ fn a_drop_from_outside_returns_attached() {
 #[test]
 fn the_last_name_runs_a_drop_that_detaches() {
     attached(|_| {
-        let object = new(0);
+        let object = shared(0);
         enter(|at| {
             let last = new_in(at, Outside(&object));
             drop(last);
@@ -56,7 +56,7 @@ fn the_last_name_runs_a_drop_that_detaches() {
 #[test]
 fn an_eq_from_outside_returns_attached() {
     attached(|_| {
-        let object = new(0);
+        let object = shared(0);
         enter(|at| {
             let (left, right) = (Outside(&object), Outside(&object));
             assert!(left == right);
@@ -71,7 +71,7 @@ fn an_eq_from_outside_returns_attached() {
 #[test]
 fn a_borrow_of_the_function_keeps_writers_of_other_threads_out() {
     attached(|_| {
-        let object = new(5);
+        let object = shared(5);
         enter(|at| {
             let reading = object.borrow_in(at);
             hand_over(|| {
@@ -93,7 +93,7 @@ fn a_borrow_of_the_function_keeps_writers_of_other_threads_out() {
 #[test]
 fn python_code_that_switches_threads_returns_attached() {
     attached(|py| {
-        let object = new(0);
+        let object = shared(0);
         let sleep = py.import("time").unwrap().getattr("sleep").unwrap();
         enter(|at| {
             for _ in 0..20 {
@@ -109,7 +109,7 @@ fn python_code_that_switches_threads_returns_attached() {
 #[test]
 fn while_detached_only_the_checked_operations_are_there_and_they_stop() {
     attached(|py| {
-        let object = new(1);
+        let object = shared(1);
         enter(|at| {
             let held = object.clone_in(at);
             let public: &Shared<i32> = &held;
@@ -139,7 +139,7 @@ fn a_pointer_dropped_while_detached_stays_counted_and_is_never_freed() {
 
     attached(|py| {
         let freed = Cell::new(false);
-        let object = new(Freed(&freed));
+        let object = shared(Freed(&freed));
         let second = object.clone();
 
         py.detach(move || drop(second));
@@ -153,7 +153,7 @@ fn a_pointer_dropped_while_detached_stays_counted_and_is_never_freed() {
 #[test]
 fn a_panic_while_detached_unwinds_through_the_function_attached() {
     attached(|py| {
-        let object = new(0);
+        let object = shared(0);
         assert!(stops("from outside", || {
             enter(|at| {
                 let held = object.clone_in(at);
@@ -189,7 +189,7 @@ fn a_field_let_go_after_the_borrow_can_use_its_object() {
     }
 
     attached(|_| {
-        let object = new(None);
+        let object = shared(None);
         *object.borrow_mut() = Some(Back(Some(object.clone())));
         enter(|at| {
             let old = object.borrow_mut_in(at).take();
