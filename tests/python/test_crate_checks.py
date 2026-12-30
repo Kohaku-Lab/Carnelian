@@ -66,6 +66,13 @@ def test_workspace_alias_and_target_dependency(tmp_path: Path):
     manifest.write_text(
         PACKAGE + "[target.'cfg(any(unix, windows))'.dependencies]\nmy-tools.workspace = true\n"
     )
+    source = manifest.parent / "app/shop.crn"
+    source.write_text(SOURCE.replace("my_tools", "products"))
+    old = check(manifest.parent, "app/shop.crn")
+    assert old.returncode == 1 and "from rust.my_tools import" in old.stderr
+    assert "cargo add" not in old.stderr
+
+    source.write_text(SOURCE)
     checked = check(manifest.parent, "app/shop.crn")
     assert checked.returncode == 0, checked.stderr
     code.write_text("pub fn size() -> UnknownType { todo!() }")

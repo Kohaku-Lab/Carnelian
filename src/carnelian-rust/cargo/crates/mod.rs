@@ -115,11 +115,17 @@ impl Crates {
     fn find(&self, name: &str) -> Result<(Package, PathBuf), Missing> {
         if let Some(folder) = self.project.as_ref().filter(|_| self.is_strict) {
             let error = |why: String| failed(name, &why);
-            if !metadata::declares(folder, name).map_err(error)? {
+            let Some(key) = metadata::declared_as(folder, name).map_err(error)? else {
                 let message = format!("this project does not use the crate `{name}`");
                 let repair = Some(("add it", format!("cargo add {name}")));
                 return Err(Missing { message, repair });
+            };
+            if key != name {
+                let message = format!("this project calls the crate `{name}` `{key}`");
+                let repair = Some(("use that name", format!("from rust.{key} import ...")));
+                return Err(Missing { message, repair });
             }
+
             let package = package(folder, name).map_err(error)?;
             let package = package.ok_or_else(|| failed(name, "cargo did not enable it"))?;
             return Ok((package, folder.clone()));
@@ -186,6 +192,10 @@ pub const ONLY_THERE: &str =
 
 /// Why a crate could not be looked into.
 fn failed(name: &str, why: &str) -> Missing {
+    let why = match why.find("\nerror") {
+        Some(at) if !why.starts_with("error") => &why[at + 1..],
+        _ => why,
+    };
     let message = format!("could not check the crate `{name}`: {}", why.trim());
     Missing { message, repair: None }
 }

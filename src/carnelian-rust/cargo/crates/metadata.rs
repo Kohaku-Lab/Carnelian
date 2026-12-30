@@ -123,16 +123,25 @@ pub struct OwnPackage {
     pub features: Vec<String>,
 }
 
-/// Whether this package declares a runtime dependency under this name.
-pub fn declares(folder: &Path, name: &str) -> Result<bool, String> {
+/// The import name of a runtime dependency, preferring an exact match over a renamed package.
+pub fn declared_as(folder: &Path, name: &str) -> Result<Option<String>, String> {
     let said = metadata(folder, false)?;
     let package = member(&said, folder)?;
     let dependencies = package.get("dependencies").items();
-    Ok(dependencies.iter().any(|one| {
+    let mut renamed = None;
+    for one in dependencies.iter().filter(|one| *one.get("kind") == Json::Null) {
+        let original = one.get("name").text();
         let alias = one.get("rename").text();
-        let key = if alias.is_empty() { one.get("name").text() } else { alias };
-        *one.get("kind") == Json::Null && key.replace('-', "_") == name
-    }))
+        let key = if alias.is_empty() { original } else { alias }.replace('-', "_");
+        if key == name {
+            return Ok(Some(key));
+        }
+
+        if original.replace('-', "_") == name {
+            renamed = Some(key);
+        }
+    }
+    Ok(renamed)
 }
 
 /// The package whose manifest is in `folder`, among all workspace members.
