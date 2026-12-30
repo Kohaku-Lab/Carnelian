@@ -52,6 +52,8 @@ pub struct Writer {
     lines: Vec<Line>,
     ways: usize,
 
+    /// How many blocks around this line do something on every way out.
+    pub closing: usize,
     /// The loops around this line, from the outside in.
     pub loops: Vec<usize>,
     /// The errors that the `except` around this line have.
@@ -87,6 +89,7 @@ impl Writer {
             lines: Vec::new(),
 
             ways: 0,
+            closing: 0,
             loops: Vec::new(),
             caught: Vec::new(),
             missing: Vec::new(),
@@ -102,6 +105,17 @@ impl Writer {
     /// The same for one that gets other values later.
     pub fn changing(&mut self, ty: Type) -> Slot {
         self.slot_of(ty, Kind::Value, true)
+    }
+
+    /// What a slot has now, also when the variable gets another value later.
+    pub fn still(&mut self, slot: Slot) -> Slot {
+        if self.slots[slot].name.is_none() || !self.slots[slot].changes {
+            return slot;
+        }
+
+        let now = self.slot(self.slots[slot].ty.clone());
+        self.name(now, slot);
+        now
     }
 
     /// A slot for something of this kind.

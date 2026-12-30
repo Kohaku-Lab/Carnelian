@@ -1,0 +1,40 @@
+"""What is kept stays what it was when a name gets another value."""
+
+
+def before_the_end() -> int:
+    number = 1
+    try:
+        return number
+    finally:
+        number = 2
+
+
+def same_list() -> list[int]:
+    numbers = [1]
+    try:
+        return numbers
+    finally:
+        numbers.append(2)
+
+
+def take(mutable numbers: list[int]) -> int:
+    return numbers.pop()
+
+
+def main():
+    print(before_the_end(), same_list())
+
+    numbers = [1, 2]
+    print(f"{numbers} {take(numbers)} {numbers}")
+    print(numbers, take(numbers))
+
+    numbers = [1, 2, 3]
+    for number in numbers:
+        print(number)
+        numbers = [9, 9]
+    print(numbers)
+
+    prices = {"tea": 3, "milk": 2}
+    for name in prices:
+        prices = {"cup": 1}
+        print(name, len(prices))

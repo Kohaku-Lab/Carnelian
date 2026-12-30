@@ -68,6 +68,8 @@ impl Writer {
                 self.hands_over(with)
             }
         };
+        // What is done on the way out may give the variable another value.
+        let with = if self.closing > 0 { self.still(with) } else { with };
         self.leave(Way::Caller, Some(with));
     }
 

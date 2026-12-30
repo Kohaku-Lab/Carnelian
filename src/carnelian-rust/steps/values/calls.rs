@@ -1,6 +1,6 @@
 //! Calls: what one does, and the slots that it does it with.
 
-use crate::program::{Expr, ExprKind, FileCall, Piece, RustCall, RustName};
+use crate::program::{Expr, ExprKind, FileCall, Piece, RustCall, RustName, Spec};
 use crate::steps::writer::{own_result, Writer};
 use crate::steps::{Does, Slot, Step};
 use crate::types::builtins::{Function, Method};
@@ -226,15 +226,35 @@ impl Writer {
 
     /// `f"..."`.
     fn formatted(&mut self, pieces: &[Piece]) -> (Does, Vec<Slot>) {
+        let acts =
+            |piece: &Piece| matches!(piece, Piece::Value { value, .. } if value.may_act_or_stop());
+        let last = pieces.iter().rposition(acts).unwrap_or_default();
+
         let mut args = Vec::new();
-        let pieces = pieces.iter().map(|piece| match piece {
-            Piece::Text(text) => Ok(text.clone()),
-            Piece::Value { value, spec } => {
-                args.push(self.value(value));
-                Err((**spec).clone())
+        let mut parts = Vec::new();
+        for (at, piece) in pieces.iter().enumerate() {
+            let (value, spec) = match piece {
+                Piece::Text(text) => {
+                    parts.push(Ok(text.clone()));
+                    continue;
+                }
+                Piece::Value { value, spec } => (value, spec),
+            };
+
+            // Each one is a text before the next is worked out, which may change it.
+            let one = self.value(value);
+            let is_changed =
+                at < last && !matches!(value.kind, ExprKind::Text(_) | ExprKind::Int(_));
+            if is_changed {
+                let does = Does::Format(vec![Err((**spec).clone())]);
+                args.push(self.call(does, vec![one], Type::Str));
+                parts.push(Err(Spec::default()));
+            } else {
+                args.push(one);
+                parts.push(Err((**spec).clone()));
             }
-        });
-        (Does::Format(pieces.collect()), args)
+        }
+        (Does::Format(parts), args)
     }
 
     /// A value that nobody takes.

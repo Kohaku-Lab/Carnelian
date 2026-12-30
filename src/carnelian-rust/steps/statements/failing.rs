@@ -86,7 +86,9 @@ impl Writer {
         }
 
         let way = self.way();
+        self.closing += 1;
         let body = self.block(|writer| writer.catches(one));
+        self.closing -= 1;
         let closes = self.block(|writer| writer.lines(&one.finally));
         self.push(Step::Scope { way, body, closes });
     }

@@ -12,6 +12,7 @@ impl Writer {
         match source {
             Source::List(of) => {
                 let list = self.value(of);
+                let list = self.still(list);
                 self.start_list(list, item_of(&of.ty), false)
             }
 
@@ -88,6 +89,7 @@ impl Writer {
         };
 
         let of = self.value(of);
+        let of = self.still(of);
         let walk = self.slot_of(Type::Int, Kind::Walk, true);
         self.push(Step::Call { into: Some(walk), does: Does::Walk, args: vec![of] });
         Walk::Entries { of, walk, seen, item }
