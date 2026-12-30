@@ -18,6 +18,10 @@ def main():
     other["milk"] = 4
     empty: dict[str, int] = dict([])
     print(counts, other, empty)
+    print(dict(counts.items()), dict(enumerate(["tea", "milk"])))
+    print(dict((n, n * n) for n in range(5) if n % 2))
+    numbers: dict[int, int] = dict([[1, 2], [3, 4]])
+    print(dict(reversed(pairs)), numbers)
     print(dict(zip(["tea", "milk", "tea", "extra"], [1, 2, 3])))
     print(dict(zip([1, 2], zip([3, 4], ["a", "b"]))))
     print(repr("tea\n"), repr(b"tea"), repr(None))

@@ -14,6 +14,9 @@ use crate::syntax::{write_pattern, write_value};
 use crate::types::builtins::Function;
 use crate::types::Type;
 
+/// The item shape required by `dict`.
+const PAIRS: &str = "`dict` needs a dict or key-value pairs";
+
 /// Iteration, unpacking, filters and the element must all be safe to omit.
 fn can_short_circuit(made: &Comprehension) -> bool {
     let each = &made.each;
@@ -91,7 +94,9 @@ impl Checker {
     /// `{key: value for target in source if condition}`.
     pub fn dict_comprehension(
         &mut self,
-        one: &tree::DictComprehension,
+        key: &tree::Expr,
+        value: &tree::Expr,
+        each: &tree::Each,
         wanted: Option<&Type>,
         span: Span,
     ) -> (ExprKind, Type) {
@@ -100,9 +105,9 @@ impl Checker {
             _ => None,
         };
 
-        let (each, (key, value)) = self.each(&one.each, span, |checker| {
-            let key = checker.value(&one.key);
-            let value = checker.value_as(&one.value, wanted.map(|(_, value)| value));
+        let (each, (key, value)) = self.each(each, span, |checker| {
+            let key = checker.value(key);
+            let value = checker.value_as(value, wanted.map(|(_, value)| value));
             let value = fitted(value, wanted.map_or(&Type::Broken, |(_, value)| value));
             checker.collect_pair(key, value, span)
         });
@@ -116,44 +121,37 @@ impl Checker {
         wanted: Option<&Type>,
         span: Span,
     ) -> (ExprKind, Type) {
+        if let tree::ExprKind::Generator(one) = &written.kind {
+            if let tree::ExprKind::Tuple(parts) = &one.element.kind {
+                if let [key, value] = parts.as_slice() {
+                    return self.dict_comprehension(key, value, &one.each, wanted, span);
+                }
+            }
+        }
+
         if let Some((source, part)) = self.known_source(written) {
             return self.dict_from_pairs(source, part, span, written.span);
         }
         let hint = match (&written.kind, wanted) {
-            (tree::ExprKind::List(_), Some(Type::Dict(k, v))) => {
+            (tree::ExprKind::List(items), Some(Type::Dict(k, v)))
+                if items.iter().all(|e| matches!(e.kind, tree::ExprKind::Tuple(_))) =>
+            {
                 let pair = Type::Tuple(vec![(**k).clone(), (**v).clone()]);
                 Some(Type::List(Box::new(pair)))
             }
             _ => None,
         };
 
-        let of = self.value_as(written, hint.as_ref());
-        match &of.ty {
-            Type::Dict(..) => {
+        match self.source_value(written, hint.as_ref(), Some(PAIRS)) {
+            (Source::Keys(of), _) => {
                 let ty = of.ty.clone();
                 (ExprKind::Builtin { function: Function::Dict, args: vec![of] }, ty)
             }
-            Type::List(item) => {
-                let part = Part::of((**item).clone(), &of);
-                self.dict_from_pairs(Source::List(of), part, span, written.span)
-            }
-            _ => self.not_pairs(written.span),
+            (source, part) => self.dict_from_pairs(source, part, span, written.span),
         }
     }
 
-    /// The valid argument shapes of `dict`.
-    fn not_pairs(&mut self, span: Span) -> (ExprKind, Type) {
-        if !self.is_said(span) {
-            self.wrong(
-                Kind::Type,
-                span,
-                "`dict` takes a list of pairs, `zip(keys, values)` or a dict",
-            );
-        }
-        self.broken()
-    }
-
-    /// Unpacks a list item or both sides of a zip in a single pass.
+    /// Unpacks each key-value pair as in `for key, value in source:`.
     fn dict_from_pairs(
         &mut self,
         source: Source,
@@ -161,14 +159,20 @@ impl Checker {
         span: Span,
         argument: Span,
     ) -> (ExprKind, Type) {
-        let target = match (&source, &part) {
-            (Source::List(_), Part::One { ty: Type::Tuple(parts), .. }) if parts.len() == 2 => {
+        if !part.unpacks(2) {
+            if !self.is_said(argument) {
+                self.wrong(Kind::Type, argument, PAIRS);
+            }
+            return self.broken();
+        }
+
+        let target = match &part {
+            Part::One { .. } => {
                 let names = ["key", "value"]
                     .map(|word| tree::Pattern::Name(tree::Name { text: word.to_owned(), span }));
                 tree::Pattern::Several(Vec::from(names))
             }
-            (Source::Zip(_), Part::Several(parts)) if parts.len() == 2 => part.names(span, &mut 0),
-            _ => return self.not_pairs(argument),
+            Part::Several(_) => part.names(span, &mut 0),
         };
 
         let (Items { vars: items, slots }, (key, value)) =

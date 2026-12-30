@@ -30,6 +30,16 @@ impl Part {
         Part::One { ty, from: None, is_key: false }
     }
 
+    /// Whether an item can be unpacked into `count` names.
+    pub fn unpacks(&self, count: usize) -> bool {
+        match self {
+            Part::One { ty: Type::List(_), .. } => true,
+            Part::One { ty: Type::Tuple(parts), .. } => parts.len() == count,
+            Part::One { .. } => false,
+            Part::Several(parts) => parts.len() == count,
+        }
+    }
+
     /// Names for an item, or for each value of it. `count` says how many there are already.
     pub fn names(&self, span: Span, count: &mut usize) -> Pattern {
         match self {

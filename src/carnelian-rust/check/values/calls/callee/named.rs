@@ -104,6 +104,7 @@ impl Checker {
         }
 
         match Function::named(name) {
+            Some(function) if self.wrong_keywords(function, args, call.span) => self.broken(),
             Some(Function::Set) => self.new_set(args, wanted, call),
             Some(function) => self.builtin(function, args, wanted, call),
 

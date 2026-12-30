@@ -3,8 +3,58 @@
 use crate::check::checker::{Checker, Head};
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
+use crate::syntax::{tree, write_value};
+use crate::types::builtins::Function;
 
 impl Checker {
+    /// Checks names before arity, with dict literals as the repair for named entries.
+    pub fn wrong_keywords(&mut self, function: Function, args: &[tree::Arg], span: Span) -> bool {
+        let first = args.iter().find_map(|arg| arg.name.as_ref());
+        if function == Function::Dict && (args.is_empty() || first.is_some()) {
+            let entries = args.iter().map(|arg| {
+                let value = write_value(&arg.value);
+                match &arg.name {
+                    Some(key) => format!("{:?}: {value}", key.text),
+                    None => format!("**dict({value})"),
+                }
+            });
+            let literal = format!("{{{}}}", entries.collect::<Vec<_>>().join(", "));
+
+            let message = match first {
+                Some(name) => format!("`dict` takes no `{}`", name.text),
+                None => "`dict` needs key-value pairs".to_owned(),
+            };
+            self.wrong_type(span, message, "write a dict", literal);
+            return true;
+        }
+
+        let options: &[&str] = match function {
+            Function::Sorted => &["key", "reverse"],
+            Function::Min | Function::Max => &["key", "default"],
+            Function::Enumerate => &["start"],
+            Function::Print => return false,
+            _ => return self.has_keyword(function.name(), args),
+        };
+
+        let mut names = args.iter().filter_map(|arg| arg.name.as_ref());
+        if let Some(bad) = names.find(|n| !options.contains(&n.text.as_str())) {
+            let message = format!("`{}` takes no `{}`", function.name(), bad.text);
+            self.unknown(bad.span, message, &bad.text, options.iter().copied());
+            return true;
+        }
+        false
+    }
+
+    /// Reports the first keyword in a call that accepts only positional arguments.
+    pub fn has_keyword(&mut self, name: &str, args: &[tree::Arg]) -> bool {
+        let Some(label) = args.iter().find_map(|arg| arg.name.as_ref()) else { return false };
+        let message = format!("`{name}` takes no `{}`", label.text);
+        let values = args.iter().map(|arg| write_value(&arg.value)).collect::<Vec<_>>();
+        let example = format!("{name}({})", values.join(", "));
+        self.wrong_type(label.span, message, "give values in order", example);
+        true
+    }
+
     /// Checks that a call gives every value that is needed, and no more.
     pub(super) fn right_count(
         &mut self,

@@ -246,7 +246,8 @@ def positions(words: list[str]) -> dict[str, list[int]]:
   After `row = d.setdefault(key, [])`, `row.append(1)` changes the list in `d`.
 - `d[key] = value`, `d[key] += 1`, `d.update(other)` and `d |= other` change entries. `d.pop(key, default)`,
   `d.popitem()`, `del d[key]` and `d.clear()` remove entries.
-- `dict([("tea", 2), ("milk", 1)])` builds a dict from pairs. `dict(zip(names, counts))` stops at the shorter input.
+- `dict(pairs)` takes anything that gives a key and a value at each step, such as `d.items()`, `enumerate(names)`
+  or `zip(names, counts)`. `dict((n, n * n) for n in xs)` maps numbers to their squares.
   The last value for a key wins without moving it.
 - `dict(d)` and `d.copy()` copy the outer dict. `{**d, "tea": 3}` and `d | other` also make new dicts.
 - Iterate over keys, `d.items()` or `d.values()`. In `for key, n in d.items():`, `d[key] = n + 1` updates

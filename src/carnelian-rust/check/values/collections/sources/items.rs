@@ -54,7 +54,7 @@ impl Checker {
                 found.slots.push(Slot::One(var));
             }
 
-            (Pattern::Several(names), Part::Several(parts)) if names.len() == parts.len() => {
+            (Pattern::Several(names), Part::Several(parts)) if part.unpacks(names.len()) => {
                 names
                     .iter()
                     .zip(parts)
@@ -62,10 +62,7 @@ impl Checker {
             }
 
             // A tuple or list has no name here, and each of its parts has one.
-            (Pattern::Several(names), Part::One { ty, from, .. })
-                if matches!(ty, Type::List(_))
-                    || matches!(ty, Type::Tuple(parts) if parts.len() == names.len()) =>
-            {
+            (Pattern::Several(names), Part::One { ty, from, .. }) if part.unpacks(names.len()) => {
                 let (at, items) = self.next_item(ty, from.as_deref(), target.span(), read_only);
                 let whole = self.variable("", ty.clone(), Role::Item, target.span());
                 self.vars[whole].from = from.as_deref().cloned();

@@ -141,12 +141,12 @@ main.crn:100:5: type: another part of this line changes this at the same time
     |     ^^^^^^^^^^^^^^^^^^^^^
     = do one of them on a line before: first = ...
 
-main.crn:104:16: type: `dict` takes a list of pairs, `zip(keys, values)` or a dict
+main.crn:104:16: type: `dict` needs a dict or key-value pairs
     |
 104 |     print(dict(xs))
     |                ^^
 
-main.crn:105:16: type: `dict` takes a list of pairs, `zip(keys, values)` or a dict
+main.crn:105:16: type: `dict` needs a dict or key-value pairs
     |
 105 |     print(dict(zip(xs, xs, xs)))
     |                ^^^^^^^^^^^^^^^
@@ -161,7 +161,49 @@ main.crn:107:11: type: a tuple needs a fixed number of items; use a list instead
 107 |     print(tuple(xs))
     |           ^^^^^^^^^
 
-main.crn:108:16: type: `dict` takes a list of pairs, `zip(keys, values)` or a dict
+main.crn:108:16: type: `dict` needs a dict or key-value pairs
     |
 108 |     print(dict(42))
     |                ^^
+
+main.crn:112:9: type: `dict` needs key-value pairs
+    |
+112 |     d = dict()
+    |         ^^^^^^
+    = write a dict: {}
+
+main.crn:114:11: type: `dict` takes no `a`
+    |
+114 |     print(dict(a=1), dict([("tea", 2)], milk=1))
+    |           ^^^^^^^^^
+    = write a dict: {"a": 1}
+
+main.crn:114:22: type: `dict` takes no `milk`
+    |
+114 |     print(dict(a=1), dict([("tea", 2)], milk=1))
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = write a dict: {**dict([("tea", 2)]), "milk": 1}
+
+main.crn:115:15: type: `len` takes no `values`
+    |
+115 |     print(len(values=[1]), pow(2, by=3), i32(n=1), f(bad=1))
+    |               ^^^^^^
+    = give values in order: len([1])
+
+main.crn:115:35: type: `pow` takes no `by`
+    |
+115 |     print(len(values=[1]), pow(2, by=3), i32(n=1), f(bad=1))
+    |                                   ^^
+    = give values in order: pow(2, 3)
+
+main.crn:115:46: type: `i32` takes no `n`
+    |
+115 |     print(len(values=[1]), pow(2, by=3), i32(n=1), f(bad=1))
+    |                                              ^
+    = give values in order: i32(1)
+
+main.crn:115:54: type: `f` takes no `bad`
+    |
+115 |     print(len(values=[1]), pow(2, by=3), i32(n=1), f(bad=1))
+    |                                                      ^^^
+    = give values in order: f(1)

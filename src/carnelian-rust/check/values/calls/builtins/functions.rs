@@ -44,7 +44,7 @@ impl Checker {
             _ => args.len() == written(function).split(", ").count(),
         };
 
-        if !is_right || args.iter().any(|arg| arg.name.is_some()) {
+        if !is_right {
             let (name, written) = (function.name(), written(function));
             let (count, given) = (many(written.split(", ").count()), many(args.len()));
             let message = format!("`{name}` takes {count}, and gets {given}");

@@ -11,6 +11,11 @@ impl Checker {
         let whole = of.span.to(at.span);
         let mut of = self.value(of);
         self.inner_shape(&mut of);
+        if of.ty == Type::Broken {
+            self.value(at);
+            return self.broken();
+        }
+
         if let Some(one) = self.special_item(&of, at, whole) {
             return (one.kind, one.ty);
         }

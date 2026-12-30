@@ -216,7 +216,9 @@ impl Checker {
             tree::ExprKind::Comprehension(one) | tree::ExprKind::Generator(one) => {
                 self.comprehension(one, inside, span)
             }
-            tree::ExprKind::DictComprehension(one) => self.dict_comprehension(one, inside, span),
+            tree::ExprKind::DictComprehension(one) => {
+                self.dict_comprehension(&one.key, &one.value, &one.each, inside, span)
+            }
             tree::ExprKind::Format(parts) => self.formatted(parts),
             _ => unreachable!("only values that are made of others come here"),
         }

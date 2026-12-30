@@ -106,3 +106,10 @@ def not_pairs(xs: list[int]):
     print(dict([([1], 2)]))
     print(tuple(xs))
     print(dict(42))
+
+
+def wrong_calls(f: (int) -> int):
+    d = dict()
+    d["a"] = 1
+    print(dict(a=1), dict([("tea", 2)], milk=1))
+    print(len(values=[1]), pow(2, by=3), i32(n=1), f(bad=1))

@@ -21,7 +21,10 @@ impl Checker {
             return self.not_called(args);
         };
 
-        if args.len() != signature.takes.len() || args.iter().any(|arg| arg.name.is_some()) {
+        if self.has_keyword(name, args) {
+            return self.not_called(args);
+        }
+        if args.len() != signature.takes.len() {
             let (wanted, given) = (many(signature.takes.len()), many(args.len()));
             let message = format!("`{name}` takes {wanted}, and gets {given}");
             self.wrong_type(call.span, message, "what it takes", format!("{name}: {}", of.ty));

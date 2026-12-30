@@ -17,7 +17,10 @@ impl Checker {
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
         let name = size.name();
-        let [tree::Arg { name: None, value }] = args else {
+        if self.has_keyword(name, args) {
+            return self.not_called(args);
+        }
+        let [tree::Arg { value, .. }] = args else {
             let message = format!("`{name}` takes 1 value, and gets {}", many(args.len()));
             self.wrong_type(call.span, message, "what it takes", format!("{name}(x)"));
             return self.not_called(args);
@@ -49,7 +52,11 @@ impl Checker {
             let message = format!("`{name}` needs no type in brackets");
             self.wrong_type(call.span, message, "call it directly", format!("{name}(...)"));
         }
-        let [tree::Arg { name: None, value }] = args else {
+        if self.has_keyword(&name, args) {
+            return self.not_called(args);
+        }
+
+        let [tree::Arg { value, .. }] = args else {
             let message = format!("`{name}` takes one {base}");
             self.wrong_type(call.span, message, "what it takes", format!("{name}(x)"));
             return self.not_called(args);

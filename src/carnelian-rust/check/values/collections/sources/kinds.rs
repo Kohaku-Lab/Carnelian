@@ -17,15 +17,25 @@ impl Checker {
             return known;
         }
 
+        self.source_value(source, None, None)
+    }
+
+    /// A source checked against a type hint and the caller's requirement on its items.
+    pub fn source_value(
+        &mut self,
+        source: &tree::Expr,
+        wanted: Option<&Type>,
+        needs: Option<&str>,
+    ) -> (Source, Part) {
         self.is_source = true;
         let found = self.found.len();
-        let mut of = self.value(source);
+        let mut of = self.value_as(source, wanted);
         if self.is_reader(&of.ty) {
             of = self.lines_of(of, source);
         }
         let is_wrong = self.found.len() > found;
 
-        let (made, part) = self.gone_through_as(of);
+        let (made, part) = self.gone_through_as(of, needs);
         match made {
             Source::Rust { of, item: Shape::Fallible(item, error), .. } => {
                 let fails = match is_wrong {
@@ -43,7 +53,9 @@ impl Checker {
         if let tree::ExprKind::Call { callee, args } = &source.kind {
             let is_plain = args.iter().all(|arg| arg.name.is_none());
             let has_start = args.get(1).and_then(|arg| arg.name.as_ref());
-            let has_start = has_start.is_some_and(|name| name.text == "start") && args.len() == 2;
+            let has_start = has_start.is_some_and(|name| name.text == "start")
+                && args.len() == 2
+                && args[0].name.is_none();
 
             match &callee.kind {
                 tree::ExprKind::Name(name) if has_start => {
@@ -114,7 +126,7 @@ impl Checker {
     }
 
     /// A value whose items are gone through.
-    fn gone_through_as(&mut self, of: Expr) -> (Source, Part) {
+    fn gone_through_as(&mut self, of: Expr, needs: Option<&str>) -> (Source, Part) {
         if let Some((item, convert, ty)) = self.iteration(&of) {
             let owners = self.owners(&of);
             self.pin(&owners);
@@ -135,7 +147,7 @@ impl Checker {
         }
 
         if let Some(items) = self.special(&of, "__iter__", Vec::new(), of.span) {
-            return self.gone_through_as(items);
+            return self.gone_through_as(items, needs);
         }
 
         let part = match &of.ty {
@@ -144,6 +156,7 @@ impl Checker {
                 let part = Part::key((**key).clone(), &of);
                 return (Source::Keys(of), part);
             }
+
             Type::Set(item) => {
                 let part = Part::of((**item).clone(), &of);
                 return (Source::Set(of), part);
@@ -153,8 +166,9 @@ impl Checker {
 
             Type::Broken => Part::new(Type::Broken),
             other => {
-                let message =
-                    format!("`for` goes through a list, a dict, a set or a str, not {other}");
+                let message = needs.map(str::to_owned).unwrap_or_else(|| {
+                    format!("`for` goes through a list, a dict, a set or a str, not {other}")
+                });
                 self.wrong(Kind::Type, of.span, message);
                 Part::new(Type::Broken)
             }
@@ -171,7 +185,7 @@ impl Checker {
                 name,
                 Written { args: &[], brackets: None, wanted: None, call },
             );
-            return self.gone_through_as(Expr { kind, ty, span: call.span });
+            return self.gone_through_as(Expr { kind, ty, span: call.span }, None);
         }
 
         let Type::Dict(key, value) = of.ty.clone() else {
