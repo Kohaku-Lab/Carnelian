@@ -102,7 +102,7 @@ impl Checker {
         } else if let Type::Class(class, _) = &head.params[0].ty {
             let step = Step::Field(format!("{}.0", name.text));
             whole = self.state.heap.step(&whole, &step);
-            (self.heads[class].clone(), String::new(), path[0].text.clone())
+            (self.heads[&class.path].clone(), String::new(), path[0].text.clone())
         } else {
             (head, format!("{}.", name.text), path[0].text.clone())
         };

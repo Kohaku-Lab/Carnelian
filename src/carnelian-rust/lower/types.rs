@@ -1,6 +1,6 @@
 //! Types.
 
-use crate::lower::names::{path, type_name};
+use crate::lower::names::{data_name, handle_name, path, type_name};
 use crate::program::{by_steps, Mode};
 use crate::types::Type;
 
@@ -50,10 +50,10 @@ fn inside(ty: &Type) -> String {
             format!("carnelian_std::Dict<{}, {}>", owned(key), owned(value))
         }
 
-        Type::Class(name, args) if args.is_empty() => type_name(name),
+        Type::Class(name, args) if args.is_empty() => handle_name(name),
         Type::Class(name, args) => {
             let args: Vec<String> = args.iter().map(owned).collect();
-            format!("{}<{}>", type_name(name), args.join(", "))
+            format!("{}<{}>", handle_name(name), args.join(", "))
         }
 
         Type::Param(one) if one.name == "Self" => "Self".to_owned(),
@@ -80,11 +80,13 @@ fn inside(ty: &Type) -> String {
 
 /// The Rust type of what stands right inside of something else.
 fn itself(ty: &Type) -> String {
-    let Type::Class(..) = ty else { return inside(ty) };
-    let handle = inside(ty);
-    match handle.split_once('<') {
-        Some((name, rest)) => format!("{name}Data<{rest}"),
-        None => format!("{handle}Data"),
+    match ty {
+        Type::Class(name, args) if args.is_empty() => data_name(name),
+        Type::Class(name, args) => {
+            let args: Vec<String> = args.iter().map(owned).collect();
+            format!("{}<{}>", data_name(name), args.join(", "))
+        }
+        ty => inside(ty),
     }
 }
 

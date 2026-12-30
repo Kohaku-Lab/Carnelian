@@ -1,6 +1,6 @@
 //! The types of the language.
 
-use crate::types::{Foreign, Named, Signature, Size, TypeParam};
+use crate::types::{ClassName, Foreign, Named, Signature, Size, TypeParam};
 
 /// What a value is.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -22,7 +22,7 @@ pub enum Type {
     /// Keys and their values.
     Dict(Box<Type>, Box<Type>),
     /// A class of the program, by its name, with the types in its brackets.
-    Class(String, Vec<Type>),
+    Class(std::sync::Arc<ClassName>, Vec<Type>),
     /// An enum of the program.
     Enum(Box<Named>),
     /// A type that is chosen where the function or the class at hand is used.
@@ -86,7 +86,8 @@ impl Type {
     /// The name of the class or the enum that this is.
     pub fn key(&self) -> Option<&str> {
         match self {
-            Type::Class(name, _) | Type::Any(name, _) | Type::Distinct(name, _) => Some(name),
+            Type::Class(name, _) => Some(name),
+            Type::Any(name, _) | Type::Distinct(name, _) => Some(name),
             Type::Enum(one) => Some(&one.name),
             _ => None,
         }

@@ -150,7 +150,8 @@ pub struct ShownInfo {
 pub fn shown_info(program: &program::Program) -> ShownInfo {
     let classes = program.classes.iter().chain(&program.others).filter(|c| c.says.repr);
     let enums = program.enums.iter().chain(&program.other_enums).filter(|e| e.says.repr);
-    let custom = classes.map(|c| c.name.clone()).chain(enums.map(|e| e.name.clone())).collect();
+    let custom =
+        classes.map(|c| c.name.path.clone()).chain(enums.map(|e| e.name.clone())).collect();
     let direct_keys = direct_keys(program);
     ShownInfo { types: Default::default(), distinct: Default::default(), custom, direct_keys }
 }

@@ -72,7 +72,7 @@ impl Lowerer<'_> {
 
     /// The object that `__init__` makes of its fields.
     pub fn of_fields(&mut self, class: &str, args: &[program::Expr]) -> Expr {
-        let is_error = self.errors.contains(class);
+        let is_error = self.is_error(class);
         let names = self.field_names.get(class).cloned().unwrap_or_default();
         let fields = names.iter().zip(args).map(|(field, arg)| {
             let is_boxed = self.field_is_boxed(class, field);

@@ -50,7 +50,7 @@ impl Checker {
         {
             return;
         }
-        let is_error = matches!(&value.ty, Type::Class(name, _) if self.errors.contains(name));
+        let is_error = matches!(&value.ty, Type::Class(name, _) if name.is_error);
         let is_told = matches!(value.ty, Type::Rust(_))
             && self.has_rust_trait(&value.ty, "std::fmt::Display");
 
@@ -93,11 +93,11 @@ impl Checker {
             }
 
             Type::Dict(key, value) => self.shows(key, seen) && self.shows(value, seen),
-            Type::Class(name, _) if self.says(name).repr || seen.contains(name) => true,
+            Type::Class(name, _) if self.says(name).repr || seen.contains(&name.path) => true,
             Type::Class(name, _) => {
-                seen.push(name.clone());
+                seen.push(name.path.clone());
 
-                let head = self.heads.get(name);
+                let head = self.heads.get(&name.path);
                 let generic_near =
                     name.contains("::") && head.is_some_and(|h| !h.generics.is_empty());
                 let fields = head.into_iter().flat_map(|head| &head.params);
@@ -106,7 +106,7 @@ impl Checker {
                     (!generic_near || is_public(field) || !has_private_type(&ty))
                         && self.shows(&ty, seen)
                 };
-                !self.errors.contains(name) && fields.all(is_shown)
+                !name.is_error && fields.all(is_shown)
             }
 
             Type::Param(one) => one.can.text,
@@ -143,16 +143,16 @@ impl Checker {
 
             Type::Class(name, args) => {
                 args.iter().for_each(|arg| self.note_shown_in(arg, seen));
-                if !seen.insert(name.clone()) || self.says(name).repr {
+                if !seen.insert(name.path.clone()) || self.says(name).repr {
                     return;
                 }
 
-                if name.contains("::") && is_public(short(name)) && !self.errors.contains(name) {
-                    self.repr_classes.insert(name.clone());
+                if name.contains("::") && is_public(short(name)) && !name.is_error {
+                    self.repr_classes.insert(name.path.clone());
                 }
                 let fields: Vec<Type> = self
                     .heads
-                    .get(name)
+                    .get(&name.path)
                     .into_iter()
                     .flat_map(|head| &head.params)
                     .map(|one| self.inside(ty, &one.ty))
@@ -263,7 +263,8 @@ fn count_digits(text: &str) -> usize {
 /// Whether `ty` mentions a private class, enum, or distinct type.
 fn has_private_type(ty: &Type) -> bool {
     ty.has(&|one| match one {
-        Type::Class(name, _) | Type::Distinct(name, _) => !is_public(short(name)),
+        Type::Class(name, _) => !is_public(short(name)),
+        Type::Distinct(name, _) => !is_public(short(name)),
         Type::Enum(one) => !is_public(short(&one.name)),
         _ => false,
     })

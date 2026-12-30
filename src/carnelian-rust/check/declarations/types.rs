@@ -120,13 +120,14 @@ impl Checker {
             return Type::Broken;
         }
 
+        let class = self.class_names[&name].clone();
         let args = written.args.iter().map(|arg| {
             let ty = self.type_of(arg);
             self.can_keep(&ty, arg.name.span);
             self.can_leave(&ty, arg.name.span);
             ty
         });
-        Type::Class(name, args.collect())
+        Type::Class(class, args.collect())
     }
 
     /// Says that there is no type of this name.

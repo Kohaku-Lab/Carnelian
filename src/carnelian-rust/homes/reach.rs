@@ -15,7 +15,7 @@ impl Reach {
     pub fn new(program: &Program) -> Self {
         let classes = program.classes.iter().chain(&program.others);
         let classes = classes.map(|one| {
-            (one.name.clone(), one.fields.iter().map(|field| field.ty.clone()).collect())
+            (one.name.path.clone(), one.fields.iter().map(|field| field.ty.clone()).collect())
         });
 
         let enums = program.enums.iter().chain(&program.other_enums).map(|one| {
@@ -79,7 +79,7 @@ impl Reach {
             Type::Tuple(parts) => parts.clone(),
 
             Type::Class(name, args) => {
-                let parts = self.parts.get(name).cloned().unwrap_or_default();
+                let parts = self.parts.get(&name.path).cloned().unwrap_or_default();
                 parts.into_iter().chain(args.iter().cloned()).collect()
             }
             Type::Enum(one) => self.parts.get(&one.name).cloned().unwrap_or_default(),

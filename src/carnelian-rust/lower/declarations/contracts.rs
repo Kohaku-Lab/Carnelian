@@ -103,7 +103,7 @@ impl Lowerer<'_> {
                 }
 
                 // Two traits have it: this one, and that of the classes above.
-                let body = through(name, &one);
+                let body = through(&self.owner_name(name), &one);
                 methods.push((None, one));
                 Function { body, doc: None, written: String::new(), ..made }
             });
@@ -120,7 +120,7 @@ impl Lowerer<'_> {
         let equal = methods.iter().map(|(_, method)| method).find(|m| m.name == "equals");
 
         Abilities {
-            name: type_name(name),
+            name: self.owner_name(name),
             generics: self.generics(generics),
             holds: match generics.iter().any(|one| one.can.key) {
                 true => format!("<{}>", held.join(", ")),
@@ -134,7 +134,7 @@ impl Lowerer<'_> {
             is_plain: false,
             says_equal: says.equal,
             equal_apart: equal.map(|m| m.apart.clone()).unwrap_or_default(),
-            is_error: self.errors.contains(name),
+            is_error: self.is_error(name),
             says_hash: says.hash && generics.is_empty(),
             says_less: says.less && generics.is_empty(),
             says_at_most: says.at_most,
@@ -152,8 +152,8 @@ impl Lowerer<'_> {
     pub fn kinds(&mut self, program: &Program) -> Vec<Kinds> {
         let is_own_parent = |one: &&Class| {
             let has_sub =
-                program.classes.iter().any(|other| other.parent.as_ref() == Some(&one.name));
-            has_sub || program.any_classes.contains(&one.name)
+                program.classes.iter().any(|other| other.parent.as_ref() == Some(&one.name.path));
+            has_sub || program.any_classes.contains(&one.name.path)
         };
         let own = program.classes.iter().filter(is_own_parent).map(|one| (one, true));
 
@@ -169,7 +169,9 @@ impl Lowerer<'_> {
     /// The `Any<Class>` trait (if `defines`) and `impl`s for local subclasses of `one`.
     fn one_kinds(&mut self, program: &Program, one: &Class, defines: bool) -> Kinds {
         let kinds = program.classes.iter().filter(|other| is_kind(program, other, &one.name));
-        let kinds = kinds.map(|class| (type_name(&class.name), class.span)).collect();
+        let kinds = kinds
+            .map(|class| (crate::lower::names::handle_name(&class.name), class.span))
+            .collect();
         let public = is_public(short(&one.name));
 
         let methods = one
@@ -201,7 +203,7 @@ impl Lowerer<'_> {
             defines,
             public,
             name: any_name(&one.name, true),
-            of: type_name(&one.name),
+            of: crate::lower::names::handle_name(&one.name),
             above: one.kept.iter().map(|of| type_name(of)).collect(),
             fields,
             methods,
@@ -236,9 +238,8 @@ fn type_is_public(ty: &crate::types::Type) -> bool {
     let mut public = true;
     ty.clone().mapped(&mut |one| {
         let names: Vec<&String> = match &one {
-            crate::types::Type::Class(name, _)
-            | crate::types::Type::Any(name, _)
-            | crate::types::Type::Distinct(name, _) => vec![name],
+            crate::types::Type::Class(name, _) => vec![&name.path],
+            crate::types::Type::Any(name, _) | crate::types::Type::Distinct(name, _) => vec![name],
             crate::types::Type::Enum(of) => vec![&of.name],
             crate::types::Type::Param(of) => of.traits.iter().collect(),
             _ => Vec::new(),
@@ -256,7 +257,7 @@ fn type_is_public(ty: &crate::types::Type) -> bool {
 fn through(class: &str, one: &Function) -> Vec<Stmt> {
     let params = one.params.iter().map(|param| Expr::name(&param.name));
     let args = std::iter::once(Expr::name("self")).chain(params).collect();
-    let function = format!("{}::{}", type_name(class), one.name);
+    let function = format!("{class}::{}", one.name);
     vec![Stmt { kind: StmtKind::Last(Expr::Call { function, args }), span: one.span }]
 }
 
@@ -264,12 +265,12 @@ fn through(class: &str, one: &Function) -> Vec<Stmt> {
 fn is_kind(program: &Program, class: &Class, of: &str) -> bool {
     let mut here = Some(class);
     while let Some(one) = here {
-        if one.name == of {
+        if one.name.path == of {
             return true;
         }
         let parent = one.parent.as_ref();
         here = parent.and_then(|name| {
-            program.classes.iter().chain(&program.others).find(|class| class.name == *name)
+            program.classes.iter().chain(&program.others).find(|class| class.name.path == *name)
         });
     }
     false

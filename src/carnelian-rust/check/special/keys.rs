@@ -12,7 +12,7 @@ impl Checker {
     pub fn has_key(&self, ty: &Type) -> bool {
         match ty {
             Type::Class(name, open) => {
-                let is_said = self.hashed.contains(name) || self.says(name).hash;
+                let is_said = self.hashed.contains(&name.path) || self.says(name).hash;
                 open.is_empty() && is_said
             }
             Type::Tuple(parts) => parts.iter().all(|part| self.has_key(part)),
@@ -27,7 +27,7 @@ impl Checker {
             return;
         };
         let name = &one.name.text;
-        let ty = Type::Class(name.clone(), Vec::new());
+        let ty = self.own_type(name);
         if !one.generics.is_empty() || self.has_equal(&ty) {
             return;
         }

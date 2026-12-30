@@ -158,7 +158,7 @@ impl Checker {
         }
 
         let owner = match &of.ty {
-            Type::Class(class, _) => class.clone(),
+            Type::Class(class, _) => class.path.clone(),
             Type::Enum(one) => one.name.clone(),
             _ => return None,
         };
@@ -175,7 +175,9 @@ impl Checker {
     /// Whether a type has a method with this name.
     fn has_method(&self, of: &Type, name: &str) -> bool {
         let is_its = match of {
-            Type::Class(class, _) => self.methods.contains_key(&(class.clone(), name.to_owned())),
+            Type::Class(class, _) => {
+                self.methods.contains_key(&(class.path.clone(), name.to_owned()))
+            }
             Type::Enum(one) => self.methods.contains_key(&(one.name.clone(), name.to_owned())),
             Type::Param(_) | Type::Any(..) => self.method_of(of, name).is_some(),
             Type::Rust(one) => self.has_rust_method(one, name),
@@ -187,7 +189,7 @@ impl Checker {
     /// The type of a field, if the class has it.
     pub fn field_type(&self, of: &Type, name: &str) -> Option<Type> {
         let class = match of {
-            Type::Class(class, _) => class,
+            Type::Class(class, _) => &class.path,
             // Every kind of a class has its fields.
             Type::Any(class, _) if self.classes.contains(class) => class,
             _ => return None,

@@ -101,7 +101,7 @@ impl Lowerer<'_> {
         }
 
         if matches!(value.ty, Type::Distinct(..))
-            || value.ty.key().is_some_and(|name| self.errors.contains(name))
+            || value.ty.key().is_some_and(|name| self.is_error(name))
         {
             return self.plain(value);
         }

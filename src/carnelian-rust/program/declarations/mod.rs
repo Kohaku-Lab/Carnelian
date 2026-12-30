@@ -63,7 +63,7 @@ impl Program {
     pub fn all_functions(&self) -> impl Iterator<Item = (&Function, Option<&str>)> {
         let methods = self.classes.iter().flat_map(|class| {
             let all = class.maker.iter().chain(&class.methods);
-            all.map(|one| (one, Some(class.name.as_str())))
+            all.map(|one| (one, Some(class.name.path.as_str())))
         });
         let of_traits = self.traits.iter().flat_map(|one| {
             one.needed.iter().chain(&one.methods).map(|one_of| (one_of, Some(one.name.as_str())))
@@ -174,7 +174,7 @@ pub struct Variant {
 /// A class with its fields and methods.
 #[derive(Clone, Debug)]
 pub struct Class {
-    pub name: String,
+    pub name: Arc<crate::types::ClassName>,
     /// The text that says what it is for.
     pub doc: Option<String>,
     /// Whether it can be raised.

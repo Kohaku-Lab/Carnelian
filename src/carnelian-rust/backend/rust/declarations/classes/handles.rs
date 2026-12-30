@@ -1,0 +1,174 @@
+//! A class's Rust data and the handle shared by its callers.
+
+use crate::backend::rust::declarations::classes::written::{default_new, has_lower_type_param};
+use crate::backend::rust::declarations::functions::head;
+use crate::backend::rust::text::Rust;
+use crate::lower::forms::Struct;
+use crate::lower::has_upper;
+
+/// The default value of a class or a shared handle.
+pub fn default_for(out: &mut Rust, name: &str, body: &str, span: crate::source::Span) {
+    let mut line = |depth, text: &str| out.line(depth, text, Some(span));
+    line(0, &format!("\nimpl Default for {name} {{"));
+    line(1, "fn default() -> Self {");
+    line(2, body);
+    line(1, "}");
+    line(0, "}");
+}
+
+/// The data constructor uses a handle when the initializer calls methods on `self`.
+pub fn data(out: &mut Rust, one: &Struct) {
+    let origin = Some(one.span);
+    let (generics, args) = (&one.abilities.generics, &one.abilities.args);
+    if has_lower_type_param(args) {
+        out.line(0, "#[allow(non_camel_case_types)]", origin);
+    }
+    out.line(0, &format!("impl{generics} {}{args} {{", one.data), origin);
+
+    match &one.maker {
+        Some(maker) => {
+            let names = maker.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>();
+            let call = format!("{}::new({})", one.name, names.join(", "));
+            let mut signature = maker.clone();
+            signature.body.clear();
+            out.line(1, &format!("{} {{", head(&signature)), origin);
+
+            let take = |object: &str| {
+                format!("std::rc::Rc::into_inner({object}.0).expect(\"the new object is shared\").into_inner()")
+            };
+            let body = if maker.raises {
+                format!("{call}.map(|object| {})", take("object"))
+            } else {
+                take(&call)
+            };
+
+            out.line(2, &body, origin);
+            out.line(1, "}", origin);
+        }
+        None => default_new(out, one),
+    }
+
+    if one.ordered_fields {
+        let args = one.fields.iter().map(|f| format!("{}: {}", f.name, f.ty));
+        let args = args.collect::<Vec<_>>().join(", ");
+        let fields = one.fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ");
+        out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
+        out.line(2, &format!("Self {{ {fields} }}"), origin);
+        out.line(1, "}", origin);
+    }
+    out.line(0, "}\n", origin);
+}
+
+/// A handle uses the same parameters and the same errors as the data constructor.
+pub fn new(out: &mut Rust, one: &Struct) {
+    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
+    let mut params = Vec::new();
+    let mut args = Vec::new();
+    for field in one.fields.iter().filter(|one| one.value.is_none()) {
+        params.push(format!("{}: {}", field.local, field.ty));
+        args.push(field.local.as_str());
+    }
+
+    if args.iter().any(|name| has_upper(name)) {
+        line(1, "#[allow(non_snake_case)]");
+    }
+    line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")));
+    line(2, &format!("{}::new({}).into()", one.data, args.join(", ")));
+    line(1, "}");
+}
+
+/// Wrapping data shares its fields. Formatting it shows the data, not the wrapper.
+pub fn forward(out: &mut Rust, one: &Struct) {
+    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
+    let (name, data) = (&one.name, &one.data);
+    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
+    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
+    line(0, &format!("{allow}impl{holds} From<{data}{args}> for {name}{args} {{"));
+    line(1, &format!("fn from(data: {data}{args}) -> Self {{"));
+    line(2, "Self(std::rc::Rc::new(std::cell::RefCell::new(data)))");
+    line(1, "}");
+    line(0, "}\n");
+
+    if one.can.iter().any(|ability| ability == "Debug") {
+        line(0, &format!("{allow}impl{holds} std::fmt::Debug for {name}{args}"));
+        line(0, &format!("where {data}{args}: std::fmt::Debug {{"));
+        line(1, "fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {");
+        line(2, "std::fmt::Debug::fmt(&*self.0.borrow(), out)");
+        line(1, "}");
+        line(0, "}\n");
+    }
+
+    for ability in &one.can {
+        match ability.as_str() {
+            "serde::Serialize" => serialize(out, one),
+            "serde::Deserialize" => deserialize(out, one),
+            "clap::Parser" => parser(out, one),
+            _ => (),
+        }
+    }
+}
+
+/// Write the fields through the implementation derived on the data.
+fn serialize(out: &mut Rust, one: &Struct) {
+    let (name, data) = (&one.name, &one.data);
+    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
+    let text = format!(
+        "impl{holds} serde::Serialize for {name}{args} where {data}{args}: serde::Serialize {{
+    /// Write the data behind this handle.
+    fn serialize<__S: serde::Serializer>(&self, out: __S) -> Result<__S::Ok, __S::Error> {{
+        self.0.borrow().serialize(out)
+    }}
+}}\n"
+    );
+    out.line(0, &text, Some(one.span));
+}
+
+/// Read a new object and put it behind its own handle.
+fn deserialize(out: &mut Rust, one: &Struct) {
+    let (name, data) = (&one.name, &one.data);
+    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
+    let params = match holds.strip_prefix('<') {
+        Some(rest) => format!("<'de, {rest}"),
+        None => "<'de>".to_owned(),
+    };
+
+    let text = format!(
+        "impl{params} serde::Deserialize<'de> for {name}{args} where {data}{args}: serde::Deserialize<'de> {{
+    /// Give each record its own handle.
+    fn deserialize<__D: serde::Deserializer<'de>>(input: __D) -> Result<Self, __D::Error> {{
+        {data}::deserialize(input).map(Self::from)
+    }}
+}}\n"
+    );
+    out.line(0, &text, Some(one.span));
+}
+
+/// The handle accepts the same commands as the data.
+fn parser(out: &mut Rust, one: &Struct) {
+    let (name, data) = (&one.name, &one.data);
+    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
+    let head = format!("for {name}{args} where {data}{args}: clap::Parser");
+    let text = format!(
+        "impl{holds} clap::Parser {head} {{}}
+
+impl{holds} clap::CommandFactory {head} {{
+    /// The command described by the data.
+    fn command() -> clap::Command {{ <{data}{args}>::command() }}
+    /// The command that updates the data.
+    fn command_for_update() -> clap::Command {{ <{data}{args}>::command_for_update() }}
+}}
+
+impl{holds} clap::FromArgMatches {head} {{
+    /// Wrap the parsed arguments.
+    fn from_arg_matches(args: &clap::ArgMatches) -> Result<Self, clap::Error> {{
+        <{data}{args}>::from_arg_matches(args).map(Self::from)
+    }}
+
+    /// Apply the arguments to the shared data.
+    fn update_from_arg_matches(&mut self, args: &clap::ArgMatches) -> Result<(), clap::Error> {{
+        self.0.borrow_mut().update_from_arg_matches(args)
+    }}
+}}\n"
+    );
+    out.line(0, &text, Some(one.span));
+}

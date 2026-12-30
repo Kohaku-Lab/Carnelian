@@ -86,7 +86,7 @@ def _send(
     rust:
         let reply = carnelian_std::http::fetch(url, headers, timeout, check, data)
             .map_err(|e| HttpError::new(e.message, e.status, e.timed_out))?;
-        Ok(Response::new(reply.status, reply.body, reply.headers, reply.source))
+        Ok(Response::new(reply.status, reply.body, reply.headers, reply.source).into())
 
 
 def download(

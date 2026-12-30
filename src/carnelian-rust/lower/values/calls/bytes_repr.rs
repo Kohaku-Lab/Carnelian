@@ -126,10 +126,10 @@ impl Lowerer<'_> {
     fn can_repr(&self, ty: &Type, seen: &HashSet<String>) -> bool {
         !ty.has(&|one| match one {
             Type::Rust(_) | Type::Any(..) | Type::Function(_) | Type::None => true,
-            Type::Class(name, _) if !seen.contains(name) && !self.shown.custom.contains(name) => {
+            Type::Class(id, _) if !self.shown.custom.contains(&id.path) => {
                 let mut next = seen.clone();
-                next.insert(name.clone());
-                self.fields.get(name).is_some_and(|fs| fs.iter().any(|f| !self.can_repr(f, &next)))
+                let fields = self.fields.get(&id.path).into_iter().flatten();
+                next.insert(id.path.clone()) && fields.into_iter().any(|f| !self.can_repr(f, &next))
             }
 
             Type::Enum(of) if !seen.contains(&of.name) => {
@@ -177,8 +177,7 @@ impl Lowerer<'_> {
 
             Type::Dict(key, value) => {
                 self.needs(Helper::ReprDict);
-                self.is_shown(key);
-                self.is_shown(value);
+                [key, value].into_iter().for_each(|one| self.is_shown(one));
             }
 
             Type::Set(item) => {
@@ -216,7 +215,8 @@ impl Lowerer<'_> {
                 parts.iter().for_each(|part| self.is_shown(part));
             }
 
-            Type::Class(name, args) => {
+            Type::Class(id, args) => {
+                let name = &id.path;
                 args.iter().for_each(|arg| self.is_shown(arg));
                 if !self.shown.types.insert(name.clone()) {
                     return;

@@ -52,7 +52,7 @@ class Choice:
 
 def opaque() -> int:
     rust:
-        let p = Player::new(String::new(), 2);
+        let p = PlayerRef::new(String::new(), 2);
         let _other = p.clone();
         2
 
@@ -84,14 +84,14 @@ def add(n: int) -> int:
 HANDWRITTEN = """
 pub mod python {
     use pyo3::prelude::*;
-    use crate::made::Player;
+    use crate::made::PlayerRef;
 
     pub fn add_to(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module.add_function(wrap_pyfunction!(first_hit, module)?)
     }
 
     #[pyfunction]
-    fn first_hit(players: Vec<Player>) {
+    fn first_hit(players: Vec<PlayerRef>) {
         players[0].hit(1);
     }
 }
@@ -112,7 +112,7 @@ def players(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
     for name in ("opaque", "score", "explicit"):
         body = rust.split(f"fn call_{name}(")[1].split("\n    }")[0]
         assert (".detach(" in body) == (name == "explicit")
-    for name in ("Player", "Team", "Pick", "Ticket"):
+    for name in ("PlayerRef", "TeamRef", "Pick", "Ticket"):
         fields = rust.split(f"pub struct {name} {{")[1].split("}")[0].strip()
         assert fields == f"value: owner::Local<super::{name}>,"
     return build_extension("players", rust, handwritten=HANDWRITTEN)

@@ -31,7 +31,8 @@ impl Lowerer<'_> {
     /// Whether objects of this type stay behind a name that everybody who has one shares. Only what is in
     /// them has to be borrowed.
     pub fn is_handle(&self, ty: &Type) -> bool {
-        by_steps() && matches!(ty, Type::Class(name, _) if !self.errors.contains(name))
+        by_steps()
+            && matches!(ty, Type::Class(name, _) if !name.is_error && !crate::types::is_of_project(name))
     }
 
     /// A variable, or what it refers to where that is small.

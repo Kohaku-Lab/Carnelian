@@ -30,8 +30,8 @@ impl Checker {
     /// The type of a crate with this path and these types in its brackets.
     pub fn rust_type(&self, path: &str, args: Vec<Type>) -> Option<Type> {
         // Data of the project itself is known like that of another file.
-        if self.classes.contains(path) {
-            return Some(Type::Class(path.to_owned(), args));
+        if let Some(name) = self.class_names.get(path) {
+            return Some(Type::Class(name.clone(), args));
         }
         if let Some(one) = self.enums.get(path) {
             return Some(Type::Enum(Box::new(one.clone())));

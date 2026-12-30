@@ -106,7 +106,7 @@ impl Checker {
         let owners = program
             .classes
             .iter()
-            .map(|c| (&c.name, &c.consts))
+            .map(|c| (&c.name.path, &c.consts))
             .chain(program.enums.iter().map(|e| (&e.name, &e.consts)));
         for (owner, items) in owners {
             constants.extend(items.iter().map(|one| (format!("{owner}.{}", one.name), one)));

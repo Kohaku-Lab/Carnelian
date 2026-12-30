@@ -1,7 +1,70 @@
 //! Types that a program declares, and numbers of a size.
 
+use std::cmp::Ordering;
+use std::hash::{Hash, Hasher};
+use std::ops::Deref;
+use std::sync::Arc;
+
 use crate::syntax::tree::OWN;
 use crate::types::Type;
+
+/// A class has the same identity wherever its path points to the same declaration.
+#[derive(Clone, Debug)]
+pub struct ClassName {
+    pub path: String,
+    pub is_error: bool,
+    /// The Rust name of the data, without the module path.
+    pub rust: String,
+}
+
+impl ClassName {
+    /// The name assigned at the declaration, with the path used by this module.
+    pub fn of(path: &str, is_error: bool, taken: &std::collections::HashSet<String>) -> Arc<Self> {
+        use crate::types::rust::{choose, RustKind};
+        let rust = choose(crate::types::short(path), RustKind::Type, taken);
+        Arc::new(Self { path: path.to_owned(), is_error, rust })
+    }
+}
+
+impl Deref for ClassName {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.path
+    }
+}
+
+impl std::fmt::Display for ClassName {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(&self.path)
+    }
+}
+
+impl PartialEq for ClassName {
+    fn eq(&self, other: &Self) -> bool {
+        self.path == other.path
+    }
+}
+
+impl Eq for ClassName {}
+
+impl Hash for ClassName {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.path.hash(state);
+    }
+}
+
+impl PartialOrd for ClassName {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for ClassName {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.path.cmp(&other.path)
+    }
+}
 
 /// An enum of the program, with what a type has to know about its values.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

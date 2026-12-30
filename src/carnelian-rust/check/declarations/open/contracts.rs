@@ -157,7 +157,7 @@ impl Checker {
 
     /// Checks that a method for a trait or parent class of another file shares nothing unknown there.
     pub fn keeps_word(&mut self, program: &Program) {
-        let classes = program.classes.iter().map(|one| (&one.name, &one.methods));
+        let classes = program.classes.iter().map(|one| (&one.name.path, &one.methods));
         let enums = program.enums.iter().map(|one| (&one.name, &one.methods));
         let mut wrong = Vec::new();
 

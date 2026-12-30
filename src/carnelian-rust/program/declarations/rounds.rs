@@ -8,7 +8,7 @@ use crate::types::Type;
 impl Program {
     /// Whether an object of this file may be in itself, however far inside.
     pub fn has_rounds(&self) -> bool {
-        let classes = self.classes.iter().map(|one| &one.name);
+        let classes = self.classes.iter().map(|one| &one.name.path);
         classes.chain(self.enums.iter().map(|one| &one.name)).any(|one| self.holds_itself(one))
     }
 
@@ -20,7 +20,7 @@ impl Program {
         while let Some(one) = open.pop() {
             for ty in self.held_by(&one) {
                 let is_there = |ty: &Type| match ty {
-                    Type::Class(of, _) => of == name,
+                    Type::Class(of, _) => of.path == name,
                     Type::Enum(of) => of.name == name,
                     // It may be of any class below.
                     Type::Any(..) => true,
@@ -39,13 +39,14 @@ impl Program {
 
     /// The names of all classes and enums that this file knows.
     fn named(&self) -> impl Iterator<Item = &String> {
-        let classes = self.classes.iter().chain(&self.others).map(|one| &one.name);
+        let classes = self.classes.iter().chain(&self.others).map(|one| &one.name.path);
         classes.chain(self.enums.iter().chain(&self.other_enums).map(|one| &one.name))
     }
 
     /// The types of the fields of a class, or of the parts of an enum.
     fn held_by<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Type> {
-        let classes = self.classes.iter().chain(&self.others).filter(move |one| one.name == name);
+        let classes =
+            self.classes.iter().chain(&self.others).filter(move |one| one.name.path == name);
         let enums = self.enums.iter().chain(&self.other_enums).filter(move |one| one.name == name);
 
         let parts = enums.flat_map(|one| &one.variants).flat_map(|one| &one.parts);
@@ -56,7 +57,7 @@ impl Program {
 /// Whether a type is the class or the enum of this name.
 fn is_named(ty: &Type, name: &str) -> bool {
     match ty {
-        Type::Class(of, _) => of == name,
+        Type::Class(of, _) => of.path == name,
         Type::Enum(of) => of.name == name,
         _ => false,
     }

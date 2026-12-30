@@ -185,7 +185,8 @@ impl Checker {
         let mut found = None;
         ty.mapped(&mut |one| {
             let names: Vec<&String> = match &one {
-                Type::Class(name, _) | Type::Any(name, _) | Type::Distinct(name, _) => vec![name],
+                Type::Class(name, _) => vec![&name.path],
+                Type::Any(name, _) | Type::Distinct(name, _) => vec![name],
                 Type::Enum(of) => vec![&of.name],
                 Type::Param(of) => of.traits.iter().collect(),
                 _ => Vec::new(),
@@ -215,7 +216,8 @@ fn private_type_in(ty: &Type) -> Option<String> {
     let mut found = None;
     ty.clone().mapped(&mut |one| {
         let names: Vec<&String> = match &one {
-            Type::Class(name, _) | Type::Any(name, _) | Type::Distinct(name, _) => vec![name],
+            Type::Class(name, _) => vec![&name.path],
+            Type::Any(name, _) | Type::Distinct(name, _) => vec![name],
             Type::Enum(of) => vec![&of.name],
             Type::Param(of) => of.traits.iter().collect(),
             _ => Vec::new(),

@@ -114,6 +114,11 @@ pub fn rust_ident(text: &str, kind: RustKind) -> String {
     }
 }
 
+/// The Rust identifier reserved by the shared handle of a class.
+pub fn reference(name: &str) -> String {
+    rust_ident(&format!("{name}Ref"), RustKind::Type)
+}
+
 /// The Rust identifier for `text` of `kind`, appending `_` until not present in `taken`.
 pub fn choose(text: &str, kind: RustKind, taken: &HashSet<String>) -> String {
     let mut out = rust_ident(text, kind);

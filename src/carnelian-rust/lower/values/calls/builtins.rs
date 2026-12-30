@@ -129,9 +129,7 @@ impl Lowerer<'_> {
         if super::has_bytes(&value.ty) {
             return self.shown_bytes(value);
         }
-        if matches!(value.ty, Type::Rust(_))
-            || value.ty.key().is_some_and(|n| self.errors.contains(n))
-        {
+        if matches!(value.ty, Type::Rust(_)) || value.ty.key().is_some_and(|n| self.is_error(n)) {
             return self.plain(value).method("to_string", vec![]);
         }
 
@@ -155,7 +153,7 @@ impl Lowerer<'_> {
             }
 
             Type::Bool => (self.shown(value), Rep::Slice),
-            ty if ty.key().is_some_and(|name| self.errors.contains(name)) => {
+            ty if ty.key().is_some_and(|name| self.is_error(name)) => {
                 (self.plain(value).method("to_string", vec![]), Rep::New)
             }
             _ => (self.shown(value), Rep::New),

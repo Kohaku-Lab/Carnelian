@@ -149,7 +149,11 @@ fn known_of(all: &mut Vec<(&String, &Data)>, has: &dyn Fn(&str, &str) -> bool) -
 fn first(path: &str, data: &Data, has: &dyn Fn(&str, &str) -> bool) -> Type {
     let name = path.to_owned();
     match data {
-        Data::Fields(_) => Type::Class(name, Vec::new()),
+        Data::Fields(_) => {
+            let id = crate::types::ClassName::of(path, false, &Default::default());
+            Type::Class(id, Vec::new())
+        }
+
         Data::Variants(_) => Type::Enum(Box::new(Named {
             members: Vec::new(),
             is_key: has(path, "std::hash::Hash") && has(path, "std::cmp::Eq"),

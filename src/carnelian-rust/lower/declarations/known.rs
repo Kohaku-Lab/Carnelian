@@ -74,6 +74,7 @@ pub struct Lowerer<'a> {
     pub consts: HashSet<String>,
     /// The names of the fields of each class, and the places of those that are none of what makes one.
     pub field_names: HashMap<String, Vec<String>>,
+    pub classes: HashMap<String, std::sync::Arc<crate::types::ClassName>>,
     pub hidden: HashMap<String, Option<Vec<usize>>>,
     /// The traits of other files that methods belong to, and those that this file calls.
     pub brought: BTreeMap<(String, String), String>,
@@ -87,8 +88,6 @@ pub struct Lowerer<'a> {
     pub boxed: BoxedInfo,
     /// The parts of each variant of an enum, by the names of both.
     pub variants: HashMap<(String, String), Vec<program::Param>>,
-    /// The classes that are errors.
-    pub errors: HashSet<String>,
     /// The methods of the classes above each class that belong to no trait of the program.
     pub above: HashMap<String, BTreeSet<String>>,
     /// The types that the program writes via `crn::Repr`, and those with custom `__repr__`.
@@ -178,7 +177,7 @@ impl<'a> Lowerer<'a> {
 
     /// The Rust name for a field of `of`, escaping `cause` on error classes.
     pub fn field_of(&self, of: &program::Expr, field: &str) -> String {
-        let is_error = of.ty.bare().key().is_some_and(|c| self.errors.contains(c));
+        let is_error = of.ty.bare().key().is_some_and(|c| self.is_error(c));
         crate::lower::names::field_name(field, is_error)
     }
 
@@ -204,17 +203,17 @@ impl<'a> Lowerer<'a> {
             imports: program.imports.clone(),
             consts: program.consts.iter().map(|one| const_name(&one.name)).collect(),
             field_names: of_fields(program, |field| field.name.clone()),
+            classes: classes(program).map(|c| (c.name.path.clone(), c.name.clone())).collect(),
             hidden: super::classes::hidden_fields(program),
             brought: program.brought.clone(),
             uses: BTreeSet::new(),
+
             far: far(program),
             has_open_text: writes_open_text(program),
-
             fields: of_fields(program, |field| field.ty.clone()),
             boxed: boxed_info(program),
             variants: variants_of(program).into_iter().collect(),
-            errors: classes(program).filter(|c| c.is_error).map(|c| c.name.clone()).collect(),
-            above: classes(program).map(|one| (one.name.clone(), above(program, one))).collect(),
+            above: classes(program).map(|c| (c.name.path.clone(), above(program, c))).collect(),
             shown: shown_info(program),
             sets: set_names(program).into_iter().chain(program.sets.clone()).collect(),
             conversions: BTreeSet::new(),
@@ -245,7 +244,7 @@ fn classes(program: &Program) -> impl Iterator<Item = &Class> {
 /// The names of the methods without a trait that the classes above this one have.
 fn above(program: &Program, class: &Class) -> BTreeSet<String> {
     let Some(parent) = class.parent.as_ref() else { return BTreeSet::new() };
-    let Some(one) = classes(program).find(|one| one.name == *parent) else {
+    let Some(one) = classes(program).find(|one| one.name.path == *parent) else {
         return BTreeSet::new();
     };
     let own = one.methods.iter().filter(|method| method.contract.is_none());
@@ -254,7 +253,7 @@ fn above(program: &Program, class: &Class) -> BTreeSet<String> {
 
 /// Something about each field of each class.
 fn of_fields<T>(program: &Program, what: impl Fn(&Param) -> T) -> HashMap<String, Vec<T>> {
-    classes(program).map(|c| (c.name.clone(), c.fields.iter().map(&what).collect())).collect()
+    classes(program).map(|c| (c.name.path.clone(), c.fields.iter().map(&what).collect())).collect()
 }
 
 /// The trait of each method that a type of the language or of a crate gets, by its key and its name.
@@ -274,17 +273,17 @@ fn with_traits(program: &Program) -> HashSet<String> {
     let mut found: HashSet<String> = program.any_classes.iter().cloned().collect();
     for one in &program.classes {
         if !one.kept.is_empty() {
-            found.insert(one.name.clone());
+            found.insert(one.name.path.clone());
         }
         if one.parent.is_some() {
-            found.insert(one.name.clone());
+            found.insert(one.name.path.clone());
         }
 
         let mut parent = one.parent.as_deref();
         while let Some(name) = parent {
             found.insert(name.to_owned());
             parent = classes(program)
-                .find(|class| class.name == name)
+                .find(|class| class.name.path == name)
                 .and_then(|class| class.parent.as_deref());
         }
     }

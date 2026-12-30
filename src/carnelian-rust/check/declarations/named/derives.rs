@@ -180,7 +180,7 @@ impl Checker {
     pub fn has_copy(&self, ty: &Type) -> bool {
         match ty {
             Type::Class(name, args) => {
-                self.copied.contains(name) && args.iter().all(|arg| self.has_copy(arg))
+                self.copied.contains(&name.path) && args.iter().all(|arg| self.has_copy(arg))
             }
             Type::Enum(one) => one.is_plain || self.copied.contains(&one.name),
             Type::Tuple(parts) => parts.iter().all(|part| self.has_copy(part)),

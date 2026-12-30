@@ -1,8 +1,8 @@
 //! New things, names for what is there, and new values for a place.
 
 use crate::lower::forms::{Expr, Helper, StmtKind};
-use crate::lower::names::{field_name, type_name};
-use crate::lower::stepped::{is_shared, shared, shared_as, Stepped};
+use crate::lower::names::{data_name, field_name};
+use crate::lower::stepped::{is_shared, shared_as, Stepped};
 use crate::program::{self, ConstRef, ExprKind};
 use crate::steps::{Link, Make, Place, Slot};
 use crate::types::Type;
@@ -36,20 +36,18 @@ impl<'s> Stepped<'s, '_> {
     /// An object of a class in its `__init__`.
     fn object(&mut self, class: &str, fields: &[Slot]) -> Expr {
         let names = self.low.field_names.get(class).cloned().unwrap_or_default();
-        let is_error = self.low.errors.contains(class);
+        let is_error = self.low.is_error(class);
         let fields: Vec<(String, Expr)> = names
             .iter()
             .zip(fields)
             .map(|(name, slot)| (field_name(name, is_error), self.kept(*slot)))
             .collect();
 
-        match is_error {
-            true => Expr::Record { name: "Self".to_owned(), fields },
-            false => {
-                let name = format!("{}Data", type_name(class));
-                Expr::call("Self", shared(Expr::Record { name, fields }))
-            }
+        if is_error {
+            return Expr::Record { name: "Self".to_owned(), fields };
         }
+        let name = data_name(&self.low.classes[class]);
+        Expr::call("Self::from", Expr::Record { name, fields })
     }
 
     /// The value of the program that something new stands for.

@@ -7,7 +7,7 @@ use crate::lower::errors::{case_name, full_name};
 use crate::lower::forms::{
     Binding, Helper, Owns, PyClass, PyDefault, PyEnum, PyFunction, PyParam, Way,
 };
-use crate::lower::names::{field_name, method_name, name, type_name};
+use crate::lower::names::{field_name, handle_name, method_name, name};
 use crate::lower::python::defaults::{inside, shared_literal, shown, with_default};
 use crate::lower::python::enums::{from_near, in_python, outside, python_consts, scalars, uses};
 use crate::lower::python::ways::way;
@@ -72,7 +72,7 @@ impl Lowerer<'_> {
             let raises_as =
                 self.raised_type(&full_name(&maker.name, Some(&one.name)), &maker.raises);
             PyFunction {
-                rust: format!("{}::new", type_name(&one.name)),
+                rust: format!("{}::new", handle_name(&one.name)),
                 raises_as: raises_as.filter(|_| maker.raises.len() > 1),
                 ..made
             }
@@ -99,11 +99,12 @@ impl Lowerer<'_> {
                 method.releases = false;
             }
         }
-        let consts = if one.is_error { Vec::new() } else { python_consts(&one.name, &one.consts) };
+        let name = handle_name(&one.name);
+        let consts = if one.is_error { Vec::new() } else { python_consts(&name, &one.consts) };
 
         PyClass {
-            name: type_name(&one.name),
-            python: one.name.clone(),
+            name,
+            python: one.name.path.clone(),
             doc: one.doc.clone(),
             consts,
             fields,
@@ -164,7 +165,7 @@ impl Lowerer<'_> {
         let mut params: Vec<PyParam> = params.collect();
 
         let itself = class.filter(|_| !by_steps() && one.receiver == Some(Mode::Mutable));
-        meet(&mut params, itself);
+        meet(&mut params, itself.and_then(|name| self.classes.get(name)));
 
         let written = if one.gives_own.is_some() { in_python } else { outside };
         let is_several = one.raises.len() > 1;
@@ -191,7 +192,10 @@ impl Lowerer<'_> {
             gives_itself: one.gives_itself,
             params,
 
-            gives: itself_or(class.filter(|_| one.gives_itself), &one.gives),
+            gives: itself_or(
+                class.filter(|_| one.gives_itself).and_then(|key| self.classes.get(key)),
+                &one.gives,
+            ),
             returns_handle: by_steps()
                 && one.gives_own.is_none()
                 && matches!(one.gives, Type::List(_) | Type::Dict(..) | Type::Set(_)),
@@ -238,7 +242,7 @@ impl Lowerer<'_> {
 
 /// Notes which arguments could be the same as one that changes, or have it in them. `itself` is the
 /// class of a method that changes its object.
-fn meet(params: &mut [PyParam], itself: Option<&str>) {
+fn meet(params: &mut [PyParam], itself: Option<&std::sync::Arc<crate::types::ClassName>>) {
     let changed = params
         .iter()
         .enumerate()
@@ -254,7 +258,7 @@ fn meet(params: &mut [PyParam], itself: Option<&str>) {
         });
         param.meets = others.map(|(_, name, _)| name.clone()).collect();
 
-        let class = itself.map(|name| Type::Class(name.to_owned(), Vec::new()));
+        let class = itself.map(|name| Type::Class(name.clone(), Vec::new()));
         if class.is_some_and(|class| may_hold(&param.ty, &class)) {
             param.meets.push("self".to_owned());
         }
@@ -277,9 +281,9 @@ fn may_hold(ty: &Type, changed: &Type) -> bool {
 }
 
 /// The object itself where a method gives that, or else what it gives.
-fn itself_or(class: Option<&str>, gives: &Type) -> Type {
+fn itself_or(class: Option<&std::sync::Arc<crate::types::ClassName>>, gives: &Type) -> Type {
     match class {
-        Some(class) => Type::Class(class.to_owned(), Vec::new()),
+        Some(class) => Type::Class(class.clone(), Vec::new()),
         None => gives.clone(),
     }
 }

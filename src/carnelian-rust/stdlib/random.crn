@@ -144,9 +144,13 @@ def _fresh() -> Rng:
     """Gives a generator for one call. Its seed comes from one that each thread keeps."""
     rust:
         thread_local! {
-            static SEEDS: std::cell::RefCell<Rng> = std::cell::RefCell::new(Rng::new(None));
+            static SEEDS: std::cell::Cell<i64> = std::cell::Cell::new(_any_seed());
         }
-        Rng::new(Some(SEEDS.with_borrow_mut(|seeds| seeds._next_word() as i64)))
+        SEEDS.with(|seed| {
+            let (next, word) = _step(seed.get());
+            seed.set(next);
+            Rng::new(Some(word as i64)).into()
+        })
 
 
 def _any_seed() -> int:

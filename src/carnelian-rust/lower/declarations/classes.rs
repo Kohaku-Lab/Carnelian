@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Field, Function, Struct};
-use crate::lower::names::{field_name, type_name};
+use crate::lower::names::{data_name, field_name, handle_name};
 use crate::lower::stepped::{is_shared, shared};
 use crate::lower::types::owned;
 use crate::lower::values::calls::{has_bytes, wrap_held};
@@ -25,13 +25,13 @@ pub fn boxed_info(program: &Program) -> BoxedInfo {
         .filter(|class| class.fields.iter().any(|field| field.boxed))
         .map(|class| {
             let names = class.fields.iter().filter(|f| f.boxed).map(|f| f.name.clone()).collect();
-            (class.name.clone(), names)
+            (class.name.path.clone(), names)
         })
         .collect();
 
     let drops = all()
         .filter(|class| class.fields.iter().any(|field| is_self_boxed(class, field)))
-        .map(|class| class.name.clone())
+        .map(|class| class.name.path.clone())
         .collect();
     BoxedInfo { fields, drops }
 }
@@ -39,7 +39,7 @@ pub fn boxed_info(program: &Program) -> BoxedInfo {
 /// Fields that `new` fills in, or `None` where the call fills in all fields in order.
 pub fn hidden_fields(program: &Program) -> HashMap<String, Option<Vec<usize>>> {
     let all = program.classes.iter().chain(&program.others);
-    all.map(|one| (one.name.clone(), (!one.ordered_fields()).then(|| one.hidden()))).collect()
+    all.map(|one| (one.name.path.clone(), (!one.ordered_fields()).then(|| one.hidden()))).collect()
 }
 
 /// Whether `field` holds `Option<Box<Self>>` for `class`.
@@ -88,7 +88,8 @@ impl Lowerer<'_> {
             record: Default::default(),
             ordered_fields: one.ordered_fields(),
             public: is_public(&one.name),
-            name: type_name(&one.name),
+            name: handle_name(&one.name),
+            data: data_name(&one.name),
             written: short(&one.name).to_owned(),
             doc: one.doc.clone(),
 

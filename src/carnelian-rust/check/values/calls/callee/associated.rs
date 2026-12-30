@@ -84,7 +84,7 @@ impl Checker {
         }
 
         let (owner, class_types) = match &of.ty {
-            Type::Class(class, types) => (class.clone(), types.clone()),
+            Type::Class(class, types) => (class.path.clone(), types.clone()),
             Type::Enum(one) => (one.name.clone(), Vec::new()),
             _ => return self.not_called(how.args),
         };

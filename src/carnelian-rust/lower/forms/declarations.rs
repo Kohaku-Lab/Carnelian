@@ -8,6 +8,7 @@ use crate::source::Span;
 pub struct Struct {
     pub public: bool,
     pub name: String,
+    pub data: String,
     /// Its name in the program.
     pub written: String,
     /// The text that says what it is for.

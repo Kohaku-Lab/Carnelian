@@ -1,0 +1,91 @@
+"""The names and constructors of class data and handles in Rust."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from crates import build, to_rust
+
+
+@pytest.mark.parametrize(
+    ("model", "host"),
+    [
+        (
+            """class Player:
+    points: int = 3
+
+    def win(mutable self):
+        self.points += 1
+
+
+class PlayerRef:
+    player: Player
+
+
+def read(other: PlayerRef) -> int:
+    return other.player.points
+""",
+            """let data = Player::default();
+    assert_eq!(data.points, 3);
+    let first = PlayerRef::from(data);
+    let second = first.clone();
+    first.win();
+    assert_eq!(second.borrow().points, 4);
+    assert_eq!(second, PlayerRef::new(4));
+    assert_eq!(format!("{second:?}"), "Player { points: 4 }");
+    let other = PlayerRef_::new(second);
+    assert_eq!(read(&other.into()), 4);""",
+        ),
+        (
+            """class Pair[T]:
+    left: T
+    right: T
+
+    def __init__(self, value: T):
+        self.left = value
+        self.right = value
+""",
+            """let data: Pair<i64> = Pair::new(&5);
+    assert_eq!(data.left, 5);
+    assert_eq!(data.right, 5);
+    let shared = PairRef::new(&5);
+    assert_eq!(shared, PairRef::from(data));""",
+        ),
+    ],
+    ids=["collision", "generic"],
+)
+def test_rust_constructs_data_and_handles(tmp_path: Path, monkeypatch, model, host):
+    """The caller can keep data by value or share changes between handles."""
+    monkeypatch.setenv("CARNELIAN_STEPS", "1")
+    source = tmp_path / "model.crn"
+    source.write_text(model, encoding="utf-8")
+    rust = f"pub mod model {{\n{to_rust(source)}\n}}\nuse model::*;\nfn main() {{\n    {host}\n}}"
+    binary = build("handles", {"caller": rust})["caller"]
+    subprocess.run([binary], check=True)
+
+
+def test_an_import_keeps_the_names_from_its_file(tmp_path: Path):
+    """A caller imports a class under a new name alongside a local class of the original name."""
+    model = "class Player:\n    hp: int\n\n\nclass PlayerRef:\n    hp: int\n"
+    caller = """from .model import Player as Guest, PlayerRef as Owner
+
+
+class Player:
+    guest: Guest
+
+
+def main():
+    print(Player(Guest(3)).guest.hp, Owner(4).hp)
+"""
+    (tmp_path / "model.crn").write_text(model, encoding="utf-8")
+    (tmp_path / "main.crn").write_text(caller, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", "main.crn"],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1", "RUSTFLAGS": "-Dwarnings"},
+    )
+    assert (ran.returncode, ran.stdout, ran.stderr) == (0, "3 4\n", "")

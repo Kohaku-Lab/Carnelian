@@ -239,7 +239,7 @@ impl Stepped<'_, '_> {
         }
 
         let is_error = matches!(self.body.slots[slot].kind, Kind::Error(_))
-            || self.body.slots[slot].ty.key().is_some_and(|name| self.low.errors.contains(name));
+            || self.body.slots[slot].ty.key().is_some_and(|name| self.low.is_error(name));
         match is_error && self.body.slots[self.slots.of(slot)].given.is_none() {
             true => Expr::Name(self.name(slot)),
             false => {

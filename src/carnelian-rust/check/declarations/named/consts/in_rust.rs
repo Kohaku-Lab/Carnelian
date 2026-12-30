@@ -103,6 +103,15 @@ impl Checker {
             .map(|name| (rust_ident(&name.text, RustKind::Type), (name.text.as_str(), name.span)))
             .collect();
 
+        if self.by_steps {
+            for class in program.classes.iter().filter(|c| !c.is_error) {
+                let rust = crate::types::rust::reference(&class.name);
+                if !self.classes.contains(&rust) {
+                    self.refuse_synthetic(&rust, &format!("`{}`", class.name), &user_types);
+                }
+            }
+        }
+
         self.check_any_synthetics(program, &user_types);
         self.check_union_synthetics(program, &user_types);
     }
@@ -115,8 +124,8 @@ impl Checker {
     ) {
         for class in &program.classes {
             let has_sub =
-                program.classes.iter().any(|other| other.parent.as_ref() == Some(&class.name));
-            if !has_sub && !program.any_classes.contains(&class.name) {
+                program.classes.iter().any(|other| other.parent.as_ref() == Some(&class.name.path));
+            if !has_sub && !program.any_classes.contains(&class.name.path) {
                 continue;
             }
 

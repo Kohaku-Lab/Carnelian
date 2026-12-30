@@ -17,12 +17,12 @@ impl Checker {
         match ty.bare() {
             Type::Tuple(parts) => parts.iter().any(|part| self.has_identity(part)),
             Type::Class(name, _) if name.starts_with(ROOT) => {
-                let Some(class) = self.blueprints.get(name) else { return true };
+                let Some(class) = self.blueprints.get(&name.path) else { return true };
                 let changes = class.class.methods.iter().any(|method| {
                     method.receiver.as_ref().is_some_and(|r| r.mode == Mode::Mutable)
                 });
 
-                let fields = &self.heads[name].params;
+                let fields = &self.heads[&name.path].params;
                 changes
                     || fields.iter().any(|field| is_public(&field.name) && field.ty.can_change())
             }
@@ -38,8 +38,9 @@ impl Checker {
                 vec![(Step::Key, (**key).clone()), (Step::Item, (**value).clone())]
             }
 
-            Type::Class(name, _) | Type::Any(name, _) => {
-                let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
+            Type::Class(..) | Type::Any(..) => {
+                let head = ty.bare().key().and_then(|name| self.heads.get(name));
+                let fields = head.into_iter().flat_map(|head| &head.params);
                 let inside = |of: &Type| self.inside(ty.bare(), of);
                 fields.map(|one| (Step::Field(one.name.clone()), inside(&one.ty))).collect()
             }

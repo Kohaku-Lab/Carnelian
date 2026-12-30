@@ -70,6 +70,7 @@ pub struct Checker {
     pub shown: Vec<String>,
     /// The names of the classes, which are known before their heads are.
     pub classes: HashSet<String>,
+    pub class_names: HashMap<String, std::sync::Arc<crate::types::ClassName>>,
     /// The types that stand in the brackets of what is read, and those of each class.
     pub open: HashMap<String, TypeParam>,
     pub open_classes: HashMap<String, Vec<TypeParam>>,

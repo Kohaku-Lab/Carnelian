@@ -49,6 +49,9 @@ impl<'s> Stepped<'s, '_> {
 
     /// The Rust of one step.
     fn step(&mut self, step: &'s Step) -> Vec<StmtKind> {
+        // Whoever is lent something to change may move all that is in it, unless a call says less.
+        self.low.plan.asks = self.asks("anything", Vec::new());
+
         match step {
             Step::Make { into, what } => vec![self.make(*into, what)],
             Step::Name { into, place } => self.names(*into, place),

@@ -40,7 +40,7 @@ impl Checker {
                 if field_parser(module, class).is_none() {
                     return false;
                 }
-                name
+                &name.path
             }
 
             Type::Enum(one) if one.members.is_empty() => {
@@ -83,10 +83,10 @@ impl Checker {
 
             Type::Class(name, args)
                 if args.is_empty()
-                    && !self.errors.contains(name)
+                    && !name.is_error
                     && (!name.contains("::") || name.starts_with("super::")) =>
             {
-                if !seen.insert(name.clone()) {
+                if !seen.insert(name.path.clone()) {
                     return;
                 }
                 self.record_class(name, direction, span, seen);

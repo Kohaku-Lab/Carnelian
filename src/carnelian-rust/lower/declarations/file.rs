@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Enum, Helper, Module, Record, Standard, Struct};
-use crate::lower::names::type_name;
+use crate::lower::names::{handle_name, type_name};
 use crate::lower::types::owned;
 use crate::program::{self, Program};
 use crate::source::SourceFile;
@@ -88,11 +88,11 @@ fn parents(program: &Program) -> BTreeMap<String, String> {
             let mut next = class.parent.as_deref();
 
             while let Some(name) = next {
+                let parent = all.iter().find(|one| one.name.path == name)?;
                 if visible(name) {
-                    return Some((type_name(&class.name), type_name(name)));
+                    return Some((handle_name(&class.name), handle_name(&parent.name)));
                 }
-                next =
-                    all.iter().find(|one| one.name == name).and_then(|one| one.parent.as_deref());
+                next = parent.parent.as_deref();
             }
             None
         })
@@ -110,14 +110,14 @@ fn mark_shown(
         program.shown_args.iter().for_each(|ty| lowerer.is_shown(ty));
     }
     for class in &program.classes {
-        if program.shown.contains(&class.name) && class.generics.is_empty() {
+        if program.shown.contains(&class.name.path) && class.generics.is_empty() {
             lowerer.is_shown(&crate::types::Type::Class(class.name.clone(), Vec::new()));
         }
     }
 
     for (one, class) in structs.iter_mut().zip(&program.classes) {
-        one.is_shown = lowerer.shown.types.contains(&class.name);
-        one.is_cross_shown = program.shown.contains(&class.name);
+        one.is_shown = lowerer.shown.types.contains(&class.name.path);
+        one.is_cross_shown = program.shown.contains(&class.name.path);
     }
 
     for (one, written) in enums.iter_mut().zip(&program.enums) {
@@ -181,7 +181,7 @@ impl Lowerer<'_> {
     /// What another file declares and this one writes as text, by a rule of its own.
     fn shown_of_others(&mut self, program: &Program) -> (Vec<Struct>, Vec<Enum>) {
         let structs = program.others.iter().filter_map(|one| {
-            let is_shown = self.shown.types.contains(&one.name);
+            let is_shown = self.shown.types.contains(&one.name.path);
             is_shown.then(|| self.class(one))
         });
         let structs = structs.collect();

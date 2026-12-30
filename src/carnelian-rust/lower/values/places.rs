@@ -12,7 +12,7 @@ impl Lowerer<'_> {
     pub fn place(&mut self, place: &program::Expr) -> Lowered {
         match &place.kind {
             ExprKind::Field { of, name } => {
-                let is_error = of.ty.bare().key().is_some_and(|c| self.errors.contains(c));
+                let is_error = of.ty.bare().key().is_some_and(|c| self.is_error(c));
                 let (of, name) =
                     (self.place(of).expr, crate::lower::names::field_name(name, is_error));
                 Lowered::new(Expr::Field { of: Box::new(of), name }, Rep::Place)

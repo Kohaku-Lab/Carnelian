@@ -49,6 +49,7 @@ impl Shared {
 
         self.records.note(program, here);
         self.shown.note_all(here, &program.shown);
+
         let all = || program.classes.iter().chain(&program.others);
         for class in all() {
             let mut parent = class.parent.as_deref();
@@ -56,7 +57,7 @@ impl Shared {
                 if name.contains("::") && is_public(short(name)) {
                     self.any.note_one(here, name);
                 }
-                parent = all().find(|one| one.name == name).and_then(|one| one.parent.as_deref());
+                parent = all().find(|c| c.name.path == name).and_then(|c| c.parent.as_deref());
             }
         }
 

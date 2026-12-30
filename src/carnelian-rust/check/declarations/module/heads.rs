@@ -20,6 +20,7 @@ impl Checker {
             }
         }
 
+        self.name_classes();
         for item in &module.items {
             if let Item::Class(one) = item {
                 let open = self.type_params(&one.generics);

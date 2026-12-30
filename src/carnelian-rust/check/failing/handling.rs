@@ -27,7 +27,7 @@ impl Checker {
         let name = handler.name.as_ref()?;
         let own = match handler.errors.as_slice() {
             [only] if self.errors.contains(&self.full(&only.text)) => {
-                Some(Type::Class(self.full(&only.text), Vec::new()))
+                Some(self.own_type(&self.full(&only.text)))
             }
             [only] => self.taken_type(&only.text).and_then(|path| self.rust_type(path, Vec::new())),
             _ => None,

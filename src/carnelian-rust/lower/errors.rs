@@ -76,17 +76,18 @@ fn owner(program: &Program, function: &Function, class: Option<&str>) -> Option<
     let classes = || program.classes.iter().chain(&program.others);
 
     while let Some(name) = here {
-        let Some(class) = classes().find(|one| one.name == name) else {
+        let Some(class) = classes().find(|one| one.name.path == name) else {
             break;
         };
         here = class.parent.clone();
 
-        let Some(above) = here.as_ref().and_then(|name| classes().find(|one| one.name == *name))
+        let Some(above) =
+            here.as_ref().and_then(|name| classes().find(|one| one.name.path == *name))
         else {
             break;
         };
         if above.methods.iter().any(|one| one.name == wanted) {
-            found = Some(above.name.clone());
+            found = Some(above.name.path.clone());
         }
     }
     found

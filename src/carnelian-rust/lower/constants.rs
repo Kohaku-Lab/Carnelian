@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Const, Expr, StmtKind};
-use crate::lower::names::{const_name, name, path, type_name};
+use crate::lower::names::{const_name, name, path};
 use crate::lower::stepped::is_shared;
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
@@ -96,7 +96,7 @@ impl Lowerer<'_> {
             // One from a class above is that one, and no copy of it.
             if let ExprKind::ClassConst { of, name: which, .. } = &one.value.kind {
                 self.copies.truncate(copies);
-                made.value = class_accessor(&type_name(of), which);
+                made.value = class_accessor(&self.owner_name(of), which);
                 made.is_forward = true;
             }
         }
@@ -125,7 +125,7 @@ impl Lowerer<'_> {
 
     /// The value of a constant belonging to a class or an enum.
     pub fn class_const_value(&self, of: &str, which: &str, ty: &Type, lazy: bool) -> (Expr, Rep) {
-        let owner = type_name(of);
+        let owner = self.owner_name(of);
         if lazy {
             let call = class_accessor(&owner, which);
             if self.thread_local(ty) {

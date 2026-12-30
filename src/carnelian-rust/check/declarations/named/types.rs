@@ -100,11 +100,12 @@ impl Checker {
             }
 
             None => {
+                let Some(class) = self.class_names.get(name) else {
+                    return self.rust_type(name, Vec::new()).unwrap_or(Type::Broken);
+                };
                 let open = self.open_classes.get(name).into_iter().flatten();
-                Type::Class(
-                    name.to_owned(),
-                    open.map(|one| Type::Param(Box::new(one.clone()))).collect(),
-                )
+                let args = open.map(|one| Type::Param(Box::new(one.clone()))).collect();
+                Type::Class(class.clone(), args)
             }
         }
     }

@@ -6,7 +6,7 @@ mod items;
 mod kinds;
 
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
-use crate::lower::names::{copy_name, function_name, method_name, type_name};
+use crate::lower::names::{copy_name, method_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
 use crate::lower::stepped::{flow, is_shared, shared, shared_as, Stepped};
@@ -207,7 +207,7 @@ impl Stepped<'_, '_> {
             }
             Does::Function { name: function, types, open, changes, views, .. } => {
                 let args = self.arguments(args, open, (views, changes));
-                let function = function_name(function, &in_brackets(types));
+                let function = self.low.function_name(function, &in_brackets(types));
                 Some((Expr::Call { function, args }, as_it_is))
             }
 
@@ -223,7 +223,7 @@ impl Stepped<'_, '_> {
 
             Does::Static { class, class_types, name: method, types, open, changes, views } => {
                 let args = self.arguments(args, open, (views, changes));
-                let class = type_name(class) + &in_brackets(class_types);
+                let class = self.low.owner_name(class) + &in_brackets(class_types);
                 let function = format!("{class}::{}{}", method_name(method), in_brackets(types));
                 Some((Expr::Call { function, args }, as_it_is))
             }

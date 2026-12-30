@@ -23,8 +23,12 @@ pub fn class(out: &mut Rust, one: &Struct) {
         out.line(0, "#[allow(non_camel_case_types)]", origin);
     }
     out.line(0, &format!("impl{generics} {}{args} {{", one.name), origin);
+    if one.is_shared && one.maker.is_none() {
+        super::handles::new(out, one);
+    }
+
     class_consts(out, &one.written, &one.consts);
-    if one.maker.is_none() {
+    if !one.is_shared && one.maker.is_none() {
         default_new(out, one);
     }
 
@@ -39,6 +43,7 @@ pub fn class(out: &mut Rust, one: &Struct) {
     if let Some(maker) = &one.maker {
         function(out, 1, maker);
     }
+
     for method in &one.methods {
         out.line(0, "", None);
         function(out, 1, method);
@@ -57,28 +62,27 @@ fn holds(out: &mut Rust, one: &Struct) {
             out.line(0, "#[allow(non_camel_case_types)]", origin);
         }
         handle(out, one);
-        if one.can.iter().any(|ability| ability == "Debug") {
-            super::debug::handle(out, one);
-        }
+        super::handles::forward(out, one);
     }
 
     out.line(0, &format!("#[derive({})]", one.can.join(", ")), origin);
     if one.fields.iter().any(|field| has_upper(&field.name)) {
         out.line(0, "#[allow(non_snake_case)]", origin);
     }
-    let joined = one.is_shared && one.name.ends_with('_');
-    if joined || lower {
+    if is_lower_type(&one.data) || has_lower_type_param(&one.abilities.args) {
         out.line(0, "#[allow(non_camel_case_types)]", origin);
     }
 
     let holds = &one.abilities.holds;
-    let data = if one.is_shared { "Data" } else { "" };
-    out.line(0, &format!("{}struct {}{data}{holds} {{", public(one.public), one.name), origin);
+    out.line(0, &format!("{}struct {}{holds} {{", public(one.public), one.data), origin);
     for field in &one.fields {
         let text = format!("{}{}: {},", public(field.public), field.name, field.ty);
         out.line(1, &text, Some(field.span));
     }
     out.line(0, "}\n", origin);
+    if one.is_shared {
+        super::handles::data(out, one);
+    }
 }
 
 /// Writes the type that everybody who has an object holds: a pointer to what is in it.
@@ -87,7 +91,8 @@ fn handle(out: &mut Rust, one: &Struct) {
     let traits = traits.map(String::as_str).collect::<Vec<_>>().join(", ");
     let (word, name) = (public(one.public), &one.name);
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
-    let (holds, inside) = (&one.abilities.holds, format!("std::cell::RefCell<{name}Data{args}>"));
+    let holds = &one.abilities.holds;
+    let inside = format!("std::cell::RefCell<{}{args}>", one.data);
 
     let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
     let text = format!(
@@ -112,8 +117,7 @@ pub fn made(one: &Struct, fields: &str) -> String {
     let fields = format!("{{ {fields} }}").replace("{  }", "{}");
     match one.is_shared {
         true => {
-            let name = &one.name;
-            format!("Self(std::rc::Rc::new(std::cell::RefCell::new({name}Data {fields})))")
+            format!("Self::from({} {fields})", one.data)
         }
         false => format!("Self {fields}"),
     }
@@ -123,17 +127,17 @@ pub fn made(one: &Struct, fields: &str) -> String {
 fn default_impl(out: &mut Rust, one: &Struct) {
     let Some(defaults) = &one.defaults else { return };
     let values: Vec<String> = defaults.iter().map(|one| value(one, 0)).collect();
-    let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
-    line(0, &format!("\nimpl Default for {} {{", one.name));
-    line(1, "fn default() -> Self {");
     let new = if one.ordered_fields { "__from_fields" } else { "new" };
-    line(2, &format!("Self::{new}({})", values.join(", ")));
-    line(1, "}");
-    line(0, "}");
+    let body = format!("Self::{new}({})", values.join(", "));
+    super::handles::default_for(out, &one.data, &body, one.span);
+    if one.is_shared {
+        let body = format!("{}::default().into()", one.data);
+        super::handles::default_for(out, &one.name, &body, one.span);
+    }
 }
 
 /// Writes the generated `new` constructor for a class without a custom `__init__`.
-fn default_new(out: &mut Rust, one: &Struct) {
+pub(super) fn default_new(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
     let taken = one.fields.iter().filter(|field| field.value.is_none());
     let params: Vec<String> = taken.map(|field| format!("{}: {}", field.local, field.ty)).collect();
@@ -150,7 +154,9 @@ fn default_new(out: &mut Rust, one: &Struct) {
             out.line(1, "#[allow(non_snake_case)]", origin);
         }
         out.line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")), origin);
-        out.line(2, &made(one, &names.join(", ")), origin);
+        let fields = names.join(", ");
+        let object = format!("Self {{ {fields} }}").replace("{  }", "{}");
+        out.line(2, &object, origin);
         out.line(1, "}", origin);
     });
 }

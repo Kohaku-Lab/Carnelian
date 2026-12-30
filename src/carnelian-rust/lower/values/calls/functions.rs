@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt};
-use crate::lower::names::{field_name, function_name, method_name, type_name};
+use crate::lower::names::{field_name, method_name, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::{sized, Rep};
 use crate::program::{self, ExprKind};
@@ -42,7 +42,7 @@ impl Lowerer<'_> {
                 let types = in_brackets(&one.types);
                 let function = format!(
                     "{}{class_types}::{}{types}",
-                    type_name(&one.class),
+                    self.owner_name(&one.class),
                     method_name(&one.name)
                 );
                 block(lines, Expr::Call { function, args })
@@ -67,7 +67,7 @@ impl Lowerer<'_> {
     pub fn call(&mut self, function: &str, types: &[Type], args: &[program::Expr]) -> Expr {
         let (lines, args) = self.arguments(None, args);
 
-        let function = function_name(function, &in_brackets(types));
+        let function = self.function_name(function, &in_brackets(types));
         block(lines, Expr::Call { function, args })
     }
 
@@ -112,7 +112,7 @@ impl Lowerer<'_> {
             Type::Class(_, types) => in_brackets(types),
             _ => String::new(),
         };
-        let of = format!("{}{types}", type_name(class));
+        let of = format!("{}{types}", self.owner_name(class));
 
         // The Rust of the project says nothing about how one is made, so its fields are given.
         let is_of_rust = is_of_project(class);
@@ -139,7 +139,7 @@ impl Lowerer<'_> {
         }
 
         // `new` does not take what stays in the file, and this is that file.
-        let is_error = self.errors.contains(class);
+        let is_error = self.is_error(class);
         let fields = names.iter().zip(args).map(|(field, arg)| {
             let is_boxed = self.field_is_boxed(class, field);
             (field_name(field, is_error), self.box_arg(arg, is_boxed))
@@ -176,7 +176,7 @@ impl Lowerer<'_> {
     /// Notes the trait of another file that a method of a type belongs to. Rust has to know it to call it.
     pub fn brings(&mut self, of: &Type, method: &str) {
         let name = match of {
-            Type::Class(name, _) => name,
+            Type::Class(name, _) => &name.path,
             Type::Enum(one) => &one.name,
             _ => return,
         };

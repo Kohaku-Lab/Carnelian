@@ -245,7 +245,7 @@ impl Checker {
             }
             Type::Enum(one) => self.is_marked(&one.name, span),
 
-            Type::Class(name, _) if self.errors.contains(name) => {
+            Type::Class(name, _) if name.is_error => {
                 let message =
                     format!("`{}` is an error, and Python can only catch it", short(name));
                 self.wrong(Kind::Type, span, message);

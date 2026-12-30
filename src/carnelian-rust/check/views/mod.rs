@@ -98,7 +98,7 @@ impl Checker {
             Type::Tuple(parts) => parts.iter().any(any),
 
             Type::Class(name, _) => {
-                let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
+                let fields = self.heads.get(&name.path).into_iter().flat_map(|head| &head.params);
                 fields.into_iter().any(|one| any(&self.inside(of.bare(), &one.ty)))
             }
             Type::Enum(one) => {

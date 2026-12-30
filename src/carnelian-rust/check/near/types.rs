@@ -11,7 +11,7 @@ impl Checker {
         let all = all.filter_map(|name| Some((name, self.heads.get(name)?)));
 
         let made = all.map(|(name, head)| Class {
-            name: name.clone(),
+            name: self.class_names[name].clone(),
             doc: None,
             is_error: head.is_error,
             is_python: self.pythons.contains(name),

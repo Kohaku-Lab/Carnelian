@@ -205,7 +205,7 @@ impl Checker {
             let mut fields = &head.params;
             if head.gives.union().is_some() {
                 if let Type::Class(class, _) = &fields[0].ty {
-                    fields = &self.heads[class].params;
+                    fields = &self.heads[&class.path].params;
                 }
             }
             fields.iter().map(|part| part.ty.clone()).collect()

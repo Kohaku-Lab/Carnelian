@@ -86,7 +86,7 @@ impl Checker {
 
             match &one {
                 Type::Class(name, _) => {
-                    let Some(head) = self.heads.get(name) else { return Some(one) };
+                    let Some(head) = self.heads.get(&name.path) else { return Some(one) };
                     pending.extend(head.params.iter().map(|field| self.inside(&one, &field.ty)));
                 }
                 Type::Enum(info) => {
@@ -128,7 +128,7 @@ fn protected(program: &Program) -> (HashSet<Key>, HashSet<Key>) {
         calls.insert(key, callees);
     }
 
-    let classes = program.classes.iter().map(|c| (Some(&c.name), &c.consts));
+    let classes = program.classes.iter().map(|c| (Some(&c.name.path), &c.consts));
     let enums = program.enums.iter().map(|e| (Some(&e.name), &e.consts));
     for (owner, constants) in classes.chain(enums).chain([(None, &program.consts)]) {
         for one in constants.iter().filter(|c| !c.value.is_static_value()) {

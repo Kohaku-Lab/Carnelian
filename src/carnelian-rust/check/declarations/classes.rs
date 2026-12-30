@@ -5,7 +5,7 @@ use crate::diagnostics::Kind;
 use crate::program::{Class, Default, Expr, ExprKind, Function, MethodKind, Mode, Param};
 use crate::syntax::tree::{self, Item};
 use crate::syntax::write_param;
-use crate::types::Type;
+use crate::types::{ClassName, Type};
 
 impl Checker {
     /// Notes the name of a class as a type.
@@ -21,6 +21,29 @@ impl Checker {
         }
         if self.is_error(bases) {
             self.errors.insert(name.text.clone());
+        }
+    }
+
+    /// Give each class its name before resolving signatures, including forward references.
+    pub fn name_classes(&mut self) {
+        let mut taken = std::collections::HashSet::new();
+        if self.by_steps {
+            for name in self.classes.difference(&self.errors) {
+                taken.insert(crate::types::rust::reference(name));
+            }
+        }
+
+        let mut names: Vec<_> = self.classes.iter().collect();
+        names.sort();
+        for name in names {
+            let id = match self.heads.get(name).map(|head| &head.gives) {
+                Some(Type::Class(id, _)) => id.clone(),
+                _ => ClassName::of(name, self.errors.contains(name), &taken),
+            };
+            if !name.contains("::") {
+                taken.insert(id.rust.clone());
+            }
+            self.class_names.insert(name.clone(), id);
         }
     }
 
@@ -205,7 +228,7 @@ impl Checker {
         let consts = self.consts_of(&name, &class.consts);
 
         Class {
-            name,
+            name: self.class_names[&name].clone(),
             doc,
             is_error,
             is_python,

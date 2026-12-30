@@ -74,7 +74,7 @@ def _make_match(found: view RustMatch, text: str, byte_at: int, char_at: int) ->
     rust:
         let start = char_at + text[byte_at as usize..found.start()].chars().count() as i64;
         let end = start + found.as_str().chars().count() as i64;
-        Match::new(found.as_str().to_owned(), start, end)
+        Match::new(found.as_str().to_owned(), start, end).into()
 
 
 def _compile(pattern: str) -> own RustRegex raise RegexError:
