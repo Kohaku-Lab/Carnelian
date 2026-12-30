@@ -19,6 +19,14 @@ impl crn::FromPython for super::{TYPE} {
     }
 }
 
+impl<'a, 'py> pyo3::FromPyObject<'a, 'py> for super::{TYPE} {
+    type Error = pyo3::PyErr;
+
+    fn extract(given: pyo3::Borrowed<'a, 'py, pyo3::PyAny>) -> pyo3::PyResult<Self> {
+        crn::FromPython::from_python(&given)
+    }
+}
+
 impl crn::ToPython for super::{TYPE} {
     fn to_python(
         &self,

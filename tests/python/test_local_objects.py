@@ -81,6 +81,22 @@ def add(n: int) -> int:
     return n + 1
 """
 
+HANDWRITTEN = """
+pub mod python {
+    use pyo3::prelude::*;
+    use crate::made::Player;
+
+    pub fn add_to(module: &Bound<'_, PyModule>) -> PyResult<()> {
+        module.add_function(wrap_pyfunction!(first_hit, module)?)
+    }
+
+    #[pyfunction]
+    fn first_hit(players: Vec<Player>) {
+        players[0].hit(1);
+    }
+}
+"""
+
 ERROR = "this Player belongs to the thread that made it; make it in this thread, or pass its values"
 
 
@@ -99,7 +115,7 @@ def players(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
     for name in ("Player", "Team", "Pick", "Ticket"):
         fields = rust.split(f"pub struct {name} {{")[1].split("}")[0].strip()
         assert fields == f"value: owner::Local<super::{name}>,"
-    return build_extension("players", rust)
+    return build_extension("players", rust, handwritten=HANDWRITTEN)
 
 
 def test_handles_in_fields_and_containers(players: ModuleType):
@@ -114,6 +130,15 @@ def test_handles_in_fields_and_containers(players: ModuleType):
     copy.copy(ann).hit(1)
     copy.deepcopy(team).lead.hit(2)
     assert ann.hp == 13
+
+
+def test_handwritten_function_extracts_the_checked_handle(players: ModuleType):
+    ann = players.Player("Ann", 10)
+    players.first_hit([ann])
+    assert ann.hp == 9
+    with ThreadPoolExecutor(max_workers=1) as pool, pytest.raises(RuntimeError, match=ERROR):
+        pool.submit(players.first_hit, [ann]).result()
+    assert ann.hp == 9
 
 
 def test_foreign_access_fails_without_changing_the_object(players: ModuleType):
