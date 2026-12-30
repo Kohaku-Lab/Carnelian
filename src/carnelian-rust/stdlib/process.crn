@@ -95,7 +95,10 @@ def run(
             assert "\x00" not in name, "environment variable name must not contain NUL"
             assert "\x00" not in value, "environment variable value must not contain NUL"
 
-    result = _run_raw(args, input, cwd, env, timeout) or raise
+        result = _run_raw(args, input, cwd, env, timeout) or raise
+    else:
+        result = _run_raw(args, input, cwd, {}, timeout) or raise
+
     if result is None:
         limit = timeout or 0.0
         raise TimeoutError(clone(args), limit)
@@ -109,10 +112,10 @@ def _lossy_text(data: bytes) -> str:
 
 
 def _run_raw(
-    args: list[str],
+    args: view list[str],
     input: bytes | None,
     cwd: str | None,
-    env: dict[str, str] | None,
+    env: view dict[str, str],
     timeout: float | None,
 ) -> Output | None raise IoError:
     """Spawns the program, streams stdio concurrently, and returns None on timeout."""
@@ -122,9 +125,7 @@ def _run_raw(
         if let Some(folder) = cwd {
             command.current_dir(folder);
         }
-        if let Some(extra) = env {
-            command.envs(extra.iter());
-        }
+        command.envs(env.iter());
         command.stdin(if input.is_some() {
             std::process::Stdio::piped()
         } else {
