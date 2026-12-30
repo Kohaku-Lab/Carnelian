@@ -422,7 +422,7 @@ True
 | `carnelian run FILE.crn` | runs the file's `main()` with the arguments after it; use `cargo run` for [Rust in the same project](docs/language/rust.md#your-own-rust-in-a-program) |
 | `carnelian run --release FILE.crn` | the same, built to be fast |
 | `carnelian check FILE.crn` | checks the file and its imports against the project's dependencies without running it |
-| `carnelian build FILE.crn` | shows the Rust of a file, or writes it with `-o` |
+| `carnelian build FILE.crn` | shows the Rust of a file, or writes it with `-o`, laid out by `rustfmt` |
 | `carnelian cargo ...` | runs Cargo on the project and points errors in generated Rust back to the `.crn` lines |
 | `carnelian stubs FILE.crn` | writes the type stub for Python |
 | `carnelian eject` | lets a project go on without Carnelian |

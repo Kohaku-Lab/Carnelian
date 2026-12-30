@@ -89,8 +89,13 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
         note_nearby_subclasses(Path::new(&source.name), &mut crates, &mut shared);
     }
 
-    let rust = shared.lower_compile(&mut program, &source, false);
-    write(&rust.text, made, to)
+    let rust = shared.lower_compile(&mut program, &source, false).text;
+    let rust = match made.map(|made| Path::new(made).parent()) {
+        Some(Some(near)) if near != Path::new("") => cargo::formatted(rust, near),
+        Some(_) => cargo::formatted(rust, Path::new(".")),
+        None => rust,
+    };
+    write(&rust, made, to)
 }
 
 /// Runs a file that has a `main` with these arguments, built as `makes` says. Gives its exit code.

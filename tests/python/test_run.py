@@ -1,5 +1,6 @@
 """`carnelian run`, which builds a file and runs its `main`."""
 
+import os
 import socket
 import subprocess
 import sys
@@ -1248,6 +1249,33 @@ def main() raises NoNumber:
     print(int("x") or raise NoNumber("this is no number"))
 """
     assert run(folder, program) == (1, "", 'this is no number: "x" is no int\n')
+
+
+def test_the_rust_in_a_file_is_laid_out_as_the_project_wants(folder: Path):
+    """`-o` asks rustfmt, which reads the settings near the file. Without one the text stays."""
+    call = "add(first, second, first + second, first * second, first - second, second - first)"
+    program = f"""def add(a: int, b: int, c: int, d: int, e: int, f: int) -> int:
+    return a + b + c + d + e + f
+
+def total(first: int, second: int) -> int:
+    return {call} + {call}
+"""
+    (folder / "main.crn").write_text(program, encoding="utf-8")
+    command = [sys.executable, "-m", "carnelian", "build", "main.crn"]
+    shown = subprocess.check_output(command, cwd=folder, encoding="utf-8")
+
+    def written(**env: str) -> str:
+        subprocess.run([*command, "-o", "main.rs"], cwd=folder, env=os.environ | env, check=True)
+        return (folder / "main.rs").read_text(encoding="utf-8")
+
+    laid_out = written()
+    assert max(map(len, shown.splitlines())) > 140
+    assert max(map(len, laid_out.partition("mod crn")[0].splitlines())) <= 100
+    assert "".join(laid_out.split()).startswith("".join(shown.split())[:60])
+
+    (folder / "rustfmt.toml").write_text("tab_spaces = 2\n", encoding="utf-8")
+    assert "\n  add(" in written() or "\n  (" in written()
+    assert written(PATH="") == shown
 
 
 def test_a_file_without_main_is_not_run(folder: Path):

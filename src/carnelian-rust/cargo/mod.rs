@@ -15,6 +15,7 @@ pub use build::build;
 pub use command::cargo;
 pub use crates::Crates;
 pub use eject::eject;
+pub(crate) use files::formatted;
 pub(crate) use near::path_from;
 pub use near::{Found, Offered};
 pub(crate) use running::Shared;

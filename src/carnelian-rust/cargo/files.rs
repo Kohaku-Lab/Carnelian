@@ -1,6 +1,8 @@
 //! Files of a project.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::{fs, io};
 
 /// Writes a file, unless it says that already. Cargo builds again what is newer than before.
@@ -12,6 +14,27 @@ pub fn renew(path: &Path, text: &str) -> io::Result<()> {
             fs::write(path, text)
         }
     }
+}
+
+/// Rust as rustfmt writes it for a project that has the folder `near`, or as it is where there is no rustfmt.
+pub fn formatted(text: String, near: &Path) -> String {
+    let made = || -> io::Result<String> {
+        let mut command = Command::new("rustfmt");
+        command.args(["--edition", "2021"]).current_dir(near);
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+
+        // It reads all of the text before it says anything.
+        let mut running = command.spawn()?;
+        if let Some(mut to) = running.stdin.take() {
+            to.write_all(text.as_bytes())?;
+        }
+        let done = running.wait_with_output()?;
+        match done.status.success() {
+            true => String::from_utf8(done.stdout).map_err(io::Error::other),
+            false => Err(io::Error::other("rustfmt failed")),
+        }
+    };
+    made().unwrap_or(text)
 }
 
 /// The files with this ending in a folder and below it, in order. Folders of cargo and git, and other

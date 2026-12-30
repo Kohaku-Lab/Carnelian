@@ -4,14 +4,13 @@ mod manifest;
 mod modules;
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::{fs, io};
 
 use crate::backend::python::HEAD;
 use crate::cargo::crates::Crates;
 use crate::cargo::eject::manifest::{build_script, without_carnelian};
 use crate::cargo::eject::modules::{replace_includes, Replaced};
-use crate::cargo::files::{below, module_name};
+use crate::cargo::files::{below, formatted, module_name};
 use crate::cargo::Shared;
 use crate::diagnostics::render;
 use crate::source::SourceFile;
@@ -124,7 +123,7 @@ fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, Str
     }
 
     for (path, file, mut program) in checked {
-        let mut rust = formatted(shared.lower_compile(&mut program, &file, true).text);
+        let mut rust = formatted(shared.lower_compile(&mut program, &file, true).text, project);
         let folder = project.join(path.with_extension(""));
         if folder.is_dir() {
             for child in below(&folder, "crn")? {
@@ -150,25 +149,6 @@ fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, Str
         true => Ok(Ok(changes)),
         false => Ok(Err(wrong.join("\n").trim_end().to_owned())),
     }
-}
-
-/// The text as rustfmt writes it, or as it is where there is no rustfmt.
-fn formatted(text: String) -> String {
-    let made = || -> io::Result<String> {
-        let folder = std::env::temp_dir().join(format!("carnelian-eject-{}", std::process::id()));
-        fs::create_dir_all(&folder)?;
-        let file = folder.join("made.rs");
-        fs::write(&file, &text)?;
-
-        let done = Command::new("rustfmt").args(["--edition", "2021"]).arg(&file).output();
-        let made = fs::read_to_string(&file)?;
-        fs::remove_dir_all(&folder)?;
-        match done?.status.success() {
-            true => Ok(made),
-            false => Err(io::Error::other("rustfmt failed")),
-        }
-    };
-    made().unwrap_or(text)
 }
 
 /// A path as every system writes it.
