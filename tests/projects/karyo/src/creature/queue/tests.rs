@@ -28,7 +28,7 @@ fn queue(events: &str) -> Queue {
             _ => EventKind::Person,
         };
         #[cfg(steps)]
-        queue.put(&QueuedEvent::new(at as u64 + 1, kind, &Some(sender.into()), when));
+        queue.put(super::QueuedEvent::new(at as u64 + 1, kind, &Some(sender.into()), when));
         #[cfg(not(steps))]
         queue.put(QueuedEvent::new(at as u64 + 1, kind, Some(sender.into()), when));
     }
@@ -80,9 +80,6 @@ fn a_running_turn_takes_only_what_the_limits_allow() {
         ("timer.later", JoinLimits::default(), &[1]),
     ];
     for (events, limits, expected) in cases {
-        #[cfg(steps)]
-        let claimed = queue(events).claim_more(&(*limits).into());
-        #[cfg(not(steps))]
         let claimed = queue(events).claim_more(*limits);
         assert_eq!(nos(claimed), *expected, "{events} {limits:?}");
     }
