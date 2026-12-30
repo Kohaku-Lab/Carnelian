@@ -84,10 +84,51 @@ right for every later version too, and lacks what came since.
 
 ## What is taken
 
-`Shape` lists the types that the language has something for. A signature with any other type is kept with
-the reason why it cannot be called, and the reason is said where somebody calls it. A signature is never guessed: when
-it is read, and the check lets a call through, rustc accepts it. That was measured with a call of each public function of
-15 crates, and [the Rust guide](../language/rust.md#how-much-of-a-crate) says how many there are.
+`Shape` describes the Rust types Carnelian can represent. If it cannot represent a signature,
+the compiler keeps the reason and reports it at the call site.
+
+The survey tests a fixed set of 2,778 public functions and inherent methods, excluding trait
+methods and macros. A function counts once if at least one generated Carnelian call passes the
+checker and the resulting Rust passes `cargo check` with `RUSTFLAGS=-Dwarnings`. All **1,910**
+accepted calls passed that check. Of the other 868, 552 had unsupported signatures, 27 belonged
+to deprecated types, and 289 had no successful test input. That last group is not proof that
+the functions are unusable.
+
+The last two columns test whole programs. **Yes** means the introductory example or the small
+application ran directly in Carnelian. Other entries name the alternative or the missing feature.
+HTTP tests use a local server. The command-line examples use the requested flags, not positional
+arguments in their place.
+
+| Crate and version | Calls verified | Introductory example | Small application |
+|---|---:|---|---|
+| `chrono` 0.4.46 | 257/345 | Yes: UTC clock | Yes: weekly dates across New Year |
+| `clap` 4.6.10 | 415/489 | Use the builder for named flags | Yes: search with a result limit |
+| `csv` 1.4.0 | 103/130 | Yes: records from stdin | Yes: write totals by item |
+| `itertools` 0.14.0 | 25/80 | Use `std.seq.interleave` | No `unique` method on lists |
+| `ndarray` 0.16.1 | 72/300 | No two-dimensional `arr2` | No matrix column means |
+| `rand` 0.9.5 | 13/28 | Use `std.random` for lists | Yes: draw without replacement |
+| `rayon` 1.12.0 | 7/22 | No `par_iter` on lists | No parallel sum of row scores |
+| `regex` 1.13.2 | 133/141 | Yes: capture a date | Yes: count server errors by client |
+| `reqwest` 0.12.28 | 116/139 | Yes: fetch JSON | Yes: compare prices |
+| `semver` 1.0.28 | 13/13 | Yes: match a requirement | Yes: choose the latest match |
+| `serde_json` 1.0.157 | 72/112 | Yes: read nested fields | Yes: serialize an invoice |
+| `tokio` 1.55.1 | 544/791 | No concurrent TCP echo with a writable buffer | Yes: merge and rename files |
+| `url` 2.5.9 | 40/58 | Yes: match a parse error | Yes: resolve links on the same host |
+| `uuid` 1.30.0 | 78/103 | Yes: generate a v4 ID | Yes: deduplicate IDs |
+| `walkdir` 2.5.1 | 22/27 | Yes: traverse a directory | Yes: list text files recursively |
+| **Total** | **1,910/2,778** | **9/15 direct** | **12/15 direct** |
+
+These checks are separate from the call count. Each accepted case also passed rustc with warnings
+as errors.
+
+| Check | Verified | Limits in the sample |
+|---|---:|---|
+| Associated constants | 112/118 | Three deprecated constants or owners and three constants on `DateTime` |
+| Unit structs as values | 13/15 | Two non-exhaustive clap formatters |
+| Tuple struct construction | 6/8 | Both regex `NoExpand` types borrow their field |
+| Tuple struct indexing | 6/8 | The same two borrowed fields |
+| Omitted trailing type parameters | 11/11 | Tested in type annotations |
+| Sorting with `Ord` | 42/42 | Tested on lists of the concrete types |
 
 `check/crates/` turns a signature into a `Head`, as a function of the program has one. From there on arguments,
 defaults and open types are the matter of the same code. The open types of a crate get a `~` before their names, so that

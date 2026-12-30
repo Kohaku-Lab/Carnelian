@@ -451,23 +451,13 @@ still requires `bytes`.
 
 ## How much of a crate
 
-In a survey of 15 crates, the compiler accepted 1,792 of 2,778 public functions (65%). All accepted calls compiled
-with rustc. The survey excluded trait methods and macros. These figures describe the tested versions, not a guarantee
-for future crate releases. See [how crate signatures are read](../internals/crates.md).
+Across 15 crates, **1,910 of 2,778 public functions and inherent methods (69%)** had at least
+one Carnelian call that compiled with Rust warnings treated as errors. The survey excludes trait
+methods and macros. It also checked 112 of 118 associated constants successfully.
 
-| Crate | Public | Callable | Crate | Public | Callable |
-|---|---:|---:|---|---:|---:|
-| `semver` | 13 | 100% | `uuid` | 103 | 55% |
-| `regex` | 141 | 92% | `tokio` | 791 | 68% |
-| `walkdir` | 27 | 81% | `serde_json` | 112 | 61% |
-| `chrono` | 345 | 76% | `rand` | 28 | 46% |
-| `csv` | 130 | 78% | `rayon` | 22 | 32% |
-| `clap` | 489 | 68% | `itertools` | 80 | 25% |
-| `url` | 58 | 69% | `ndarray` | 300 | 24% |
-| `reqwest` | 139 | 82% | | | |
-
-Associated constants are counted separately: 113 of 118 compiled. The five others belonged
-to the generic `chrono` types `Date` and `DateTime`.
+A working call does not tell you whether a whole program works. For example, the Tokio test
+that reads, merges and renames files runs directly, but the introductory TCP echo server
+needs concurrent tasks and a writable byte buffer. See [the results by crate and example](../internals/crates.md#what-is-taken).
 
 For APIs with unsupported bounds or specialized types, write a [Rust body](#rust-in-a-program).
 
