@@ -59,7 +59,8 @@ fn holds(out: &mut Rust, one: &Struct) {
     if one.fields.iter().any(|field| has_upper(&field.name)) {
         out.line(0, "#[allow(non_snake_case)]", origin);
     }
-    if is_lower_type(&one.name) || has_lower_type_param(&one.abilities.args) {
+    let joined = one.is_shared && one.name.ends_with('_');
+    if joined || is_lower_type(&one.name) || has_lower_type_param(&one.abilities.args) {
         out.line(0, "#[allow(non_camel_case_types)]", origin);
     }
 

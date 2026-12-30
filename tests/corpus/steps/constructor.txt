@@ -1,0 +1,19 @@
+main
+make t2 = Int(3)
+call t3 = Box::new(t2)
+name t4 = t3.item
+call Builtin(Print)(t4)
+make t5 = Int(4)
+make t6 = [t5]
+name row = t6
+call t7 = Box::new(row)
+name box = t7
+make t8 = Int(5)
+call Part(Append)(row, t8)
+name t9 = box.item
+call Builtin(Print)(t9)
+
+Box.__init__
+name self.item = item
+make t2 = Box(self.item)
+leave to the caller with t2

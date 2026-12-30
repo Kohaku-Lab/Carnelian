@@ -1,0 +1,17 @@
+"""A class named like a Rust type has its own constructor."""
+
+
+class Box[T]:
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+
+def main():
+    """Keep a number and a shared list in separate boxes."""
+    print(Box(3).item)
+    row = [4]
+    box = Box(row)
+    row.append(5)
+    print(box.item)

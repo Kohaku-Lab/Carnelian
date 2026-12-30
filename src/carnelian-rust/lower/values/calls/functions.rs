@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt};
-use crate::lower::names::{field_name, method_name, name, path, type_name};
+use crate::lower::names::{field_name, function_name, method_name, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::{sized, Rep};
 use crate::program::{self, ExprKind};
@@ -67,11 +67,7 @@ impl Lowerer<'_> {
     pub fn call(&mut self, function: &str, types: &[Type], args: &[program::Expr]) -> Expr {
         let (lines, args) = self.arguments(None, args);
 
-        let types = in_brackets(types);
-        let function = match function.strip_suffix("::new") {
-            Some(class) => format!("{}{types}::new", type_name(class)),
-            None => format!("{}{types}", path(function, name)),
-        };
+        let function = function_name(function, &in_brackets(types));
         block(lines, Expr::Call { function, args })
     }
 

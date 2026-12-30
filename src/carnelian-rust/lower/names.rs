@@ -23,6 +23,14 @@ pub fn path(text: &str, last: impl Fn(&str) -> String) -> String {
     }
 }
 
+/// A function or constructor, with the type arguments on the name they belong to.
+pub fn function_name(function: &str, types: &str) -> String {
+    match function.strip_suffix("::new") {
+        Some(class) => format!("{}{types}::new", type_name(class)),
+        None => format!("{}{types}", path(function, name)),
+    }
+}
+
 /// The Rust name for the method `text`.
 pub fn method_name(text: &str) -> String {
     let special = rust_name(text);

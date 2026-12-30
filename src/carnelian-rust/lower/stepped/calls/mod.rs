@@ -6,7 +6,7 @@ mod items;
 mod kinds;
 
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
-use crate::lower::names::{copy_name, method_name, name, path, type_name};
+use crate::lower::names::{copy_name, function_name, method_name, type_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
 use crate::lower::stepped::{flow, is_shared, no_rust, shared, Stepped};
@@ -135,7 +135,7 @@ impl Stepped<'_, '_> {
             }
             Does::Function { name: function, types, open, .. } if types.is_empty() => {
                 let args = self.arguments(args, open);
-                let function = path(function, name);
+                let function = function_name(function, "");
                 return Some((Expr::Call { function, args }, as_it_is));
             }
 
