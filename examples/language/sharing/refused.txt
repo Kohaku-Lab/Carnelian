@@ -2,8 +2,7 @@ refused.crn:9:9: type: `row` is also in `rows`, and both would change
   |
 9 |         row.append(number)
   |         ^^^
-  = give `rows` a value of its own before: rows = clone(rows)
-  = change one of your own:                own = [one for one in row]
+  = change a separate copy instead: row = clone(row)
 
 refused.crn:11:12: type: this may hold the same value twice, and the caller could not know
    |
@@ -15,6 +14,6 @@ refused.crn:18:5: type: `now` is also in `states`, and both would change
    |
 18 |     now.append(3)
    |     ^^^
-   = give `states` a value of its own before: states = clone(states)
-   = change one of your own:                  own = [one for one in now]
+   = change the item in `states`:    states["start"].append(3)
+   = change a separate copy instead: now = clone(now)
 
