@@ -97,6 +97,12 @@ def test_owned_defaults_are_fresh(tmp_path: Path, fixed_folder: Path):
 class Box:
     point: own Point = Point()
     items: own list[list[int]] = [[1]]
+    more: own dict[str, int] | None = {"a": 1}
+
+
+def grown(items: own list[int] = [1, 2 + 1]) -> list[int]:
+    items.append(9)
+    return items
 
 
 def main():
@@ -104,7 +110,8 @@ def main():
     b = Box()
     a.items[0].append(2)
     a.point.x = 3
-    print(a.items, b.items, a.point.x, b.point.x)
+    print(a.items, b.items, a.point.x, b.point.x, a.more == b.more)
+    print(grown(), grown([5]), grown())
 """,
         encoding="utf-8",
     )
@@ -116,7 +123,8 @@ def main():
         check=False,
     )
     assert ran.returncode == 0, ran.stderr
-    assert ran.stdout.splitlines() == ["[[1, 2]] [[1]] 3 1"]
+    said = ["[[1, 2]] [[1]] 3 1 True", "[1, 3, 9] [5, 9] [1, 3, 9]"]
+    assert ran.stdout.splitlines() == said
 
 
 def test_an_owner_cannot_take_a_shared_list(tmp_path: Path, fixed_folder: Path):
