@@ -16,6 +16,10 @@ impl File<'_> {
     /// A named function, a method, or the maker of a class.
     pub fn function(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
         let mut made = self.head(one, class);
+        if class.is_none() && one.is_async && one.name == "main" {
+            self.helpers.insert(Helper::BlockOn);
+        }
+
         (self.body)(one, class, &mut made, &mut self.helpers, &mut self.shown);
         made
     }
