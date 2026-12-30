@@ -1104,6 +1104,31 @@ def main():
     )
 
 
+def test_a_closure_is_the_same_frame_as_its_function(folder: Path):
+    """What a list or a test is made with is no caller, and each call of a function is still one."""
+    program = """def deep(n: int) -> list[int]:
+    return [6 // n if n < 1 else deep(n - 1)[0] for _ in range(1)]
+
+def spread(xs: list[int]) -> bool:
+    return any(deep(x)[0] > 1 for x in xs)
+
+def main():
+    print(
+        spread([1])
+    )
+"""
+    code, _, err = run(folder, program)
+    assert code == 101
+    assert err == (
+        "Traceback (most recent call last):\n"
+        "  main.crn:8, in main\n"
+        "  main.crn:5, in spread\n"
+        "  main.crn:2, in deep\n"
+        "  main.crn:2, in deep\n"
+        "main.crn:2: division by zero\n"
+    )
+
+
 def test_an_error_that_comes_out_is_said_with_its_cause(folder: Path):
     program = """
 class NoNumber(Exception):

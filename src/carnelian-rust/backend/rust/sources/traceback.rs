@@ -87,18 +87,33 @@ fn collect<'a>(trace: &str, map: &'a str) -> Vec<Entry<'a>> {
     let (files, names, sections) = parse_map(map);
 
     let mut found = Vec::new();
+    let (mut symbol, mut inside) = ("", None);
     for line in trace.lines() {
         let Some((path, rust_line)) = at_line(line) else {
+            symbol = line;
             continue;
         };
         let norm = path.replace('\\', "/");
-        if let Some(entry) = lookup(&norm, rust_line, &sections, &files, &names) {
+        let Some(entry) = lookup(&norm, rust_line, &sections, &files, &names) else {
+            continue;
+        };
+
+        // The function around a closure is the same frame of the program.
+        if inside.take() != Some(entry) {
             found.push(entry);
+            inside = is_closure(symbol).then_some(entry);
         }
     }
 
     found.reverse();
     found
+}
+
+/// Whether a line of a backtrace names a closure, which Windows writes as `closure$0`.
+fn is_closure(symbol: &str) -> bool {
+    let own = symbol.split('<').next().unwrap_or(symbol);
+    symbol.ends_with("{{closure}}")
+        || own.rsplit("::").next().is_some_and(|name| name.starts_with("closure$"))
 }
 
 /// Splits a traceback map into file names, function names, and per-Rust-file rows.
