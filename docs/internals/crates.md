@@ -41,8 +41,9 @@ their public paths and aliases. When the error of a method has no such name, `do
 reads implementations from the defining package without exposing the type. A concrete error
 that implements `std::error::Error` can be handled with `or stop` without naming it in Rust.
 
-In a `build.rs`, a crate that the project does not name is a mistake, because rustc would not find it. The command takes
-the newest version instead, so that a file alone can use a crate. `carnelian run` writes the version and the
+A crate that the nearest `Cargo.toml` lists is looked into in the version it says there. In the folder that
+`carnelian::build` compiles, a crate that is not listed is a mistake, because rustc would not find it. For any other
+file the newest version is taken, so that a file alone can use a crate. `carnelian run` writes the version and the
 features that were looked at into the `Cargo.toml` of its small project.
 
 ## The Rust of the project itself

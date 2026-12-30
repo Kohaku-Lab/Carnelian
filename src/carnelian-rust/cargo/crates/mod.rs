@@ -113,22 +113,18 @@ impl Crates {
 
     /// The crate that a project means by a name, and the folder of the project.
     fn find(&self, name: &str) -> Result<(Package, PathBuf), Missing> {
-        if let Some(folder) = self.project.as_ref().filter(|_| self.is_strict) {
+        if let Some(folder) = &self.project {
             let error = |why: String| failed(name, &why);
-            let Some(key) = metadata::declared_as(folder, name).map_err(error)? else {
-                let message = format!("this project does not use the crate `{name}`");
-                let repair = Some(("add it", format!("cargo add {name}")));
-                return Err(Missing { message, repair });
-            };
-            if key != name {
-                let message = format!("this project calls the crate `{name}` `{key}`");
-                let repair = Some(("use that name", format!("from rust.{key} import ...")));
-                return Err(Missing { message, repair });
+            match metadata::declared_as(folder, name) {
+                Ok(Some(key)) if key == name => {
+                    let package = package(folder, name).map_err(error)?;
+                    let package = package.ok_or_else(|| failed(name, "cargo did not enable it"))?;
+                    return Ok((package, folder.clone()));
+                }
+                Ok(key) if self.is_strict => return Err(not_listed(name, key)),
+                Err(why) if self.is_strict => return Err(error(why)),
+                _ => {}
             }
-
-            let package = package(folder, name).map_err(error)?;
-            let package = package.ok_or_else(|| failed(name, "cargo did not enable it"))?;
-            return Ok((package, folder.clone()));
         }
 
         // The newest one.
@@ -139,6 +135,21 @@ impl Crates {
             Err(why) => Err(failed(name, &why)),
         }
     }
+}
+
+/// What to say about a crate that a project does not have, or has under another name.
+fn not_listed(name: &str, key: Option<String>) -> Missing {
+    let (message, repair) = match key {
+        Some(key) => (
+            format!("this project calls the crate `{name}` `{key}`"),
+            ("use that name", format!("from rust.{key} import ...")),
+        ),
+        None => (
+            format!("this project does not use the crate `{name}`"),
+            ("add it", format!("cargo add {name}")),
+        ),
+    };
+    Missing { message, repair: Some(repair) }
 }
 
 /// Whether the build script includes this file in the Cargo project.
