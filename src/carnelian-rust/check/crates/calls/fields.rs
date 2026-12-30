@@ -58,7 +58,13 @@ impl Checker {
         let owner = self.type_at(&of.path)?;
         let sig = owner.tuple.as_ref()?;
         let known = owner.open.iter().cloned().zip(of.args.iter().cloned()).collect();
-        sig.params.iter().map(|(_, shape)| self.type_of_shape(shape, &known)).collect()
+        let field = |(_, shape): &(String, Shape)| match shape {
+            Shape::Int(size) if size != "i64" => {
+                Some(Type::Sized(crate::types::Size::named(size)?))
+            }
+            _ => self.type_of_shape(shape, &known),
+        };
+        sig.params.iter().map(field).collect()
     }
 
     /// What a field of a crate's type holds, if everybody can read it.

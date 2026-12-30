@@ -24,7 +24,9 @@ pub(super) fn tuple(doc: Doc, of: &RustType, inner: &Json) -> Option<Box<Signatu
             return None;
         }
         let ty = shape(doc, item.get("inner").get("struct_field"), &scope).ok()?;
-        if ty.has(&|s| s.converted() || matches!(s, Shape::TypeRef(..) | Shape::TypeMut(..))) {
+        let unsupported =
+            |s: &Shape| s.converted() || matches!(s, Shape::TypeRef(..) | Shape::TypeMut(..));
+        if !matches!(&ty, Shape::Int(size) if size == "usize") && ty.has(&unsupported) {
             return None;
         }
         params.push((at.to_string(), ty));

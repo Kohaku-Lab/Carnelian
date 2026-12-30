@@ -386,6 +386,31 @@ def main():
     assert code != 0 and "not enough items to unpack" in error, error
 
 
+def test_tuple_struct_index_checks_the_rust_integer_width(folder: Path):
+    """Axis takes usize, and its projected or matched field reads back as an int."""
+    program = """from rust.ndarray import Axis
+
+
+def index(axis: Axis) -> int:
+    return axis[0]
+
+
+def position(axis: Axis) -> int:
+    match axis:
+        case Axis(0):
+            return 0
+        case Axis(n):
+            return n + 2
+
+
+def main():
+    print(index(Axis(0)), position(Axis(3)), position(Axis(0)))
+"""
+    assert run(folder, program) == (0, "0 5 0\n", "")
+    code, out, error = run(folder, program + "    print(index(Axis(-1)))\n")
+    assert code != 0 and out == "0 5 0\n" and "main.crn:18: -1 does not fit here" in error, error
+
+
 def test_public_unit_struct_is_a_value_and_a_type(folder: Path):
     """Utc can receive trait methods, supply a borrowed argument and call its own functions."""
     program = """from rust.chrono import DateTime, TimeZone, Utc
