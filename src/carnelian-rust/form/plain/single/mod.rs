@@ -44,7 +44,14 @@ impl Plain<'_> {
             Step::Call { into, .. } => {
                 let value = self.made(line);
                 vec![match into {
-                    Some(into) if self.body.slots[*into].ty == Type::None => StmtKind::Value(value),
+                    // Nothing comes of it, and somebody may still name that.
+                    Some(into) if self.body.slots[*into].ty == Type::None => {
+                        let call = StmtKind::Value(value);
+                        return match self.unread[*into] {
+                            true => vec![call],
+                            false => vec![call, self.fill(*into, Expr::Unit)],
+                        };
+                    }
                     Some(into) => {
                         let value = self.kept(*into, value);
                         self.fill(*into, value)

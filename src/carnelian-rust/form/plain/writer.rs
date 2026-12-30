@@ -29,6 +29,7 @@ pub struct Plain<'a> {
     pub(super) begins: Begins,
     /// By the number of the slot.
     pub(super) changing: Vec<bool>,
+    pub(super) unread: Vec<bool>,
     /// The loops, scopes and `try` around the line at hand, from the outside in.
     pub(super) frames: Vec<Frame<'a>>,
     /// The labels that something goes to.
@@ -62,7 +63,8 @@ impl<'a> Plain<'a> {
         helpers: &'a mut BTreeSet<Helper>,
     ) -> Self {
         let begins = Begins::new(body);
-        let names = Names::new(program, function, body, &unread(body));
+        let unread = unread(body);
+        let names = Names::new(program, function, body, &unread);
 
         Self {
             program,
@@ -75,6 +77,7 @@ impl<'a> Plain<'a> {
             parses: BTreeSet::new(),
 
             changing: changing(body, homes, &begins),
+            unread,
             begins,
             frames: Vec::new(),
             labels: BTreeSet::new(),
