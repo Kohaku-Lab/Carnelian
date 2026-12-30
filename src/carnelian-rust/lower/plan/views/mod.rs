@@ -73,6 +73,14 @@ impl Views {
             return;
         }
 
+        if let ExprKind::Sorted(sort) = &value.kind {
+            self.all.insert(var);
+            if let Some(root) = sort_source(&sort.list, copies).and_then(Expr::root) {
+                self.seen.insert(root);
+            }
+            return;
+        }
+
         let holds_pieces = match &value.kind {
             ExprKind::Comprehension(made) => {
                 let roots = made.each.source.values().into_iter().filter_map(Expr::root);
@@ -129,6 +137,18 @@ fn can_refer(value: &Expr, uses: &Uses, copies: &Copies, views: &Views) -> bool 
         return text.is_fixed() && !text.asks() && text.root().is_some_and(stays);
     }
 
+    if let ExprKind::Sorted(sort) = &value.kind {
+        let Some(of) = sort_source(&sort.list, copies) else {
+            return false;
+        };
+        let root_stays = |root: VarId| {
+            let is_once = uses.assigned.get(&root).is_none_or(|count| *count == 1);
+            !views.all.contains(&root) && is_once && !copies.vars[root].changes
+        };
+        let is_const = matches!(of.kind, ExprKind::Const(_) | ExprKind::ClassConst { .. });
+        return !sort.ty.is_plain() && (is_const || of.root().is_some_and(root_stays));
+    }
+
     let ExprKind::Comprehension(made) = &value.kind else {
         return false;
     };
@@ -145,4 +165,26 @@ fn can_refer(value: &Expr, uses: &Uses, copies: &Copies, views: &Views) -> bool 
         !made.element.asks() && made.element.is_place() && made.element.root() == Some(*item);
     let is_part = !made.element.ty.is_plain() && is_item;
     is_part && source.root().is_some_and(stays) && !copies.vars[*item].changes
+}
+
+/// The staying collection that `sorted(list, ...)` borrows from when lowered as references.
+fn sort_source<'a>(list: &'a Expr, copies: &Copies) -> Option<&'a Expr> {
+    if let ExprKind::Comprehension(made) = &list.kind {
+        let is_id = made.each.next.is_none()
+            && made.each.conditions.is_empty()
+            && matches!(
+                made.element.kind,
+                ExprKind::Local(item) if made.each.items == [item] && !copies.vars[item].changes
+            );
+
+        if is_id {
+            return match &made.each.source {
+                Source::List(of) | Source::Set(of) | Source::Keys(of) | Source::Values(of) => {
+                    Some(of)
+                }
+                _ => None,
+            };
+        }
+    }
+    Some(list)
 }

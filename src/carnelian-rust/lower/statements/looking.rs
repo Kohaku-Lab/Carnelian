@@ -39,6 +39,14 @@ impl Lowerer<'_> {
             return Some(StmtKind::Let { mutable, name, ty: None, value });
         }
 
+        if self.plan.is_view(var) {
+            if let ExprKind::Sorted(sort) = &value.kind {
+                if let Some(refs) = self.sorted_refs(sort, value.span, false) {
+                    return Some(StmtKind::Let { mutable, name, ty: None, value: Some(refs) });
+                }
+            }
+        }
+
         if self.plan.looks(var) && self.is_boxed_field(value) {
             self.reps[var] = Rep::Inside;
             let value = Some(self.read_maybe(value, value.ty.bare()));
