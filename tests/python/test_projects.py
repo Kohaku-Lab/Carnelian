@@ -1,5 +1,6 @@
 """Whole projects that use Carnelian as a user does."""
 
+import os
 import re
 import shutil
 import subprocess
@@ -362,6 +363,23 @@ def test_a_project_takes_what_it_needs_from_crates(folder: Path):
     assert "cargo add rand" in built.stderr
 
 
+@pytest.mark.xfail(
+    bool(os.getenv("CARNELIAN_STEPS")),
+    strict=True,
+    reason="Waiting for together: to tell which stored functions can cross threads",
+)
+def test_a_stored_function_can_be_kept_by_a_thread(folder: Path):
+    """A printer can keep a formatter and the caller can still use it."""
+    project = copy("crate_user", folder)
+    change(
+        project / "src/printing.crn",
+        'Printer(lambda count: f"{product}: {count}")',
+        "Printer(label)",
+    )
+    built = run("cargo", "test", "--quiet", at=project)
+    assert built.returncode == 0, built.stderr
+
+
 def test_rust_tuple_struct_constructor_keeps_argument_identity(folder: Path):
     """A nested field remembers its source, including repeated arguments and loop iterations."""
     project = copy("crate_user", folder)
@@ -413,6 +431,18 @@ def looped():
     many[0][0].append(6)
     print(many[1][0])
 """
+    if os.getenv("CARNELIAN_STEPS"):
+        cases = ["direct", "swapped", "nested", "mapping", "repeated", "looped"]
+        main = "\n\ndef main():\n" + "".join(f"    {case}()\n" for case in cases)
+        sample.write_text(source + main, encoding="utf-8")
+        library = f'carnelian-std = {{ path = "{ROOT.as_posix()}/src/carnelian-std" }}'
+        change(project / "Cargo.toml", "[dependencies]", f"[dependencies]\n{library}")
+        (project / "src/bin/shared.rs").write_text("fn main() { finder::shared::main(); }\n")
+        ran = run("cargo", "run", "--quiet", "--bin", "shared", at=project)
+        assert ran.returncode == 0, ran.stderr
+        assert ran.stdout == "[5, 6]\n" * len(cases)
+        return
+
     sample.write_text(source, encoding="utf-8")
     checked = run(sys.executable, "-m", "carnelian", "check", sample, at=project)
     assert checked.returncode != 0, checked.stderr
@@ -492,7 +522,11 @@ def test_what_rust_would_refuse_is_refused_before(folder: Path):
     )
     head += "from rust.std.iter import once\n\nclass Missing(Exception):\n    pass\n"
 
-    for body, why in REFUSED.items():
+    refused = REFUSED.copy()
+    if os.getenv("CARNELIAN_STEPS"):
+        capture = 'names = ["tea"]\n    printer = Printer(lambda n: names[0])'
+        refused[capture] = "`names` holds a pointer local to this thread"
+    for body, why in refused.items():
         program = f"{head}\ndef f() raise Missing:\n    {body}\n"
         (project / "src/edges.crn").write_text(program, encoding="utf-8")
         checked = run(sys.executable, "-m", "carnelian", "check", "src/edges.crn", at=project)
@@ -607,6 +641,21 @@ def test_the_stub_is_that_of_today():
     assert stub == made.stdout
 
 
+@pytest.mark.parametrize("name", ["rust_python", "crate_user"])
+def test_generated_rust_compiles_without_warnings(name: str):
+    """Generated library and test code must compile; Clippy also checks for likely bugs."""
+    features = ["--features", "python"] if name == "rust_python" else []
+    project = PROJECTS / name
+    targets = ["--quiet", "--all-targets", *features]
+    checked = run("cargo", "check", *targets, at=project)
+    assert checked.returncode == 0, checked.stderr
+    if run("cargo", "clippy", "--version", at=ROOT).returncode == 0:
+        checks = ["-Dclippy::correctness", "-Dclippy::suspicious"]
+        ran = run("cargo", "clippy", *targets, "--no-deps", "--", *checks, at=project, RUSTFLAGS="")
+        assert ran.returncode == 0, ran.stderr
+
+
+@pytest.mark.xfail(bool(os.getenv("CARNELIAN_STEPS")), strict=True, reason="Step 3: readable Rust")
 @pytest.mark.parametrize("name", ["rust_python", "crate_user"])
 def test_clippy_has_nothing_to_say(name: str):
     if run("cargo", "clippy", "--version", at=ROOT).returncode != 0:

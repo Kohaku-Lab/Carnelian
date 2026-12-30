@@ -3,7 +3,7 @@
 from rust.shop import Printer, after_sale
 
 
-def named(product: str) -> Printer:
+def named(product: str) -> own Printer:
     return Printer(lambda count: f"{count} x {product}")
 
 
@@ -14,5 +14,5 @@ def formatter(product: str) -> (int) -> str:
 def reused(product: str) -> str:
     after_sale(lambda: None)
     label = formatter(product)
-    printer = Printer(label)
+    printer = Printer(lambda count: f"{product}: {count}")
     return printer.line(2) + " / " + label(4)

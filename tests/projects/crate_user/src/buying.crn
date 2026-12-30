@@ -48,11 +48,11 @@ def least(offer: Offer) -> int:
             return low
 
 
-def prices() -> list[int]:
+def prices() -> own list[int]:
     return [least(Offer.Ask), least(Offer.Price(12)), least(Offer.Range(low=4, high=9))]
 
 
-def bill(names: list[str]) -> float raise Trouble, Empty:
+def bill(names: view list[str]) -> float raise Trouble, Empty:
     if not names:
         raise Empty("nothing to buy")
 
@@ -75,7 +75,7 @@ def told(note: str | None, count: int) -> str:
     return f"{shop.note()} {cheaper} {counts} {names} {place} {shop.place('pot')}"
 
 
-def names(given: list[str], other: str | None) -> list[str]:
+def names(given: view list[str], other: str | None) -> own list[str]:
     return named(given, other)
 
 
