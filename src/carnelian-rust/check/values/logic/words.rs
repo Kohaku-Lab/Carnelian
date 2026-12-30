@@ -10,6 +10,30 @@ use crate::syntax::tree;
 use crate::types::Type;
 
 impl Checker {
+    /// `of is None`, or `of is not None`.
+    pub fn is_none(&mut self, of: &tree::Expr, is_not: bool) -> (ExprKind, Type) {
+        let of = match self.value(of) {
+            Expr { kind: ExprKind::Known(inner), .. } => *inner,
+            of => of,
+        };
+
+        match &of.ty {
+            Type::Maybe(_) => (ExprKind::IsNone { of: Box::new(of), is_not }, Type::Bool),
+            Type::None if matches!(of.kind, ExprKind::Local(_) | ExprKind::Part { .. }) => self
+                .once("part", of, |_, part| Expr {
+                    kind: ExprKind::Bool(!is_not),
+                    ty: Type::Bool,
+                    span: part.span,
+                }),
+
+            Type::Broken => self.broken(),
+            ty => {
+                self.wrong(Kind::Type, of.span, format!("this is {ty}, and never None"));
+                self.broken()
+            }
+        }
+    }
+
     /// A value that decides something, as a bool.
     pub fn condition(&mut self, value: &tree::Expr) -> Expr {
         let kind = match &value.kind {

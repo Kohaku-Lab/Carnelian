@@ -11,6 +11,14 @@ def fill(n: int):
     print(rows)
 
 
+class Lock:
+    key: str
+
+
+def result(value: int) -> tuple[int, str | None]:
+    return (value, None)
+
+
 def main():
     print([None, 3], [3, None])
     print({"x": 1, "y": None}, {None: 1, "k": 2})
@@ -29,3 +37,11 @@ def main():
     keys.add("a")
     print(scores, "a" in keys, None in keys)
     fill(4)
+    lock = (Lock("q"), None)
+    pair: tuple[int, str | None] = (1, None)
+    print(lock, pair, result(3))
+    typed: tuple[Lock, int | None] = lock
+    print(typed, lock[1], lock[1] is None)
+    pairs = []
+    pairs.append((3, None))
+    print(pairs)

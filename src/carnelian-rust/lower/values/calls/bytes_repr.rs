@@ -131,6 +131,7 @@ impl Lowerer<'_> {
     /// Notes which `crn::Repr` helpers and type `Repr` impls a value of `ty` needs.
     pub fn is_shown(&mut self, ty: &Type) {
         match ty {
+            Type::None => self.needs(Helper::ReprNone),
             Type::Int => self.needs(Helper::ReprInt),
             Type::Float => self.needs(Helper::ReprFloat),
             Type::Bool => self.needs(Helper::ReprBool),

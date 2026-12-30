@@ -25,6 +25,7 @@ impl Checker {
     ) -> Expr {
         let value = self.value_as(value, Some(wanted));
         self.infer_collection(&value, wanted.bare(), value.span);
+        let value = self.tuple_as(value, wanted.bare());
         let value = self.as_function(fitted(self.as_any(value, wanted), wanted), wanted);
 
         if !wanted.takes(&value.ty) {
@@ -126,24 +127,6 @@ impl Checker {
         wrong = wrong.or("give it a name before", format!("{name} = ..."));
         wrong = wrong.or("ask for it", format!("if {name} is not None:"));
         self.found.push(wrong);
-    }
-
-    /// `of is None`, or `of is not None`.
-    fn is_none(&mut self, of: &tree::Expr, is_not: bool) -> (ExprKind, Type) {
-        // It may be asked again where it is known.
-        let of = match self.value(of) {
-            Expr { kind: ExprKind::Known(inner), .. } => *inner,
-            of => of,
-        };
-
-        match &of.ty {
-            Type::Maybe(_) => (ExprKind::IsNone { of: Box::new(of), is_not }, Type::Bool),
-            Type::Broken => self.broken(),
-            ty => {
-                self.wrong(Kind::Type, of.span, format!("this is {ty}, and never None"));
-                self.broken()
-            }
-        }
     }
 
     /// A value with its type, where `wanted` tells an empty list what it holds.

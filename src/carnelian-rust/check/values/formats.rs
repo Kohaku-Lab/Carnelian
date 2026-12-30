@@ -45,6 +45,11 @@ impl Checker {
             return;
         }
 
+        if value.ty == Type::None
+            && matches!(value.kind, ExprKind::Local(_) | ExprKind::Part { .. })
+        {
+            return;
+        }
         let is_error = matches!(&value.ty, Type::Class(name, _) if self.errors.contains(name));
         let is_told = matches!(value.ty, Type::Rust(_))
             && self.has_rust_trait(&value.ty, "std::fmt::Display");
@@ -74,8 +79,11 @@ impl Checker {
         match ty {
             Type::Maybe(inner) => self.shows(inner, seen),
             Type::List(item) | Type::Set(item) => self.shows(item, seen),
-            Type::Tuple(parts) => parts.iter().all(|part| self.shows(part, seen)),
+            Type::Tuple(parts) => {
+                parts.iter().all(|part| *part == Type::None || self.shows(part, seen))
+            }
             Type::Sized(_) | Type::Distinct(..) | Type::Bytes => true,
+
             Type::Enum(one) if self.says(&one.name).repr || seen.contains(&one.name) => true,
             Type::Enum(one) => {
                 seen.push(one.name.clone());

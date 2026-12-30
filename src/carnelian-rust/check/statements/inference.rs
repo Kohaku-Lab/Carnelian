@@ -25,9 +25,15 @@ fn learn(ty: &mut Type, first: &mut Option<Span>, given: &Type, span: Span) -> b
         return true;
     }
 
-    if first.is_some() || given.has(&|t| *t == Type::None) {
+    let incomplete = |ty: &Type| match ty {
+        Type::List(item) | Type::Set(item) => **item == Type::None,
+        Type::Dict(k, v) => **k == Type::None || **v == Type::None,
+        _ => false,
+    };
+    if first.is_some() || given.has(&incomplete) {
         return false;
     }
+
     if given.has(&|t| *t == Type::Broken) {
         if *ty != Type::Broken || !matches!(given, Type::List(_) | Type::Set(_) | Type::Dict(..)) {
             return false;

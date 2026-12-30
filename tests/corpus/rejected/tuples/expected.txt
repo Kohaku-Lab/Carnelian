@@ -103,3 +103,8 @@ main.crn:70:19: type: there is 1 item for 2 names
    |
 70 |     left, right = [1]
    |                   ^^^
+
+main.crn:74:15: type: this gives nothing, and a tuple holds values
+   |
+74 |     print((1, print(2)))
+   |               ^^^^^^^^

@@ -41,7 +41,7 @@ impl Checker {
         let parts = parts.iter().zip(wanted).map(|(part, wanted)| {
             let part = self.value_as(part, wanted);
             let part = fitted(part, wanted.unwrap_or(&Type::Broken));
-            if part.ty == Type::None {
+            if part.ty == Type::None && !matches!(part.kind, ExprKind::Nothing) {
                 self.wrong(Kind::Type, part.span, "this gives nothing, and a tuple holds values");
             }
             if part.ty.foreign().is_some() {
@@ -53,6 +53,31 @@ impl Checker {
         let parts: Vec<Expr> = parts.collect();
         let ty = Type::Tuple(parts.iter().map(|part| part.ty.clone()).collect());
         (ExprKind::Tuple(parts), ty)
+    }
+
+    /// A stored tuple with its `None` slots fitted to the corresponding optional types.
+    pub fn tuple_as(&self, value: Expr, wanted: &Type) -> Expr {
+        let (Type::Tuple(parts), Type::Tuple(types)) = (&value.ty, wanted) else { return value };
+        if !matches!(value.kind, ExprKind::Local(_)) || !parts.contains(&Type::None) {
+            return value;
+        }
+        let fits = |(part, ty): (&Type, &Type)| {
+            part == ty || *part == Type::None && matches!(ty, Type::Maybe(_))
+        };
+        if parts == types || parts.len() != types.len() || !parts.iter().zip(types).all(fits) {
+            return value;
+        }
+
+        let span = value.span;
+        let items = parts.iter().zip(types).enumerate().map(|(at, (part, ty))| {
+            let kind = if *part == Type::None {
+                ExprKind::Nothing
+            } else {
+                ExprKind::Part { of: Box::new(value.clone()), at }
+            };
+            Expr { kind, ty: ty.clone(), span }
+        });
+        Expr { kind: ExprKind::Tuple(items.collect()), ty: wanted.clone(), span }
     }
 
     /// `of[at]`, where `of` is a tuple with these parts.

@@ -68,3 +68,7 @@ def change(points: list[Point]):
 
 def too_short():
     left, right = [1]
+
+
+def no_result():
+    print((1, print(2)))

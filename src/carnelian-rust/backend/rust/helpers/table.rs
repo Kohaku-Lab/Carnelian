@@ -120,6 +120,7 @@ const TABLE: &[Row] = &[
     (Helper::ReprFloat32, "repr", include_str!("sources/texts/writing/repr/float32.rs")),
     (Helper::ReprInt, "repr", include_str!("sources/texts/writing/repr/int.rs")),
     (Helper::ReprList, "repr", include_str!("sources/texts/writing/repr/list.rs")),
+    (Helper::ReprNone, "repr", include_str!("sources/texts/writing/collections/none.rs")),
     (Helper::ReprOption, "repr", include_str!("sources/texts/writing/repr/option.rs")),
     (Helper::ReprSet, "repr", include_str!("sources/texts/writing/collections/set.rs")),
     (Helper::ReprSized, "repr", include_str!("sources/texts/writing/repr_sized.rs")),

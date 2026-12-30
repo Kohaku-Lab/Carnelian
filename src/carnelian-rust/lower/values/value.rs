@@ -181,7 +181,12 @@ impl Lowerer<'_> {
 
             ExprKind::Set(items) => (self.members(items, &value.ty), Rep::New),
             ExprKind::Tuple(parts) => {
-                (Expr::Tuple(parts.iter().map(|part| self.owned(part)).collect()), Rep::New)
+                let items = parts.iter().map(|part| match part.kind {
+                    ExprKind::Nothing if part.ty == Type::None => Expr::Unit,
+                    ExprKind::Nothing => self.typed_none(&part.ty),
+                    _ => self.owned(part),
+                });
+                (Expr::Tuple(items.collect()), Rep::New)
             }
 
             ExprKind::Variant { of, name, args } => (self.variant(of, name, args), Rep::New),

@@ -177,6 +177,7 @@ pub enum Helper {
     ReprFloat32,
     ReprInt,
     ReprList,
+    ReprNone,
     ReprOption,
     ReprSet,
     ReprSized,
@@ -273,8 +274,8 @@ impl Helper {
 
             ReprBool => &[Repr, BoolText],
             ReprFloat | ReprFloat32 => &[Repr, FloatText],
-            ReprBox | ReprBytes | ReprDict | ReprInt | ReprList | ReprOption | ReprSet
-            | ReprSized | ReprStr | ReprTuple => &[Repr],
+            ReprBox | ReprBytes | ReprDict | ReprInt | ReprList | ReprNone | ReprOption
+            | ReprSet | ReprSized | ReprStr | ReprTuple => &[Repr],
             Shown => &[Repr, ReprInt, ReprFloat, ReprBool, ReprStr, ReprList, ReprOption],
             _ => &[],
         }
