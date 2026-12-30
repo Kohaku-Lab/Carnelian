@@ -1,0 +1,166 @@
+//! The contract shared by the caller's storage decisions and the Rust of an operation.
+
+use crate::contracts::{of_function, of_method, of_operator, Contract, Gives, Moves, Runs, Use};
+use crate::program::{Comparison, Op};
+use crate::steps::{Body, Does, Seen, Slot};
+use crate::types::Type;
+
+/// One row per step operation. Program and crate calls have signatures of their own.
+pub fn operation(body: &Body, does: &Does, args: &[Slot], into: Option<Slot>) -> Option<Contract> {
+    let ty = |slot: &Slot| &body.slots[*slot].ty;
+    let first = args.first().map_or(&Type::None, ty);
+    let gives = into.as_ref().map_or(&Type::None, ty);
+    row(does, first, args.get(1).map(ty), gives, args.len())
+}
+
+/// An operation on the types at this call site.
+fn row(
+    does: &Does,
+    first: &Type,
+    second: Option<&Type>,
+    gives: &Type,
+    arity: usize,
+) -> Option<Contract> {
+    use Does::*;
+    Some(match does {
+        Function { .. } | Method { .. } | Static { .. } | New { .. } | Value | Crate(_) => {
+            return None
+        }
+        Await(inner) => return row(inner, first, second, gives, arity),
+        Builtin(function) => of_function(*function, first, arity),
+        Part(method) => of_method(*method, first.bare(), arity.checked_sub(1)?)?,
+        Compute(op) => of_operator(*op, first.bare(), gives.bare())?,
+        Join => of_operator(Op::Add, first, gives)?,
+        Repeat => of_operator(Op::Multiply, first, gives)?,
+
+        Negate => negate(first),
+        Not => Contract::of("!{0}"),
+        Truth => Contract::of("{0:truth}"),
+        Compare(sign) => compared(*sign),
+        Contains => Contract::of("{contains}").runs(&[Runs::Equals, Runs::Hashes]),
+        IsNone { is_not: true } => Contract::of("{0}.is_some()"),
+        IsNone { is_not: false } => Contract::of("{0}.is_none()"),
+        IsVariant(_) => Contract::of("{variant}"),
+        IsInstance(_) => Contract::of("{0:is}"),
+        As => Contract::of("{as}").uses(&[Use::Keep]).gives(Gives::Pointer),
+
+        HashOwn => Contract::of("crn::hash_own({0})"),
+        Format(_) => Contract::of("{format}").runs(&[Runs::Shows]),
+        Because => Contract::of("{0}.because({1})").uses(&[Use::Keep]),
+        Says => Contract::of("{0}.to_string()").runs(&[Runs::Shows]),
+        Options(_) => Contract::of("{options}").gives(Gives::Shared),
+        Slice { .. } => Contract::of("{slice}").gives(Gives::Shared),
+        Delete => deleted(first),
+        DeleteSlice { .. } => Contract::change("{slice}").moves(Moves::All),
+        PutSlice { .. } => Contract::change("{slice}").moves(Moves::All),
+        Swap => Contract::change("crn::swap({0}, {1}, {2}, {line})").moves(Moves::All),
+
+        Order { .. } => Contract::change("{sort}").moves(Moves::All).runs(&[Runs::Orders]),
+        MovesAll => moved(),
+        Count => Contract::of("({0}.len() as i64)"),
+        HasCount(_) => Contract::of("{has_count}").gives(Gives::Nothing),
+        Items => items(first),
+        Range { is_back } => range(*is_back, arity),
+        Next { fails, .. } => next(*fails),
+        Walk => walk(first),
+        Entry(seen) => entry(*seen, second?),
+
+        LetGo => Contract::of("drop({0})").uses(&[Use::Take]).gives(Gives::Nothing),
+        HandsOver => Contract::of("{0}").uses(&[Use::Take]).gives(Gives::New),
+        Holds | HoldsLent => Contract::of("{0}").uses(&[Use::Keep]).gives(Gives::New),
+        Looks(changes) => looked_at(*changes),
+    })
+}
+
+/// A borrow lasts as long as its result.
+fn looked_at(changes: bool) -> Contract {
+    let wants = if changes { Use::Change } else { Use::Look };
+    Contract::of("{0}").uses(&[wants]).gives(Gives::Part(0))
+}
+
+/// A sort moves the items out of the source list and back, changing both lists.
+fn moved() -> Contract {
+    Contract::change("crn::move_all({0}, {1}, {line})").uses(&[Use::Change]).moves(Moves::All)
+}
+
+/// An integer negation can overflow.
+fn negate(first: &Type) -> Contract {
+    match first {
+        Type::Int => Contract::of("(-crn::int({0})).at({line})"),
+        Type::Rust(_) => Contract::of("-{0}").uses(&[Use::Take]),
+        _ => Contract::of("-{0}"),
+    }
+}
+
+/// Ordering may check equality of earlier parts before it reaches the first difference.
+fn compared(sign: Comparison) -> Contract {
+    let comparison = Contract::of("{compare}");
+    match sign {
+        Comparison::Equal | Comparison::Differs => comparison.runs(&[Runs::Equals]),
+        Comparison::In | Comparison::NotIn => comparison.runs(&[Runs::Equals, Runs::Hashes]),
+        _ => comparison.runs(&[Runs::Equals, Runs::Orders]),
+    }
+}
+
+/// Drops a removed item only after the container has been changed.
+fn deleted(first: &Type) -> Contract {
+    match first {
+        Type::Dict(..) => Contract::change("drop(crn::remove({0}, {&1}, {line}))")
+            .moves(Moves::Key(1))
+            .runs(&[Runs::Hashes, Runs::Equals]),
+        _ => Contract::change("drop(crn::pop({0}, {1}, {line}))").moves(Moves::Behind(1)),
+    }
+}
+
+/// Each source as a fresh list.
+fn items(first: &Type) -> Contract {
+    let rust = match first {
+        Type::Str => "{0}.chars().map(|c| c.to_string()).collect::<Vec<_>>()",
+        Type::Bytes => "{0}.iter().map(|&b| i64::from(b)).collect::<Vec<_>>()",
+        Type::Set(_) => "{0}.iter().cloned().collect::<Vec<_>>()",
+        Type::Dict(..) => "{0}.keys().cloned().collect::<Vec<_>>()",
+        _ => "{0}.to_vec()",
+    };
+    Contract::of(rust).gives(Gives::Shared)
+}
+
+/// Counts in source order or from the last item to the first.
+fn range(back: bool, arity: usize) -> Contract {
+    Contract::of(match (back, arity) {
+        (false, 2) => "({0}..{1})",
+        (true, 2) => "({0}..{1}).rev()",
+        (false, _) => "crn::range({0}, {1}, {2}, {line})",
+        (true, _) => "crn::range({0}, {1}, {2}, {line}).collect::<Vec<_>>().into_iter().rev()",
+    })
+}
+
+/// The cursor of a live container, or a Rust iterator taking ownership of its source.
+fn walk(first: &Type) -> Contract {
+    match first {
+        Type::Rust(_) => Contract::of("{0}.into_iter()").uses(&[Use::Take]),
+        _ => Contract::of("{0}.walk()"),
+    }
+}
+
+/// One step of a Rust iterator, including a possible error in its item.
+fn next(fails: bool) -> Contract {
+    let next = Contract::change("{next}").gives(Gives::Pointer);
+    if fails {
+        next.fails()
+    } else {
+        next
+    }
+}
+
+/// An entry is selected while borrowed, then kept independently of the cursor.
+fn entry(seen: Seen, source: &Type) -> Contract {
+    let rust = match (source, seen) {
+        (Type::Set(_), _) => "crn::unchanged({1}.next_of({0}), {line}).cloned()",
+        (_, Seen::Keys) => "crn::unchanged({1}.next_of({0}), {line}).map(|(k, _)| k.clone())",
+        (_, Seen::Values) => "crn::unchanged({1}.next_of({0}), {line}).map(|(_, v)| v.clone())",
+        (_, Seen::Pairs) => {
+            "crn::unchanged({1}.next_of({0}), {line}).map(|(k, v)| (k.clone(), v.clone()))"
+        }
+    };
+    Contract::change(rust).gives(Gives::Pointer)
+}

@@ -89,12 +89,23 @@ impl Words<'_> {
         }
 
         let [a, b] = ["a", "b"].map(Expr::name);
+        let value = self.compare_items(item, a, b);
+        Expr::Closure { params: vec!["a".into(), "b".into()], value: Box::new(value) }
+    }
+
+    /// The first greatest item is the first least item under the opposite comparison.
+    pub fn reverse_order(&mut self, item: &Type) -> Expr {
+        let value = self.compare_items(item, Expr::name("b"), Expr::name("a"));
+        Expr::Closure { params: vec!["a".into(), "b".into()], value: Box::new(value) }
+    }
+
+    /// The order of two already evaluated references, in the direction asked for.
+    pub fn compare_items(&mut self, item: &Type, a: Expr, b: Expr) -> Expr {
         let line = self.line.clone();
-        let value = match item {
+        match item {
             Type::Float => self.help(Helper::Order, vec![a.deref(), b.deref(), line]),
             _ => self.help(Helper::OrderAny, vec![a, b, line]),
-        };
-        Expr::Closure { params: vec!["a".into(), "b".into()], value: Box::new(value) }
+        }
     }
 }
 

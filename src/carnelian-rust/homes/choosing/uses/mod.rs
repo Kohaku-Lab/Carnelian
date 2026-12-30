@@ -1,11 +1,12 @@
 //! What one line does with each slot that it names, by the contract of what it does.
 
 mod crates;
+mod operations;
 
-use crate::contracts::{of_function, of_method, of_operator, Contract, Gives, Runs, Use};
+pub use operations::operation;
+
+use crate::contracts::{Contract, Gives, Runs, Use};
 use crate::steps::{Body, Does, Link, Make, Slot, Step, Way};
-use crate::types::builtins::{Function, Method};
-use crate::types::Type;
 
 /// What a line wants from a slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,7 +150,6 @@ impl Uses {
 
     /// A call of anything.
     fn call(&mut self, body: &Body, into: Option<Slot>, does: &Does, args: &[Slot]) {
-        let ty = |slot: Slot| &body.slots[slot].ty;
         let from = match does.itself() {
             Does::Function { changes, views, .. }
             | Does::Method { changes, views, .. }
@@ -173,13 +173,7 @@ impl Uses {
 
             Does::Crate(call) => self.of_crate(body, call, args),
 
-            // A value of another type is another one, and an object is the same as before.
-            Does::As if ty(args[0]).can_change() => {
-                self.look(args[0]);
-                From::Inside(vec![args[0]])
-            }
-
-            does => match contract(does, args, into, &ty) {
+            does => match operation(body, does, args, into) {
                 Some(contract) => self.by_contract(&contract, args),
                 None => {
                     args.iter().for_each(|arg| self.look(*arg));
@@ -194,7 +188,13 @@ impl Uses {
     fn by_contract(&mut self, contract: &Contract, args: &[Slot]) -> From {
         self.runs.extend(contract.runs);
         for (at, &arg) in args.iter().enumerate() {
-            self.wants.push((arg, Want::Use(contract.use_of(at))));
+            let wants =
+                if contract.rust.contains("{&") && contract.rust.contains(&format!("{{&{at}}}")) {
+                    Want::Pointer
+                } else {
+                    Want::Use(contract.use_of(at))
+                };
+            self.wants.push((arg, wants));
         }
 
         let there = |all: &[usize]| all.iter().filter_map(|at| args.get(*at).copied()).collect();
@@ -219,57 +219,4 @@ fn given(body: &Body, arg: Slot, is_view: bool, changes: &[usize], at: usize) ->
         _ if body.slots[arg].is_own => Want::Use(Use::Take),
         _ => Want::Pointer,
     }
-}
-
-/// The row for one of the operations of the language, by the slots of a function.
-pub fn operation(body: &Body, does: &Does, args: &[Slot], into: Option<Slot>) -> Option<Contract> {
-    contract(does, args, into, &|slot| &body.slots[slot].ty)
-}
-
-/// The row for one of the operations of the language, or `None` for one that only looks.
-fn contract<'a>(
-    does: &Does,
-    args: &[Slot],
-    into: Option<Slot>,
-    ty: &dyn Fn(Slot) -> &'a Type,
-) -> Option<Contract> {
-    let first = args.first().map(|arg| ty(*arg).bare());
-    let list = |method: Method| first.and_then(|of| of_method(method, of, args.len() - 1));
-    let changes = |uses: &[Use]| Contract::change("").uses(uses);
-    let only = |uses: &[Use], gives: Gives| Contract::of("").uses(uses).gives(gives);
-
-    Some(match does {
-        Does::Builtin(function) => of_function(*function, first.unwrap_or(&Type::None)),
-        Does::Part(method) => list(*method)?,
-        Does::Compute(op) => {
-            of_operator(*op, first?, into.map_or(&Type::None, |into| ty(into).bare()))?
-        }
-
-        Does::Compare(_) => Contract::of("").runs(&[Runs::Equals, Runs::Orders]),
-        Does::Contains => Contract::of("").runs(&[Runs::Equals, Runs::Hashes]),
-        Does::Truth => of_function(Function::Bool, first?),
-        Does::HashOwn => Contract::of(""),
-        Does::Format(_) | Does::Says => Contract::of("").runs(&[Runs::Shows]),
-
-        Does::Join | Does::Repeat | Does::Slice { .. } | Does::Items => {
-            only(&[Use::Look], Gives::Shared)
-        }
-        Does::Options(_) => only(&[Use::Look], Gives::Shared),
-        Does::As => only(&[Use::Keep], Gives::Value),
-        Does::Because => only(&[Use::Keep], Gives::Value),
-        Does::HandsOver => only(&[Use::Take], Gives::New),
-        Does::Holds | Does::HoldsLent => only(&[Use::Keep], Gives::New),
-        Does::Looks(true) => only(&[Use::Change], Gives::Part(0)),
-        Does::Looks(false) => only(&[Use::Look], Gives::Part(0)),
-
-        Does::Delete | Does::DeleteSlice { .. } | Does::Swap => changes(&[Use::Change, Use::Look]),
-        Does::PutSlice { .. } => changes(&[Use::Change, Use::Look]),
-        Does::Order { .. } => {
-            list(Method::Sort).unwrap_or_else(|| changes(&[Use::Change, Use::Look]))
-        }
-        // What comes next is in what it goes through, too.
-        Does::Next { .. } | Does::Entry(_) => only(&[Use::Change, Use::Look], Gives::Pointer),
-        Does::Walk => only(&[Use::Look], Gives::New),
-        _ => return None,
-    })
 }

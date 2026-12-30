@@ -10,7 +10,7 @@ fn in_steps(gives: Gives) -> Contract {
 }
 
 /// A function of the language, by the type of its first argument. Every function has a row.
-pub fn of_function(function: Function, first: &Type) -> Contract {
+pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
     match function {
         Function::Print | Function::PrintWith(_) => Contract::of("{print}").runs(&[Runs::Shows]),
         Function::Str => Contract::of("{0:shown}").runs(&[Runs::Shows]),
@@ -31,7 +31,7 @@ pub fn of_function(function: Function, first: &Type) -> Contract {
         Function::Bytes if *first == Type::Bytes => Contract::of("{0}.to_vec()"),
         Function::Bytes => Contract::of("crn::to_bytes({0}, {line})"),
 
-        Function::Min | Function::Max => of_best(first),
+        Function::Min | Function::Max => of_best(arity),
         Function::List | Function::Set | Function::Dict => in_steps(Gives::Shared),
         Function::Sorted => in_steps(Gives::Shared).runs(&[Runs::Orders, Runs::Calls]),
         Function::All | Function::Any => in_steps(Gives::Value).runs(&[Runs::Shows]),
@@ -62,9 +62,10 @@ fn of_len(of: &Type) -> Contract {
 }
 
 /// `min` and `max`: the first of the items, or of the arguments, that no other goes before.
-fn of_best(first: &Type) -> Contract {
-    let gives = if matches!(first, Type::List(_)) { Gives::Part(0) } else { Gives::OneOf };
-    let best = Contract::of("crn::first({*}, {line}, {order})").uses(&[Use::Look]).gives(gives);
+fn of_best(arity: usize) -> Contract {
+    let best = Contract::of("crn::first({candidates}, {line}, {order}).clone()")
+        .uses(if arity == 1 { &[Use::Look] } else { &[Use::Keep] })
+        .gives(Gives::Pointer);
     best.runs(&[Runs::Orders])
 }
 

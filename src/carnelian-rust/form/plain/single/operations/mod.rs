@@ -1,0 +1,140 @@
+//! The words in a template that depend on the types or the operation's other arguments.
+
+mod edits;
+mod questions;
+
+use crate::contracts::Use;
+use crate::form::plain::Plain;
+use crate::form::rust::Expr;
+use crate::form::words::Words;
+use crate::homes::Want;
+use crate::steps::{Does, Line, Slot};
+use crate::types::builtins::Function;
+use crate::types::Type;
+
+impl Plain<'_> {
+    /// A word for this line, or one of its arguments.
+    pub(super) fn word(
+        &mut self,
+        word: &str,
+        at: Option<usize>,
+        line: &Line,
+        does: &Does,
+        args: &[Slot],
+        into: Option<Slot>,
+    ) -> Expr {
+        if let Some(at) = at {
+            return self.argument_word(word, does, args[at]);
+        }
+        let body = self.body;
+        let all = |this: &mut Self| {
+            args.iter().map(|&slot| (&body.slots[slot].ty, this.examined(slot))).collect()
+        };
+
+        match (word, does) {
+            ("compare", Does::Compare(op)) => self.comparison(*op, args[0], args[1]),
+            ("contains", _) => self.contains_item(args[0], args[1]),
+            ("variant", Does::IsVariant(name)) => self.is_variant(args[0], name),
+            ("as", _) => {
+                let Some(into) = into else { return self.no_rust("conversion without a result") };
+                let x = self.given(line, 0);
+                self.converted_slot(x, &body.slots[args[0]].ty, &body.slots[into].ty)
+            }
+
+            ("order", _) => self.order_of(does, args),
+            ("candidates", _) if args.len() == 1 => self.examined(args[0]),
+            ("candidates", _) => {
+                let values =
+                    (0..args.len()).map(|at| self.given_as(line, at, Want::Use(Use::Keep)));
+                Expr::Array(values.collect()).borrow()
+            }
+
+            ("sort", Does::Order { by_keys, has_reverse }) => {
+                self.sorted_items(line, args, *by_keys, *has_reverse)
+            }
+            ("slice", _) => self.slice(line, does, args),
+            ("has_count", Does::HasCount(n)) => self.has_count(args[0], *n),
+            ("options", Does::Options(reserved)) => self.options(args, reserved),
+
+            ("print", Does::Builtin(function)) => {
+                let values = all(self);
+                self.written_by(|w| w.print(*function, values))
+            }
+            ("format", Does::Format(parts)) => {
+                let values = all(self);
+                self.written_by(|w| w.format(parts, values))
+            }
+            _ => self.no_rust(word),
+        }
+    }
+
+    /// The order of a single collection's items, or of the separate arguments.
+    fn order_of(&mut self, does: &Does, args: &[Slot]) -> Expr {
+        let first = &self.body.slots[args[0]].ty;
+        let item = match (first, args.len()) {
+            (Type::List(item), 1) => item.as_ref(),
+            _ => first,
+        };
+        if matches!(does, Does::Builtin(Function::Max)) {
+            return self.words().reverse_order(item);
+        }
+        self.words().order(item)
+    }
+
+    /// A single input to a template, already evaluated by the steps.
+    fn argument_word(&mut self, word: &str, does: &Does, slot: Slot) -> Expr {
+        let ty = &self.body.slots[slot].ty;
+        let value = match word {
+            "shown" | "repr" | "hash" => self.examined(slot),
+            _ => self.looked_at(slot),
+        };
+        match word {
+            "shown" if matches!(does, Does::Builtin(Function::Input)) => value,
+            "shown" => self.written_by(|w| w.shown(ty, value)),
+            "repr" => self.written_by(|w| w.repr(ty, value)),
+            "hash" => self.words().hash(ty, value),
+            "truth" => self.words().truth(ty, value),
+
+            "is" => match does {
+                Does::IsInstance(target) => self.instance(slot, target),
+                _ => self.no_rust("type test without a target"),
+            },
+            "times" => value.method("max", vec![Expr::Int(0)]).cast("usize"),
+            "parts" => match ty {
+                Type::Tuple(parts) => self.tuple_parts(slot, parts),
+                _ => self.no_rust("parts of a non-tuple"),
+            },
+            _ => self.no_rust(word),
+        }
+    }
+
+    /// A display also asks for the representations of all the types that it reaches.
+    fn written_by(&mut self, make: impl FnOnce(&mut Words<'_>) -> Expr) -> Expr {
+        let mut words = self.words();
+        let value = make(&mut words);
+        let shown = words.shown_types;
+        self.shown_types.extend(shown);
+        value
+    }
+
+    /// The typed words and the line where an operation may stop.
+    fn words(&mut self) -> Words<'_> {
+        let mut words = Words::new(self.program, self.helpers);
+        words.line = self.places.line(self.span);
+        words
+    }
+
+    /// A tuple with items of the same type, for `count` and `index`.
+    fn tuple_parts(&self, slot: Slot, parts: &[Type]) -> Expr {
+        let part = |(at, ty): (usize, &Type)| {
+            let of = Box::new(self.name(slot));
+            let field = Expr::Field { of, name: at.to_string() };
+            if ty.is_plain() {
+                field
+            } else {
+                field.method("clone", vec![])
+            }
+        };
+        Expr::Array(parts.iter().enumerate().map(part).collect())
+    }
+}

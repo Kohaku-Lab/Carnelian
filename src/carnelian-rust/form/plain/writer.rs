@@ -26,6 +26,7 @@ pub struct Plain<'a> {
     pub names: Names,
     /// The errors of other files that this one makes its own `ParseError` of.
     pub parses: BTreeSet<String>,
+    pub shown_types: BTreeSet<String>,
 
     pub(super) begins: Begins,
     /// By the number of the slot.
@@ -78,6 +79,7 @@ impl<'a> Plain<'a> {
             helpers,
             names,
             parses: BTreeSet::new(),
+            shown_types: BTreeSet::new(),
 
             changing: changing(body, homes, &begins),
             unread,
