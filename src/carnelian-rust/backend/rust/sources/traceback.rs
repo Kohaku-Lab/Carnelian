@@ -53,10 +53,20 @@ pub fn print_if_mapped(info: &std::panic::PanicHookInfo<'_>, map: &str) -> bool 
 /// Says what happened, and where, if two names lead to one thing that changes while it is looked at.
 fn in_words(message: String, found: &[Entry<'_>]) -> String {
     let Some((file, line, _)) = found.last() else { return message };
+    let printing = || {
+        found
+            .iter()
+            .any(|(_, _, name)| matches!(name.rsplit('.').next(), Some("__repr__" | "__str__")))
+    };
+
     let what = if message.starts_with("RefCell already mutably borrowed") {
         "this is still changing, and cannot be looked at"
     } else if message.starts_with("RefCell already borrowed") {
-        "something still looks at this, and it cannot change"
+        if printing() {
+            "this cannot change while it is being printed"
+        } else {
+            "something still looks at this, and it cannot change"
+        }
     } else {
         return message;
     };

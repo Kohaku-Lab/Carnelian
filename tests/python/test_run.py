@@ -1218,6 +1218,37 @@ def test_run_skips_only_one_initial_separator(folder: Path):
         assert text.strip() == str(args[-2:])
 
 
+def test_an_item_cannot_change_the_list_being_printed(folder: Path):
+    """A callback while writing a list cannot append to that same list."""
+    program = """class Note:
+    act: () -> int
+
+    def __repr__(self) -> str:
+        self.act()
+        return "note"
+
+
+def quiet() -> int:
+    return 0
+
+
+def main():
+    log: list[Note] = []
+
+    def grow() -> int:
+        if len(log) < 2:
+            log.append(Note(quiet))
+        return 0
+
+    log.append(Note(grow))
+    print(log)
+"""
+    code, output, error = run(folder, program)
+    assert (code, output) == (101, "")
+    assert "main.crn:22" in error and "being printed" in error, error
+    assert "RefCell" not in error
+
+
 def test_a_multi_frame_stop_shows_a_traceback(folder: Path):
     """Multi-frame stops list Carnelian callers outermost-first and fold deep recursion."""
     program = """class Shop:
