@@ -1,0 +1,34 @@
+main
+make t4 = Text("a")
+make t5 = Int(1)
+make t6 = Nothing
+make t7 = (t5, t6)
+call t8 = new Node(t4, t7)
+name a = t8
+make t9 = Text("b")
+make t10 = Int(2)
+make t11 = Some(a)
+make t12 = (t10, t11)
+call t13 = new Node(t9, t12)
+name b = t13
+make t14 = Int(3)
+make t15 = Some(b)
+make t16 = (t14, t15)
+put a.pair = t16
+name t17 = b.pair
+name t18 = t17.0
+call Builtin(Print)(a, t18)
+make t19 = Text("inner")
+make t20 = Tree.Leaf()
+call t21 = new Holder(t19, t20)
+name inner = t21
+make t22 = Text("outer")
+make t23 = Tree.Of(inner)
+call t24 = new Holder(t22, t23)
+name outer = t24
+make t25 = Text("changed")
+put inner.name = t25
+call Builtin(Print)(outer)
+make t26 = Tree.Of(outer)
+put inner.tree = t26
+call Builtin(Print)(outer)

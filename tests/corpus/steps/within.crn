@@ -1,0 +1,30 @@
+"""Classes and enums that hold each other, by way of a tuple or an enum."""
+
+
+class Node:
+    name: str
+    pair: tuple[int, Node | None]
+
+
+class Holder:
+    name: str
+    tree: Tree
+
+
+enum Tree:
+    Leaf
+    Of(holder: Holder)
+
+
+def main():
+    a = Node("a", (1, None))
+    b = Node("b", (2, a))
+    a.pair = (3, b)
+    print(a, b.pair[0])
+
+    inner = Holder("inner", Tree.Leaf)
+    outer = Holder("outer", Tree.Of(inner))
+    inner.name = "changed"
+    print(outer)
+    inner.tree = Tree.Of(outer)
+    print(outer)

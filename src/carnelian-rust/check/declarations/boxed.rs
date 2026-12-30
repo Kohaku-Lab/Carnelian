@@ -46,18 +46,26 @@ impl Checker {
         }
     }
 
-    /// Rejects non-optional recursive field cycles that would give a class infinite size.
-    pub fn check_self_cycle(&mut self, name: &str, fields: &[Param], span: Span) {
+    /// Refuses a class of which nobody can make the first object, or whose values have no end.
+    pub fn check_self_cycle(&mut self, name: &str, fields: &[Param], is_error: bool, span: Span) {
         let bad_cycle = fields.iter().any(|field| {
-            self.needs_direct(&field.ty, name, &mut vec![name.to_owned()])
-                || (!field.boxed && self.needs(&field.ty, name, &mut vec![name.to_owned()]))
+            let (ty, mut seen) = (&field.ty, Vec::new());
+            let has_none = match self.by_steps {
+                true => self.needs_first(ty, name, &mut seen),
+                false => self.needs_direct(ty, name, &mut seen),
+            };
+
+            let is_boxed = field.boxed && !self.by_steps;
+            has_none || (!is_boxed && self.needs(ty, name, &mut seen))
         });
+
         if bad_cycle {
             let message = format!("a `{name}` would hold a `{name}`, and that one another");
-            let wrong = Diagnostic::new(Kind::Type, span, message)
-                .or("make it optional", format!("{name} | None"))
-                .or("hold any number of them", format!("list[{name}]"));
-            self.found.push(wrong);
+            let mut wrong = Diagnostic::new(Kind::Type, span, message);
+            if !(self.by_steps && is_error) {
+                wrong = wrong.or("make it optional", format!("{name} | None"));
+            }
+            self.found.push(wrong.or("hold any number of them", format!("list[{name}]")));
         }
     }
 

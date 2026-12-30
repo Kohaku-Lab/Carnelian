@@ -1,6 +1,6 @@
 //! Which types a file declares, before anybody asks what is in them.
 
-use crate::check::checker::Checker;
+use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
 use crate::program::Param;
 use crate::source::Span;
@@ -139,9 +139,13 @@ impl Checker {
             }
             ty => {
                 let Some(name) = ty.key() else { return false };
+                if self.is_apart(name) {
+                    return false;
+                }
                 if name == target {
                     return true;
                 }
+
                 if seen.iter().any(|one| one == name) {
                     return false;
                 }
@@ -155,6 +159,32 @@ impl Checker {
                 found
             }
         }
+    }
+
+    /// Whether objects of this class stand somewhere else than what holds them.
+    fn is_apart(&self, name: &str) -> bool {
+        self.by_steps && self.heads.get(name).is_some_and(|head| head.is_class && !head.is_error)
+    }
+
+    /// Whether somebody who makes a value of this type needs one of `target` first.
+    pub fn needs_first(&self, ty: &Type, target: &str, seen: &mut Vec<String>) -> bool {
+        if let Type::Tuple(parts) = ty {
+            return parts.iter().any(|part| self.needs_first(part, target, seen));
+        }
+        let Some(name) = ty.key().filter(|_| !matches!(ty, Type::Maybe(_))) else { return false };
+        if name == target || seen.iter().any(|one| one == name) {
+            return name == target;
+        }
+
+        seen.push(name.to_owned());
+        let mut needs =
+            |head: &Head| head.params.iter().any(|part| self.needs_first(&part.ty, target, seen));
+        let found = match self.variants.get(name) {
+            Some(all) => !all.is_empty() && all.iter().all(|(_, head)| needs(head)),
+            None => self.heads.get(name).is_some_and(|head| head.is_class && needs(head)),
+        };
+        seen.pop();
+        found
     }
 
     /// The fields of a class, or the parts of every variant of an enum.

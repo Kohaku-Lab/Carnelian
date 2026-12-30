@@ -184,7 +184,7 @@ impl Checker {
     /// A class with its fields and methods.
     pub fn class(&mut self, class: &tree::Class, head: Head) -> Class {
         let name = class.name.text.clone();
-        self.check_self_cycle(&name, &head.params, class.name.span);
+        self.check_self_cycle(&name, &head.params, head.is_error, class.name.span);
 
         let (generics, makes) = (head.generics.clone(), head.makes.clone());
         let (methods, maker) = self.with_open(&generics, |checker| {

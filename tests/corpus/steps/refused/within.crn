@@ -1,0 +1,33 @@
+"""What nobody can make the first one of, and values that have no end."""
+
+
+class Alone:  # wrong
+    next: Alone
+
+
+class Paired:  # wrong
+    pair: tuple[int, Paired]
+
+
+class One:  # wrong
+    other: Other
+
+
+class Other:  # wrong
+    one: One
+
+
+class Fine:
+    pair: tuple[int, Fine | None]
+    more: dict[str, tuple[Fine, Fine]]
+
+
+# An error is a value, not a pointer.
+class Broken(Exception):  # wrong
+    why: str
+    before: Broken | None
+
+
+class Kept(Exception):
+    why: str
+    before: list[Kept]
