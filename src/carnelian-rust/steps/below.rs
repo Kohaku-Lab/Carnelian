@@ -1,6 +1,6 @@
 //! What is inside of a step.
 
-use crate::steps::{Does, Line, Make, Step};
+use crate::steps::{Does, Line, Make, Step, Way};
 
 impl Step {
     /// The blocks right below this step.
@@ -20,6 +20,31 @@ impl Step {
             _ => Vec::new(),
         }
     }
+}
+
+/// Whether no path reaches the end of these lines.
+pub fn ends(lines: &[Line]) -> bool {
+    lines.iter().any(|line| match &line.step {
+        Step::Leave { .. } | Step::Rust(_) => true,
+        Step::Choose { yes, no, .. } => ends(yes) && ends(no),
+        Step::Loop { way, body } => !goes_to(body, Way::Behind(*way)),
+
+        Step::Scope { way, body, closes } => {
+            ends(closes) || ends(body) && !goes_to(body, Way::Behind(*way))
+        }
+        Step::Catch { body, handlers, .. } => {
+            ends(body) && handlers.iter().all(|one| ends(&one.body))
+        }
+        _ => false,
+    })
+}
+
+/// Whether a step in these lines goes to this destination.
+pub(super) fn goes_to(lines: &[Line], way: Way) -> bool {
+    lines.iter().any(|line| match &line.step {
+        Step::Leave { to, .. } => *to == way,
+        step => step.below().into_iter().any(|lines| goes_to(lines, way)),
+    })
 }
 
 impl Does {

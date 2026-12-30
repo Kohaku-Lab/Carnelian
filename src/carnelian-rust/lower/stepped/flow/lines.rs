@@ -7,6 +7,8 @@ use crate::lower::types::owned;
 use crate::program::Exit;
 use crate::steps::{Kind, Line, Slot, Step, Way};
 
+pub use crate::steps::ends;
+
 /// Something around a line that a way out of it passes.
 #[derive(Clone, Copy, Debug)]
 pub enum Frame<'s> {
@@ -196,27 +198,4 @@ pub fn way_out(frames: &[Frame<'_>], to: Way) -> usize {
         _ => false,
     };
     frames.iter().rposition(is_target).map_or(0, |at| at + 1)
-}
-
-/// Whether nothing comes to the end of these lines.
-pub fn ends(lines: &[Line]) -> bool {
-    lines.iter().any(|line| match &line.step {
-        Step::Leave { .. } | Step::Rust(_) => true,
-        Step::Choose { yes, no, .. } => ends(yes) && ends(no),
-        Step::Loop { way, body } => !goes_behind(body, *way),
-
-        Step::Scope { way, body, closes } => ends(closes) || ends(body) && !goes_behind(body, *way),
-        Step::Catch { body, handlers, .. } => {
-            ends(body) && handlers.iter().all(|one| ends(&one.body))
-        }
-        _ => false,
-    })
-}
-
-/// Whether something in these lines goes behind the loop or scope with this number.
-fn goes_behind(lines: &[Line], way: usize) -> bool {
-    lines.iter().any(|line| match &line.step {
-        Step::Leave { to: Way::Behind(to), .. } => *to == way,
-        step => super::slots::below(step).into_iter().any(|(lines, _)| goes_behind(lines, way)),
-    })
 }

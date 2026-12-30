@@ -38,6 +38,35 @@ def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
     assert ran.stdout.splitlines() == said.getvalue().splitlines()
 
 
+def test_final_index_still_overflows_before_a_return(tmp_path: Path, fixed_folder: Path):
+    """Even without a next iteration, computing the next index may stop the program."""
+    program = tmp_path / "overflow.crn"
+    program.write_text(
+        """def first(items: list[int]) -> int:
+    for at, item in enumerate(items, 9223372036854775807):
+        return item
+    return -1
+
+
+def main():
+    print(first([]))
+    print(first([7]))
+""",
+        encoding="utf-8",
+    )
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+        cwd=fixed_folder,
+        check=False,
+    )
+    assert ran.returncode != 0
+    assert ran.stdout.splitlines() == ["-1"]
+    assert "overflow.crn:2: the result does not fit into int" in ran.stderr
+
+
 ASSERTS = """
 class Point:
     x: int

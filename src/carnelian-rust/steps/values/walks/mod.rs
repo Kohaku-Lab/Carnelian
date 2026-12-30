@@ -3,6 +3,7 @@
 mod start;
 
 use crate::program::{Comparison, Each, Expr, Failing, Op};
+use crate::steps::below::goes_to;
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Kind, Link, Place, Shape, Slot, Step, Way};
 use crate::types::Type;
@@ -36,6 +37,19 @@ pub enum Walk<'a> {
     },
 }
 
+impl Walk<'_> {
+    /// Whether this slot only says where the next round will start.
+    fn for_next(&self, slot: Slot) -> bool {
+        match self {
+            Walk::List { at, is_back, .. } => !is_back && *at == slot,
+            Walk::Pairs(of) => of.for_next(slot),
+            Walk::Numbered { of, number } => *number == slot || of.for_next(slot),
+            Walk::Beside(all) => all.iter().any(|one| one.for_next(slot)),
+            Walk::Next { .. } | Walk::Applied { .. } => false,
+        }
+    }
+}
+
 /// An item: a slot, or one for each part.
 pub enum Got {
     One(Slot),
@@ -66,13 +80,19 @@ impl Writer {
         let walk = self.start(&each.source);
         let way = self.way();
 
-        let body = self.block(|writer| {
+        let mut body = self.block(|writer| {
             writer.comes_to(each, &walk, way, Way::Behind(way));
             match &each.next {
                 Some(next) => writer.each(next, inner),
                 None => inner(writer, way),
             }
         });
+
+        if crate::steps::ends(&body) && !goes_to(&body, Way::Again(way)) {
+            body.retain(
+                |line| !matches!(&line.step, Step::Put { place, .. } if walk.for_next(place.root)),
+            );
+        }
         self.push(Step::Loop { way, body });
     }
 

@@ -1,0 +1,68 @@
+first
+make t3 = Int(0)
+name t4 = t3
+make t5 = Int(3)
+name t6 = t5
+loop 1:
+  call t7 = Count(items)
+  call t8 = Compare(Less)(t4, t7)
+  if not t8:
+    leave behind 1
+  name t9 = items[t4]
+  make t10 = Int(1)
+  call t11 = Compute(Add)(t4, t10)
+  name t12 = t6
+  make t13 = Int(1)
+  call t14 = Compute(Add)(t6, t13)
+  name at = t12
+  name item = t9
+  call t15 = Compute(Add)(at, item)
+  leave to the caller with t15
+make t16 = Int(-1)
+leave to the caller with t16
+
+positive
+make t3 = Int(0)
+name t4 = t3
+make t5 = Int(0)
+name t6 = t5
+loop 1:
+  call t7 = Count(items)
+  call t8 = Compare(Less)(t4, t7)
+  if not t8:
+    leave behind 1
+  name t9 = items[t4]
+  make t10 = Int(1)
+  call t11 = Compute(Add)(t4, t10)
+  put t4 = t11
+  name t12 = t6
+  make t13 = Int(1)
+  call t14 = Compute(Add)(t6, t13)
+  put t6 = t14
+  name at = t12
+  name item = t9
+  make t15 = Int(1)
+  call t16 = Compare(Less)(item, t15)
+  if t16:
+    leave again 1
+  call t17 = Compute(Add)(at, item)
+  leave to the caller with t17
+make t18 = Int(-1)
+leave to the caller with t18
+
+main
+make t0 = Int(4)
+make t1 = Int(5)
+make t2 = [t0, t1]
+call t3 = first(t2)
+make t4 = []
+call t5 = first(t4)
+call Builtin(Print)(t3, t5)
+make t6 = Int(0)
+make t7 = Int(0)
+make t8 = Int(2)
+make t9 = [t6, t7, t8]
+call t10 = positive(t9)
+make t11 = []
+call t12 = positive(t11)
+call Builtin(Print)(t10, t12)

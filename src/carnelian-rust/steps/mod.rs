@@ -15,6 +15,7 @@ mod text;
 mod values;
 mod writer;
 
+pub use below::ends;
 pub use step::{
     Body, Caught, Does, Kept, Kind, Line, Link, Make, Place, Seen, Shape, Slot, Step, Way,
 };
