@@ -18,24 +18,36 @@ pub trait FromJson: Sized {
     }
 }
 
-/// A JSON scalar or a sequence of values of the same type.
+/// A scalar read from a JSON token.
 macro_rules! read {
-    ($ty:ty, $name:literal, $reader:ident, $($pattern:pat => $value:expr),+ $(,)?) => {
+    ($ty:ty, $name:literal, $start:ident, $($pattern:pat => $value:expr),+ $(,)?) => {
         impl FromJson for $ty {
-            fn from_json($reader: &mut JsonReader<'_>, start: usize, token: JsonToken<'_>) -> Result<Self, FieldError> {
+            fn from_json(_: &mut JsonReader<'_>, $start: usize, token: JsonToken<'_>) -> Result<Self, FieldError> {
                 match token {
                     $($pattern => Ok($value),)+
-                    other => Err(other.expected(start, $name)),
+                    other => Err(other.expected($start, $name)),
                 }
             }
         }
     };
 }
 
-read!(String, "str", _reader, JsonToken::Text(s) => s.into_owned());
-read!(bool, "bool", _reader, JsonToken::Bool(b) => b);
-read!(i64, "int", _reader, JsonToken::Int(n) => n);
-read!(f64, "float", _reader, JsonToken::Int(n) => n as f64, JsonToken::Float(n) => n);
+/// A number without a point or exponent must fit in an int for ordinary JSON.
+fn integer(word: &str, at: usize) -> Result<i64, FieldError> {
+    word.parse().map_err(|_| FieldError::syntax(at, "this does not fit into an int"))
+}
+
+read!(String, "str", at, JsonToken::Text(s) => s.into_owned());
+read!(bool, "bool", at, JsonToken::Bool(b) => b);
+read!(i64, "int", at, JsonToken::Int(n) => integer(n, at)?);
+read!(f64, "float", at,
+    JsonToken::Int(n) => integer(n, at)? as f64,
+    JsonToken::Float(n) => n.parse::<f64>().ok().filter(|n| n.is_finite())
+        .ok_or_else(|| FieldError::syntax(at, "this does not fit into a float"))?,
+);
+
+#[cfg(feature = "bigint")]
+read!(crate::bigint::BigInt, "bigint", at, JsonToken::Int(n) => crate::bigint::literal(n, 10));
 
 impl<T: FromJson> FromJson for Option<T> {
     /// Reads a nullable value.

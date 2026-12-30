@@ -33,7 +33,7 @@ class Shop(BaseHTTPRequestHandler):
         if self.path == "/redirect":
             self.reply(307, location="/order")
         else:
-            self.reply(201, b'{"receipt":7}')
+            self.reply(201, b'{"receipt":7,"price":12.500}')
 
     def do_GET(self):
         """Serve each fixture with its own response status and body."""
@@ -97,7 +97,9 @@ def test_typed_requests(folder: Path, shop):
     """JSON uses public fields for both module functions and Response.json."""
     url, server = shop
     (folder / "model.crn").write_text(
-        """class Stock:
+        """from std.decimal import Decimal
+
+class Stock:
     count: int
 
 class Order:
@@ -106,6 +108,7 @@ class Order:
 
 class Receipt:
     receipt: int
+    price: Decimal
 """,
         encoding="utf-8",
     )
@@ -120,7 +123,8 @@ def main():
     print(rows[0].count)
     reply = post_json(BASE + "/order", Order("茶")) or stop
     receipt = reply.json[Receipt]() or stop
-    print(reply.status, receipt.receipt, reply.header("x-STORE"), reply.header("missing"))
+    print(reply.status, receipt.receipt, receipt.price)
+    print(reply.header("x-STORE"), reply.header("missing"))
     try:
         get_json[list[Stock]](BASE + "/bad?token=private")
     except JsonError as error:
@@ -134,7 +138,8 @@ def main():
 """
     assert lines(folder, program, base=url) == [
         "4",
-        "201 7 tea None",
+        "201 7 12.500",
+        "tea None",
         f'{url}/bad: line 1, column 11: [0].count: expected int, got "none"',
         "307",
     ]

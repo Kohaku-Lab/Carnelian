@@ -8,8 +8,8 @@ use super::{FieldError, JsonReader};
 pub enum JsonToken<'a> {
     Null,
     Bool(bool),
-    Int(i64),
-    Float(f64),
+    Int(&'a str),
+    Float(&'a str),
     Text(Cow<'a, str>),
     List,
     Object,
@@ -22,8 +22,7 @@ impl JsonToken<'_> {
         let found = match self {
             Self::Null => "null".to_owned(),
             Self::Bool(n) => n.to_string(),
-            Self::Int(n) => n.to_string(),
-            Self::Float(n) => format!("{n:?}"),
+            Self::Int(n) | Self::Float(n) => n.chars().take(64).collect(),
             Self::Text(s) => format!("{:?}", s.chars().take(64).collect::<String>()),
             Self::List => "list".to_owned(),
             Self::Object => "object".to_owned(),
@@ -127,7 +126,7 @@ impl<'a> JsonReader<'a> {
         }
     }
 
-    /// Reads an exact signed integer or a finite floating-point number.
+    /// Checks the JSON number grammar and borrows the exact digits for the target type.
     fn number(&mut self) -> Result<JsonToken<'a>, FieldError> {
         let start = self.at;
         self.take(b'-');
@@ -152,16 +151,7 @@ impl<'a> JsonReader<'a> {
         }
 
         let word = &self.text[start..self.at];
-        if decimal || exponent {
-            let value = word.parse().ok().filter(|n: &f64| n.is_finite());
-            value
-                .map(JsonToken::Float)
-                .ok_or_else(|| FieldError::syntax(start, "this does not fit into a float"))
-        } else {
-            word.parse()
-                .map(JsonToken::Int)
-                .map_err(|_| FieldError::syntax(start, "this does not fit into an int"))
-        }
+        Ok(if decimal || exponent { JsonToken::Float(word) } else { JsonToken::Int(word) })
     }
 
     /// Classifies and consumes the next value or opening bracket.

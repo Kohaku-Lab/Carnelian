@@ -34,13 +34,14 @@ pub struct Struct {
     pub span: Span,
 }
 
-/// The record conversions requested for one class.
+/// The record conversions requested for one type.
 #[derive(Clone, Debug, Default)]
 pub struct Record {
     pub from_json: bool,
     pub to_json: bool,
     pub from_csv: bool,
     pub to_csv: bool,
+    pub parser: Option<&'static str>,
     pub fields: Vec<RecordField>,
 }
 
@@ -157,6 +158,7 @@ pub struct Enum {
     pub abilities: Abilities,
     pub consts: Vec<Const>,
     pub variants: Vec<Variant>,
+    pub record: Record,
     /// Whether the program writes one as text.
     pub is_shown: bool,
     pub methods: Vec<Function>,

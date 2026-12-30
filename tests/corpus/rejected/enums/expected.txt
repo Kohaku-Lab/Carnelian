@@ -19,12 +19,6 @@ main.crn:17:10: type: `Loop` holds itself here, by way of Loop | None
    |          ^^^^^
    = hold any number of them: list[Loop]
 
-main.crn:18:5: type: `small` begins like a value, and is one of an enum
-   |
-18 |     small
-   |     ^^^^^
-   = begin with a big letter: Small
-
 main.crn:27:8: type: a `Color` is always true
    |
 27 |     if color:

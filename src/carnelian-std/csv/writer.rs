@@ -46,6 +46,11 @@ impl CsvWriter {
         out.text
     }
 
+    /// Quotes text within the current field.
+    pub fn field_text(&mut self, text: &str) {
+        text.write(self);
+    }
+
     /// Writes the separator before every field but the first.
     pub fn field<T: ToCell + ?Sized>(&mut self, value: &T) {
         if !self.first {
@@ -97,6 +102,14 @@ impl ToCell for bool {
 
 impl ToCell for i64 {
     /// Writes a decimal integer.
+    fn write(&self, out: &mut CsvWriter) {
+        self.to_string().write(out);
+    }
+}
+
+#[cfg(feature = "bigint")]
+impl ToCell for crate::bigint::BigInt {
+    /// Writes a decimal integer of arbitrary size.
     fn write(&self, out: &mut CsvWriter) {
         self.to_string().write(out);
     }

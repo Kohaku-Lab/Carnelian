@@ -61,6 +61,11 @@ A missing field gets its declared default, or `None` for an optional field. An e
 Objects can contain other objects, lists and dictionaries with string keys. An error names the field, for example
 `orders[2].customer.id: expected int, got "unknown"`.
 
+`bigint` reads and writes JSON integers of any size. `Decimal` reads numbers and strings exactly and writes
+strings to preserve every digit, including trailing zeros. `Date` and `DateTime` use ISO 8601 strings, and
+`Uuid` writes lowercase text with hyphens. An enum without fields uses the exact name of each variant.
+To match a word in JSON or CSV, give the variant that name.
+
 | Name | What it does |
 |---|---|
 | `parse_json[T](text, allow_extra=True)` | reads a typed value; unknown fields are ignored by default |
@@ -116,7 +121,8 @@ programs that use `std.http` needs the OpenSSL development files and `pkg-config
 | `write_dicts(headers, rows)` | CSV text with a first row of field names |
 | `CsvError` | what is wrong with the CSV, with `line`, `column` and `message` |
 
-Use `sales = parse_csv[Sale](text) or raise` for classes with `str`, `int`, `float`, `bool` or optional fields.
+Use `sales = parse_csv[Sale](text) or raise` for classes with `str`, `int`, `bigint`, `float`, `bool`,
+`Decimal`, `Date`, `DateTime`, `Uuid` or enum fields without data. Any of these can be optional.
 A missing column uses the field default, then `None` for an optional field. Duplicate names, missing required
 columns and rows of the wrong width raise `CsvError`. Extra columns are ignored; pass `allow_extra=False` to reject them.
 

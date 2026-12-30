@@ -74,7 +74,7 @@ impl JsonWriter {
     }
 
     /// Writes a quoted string with the required JSON escapes.
-    fn quoted(&mut self, text: &str) {
+    pub fn quoted(&mut self, text: &str) {
         self.text.push('"');
         let mut start = 0;
         for (at, &byte) in text.as_bytes().iter().enumerate() {
@@ -117,6 +117,14 @@ impl ToJson for bool {
 
 impl ToJson for i64 {
     /// Writes an exact decimal integer.
+    fn to_json(&self, out: &mut JsonWriter) {
+        write!(out.text, "{self}").unwrap();
+    }
+}
+
+#[cfg(feature = "bigint")]
+impl ToJson for crate::bigint::BigInt {
+    /// Writes every digit as a JSON integer.
     fn to_json(&self, out: &mut JsonWriter) {
         write!(out.text, "{self}").unwrap();
     }

@@ -2,35 +2,50 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::together::{norm_path, relative, resolve_near};
 use crate::lower::forms::Module;
 use crate::program::Program;
+use crate::stdlib::Direction;
 use crate::types::Named;
 
-/// The conversions requested for classes defined in other modules.
+/// The conversions requested for types defined in other modules.
 #[derive(Default)]
-pub struct Records(BTreeMap<PathBuf, BTreeSet<(String, crate::stdlib::Direction)>>);
+pub struct Records {
+    files: BTreeMap<PathBuf, BTreeSet<(String, Direction)>>,
+    standard: BTreeMap<String, BTreeSet<(String, Direction)>>,
+}
 
 impl Records {
     /// Notes which imported classes need conversions.
     pub fn note(&mut self, program: &Program, here: &Path) {
         for (name, direction) in &program.records {
-            if let Some((path, class)) = resolve_near(here, name) {
-                self.0.entry(path).or_default().insert((class, *direction));
+            if let Some((module, ty)) =
+                name.strip_prefix("__crn_std::").and_then(|s| s.rsplit_once("::"))
+            {
+                let key = module.replace("::", "/");
+                self.standard.entry(key).or_default().insert((ty.to_owned(), *direction));
+            } else if let Some((path, class)) = resolve_near(here, name) {
+                self.files.entry(path).or_default().insert((class, *direction));
             }
         }
     }
 
     /// Whether a file is needed for record conversions.
     pub fn needs(&self, path: &Path) -> bool {
-        self.0.contains_key(path)
+        self.files.contains_key(path)
     }
 
     /// Adds conversions used by callers in other modules.
     pub fn share(&self, program: &mut Program, here: &Path) {
-        if let Some(extra) = self.0.get(&norm_path(here)) {
+        if let Some(extra) = self.files.get(&norm_path(here)) {
             program.records.extend(extra.iter().cloned());
+        }
+        for (module, extra) in &self.standard {
+            if let Some(entry) = program.library.get_mut(module) {
+                Arc::make_mut(entry).0.records.extend(extra.iter().cloned());
+            }
         }
     }
 }

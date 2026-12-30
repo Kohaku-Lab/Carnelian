@@ -4,17 +4,36 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Helper, Record, RecordField, Struct};
 use crate::lower::names::name;
 use crate::program::{is_public, Class, Function, Program};
-use crate::stdlib::{conversion, Direction};
+use crate::stdlib::{conversion, field_parser, Direction};
 use crate::types::Type;
+
+impl Record {
+    /// Selects the conversions used by this file and its callers.
+    pub fn for_type(program: &Program, name: &str) -> Self {
+        let uses = |mode| program.records.contains(&(name.to_owned(), mode));
+        Self {
+            from_json: uses(Direction::FromJson),
+            to_json: uses(Direction::ToJson),
+            from_csv: uses(Direction::FromCsv),
+            to_csv: uses(Direction::ToCsv),
+            ..Self::default()
+        }
+    }
+}
 
 impl Lowerer<'_> {
     /// Collects public fields and defaults for the requested conversions.
     pub fn mapped(&mut self, class: &Class, program: &Program) -> Struct {
         let mut made = self.class(class);
-        let uses = |mode| program.records.contains(&(class.name.clone(), mode));
-        let (from_json, to_json) = (uses(Direction::FromJson), uses(Direction::ToJson));
-        let (from_csv, to_csv) = (uses(Direction::FromCsv), uses(Direction::ToCsv));
-        if !from_json && !to_json && !from_csv && !to_csv {
+        made.record = Record::for_type(program, &class.name);
+        let record = &mut made.record;
+        if !record.from_json && !record.to_json && !record.from_csv && !record.to_csv {
+            return made;
+        }
+        if let Some(module) =
+            self.file.name.strip_prefix("std/").and_then(|s| s.strip_suffix(".crn"))
+        {
+            record.parser = field_parser(module, &class.name);
             return made;
         }
 
@@ -22,7 +41,7 @@ impl Lowerer<'_> {
             let default = field
                 .default
                 .as_ref()
-                .filter(|_| from_json || from_csv)
+                .filter(|_| record.from_json || record.from_csv)
                 .map(|d| self.box_arg(&d.value, field.boxed));
 
             RecordField {
@@ -32,7 +51,7 @@ impl Lowerer<'_> {
                 optional: matches!(field.ty, Type::Maybe(_)),
             }
         });
-        made.record = Record { from_json, to_json, from_csv, to_csv, fields: fields.collect() };
+        record.fields = fields.collect();
         made
     }
 

@@ -47,7 +47,7 @@ impl Checker {
                 Item::Trait(one) => {
                     let rust = rust_ident(&one.name.text, RustKind::Type);
                     self.is_free_in_rust(&one.name, rust, "", &mut types);
-                    self.methods_in_rust(&one.methods, &one.name.text);
+                    self.methods_in_rust(&one.methods, &one.name.text, HashMap::new());
                 }
 
                 Item::Alias(one) if one.distinct => {
@@ -197,7 +197,7 @@ impl Checker {
             self.is_free_in_rust(&field.name, rust, &inside, &mut fields);
         }
 
-        self.methods_in_rust(&one.methods, &one.name.text);
+        self.methods_in_rust(&one.methods, &one.name.text, HashMap::new());
         self.type_params_in_rust(&one.generics, &one.name.text);
     }
 
@@ -217,13 +217,17 @@ impl Checker {
             }
         }
 
-        self.methods_in_rust(&one.methods, &one.name.text);
+        self.methods_in_rust(&one.methods, &one.name.text, variants);
     }
 
-    /// Checks a list of methods for escaped Rust name collisions.
-    fn methods_in_rust(&mut self, methods: &[tree::Function], owner: &str) {
+    /// Checks methods against one another and any variants of the same enum.
+    fn methods_in_rust<'a>(
+        &mut self,
+        methods: &'a [tree::Function],
+        owner: &str,
+        mut seen: HashMap<String, &'a str>,
+    ) {
         let inside = format!(" in `{owner}`");
-        let mut seen: HashMap<String, &str> = HashMap::new();
         for method in methods {
             self.type_params_in_rust(&method.generics, &method.name.text);
             if special_method(&method.name.text) != method.name.text {

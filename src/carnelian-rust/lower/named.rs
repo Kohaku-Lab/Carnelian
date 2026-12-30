@@ -108,10 +108,10 @@ impl Lowerer<'_> {
         if one.ty.is_key() && is_equal {
             asked.extend(["Eq", "Hash"].map(str::to_owned));
         }
-
         asked.extend(one.derives.clone());
 
         Enum {
+            record: Default::default(),
             union,
             public: is_public(&one.name),
             name: type_name(&one.name),

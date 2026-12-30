@@ -132,6 +132,14 @@ impl FromCell for i64 {
     }
 }
 
+#[cfg(feature = "bigint")]
+impl FromCell for crate::bigint::BigInt {
+    /// Reads a decimal integer of arbitrary size.
+    fn parse(text: Cow<'_, str>, _: bool) -> Result<Self, &'static str> {
+        crate::bigint::parse(text.trim()).ok_or("bigint")
+    }
+}
+
 impl FromCell for f64 {
     /// Reads a decimal number or an exponent.
     fn parse(text: Cow<'_, str>, _: bool) -> Result<Self, &'static str> {

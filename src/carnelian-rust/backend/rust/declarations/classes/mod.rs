@@ -1,8 +1,10 @@
 //! Classes and errors.
 
+mod fields;
 mod records;
 mod recursive;
 mod written;
 
+pub use fields::enum_fields;
 pub use records::records;
 pub use written::{class, class_consts, error_methods, shown};

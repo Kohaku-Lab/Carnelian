@@ -6,6 +6,10 @@ use crate::lower::forms::Struct;
 
 /// Writes just the directions a program uses.
 pub fn records(out: &mut Rust, class: &Struct) {
+    if class.record.parser.is_some() {
+        return super::fields::scalar(out, &class.name, &class.record, &[], class.span);
+    }
+
     if class.record.from_json {
         read_json(out, class);
     }

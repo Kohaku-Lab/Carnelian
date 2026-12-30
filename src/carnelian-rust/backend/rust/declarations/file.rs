@@ -1,6 +1,8 @@
 //! A file, from its first line to its last.
 
-use crate::backend::rust::declarations::classes::{class, error_methods, records, shown};
+use crate::backend::rust::declarations::classes::{
+    class, enum_fields, error_methods, records, shown,
+};
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::{abilities, added, contract, kinds};
@@ -125,6 +127,7 @@ fn types(out: &mut Rust, module: &Module) {
             super::unions::write(out, one, union, has_open_text);
         } else {
             enumeration(out, one);
+            enum_fields(out, one);
             abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
         }
     }

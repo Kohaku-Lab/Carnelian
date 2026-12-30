@@ -5,12 +5,12 @@ use carnelian_std::{FieldError, FromJson, JsonReader, JsonToken, JsonWriter, ToJ
 
 impl FromJson for Json {
     /// Reads one JSON value of any kind.
-    fn from_json(reader: &mut JsonReader<'_>, _: usize, token: JsonToken<'_>) -> Result<Self, FieldError> {
+    fn from_json(reader: &mut JsonReader<'_>, at: usize, token: JsonToken<'_>) -> Result<Self, FieldError> {
         Ok(match token {
             JsonToken::Null => Self::Null,
             JsonToken::Bool(value) => Self::Bool { value },
-            JsonToken::Int(value) => Self::Int { value },
-            JsonToken::Float(value) => Self::Float { value },
+            JsonToken::Int(_) => Self::Int { value: i64::from_json(reader, at, token)? },
+            JsonToken::Float(_) => Self::Float { value: f64::from_json(reader, at, token)? },
             JsonToken::Text(value) => Self::Text { value: value.into_owned() },
             JsonToken::List => Self::List { items: reader.items()? },
             JsonToken::Object => Self::Object { fields: reader.fields()? },

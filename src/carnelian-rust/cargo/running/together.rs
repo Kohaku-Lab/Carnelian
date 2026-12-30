@@ -91,7 +91,6 @@ impl Shared {
         let here = Path::new(&file.name);
         self.note_program(program, here);
         program.tests_types = self.tests_types;
-        self.records.share(program, here);
         if let Some(extra) = self.any_needed.get(&norm_path(here)) {
             program.any_classes.extend(extra.iter().cloned());
         }
@@ -117,6 +116,7 @@ impl Shared {
             true
         });
 
+        self.records.share(program, here);
         let mut module = lower(program, file, stands_alone);
         self.unions.share(program, &mut module, here);
         module.library.extend(shared);

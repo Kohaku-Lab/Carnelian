@@ -9,6 +9,17 @@ pub enum Direction {
     ToCsv,
 }
 
+/// Standard types whose fields are read and written as a single text value.
+pub fn field_parser(module: &str, class: &str) -> Option<&'static str> {
+    match (module, class) {
+        ("datetime", "Date") => Some("parse_date"),
+        ("datetime", "DateTime") => Some("parse_datetime"),
+        ("decimal", "Decimal") => Some("parse_decimal"),
+        ("uuid", "Uuid") => Some("parse_uuid"),
+        _ => None,
+    }
+}
+
 /// The operation for a function declared by a standard library module.
 pub fn conversion(module: &str, name: &str) -> Option<Direction> {
     match (module, name) {

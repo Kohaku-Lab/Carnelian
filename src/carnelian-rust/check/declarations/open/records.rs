@@ -6,7 +6,7 @@ use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::program::is_public;
 use crate::source::Span;
-use crate::stdlib::{conversion, Direction, ROOT};
+use crate::stdlib::{conversion, field_parser, Direction, ROOT};
 use crate::types::Type;
 
 impl Checker {
@@ -28,6 +28,34 @@ impl Checker {
         self.record_type(ty, direction, span, &mut seen);
     }
 
+    /// Checks single fields and requests the named conversions in their defining files.
+    fn record_scalar(&mut self, ty: &Type, direction: Direction) -> bool {
+        let name = match ty {
+            Type::Int | Type::BigInt | Type::Float | Type::Str | Type::Bool | Type::Broken => {
+                return true
+            }
+            Type::Class(name, _) => {
+                let Some((module, class)) = name.rsplit_once("::") else { return false };
+                let Some(module) = module.strip_prefix("__crn_std::") else { return false };
+                if field_parser(module, class).is_none() {
+                    return false;
+                }
+                name
+            }
+
+            Type::Enum(one) if one.members.is_empty() => {
+                let Some(variants) = self.variants.get(&one.name) else { return false };
+                if variants.iter().any(|(_, head)| !head.params.is_empty()) {
+                    return false;
+                }
+                &one.name
+            }
+            _ => return false,
+        };
+        self.records.insert((name.clone(), direction));
+        true
+    }
+
     /// Checks each nested type once and requests the corresponding Rust implementations.
     fn record_type(
         &mut self,
@@ -41,8 +69,11 @@ impl Checker {
             return self.wrong(Kind::Type, span, format!("a CSV row needs a class, not {ty}"));
         }
 
+        if !csv && self.record_scalar(ty, direction) {
+            return;
+        }
+
         match ty {
-            Type::Int | Type::Float | Type::Str | Type::Bool | Type::Broken => (),
             Type::Enum(one) if one.name == "__crn_std::json::Json" => (),
 
             Type::Maybe(item) | Type::List(item) => self.record_type(item, direction, span, seen),
@@ -104,10 +135,7 @@ impl Checker {
         for field in fields {
             if !csv {
                 self.record_type(&field.ty, direction, span, seen);
-            } else if !matches!(
-                field.ty.bare(),
-                Type::Int | Type::Float | Type::Str | Type::Bool | Type::Broken
-            ) {
+            } else if !self.record_scalar(field.ty.bare(), direction) {
                 let message = format!("CSV field `{}` has type {}", field.name, field.ty);
                 let hint = "use str, int, float, bool or their optional types";
                 self.wrong(Kind::Type, span, format!("{message}; {hint}"));

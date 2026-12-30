@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Enum, Helper, Module, Standard, Struct};
+use crate::lower::forms::{Enum, Helper, Module, Record, Standard, Struct};
 use crate::lower::names::type_name;
 use crate::lower::types::owned;
 use crate::program::{self, Program};
@@ -97,6 +97,7 @@ fn mark_shown(
     }
     for (one, written) in enums.iter_mut().zip(&program.enums) {
         one.is_shown = lowerer.shown.contains(&written.name);
+        one.record = Record::for_type(program, &written.name);
         if let Some(union) = &mut one.union {
             if let Some(names) = program.union_names.get(&written.name) {
                 union.aliases = names.iter().map(|name| type_name(name)).collect();

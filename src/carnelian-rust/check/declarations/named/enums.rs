@@ -25,11 +25,6 @@ impl Checker {
                 let message = format!("`{}` has another `{}`", one.name.text, name.text);
                 self.wrong(Kind::Name, name.span, message);
             }
-            if !name.text.starts_with(char::is_uppercase) {
-                let message = format!("`{}` begins like a value, and is one of an enum", name.text);
-                let write = with_big_letter(&name.text);
-                self.wrong_type(name.span, message, "begin with a big letter", write);
-            }
 
             let head = Head {
                 params: self.params(&variant.parts, "fields", false),
@@ -39,6 +34,16 @@ impl Checker {
                 ..Head::default()
             };
             heads.push((name.text.clone(), head));
+        }
+
+        for method in &one.methods {
+            let name = &method.name;
+            if names.contains(name.text.as_str()) {
+                let message =
+                    format!("`{}` is already a variant of `{}`", name.text, one.name.text);
+                let other = format!("{}_value", name.text);
+                self.wrong_type(name.span, message, "rename the method", other);
+            }
         }
 
         if heads.is_empty() {
@@ -183,10 +188,4 @@ impl Checker {
         self.wrong(Kind::Type, span, format!("{what} is always true"));
         self.broken_at(span)
     }
-}
-
-/// The same name with a big letter at its beginning.
-fn with_big_letter(name: &str) -> String {
-    let mut letters = name.chars();
-    letters.next().map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())
 }
