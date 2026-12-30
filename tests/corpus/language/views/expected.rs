@@ -181,7 +181,7 @@ pub fn filled() -> Queue {
 /// Goes through what is lent, in each of the ways.
 pub fn looks() -> Vec<String> {
     let queue = filled();
-    let mut out = Vec::<String>::new();
+    let mut out: Vec<String> = Vec::new();
     for event in queue.waiting("now") {
         out.push(event.name.clone());
     }

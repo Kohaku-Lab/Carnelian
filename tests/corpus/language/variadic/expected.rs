@@ -23,7 +23,7 @@ pub fn total(base: i64, items: &[i64], scale: i64, options: &carnelian_std::Dict
 
 pub fn dynamic(options: &carnelian_std::Dict<String, i64>) -> i64 {
     total(1, &({
-        let mut out = Vec::<i64>::new();
+        let mut out: Vec<i64> = Vec::new();
         out.push(2);
         out
     }), 1, &crn::options([carnelian_std::Dict::from([("suffix".to_owned(), 3)]), options.clone()], &["base", "scale"], 9))
@@ -32,16 +32,16 @@ pub fn dynamic(options: &carnelian_std::Dict<String, i64>) -> i64 {
 pub fn main() {
     let values = vec![4, 5];
     println!("{}", Series::new(1).plus(&({
-        let mut out = Vec::<i64>::new();
+        let mut out: Vec<i64> = Vec::new();
         out.extend(values.clone());
         out
     })));
     println!("{}", total(1, &({
-        let mut out = Vec::<i64>::new();
+        let mut out: Vec<i64> = Vec::new();
         out.extend(values);
         out
     }), 2, &({
-        let mut out = carnelian_std::Dict::<String, i64>::new();
+        let mut out: carnelian_std::Dict<String, i64> = carnelian_std::Dict::new();
         out.insert("extra".to_owned(), 9);
         out
     })));

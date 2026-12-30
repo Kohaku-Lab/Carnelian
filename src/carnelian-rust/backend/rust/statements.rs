@@ -1,7 +1,7 @@
 //! The lines of a function.
 
 use crate::backend::rust::text::Rust;
-use crate::backend::rust::values::{closure_head, head, value};
+use crate::backend::rust::values::{closure_head, head, of_nothing, value};
 use crate::lower::forms::{Arm, Expr, Stmt, StmtKind};
 use crate::source::Span;
 
@@ -101,9 +101,8 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
         }
 
         StmtKind::Let { mutable, name, ty, value: Some(Expr::Labelled { label, body, end }) } => {
-            let word = if *mutable { "let mut" } else { "let" };
-            let ty = ty.as_ref().map_or(String::new(), |ty| format!(": {ty}"));
-            let head = format!("{word} {name}{ty} = '{label}: {{");
+            let start = declared(*mutable, name, ty.as_deref(), None);
+            let head = format!("{} = '{label}: {{", start.trim_end_matches(';'));
             return ending(out, deep, (&head, body, end.as_deref()), line.span);
         }
 
@@ -192,24 +191,25 @@ fn matched(
     let subject = head(subject);
     out.line(deep, &format!("{}match {subject} {{", takes.unwrap_or("")), origin);
 
-    for arm in arms {
-        let guard = arm.guard.as_ref().map(|guard| format!(" if {}", value(guard, 0)));
-        let head = format!("{}{} =>", arm.pattern, guard.unwrap_or_default());
+    arms.iter().for_each(|one| arm(out, deep + 1, one, span));
+    out.line(deep, if takes.is_some() { "};" } else { "}" }, origin);
+}
 
-        match &arm.body[..] {
-            [] => out.line(deep + 1, &format!("{head} {{}}"), origin),
-            [Stmt { kind: StmtKind::Last(last), span }] => {
-                out.line(deep + 1, &format!("{head} {},", value(last, 0)), Some(*span));
-            }
-            body => {
-                out.line(deep + 1, &format!("{head} {{"), origin);
-                block(out, deep + 2, body);
-                out.line(deep + 1, "}", origin);
-            }
-        }
+/// Writes `pattern if guard => { body }`.
+fn arm(out: &mut Rust, deep: usize, one: &Arm, span: Span) {
+    let guard = one.guard.as_ref().map(|guard| format!(" if {}", value(guard, 0)));
+    let head = format!("{}{} =>", one.pattern, guard.unwrap_or_default());
+
+    if let [Stmt { kind: StmtKind::Last(last), span }] = &one.body[..] {
+        return out.line(deep, &format!("{head} {},", value(last, 0)), Some(*span));
+    }
+    if one.body.is_empty() {
+        return out.line(deep, &format!("{head} {{}}"), Some(span));
     }
 
-    out.line(deep, if takes.is_some() { "};" } else { "}" }, origin);
+    out.line(deep, &format!("{head} {{"), Some(span));
+    block(out, deep + 1, &one.body);
+    out.line(deep, "}", Some(span));
 }
 
 /// The text of a line that has no others inside it.
@@ -232,13 +232,7 @@ fn simple(line: &StmtKind) -> String {
         StmtKind::Unused(alone) => format!("let _ = {};", value(alone, 0)),
 
         StmtKind::Let { mutable, name, ty, value: given } => {
-            let word = if *mutable { "let mut" } else { "let" };
-            let ty = ty.as_ref().map_or(String::new(), |ty| format!(": {ty}"));
-
-            match given {
-                Some(given) => format!("{word} {name}{ty} = {};", value(given, 0)),
-                None => format!("{word} {name}{ty};"),
-            }
+            declared(*mutable, name, ty.as_deref(), given.as_ref())
         }
 
         StmtKind::LetList { parts, list, mutable, location } => {
@@ -260,5 +254,19 @@ fn simple(line: &StmtKind) -> String {
         StmtKind::LetSome { .. } | StmtKind::Match { .. } | StmtKind::Collect { .. } => {
             String::new()
         }
+    }
+}
+
+/// `let name: ty = value;`. The type of something empty stands behind the name.
+fn declared(mutable: bool, name: &str, ty: Option<&str>, given: Option<&Expr>) -> String {
+    let word = if mutable { "let mut" } else { "let" };
+    if let (None, Some((ty, given))) = (ty, given.and_then(of_nothing)) {
+        return format!("{word} {name}: {ty} = {given};");
+    }
+
+    let ty = ty.map_or(String::new(), |ty| format!(": {ty}"));
+    match given {
+        Some(given) => format!("{word} {name}{ty} = {};", value(given, 0)),
+        None => format!("{word} {name}{ty};"),
     }
 }

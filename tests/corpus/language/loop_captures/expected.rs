@@ -13,7 +13,7 @@ pub fn late() -> Vec<std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>> {
 }
 
 pub fn loop_local() {
-    let mut fs = Vec::<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>>::new();
+    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
     for i in 0..3_i64 {
         let n = (crn::int(i) * 2).at(11);
         fs.push(std::sync::Arc::new(move || -> i64 {
@@ -24,7 +24,7 @@ pub fn loop_local() {
 }
 
 pub fn while_local() {
-    let mut fs = Vec::<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>>::new();
+    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
     let mut i = 0;
     while i < 3 {
         let n = (crn::int(i) * 2).at(20);
@@ -37,7 +37,7 @@ pub fn while_local() {
 }
 
 pub fn loop_def() {
-    let mut fs = Vec::<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>>::new();
+    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
     for i in 0..3_i64 {
         let n = (crn::int(i) * 2).at(29);
         let give = std::sync::Arc::new(move || -> i64 {
@@ -49,7 +49,7 @@ pub fn loop_def() {
 }
 
 pub fn loop_pair() {
-    let mut fs = Vec::<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>>::new();
+    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
     for (i, word) in (0_i64..).zip(["a".to_owned(), "bb".to_owned(), "ccc".to_owned()].into_iter()) {
         let a = word.chars().count() as i64;
         let b = i;
@@ -61,7 +61,7 @@ pub fn loop_pair() {
 }
 
 pub fn nested() {
-    let mut fs = Vec::<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>>::new();
+    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
     for i in 0..3_i64 {
         let n = (crn::int(i) * 2).at(49);
         for j in 0..2_i64 {
@@ -80,7 +80,7 @@ pub fn main() {
     loop_pair();
     nested();
     println!("{}", crn::repr(&late().into_iter().map(|f| f(1)).collect::<Vec<_>>()));
-    let mut fs = Vec::<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>>::new();
+    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
     for i in 0..3_i64 {
         fs.push(std::sync::Arc::new(move || -> i64 {
             i

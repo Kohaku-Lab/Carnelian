@@ -152,7 +152,7 @@ pub fn copied(source: &str, target: &str) -> Result<(), std::io::Error> {
 }
 
 pub fn head(file: &mut std::io::BufReader<std::fs::File>, count: i64) -> Result<Vec<String>, std::io::Error> {
-    let mut found = Vec::<String>::new();
+    let mut found: Vec<String> = Vec::new();
     for line in crn::lines(file) {
         let line = line?;
         found.push(line);

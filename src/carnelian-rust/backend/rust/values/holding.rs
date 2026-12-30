@@ -63,3 +63,17 @@ fn of_keys(one: &Expr) -> String {
         _ => unreachable!("only values that hold others come here"),
     }
 }
+
+/// The type of something empty that says it, and how it is made without it.
+pub fn of_nothing(one: &Expr) -> Option<(String, &'static str)> {
+    match one {
+        Expr::NoItemsOf(ty) => Some((format!("Vec<{ty}>"), "Vec::new()")),
+        Expr::NoEntriesOf(ty) => {
+            Some((format!("carnelian_std::Dict<{ty}>"), "carnelian_std::Dict::new()"))
+        }
+        Expr::NoMembersOf(ty) => {
+            Some((format!("carnelian_std::Set<{ty}>"), "carnelian_std::Set::new()"))
+        }
+        _ => None,
+    }
+}

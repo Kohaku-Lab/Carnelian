@@ -29,7 +29,7 @@ pub fn restock(items: &mut Vec<Item>, n: i64) {
 }
 
 pub fn count(words: &[String]) -> carnelian_std::Dict<String, i64> {
-    let mut counts = carnelian_std::Dict::<String, i64>::new();
+    let mut counts: carnelian_std::Dict<String, i64> = carnelian_std::Dict::new();
     for word in words {
         crn::renew(&mut counts, word.as_str(), |old| (crn::int(old.copied().unwrap_or(0)) + 1).at(21));
     }

@@ -59,7 +59,7 @@ pub fn fixed() -> std::sync::Arc<dyn Fn() -> i64 + Send + Sync> {
 
 pub fn main() {
     let n = 7;
-    let mut fs = Vec::<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>>::new();
+    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
     for _ in 0..2_i64 {
         fs.push(std::sync::Arc::new(move || -> i64 {
             n

@@ -47,7 +47,7 @@ pub fn long_lines(path: &str, least: i64) -> Result<Vec<String>, std::io::Error>
 }
 
 pub fn lines_of(path: &str) -> Result<Vec<String>, std::io::Error> {
-    let mut found = Vec::<String>::new();
+    let mut found: Vec<String> = Vec::new();
     for (number, line) in (1_i64..).zip(std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(path)?))) {
         let line = line?;
         found.push(format!("{number}: {line}"));

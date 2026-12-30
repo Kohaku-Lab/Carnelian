@@ -86,7 +86,7 @@ pub fn decode(text: &str) -> Result<Vec<u8>, HexError> {
     if (digits.len() as i64).rem_euclid(2) != 0 {
         return Err(HexError::new("the last digit stands alone".to_owned()));
     }
-    let mut data = Vec::<i64>::new();
+    let mut data: Vec<i64> = Vec::new();
     for at in crn::range(0, digits.len() as i64, 2, 25) {
         let high = digit(i64::from(*crn::item(&digits, at, 26)));
         let low = digit(i64::from(*crn::item(&digits, (crn::int(at) + 1).at(26), 26)));
@@ -247,7 +247,7 @@ impl std::error::Error for UrlError {
 
 /// The text with a percent sign for all but letters, digits and `-._~`. A `/` gets one, too.
 pub fn percent_encode(text: &str) -> String {
-    let mut made = Vec::<i64>::new();
+    let mut made: Vec<i64> = Vec::new();
     for byte in text.as_bytes().to_vec().iter().copied().map(i64::from) {
         if _stays(byte) {
             made.push(byte);
@@ -261,7 +261,7 @@ pub fn percent_encode(text: &str) -> String {
 /// The text that was written with percent signs. A `+` stays one.
 pub fn percent_decode(text: &str) -> Result<String, UrlError> {
     let letters = text.as_bytes().to_vec();
-    let mut data = Vec::<i64>::new();
+    let mut data: Vec<i64> = Vec::new();
     let mut at = 0;
     while at < letters.len() as i64 {
         if i64::from(*crn::item(&letters, at, 32)) != _PERCENT {
@@ -288,7 +288,7 @@ pub fn percent_decode(text: &str) -> Result<String, UrlError> {
 /// A name without a value has an empty one.
 pub fn parse_query(query: &str) -> Result<Vec<(String, String)>, UrlError> {
     let mut query = query.to_owned();
-    let mut pairs = Vec::<(String, String)>::new();
+    let mut pairs: Vec<(String, String)> = Vec::new();
     if query.starts_with("?") {
         query = crn::text_slice(&query, 1, i64::MAX).to_owned();
     }

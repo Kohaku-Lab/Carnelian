@@ -7,7 +7,7 @@ pub fn add(groups: &mut carnelian_std::Dict<String, Vec<i64>>, key: &str, value:
 }
 
 pub fn main() {
-    let mut groups = carnelian_std::Dict::<String, Vec<i64>>::new();
+    let mut groups: carnelian_std::Dict<String, Vec<i64>> = carnelian_std::Dict::new();
     for key in ["a".to_owned(), "b".to_owned(), "a".to_owned()] {
         add(&mut groups, &key, 3);
     }

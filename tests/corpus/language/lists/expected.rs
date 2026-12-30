@@ -76,7 +76,7 @@ pub fn again(numbers: &[i64]) -> Vec<i64> {
 }
 
 pub fn team() -> Team {
-    let young = Vec::<Member>::new();
+    let young: Vec<Member> = Vec::new();
     let members = vec![Member::new("b".to_owned(), 2), Member { name: "a".to_owned(), age: 1, _notes: vec!["x".to_owned(), "y\"".to_owned()] }];
     let _ = young.len() as i64;
     Team::new("t".to_owned(), members)
