@@ -84,6 +84,12 @@ def test_bigint_matches_unbounded_integers(tmp_path: Path):
         ("bigint(2) ** 2000 / 1", "does not fit into float"),
         ("bigint(2) ** -1", "negative power"),
         ("bigint(2) // 0", "division by zero"),
+        ("len([1]) // 0", "division by zero"),
+        ("len([1]) % 0", "division by zero"),
+        ('7 // len("")', "division by zero"),
+        ('7 % len("")', "division by zero"),
+        ("(-9223372036854775807 - 1) // -1", "does not fit into int"),
+        ("(-9223372036854775807 - 1) // -len([1])", "does not fit into int"),
         ("bigint(2) << -1", "shift cannot be negative"),
     ],
 )

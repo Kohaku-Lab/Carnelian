@@ -16,6 +16,14 @@ def divided(n: int) -> list[int]:
     return [n // 1, n // 7, n // 10, n // MOST, n % 1, n % 7, n % 10, n % MOST]
 
 
+def by_negative(n: int) -> list[int]:
+    return [n // -3, n % -3, n % -1, n // -MOST, n % -MOST]
+
+
+def by_any(n: int, by: int) -> list[int]:
+    return [n // by, n % by]
+
+
 def shifted(n: int) -> list[int]:
     return [n >> 0, n >> 1, n >> 8, n >> 62, n >> 63]
 
@@ -26,6 +34,7 @@ def masked(n: int) -> list[int]:
 
 def main():
     for n in [0, 1, -1, 7, -7, 299, -300, MOST, LEAST, LEAST + 1]:
+        print(by_negative(n), by_any(n, 3), by_any(n, -3), by_any(n, MOST))
         print(n, divided(n), shifted(n), masked(n), Pair(n, 12345).mixed(), Pair(-1, n).mixed())
 
     large = 3000000000
