@@ -5,7 +5,7 @@
 //! - `graph`: every way through the steps
 //! - `ranges`: the lines for which something is borrowed
 //! - `uses`: what a line does with each slot
-//! - `touches`: what a line may do to what others borrow
+//! - `touching`: what a line may do to what others borrow, and what nobody else has yet
 //! - `borrowing`: how long each borrow lasts, and whether what it leads to stays
 //! - `edits`: looks and writes that one exclusive borrow could cover
 //! - `guesses`: what costs least for each slot to begin with, and what becomes of that where it does not hold
@@ -19,7 +19,7 @@ mod graph;
 mod guesses;
 mod ranges;
 mod text;
-mod touches;
+mod touching;
 mod uses;
 
 use crate::contracts::{settle, Effects};
@@ -29,7 +29,7 @@ use crate::steps::{Body, Line};
 
 pub use graph::{backwards, Graph};
 pub use text::text;
-pub use touches::AllEffects;
+pub use touching::AllEffects;
 pub use uses::{operation, From, Uses, Want};
 
 /// What each function may do, itself and by those that it calls.
@@ -52,7 +52,7 @@ fn collect(
 ) {
     for line in lines {
         let uses = Uses::of(body, &line.step);
-        let (one, name) = touches::itself(body, &line.step, &uses, reach);
+        let (one, name) = touching::itself(body, &line.step, &uses, reach);
         effects.joins(&one);
         calls.extend(name);
 

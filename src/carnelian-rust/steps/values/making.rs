@@ -44,6 +44,7 @@ impl Writer {
         let written = |part: &&Expr| matches!(part.kind, ExprKind::List(_));
         let first = parts.iter().take_while(written).count();
         let (first, others) = parts.split_at(first);
+
         let (begins, add) = match ty {
             Type::List(_) => {
                 let items = first.iter().flat_map(items_of);

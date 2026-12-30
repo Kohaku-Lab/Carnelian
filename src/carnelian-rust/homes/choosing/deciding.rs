@@ -5,7 +5,7 @@ use crate::contracts::Effects;
 use crate::homes::choosing::borrowing::Borrowing;
 use crate::homes::choosing::graph::{backwards, Graph};
 use crate::homes::choosing::ranges::Blocks;
-use crate::homes::choosing::touches::{touches, AllEffects};
+use crate::homes::choosing::touching::{known, touches, AllEffects};
 use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Held, Homes, Kind, Layer};
 use crate::homes::lent::guests;
@@ -29,6 +29,8 @@ pub struct Deciding<'a> {
     pub before: Vec<Vec<bool>>,
     /// The slots that a function in this one keeps.
     pub captured: Vec<bool>,
+    /// For each line, the slots whose things somebody else may have, too.
+    pub known: Vec<Vec<bool>>,
     pub kinds: Vec<Kind>,
     pub guests: Vec<bool>,
     /// The slots that are another name for something without a pointer.
@@ -72,6 +74,7 @@ impl<'a> Deciding<'a> {
 
         let guests = guests(body, &graph.lines);
         let captured = captured(body, &graph.lines);
+        let known = known(body, &graph, &uses, (&behind, &captured));
         let effects = effects.collect();
         let blocks = Blocks::new(body);
         let kinds = vec![Kind::Shared; body.slots.len()];
@@ -88,6 +91,7 @@ impl<'a> Deciding<'a> {
             behind,
             before,
             captured,
+            known,
             kinds,
             guests,
             lent: Vec::new(),

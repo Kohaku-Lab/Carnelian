@@ -2,7 +2,7 @@
 
 use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::ranges::Range;
-use crate::homes::choosing::touches::{reaches, with_slots};
+use crate::homes::choosing::touching::{reaches, with_slots};
 use crate::homes::held::{Kind, Layer};
 use crate::steps::{Does, Link, Slot, Step};
 use crate::types::Type;

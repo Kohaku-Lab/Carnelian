@@ -1,0 +1,65 @@
+"""A new list changes while another one of its type is gone through. Somebody may have had it before."""
+
+
+class Box:
+    rows: list[int]
+
+
+def grow(rows: list[int]) -> list[int]:
+    made: list[int] = []
+    for row in rows:
+        made.append(row * 2)
+    kept = made
+    for row in made:
+        if len(kept) < 6:
+            kept.append(row + 1)
+    return made
+
+
+def shown_first(mutable box: Box) -> int:
+    made: list[int] = []
+    box.rows = made
+    count = 0
+    for row in box.rows:
+        count += row
+    made.append(5)
+    for row in box.rows:
+        count += row
+        if len(made) < 3:
+            made.append(row)
+    return count
+
+
+def rounds(mutable all: list[list[int]]) -> int:
+    last: list[int] = []
+    total = 0
+    for step in range(3):
+        for row in last:
+            total += row
+            if len(all[-1]) < 4:
+                all[-1].append(row + step)
+        last = [step, step + 1]
+        all.append(last)
+    return total
+
+
+def later(mutable all: list[list[int]]) -> list[int]:
+    made: list[int] = []
+    for step in range(3):
+        for row in all[0]:
+            if len(made) < 8:
+                made.append(row + step)
+        all[0] = made
+    return made
+
+
+def main():
+    box = Box([])
+    print(grow([1, 2, 3]), shown_first(box), box.rows)
+    all = [[0]]
+    print(rounds(all), all)
+    pair = [[1, 2]]
+    print(later(pair), pair)
+    print(grow([]))
+    print(len(all), pair[0] == later(pair))
+    print(box.rows)
