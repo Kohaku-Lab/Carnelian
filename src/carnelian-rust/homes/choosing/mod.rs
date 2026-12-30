@@ -8,8 +8,10 @@
 //! - `touches`: what a line may do to what others borrow
 //! - `borrowing`: how long each borrow lasts, and whether what it leads to stays
 //! - `deciding`: the kinds, by all of these
+//! - `back`: what becomes of a guess that does not hold
 //! - `text`: what was decided, to read
 
+mod back;
 mod borrowing;
 mod deciding;
 mod graph;

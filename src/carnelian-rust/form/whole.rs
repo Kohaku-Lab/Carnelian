@@ -129,7 +129,6 @@ impl Whole<'_> {
             [rust::Stmt { kind: StmtKind::Last(one) | StmtKind::Return(Some(one)), .. }] => {
                 one.clone()
             }
-            [rust::Stmt { kind: StmtKind::Let { value: Some(one), .. }, .. }, _] => one.clone(),
 
             _ => {
                 let gives = Some(crate::layout::stored(&value.ty));

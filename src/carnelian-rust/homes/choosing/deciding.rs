@@ -28,6 +28,8 @@ pub struct Deciding<'a> {
     /// The slots that a function in this one keeps.
     captured: Vec<bool>,
     pub kinds: Vec<Kind>,
+    /// The slots that are another name for something without a pointer.
+    lent: Vec<Slot>,
 }
 
 impl<'a> Deciding<'a> {
@@ -63,8 +65,20 @@ impl<'a> Deciding<'a> {
         let blocks = Blocks::new(body);
         let kinds = vec![Kind::Shared; body.slots.len()];
 
-        let mut deciding =
-            Self { body, reach, blocks, uses, effects, fills, behind, before, captured, kinds };
+        let mut deciding = Self {
+            body,
+            reach,
+            blocks,
+            uses,
+            effects,
+
+            fills,
+            behind,
+            before,
+            captured,
+            kinds,
+            lent: Vec::new(),
+        };
 
         deciding.kinds = (0..body.slots.len()).map(|slot| deciding.begins(slot)).collect();
         deciding
@@ -73,10 +87,7 @@ impl<'a> Deciding<'a> {
     /// Decides, and says how each slot goes on wherever it is used.
     pub fn decide(mut self) -> Homes {
         loop {
-            let borrowing = Borrowing::new(&self);
-            for slot in borrowing.of_own(&self) {
-                self.kinds[slot] = Kind::View(Layer::Data);
-            }
+            let borrowing = self.borrows();
             let slots = 0..self.kinds.len();
             let wrong: Vec<Slot> = slots
                 .filter(|slot| self.is_guess(*slot) && !self.holds(*slot, &borrowing))
@@ -91,6 +102,22 @@ impl<'a> Deciding<'a> {
             }
             wrong.into_iter().for_each(|slot| self.goes_back(slot));
         }
+    }
+
+    /// What borrows from what, by the kinds of now. Another name for a thing that stands by itself leads to its
+    /// data, and to a pointer once the thing is behind one.
+    fn borrows(&mut self) -> Borrowing {
+        for slot in std::mem::take(&mut self.lent) {
+            if self.kinds[slot] == Kind::View(Layer::Data) {
+                self.kinds[slot] = Kind::View(Layer::Pointer);
+            }
+        }
+
+        self.lent = Borrowing::new(self).of_own(self);
+        for slot in &self.lent {
+            self.kinds[*slot] = Kind::View(Layer::Data);
+        }
+        Borrowing::new(self)
     }
 
     /// What a slot is by the words of the program, or what would cost least where there are none.
@@ -161,57 +188,12 @@ impl<'a> Deciding<'a> {
     }
 
     /// Whether the kind of a slot was a guess, so that it can still be another one.
-    fn is_guess(&self, slot: Slot) -> bool {
+    pub fn is_guess(&self, slot: Slot) -> bool {
         let kept = &self.body.slots[slot];
         let is_said = kept.given.is_some() || kept.is_own || kept.is_view;
         !is_said
             && kept.kind == Holds::Value
             && matches!(self.kinds[slot], Kind::View(_) | Kind::Change(_) | Kind::Own)
-    }
-
-    /// Lets a slot be a pointer, or a value of its own. What it only was another name for, too.
-    fn goes_back(&mut self, slot: Slot) {
-        let is_object = is_object(&self.body.slots[slot].ty);
-        self.kinds[slot] = match (self.body.slots[slot].is_part, is_object) {
-            (true, _) => Kind::Item,
-            (false, true) => Kind::Shared,
-            (false, false) => Kind::Value,
-        };
-        if self.kinds[slot] == Kind::Item {
-            self.keeps_names(slot);
-        }
-
-        for (_, from) in &self.fills[slot] {
-            if let From::Same(other) = from {
-                let kept = &self.body.slots[*other];
-                let is_said = kept.is_own || kept.given.is_some();
-                if self.kinds[*other] == Kind::Own && !is_said && is_object {
-                    self.kinds[*other] = Kind::Shared;
-                }
-            }
-        }
-    }
-
-    /// A thing that knows of the names for its parts is behind a pointer, and a name for one is the same
-    /// under each other name.
-    fn keeps_names(&mut self, slot: Slot) {
-        let from = self.fills[slot].iter().flat_map(|(_, from)| match from {
-            From::Inside(roots) => roots.clone(),
-            From::Same(other) => vec![*other],
-            _ => Vec::new(),
-        });
-        let to = (0..self.kinds.len())
-            .filter(|other| self.fills[*other].iter().any(|(_, from)| *from == From::Same(slot)));
-
-        for other in from.chain(to).collect::<Vec<_>>() {
-            let kept = &self.body.slots[other];
-            if kept.is_part && matches!(self.kinds[other], Kind::View(_)) && self.is_guess(other) {
-                self.kinds[other] = Kind::Item;
-                self.keeps_names(other);
-            } else if self.kinds[other] == Kind::Own && self.is_guess(other) {
-                self.kinds[other] = Kind::Shared;
-            }
-        }
     }
 
     /// Where the values of a slot come from, by the kinds of now.
