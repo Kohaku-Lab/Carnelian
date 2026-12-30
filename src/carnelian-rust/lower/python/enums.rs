@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Binding, PyConst, PyEnum, PyFunction, PyNear, PyVariant, Way};
-use crate::lower::names::{const_name, handle_name, name, type_name, variant_name};
+use crate::lower::names::{const_name, data_name, handle_name, name, type_name, variant_name};
 use crate::lower::types::owned;
 use crate::program::{by_steps, is_public, Const, Enum, Program};
 use crate::types::Type;
@@ -135,6 +135,10 @@ pub fn in_python(ty: &Type) -> String {
 
         Type::Maybe(inner) => format!("Option<{}>", outside(inner)),
         Type::Class(name, _) => format!("super::{}", handle_name(name)),
+        Type::Own(inner) => match inner.as_ref() {
+            Type::Class(name, _) => format!("super::{}", data_name(name)),
+            _ => in_python(inner),
+        },
         ty => match ty.key() {
             Some(name) => format!("super::{}", type_name(name)),
             None => owned(ty),

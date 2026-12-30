@@ -12,7 +12,7 @@ import pytest
 from crates import build_extension, to_rust
 
 PLAYERS = """
-export Player, Team, best, lookup, heal to python
+export Player, Team, best, lookup, heal, first_hp to python
 export Pick, Ticket, Kind, Choice, score, opaque to python
 export add, explicit to python(release_gil=True)
 
@@ -63,6 +63,11 @@ def score() -> int:
 
 def explicit() -> int:
     return opaque()
+
+
+def first_hp(players: view list[own Player]) -> int:
+    rust:
+        players[0].hp
 
 
 def best(players: list[Player]) -> Player:
@@ -129,7 +134,7 @@ def test_handles_in_fields_and_containers(players: ModuleType):
     ann = players.Player("Ann", 20)
     team = players.Team(ann)
     team.lead.hp -= 5
-    assert ann.hp == 15
+    assert players.first_hp([ann]) == ann.hp == 15
     players.best([ann]).hit(3)
     assert ann.hp == 12
     players.heal(players.lookup({"ann": ann}))
@@ -165,6 +170,7 @@ def test_foreign_access_fails_without_changing_the_object(players: ModuleType):
         lambda: ann.hit(1),
         lambda: players.heal(ann),
         lambda: players.Team(ann),
+        lambda: players.first_hp([ann]),
         lambda: players.best([ann]),
         lambda: players.lookup({"ann": ann}),
         lambda: repr(ann),
