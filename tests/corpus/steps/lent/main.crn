@@ -155,3 +155,16 @@ def by_a_value(run: (list[int]) -> int, xs: list[int]) -> int:  # lends
 def far(mutable items: list[Item], item: Item) -> int:  # lends items
     stored(items, item)
     return total(items) if item.is_there() else 0
+
+
+class Base:
+    def picked(self, xs: list[int]) -> list[int]:  # lends self
+        return []
+
+    def counted(self, xs: list[int]) -> int:  # lends self, xs
+        return len(xs)
+
+
+class Below(Base):
+    def picked(self, xs: list[int]) -> list[int]:
+        return xs

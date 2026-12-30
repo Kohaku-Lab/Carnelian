@@ -2,7 +2,7 @@
 
 use crate::program::{Expr, ExprKind, Piece, Spec};
 use crate::steps::writer::{own_result, Writer};
-use crate::steps::{Does, Slot, Step, Way};
+use crate::steps::{Does, LentBy, Slot, Step, Way};
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
@@ -44,6 +44,18 @@ pub fn gives_own(value: &Expr) -> Option<Type> {
         _ => &None,
     };
     own_result(own)
+}
+
+/// The function that only lends what a call gives, if it does.
+pub fn lent_by(value: &Expr) -> Option<LentBy> {
+    let (name, lent) = match &value.kind {
+        ExprKind::Call { function, lent, .. } => (function, lent),
+        ExprKind::CallMethod { name, lent, .. } => (name, lent),
+        ExprKind::CallStatic(one) => (&one.name, &one.lent),
+        _ => return None,
+    };
+    let name = name.rsplit('.').next().unwrap_or_default().to_owned();
+    lent.as_ref().map(|lent| LentBy { name, is_list: lent.is_list })
 }
 
 impl Writer {

@@ -7,11 +7,13 @@
 //! - `state`: what is known at one line, and what changes about it
 //! - `calls`: what a call gives, keeps and changes
 //! - `choosing`: how each thing is had, by its words or by what its steps show
+//! - `above`: methods that run where a class above or a trait is called
 //! - `reach`: which types a value of a type can hold
 //! - `held`: how each thing is had, and how it goes to a step that uses it
 //! - `lent`: what a function only borrows from its caller
 //! - `refused`: what is said where a word does not hold
 
+mod above;
 mod calls;
 mod choosing;
 mod flow;
@@ -28,7 +30,7 @@ pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 use std::collections::BTreeMap;
 
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::homes::calls::Summary;
+use crate::homes::above::Above;
 use crate::homes::flow::Flow;
 use crate::homes::lent::kept;
 use crate::homes::reach::Reach;
@@ -36,6 +38,7 @@ use crate::program::{Function, Program};
 use crate::source::Span;
 use crate::steps::{steps, Body};
 
+pub use calls::Summary;
 pub use lent::Lends;
 
 /// A callback whose current inputs are available only to its direct calls.
@@ -50,8 +53,12 @@ pub type Summaries = BTreeMap<String, Summary>;
 
 /// Everything that changes something which its first line does not say it changes. A function in which
 /// something is wrong already, at one of the places `wrong`, is not looked at. With it comes what each
-/// function only borrows.
-pub fn check(program: &Program, wrong: &[Span]) -> (Vec<Diagnostic>, Lends) {
+/// function only borrows. `far` is about the functions of other files.
+pub fn check(
+    program: &Program,
+    wrong: &[Span],
+    far: &Summaries,
+) -> (Vec<Diagnostic>, Lends, Summaries) {
     let reach = Reach::new(program);
     let mut callbacks = Vec::new();
     let mut bodies = Vec::new();
@@ -71,13 +78,22 @@ pub fn check(program: &Program, wrong: &[Span]) -> (Vec<Diagnostic>, Lends) {
         }
     }
 
+    let above: Above = program
+        .all_functions()
+        .map(|(one, class)| (name_of(&one.name, class), above::above(program, one, class)))
+        .filter(|(_, above)| !above.is_empty())
+        .collect();
+
     // What a function does depends on those that it calls, until nothing new is found.
-    let mut summaries = Summaries::new();
+    let mut summaries = far.clone();
     loop {
         let mut next = summaries.clone();
         for (name, body) in &bodies {
             let summary = Flow::new(body, &reach, &summaries).go().0;
             next.entry(name.clone()).or_default().joins(&summary);
+        }
+        for (name, above) in &above {
+            above::stands_in(&mut next, name, above);
         }
 
         if next == summaries {
@@ -88,7 +104,9 @@ pub fn check(program: &Program, wrong: &[Span]) -> (Vec<Diagnostic>, Lends) {
 
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
     let views = bodies.iter().flat_map(|(_, body)| kept(body));
-    (found.chain(views).chain(callbacks).collect(), lent::lends(program, &bodies))
+    let found = found.chain(views).chain(callbacks);
+    let found = found.chain(above::unknown(program, &summaries, far)).collect();
+    (found, lent::lends(program, &bodies, &above), summaries)
 }
 
 /// Whether a place is in a function.

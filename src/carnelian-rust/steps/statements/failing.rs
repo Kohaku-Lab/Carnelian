@@ -1,7 +1,7 @@
 //! Errors: where they go, and what happens on the way.
 
 use crate::program::{Exit, Expr, ExprKind, Handler, Rescue, Spec, Try};
-use crate::steps::values::gives_own;
+use crate::steps::values::{gives_own, lent_by};
 use crate::steps::writer::Writer;
 use crate::steps::{Caught, Does, Kind, Make, Slot, Step, Way};
 use crate::types::Type;
@@ -11,12 +11,13 @@ impl Writer {
     pub fn rescued(&mut self, value: &Expr) -> Slot {
         match &value.kind {
             ExprKind::Handled { call, raises, how, exit } => {
-                let own = gives_own(call);
+                let (own, lent) = (gives_own(call), lent_by(call));
 
                 let Some(call) = self.does(call) else {
                     return self.misses("this call that may fail");
                 };
                 let into = self.slot(value.ty.clone());
+                self.slots[into].lent_by = lent;
                 let Some(own) = own else {
                     self.tries(Some(into), call, raises, how, *exit);
                     return into;

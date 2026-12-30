@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::homes::above::Above;
 use crate::homes::lent::holding::held;
 use crate::program::{ExprKind, Function, Program};
 use crate::steps::{Body, Does, Kept, Line, Slot, Step};
@@ -12,7 +13,7 @@ use crate::types::Type;
 pub type Lends = BTreeMap<String, BTreeSet<usize>>;
 
 /// What the functions of a file only use while they run, and those of other files.
-pub fn lends(program: &Program, bodies: &[(String, Body)]) -> Lends {
+pub fn lends(program: &Program, bodies: &[(String, Body)], above: &Above) -> Lends {
     let mut lends = program.lends.clone();
     for (name, body) in bodies {
         lends.insert(name.clone(), given(body).filter(|_| !is_open(program, name)).collect());
@@ -27,6 +28,17 @@ pub fn lends(program: &Program, bodies: &[(String, Body)]) -> Lends {
             let count = all.len();
             all.retain(|slot| !kept.contains(slot));
             is_done &= all.len() == count;
+        }
+
+        // Whoever calls the one above may get this one.
+        for (name, above) in above {
+            let Some(own) = lends.get(name).cloned() else { continue };
+            for one in above {
+                let Some(all) = lends.get_mut(one) else { continue };
+                let count = all.len();
+                all.retain(|slot| own.contains(slot));
+                is_done &= all.len() == count;
+            }
         }
 
         if is_done {

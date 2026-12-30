@@ -12,7 +12,7 @@ use crate::steps::writer::Writer;
 use crate::steps::{Does, Make, Slot, Step};
 use crate::types::Type;
 
-pub use calls::gives_own;
+pub use calls::{gives_own, lent_by};
 pub use walks::Got;
 
 impl Writer {
@@ -139,7 +139,11 @@ impl Writer {
                 into
             }
 
-            Some((does, args)) => self.call(does, args, value.ty.clone()),
+            Some((does, args)) => {
+                let into = self.call(does, args, value.ty.clone());
+                self.slots[into].lent_by = lent_by(value);
+                into
+            }
             None => self.misses("this value"),
         }
     }

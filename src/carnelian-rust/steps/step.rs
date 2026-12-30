@@ -24,6 +24,8 @@ pub struct Kept {
     pub name: Option<String>,
     pub ty: Type,
     pub kind: Kind,
+    /// Where its name stands in the program.
+    pub site: usize,
     /// Whether the caller gave it, and what the first line says about that.
     pub given: Option<Mode>,
     /// Whether it gets another value after its first one.
@@ -36,6 +38,16 @@ pub struct Kept {
     pub is_part: bool,
     /// Whether it is something lent to be changed, whose parts can have names here.
     pub is_lent: bool,
+    /// The function that gave it as a `view`.
+    pub lent_by: Option<LentBy>,
+}
+
+/// A function that only lends what it gives.
+#[derive(Clone, Debug)]
+pub struct LentBy {
+    pub name: String,
+    /// Whether the list is new, and only the things in it are lent.
+    pub is_list: bool,
 }
 
 /// What a slot can hold.

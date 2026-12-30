@@ -1,0 +1,48 @@
+"""What a method does that runs in place of the one that is called."""
+
+
+class Base:
+    def given(self, xs: list[int]) -> list[int]:
+        return []
+
+    def kept(self, mutable rows: list[list[int]], xs: list[int]):
+        pass
+
+
+class Sub(Base):
+    def given(self, xs: list[int]) -> list[int]:
+        return xs
+
+
+class Further(Sub):
+    def kept(self, mutable rows: list[list[int]], xs: list[int]):
+        rows.append(xs)
+
+
+trait Shape:
+    def corners(self, known: list[int]) -> list[int]
+
+
+class Square(Shape):
+    side: int
+
+    def corners(self, known: list[int]) -> list[int]:
+        return known
+
+
+def by_the_class(one: any Base, mine: list[int]):
+    one.given(mine).append(9)  # wrong
+
+
+def by_the_one_that_keeps(one: any Base, mine: list[int]):
+    rows: list[list[int]] = []
+    one.kept(rows, mine)
+    rows[0].append(9)  # wrong
+
+
+def by_the_trait(one: any Shape, mine: list[int]):
+    one.corners(mine).append(9)  # wrong
+
+
+def of_this_very_kind(one: Square, mine: list[int]) -> int:
+    return len(one.corners(mine))

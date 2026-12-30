@@ -47,7 +47,7 @@ use cargo::{Found, Offered};
 use check::{moved, near_path, Exports, Near};
 use diagnostics::Diagnostic;
 use form::rust::Module;
-use homes::Lends;
+use homes::{Lends, Summaries};
 use program::{Library, Program};
 use source::SourceFile;
 use syntax::tree::Import;
@@ -149,11 +149,23 @@ pub fn lent(
 
 /// The program of a file, or everything that is wrong with it.
 fn program(file: &SourceFile, crates: &mut Crates) -> Result<Program, Vec<Diagnostic>> {
-    checked(file, crates).map(|(program, _)| program)
+    checked(file, crates).map(|read| read.program)
 }
 
-/// The program of a file with what it offers to others, or everything that is wrong with it.
-fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports), Vec<Diagnostic>> {
+/// A file as the checks see it.
+#[derive(Default)]
+struct Read {
+    program: Program,
+    /// Everything that is wrong with it.
+    found: Vec<Diagnostic>,
+    /// What it offers to others.
+    exports: Exports,
+    /// What its functions do with what they get.
+    summaries: Summaries,
+}
+
+/// A file with nothing wrong in it, or everything that is.
+fn checked(file: &SourceFile, crates: &mut Crates) -> Result<Read, Vec<Diagnostic>> {
     let (mut module, found) = syntax::parse(file);
     if !found.is_empty() {
         return Err(found);
@@ -165,32 +177,22 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
         }
     }
 
-    let (mut program, mut found, exports) = analyze(file, &module, crates);
-    if program::by_steps() {
-        let wrong: Vec<_> = found.iter().map(|one| one.span).collect();
-        let (more, lends) = homes::check(&program, &wrong);
-        program.lends = lends;
-        found.extend(more);
-        found.sort_by_key(|one| one.span.start);
-    }
-    match found.is_empty() {
-        true => Ok((program, exports)),
-        false => Err(found),
+    let read = analyze(file, &module, crates);
+    match read.found.is_empty() {
+        true => Ok(read),
+        false => Err(read.found),
     }
 }
 
 /// The checked parts of a file, including what an editor can use while there are mistakes.
-fn analyze(
-    file: &SourceFile,
-    module: &syntax::tree::Module,
-    crates: &mut Crates,
-) -> (Program, Vec<Diagnostic>, Exports) {
+fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates) -> Read {
     if let Some(wrong) = crates.module_conflict(&file.name) {
-        return (Program::default(), vec![wrong], Exports::default());
+        return Read { found: vec![wrong], ..Read::default() };
     }
 
     let mut library = Library::new();
     let (mut near, mut sets, mut lends) = (Near::new(), BTreeMap::new(), Lends::new());
+    let mut summaries = Summaries::new();
     for import in &module.imports {
         let Some(path) = near_path(import) else {
             import.path.first().into_iter().for_each(|name| crates.look_into(&name.text));
@@ -207,17 +209,28 @@ fn analyze(
             sets.extend(own);
             let far = offered.lends.into_iter();
             lends.extend(far.map(|(one, all)| (moved(&path, &one), all)));
+
+            let far = offered.summaries.iter();
+            summaries.extend(far.map(|(name, one)| (moved(&path, name), one.seen_by(&path))));
             library.extend(offered.library);
             offered.exports.seen_by(&path)
         });
         near.insert(path, offered);
     }
 
-    let (mut program, found, exports) = check::check(module, file, crates.apis(), &near);
+    let (mut program, mut found, exports) = check::check(module, file, crates.apis(), &near);
     program.sets = sets;
     program.lends = lends;
     program.library = library;
-    (program, found, exports)
+
+    if program::by_steps() {
+        let wrong: Vec<_> = found.iter().map(|one| one.span).collect();
+        let more;
+        (more, program.lends, summaries) = homes::check(&program, &wrong, &summaries);
+        found.extend(more);
+        found.sort_by_key(|one| one.span.start);
+    }
+    Read { program, found, exports, summaries }
 }
 
 /// What the file offers that an import in `file` is about, or why it cannot be used.
@@ -230,7 +243,7 @@ fn offered(file: &SourceFile, import: &Import, crates: &mut Crates) -> Result<Of
 
     crates.files.begin(path);
     let offered = match checked(&other, crates) {
-        Ok((mut program, exports)) => {
+        Ok(Read { mut program, exports, summaries, .. }) => {
             let mut library = std::mem::take(&mut program.library);
             let mut sets: BTreeMap<_, _> = lower::set_names(&program).into_iter().collect();
             sets.extend(program.sets.clone());
@@ -238,7 +251,7 @@ fn offered(file: &SourceFile, import: &Import, crates: &mut Crates) -> Result<Of
             if let Some(key) = crates.files.standard() {
                 library.insert(key.to_owned(), Arc::new((program, other.clone())));
             }
-            Ok(Offered { exports, sets, lends, library })
+            Ok(Offered { exports, sets, lends, summaries, library })
         }
 
         Err(found) if crates.files.standard().is_some() => {

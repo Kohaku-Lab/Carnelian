@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::check::{moved, moved_type};
 use crate::homes::reach::Reach;
 use crate::steps::Slot;
 use crate::types::Type;
@@ -13,6 +14,8 @@ pub enum Owner {
     Param(Slot),
     /// The whole file, under this name.
     File(String),
+    /// Whoever has what this function gave as a `view`.
+    View(String),
 }
 
 /// Objects that others have: for each owner the types of those, by how a program writes them.
@@ -34,6 +37,26 @@ impl Shares {
     /// These and those.
     pub fn joins(&mut self, other: &Shares) {
         self.0.extend(other.0.iter().map(|(key, ty)| (key.clone(), ty.clone())));
+    }
+
+    /// The same, as a file sees it from which `path` leads to this one.
+    fn seen_by(&self, path: &str) -> Self {
+        let mut seen = Self::default();
+        for (owner, ty) in self.iter() {
+            let owner = match owner {
+                Owner::File(name) => Owner::File(moved(path, name)),
+                owner => owner.clone(),
+            };
+            seen.joins(&Self::one(&owner, &moved_type(path, ty)));
+        }
+        seen
+    }
+
+    /// The same with other types.
+    fn with_types(&self, given: &impl Fn(&Owner, &Type) -> Type) -> Self {
+        let mut all = Self::default();
+        self.iter().for_each(|(owner, ty)| all.joins(&Self::one(owner, &given(owner, ty))));
+        all
     }
 
     /// Only those that `keeps` says yes to.
@@ -60,6 +83,18 @@ impl Owned {
         let mut inside = Shares::default();
         reach.inside(ty.bare()).iter().for_each(|one| inside.joins(&Shares::one(owner, one)));
         Self { itself: Shares::one(owner, ty), inside, ..Self::default() }
+    }
+
+    /// The same, as a file sees it from which `path` leads to this one.
+    pub fn seen_by(&self, path: &str) -> Self {
+        let (itself, inside) = (self.itself.seen_by(path), self.inside.seen_by(path));
+        Self { itself, inside, ..Self::default() }
+    }
+
+    /// The same with other types.
+    pub fn with_types(&self, given: &impl Fn(&Owner, &Type) -> Type) -> Self {
+        let (itself, inside) = (self.itself.with_types(given), self.inside.with_types(given));
+        Self { itself, inside, ..Self::default() }
     }
 
     /// Everything that somebody may have of it.

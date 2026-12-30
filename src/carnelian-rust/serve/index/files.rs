@@ -69,7 +69,7 @@ impl Page {
     fn analyze(&mut self, module: &Module, opened: &BTreeMap<PathBuf, String>) {
         let mut crates = Crates::near(&self.file.name);
         crates.files.opened = opened.clone();
-        let (program, found, _) = crate::analyze(&self.file, module, &mut crates);
+        let crate::Read { program, found, .. } = crate::analyze(&self.file, module, &mut crates);
         if self.diagnostics.is_empty() {
             self.diagnostics = found;
         }

@@ -2,10 +2,11 @@
 
 use std::collections::BTreeMap;
 
+use crate::check::moved_type;
 use crate::homes::flow::Flow;
 use crate::homes::owners::{Owned, Owner};
 use crate::program::ExprKind;
-use crate::steps::{Does, Slot};
+use crate::steps::{Does, LentBy, Slot};
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
@@ -23,6 +24,17 @@ pub struct Summary {
 }
 
 impl Summary {
+    /// The same, as a file sees it from which `path` leads to this one.
+    pub fn seen_by(&self, path: &str) -> Self {
+        let types = |all: &Vec<Type>| all.iter().map(|ty| moved_type(path, ty)).collect();
+        Self {
+            takes: types(&self.takes),
+            gives: self.gives.seen_by(path),
+            keeps: self.keeps.iter().map(|(at, owned)| (*at, owned.seen_by(path))).collect(),
+            changes: self.changes.iter().map(|(at, all)| (*at, types(all))).collect(),
+        }
+    }
+
     /// Notes that these are in a parameter afterwards.
     pub fn keeps(&mut self, into: Slot, owned: &Owned) {
         self.keeps.entry(into).or_default().takes_in(owned);
@@ -71,7 +83,7 @@ impl Flow<'_> {
 
     /// A call: first what it changes, then what it keeps, and then what it gives.
     pub fn call(&mut self, into: Option<Slot>, does: &Does, args: &[Slot]) {
-        let gives = match does.itself() {
+        let mut gives = match does.itself() {
             Does::Function { name, changes, .. } => self.of_program(name, changes, args),
             Does::Method { class, name, changes, .. }
             | Does::Static { class, name, changes, .. } => {
@@ -80,30 +92,24 @@ impl Flow<'_> {
 
             Does::Crate(call) => self.of_crate(into, call, args),
 
-            Does::Next { .. } => {
-                if let Some(sources) = self.sources.get(&args[0]) {
-                    self.walking.extend(sources);
-                }
-                self.any_of(args).fresh()
-            }
+            Does::Next { .. } => self.steps_on(args),
             Does::Value => {
                 self.forget_last(None);
                 self.any_of(args)
             }
+
             Does::Part(method) => self.of_method(*method, args),
             Does::Builtin(Function::Clone) => Owned::default(),
             Does::Builtin(Function::Min | Function::Max) => self.any_of(args).part(),
 
-            Does::Order { .. } | Does::Delete | Does::DeleteSlice { .. } => {
-                self.changes(args[0]);
+            Does::Order { .. }
+            | Does::Delete
+            | Does::DeleteSlice { .. }
+            | Does::PutSlice { .. } => {
+                self.edits(does, args);
                 Owned::default()
             }
-            Does::PutSlice { .. } => {
-                self.changes(args[0]);
-                let items = self.of(args[1]).held();
-                self.takes_in(args[0], &items);
-                Owned::default()
-            }
+
             Does::HandsOver => self.gives_away(args[0]),
             Does::As => self.of(args[0]),
 
@@ -112,13 +118,49 @@ impl Flow<'_> {
         };
 
         if let Some(into) = into {
+            gives.joins(&self.viewed(into));
             self.gets(into, gives);
+
             if let Does::Part(Method::Get | Method::SetDefault) = does {
                 self.parents.insert(into, args[0]);
             }
             if matches!(does, Does::Negate) {
                 self.turns(into, args[0]);
             }
+        }
+    }
+
+    /// The next item of a walk, whose sources stay as they are.
+    fn steps_on(&mut self, args: &[Slot]) -> Owned {
+        if let Some(sources) = self.sources.get(&args[0]) {
+            self.walking.extend(sources);
+        }
+        self.any_of(args).fresh()
+    }
+
+    /// What changes the places of things in a list or a dict.
+    fn edits(&mut self, does: &Does, args: &[Slot]) {
+        self.changes(args[0]);
+        match does {
+            Does::PutSlice { .. } => {
+                let items = self.of(args[1]).held();
+                self.takes_in(args[0], &items);
+            }
+            _ => {}
+        }
+    }
+
+    /// What a function gave as a `view`, which stays with whoever has it.
+    fn viewed(&self, slot: Slot) -> Owned {
+        let kept = &self.body.slots[slot];
+        let Some(LentBy { name, is_list }) = &kept.lent_by else {
+            return Owned::default();
+        };
+        let lent = Owned::by(&Owner::View(name.clone()), &kept.ty, self.reach);
+        if *is_list {
+            lent.fresh()
+        } else {
+            lent
         }
     }
 
@@ -129,7 +171,7 @@ impl Flow<'_> {
         owned
     }
 
-    /// A call of a function of the program. One of another file says only what it changes.
+    /// A call of a function of the program.
     fn of_program(&mut self, name: &str, changes: &[usize], args: &[Slot]) -> Owned {
         let Some(summary) = self.summaries.get(name).cloned() else {
             changes.iter().for_each(|at| self.changes(args[*at]));
@@ -151,7 +193,7 @@ impl Flow<'_> {
                     false => owned.part(),
                 }
             }
-            Owner::File(_) => Owned::by(owner, ty, self.reach),
+            Owner::File(_) | Owner::View(_) => Owned::by(owner, ty, self.reach),
         };
 
         let as_here = |owned: &Owned| {

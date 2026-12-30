@@ -26,16 +26,29 @@ pub fn borrowed(name: &str, ty: &crate::types::Type, span: Span) -> Diagnostic {
         .or("take it in the first line", format!("{name}: own {ty}"))
 }
 
+/// A method gives or keeps what it gets, which those who call the one above it cannot know.
+pub fn unknown(span: Span) -> Diagnostic {
+    let message =
+        "this gives or keeps something that it gets, and the other file does not know that";
+    Diagnostic::new(Kind::Type, span, message).or("use a copy", "clone(...)")
+}
+
 /// Something changes that somebody else has, and the first line of the function does not say so.
 pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic {
     let own = |name: &str| ("change one of your own", format!("own = clone({name})"));
 
     let param = match owner {
         Owner::Param(param) => *param,
+
         Owner::File(name) => {
             let message =
                 format!("this is also `{name}`, a value of the whole file, which never changes");
             let (means, write) = own(name);
+            return Diagnostic::new(Kind::Type, span, message).or(means, write);
+        }
+        Owner::View(name) => {
+            let message = format!("`{name}` gives a `view`, which is only there to look at");
+            let (means, write) = own(body.slots[slot].name.as_deref().unwrap_or("..."));
             return Diagnostic::new(Kind::Type, span, message).or(means, write);
         }
     };
@@ -57,6 +70,9 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
             format!("mutable {name}: {view}{}", given.ty)
         }
     };
+
     let (means, write) = own(changed.unwrap_or(name));
-    Diagnostic::new(Kind::Type, span, message).or("say so in the first line", says).or(means, write)
+    let site = Span::new(given.site, given.site);
+    let wrong = Diagnostic::new(Kind::Type, span, message);
+    wrong.or("say so in the first line", says).edit(site, "mutable ").or(means, write)
 }

@@ -13,6 +13,6 @@ pub use blueprint::{
     without_near_paths, Blueprint, BUILTIN,
 };
 pub use exports::{Exports, Near};
-pub use moving::moved;
+pub use moving::{moved, moved_type};
 pub use names::near_path;
 pub(crate) use own::type_of as stored_type;

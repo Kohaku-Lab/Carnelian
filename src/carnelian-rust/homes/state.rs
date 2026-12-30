@@ -168,6 +168,9 @@ impl Flow<'_> {
         // One owner may have it in several ways, and is told once.
         let mut owners: Vec<&Owner> = holds.map(|(owner, _)| owner).collect();
         owners.dedup();
+        if let Some(view) = owners.iter().find(|one| matches!(one, Owner::View(_))) {
+            owners = vec![*view];
+        }
 
         for owner in owners {
             if let Owner::Param(param) = owner {

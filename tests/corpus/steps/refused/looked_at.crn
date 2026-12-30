@@ -1,0 +1,61 @@
+"""What a function gives as a `view` is only there to look at."""
+
+
+class Shelf:
+    row: list[int]
+    rows: list[list[int]]
+
+    def first(self) -> view list[int]:
+        return self.row
+
+    def all(self) -> list[view list[int]]:
+        return [row for row in self.rows]
+
+
+def grow(mutable xs: list[int]):
+    xs.append(1)
+
+
+def passed_on(shelf: Shelf) -> list[int]:
+    return shelf.first()
+
+
+def at_once(mutable shelf: Shelf):
+    shelf.first().append(3)  # wrong
+
+
+def by_name(mutable shelf: Shelf):
+    row = shelf.first()
+    row.append(3)  # wrong
+
+
+def an_item(mutable shelf: Shelf):
+    shelf.first()[0] = 9  # wrong
+
+
+def more(mutable shelf: Shelf):
+    shelf.first()[0] += 9  # wrong
+
+
+def given(mutable shelf: Shelf):
+    grow(shelf.first())  # wrong
+
+
+def in_a_list(mutable shelf: Shelf):
+    shelf.all()[0].append(1)  # wrong
+
+
+def by_another(mutable shelf: Shelf):
+    passed_on(shelf).append(1)  # wrong
+
+
+def a_new_list(mutable shelf: Shelf) -> int:
+    rows = shelf.all()
+    rows.append([1])
+    return len(rows)
+
+
+def a_copy(shelf: Shelf) -> list[int]:
+    own = clone(shelf.first())
+    own.append(3)
+    return own

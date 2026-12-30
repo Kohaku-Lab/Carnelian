@@ -73,6 +73,7 @@ impl Writer {
             ty: var.ty.clone(),
 
             kind: Kind::Value,
+            site: var.site,
             given: match var.role {
                 Role::Me(mode) | Role::Param(mode) => Some(mode),
                 _ => None,
@@ -82,6 +83,7 @@ impl Writer {
             is_own: var.role == Role::Param(Mode::Take) && var.ty.can_be_own(),
             is_part: false,
             is_lent: false,
+            lent_by: None,
         });
 
         Self {
@@ -126,18 +128,19 @@ impl Writer {
         let ty = ty.held().clone();
         let (is_view, is_own, is_part, is_lent) = (false, false, false, false);
         let given = None;
-
         self.slots.push(Kept {
             name: None,
             ty,
             kind,
+            site: 0,
             given,
-            changes,
 
+            changes,
             is_view,
             is_own,
             is_part,
             is_lent,
+            lent_by: None,
         });
         self.slots.len() - 1
     }
