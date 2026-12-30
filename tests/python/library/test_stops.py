@@ -1,6 +1,8 @@
 """What has no answer stops the program, and says why."""
 
+import os
 import re
+import subprocess
 from pathlib import Path
 
 from programs import run
@@ -122,7 +124,7 @@ from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta
 from std.decimal import Decimal, parse_decimal
 from std.diff import unified_diff
-from std.env import variable_or
+from std.env import program, variable_or
 from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, infinity, log, nan, sqrt
@@ -167,6 +169,7 @@ def main():
     match int(variable_or("CASE", "")) or stop:
 CASES
         case _:
+            print(program())
             print("begin")
 """
 
@@ -177,11 +180,20 @@ def test_what_has_no_answer_stops_the_program(folder: Path):
     text = STOPPING.replace("CASES", "\n".join(cases))
     program.write_text(text.lstrip(), encoding="utf-8")
 
+    # The control run reports the executable that carries the source map for all cases.
     code, said, why = run(program, CASE=str(len(cases)))
-    assert (code, said) == (0, "begin\n"), why
+    binary, _, output = said.partition("\n")
+    assert (code, output) == (0, "begin\n"), why
     for at, (call, message) in enumerate(STOPS.items()):
-        code, said, why = run(program, CASE=str(at))
-        assert code != 0 and said == "", call
+        ran = subprocess.run(
+            [binary],
+            input="",
+            env={**os.environ, "CASE": str(at)},
+            capture_output=True,
+            encoding="utf-8",
+        )
+        assert ran.returncode != 0 and ran.stdout == "", call
+        why = ran.stderr
         assert message in why and "panicked" not in why, f"{call}: {why}"
         if call in HASH_STOPS:
             trace = r"Traceback .*\n  \S+/stopping\.crn:\d+, in main\nstd/hashlib\.crn:\d+: .+\n"
