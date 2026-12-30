@@ -6,6 +6,7 @@ use crate::cargo::{cargo, Makes};
 use crate::cli::explain::explain;
 use crate::cli::files::{build, check, eject, format, start, stubs};
 use crate::cli::new::{new, Kind};
+use crate::cli::wasm::{wasm, WASM_TARGET};
 use crate::serve::serve;
 
 /// Every way to call the command.
@@ -14,7 +15,8 @@ usage: carnelian new NAME [--lib | --python]   start a new project
        carnelian check FILE...                 say what is wrong
        carnelian run FILE [--] [ARGUMENTS...]  run its `def main():`
        carnelian run --release FILE ...        build it to be fast, then run it
-       carnelian build FILE [-o OUT.rs]        write the Rust it becomes
+       carnelian build FILE [-o OUT.rs]        write Rust, or WASM with --target
+       carnelian wasm FILE [-o OUT.wasm]       compile it to WebAssembly
        carnelian cargo ...                     run cargo, with errors at the lines of `.crn` files
        carnelian eject                         keep the Rust of a project, without Carnelian
        carnelian stubs FILE... [-o OUT.pyi]    write what Python can use of them
@@ -40,6 +42,10 @@ pub struct Streams<'a> {
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Result<i32> {
     let mut to = Streams { out, err };
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
+
+    if let Some(result) = wasm_command(&args, &mut to) {
+        return result;
+    }
 
     match args.as_slice() {
         [] | ["--help"] => writeln!(to.out, "{USAGE}")?,
@@ -84,4 +90,40 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
     }
 
     Ok(DONE)
+}
+
+/// Reads the options of the standalone WebAssembly command and its build target shorthand.
+fn wasm_command(args: &[&str], to: &mut Streams) -> Option<io::Result<i32>> {
+    let is_wasm = args.first() == Some(&"wasm");
+    let is_build_target =
+        args.first() == Some(&"build") && args.iter().skip(1).any(|arg| *arg == "--target");
+    if !is_wasm && !is_build_target {
+        return None;
+    }
+
+    let mut file = None;
+    let mut target = WASM_TARGET;
+    let mut made = None;
+    let mut makes = Makes::Program;
+    let mut at = 1;
+    while at < args.len() {
+        match args[at] {
+            "--release" => makes = Makes::Release,
+            "--target" => {
+                at += 1;
+                target = *args.get(at)?;
+            }
+
+            "-o" => {
+                at += 1;
+                made = Some(*args.get(at)?);
+            }
+
+            name if !name.starts_with('-') && file.is_none() => file = Some(name),
+            _ => return None,
+        }
+        at += 1;
+    }
+
+    Some(wasm(file?, target, made, makes, to))
 }

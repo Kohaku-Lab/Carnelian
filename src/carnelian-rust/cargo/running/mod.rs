@@ -9,6 +9,6 @@ mod project;
 mod together;
 
 pub use extension::{extension, Extension};
-pub use program::{start, NoStart};
+pub use program::{start, wasm, NoStart};
 pub use project::Makes;
 pub(crate) use together::Shared;

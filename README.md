@@ -422,13 +422,16 @@ True
 | `carnelian run FILE.crn` | runs the file's `main()` with the arguments after it; use `cargo run` for [Rust in the same project](docs/language/rust.md#your-own-rust-in-a-program) |
 | `carnelian run --release FILE.crn` | the same, built to be fast |
 | `carnelian check FILE.crn` | checks the file and its imports against the project's dependencies without running it |
-| `carnelian build FILE.crn` | shows the Rust of a file, or writes it with `-o`, laid out by `rustfmt` |
+| `carnelian build FILE.crn` | shows the Rust of a file, or writes it with `-o`, laid out by `rustfmt`. Add `--target wasm32-unknown-unknown` to compile a WASM binary |
+| `carnelian wasm FILE.crn` | compiles a file to `FILE.wasm` with the `wasm32-unknown-unknown` target. Use `-o` or `--target` to choose another output or WASM target |
 | `carnelian cargo ...` | runs Cargo on the project and points errors in generated Rust back to the `.crn` lines |
 | `carnelian stubs FILE.crn` | writes the type stub for Python |
 | `carnelian eject` | lets a project go on without Carnelian |
 | `carnelian format FILE.crn` | lays a file out, as Black does it for Python; with `--check` it says which ones would change |
 | `carnelian explain FILE.crn` | says what a program copies, on which line, and why |
 | `carnelian serve` | tells an editor what is wrong, while you write |
+
+Install the selected Rust target first, such as with `rustup target add wasm32-unknown-unknown`.
 
 ### From Python
 

@@ -88,12 +88,25 @@ impl Project {
         Ok(hasher.finish())
     }
 
-    /// Builds it, for the Python at this path. Gives the program or the library, or what rustc says and whether that
-    /// is about Rust of the user.
+    /// Builds it for the host, for the Python at this path. Gives the program or the library, or what rustc says and
+    /// whether that is about Rust of the user.
     pub fn build(&self, python: &str) -> io::Result<Result<PathBuf, (String, bool)>> {
-        let target = self.beside("target");
+        self.build_for(python, None)
+    }
+
+    /// Builds it for `target`, or for the host when it is absent. The target is normally a WebAssembly target.
+    pub fn build_for(
+        &self,
+        python: &str,
+        target: Option<&str>,
+    ) -> io::Result<Result<PathBuf, (String, bool)>> {
+        let target_dir = self.beside("target");
         let mut cargo = Command::new("cargo");
-        cargo.args(["build", "--quiet", "--message-format=json", "--target-dir"]).arg(&target);
+        cargo.args(["build", "--quiet", "--message-format=json", "--target-dir"]).arg(&target_dir);
+
+        if let Some(target) = target {
+            cargo.args(["--target", target]);
+        }
 
         if self.makes.profile() == "release" {
             cargo.arg("--release");
@@ -104,11 +117,13 @@ impl Project {
 
         let built = cargo.current_dir(&self.folder).env_remove("CARGO_BUILD_TARGET").output()?;
         if built.status.success() {
-            let made = target.join(self.makes.profile());
+            let made = target_dir.join(target.unwrap_or_default()).join(self.makes.profile());
 
             return Ok(Ok(match self.makes {
                 Makes::Program | Makes::Release => {
-                    made.join(format!("{}{}", self.name, env::consts::EXE_SUFFIX))
+                    let suffix = target
+                        .map_or_else(|| env::consts::EXE_SUFFIX.to_owned(), |_| ".wasm".to_owned());
+                    made.join(format!("{}{}", self.name, suffix))
                 }
                 Makes::Extension => {
                     let (before, after) = (env::consts::DLL_PREFIX, env::consts::DLL_SUFFIX);

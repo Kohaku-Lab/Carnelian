@@ -62,6 +62,13 @@ fn an_unknown_command_fails_and_says_which() {
 }
 
 #[test]
+fn wasm_rejects_a_non_wasm_target() {
+    let (code, out, err) = ran(&["wasm", "missing.crn", "--target", "x86_64-unknown-linux-gnu"]);
+    assert_eq!((code, out.as_str()), (2, ""));
+    assert!(err.contains("is not a WebAssembly target"), "{err}");
+}
+
+#[test]
 fn new_creates_program_library_and_python_projects() {
     let root = temp_dir("new-kinds");
     let app = root.join("my-shop");
