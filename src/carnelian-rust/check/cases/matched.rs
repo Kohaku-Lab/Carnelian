@@ -212,7 +212,12 @@ impl Checker {
         };
 
         let all = self.variants.iter().map(|(of, heads)| {
-            (of.clone(), heads.iter().map(|(name, head)| (name.clone(), types(head))).collect())
+            let mut parts: Vec<_> =
+                heads.iter().map(|(name, head)| (name.clone(), types(head))).collect();
+            if self.type_at(of).is_some_and(|ty| ty.non_exhaustive) {
+                parts.push((String::new(), vec![]));
+            }
+            (of.clone(), parts)
         });
         all.collect()
     }

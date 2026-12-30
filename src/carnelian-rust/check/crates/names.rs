@@ -64,6 +64,9 @@ impl Checker {
         let path: Vec<&str> = import.path.iter().map(|name| name.text.as_str()).collect();
         for one in &import.names {
             if let Some(taken) = self.taken_from(&api, &path.join("::"), &one.name) {
+                if let Taken::Type(path) = &taken {
+                    self.rust_variants(path);
+                }
                 self.name_taken(one.known_as(), taken);
             }
         }

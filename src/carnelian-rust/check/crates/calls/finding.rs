@@ -76,6 +76,10 @@ impl Checker {
         name: &tree::Name,
         written: Written,
     ) -> (ExprKind, Type) {
+        if self.variants.get(path).is_some_and(|v| v.iter().any(|(n, _)| n == &name.text)) {
+            return self.variant(path, name, Some(written.args), written.call);
+        }
+
         let Some(signature) = self.type_at(path).and_then(|one| one.functions.get(&name.text))
         else {
             self.no_function_of(path, name, &[]);

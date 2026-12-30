@@ -97,10 +97,20 @@ fn ways(rows: &[Row], want: &Row, ty: &Type, variants: &Variants) -> Vec<Way> {
         Type::Bool => return vec![Way::True, Way::False],
         Type::Maybe(_) => return vec![Way::Nothing, Way::Some],
         Type::Tuple(_) => return vec![Way::Only],
-        Type::Enum(of) => {
-            let all = variants.get(&of.name).into_iter().flatten();
-            return all.map(|(name, parts)| Way::Variant(name.clone(), parts.len())).collect();
+
+        Type::Enum(_) | Type::Rust(_) if variants_of(ty, variants).is_some() => {
+            let all = variants_of(ty, variants).into_iter().flatten();
+            return all
+                .map(|(name, parts)| {
+                    if name.is_empty() {
+                        Way::Other
+                    } else {
+                        Way::Variant(name.clone(), parts.len())
+                    }
+                })
+                .collect();
         }
+
         _ => {}
     }
 
@@ -120,6 +130,15 @@ fn ways(rows: &[Row], want: &Row, ty: &Type, variants: &Variants) -> Vec<Way> {
         return (0..=longest).map(Way::Items).chain([Way::Many(longest + 1)]).collect();
     }
     named.into_iter().map(Way::Written).chain([Way::Other]).collect()
+}
+
+/// The variants of an enum from a source file or a Rust crate.
+fn variants_of<'a>(ty: &Type, variants: &'a Variants) -> Option<&'a Vec<(String, Vec<Type>)>> {
+    match ty {
+        Type::Enum(of) => variants.get(&of.name),
+        Type::Rust(of) => variants.get(&of.path),
+        _ => None,
+    }
 }
 
 /// Calls `see` with a case, or with each side of one that has several.
@@ -147,8 +166,8 @@ fn parts_of(way: &Way, ty: &Type, variants: &Variants) -> Vec<Type> {
     match (way, ty) {
         (Way::Some, Type::Maybe(inner)) => vec![(**inner).clone()],
         (Way::Only, Type::Tuple(parts)) => parts.clone(),
-        (Way::Variant(name, _), Type::Enum(of)) => {
-            let mut all = variants.get(&of.name).into_iter().flatten();
+        (Way::Variant(name, _), _) => {
+            let mut all = variants_of(ty, variants).into_iter().flatten();
             all.find(|(one, _)| one == name).map_or(Vec::new(), |(_, parts)| parts.clone())
         }
         (Way::Items(count) | Way::Many(count), Type::List(item)) => vec![(**item).clone(); *count],

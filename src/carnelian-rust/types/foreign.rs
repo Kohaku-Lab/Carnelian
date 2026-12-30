@@ -26,6 +26,17 @@ pub struct Foreign {
 }
 
 impl Foreign {
+    /// The enum information used to check its variants in a pattern.
+    pub fn enum_name(&self) -> crate::types::Named {
+        crate::types::Named {
+            name: self.path.clone(),
+            members: vec![],
+            is_plain: self.is_copy,
+            is_key: self.is_key,
+            can_change: self.can_change,
+        }
+    }
+
     /// The last part of its path.
     pub fn name(&self) -> &str {
         self.path.rsplit("::").next().unwrap_or(&self.path)

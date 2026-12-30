@@ -31,6 +31,42 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_rust_variants_are_values_and_patterns(folder: Path):
+    """Closed enums allow full matches and open enums require a fallback."""
+    program = """from rust.std.net import Shutdown
+from rust.clap import ArgAction
+
+
+def describe(which: Shutdown) -> str:
+    match which:
+        case Shutdown.Read:
+            return "read"
+        case Shutdown.Write:
+            return "write"
+        case Shutdown.Both:
+            return "both"
+
+
+def enabled(action: ArgAction) -> bool:
+    match action:
+        case ArgAction.SetTrue:
+            return True
+        case _:
+            return False
+
+
+def main():
+    flag = Shutdown.Both
+    print(describe(flag), flag == Shutdown.Both)
+    print(enabled(ArgAction.SetTrue), enabled(ArgAction.Count))
+"""
+    assert run(folder, program) == (0, "both True\nTrue False\n", "")
+    others = ["Set", "Append", "SetFalse", "Count", "Help", "HelpShort", "HelpLong", "Version"]
+    cases = " | ".join(f"ArgAction.{name}" for name in others)
+    code, _, error = run(folder, program.replace("case _:", f"case {cases}:"))
+    assert code != 0 and "case _:" in error, error
+
+
 def test_arguments_can_choose_an_anonymous_trait_parameter(folder: Path):
     """A flag accepts static text while its help also accepts an owned String."""
     program = """from rust.clap import Arg

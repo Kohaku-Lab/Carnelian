@@ -121,8 +121,9 @@ impl Checker {
         }
 
         let [first, name] = path else { return None };
-        let same =
-            self.full(&first.text) == of.name || self.renamed_as(&first.text) == Some(&of.name);
+        let same = self.full(&first.text) == of.name
+            || self.renamed_as(&first.text) == Some(&of.name)
+            || self.taken_type(&first.text) == Some(of.name.as_str());
         same.then(|| name.clone())
     }
 

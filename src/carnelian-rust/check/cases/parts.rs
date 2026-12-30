@@ -118,6 +118,12 @@ impl Checker {
                 self.variant_case(case, path, parts.as_deref(), of, found)
             }
 
+            (CaseKind::Made { path, parts }, Type::Rust(of))
+                if self.variants.contains_key(&of.path) =>
+            {
+                self.variant_case(case, path, parts.as_deref(), &of.enum_name(), found)
+            }
+
             (_, Type::Broken) => self.nameless(case, found),
             (CaseKind::Made { .. }, Type::Class(..)) => {
                 let message = "a case cannot look into an object so far".to_owned();

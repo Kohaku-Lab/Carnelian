@@ -75,7 +75,9 @@ pub struct RustType {
     /// The fields that everybody can read, as they are lent.
     pub fields: BTreeMap<String, Shape>,
     pub constants: BTreeMap<String, Shape>,
-    /// What it holds, when it is of the project itself and a program can see all of that.
+    /// Whether Rust requires a wildcard arm when matching the enum externally.
+    pub non_exhaustive: bool,
+    /// The variants of an enum or the public fields of a struct in the project.
     pub data: Option<Data>,
 }
 

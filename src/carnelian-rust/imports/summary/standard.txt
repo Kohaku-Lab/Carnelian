@@ -411,6 +411,9 @@ fn cmp looks 0 0 1 other openref Self type std::cmp::Ordering 0 - 0 -
 fn max uses 0 1 Self 1 std::marker::Sized 1 other open Self open Self - 0 -
 fn min uses 0 1 Self 1 std::marker::Sized 1 other open Self open Self - 0 -
 type std::cmp::Ordering owns 0
+variant Less 0
+variant Equal 0
+variant Greater 0
 fn is_eq uses 0 0 0 bool - 0 -
 fn is_ge uses 0 0 0 bool - 0 -
 fn is_gt uses 0 0 0 bool - 0 -
@@ -1015,6 +1018,8 @@ type std::env::ArgsOs owns 0
 type std::env::JoinPathsError owns 0
 type std::env::SplitPaths borrows 0
 type std::env::VarError owns 0
+variant NotPresent 0
+variant NotUnicode 1 0 type std::ffi::OsString 0
 type std::env::Vars owns 0
 type std::env::VarsOs owns 0
 fn std::env::args none 0 0 0 type std::env::Args 0 - 0 -
@@ -1074,6 +1079,8 @@ fn into_string uses 0 0 0 String std::ffi::IntoStringError 0 -
 fn new none 1 T 0 1 t bytes type std::ffi::CString 0 std::ffi::NulError 0 -
 type std::ffi::FromBytesUntilNulError owns 0
 type std::ffi::FromBytesWithNulError owns 0
+variant InteriorNul 1 position int usize
+variant NotNulTerminated 0
 type std::ffi::FromVecWithNulError owns 0
 fn as_bytes looks 0 0 0 &bytes - 0 lends
 fn into_bytes uses 0 0 0 bytes - 0 -
@@ -1154,6 +1161,8 @@ fn into_string uses 0 0 0 String std::ffi::IntoStringError 0 -
 fn new none 1 T 0 1 t bytes type std::ffi::CString 0 std::ffi::NulError 0 -
 type std::ffi::c_str::FromBytesUntilNulError owns 0
 type std::ffi::c_str::FromBytesWithNulError owns 0
+variant InteriorNul 1 position int usize
+variant NotNulTerminated 0
 type std::ffi::c_str::FromVecWithNulError owns 0
 fn as_bytes looks 0 0 0 &bytes - 0 lends
 fn into_bytes uses 0 0 0 bytes - 0 -
@@ -1208,6 +1217,9 @@ fn try_reserve_exact changes 0 0 1 additional int usize () std::collections::Try
 fn with_capacity none 0 0 1 capacity int usize type std::ffi::OsString 0 - 0 -
 other std::fmt a module
 type std::fmt::Alignment owns 0
+variant Left 0
+variant Right 0
+variant Center 0
 type std::fmt::Arguments borrows 0
 fn as_str looks 0 0 0 maybe &str - 0 -
 trait std::fmt::Binary needs fmt
@@ -1342,6 +1354,8 @@ fn readonly looks 0 0 0 bool - 0 -
 fn set_readonly changes 0 0 1 readonly bool () - 0 -
 type std::fs::ReadDir owns 0
 type std::fs::TryLockError owns 0
+variant Error 1 0 type std::io::Error 0
+variant WouldBlock 0
 fn std::fs::canonicalize none 1 P 1 P 1 AsRef<Path> 1 path open P type std::path::PathBuf 0 std::io::Error 0 -
 fn std::fs::copy none 2 P Q 2 P 1 AsRef<Path> Q 1 AsRef<Path> 2 from open P to open Q int u64 std::io::Error 0 -
 fn std::fs::create_dir none 1 P 1 P 1 AsRef<Path> 1 path open P () std::io::Error 0 -
@@ -1443,7 +1457,7 @@ fn last_os_error none 0 0 0 type std::io::Error 0 - 0 -
 no new `Box`
 no other `Box`
 fn raw_os_error looks 0 0 0 maybe int i32 - 0 -
-type std::io::ErrorKind owns 0
+type std::io::ErrorKind owns 0 more
 type std::io::IntoInnerError owns 1 W
 fn error looks 0 1 W 0 0 ref std::io::Error 0 - 0 lends
 fn into_error uses 0 1 W 0 0 type std::io::Error 0 - 0 -
@@ -1488,6 +1502,9 @@ fn seek changes 0 0 1 pos type std::io::SeekFrom 0 int u64 std::io::Error 0 -
 fn seek_relative changes 0 0 1 offset int i64 () std::io::Error 0 -
 fn stream_position changes 0 0 0 int u64 std::io::Error 0 -
 type std::io::SeekFrom owns 0
+variant Start 1 0 int u64
+variant End 1 0 int i64
+variant Current 1 0 int i64
 type std::io::Sink owns 0
 type std::io::Split owns 1 B
 type std::io::Stderr owns 0
@@ -1696,6 +1713,8 @@ other std::net a module
 type std::net::AddrParseError owns 0
 type std::net::Incoming borrows 0
 type std::net::IpAddr owns 0
+variant V4 1 0 type std::net::Ipv4Addr 0
+variant V6 1 0 type std::net::Ipv6Addr 0
 fn is_ipv4 looks 0 0 0 bool - 0 -
 fn is_ipv6 looks 0 0 0 bool - 0 -
 fn is_loopback looks 0 0 0 bool - 0 -
@@ -1741,7 +1760,12 @@ fn to_canonical looks 0 0 0 type std::net::IpAddr 0 - 0 -
 fn to_ipv4 looks 0 0 0 maybe type std::net::Ipv4Addr 0 - 0 -
 fn to_ipv4_mapped looks 0 0 0 maybe type std::net::Ipv4Addr 0 - 0 -
 type std::net::Shutdown owns 0
+variant Read 0
+variant Write 0
+variant Both 0
 type std::net::SocketAddr owns 0
+variant V4 1 0 type std::net::SocketAddrV4 0
+variant V6 1 0 type std::net::SocketAddrV6 0
 fn ip looks 0 0 0 type std::net::IpAddr 0 - 0 -
 fn is_ipv4 looks 0 0 0 bool - 0 -
 fn is_ipv6 looks 0 0 0 bool - 0 -

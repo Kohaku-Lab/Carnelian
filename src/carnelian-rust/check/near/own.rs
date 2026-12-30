@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::check::checker::Head;
+use crate::check::checker::{Checker, Head};
 use crate::check::near::Exports;
 use crate::imports::{Api, Data, Item, Shape};
 use crate::program::{Mode, Param};
@@ -10,6 +10,40 @@ use crate::types::{Named, Size, Type};
 
 /// What a type has to be able to do, as every class of a program can.
 const NEEDED: [&str; 3] = ["std::clone::Clone", "std::fmt::Debug", "std::cmp::PartialEq"];
+
+impl Checker {
+    /// Registers the variants from a crate, retaining its Rust type and trait implementations.
+    pub fn rust_variants(&mut self, path: &str) {
+        let Some(ty) = self.type_at(path) else { return };
+        let Some(Data::Variants(all)) = &ty.data else { return };
+        let Some(gives) = self.rust_type(path, Vec::new()) else { return };
+        if !matches!(gives, Type::Rust(_)) {
+            return;
+        }
+
+        let parts = all.iter().flat_map(|(_, fields)| fields.iter().map(|(_, shape)| shape));
+        let known = parts
+            .filter_map(|part| match part {
+                Shape::Type(name, args) if args.is_empty() => {
+                    Some((name.clone(), self.rust_type(name, vec![])?))
+                }
+                _ => None,
+            })
+            .collect();
+
+        let variants = all.iter().map(|(name, parts)| {
+            let params = parts.iter().map(|(n, s)| param(n, s, &known)).collect::<Option<_>>()?;
+            let written =
+                parts.iter().map(|(n, s)| written(n, s, &known)).collect::<Option<_>>()?;
+            let head =
+                Head { params, written, gives: gives.clone(), is_class: true, ..Head::default() };
+            Some((name.clone(), head))
+        });
+        if let Some(all) = variants.collect::<Option<Vec<_>>>() {
+            self.variants.insert(path.to_owned(), all);
+        }
+    }
+}
 
 /// The types whose parts are known so far, by their paths.
 type Known = HashMap<String, Type>;

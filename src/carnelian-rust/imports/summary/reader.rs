@@ -42,22 +42,12 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
         "path" => drop(api.known_as.insert(name, words.next()?.to_owned())),
         "derive" => drop(api.derives.insert(name, words.next()?.to_owned())),
         "type" => {
-            let lifetimes = lifetimes(words.next()?)?;
-            let open = many(&mut words, |words| words.next().map(str::to_owned))?;
-
-            let (functions, fields) = (BTreeMap::new(), BTreeMap::new());
-            let path = name.clone();
-            let constants = BTreeMap::new();
-            let one = RustType { path, open, lifetimes, functions, fields, constants, data: None };
+            let one = read_type(name.clone(), words)?;
             last.clone_from(&name);
             api.items.insert(name, Item::Type(one));
         }
 
-        "field" | "associated" => {
-            let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
-            let map = if kind == "field" { &mut of.fields } else { &mut of.constants };
-            map.insert(name, shape(&mut words)?);
-        }
+        "field" | "associated" | "variant" => member(api, last, kind, name, &mut words)?,
 
         "trait" => {
             last.clone_from(&name);
@@ -82,6 +72,45 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
             api.impls.push(Impl { of: name, target, open, item, associated });
         }
         _ => {}
+    }
+    Some(())
+}
+
+/// The type and its parameters before reading any members.
+fn read_type(path: String, mut words: SplitWhitespace) -> Option<RustType> {
+    let lifetimes = lifetimes(words.next()?)?;
+    let open = many(&mut words, |words| words.next().map(str::to_owned))?;
+    let non_exhaustive = words.next() == Some("more");
+
+    Some(RustType {
+        path,
+        open,
+        lifetimes,
+        non_exhaustive,
+        functions: BTreeMap::new(),
+        fields: BTreeMap::new(),
+        constants: BTreeMap::new(),
+        data: None,
+    })
+}
+
+/// One field, associated constant or variant of the preceding type.
+fn member(
+    api: &mut Api,
+    last: &str,
+    kind: &str,
+    name: String,
+    words: &mut SplitWhitespace,
+) -> Option<()> {
+    let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
+    if kind == "variant" {
+        let data = of.data.get_or_insert_with(|| crate::imports::Data::Variants(vec![]));
+        let crate::imports::Data::Variants(variants) = data else { return None };
+        let parts = many(words, |w| Some((w.next()?.to_owned(), shape(w)?)))?;
+        variants.push((name, parts));
+    } else {
+        let map = if kind == "field" { &mut of.fields } else { &mut of.constants };
+        map.insert(name, shape(words)?);
     }
     Some(())
 }

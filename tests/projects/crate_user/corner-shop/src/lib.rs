@@ -2,6 +2,14 @@
 
 use std::fmt;
 
+/// A quoted price or a reason to ask for one.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Offer {
+    Ask,
+    Price(i64),
+    Range { low: i64, high: i64 },
+}
+
 /// What went wrong.
 #[derive(Debug)]
 pub enum Trouble {

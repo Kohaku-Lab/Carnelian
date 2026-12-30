@@ -25,8 +25,7 @@ pub fn write(api: &Api) -> String {
     for (path, item) in &api.items {
         match item {
             Item::Type(one) => {
-                let borrows = lifetimes(one.lifetimes);
-                lines.push(format!("type {path} {borrows} {}", counted(&one.open)));
+                type_head(&mut lines, path, one);
                 lines.extend(one.fields.iter().map(|(n, ty)| member("field", n, ty)));
                 lines.extend(one.constants.iter().map(|(n, ty)| member("associated", n, ty)));
                 lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
@@ -58,6 +57,20 @@ pub fn write(api: &Api) -> String {
         lines.push(line);
     }
     lines.iter().map(|line| format!("{}\n", line.trim_end())).collect()
+}
+
+/// The type and the variants exposed to a pattern.
+fn type_head(lines: &mut Vec<String>, path: &str, one: &crate::imports::RustType) {
+    let borrows = lifetimes(one.lifetimes);
+    let more = if one.non_exhaustive { " more" } else { "" };
+    lines.push(format!("type {path} {borrows} {}{more}", counted(&one.open)));
+
+    if let Some(crate::imports::Data::Variants(variants)) = &one.data {
+        for (name, parts) in variants {
+            let fields = parts.iter().map(|(field, ty)| format!("{field} {}", shape(ty)));
+            lines.push(format!("variant {name} {}", counted(&fields.collect::<Vec<_>>())));
+        }
+    }
 }
 
 /// How many there are, and each of them.

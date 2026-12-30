@@ -1,4 +1,4 @@
-from rust.shop import Item, Shop, Trouble, render
+from rust.shop import Item, Offer, Shop, Trouble, render
 from rust.shop.prices import named, total
 from .tags import Tag
 
@@ -8,6 +8,20 @@ class Empty(Exception):
 
 def stock(count: int) -> list[Item]:
     return [Item("tea", 2.5, count), Item("cup", 4, 1)]
+
+
+def least(offer: Offer) -> int:
+    match offer:
+        case Offer.Ask:
+            return 0
+        case Offer.Price(amount):
+            return amount
+        case Offer.Range(low, _):
+            return low
+
+
+def prices() -> list[int]:
+    return [least(Offer.Ask), least(Offer.Price(12)), least(Offer.Range(low=4, high=9))]
 
 
 def bill(names: list[str]) -> float raises Trouble, Empty:

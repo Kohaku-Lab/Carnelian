@@ -44,6 +44,7 @@ run `cargo add reqwest --features blocking,json`.
 |---|---|
 | `Regex::new(text)` | `Regex(text)` |
 | `Type::function(x)` | `Type.function(x)` |
+| `Shutdown::Both` | `Shutdown.Both` |
 | `value.method(x)` | `value.method(x)`; trait methods work without importing the trait |
 | `Result<T, E>` | a `T` or an error to handle with `or raise`, `or stop` or `try` |
 | `Option<T>` | `T \| None` |
@@ -51,6 +52,11 @@ run `cargo add reqwest --features blocking,json`.
 | `usize`, `u8`, `i32` and other integer widths | an `int`, checked when crossing the boundary |
 | `&str`, `String` | `str` |
 | `&[T]`, `Vec<T>` | `list[T]` |
+
+Use a crate's enum variants as values, arguments or patterns. For example, `SeekFrom.End(-4)`
+constructs a variant and `case SeekFrom.End(offset):` reads its field. For a Rust enum marked
+`#[non_exhaustive]`, add `case _:` even if you listed every variant you know. Comparison requires
+Rust's `PartialEq` implementation.
 
 A `regex::Match` refers to the searched text. Keep that text in scope while using the match. `found.as_str()`
 gives text you can return or store. Rust's `found.start()` counts UTF-8 bytes; Carnelian string indexes count

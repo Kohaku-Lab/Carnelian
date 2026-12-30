@@ -1,4 +1,4 @@
-//! What a type of the project itself holds, where a program can see all of it.
+//! The public fields and variants that a program can construct or match.
 
 use crate::imports::rustdoc::aliases::{resolved, types_of};
 use crate::imports::rustdoc::docs::Doc;
@@ -9,7 +9,8 @@ use crate::imports::{Data, Json, Shape};
 /// The fields of a struct or the variants of an enum. Nothing when a part of it is private, or has no words in the
 /// language.
 pub fn data(doc: Doc, kind: &str, inner: &Json) -> Option<Data> {
-    if !doc.is_own() || !inner.get("generics").get("params").items().is_empty() {
+    if kind == "struct" && !doc.is_own() || !inner.get("generics").get("params").items().is_empty()
+    {
         return None;
     }
     if kind == "struct" {
@@ -20,6 +21,13 @@ pub fn data(doc: Doc, kind: &str, inner: &Json) -> Option<Data> {
 
     let variants = inner.get("variants").items().iter().map(|id| {
         let (_, item) = doc.item(id)?;
+        if !doc.is_own()
+            && (super::docs::is_unstable(item)
+                || item.get("attrs").items().iter().any(|a| a.text() == "non_exhaustive"))
+        {
+            return None;
+        }
+
         let kind = item.get("inner").get("variant").get("kind");
         let ids = match kind.only() {
             ("tuple", ids) => ids.items(),
