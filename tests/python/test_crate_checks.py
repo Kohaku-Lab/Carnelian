@@ -4,16 +4,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-from crates import environment
+from crates import LIBRARY, environment
 
 SOURCE = "from rust.my_tools import size\n\ndef main():\n    print(size())\n"
 PACKAGE = '[package]\nname = "shop"\nversion = "0.1.0"\nedition = "2021"\n'
 
 
-def check(folder: Path, source: str, **extra: str) -> subprocess.CompletedProcess:
+def check(folder: Path, *sources: str, **extra: str) -> subprocess.CompletedProcess:
     """Check without going online."""
     return subprocess.run(
-        [sys.executable, "-m", "carnelian", "check", source],
+        [sys.executable, "-m", "carnelian", "check", *sources],
         cwd=folder,
         capture_output=True,
         encoding="utf-8",
@@ -49,6 +49,35 @@ def test_a_missing_dependency_is_not_a_standalone_import(tmp_path: Path):
 
     (tmp_path / "build.rs").write_text('fn main() { let dir = "app"; carnelian::build(dir); }')
     assert "cargo add regex" in check(tmp_path, "script.crn").stderr
+
+
+def test_check_names_missing_features_only_for_project_sources(tmp_path: Path):
+    """The same file can be a project module or an independent script."""
+    manifest = shop(tmp_path)
+    line = f'carnelian-std = {{ path = "{LIBRARY}" }}'
+    manifest.write_text(f"{PACKAGE}\n[dependencies]\n{line}\n", encoding="utf-8")
+    source = "def rows() -> own list[own list[int]]:\n    return [[1], [2]]\n"
+    (tmp_path / "app/grid.crn").write_text(source)
+    (tmp_path / "app/shop.crn").write_text("from .grid import rows\n")
+    (tmp_path / "script.crn").write_text(source)
+    subprocess.run(
+        ["cargo", "generate-lockfile", "--offline"], cwd=tmp_path, env=environment(), check=True
+    )
+
+    missing = check(tmp_path, "app/shop.crn", CARNELIAN_STEPS="1")
+    assert missing.returncode == 1
+    assert missing.stderr == (
+        'carnelian: in Cargo.toml, give `carnelian-std` these features: features = ["own"]\n'
+    )
+    both = check(tmp_path, "app/shop.crn", "app/grid.crn", CARNELIAN_STEPS="1")
+    assert (both.returncode, both.stderr) == (1, missing.stderr)
+    script = check(tmp_path, "script.crn", CARNELIAN_STEPS="1")
+    assert script.returncode == 0, script.stderr
+
+    enabled = line[:-2] + ', features = ["own"] }'
+    manifest.write_text(f"{PACKAGE}\n[dependencies]\n{enabled}\n", encoding="utf-8")
+    repaired = check(tmp_path, "app/shop.crn", CARNELIAN_STEPS="1")
+    assert repaired.returncode == 0, repaired.stderr
 
 
 def test_path_dependency_without_build_script(tmp_path: Path):

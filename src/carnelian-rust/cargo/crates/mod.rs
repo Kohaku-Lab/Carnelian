@@ -69,6 +69,11 @@ impl Crates {
         self.needs.values().map(|line| format!("{line}\n")).collect()
     }
 
+    /// The Cargo project whose build script includes this file, if any.
+    pub(crate) fn source_project(&self) -> Option<&Path> {
+        self.project.as_deref().filter(|_| self.is_strict)
+    }
+
     /// Whether a file took something from the Rust of the project.
     pub fn used_project(&self) -> bool {
         self.own.is_some()

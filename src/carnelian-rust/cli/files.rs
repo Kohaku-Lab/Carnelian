@@ -1,5 +1,6 @@
 //! What the command does with files.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::{env, fs, io};
 
@@ -16,12 +17,33 @@ use crate::syntax::{self, NoLayout};
 pub fn check(files: &[&str], to: &mut Streams) -> io::Result<i32> {
     let mut worst = DONE;
 
-    for file in files {
-        if let Err(code) = rust_of(file, to)? {
-            worst = worst.max(code);
+    let mut projects = BTreeMap::new();
+    for path in files {
+        let Some(file) = read(path, to)? else {
+            worst = worst.max(FAILED);
+            continue;
+        };
+        let mut crates = Crates::near(&file.name);
+
+        if let Some(root) = crates.source_project() {
+            let shared = projects.entry(root.to_owned()).or_default();
+            if let Some((module, _)) = compile_with_used(&file, &mut crates, shared, to)? {
+                shared.library.add(&crate::rust(&module, &file).text);
+            } else {
+                worst = worst.max(WRONG);
+            }
+        } else if let Err(found) = crate::compile_with(&file, &mut crates) {
+            say(&found, &file, to)?;
+            worst = worst.max(WRONG);
         }
     }
 
+    for (root, shared) in projects {
+        if let Some(why) = shared.library.missing(&root) {
+            writeln!(to.err, "carnelian: {why}")?;
+            worst = worst.max(WRONG);
+        }
+    }
     Ok(worst)
 }
 
@@ -105,7 +127,8 @@ pub fn start(path: &str, args: &[&str], makes: Makes, to: &mut Streams) -> io::R
     };
 
     let mut crates = Crates::near(path);
-    let Some((module, others)) = compile_with_used(&file, &mut crates, to)? else {
+    let mut shared = Shared::default();
+    let Some((module, others)) = compile_with_used(&file, &mut crates, &mut shared, to)? else {
         return Ok(WRONG);
     };
 
@@ -142,9 +165,9 @@ type Compiled = (crate::lower::forms::Module, Vec<(std::path::PathBuf, Rust)>);
 fn compile_with_used(
     file: &SourceFile,
     crates: &mut Crates,
+    shared: &mut Shared,
     to: &mut Streams,
 ) -> io::Result<Option<Compiled>> {
-    let mut shared = Shared::default();
     let mut main_program = match crate::program(file, crates) {
         Ok(program) => program,
         Err(found) => {
@@ -247,19 +270,4 @@ pub fn say(found: &[Diagnostic], file: &SourceFile, to: &mut Streams) -> io::Res
         writeln!(to.err, "{}", render(one, file))?;
     }
     Ok(())
-}
-
-/// The Rust of a file, or the exit code after what is wrong was said.
-fn rust_of(path: &str, to: &mut Streams) -> io::Result<Result<Rust, i32>> {
-    let Some(file) = read(path, to)? else {
-        return Ok(Err(FAILED));
-    };
-
-    match crate::compile(&file) {
-        Ok(rust) => Ok(Ok(rust)),
-        Err(found) => {
-            say(&found, &file, to)?;
-            Ok(Err(WRONG))
-        }
-    }
 }
