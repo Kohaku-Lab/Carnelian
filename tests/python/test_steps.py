@@ -38,6 +38,35 @@ def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
     assert ran.stdout.splitlines() == said.getvalue().splitlines()
 
 
+def test_an_owner_cannot_take_a_shared_list(tmp_path: Path, fixed_folder: Path):
+    """The two names stay separate even when neither is reassigned."""
+    program = tmp_path / "aliases.crn"
+    program.write_text(
+        """def show(items: own list[int]):
+    print(items)
+
+
+def main():
+    xs = [7]
+    second = xs
+    print(second)
+    show(xs)
+""",
+        encoding="utf-8",
+    )
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+        cwd=fixed_folder,
+        check=False,
+    )
+    assert ran.returncode != 0
+    assert ran.stdout.splitlines() == ["[7]"]
+    assert "aliases.crn:9: this is given away, and something else still has it" in ran.stderr
+
+
 def test_final_index_still_overflows_before_a_return(tmp_path: Path, fixed_folder: Path):
     """Even without a next iteration, computing the next index may stop the program."""
     program = tmp_path / "overflow.crn"

@@ -87,13 +87,22 @@ impl<'s> Stepped<'s, '_> {
         })
     }
 
+    /// A fresh pointer passes directly into its name. A named one stays with both names.
+    fn assigned(&mut self, from: Slot) -> Expr {
+        if self.slots.movable.contains(&self.slots.of(from)) {
+            Expr::Name(self.name(from))
+        } else {
+            self.kept(from)
+        }
+    }
+
     /// A name for what is at a place. One for all of a slot that never changes is no line at all.
     pub fn names(&mut self, into: Slot, place: &Place) -> Vec<StmtKind> {
         if place.path.is_empty() {
             if self.slots.of(into) == self.slots.of(place.root) {
                 return Vec::new();
             }
-            let value = self.kept(place.root);
+            let value = self.assigned(place.root);
             return vec![self.first(into, value, false)];
         }
 
@@ -139,7 +148,7 @@ impl<'s> Stepped<'s, '_> {
 
     /// Lets a place be what is in a slot.
     pub fn put(&mut self, place: &Place, from: Slot) -> StmtKind {
-        let value = self.kept(from);
+        let value = self.assigned(from);
         let Some(last) = place.path.last() else {
             return StmtKind::Assign { place: Expr::Name(self.name(place.root)), value };
         };

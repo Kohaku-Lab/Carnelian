@@ -11,4 +11,10 @@ def main():
         show(xs)
     other = [3]
     show(other)
-    print("done")
+    other = [4]
+    show(other)
+    a = [5]
+    b = a
+    b = [6]
+    show(a)
+    show(b)

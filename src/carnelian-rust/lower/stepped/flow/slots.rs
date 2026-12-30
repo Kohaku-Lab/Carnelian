@@ -45,6 +45,8 @@ pub struct Slots {
     at_once: HashSet<Slot>,
     changes: HashSet<Slot>,
     used: HashSet<Slot>,
+    /// Unnamed pointers read just once in the block that made them.
+    pub movable: HashSet<Slot>,
 }
 
 impl Slots {
@@ -62,7 +64,13 @@ impl Slots {
         }
 
         for (slot, seen) in joined.into_iter().enumerate() {
-            slots.settle(slot, &seen, body.slots[slot].given.is_some());
+            let kept = &body.slots[slot];
+            let once = matches!(seen.as_slice(), [first, last] if first.how == How::First
+                && last.how == How::Used && first.around == last.around);
+            if once && kept.name.is_none() && crate::lower::stepped::is_pointer(kept) {
+                slots.movable.insert(slot);
+            }
+            slots.settle(slot, &seen, kept.given.is_some());
         }
         slots.changes = repeated(body, &slots);
         slots
@@ -70,7 +78,9 @@ impl Slots {
 
     /// Notes where a variable begins.
     fn settle(&mut self, slot: Slot, seen: &[Seen], is_given: bool) {
-        if seen.iter().any(|one| one.how == How::Used) {
+        let overwritten = matches!(seen, [first, next, ..] if first.how == How::First
+            && next.how == How::Again && first.around == next.around && first.at < next.at);
+        if !overwritten && seen.iter().any(|one| one.how == How::Used) {
             self.used.insert(slot);
         }
         let gets = |how: How| seen.iter().filter(move |one| one.how == how).collect::<Vec<_>>();
@@ -153,8 +163,13 @@ fn same(body: &Body, all: &[Vec<Seen>]) -> Vec<Slot> {
             return;
         }
 
-        // The one with a name in the program stands for both.
+        // Two distinct names for a shared object keep two pointers.
         let has_name = |slot: Slot| body.slots[slot].name.is_some();
+        if has_name(from) && has_name(into) && crate::lower::stepped::is_pointer(&body.slots[from])
+        {
+            return;
+        }
+
         let (kept, gone) = match has_name(from) || !has_name(into) {
             true => (from, into),
             false => (into, from),

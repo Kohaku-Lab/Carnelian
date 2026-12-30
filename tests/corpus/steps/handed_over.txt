@@ -4,22 +4,36 @@ name xs#1 = t2
 call Builtin(Print)(xs#1)
 
 main
-make t3 = Int(2)
-make t4 = Int(0)
-call walk5 = Range { is_back: false }(t4, t3)
+make t5 = Int(2)
+make t6 = Int(0)
+call walk7 = Range { is_back: false }(t6, t5)
 loop 1:
-  call t6 = Next(walk5)
-  open t6 as Some(t7), or
+  call t8 = Next(walk7)
+  open t8 as Some(t9), or
     leave behind 1
-  name i = t7
-  make t8 = [i]
-  name xs = t8
-  call t9 = HandsOver(xs)
-  call show(t9)
-make t10 = Int(3)
-make t11 = [t10]
-name other = t11
-call t12 = HandsOver(other)
-call show(t12)
-make t13 = Text("done")
-call Builtin(Print)(t13)
+  name i = t9
+  make t10 = [i]
+  name xs = t10
+  call t11 = HandsOver(xs)
+  call show(t11)
+make t12 = Int(3)
+make t13 = [t12]
+name other = t13
+call t14 = HandsOver(other)
+call show(t14)
+make t15 = Int(4)
+make t16 = [t15]
+put other = t16
+call t17 = HandsOver(other)
+call show(t17)
+make t18 = Int(5)
+make t19 = [t18]
+name a = t19
+name b = a
+make t20 = Int(6)
+make t21 = [t20]
+put b = t21
+call t22 = HandsOver(a)
+call show(t22)
+call t23 = HandsOver(b)
+call show(t23)
