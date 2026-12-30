@@ -1,0 +1,62 @@
+more
+make t0 = Text("one")
+make t1 = Int(1)
+make t2 = {t0: t1}
+make t3 = Some(t2)
+call t4 = HandsOver(t3)
+leave to the caller with t4
+
+again
+call t0 = more()
+call t1 = Holds(t0)
+call t2 = HandsOver(t1)
+leave to the caller with t2
+
+number
+make t2 = Nothing
+name best = t2
+if yes:
+  make t3 = Int(5)
+  call t4 = new Row(t3)
+  make t5 = Some(t4)
+  put best = t5
+call t6 = IsNone { is_not: true }(best)
+if t6:
+  name t7 = best!
+  name t8 = t7.n
+  leave to the caller with t8
+make t9 = Int(0)
+leave to the caller with t9
+
+main
+make t4 = Bool(true)
+call t5 = number(t4)
+make t6 = Bool(false)
+call t7 = number(t6)
+call Builtin(Print)(t5, t7)
+call t8 = again()
+call t9 = Holds(t8)
+name d = t9
+call t10 = IsNone { is_not: true }(d)
+if t10:
+  name t11 = d!
+  make t12 = Text("one")
+  name t13 = t11[t12]
+  call Builtin(Print)(t13)
+make t14 = Int(5)
+call t15 = new Row(t14)
+name row = t15
+make t16 = Some(row)
+name named = t16
+call t17 = IsNone { is_not: true }(named)
+if t17:
+  make t18 = Int(6)
+  name t19 = named!
+  put t19.n = t18
+name t20 = row.n
+call Builtin(Print)(t20)
+call t21 = again()
+call t22 = Holds(t21)
+name shared = t22
+make t23 = [shared, shared]
+call Builtin(Print)(t23)

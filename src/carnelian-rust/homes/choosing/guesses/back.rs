@@ -20,6 +20,18 @@ impl Deciding<'_> {
         }
 
         for (_, from) in &self.fills[slot] {
+            if let From::Inside(roots) = from {
+                for &root in roots {
+                    let ty = &self.body.slots[root].ty;
+                    if matches!(ty, crate::types::Type::Maybe(_))
+                        && self.kinds[root] == Kind::Own
+                        && self.is_guess(root)
+                    {
+                        self.kinds[root] = Kind::Shared;
+                    }
+                }
+            }
+
             if let From::Same(other) = from {
                 let kept = &self.body.slots[*other];
                 let is_said = kept.is_own || kept.given.is_some();

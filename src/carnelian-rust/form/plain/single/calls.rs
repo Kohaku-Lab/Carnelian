@@ -59,7 +59,7 @@ impl Plain<'_> {
             Does::Next { item, fails } => self.next(line, args, item.as_deref(), *fails),
 
             Does::HandsOver | Does::Holds | Does::LetGo | Does::Looks(_) => {
-                self.handed(line, does.itself(), args[0])
+                self.handed(line, does.itself(), args[0], into)
             }
 
             does => match crate::homes::operation(self.body, does, args, into) {
@@ -99,13 +99,20 @@ impl Plain<'_> {
     }
 
     /// A thing that goes from one who has it to another, or that is lent.
-    fn handed(&mut self, line: &Line, does: &Does, of: Slot) -> Expr {
+    fn handed(&mut self, line: &Line, does: &Does, of: Slot, into: Option<Slot>) -> Expr {
         match does {
             // A thing that somebody has alone from now on, or that everybody has from now on.
             Does::HandsOver => self.given(line, 0),
             Does::Holds if !matches!(self.homes.kinds[of], Home::View(_) | Home::Change(_)) => {
                 let given = self.given(line, 0);
-                self.held_by_all(&self.body.slots[of].ty, given)
+                let ty = &self.body.slots[of].ty;
+
+                if matches!(ty, Type::Maybe(_))
+                    && into.is_some_and(|i| self.homes.kinds[i] == Home::Shared)
+                {
+                    return self.shared_option(ty, given);
+                }
+                self.held_by_all(ty, given)
             }
 
             Does::Holds => {
@@ -127,6 +134,8 @@ impl Plain<'_> {
         let args = args.map(|(at, slot)| {
             let ty = &self.body.slots[*slot].ty;
             match (open.contains(&(at - from)), ty) {
+                (true, Type::Class(..)) if crate::homes::is_object(ty) => self.open_class(line, at),
+
                 (true, ty) if ty.is_plain() => self.name(*slot).borrow(),
                 // What is open stands for a whole text, and not for its characters.
                 (true, Type::Str | Type::Bytes) => match self.homes.kinds[*slot] {
@@ -138,6 +147,22 @@ impl Plain<'_> {
             }
         });
         args.collect()
+    }
+
+    /// A generic function borrows the handle that implements its Rust trait.
+    fn open_class(&mut self, line: &Line, at: usize) -> Expr {
+        let want = Uses::of(self.body, &line.step).wants[at].1;
+        let value = self.given_as(line, at, want);
+        if want != Want::Use(crate::contracts::Use::Keep) {
+            return value;
+        }
+
+        // A moved handle becomes a temporary that can be borrowed mutably.
+        let value = match self.homes.held[line.number][at].1 {
+            crate::homes::Held::Move => Expr::Block { body: vec![], value: Box::new(value) },
+            _ => value,
+        };
+        Expr::BorrowMut(Box::new(value))
     }
 
     /// The object that a method belongs to.

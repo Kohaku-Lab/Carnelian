@@ -158,6 +158,15 @@ impl<'a> Deciding<'a> {
     /// Where the values of a slot come from, by the kinds of now.
     pub fn sources(&self, slot: Slot) -> Vec<From> {
         let of = |(line, from): &(usize, From)| match from {
+            // Some owns its content, or keeps a handle. It cannot be a reference to the option.
+            From::Same(other) if matches!(&self.body.slots[slot].ty, crate::types::Type::Maybe(ty) if **ty == self.body.slots[*other].ty) => {
+                if !self.behind[*line][*other] && self.kinds[*other] == Kind::Own {
+                    From::New
+                } else {
+                    From::Anyone
+                }
+            }
+
             From::Same(other) if !self.behind[*line][*other] => match self.kinds[*other] {
                 Kind::View(_) | Kind::Change(_) => from.clone(),
                 Kind::Own | Kind::Value => From::New,

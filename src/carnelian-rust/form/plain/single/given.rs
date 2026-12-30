@@ -115,7 +115,7 @@ impl Plain<'_> {
     fn stored(&mut self, slot: Slot) -> Expr {
         let name = self.name(slot);
         match self.homes.kinds[slot] {
-            Home::Own => self.behind(&self.body.slots[slot].ty, name),
+            Home::Own => self.shared_option(&self.body.slots[slot].ty, name),
             _ => name,
         }
     }
@@ -216,9 +216,6 @@ impl Plain<'_> {
 
     /// A tuple whose parts came by themselves, with each of them for everybody to share.
     pub(super) fn held_by_all(&self, ty: &Type, value: Expr) -> Expr {
-        if matches!(ty, Type::Maybe(_)) {
-            return self.shared_option(ty, value);
-        }
         let Type::Tuple(parts) = ty else { return value };
         let part = |(at, ty): (usize, &Type)| {
             let part = Expr::Field { of: Box::new(value.clone()), name: at.to_string() };
@@ -232,7 +229,7 @@ impl Plain<'_> {
     }
 
     /// The first pointer to owned data, inside the option when there is one.
-    fn shared_option(&self, ty: &Type, value: Expr) -> Expr {
+    pub(super) fn shared_option(&self, ty: &Type, value: Expr) -> Expr {
         if let Type::Maybe(inner) = ty {
             if is_behind(inner) {
                 return optional(value, self.behind(inner, Expr::name("one")));

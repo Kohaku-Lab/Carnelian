@@ -51,7 +51,7 @@ impl Deciding<'_> {
         }
 
         let is_new = !all.is_empty() && all.iter().all(|from| *from == From::New);
-        if is_new && is_object && !matches!(kept.ty, crate::types::Type::Maybe(_)) {
+        if is_new && is_object {
             Kind::Own
         } else {
             plain

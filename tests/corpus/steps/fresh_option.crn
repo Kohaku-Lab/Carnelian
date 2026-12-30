@@ -1,0 +1,33 @@
+class Row:
+    n: int
+
+
+def more() -> own dict[str, int] | None:
+    return {"one": 1}
+
+
+def again() -> own dict[str, int] | None:
+    return more()
+
+
+def number(yes: bool) -> int:
+    best: Row | None = None
+    if yes:
+        best = Row(5)
+    if best is not None:
+        return best.n
+    return 0
+
+
+def main():
+    print(number(True), number(False))
+    d = again()
+    if d is not None:
+        print(d["one"])
+    row = Row(5)
+    named: Row | None = row
+    if named is not None:
+        named.n = 6
+    print(row.n)
+    shared = again()
+    print([shared, shared])

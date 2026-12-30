@@ -171,6 +171,12 @@ impl Uses {
 
     /// Something new, which keeps what it is made of.
     fn make(&mut self, body: &Body, into: Slot, what: &Make) {
+        if let Make::Some(part) = what {
+            if crate::homes::is_behind(&body.slots[*part].ty) {
+                return self.names(into, *part);
+            }
+        }
+
         let parts = what.parts().into_iter();
         let raw = matches!(what, Make::Variant { .. })
             && matches!(body.slots[into].ty, crate::types::Type::Rust(_));
@@ -192,11 +198,16 @@ impl Uses {
     /// A call of anything.
     fn call(&mut self, body: &Body, into: Option<Slot>, does: &Does, args: &[Slot]) {
         let from = match does.itself() {
-            Does::Function { changes, views, .. }
-            | Does::Method { changes, views, .. }
-            | Does::Static { changes, views, .. } => {
+            Does::Function { changes, views, open, .. }
+            | Does::Method { changes, views, open, .. }
+            | Does::Static { changes, views, open, .. } => {
+                let skip = usize::from(matches!(does.itself(), Does::Method { .. }));
+
                 for (at, &arg) in args.iter().enumerate() {
-                    self.wants.push((arg, given(body, arg, views.contains(&at), changes, at)));
+                    let generic = at.checked_sub(skip).is_some_and(|i| open.contains(&i));
+                    let want =
+                        given(body, arg, views.contains(&at), changes.contains(&at), generic);
+                    self.wants.push((arg, want));
                 }
                 From::Anyone
             }
@@ -265,8 +276,18 @@ impl Uses {
 }
 
 /// What a function of the program wants from an argument, by its first line.
-fn given(body: &Body, arg: Slot, is_view: bool, changes: &[usize], at: usize) -> Want {
-    match (is_view, changes.contains(&at)) {
+fn given(body: &Body, arg: Slot, is_view: bool, changes: bool, generic: bool) -> Want {
+    // A class implements a Rust trait on its handle, not its data.
+    let ty = &body.slots[arg].ty;
+    if is_view
+        && generic
+        && matches!(ty, crate::types::Type::Class(..))
+        && crate::homes::is_object(ty)
+    {
+        return if changes { Want::Use(Use::Keep) } else { Want::Pointer };
+    }
+
+    match (is_view, changes) {
         (true, true) => Want::Use(Use::Change),
         (true, false) => Want::Use(Use::Look),
         _ if body.slots[arg].is_own => Want::Use(Use::Take),

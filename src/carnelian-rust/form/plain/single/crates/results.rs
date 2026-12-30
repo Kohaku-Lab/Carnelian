@@ -26,6 +26,9 @@ impl Plain<'_> {
         }
 
         let (Some(slot), Some(item)) = (target(line), item) else { return value };
+        if matches!(self.comes, From::Inside(_)) {
+            return value;
+        }
         let ty = &self.body.slots[slot].ty;
         let made = if fails {
             mapped(value, self.some_item(ty, item, Expr::name("one")))

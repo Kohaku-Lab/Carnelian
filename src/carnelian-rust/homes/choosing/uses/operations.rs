@@ -86,7 +86,7 @@ fn row(
         HasCount(_) => Contract::of("{has_count}").gives(Gives::Nothing),
         Items => items(first),
         Range { is_back } => range(*is_back, arity),
-        Next { fails, .. } => next(*fails),
+        Next { fails, item } => next(*fails, item.as_deref(), gives),
         Walk => walk(first),
         Entry(seen) => entry(*seen, second?),
 
@@ -176,8 +176,11 @@ fn walk(first: &Type) -> Contract {
 }
 
 /// One step of a Rust iterator, including a possible error in its item.
-fn next(fails: bool) -> Contract {
-    let next = Contract::change("{next}").gives(Gives::Pointer);
+fn next(fails: bool, item: Option<&crate::imports::Shape>, gives: &Type) -> Contract {
+    let lends = matches!(item, Some(crate::imports::Shape::TypeRef(..)))
+        && gives.bare().foreign().is_some_and(|ty| !ty.is_clone);
+    let from = if lends { Gives::Part(0) } else { Gives::Pointer };
+    let next = Contract::change("{next}").gives(from);
     if fails {
         next.fails()
     } else {

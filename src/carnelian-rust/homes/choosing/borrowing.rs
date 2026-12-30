@@ -243,6 +243,9 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
             };
 
             for root in roots {
+                let own_option = of.kinds[root] == Kind::Own
+                    && matches!(of.body.slots[root].ty, crate::types::Type::Maybe(_));
+                let is_inside = is_inside && !own_option;
                 // A borrow of the data itself, or a second name for a borrow, is that borrow.
                 let is_data =
                     matches!(of.kinds[root], Kind::View(Layer::Data) | Kind::Change(Layer::Data));

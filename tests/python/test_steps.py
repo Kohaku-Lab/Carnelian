@@ -218,6 +218,8 @@ def main() raise IoError:
     relay(counter) or raise
     relay(counter) or raise
     print(counter.count, same.count)
+    relay(counter) or raise
+    print(same.count)
 """
     (tmp_path / "writers.crn").write_text(source, encoding="utf-8")
     ran = subprocess.run(
@@ -228,7 +230,7 @@ def main() raise IoError:
     )
     assert ran.returncode == 0, ran.stderr
     assert (tmp_path / "result.txt").read_bytes() == b"tea\ntea\ntea\n"
-    assert ran.stdout.splitlines() == ["16 16"]
+    assert ran.stdout.splitlines() == ["16 16", "24"]
 
 
 def test_rust_writes_through_the_same_counter(tmp_path: Path):
@@ -708,3 +710,12 @@ def test_optional_ownership_is_inside_the_option():
     ]:
         assert f"{name}: Option<{ty}>" in rust
         assert f": Option<{ty}>) -> Option<{ty}>" in rust
+
+
+def test_only_shared_optional_values_need_handles():
+    """Passing a fresh option straight on keeps the owned representation."""
+    rust = to_rust(STEPS / "fresh_option.crn")
+    functions = rust.split("pub fn more()", 1)[1].split("pub fn main()", 1)[0]
+    assert "Option<Row>" in functions
+    assert "RowRef" not in functions
+    assert "crn::shared" not in functions and "crn::take_shared" not in functions
