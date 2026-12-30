@@ -83,7 +83,6 @@ impl Writer {
             is_view: var.is_view,
             is_own: var.role == Role::Param(Mode::Take) && var.ty.can_be_own(),
             is_part: false,
-            is_lent: false,
             lent_by: None,
         });
 
@@ -127,7 +126,7 @@ impl Writer {
     /// A slot for something of this kind.
     pub fn slot_of(&mut self, ty: Type, kind: Kind, changes: bool) -> Slot {
         let ty = ty.held().clone();
-        let (is_view, is_own, is_part, is_lent) = (false, false, false, false);
+        let (is_view, is_own, is_part) = (false, false, false);
         let given = None;
         self.slots.push(Kept {
             name: None,
@@ -140,7 +139,6 @@ impl Writer {
             is_view,
             is_own,
             is_part,
-            is_lent,
             lent_by: None,
         });
         self.slots.len() - 1
@@ -162,8 +160,7 @@ impl Writer {
 
     /// The same thing for everybody here to share.
     pub fn holds(&mut self, own: Slot, into: Slot) {
-        let does = if self.slots[into].is_lent { Does::HoldsLent } else { Does::Holds };
-        self.push(Step::Call { into: Some(into), does, args: vec![own] });
+        self.push(Step::Call { into: Some(into), does: Does::Holds, args: vec![own] });
     }
 
     /// A number for a loop or a scope.
@@ -211,7 +208,6 @@ impl Writer {
 
             Step::Name { into, place } => {
                 self.slots[into].is_part |= self.is_part(&place);
-                self.slots[into].is_lent |= place.path.is_empty() && self.slots[place.root].is_lent;
                 if self.slots[place.root].is_view
                     && self.slots[place.root].given.is_none()
                     && matches!(place.path.as_slice(), [] | [Link::Known] | [Link::Item(_)])

@@ -18,7 +18,7 @@ fn open(args: &[Expr]) -> Vec<usize> {
     args.iter().enumerate().filter(|(_, arg)| is_open(arg)).map(|(at, _)| at).collect()
 }
 
-/// The places of the arguments that a function only borrows. The first is at `from`.
+/// The places of the arguments that are only lent to a function. The first is at `from`.
 fn viewed(args: &[Expr], from: usize) -> Vec<usize> {
     let is_view = |arg: &Expr| match &arg.kind {
         ExprKind::Lend(inner) => matches!(inner.kind, ExprKind::View(_)),

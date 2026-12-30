@@ -36,8 +36,6 @@ pub struct Kept {
     pub is_own: bool,
     /// Whether it is a name for what stands right inside of something else.
     pub is_part: bool,
-    /// Whether it is something lent to be changed, whose parts can have names here.
-    pub is_lent: bool,
     /// The function that gave it as a `view`.
     pub lent_by: Option<LentBy>,
 }
@@ -174,7 +172,7 @@ pub enum Does {
         open: Vec<usize>,
         /// The slots, by their places, that it says it changes.
         changes: Vec<usize>,
-        /// Those that it only borrows while it runs.
+        /// Those that are only lent to it while it runs.
         views: Vec<usize>,
     },
     /// A method of a class of the program. The object comes first.
@@ -252,14 +250,12 @@ pub enum Does {
     PutSlice {
         has: [bool; 3],
     },
-    /// Keep a shared or exclusive borrow for the life of the result.
+    /// The same thing, which nobody else may change, or see, for as long as the result is needed.
     Looks(bool),
     /// The thing itself, for somebody who has it alone from now on.
     HandsOver,
-    /// A thing that came by itself, for everybody here to share.
+    /// A thing that came by itself, or that is lent, for everybody here to share and to name its parts.
     Holds,
-    /// A thing that is lent to be changed, so that what stands in it can have names here.
-    HoldsLent,
     /// An error with the one that came before it as its cause.
     Because,
     /// What an error says.

@@ -10,7 +10,7 @@ call t7 = HandsOver(server)
 leave to the caller with t7
 
 said
-call t3 = HoldsLent(server#0)
+call t3 = Holds(server#0)
 name server#1 = t3
 name t4 = server#1.tags
 make t5 = Int(0)
@@ -24,7 +24,7 @@ call t11 = format _ ":" _ " " _ " " _(t7, t8, first, t10)
 leave to the caller with t11
 
 moved
-call t3 = HoldsLent(server#0)
+call t3 = Holds(server#0)
 name server#1 = t3
 put server#1.port = port
 name t4 = server#1.tags

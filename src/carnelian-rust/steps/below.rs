@@ -104,7 +104,7 @@ impl Does {
         }
     }
 
-    /// The places of the arguments that such a function says it only borrows.
+    /// The places of the arguments that are only lent to such a function.
     pub fn views(&self) -> &[usize] {
         match self.itself() {
             Does::Function { views, .. }

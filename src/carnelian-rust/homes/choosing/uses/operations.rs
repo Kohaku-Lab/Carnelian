@@ -10,6 +10,11 @@ pub fn operation(body: &Body, does: &Does, args: &[Slot], into: Option<Slot>) ->
     let ty = |slot: &Slot| &body.slots[*slot].ty;
     let first = args.first().map_or(&Type::None, ty);
     let gives = into.as_ref().map_or(&Type::None, ty);
+
+    // What is only lent stays with its owner.
+    if matches!(does, Does::Holds) && args.first().is_some_and(|slot| !body.slots[*slot].is_own) {
+        return Some(Contract::of("{0}").uses(&[Use::Reuse]).gives(Gives::New));
+    }
     row(does, first, args.get(1).map(ty), gives, args.len())
 }
 
@@ -67,7 +72,6 @@ fn row(
 
         LetGo => Contract::of("drop({0})").gives(Gives::Nothing),
         HandsOver | Holds => Contract::of("{0}").uses(&[Use::Take]).gives(Gives::New),
-        HoldsLent => Contract::of("{0}").uses(&[Use::Reuse]).gives(Gives::New),
         Looks(changes) => looked_at(*changes),
     })
 }

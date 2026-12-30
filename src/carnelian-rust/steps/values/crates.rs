@@ -75,7 +75,7 @@ impl Writer {
         }
     }
 
-    /// A guard for a shared source. Values such as text can be borrowed directly.
+    /// A source that stays as it is while somebody goes through it. A value never changes anyway.
     fn loan(&mut self, slot: Slot, changes: bool) -> Slot {
         let kept = &self.slots[slot];
         if kept.is_view || !matches!(&kept.ty, Type::Rust(one) if !one.borrows) {

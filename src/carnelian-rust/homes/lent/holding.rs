@@ -46,7 +46,11 @@ fn keeps<'a>(
 }
 
 /// Whether a call would have the things of a list in two places, where each stands in one alone.
-pub fn doubles(body: &Body, into: Option<Slot>, does: &Does, args: &[Slot]) -> bool {
+pub fn doubles(
+    body: &Body,
+    guests: &[bool],
+    (into, does, args): (Option<Slot>, &Does, &[Slot]),
+) -> bool {
     let does = does.itself();
     // A function of the program gets a pointer so far, and a method has one as its `self`.
     let calls = matches!(
@@ -56,7 +60,7 @@ pub fn doubles(body: &Body, into: Option<Slot>, does: &Does, args: &[Slot]) -> b
 
     let is_place = |slot: &Slot| {
         let kept = &body.slots[*slot];
-        kept.is_part || kept.is_lent && matches!(kept.ty, Type::Class(..))
+        kept.is_part || guests[*slot] && matches!(kept.ty, Type::Class(..))
     };
     if calls && args.iter().any(is_place) {
         return true;

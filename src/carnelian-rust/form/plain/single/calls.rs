@@ -62,7 +62,7 @@ impl Plain<'_> {
             Does::Crate(call) => self.of_crate(line, call, args),
             Does::Next { item, fails } => self.next(line, args, item.as_deref(), *fails),
 
-            Does::HandsOver | Does::Holds | Does::HoldsLent | Does::LetGo | Does::Looks(_) => {
+            Does::HandsOver | Does::Holds | Does::LetGo | Does::Looks(_) => {
                 self.handed(line, does.itself(), args[0])
             }
 
@@ -80,12 +80,12 @@ impl Plain<'_> {
         match does {
             // A thing that somebody has alone from now on, or that everybody has from now on.
             Does::HandsOver => self.given(line, 0),
-            Does::Holds => {
+            Does::Holds if self.body.slots[of].is_own => {
                 let given = self.given(line, 0);
                 self.held_by_all(&self.body.slots[of].ty, given)
             }
 
-            Does::HoldsLent => {
+            Does::Holds => {
                 let is_changed = matches!(self.homes.kinds[of], Home::Change(_));
                 let name = if is_changed { "LentMut" } else { "Lent" };
                 Expr::call(&format!("carnelian_std::own::{name}::new"), self.name(of))

@@ -20,7 +20,7 @@ impl Plain<'_> {
         }
 
         let name = self.name(place.root);
-        let of = match self.body.slots[place.root].is_lent && !self.body.slots[into].is_lent {
+        let of = match self.homes.guests[place.root] && !self.homes.guests[into] {
             true => name.borrow(),
             false => name.method("clone", vec![]),
         };

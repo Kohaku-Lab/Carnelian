@@ -8,8 +8,9 @@ use crate::homes::choosing::ranges::Blocks;
 use crate::homes::choosing::touches::{touches, AllEffects};
 use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Held, Homes, Kind, Layer};
+use crate::homes::lent::guests;
 use crate::homes::reach::{is_object, Reach};
-use crate::steps::{Body, Kind as Holds, Make, Slot, Step};
+use crate::steps::{Body, Kind as Holds, Line, Make, Slot, Step};
 use crate::types::Type;
 
 /// One function, while its kinds are decided.
@@ -18,7 +19,7 @@ pub struct Deciding<'a> {
     pub reach: &'a Reach,
     pub blocks: Blocks,
     /// By the number of the line.
-    pub lines: Vec<&'a crate::steps::Line>,
+    pub lines: Vec<&'a Line>,
     pub uses: Vec<Uses>,
     pub effects: Vec<Effects>,
     /// For each slot, where it gets a value, and what that is.
@@ -29,8 +30,21 @@ pub struct Deciding<'a> {
     /// The slots that a function in this one keeps.
     pub captured: Vec<bool>,
     pub kinds: Vec<Kind>,
+    pub guests: Vec<bool>,
     /// The slots that are another name for something without a pointer.
     lent: Vec<Slot>,
+}
+
+/// For each slot, whether a function in this one keeps it.
+fn captured(body: &Body, lines: &[&Line]) -> Vec<bool> {
+    let mut captured = vec![false; body.slots.len()];
+
+    for line in lines {
+        if let Step::Make { what: Make::Closure { captures, .. }, .. } = &line.step {
+            captures.iter().for_each(|slot| captured[*slot] = true);
+        }
+    }
+    captured
 }
 
 impl<'a> Deciding<'a> {
@@ -48,13 +62,6 @@ impl<'a> Deciding<'a> {
             one.fills.iter().for_each(|(slot, from)| fills[*slot].push((at, from.clone())));
         }
 
-        let mut captured = vec![false; body.slots.len()];
-        for line in lines {
-            if let Step::Make { what: Make::Closure { captures, .. }, .. } = &line.step {
-                captures.iter().for_each(|slot| captured[*slot] = true);
-            }
-        }
-
         let comes_to = |line: usize, holds: &mut Vec<bool>| {
             uses[line].fills.iter().for_each(|(slot, _)| holds[*slot] = false);
             uses[line].wants.iter().for_each(|(slot, _)| holds[*slot] = true);
@@ -63,6 +70,8 @@ impl<'a> Deciding<'a> {
         let mut before = behind.clone();
         before.iter_mut().enumerate().for_each(|(line, holds)| comes_to(line, holds));
 
+        let guests = guests(body, &graph.lines);
+        let captured = captured(body, &graph.lines);
         let effects = effects.collect();
         let blocks = Blocks::new(body);
         let kinds = vec![Kind::Shared; body.slots.len()];
@@ -80,6 +89,7 @@ impl<'a> Deciding<'a> {
             before,
             captured,
             kinds,
+            guests,
             lent: Vec::new(),
         };
 
@@ -102,7 +112,9 @@ impl<'a> Deciding<'a> {
                 let opened = borrowing.opened(&self);
                 let quiet = borrowing.quiet(&self, &held);
                 let edits = if wants_edits { borrowing.edits(&self) } else { Vec::new() };
-                return Homes { kinds: self.kinds, held, opened, quiet, edits };
+
+                let (kinds, guests) = (self.kinds, self.guests);
+                return Homes { kinds, guests, held, opened, quiet, edits };
             }
             wrong.into_iter().for_each(|slot| self.goes_back(slot));
         }

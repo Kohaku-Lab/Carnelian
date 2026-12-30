@@ -35,7 +35,7 @@ impl Deciding<'_> {
             return Kind::Own;
         }
 
-        if kept.is_lent {
+        if self.guests[slot] {
             return Kind::Item;
         }
         if kept.ty.is_plain() || self.captured[slot] {

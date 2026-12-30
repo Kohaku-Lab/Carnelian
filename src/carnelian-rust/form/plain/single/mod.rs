@@ -46,7 +46,9 @@ impl Plain<'_> {
                 drops.map(StmtKind::Value).into_iter().collect()
             }
 
-            Step::Call { into, does, args } if doubles(self.body, *into, does, args) => {
+            Step::Call { into, does, args }
+                if doubles(self.body, &self.homes.guests, (*into, does, args)) =>
+            {
                 vec![StmtKind::Value(self.no_rust("this with things that stand right in a list"))]
             }
 
