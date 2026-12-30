@@ -5,6 +5,7 @@ use std::{env, fs, io, process};
 
 use crate::cargo::crates::{Crates, LOOKS};
 use crate::cargo::files::{missing_includes, module_name, renew};
+use crate::cargo::library::is_listed;
 use crate::cargo::messages::Map;
 use crate::cargo::stand_ins::{has_trait, stand_in};
 use crate::cargo::Shared;
@@ -236,6 +237,10 @@ fn write_modules(
     }
 
     if is_root {
+        // cargo warns of a crate that no line names, though the next program may need it.
+        if fs::read_to_string("Cargo.toml").is_ok_and(|manifest| is_listed(&manifest)) {
+            text += "#[allow(unused_imports)]\nuse carnelian_std as _;\n";
+        }
         text += &root_traceback_mod();
     } else if has_python {
         text += &python_traceback_mod();

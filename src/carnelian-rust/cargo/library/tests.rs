@@ -1,6 +1,6 @@
 //! What a project needs and what to tell its author.
 
-use super::Library;
+use super::{is_listed, Library};
 use crate::imports::Json;
 
 /// Paths inside texts and comments do not ask for a crate.
@@ -57,4 +57,15 @@ fn cargo() {
     let without = Json::read(&data.replace(",\"random\"", "")).unwrap();
     let message = library.repair(&without).unwrap();
     assert!(message.contains("features = [\"indexmap\", \"random\"]"));
+}
+
+/// Only what the program itself always has is there to be named.
+#[test]
+fn listed() {
+    assert!(is_listed("[dependencies]\ncarnelian-std = { path = \"std\" }\n"));
+    assert!(is_listed("[dependencies]\nregex = \"1\"\ncarnelian-std.path = \"std\"\n"));
+
+    assert!(!is_listed("[build-dependencies]\ncarnelian-std = { path = \"std\" }\n"));
+    assert!(!is_listed("[dependencies]\ncarnelian-std = { path = \"std\", optional = true }\n"));
+    assert!(!is_listed("[dependencies]\ncarnelian = \"1\"\n"));
 }

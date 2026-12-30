@@ -90,6 +90,19 @@ impl Library {
     }
 }
 
+/// Whether a manifest always brings `carnelian-std` along for the program itself.
+pub fn is_listed(manifest: &str) -> bool {
+    let mut section = "";
+    manifest.lines().map(str::trim).any(|line| {
+        if line.starts_with('[') {
+            section = line;
+        }
+        let is_it =
+            line.split(['=', '.']).next().is_some_and(|name| name.trim() == "carnelian-std");
+        section == "[dependencies]" && is_it && !line.contains("optional")
+    })
+}
+
 /// What cargo can tell without changing the lock file or fetching anything.
 fn metadata(project: &Path, scope: &str) -> Option<Json> {
     let asked = cargo()
