@@ -115,6 +115,7 @@ impl Whole<'_> {
         );
 
         plain.sources = self.nicer.sources(&body, &homes);
+        plain.sorts = self.nicer.sorts;
         if self.nicer.updates {
             plain.updates = Updates::new(&body, &homes);
         }
@@ -125,7 +126,8 @@ impl Whole<'_> {
         }
 
         let slots = body.slots.iter().enumerate().filter(|(_, kept)| kept.name.is_none());
-        let temporary = slots.map(|(slot, _)| plain.names.of(slot).to_owned()).collect();
+        let temporary = slots.map(|(slot, _)| plain.names.of(slot).to_owned());
+        let temporary = temporary.chain(plain.temporary.iter().cloned()).collect();
         self.nicer.lines(&mut made.body, &temporary, &Known::new(&plain));
 
         // Half of a function helps nobody.

@@ -100,7 +100,7 @@ fn fits(line: &StmtKind, name: &str, value: &Expr) -> bool {
     let is_whole = matches!(all[at], Expr::Name(_));
     let is_typed =
         is_whole && matches!(line, StmtKind::Let { ty: Some(_), .. } | StmtKind::Return(_));
-    if !is_typed && is_empty(value) {
+    if !is_typed && asks_for_type(value) {
         return false;
     }
 
@@ -206,9 +206,10 @@ fn without(value: &Expr, name: &str) -> Does {
     parts.unwrap_or(Does::Nothing).max(itself(value))
 }
 
-/// Whether a value is empty in a way that says no type.
-fn is_empty(value: &Expr) -> bool {
+/// Whether a value says no type: it is empty, or could be collected into anything.
+fn asks_for_type(value: &Expr) -> bool {
     match value {
+        Expr::Method { name, .. } => name == "collect",
         Expr::NoItems | Expr::NoEntries | Expr::NoMembers => true,
         Expr::Name(name) => name == "None",
         _ => false,

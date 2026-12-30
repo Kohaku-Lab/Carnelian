@@ -27,6 +27,7 @@ impl<'a> Plain<'a> {
         if !passed.is_empty() {
             value = value.map(|value| {
                 let name = self.names.fresh("given");
+                self.temporary.insert(name.clone());
                 let held = Some(value);
                 let kind =
                     StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: held };

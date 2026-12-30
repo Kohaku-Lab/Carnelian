@@ -24,13 +24,7 @@ fn inside(value: &mut Expr) {
 /// `loop { let Some(one) = next else { break }; ... }` and `loop { if !on { break } ... }` with a `while`.
 fn asks(line: &mut StmtKind) {
     let StmtKind::While { label, condition: condition @ None, body } = line else { return };
-    let is_end = |lines: &[Stmt]| match lines {
-        [Stmt { kind: StmtKind::Break, .. }] => true,
-        [Stmt { kind: StmtKind::Value(Expr::Leave { label: to, value: None, .. }), .. }] => {
-            label.as_ref() == Some(to)
-        }
-        _ => false,
-    };
+    let is_end = |lines: &[Stmt]| is_end(label.as_deref(), lines);
 
     let asked = match body.first().map(|line| &line.kind) {
         // What it looks into would stay open for the whole round.
@@ -53,6 +47,17 @@ fn asks(line: &mut StmtKind) {
 
     body.remove(0);
     *condition = Some(asked);
+}
+
+/// Whether these lines only go behind the loop with this label.
+pub fn is_end(label: Option<&str>, lines: &[Stmt]) -> bool {
+    match lines {
+        [Stmt { kind: StmtKind::Break, .. }] => true,
+        [Stmt { kind: StmtKind::Value(Expr::Leave { label: to, value: None, .. }), .. }] => {
+            label == Some(to)
+        }
+        _ => false,
+    }
 }
 
 /// `let mut walk = all; while let Some(one) = walk.next() { ... }` with a `for`.

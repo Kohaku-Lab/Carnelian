@@ -3,10 +3,10 @@
 use std::collections::HashSet;
 
 use crate::form::cases::{cases, choices};
-use crate::form::inline::{inline, naming};
+use crate::form::inline::{inline, leftover, naming};
 use crate::form::labels::labels;
 use crate::form::last::last;
-use crate::form::loops::{heads, Sources};
+use crate::form::loops::{gathering, heads, walking, Sources};
 use crate::form::questions::{asking, closing, handing, Known};
 use crate::form::rust::Stmt;
 use crate::homes::Homes;
@@ -21,6 +21,8 @@ pub struct Nicer {
     pub updates: bool,
     /// A value that is used once stands where it is used.
     pub inline: bool,
+    /// A list is sorted where it is, unless lines of the program run meanwhile.
+    pub sorts: bool,
     /// A call that may fail has a `?` where the caller gets its error.
     pub questions: bool,
     /// Cases that are tried one after the other are an `if` or a `match`.
@@ -42,6 +44,7 @@ impl Nicer {
         Self {
             loops: has("loops"),
             inline: has("inline"),
+            sorts: has("sorts"),
             questions: has("questions"),
             cases: has("cases"),
             last: has("last"),
@@ -91,6 +94,16 @@ impl Nicer {
         if self.inline {
             naming(lines, temporary);
         }
+        if self.loops {
+            walking(lines);
+            gathering(lines);
+        }
+        if self.inline {
+            leftover(lines, temporary);
+            inline(lines, temporary);
+            naming(lines, temporary);
+        }
+
         if self.questions {
             handing(lines, known);
         }

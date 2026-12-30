@@ -1,6 +1,6 @@
 //! What is inside of values, for those who go through them.
 
-use crate::form::rust::{Expr, Stmt};
+use crate::form::rust::{Expr, Stmt, StmtKind};
 
 impl Expr {
     /// The values right inside of this one, in the order in which they are worked out, each of them once. There
@@ -130,6 +130,24 @@ impl Expr {
             | Expr::Block { value: one, .. } => Some(one),
 
             _ => None,
+        }
+    }
+
+    /// Lets something change the lines right inside of this one, with the value at their end as the last of them.
+    pub fn change_lines(&mut self, change: impl FnOnce(&mut Vec<Stmt>)) {
+        let (body, end) = match self {
+            Expr::Block { body, value } => (body, Some(value)),
+            Expr::Labelled { body, end, .. } => (body, end.as_mut()),
+            Expr::Function { body, .. } => (body, None),
+            _ => return,
+        };
+        let Some(end) = end else { return change(body) };
+
+        let value = std::mem::replace(&mut **end, Expr::Unit);
+        body.push(Stmt { kind: StmtKind::Last(value), span: Default::default() });
+        change(body);
+        if let Some(Stmt { kind: StmtKind::Last(value), .. }) = body.pop() {
+            **end = value;
         }
     }
 

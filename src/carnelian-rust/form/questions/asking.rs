@@ -1,8 +1,6 @@
 //! `?` in place of a `match` that only hands an error on.
 
-use std::collections::HashMap;
-
-use crate::form::inline::{count_value, holds, put_in, takes_any};
+use crate::form::inline::{holds, put_in, said_in, takes_any};
 use crate::form::questions::Known;
 use crate::form::rust::{Arm, Expr, Stmt, StmtKind};
 
@@ -67,7 +65,7 @@ fn asked(line: &StmtKind, next: &StmtKind, known: &Known) -> Option<StmtKind> {
     let made = match raised(bad, known)? {
         Expr::Name(name) if name == error => made.clone(),
         mut raised if fits(made, &raised, error, known) => {
-            let names = said(&raised);
+            let names = said_in(&raised);
             let name = match names.get(error) {
                 None => "_",
                 Some(1) if !names.contains_key("error") => "error",
@@ -86,7 +84,7 @@ fn asked(line: &StmtKind, next: &StmtKind, known: &Known) -> Option<StmtKind> {
         ("Ok(_)", [], None) => Some(StmtKind::Value(made)),
         ("Ok(value)", [Stmt { kind: StmtKind::Last(value), .. }], Some(takes)) => {
             let mut value = value.clone();
-            if said(&value).get("value") != Some(&1) {
+            if said_in(&value).get("value") != Some(&1) {
                 return None;
             }
             put_in(&mut value, "value", made);
@@ -130,7 +128,7 @@ fn raised(bad: &Arm, known: &Known) -> Option<Expr> {
         let StmtKind::Let { mutable: false, name, value: Some(value), .. } = &line.kind else {
             return None;
         };
-        if said(&raised).get(name) != Some(&1) || !is_first(&raised, name) {
+        if said_in(&raised).get(name) != Some(&1) || !is_first(&raised, name) {
             return None;
         }
         put_in(&mut raised, name, value.clone());
@@ -150,11 +148,11 @@ fn is_first(value: &Expr, name: &str) -> bool {
 /// Whether a closure can make this error: nothing is open by then, it leaves nowhere, and it takes nothing
 /// away that others need.
 fn fits(made: &Expr, raised: &Expr, error: &str, known: &Known) -> bool {
-    let mut names = said(raised);
+    let mut names = said_in(raised);
     names.remove(error);
 
     // What the call may still change cannot be looked at.
-    let there = said(made);
+    let there = said_in(made);
     if holds(made) || (changes(made) && names.keys().any(|name| there.contains_key(name))) {
         return false;
     }
@@ -179,11 +177,4 @@ fn changes(value: &Expr) -> bool {
 fn stays(value: &Expr) -> bool {
     let is_way = matches!(value, Expr::Await(_) | Expr::Try(_) | Expr::Return(_));
     !is_way && value.parts().is_some_and(|parts| parts.into_iter().all(stays))
-}
-
-/// How often each name is said in a value.
-fn said(value: &Expr) -> HashMap<String, usize> {
-    let mut names = HashMap::new();
-    count_value(value, &mut names);
-    names
 }

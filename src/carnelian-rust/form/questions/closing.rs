@@ -1,8 +1,6 @@
 //! What a function closes right before it ends, where it goes away by itself in the same order.
 
-use std::collections::HashMap;
-
-use crate::form::inline::count_value;
+use crate::form::inline::said_in;
 use crate::form::questions::Known;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
@@ -83,8 +81,7 @@ fn ends(closes: &[Stmt], next: Option<&Stmt>, known: &Known, begun: &[String]) -
     let Some(first) = places.and_then(|places| places.into_iter().min()) else { return false };
 
     // What the caller gets does not go away here.
-    let mut used = HashMap::new();
-    value.iter().for_each(|value| count_value(value, &mut used));
+    let used = value.as_ref().map(said_in).unwrap_or_default();
     let later = begun[first..].iter().rev().filter(|one| !used.contains_key(*one));
     let later = later.map(String::as_str);
     let heard = later.filter(|one| names.contains(one) || !known.quiet.contains(*one));

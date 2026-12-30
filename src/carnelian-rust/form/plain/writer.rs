@@ -1,6 +1,6 @@
 //! A function while its steps become Rust.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::form::declarations::Errors;
 use crate::form::loops::Sources;
@@ -29,6 +29,8 @@ pub struct Plain<'a> {
     pub parses: BTreeSet<String>,
     pub shown_types: BTreeSet<String>,
 
+    /// Names that no program says, for values that wait until something else is done.
+    pub temporary: HashSet<String>,
     pub(super) begins: Begins,
     /// By the number of the slot.
     pub(super) changing: Vec<bool>,
@@ -49,6 +51,8 @@ pub struct Plain<'a> {
     /// The loops that ask for what they go through.
     pub sources: Sources,
     pub(crate) updates: Updates,
+    /// Whether a list may be sorted where it is.
+    pub(crate) sorts: bool,
     /// The things that are open at the line at hand, with the names of what is in them.
     pub(super) open: Vec<(Slot, String)>,
     /// How the value at hand came to be.
@@ -82,6 +86,7 @@ impl<'a> Plain<'a> {
             names,
             parses: BTreeSet::new(),
             shown_types: BTreeSet::new(),
+            temporary: HashSet::new(),
 
             changing: changing(body, homes, &begins),
             unread,
@@ -95,6 +100,7 @@ impl<'a> Plain<'a> {
             exact: HashMap::new(),
             sources: Sources::default(),
             updates: Updates::default(),
+            sorts: false,
             open: Vec::new(),
             comes: From::New,
             span: function.span,

@@ -51,6 +51,13 @@ fn count_all(value: &mut Expr, said: &mut HashMap<String, usize>) {
     value.all_parts_mut().into_iter().for_each(|part| count_all(part, said));
 }
 
+/// How often each name is said in a value without lines.
+pub fn said_in(value: &Expr) -> HashMap<String, usize> {
+    let mut said = HashMap::new();
+    count_value(value, &mut said);
+    said
+}
+
 /// The names of a value without lines.
 pub fn count_value(value: &Expr, said: &mut HashMap<String, usize>) {
     if let Expr::Name(text) = value {

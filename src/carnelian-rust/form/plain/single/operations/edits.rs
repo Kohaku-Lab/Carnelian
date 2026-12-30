@@ -4,7 +4,7 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, Sign, StmtKind};
 use crate::homes::operation;
 use crate::program::Comparison;
-use crate::steps::{Does, Line, Slot, Step};
+use crate::steps::{Does, Line, Make, Slot, Step};
 use crate::types::Type;
 
 impl Plain<'_> {
@@ -116,12 +116,20 @@ impl Plain<'_> {
     ) -> Expr {
         let key_slot = slots[usize::from(keys)];
         let Type::List(item) = &self.body.slots[key_slot].ty else { return self.no_rust("sort") };
-        let order = if reverse {
-            let backwards = self.looked_at(slots[1 + usize::from(keys)]);
-            self.reversed_order(item, backwards)
-        } else {
-            self.words().order(item)
+        let backwards = reverse.then(|| slots[1 + usize::from(keys)]);
+        let order = match backwards.map(|slot| (slot, self.is_always(slot))) {
+            Some((_, Some(true))) if self.sorts => self.words().reverse_order(item),
+            Some((_, Some(false))) if self.sorts => self.words().order(item),
+            Some((slot, _)) => {
+                let backwards = self.looked_at(slot);
+                self.reversed_order(item, backwards)
+            }
+            None => self.words().order(item),
         };
+        if self.sorts && is_quiet(item) && !self.body.slots[slots[0]].ty.has_own_parts() {
+            let keys = keys.then_some(key_slot);
+            return self.sorted_there(line, slots, keys, order);
+        }
 
         let name = self.names.fresh("sorting");
         let work = Expr::name(&name);
@@ -141,6 +149,35 @@ impl Plain<'_> {
         Expr::Block { body, value: Box::new(value) }
     }
 
+    /// The same where no line of the program runs meanwhile, so that nobody can see the list.
+    fn sorted_there(
+        &mut self,
+        line: &Line,
+        slots: &[Slot],
+        keys: Option<Slot>,
+        order: Expr,
+    ) -> Expr {
+        let list = self.moved_list(line, slots);
+        if let Some(keys) = keys {
+            let keys = self.looked_at(keys).method("to_vec", vec![]);
+            return self.help(Helper::SortByKeys, vec![list, keys, order]);
+        }
+
+        let list = match list {
+            Expr::BorrowMut(list) => *list,
+            list => list,
+        };
+        match order {
+            Expr::Name(_) => list.method("sort", vec![]),
+            order => list.method("sort_by", vec![order]),
+        }
+    }
+
+    /// The truth value that a slot always has, if the program says it.
+    fn is_always(&self, slot: Slot) -> Option<bool> {
+        self.body.lines.iter().find_map(|line| made_so(line, slot))
+    }
+
     /// Both comparator arguments have already been evaluated.
     fn reversed_order(&mut self, item: &Type, backwards: Expr) -> Expr {
         let a = self.names.fresh("left");
@@ -150,6 +187,22 @@ impl Plain<'_> {
         let choose =
             Expr::Choose { condition: Box::new(backwards), yes: Box::new(yes), no: Box::new(no) };
         Expr::Closure { params: vec![a, b], value: Box::new(choose) }
+    }
+}
+
+/// Whether comparing two of these runs no line of the program.
+fn is_quiet(item: &Type) -> bool {
+    !item.has(&|ty| {
+        matches!(ty, Type::Class(..) | Type::Enum(_) | Type::Any(..) | Type::Param(_))
+            || matches!(ty, Type::Rust(_) | Type::Function(_) | Type::Broken)
+    })
+}
+
+/// The truth value that a line, or one below it, gives a slot.
+fn made_so(line: &Line, slot: Slot) -> Option<bool> {
+    match &line.step {
+        Step::Make { into, what: Make::Bool(is_so) } if *into == slot => Some(*is_so),
+        step => step.below().into_iter().flatten().find_map(|line| made_so(line, slot)),
     }
 }
 
