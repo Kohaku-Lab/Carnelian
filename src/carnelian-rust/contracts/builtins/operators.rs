@@ -1,6 +1,6 @@
 //! What the signs of the language do.
 
-use crate::contracts::contract::{Contract, Gives, Runs};
+use crate::contracts::contract::{Contract, Gives, Runs, Use};
 use crate::syntax::tree::Op;
 use crate::types::Type;
 
@@ -8,9 +8,13 @@ use crate::types::Type;
 pub fn of_operator(op: Op, left: &Type, gives: &Type) -> Option<Contract> {
     let rust = match (left, gives) {
         (Type::Set(_), _) => return of_sets(op),
-        (Type::Str, _) if op == Op::Add => return Some(Contract::of("{0}.to_owned() + {1}")),
-        (Type::Bytes, _) if op == Op::Add => return Some(Contract::of("[{0}, {1}].concat()")),
-        (Type::List(_), _) if op == Op::Add => return Some(joined("crn::join({0}, {1})")),
+        (Type::Dict(..), _) if op == Op::Either => return of_sets(op),
+        (Type::Str, _) if op == Op::Add => return Some(appended("{0} + {1}")),
+        (Type::Bytes, _) if op == Op::Add => return Some(appended("{join}")),
+        (Type::List(_), _) if op == Op::Add => {
+            return Some(appended("{join}").gives(Gives::Shared))
+        }
+
         (Type::Str, _) if op == Op::Multiply => "{0}.repeat({1:times})",
         (Type::Bytes, _) if op == Op::Multiply => "{0}.repeat({1:times})",
         (Type::List(_), _) if op == Op::Multiply => return Some(joined("crn::repeat({0}, {1})")),
@@ -21,6 +25,11 @@ pub fn of_operator(op: Op, left: &Type, gives: &Type) -> Option<Contract> {
         _ => of_floats(op)?,
     };
     Some(Contract::of(rust))
+}
+
+/// The left operand of a concatenation can go straight into its result.
+fn appended(rust: &'static str) -> Contract {
+    Contract::of(rust).uses(&[Use::Keep, Use::Look])
 }
 
 /// A new list with the same things in it.

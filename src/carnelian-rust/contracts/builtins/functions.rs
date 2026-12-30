@@ -2,7 +2,7 @@
 
 use crate::contracts::contract::{Contract, Gives, Runs, Use};
 use crate::types::builtins::Function;
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 /// A function that `steps` writes as steps of its own, such as a way through something.
 fn in_steps(gives: Gives) -> Contract {
@@ -32,9 +32,16 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::Ord => Contract::of("crn::ord({0}, {line})"),
         Function::Chr => Contract::of("crn::chr({0}, {line})"),
         Function::Bytes if *first == Type::Bytes => Contract::of("{0}.to_vec()"),
+        Function::Bytes if matches!(first, Type::List(item) if **item == Type::Sized(Size::U8)) => {
+            Contract::of("{0}.to_vec()")
+        }
         Function::Bytes => Contract::of("crn::to_bytes({0}, {line})"),
 
         Function::Min | Function::Max => of_best(arity),
+        Function::Dict if matches!(first, Type::Dict(..)) => {
+            Contract::of("{0}.clone()").gives(Gives::Shared)
+        }
+
         Function::List | Function::Set | Function::Dict => in_steps(Gives::Shared),
         Function::Sorted => in_steps(Gives::Shared).runs(&[Runs::Orders, Runs::Calls]),
         Function::All | Function::Any => in_steps(Gives::Value).runs(&[Runs::Shows]),

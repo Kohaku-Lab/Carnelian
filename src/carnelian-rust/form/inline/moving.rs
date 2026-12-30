@@ -263,7 +263,9 @@ fn replace(of: &mut Expr, name: &str, value: &mut Option<Expr>, at: At) {
 
         _ => {
             let at = match of {
-                Expr::Borrow(_) | Expr::Format { .. } => At::Open,
+                Expr::Borrow(_) | Expr::Format { .. } | Expr::Cast { .. } | Expr::As { .. } => {
+                    At::Open
+                }
                 Expr::Help { helper, .. } if helper.takes_any() => At::Open,
                 _ => At::Known,
             };
@@ -275,7 +277,9 @@ fn replace(of: &mut Expr, name: &str, value: &mut Option<Expr>, at: At) {
 /// A number with its type, where nothing around it says that.
 fn typed(value: Expr, at: At) -> Expr {
     let text = match value {
-        Expr::Int(number) if at != At::Known => format!("{number}_i64"),
+        Expr::Int(number) if at != At::Known || i32::try_from(number).is_err() => {
+            format!("{number}_i64")
+        }
         Expr::Float(number) if at != At::Known && number.is_finite() => format!("{number:?}_f64"),
         value => return value,
     };

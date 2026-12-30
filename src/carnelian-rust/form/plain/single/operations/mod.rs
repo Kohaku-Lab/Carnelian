@@ -5,9 +5,9 @@ mod questions;
 
 use crate::contracts::Use;
 use crate::form::plain::Plain;
-use crate::form::rust::Expr;
+use crate::form::rust::{Expr, StmtKind};
 use crate::form::words::Words;
-use crate::homes::Want;
+use crate::homes::{Held, Home, Want};
 use crate::steps::{Does, Line, Slot};
 use crate::types::builtins::Function;
 use crate::types::Type;
@@ -34,6 +34,7 @@ impl Plain<'_> {
         match (word, does) {
             ("compare", Does::Compare(op)) => self.comparison(*op, args[0], args[1]),
             ("contains", _) => self.contains_item(args[0], args[1]),
+            ("join", _) => self.joined(line, args[0], args[1]),
             ("variant", Does::IsVariant(name)) => self.is_variant(args[0], name),
             ("as", _) => {
                 let Some(into) = into else { return self.no_rust("conversion without a result") };
@@ -81,6 +82,25 @@ impl Plain<'_> {
         self.words().order(item)
     }
 
+    /// A fresh vector, using the first one's allocation when nobody else has it.
+    fn joined(&mut self, line: &Line, left: Slot, right: Slot) -> Expr {
+        let moved = self.homes.held[line.number][0].1 == Held::Move;
+        let alone = matches!(self.homes.kinds[left], Home::Own | Home::Value);
+        let first = if moved && alone {
+            self.name(left)
+        } else {
+            self.inside(left).method("to_vec", vec![])
+        };
+
+        let name = self.names.fresh("joined");
+        let start =
+            StmtKind::Let { mutable: true, name: name.clone(), ty: None, value: Some(first) };
+        let result = Expr::Name(name);
+        let add = result.clone().method("extend_from_slice", vec![self.looked_at(right)]);
+        let body = vec![self.at_hand(start), self.at_hand(StmtKind::Value(add))];
+        Expr::Block { body, value: Box::new(result) }
+    }
+
     /// A single input to a template, already evaluated by the steps.
     fn argument_word(&mut self, word: &str, does: &Does, slot: Slot) -> Expr {
         let ty = &self.body.slots[slot].ty;
@@ -101,6 +121,12 @@ impl Plain<'_> {
                 _ => self.no_rust("type test without a target"),
             },
             "times" => value.method("max", vec![Expr::Int(0)]).cast("usize"),
+            "characters" => {
+                let name = self.names.fresh("character");
+                let test = value.method("contains", vec![Expr::name(&name)]);
+                Expr::Closure { params: vec![format!("{name}: char")], value: Box::new(test) }
+            }
+
             "parts" => match ty {
                 Type::Tuple(parts) => self.tuple_parts(slot, parts),
                 _ => self.no_rust("parts of a non-tuple"),

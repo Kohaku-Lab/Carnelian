@@ -1,0 +1,37 @@
+"""Join into the left operand only when it is the last use of an unshared value."""
+
+
+class Log:
+    text: str
+
+    def add(mutable self, more: str):
+        self.text += more
+
+
+def change(mutable log: Log) -> str:
+    log.text = "new"
+    return "!"
+
+
+def main():
+    text = ""
+    data = b""
+    numbers: list[int] = []
+    for i in range(3):
+        text = text + "hi" + ","
+        data += b"ab"
+        numbers = numbers + [i]
+    print(text + text, data + data)
+    same = numbers
+    numbers = numbers + numbers
+    numbers.append(9)
+    print(same, numbers)
+
+    log = Log("old")
+    log.add("?")
+    log.text += change(log)
+    tags = {"name": "tea"}
+    words = ["green"]
+    tags["name"] += "!"
+    words[-1] += " tea"
+    print(log.text, tags, words)

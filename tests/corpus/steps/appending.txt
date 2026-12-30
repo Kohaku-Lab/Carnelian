@@ -1,0 +1,74 @@
+change
+make t1 = Text("new")
+put log.text = t1
+make t2 = Text("!")
+leave to the caller with t2
+
+main
+make t11 = Text("")
+name text = t11
+make t12 = Bytes([])
+name data = t12
+make t13 = []
+name numbers = t13
+make t14 = Int(3)
+make t15 = Int(0)
+call walk16 = Range { is_back: false }(t15, t14)
+loop 1:
+  call t17 = Next(walk16)
+  open t17 as Some(t18), or
+    leave behind 1
+  name i = t18
+  make t19 = Text("hi")
+  call t20 = Join(text, t19)
+  make t21 = Text(",")
+  call t22 = Join(t20, t21)
+  put text = t22
+  make t23 = Bytes([97, 98])
+  call t24 = Join(data, t23)
+  put data = t24
+  make t25 = [i]
+  call t26 = Join(numbers, t25)
+  put numbers = t26
+call t27 = Join(text, text)
+call t28 = Join(data, data)
+call Builtin(Print)(t27, t28)
+name same = numbers
+call t29 = Join(numbers, numbers)
+put numbers = t29
+make t30 = Int(9)
+call Part(Append)(numbers, t30)
+call Builtin(Print)(same, numbers)
+make t31 = Text("old")
+call t32 = new Log(t31)
+name log = t32
+make t33 = Text("?")
+call Log.add(log, t33)
+name old#6 = log.text
+call t34 = change(log)
+call t35 = Join(old#6, t34)
+put log.text = t35
+make t36 = Text("name")
+make t37 = Text("tea")
+make t38 = {t36: t37}
+name tags = t38
+make t39 = Text("green")
+make t40 = [t39]
+name words = t40
+make t41 = Text("name")
+name old#9 = tags[t41]
+make t42 = Text("!")
+call t43 = Join(old#9, t42)
+put tags[t41] = t43
+make t44 = Int(-1)
+name old#10 = words[t44]
+make t45 = Text(" tea")
+call t46 = Join(old#10, t45)
+put words[t44] = t46
+name t47 = log.text
+call Builtin(Print)(t47, tags, words)
+
+Log.add
+name old = self.text
+call t3 = Join(old, more)
+put self.text = t3

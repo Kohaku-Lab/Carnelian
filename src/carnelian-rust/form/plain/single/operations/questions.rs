@@ -108,9 +108,18 @@ impl Plain<'_> {
         }
 
         let key = if ty.is_plain() { self.name(item).borrow() } else { self.lent(item) };
-        if matches!(wanted, Type::List(_)) {
+        if let Type::List(inner) = wanted {
             let name = self.names.fresh("entry");
-            let eq = Expr::binary(Expr::name(&name), Sign::Comparison(Comparison::Equal), key);
+            let entry = Expr::name(&name);
+            let (entry, key) = match inner.as_ref() {
+                Type::List(_) | Type::Dict(..) | Type::Set(_) => {
+                    let data = entry.method("borrow", vec![]).deref().borrow();
+                    (data, self.looked_at(item))
+                }
+                _ => (entry, key),
+            };
+
+            let eq = Expr::binary(entry, Sign::Comparison(Comparison::Equal), key);
             let test = Expr::Closure { params: vec![name], value: Box::new(eq) };
             return list.method("iter", vec![]).method("any", vec![test]);
         }

@@ -53,9 +53,9 @@ fn parts_of_text(method: Method, count: usize) -> Option<Contract> {
             piece("{0}.trim_end_matches(|one: char| one.is_whitespace() || ('\\x1c'..='\\x1f').contains(&one))")
         }
 
-        Method::Strip => piece("{0}.trim_matches(|one: char| {1}.contains(one))"),
-        Method::Lstrip => piece("{0}.trim_start_matches(|one: char| {1}.contains(one))"),
-        Method::Rstrip => piece("{0}.trim_end_matches(|one: char| {1}.contains(one))"),
+        Method::Strip => piece("{0}.trim_matches({1:characters})"),
+        Method::Lstrip => piece("{0}.trim_start_matches({1:characters})"),
+        Method::Rstrip => piece("{0}.trim_end_matches({1:characters})"),
         Method::RemovePrefix => piece("crn::remove_prefix({0}, {1})"),
         Method::RemoveSuffix => piece("crn::remove_suffix({0}, {1})"),
 
