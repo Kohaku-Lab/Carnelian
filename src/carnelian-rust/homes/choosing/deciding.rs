@@ -84,9 +84,9 @@ impl<'a> Deciding<'a> {
 
             if wrong.is_empty() {
                 let lines = 0..self.uses.len();
-                let held = lines.map(|line| self.held(line, &borrowing)).collect();
+                let held: Vec<_> = lines.map(|line| self.held(line, &borrowing)).collect();
                 let opened = borrowing.opened(&self);
-                let quiet = borrowing::quiet(&self);
+                let quiet = borrowing::quiet(&self, &held);
                 return Homes { kinds: self.kinds, held, opened, quiet };
             }
             wrong.into_iter().for_each(|slot| self.goes_back(slot));

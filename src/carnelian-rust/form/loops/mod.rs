@@ -1,10 +1,12 @@
 //! Loops as somebody would write them in Rust.
 //!
-//! - `lists`: a list that stays as it is gives its items itself, instead of one for each number
+//! - `sources`: what stays as it is gives its parts itself, instead of one for each number
+//! - `steps`: what such loops look like before
 //! - `heads`: what a loop asks first stands in its head
 
 mod heads;
-mod lists;
+mod sources;
+mod steps;
 
 pub use heads::heads;
-pub use lists::Lists;
+pub use sources::{Source, Sources};

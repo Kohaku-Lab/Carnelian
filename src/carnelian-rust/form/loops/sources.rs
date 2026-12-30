@@ -1,0 +1,165 @@
+//! What a loop goes through, where that stays as it is until the loop is over.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::form::loops::steps::{ends_at, entries, leaves_none, numbers, starts, uses};
+use crate::homes::{Home, Homes};
+use crate::steps::{Body, Does, Line, Seen, Slot, Step};
+use crate::types::builtins::Method;
+use crate::types::Type;
+
+/// Something that gives its parts one after the other.
+#[derive(Clone, Debug)]
+pub enum Source {
+    /// The items of a list.
+    Items(Slot),
+    /// The entries of a dict or a set.
+    Entries(Slot, Seen),
+    /// The characters of a text.
+    Chars(Slot),
+    /// The pieces of a text between its space.
+    Words(Slot),
+}
+
+/// The loops of a function that can ask for what they go through.
+#[derive(Clone, Debug, Default)]
+pub struct Sources {
+    /// By the number of the loop, what it goes through, and the slots for each round.
+    pub loops: BTreeMap<usize, (Source, Vec<Slot>)>,
+    /// The numbers of the lines that only find the next item.
+    pub left_out: BTreeSet<usize>,
+}
+
+/// A loop as it was found, before anything says that it can be written like this.
+struct Found<'a> {
+    source: Source,
+    gives: Vec<Slot>,
+    /// The lines in front of the loop, and the first ones in it, that only find the next item.
+    before: &'a [Line],
+    head: &'a [Line],
+    rest: &'a [Line],
+    /// The slots that only these lines may use.
+    inner: Vec<Slot>,
+}
+
+impl Source {
+    /// What has to stay as it is.
+    fn of(&self) -> Slot {
+        match self {
+            Source::Items(of) | Source::Entries(of, _) | Source::Chars(of) | Source::Words(of) => {
+                *of
+            }
+        }
+    }
+}
+
+impl Sources {
+    /// Those of a function.
+    pub fn new(body: &Body, homes: &Homes) -> Self {
+        let mut sources = Self::default();
+        sources.collect(body, &body.lines, homes);
+        sources
+    }
+
+    /// Those in a block, from the inside out.
+    fn collect(&mut self, body: &Body, lines: &[Line], homes: &Homes) {
+        for (at, line) in lines.iter().enumerate() {
+            line.step.below().into_iter().for_each(|below| self.collect(body, below, homes));
+            let (before, behind) = (&lines[..at], &lines[at + 1..]);
+            let found = pieces(body, before, line)
+                .filter(|one| {
+                    !behind.iter().any(|line| one.inner.iter().any(|slot| uses(line, *slot)))
+                })
+                .filter(|one| self.fits(one, line.number, homes))
+                .or_else(|| items(before, line).filter(|one| self.fits(one, line.number, homes)))
+                .or_else(|| {
+                    all_entries(before, line).filter(|one| self.fits(one, line.number, homes))
+                });
+
+            if let Some(found) = found {
+                let all = found.before.iter().chain(found.head);
+                self.left_out.extend(all.map(|line| line.number));
+                self.loops.insert(line.number, (found.source, found.gives));
+            }
+        }
+    }
+
+    /// Whether a loop can be written like this.
+    fn fits(&self, found: &Found, number: usize, homes: &Homes) -> bool {
+        let of = found.source.of();
+        let is_had =
+            |slot: &Slot| !matches!(homes.kinds[*slot], Home::Change(_) | Home::Item | Home::Own);
+        let uses_inner = |line: &Line| found.inner.iter().any(|slot| uses(line, *slot));
+
+        homes.quiet.contains(&(number, of))
+            && found.gives.iter().all(is_had)
+            && !found.rest.iter().any(|line| self.names(line, of) || uses_inner(line))
+    }
+
+    /// Whether a line, or one below it, gives a name to something in this. It would have to be open then.
+    fn names(&self, line: &Line, of: Slot) -> bool {
+        let is_name = matches!(&line.step, Step::Name { place, .. }
+            if place.root == of && !place.path.is_empty());
+        let mut below = line.step.below().into_iter().flatten();
+        (is_name && !self.left_out.contains(&line.number)) || below.any(|line| self.names(line, of))
+    }
+}
+
+/// A loop through the items of a list.
+fn items<'a>(before: &'a [Line], line: &'a Line) -> Option<Found<'a>> {
+    let Step::Loop { way, body } = &line.step else { return None };
+    let (list, number, item, head) = numbers(body, *way)?;
+
+    // The number begins right before the loop, and only the loop counts with it.
+    let begins = before.last_chunk::<2>()?;
+    let rest = &body[head.len()..];
+    let source = Source::Items(list);
+    let found =
+        Found { source, gives: vec![item], before: begins, head, rest, inner: vec![number] };
+    starts(begins, number).then_some(found)
+}
+
+/// A loop through a list of the pieces of a text, which nobody else asks for.
+fn pieces<'a>(body: &Body, before: &'a [Line], line: &'a Line) -> Option<Found<'a>> {
+    let mut found = items(before, line)?;
+    let Source::Items(list) = found.source else { return None };
+    let at = before.len().checked_sub(3)?;
+
+    let Step::Call { into: Some(into), does, args } = &before[at].step else { return None };
+    let [text] = args.as_slice() else { return None };
+    let is_text = *into == list && *body.slots[*text].ty.bare() == Type::Str;
+    found.source = match does {
+        Does::Items if is_text => Source::Chars(*text),
+        Does::Part(Method::Split) if is_text => Source::Words(*text),
+        _ => return None,
+    };
+    found.inner.push(list);
+    found.before = &before[at..];
+    Some(found)
+}
+
+/// A loop through the entries of a dict or a set.
+fn all_entries<'a>(before: &'a [Line], line: &'a Line) -> Option<Found<'a>> {
+    let Step::Loop { way, body } = &line.step else { return None };
+    let begins = before.last_chunk::<1>()?;
+    let Step::Call { into: Some(walk), does: Does::Walk, args } = &begins[0].step else {
+        return None;
+    };
+    let [of] = args.as_slice() else { return None };
+
+    let (seen, maybe, item) = entries(body, *walk, *of)?;
+    if !leaves_none(&body[1].step, maybe, *way) {
+        return None;
+    }
+    let mut inner = vec![*walk, maybe];
+    let (gives, count) = match seen {
+        Seen::Pairs => {
+            inner.push(item);
+            (ends_at(&body[2..], item)?, 4)
+        }
+        _ => (vec![item], 2),
+    };
+
+    let (head, rest) = body.split_at(count);
+    Some(Found { source: Source::Entries(*of, seen), gives, before: begins, head, rest, inner })
+}

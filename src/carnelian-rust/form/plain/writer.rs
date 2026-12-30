@@ -3,7 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use crate::form::declarations::Errors;
-use crate::form::loops::Lists;
+use crate::form::loops::Sources;
 use crate::form::plain::flow::{Frame, Raises};
 use crate::form::plain::variables::{changing, unread, Begins, How, Names};
 use crate::form::plain::Places;
@@ -45,8 +45,8 @@ pub struct Plain<'a> {
     /// For each slot with one of several errors, the one that it is in the lines at hand.
     pub(super) exact: HashMap<Slot, String>,
 
-    /// The loops that ask a list for its items.
-    pub lists: Lists,
+    /// The loops that ask for what they go through.
+    pub sources: Sources,
     /// The things that are open at the line at hand, with the names of what is in them.
     pub(super) open: Vec<(Slot, String)>,
     /// How the value at hand came to be.
@@ -91,7 +91,7 @@ impl<'a> Plain<'a> {
             caught: HashMap::new(),
 
             exact: HashMap::new(),
-            lists: Lists::default(),
+            sources: Sources::default(),
             open: Vec::new(),
             comes: From::New,
             span: function.span,

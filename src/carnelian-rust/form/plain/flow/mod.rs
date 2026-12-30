@@ -13,6 +13,7 @@ mod failing;
 mod leaving;
 mod lines;
 mod opening;
+mod sources;
 
 pub use errors::Raises;
 pub use leaving::Frame;

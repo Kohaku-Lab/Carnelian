@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use crate::form::inline::inline;
 use crate::form::last::last;
-use crate::form::loops::{heads, Lists};
+use crate::form::loops::{heads, Sources};
 use crate::form::rust::Stmt;
 use crate::homes::Homes;
 use crate::steps::Body;
@@ -12,7 +12,7 @@ use crate::steps::Body;
 /// Which of them a program gets.
 #[derive(Clone, Copy, Debug)]
 pub struct Nicer {
-    /// Loops ask a list for its items, and say in their heads what they ask first.
+    /// Loops ask for what they go through, and say in their heads what they ask first.
     pub loops: bool,
     /// A value that is used once stands where it is used.
     pub inline: bool,
@@ -28,12 +28,12 @@ impl Nicer {
         Self { loops: has("loops"), inline: has("inline"), last: has("last") }
     }
 
-    /// The loops that ask a list for its items.
-    pub fn lists(self, body: &Body, homes: &Homes) -> Lists {
+    /// The loops that ask for what they go through.
+    pub fn sources(self, body: &Body, homes: &Homes) -> Sources {
         if self.loops {
-            Lists::new(body, homes)
+            Sources::new(body, homes)
         } else {
-            Lists::default()
+            Sources::default()
         }
     }
 

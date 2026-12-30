@@ -92,19 +92,6 @@ impl Plain<'_> {
         }
     }
 
-    /// The items of a list that stays as it is, one after the other, as the slot has them that gets them.
-    pub fn items_of(&mut self, list: Slot, item: Slot) -> Expr {
-        let items = self.inside(list).method("iter", vec![]);
-        let is_view = matches!(self.homes.kinds[item], Home::View(_));
-        match &self.body.slots[item].ty {
-            Type::Str if is_view => items.method("map", vec![Expr::name("String::as_str")]),
-            Type::Bytes if is_view => items.method("map", vec![Expr::name("Vec::as_slice")]),
-            _ if is_view => items,
-            ty if ty.is_plain() => items.method("copied", vec![]),
-            _ => items.method("cloned", vec![]),
-        }
-    }
-
     /// The name of a field in Rust.
     fn field(&self, of: Slot, name: &str) -> String {
         match self.body.slots[of].ty.bare() {

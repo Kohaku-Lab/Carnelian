@@ -11,7 +11,7 @@ impl<'a> Plain<'a> {
         let mut out = Vec::new();
 
         for (at, line) in lines.iter().enumerate() {
-            if self.lists.left_out.contains(&line.number) {
+            if self.sources.left_out.contains(&line.number) {
                 continue;
             }
             self.span = line.span;
@@ -94,16 +94,20 @@ impl<'a> Plain<'a> {
     /// Lines that run until something leaves them. Without a way to a second round they are a block.
     fn repeats(&mut self, number: usize, way: usize, body: &'a [Line]) -> Vec<Stmt> {
         let span = self.span;
-        let source = self.lists.loops.get(&number).copied();
-        let source = source.map(|(list, item)| (self.items_of(list, item), item));
+        let source = self.sources.loops.get(&number).cloned();
+        let source = source.map(|(source, gives)| (self.source(&source, &gives), gives));
         self.frames.push(Frame::Way(way));
         let lines = self.lines(body);
         self.frames.pop();
 
         let label = self.label(way);
         let is_once = ends(body) && !goes_to(body, Way::Again(way));
-        if let Some((source, item)) = source {
-            let pattern = self.names.of(item).to_owned();
+        if let Some((source, gives)) = source {
+            let names: Vec<&str> = gives.iter().map(|slot| self.names.of(*slot)).collect();
+            let pattern = match names.as_slice() {
+                [one] => (*one).to_owned(),
+                all => format!("({})", all.join(", ")),
+            };
             let kind = StmtKind::For { label, pattern, source, body: lines };
             return vec![Stmt { kind, span }];
         }

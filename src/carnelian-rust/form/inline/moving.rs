@@ -49,21 +49,27 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
     }
 }
 
-/// Lets a loop call its items what the program calls them, where that is all that its first line does.
+/// Lets a loop call its items what the program calls them, where that is all that its first lines do.
 fn takes_name(line: &mut StmtKind, once: &HashSet<String>) {
     let (item, body) = match line {
         StmtKind::For { pattern, body, .. } => (pattern, body),
         StmtKind::While { condition: Some(Expr::IsSome { name, .. }), body, .. } => (name, body),
         _ => return,
     };
-    let Some(StmtKind::Let { mutable, name, value: Some(Expr::Name(from)), .. }) =
+    while let Some(StmtKind::Let { mutable, name, value: Some(Expr::Name(from)), .. }) =
         body.first().map(|line| &line.kind)
-    else {
-        return;
-    };
+    {
+        let mut names: Vec<&str> = item.trim_matches(['(', ')']).split(", ").collect();
+        let Some(at) = names.iter().position(|one| one == from && once.contains(from)) else {
+            return;
+        };
 
-    if from == item && once.contains(from) {
-        *item = if *mutable { format!("mut {name}") } else { name.clone() };
+        let name = if *mutable { format!("mut {name}") } else { name.clone() };
+        names[at] = &name;
+        *item = match names.as_slice() {
+            [one] => (*one).to_owned(),
+            all => format!("({})", all.join(", ")),
+        };
         body.remove(0);
     }
 }

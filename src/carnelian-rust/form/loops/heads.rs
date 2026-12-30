@@ -62,8 +62,17 @@ fn gives(lines: &mut Vec<Stmt>, at: usize) {
         return;
     };
 
-    let is_next = matches!(&**value, Expr::Method { on, name: next, args }
-        if next == "next" && args.is_empty() && matches!(&**on, Expr::Name(walk) if walk == name));
+    let is_walk = |one: &Expr| match one {
+        Expr::BorrowMut(one) => matches!(&**one, Expr::Name(walk) if walk == name),
+        one => matches!(one, Expr::Name(walk) if walk == name),
+    };
+    let is_next = match &**value {
+        Expr::Method { on, name, args } => name == "next" && args.is_empty() && is_walk(on),
+        Expr::Written(parts) => {
+            matches!(parts.as_slice(), [Err(on), Ok(next)] if next == ".next()" && is_walk(on))
+        }
+        _ => false,
+    };
     let is_said = body.iter().chain(&lines[at + 1..]).any(|line| line.says(name));
     if !is_next || is_said {
         return;

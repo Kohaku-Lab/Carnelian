@@ -5,7 +5,7 @@ use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::ranges::Range;
 use crate::homes::choosing::touches::reaches;
 use crate::homes::choosing::uses::{From, Uses, Want};
-use crate::homes::held::{Kind, Layer, Opened};
+use crate::homes::held::{Held, Kind, Layer, Opened};
 use crate::homes::reach::is_object;
 use crate::steps::Slot;
 
@@ -134,18 +134,25 @@ fn touched(of: &Deciding, slot: Slot, range: Range, alone: bool) -> bool {
 }
 
 /// For each loop, the slots in it whose things stay as they are until it is over.
-pub fn quiet(of: &Deciding) -> Vec<(usize, Slot)> {
+pub fn quiet(of: &Deciding, held: &[Vec<(Slot, Held)>]) -> Vec<(usize, Slot)> {
     let mut all = Vec::new();
     for line in &of.blocks.loops {
         let Some(range) = of.blocks.around([*line]) else { continue };
-        let wants = of.uses[range.first..range.end].iter().flat_map(|uses| &uses.wants);
+        // What a loop goes through may only be named in the lines right before it.
+        let around = range.first.saturating_sub(3)..range.end;
+        let wants = of.uses[around].iter().flat_map(|uses| &uses.wants);
         let mut slots: Vec<Slot> = wants.map(|(slot, _)| *slot).collect();
         slots.sort_unstable();
         slots.dedup();
 
         let stays = |slot: &Slot| {
             let gets_another = of.fills[*slot].iter().any(|(line, _)| range.has(*line));
-            !gets_another && !touched(of, *slot, range, false)
+            let goes = |(one, held): &(Slot, Held)| {
+                one == slot && matches!(held, Held::Move | Held::TakeOut)
+            };
+            let goes_away = held[range.first..range.end].iter().flatten().any(goes);
+            let is_object = is_object(&of.body.slots[*slot].ty);
+            !gets_another && !goes_away && !(is_object && touched(of, *slot, range, false))
         };
         all.extend(slots.into_iter().filter(stays).map(|slot| (*line, slot)));
     }
