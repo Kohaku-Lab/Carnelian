@@ -263,12 +263,14 @@ def test_new_program_tracebacks_and_eject():
             "src/demo_app.crn:2: there is no item 3 in a list of 1\n"
         ), stopped.stderr
 
-        (app / "src/demo_app.crn").write_text('def main():\n    print("ok")\n', encoding="utf-8")
+        (app / "src/demo_app.crn").write_text(
+            "def main():\n    print([3, 4, 5][::2])\n", encoding="utf-8"
+        )
         ejected = run(sys.executable, "-m", "carnelian", "eject", at=app)
         assert ejected.returncode == 0, ejected.stderr
         assert "carnelian_tracebacks" not in main_rs.read_text(encoding="utf-8")
         cargo_after = run("cargo", "run", "--quiet", at=app)
-        assert cargo_after.returncode == 0 and cargo_after.stdout == "ok\n", cargo_after.stderr
+        assert cargo_after.returncode == 0 and cargo_after.stdout == "[3, 5]\n", cargo_after.stderr
 
         rust_panic = tmp_path / "demo-rust-panic"
         made_rp = run(sys.executable, "-m", "carnelian", "new", "demo-rust-panic", at=tmp_path)
