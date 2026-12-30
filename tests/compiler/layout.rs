@@ -1,6 +1,7 @@
 //! `carnelian format` on every program of the repository: it says the same afterwards, and stays so.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::{env, fs};
 
 use carnelian::compile;
@@ -50,8 +51,20 @@ fn a_program_is_laid_out_as_expected() {
     assert!(cases >= 2);
 }
 
+/// Formatting preserves the steps of each program. Inlining may depend on which calls share a line.
 #[test]
-fn every_program_says_the_same_and_stays_as_it_is_then() {
+fn formatting_preserves_the_steps() {
+    if env::var("CARNELIAN_PLAIN").as_deref() != Ok("all") {
+        let test = std::any::type_name_of_val(&formatting_preserves_the_steps);
+        let status = Command::new(env::current_exe().unwrap())
+            .args(["--exact", test.rsplit("::").next().unwrap()])
+            .env("CARNELIAN_PLAIN", "all")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut found = Vec::new();
     ["examples", "tests", "src"].iter().for_each(|name| programs(&root.join(name), &mut found));
@@ -69,7 +82,7 @@ fn every_program_says_the_same_and_stays_as_it_is_then() {
         let again = SourceFile::new(name.clone(), &made);
         assert_eq!(format(&again).unwrap(), made, "{name}");
 
-        // The Rust is a witness that knows nothing of how programs are compared.
+        // The plain Rust spells out the steps before and after formatting.
         if let Some(before) = rust(&file) {
             assert_eq!(rust(&again), Some(before), "{name}");
             compiled += 1;
