@@ -1,0 +1,57 @@
+found
+call t2 = Contains(rows, row)
+leave to the caller with t2
+
+present
+call t2 = Contains(rows, row)
+leave to the caller with t2
+
+main
+make t4 = Int(1)
+make t5 = Int(2)
+make t6 = [t4, t5]
+make t7 = Int(3)
+make t8 = [t7]
+make t9 = [t6, t8]
+name rows = t9
+make t10 = Int(1)
+make t11 = Int(2)
+make t12 = [t10, t11]
+call t13 = present(t12, rows)
+make t14 = Int(3)
+make t15 = [t14]
+call t16 = found(t15, rows)
+make t17 = []
+call t18 = found(t17, rows)
+call Builtin(Print)(t13, t16, t18)
+make t19 = Int(1)
+name t20 = rows[t19]
+make t21 = Int(4)
+call Part(Append)(t20, t21)
+make t22 = Int(3)
+make t23 = [t22]
+name item#1 = t23
+call t24 = Contains(rows, item#1)
+call t25 = Not(t24)
+make t26 = Int(3)
+make t27 = Int(4)
+make t28 = [t26, t27]
+call t29 = found(t28, rows)
+call Builtin(Print)(t25, t29)
+make t30 = Text("a")
+make t31 = Int(1)
+make t32 = {t30: t31}
+name item#2 = t32
+make t33 = Text("a")
+make t34 = Int(1)
+make t35 = {t33: t34}
+make t36 = [t35]
+call t37 = Contains(t36, item#2)
+make t38 = Int(2)
+make t39 = set(t38)
+name item#3 = t39
+make t40 = Int(1)
+make t41 = set(t40)
+make t42 = [t41]
+call t43 = Contains(t42, item#3)
+call Builtin(Print)(t37, t43)

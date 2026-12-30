@@ -1,0 +1,17 @@
+"""Compare the contents of a list with shared and borrowed collections."""
+
+
+def found(row: view list[int], rows: list[list[int]]) -> bool:
+    return row in rows
+
+
+def present(row: list[int], rows: list[list[int]]) -> bool:
+    return row in rows
+
+
+def main():
+    rows = [[1, 2], [3]]
+    print(present([1, 2], rows), found([3], rows), found([], rows))
+    rows[1].append(4)
+    print([3] not in rows, found([3, 4], rows))
+    print({"a": 1} in [{"a": 1}], {2} in [{1}])

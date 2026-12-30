@@ -105,7 +105,7 @@ impl Lowerer<'_> {
                     Type::List(inner) if crate::lower::values::calls::has_bytes(inner) => {
                         b.method("contains", vec![a])
                     }
-                    Type::List(inner) if inner.is_slice() => self.contains_slice(b, a),
+                    Type::List(inner) if inner.is_slice() => self.contains_slice(b, a, inner),
                     Type::List(inner) if **inner == item.ty => b.method("contains", vec![a]),
 
                     Type::Dict(..) => b.method("contains_key", vec![a]),

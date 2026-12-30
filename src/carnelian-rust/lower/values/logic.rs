@@ -4,6 +4,7 @@ use crate::lower::declarations::{asked_place, Lowerer};
 use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
 use crate::lower::names::variant_name;
 use crate::lower::plan::can_borrow_hold;
+use crate::lower::stepped::is_shared;
 use crate::lower::types::{any_name, owned};
 use crate::lower::values::{text, Lowered, Rep};
 use crate::program::{self, Comparison, ExprKind, VarId};
@@ -205,9 +206,9 @@ impl Lowerer<'_> {
         }
 
         match &item.ty {
-            ty if ty.is_slice() => {
+            ty if ty.is_slice() || program::by_steps() && is_shared(ty) => {
                 let item = self.value(item).seen();
-                self.contains_slice(list, item)
+                self.contains_slice(list, item, ty)
             }
             ty if ty.is_plain() => list.method("contains", vec![self.plain(item).borrow()]),
             Type::Maybe(_) => list.method("contains", vec![self.owned(item).borrow()]),
@@ -215,11 +216,16 @@ impl Lowerer<'_> {
         }
     }
 
-    /// Membership of a borrowed text, list or byte slice.
-    pub fn contains_slice(&mut self, list: Expr, item: Expr) -> Expr {
+    /// Membership by comparison with a borrowed value.
+    pub fn contains_slice(&mut self, list: Expr, item: Expr, ty: &Type) -> Expr {
         let one = self.plan.free("one");
+        let mut value = Expr::Name(one.clone());
+        if program::by_steps() && is_shared(ty) {
+            value = value.method("borrow", vec![]).deref().borrow();
+        }
+
         let equal = Sign::Comparison(Comparison::Equal);
-        let value = Expr::binary(Expr::Name(one.clone()), equal, item);
+        let value = Expr::binary(value, equal, item);
         let closure = Expr::Closure { params: vec![one], value: Box::new(value) };
         list.method("iter", vec![]).method("any", vec![closure])
     }
