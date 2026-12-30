@@ -29,6 +29,29 @@ pub struct Pattern<'a> {
     pub tests: Vec<Expr>,
     /// The variables for values that stand on their own inside of others.
     pub boxed: Vec<VarId>,
+    /// The selected sides of alternatives that need different Rust guards.
+    pub choices: Vec<(usize, usize)>,
+    pub depth: usize,
+}
+
+/// Whether a side has a byte pattern, including one inside a tuple or variant.
+fn has_bytes(case: &Case) -> bool {
+    matches!(case, Case::Bytes(_)) || case.children().into_iter().any(has_bytes)
+}
+
+impl Pattern<'_> {
+    /// Select the next combination of sides, from the innermost alternative outwards.
+    pub fn advance(&mut self) -> bool {
+        self.depth = 0;
+        while let Some((side, count)) = self.choices.last_mut() {
+            *side += 1;
+            if *side < *count {
+                return true;
+            }
+            self.choices.pop();
+        }
+        false
+    }
 }
 
 impl Lowerer<'_> {
@@ -44,20 +67,8 @@ impl Lowerer<'_> {
             Case::Some(inner) => format!("Some({})", self.pattern(inner, found, is_outside)),
 
             Case::Text(text) if is_outside => format!("{text:?}"),
-            Case::Text(text) => {
-                let name = self.plan.fresh("text");
-                found.tests.push(is_text(&name, &[text]));
-                name
-            }
-
             Case::Bytes(bytes) if is_outside => format!("b\"{}\"", bytes.escape_ascii()),
-            Case::Bytes(bytes) => {
-                let name = self.plan.fresh("bytes");
-                let left = Expr::name(&name).method("as_slice", vec![]);
-                let equal = Sign::Comparison(Comparison::Equal);
-                found.tests.push(Expr::binary(left, equal, Expr::Bytes(bytes.clone())));
-                name
-            }
+            Case::Text(_) | Case::Bytes(_) => self.slice_pattern(&[case], found),
 
             _ => self.pattern_inside(case, found, is_outside),
         }
@@ -83,26 +94,64 @@ impl Lowerer<'_> {
                 format!("[{}]", all.join(", "))
             }
 
-            Case::Either(all) => match Case::texts(all).filter(|_| !is_outside) {
-                Some((may_be_none, texts)) => {
-                    let name = self.plan.fresh("text");
-                    found.tests.push(is_text(&name, &texts));
-                    if may_be_none {
-                        format!("Some({name})")
-                    } else {
-                        name
+            Case::Either(all) => {
+                if let Some((optional, items)) = Case::slices(all) {
+                    if is_outside {
+                        let sides = all.iter().map(|one| self.pattern(one, found, true));
+                        return sides.collect::<Vec<_>>().join(" | ");
                     }
+                    let name = self.slice_pattern(&items, found);
+                    return if optional { format!("Some({name})") } else { name };
                 }
-
-                None => {
-                    let sides = all.iter().map(|one| self.pattern(one, found, is_outside));
-                    sides.collect::<Vec<String>>().join(" | ")
-                }
-            },
+                self.alternatives(all, found, |c, one, f| c.pattern(one, f, is_outside))
+            }
 
             Case::As(inner, var) => self.pattern_as(inner, *var, found, is_outside),
             _ => unreachable!("only cases that are made of others come here"),
         }
+    }
+
+    /// A single binding and one test for all the literal choices at this position.
+    fn slice_pattern(&mut self, items: &[&Case], found: &mut Pattern) -> String {
+        let (word, method) = match items[0] {
+            Case::Bytes(_) => ("bytes", "as_slice"),
+            _ => ("text", "as_str"),
+        };
+        let name = self.plan.fresh(word);
+        let value = Expr::name(&name).method(method, vec![]);
+        let equal = Sign::Comparison(Comparison::Equal);
+
+        let test = match items {
+            [Case::Text(one)] => Expr::binary(value, equal, Expr::Text(one.clone())),
+            [Case::Bytes(one)] => Expr::binary(value, equal, Expr::Bytes(one.clone())),
+            _ => {
+                let patterns = items.iter().map(|one| self.pattern(one, found, true));
+                let pattern = patterns.collect::<Vec<_>>().join(" | ");
+                Expr::Matches { value: Box::new(value), pattern }
+            }
+        };
+        found.tests.push(test);
+        name
+    }
+
+    /// Separate sides whose byte tests bind different parts of the subject.
+    pub(super) fn alternatives(
+        &mut self,
+        all: &[Case],
+        found: &mut Pattern,
+        lower: impl Fn(&mut Self, &Case, &mut Pattern) -> String,
+    ) -> String {
+        if all.iter().any(has_bytes) {
+            let at = found.depth;
+            if at == found.choices.len() {
+                found.choices.push((0, all.len()));
+            }
+            found.depth += 1;
+            return lower(self, &all[found.choices[at].0], found);
+        }
+
+        let sides = all.iter().map(|one| lower(self, one, found));
+        sides.collect::<Vec<String>>().join(" | ")
     }
 
     /// `Shape::Circle { radius: pattern }`.
@@ -226,20 +275,6 @@ impl Lowerer<'_> {
                 format!("{} @ ..", self.plan.rust(var))
             }
             None => "..".to_owned(),
-        }
-    }
-}
-
-/// `name == text`, or whether it is one of several.
-fn is_text(name: &str, texts: &[&String]) -> Expr {
-    let name = Expr::name(name).method("as_str", vec![]);
-    match texts {
-        [text] => {
-            Expr::binary(name, Sign::Comparison(Comparison::Equal), Expr::Text((*text).clone()))
-        }
-        _ => {
-            let texts: Vec<String> = texts.iter().map(|text| format!("{text:?}")).collect();
-            Expr::Matches { value: Box::new(name), pattern: texts.join(" | ") }
         }
     }
 }

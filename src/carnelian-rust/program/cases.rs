@@ -69,20 +69,19 @@ impl Case {
         }
     }
 
-    /// The texts of these cases, if they are nothing else, and whether each could also be `None`.
-    pub fn texts(all: &[Case]) -> Option<(bool, Vec<&String>)> {
-        let plain = |one: &'_ Case| matches!(one, Case::Text(_));
-        let is_some = all.iter().all(|one| matches!(one, Case::Some(inner) if plain(inner)));
-
-        let texts = all.iter().map(|one| match one {
-            Case::Text(text) if !is_some => Some(text),
-            Case::Some(inner) if is_some => match &**inner {
-                Case::Text(text) => Some(text),
-                _ => None,
-            },
+    /// Text or byte literals sharing a position, optionally all wrapped in `Some`.
+    pub fn slices(all: &[Case]) -> Option<(bool, Vec<&Case>)> {
+        let optional = matches!(all.first()?, Case::Some(_));
+        let items = all.iter().map(|case| match case {
+            Case::Some(inner) if optional => Some(inner.as_ref()),
+            _ if !optional => Some(case),
             _ => None,
         });
-        texts.collect::<Option<Vec<&String>>>().map(|texts| (is_some, texts))
+        let items = items.collect::<Option<Vec<_>>>()?;
+        items
+            .iter()
+            .all(|case| matches!(case, Case::Text(_) | Case::Bytes(_)))
+            .then_some((optional, items))
     }
 
     /// Whether a text stands in it where Rust has no pattern for that: inside of something else. With

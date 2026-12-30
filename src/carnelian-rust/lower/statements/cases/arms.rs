@@ -30,7 +30,7 @@ impl Subjects<'_> {
 
 impl Lowerer<'_> {
     /// `match subject { pattern => { body } }`.
-    pub fn matched(&mut self, subject: &program::Expr, arms: &[Arm]) -> StmtKind {
+    pub fn matched(&mut self, subject: &program::Expr, arms: &[Arm]) -> Vec<StmtKind> {
         // Values that stand side by side are looked at where they are.
         let (parts, is_apart) = match &subject.kind {
             program::ExprKind::Tuple(parts) => (parts.as_slice(), true),
@@ -58,8 +58,10 @@ impl Lowerer<'_> {
             values.map(|(part, by)| self.compared_value(part, *by, has_lists)).collect();
         let subject = if is_apart { Expr::Tuple(values) } else { values.remove(0) };
 
-        let arms = arms.iter().map(|arm| self.arm(arm, &subjects)).collect();
-        StmtKind::Match { takes: None, subject, arms }
+        let mut lines = Vec::new();
+        let arms = arms.iter().flat_map(|arm| self.arms(arm, &subjects, &mut lines)).collect();
+        lines.push(StmtKind::Match { takes: None, subject, arms });
+        lines
     }
 
     /// The value as Rust can compare it with patterns.
@@ -87,28 +89,65 @@ impl Lowerer<'_> {
         }
     }
 
-    /// One case, with its lines.
-    fn arm(&mut self, arm: &Arm, subjects: &Subjects) -> forms::Arm {
+    /// The alternatives of one case, with their own tests and a shared source guard.
+    fn arms(
+        &mut self,
+        arm: &Arm,
+        subjects: &Subjects,
+        lines: &mut Vec<StmtKind>,
+    ) -> Vec<forms::Arm> {
         let mut used = HashSet::new();
         every_value(&arm.body, &mut |value| used.extend(value.vars()));
         used.extend(arm.guard.iter().flat_map(program::Expr::vars));
 
-        let mut found =
-            Pattern { by: subjects.by[0], used: &used, tests: Vec::new(), boxed: Vec::new() };
-        let pattern = match subjects.is_apart {
-            true => self.side_by_side(&arm.case, &subjects.by, &mut found),
-            false => self.pattern(&arm.case, &mut found, true),
+        let mut found = Pattern {
+            by: subjects.by[0],
+            used: &used,
+            tests: Vec::new(),
+            boxed: Vec::new(),
+            choices: Vec::new(),
+            depth: 0,
         };
+        let mut tried = None;
+        let mut sides = Vec::new();
 
-        let boxed = std::mem::take(&mut found.boxed);
-        let guard = arm.guard.as_ref().map(|guard| self.plain(guard));
-        let both = |left, right| Expr::binary(left, Sign::Logic(Logic::And), right);
-        let guard = found.tests.into_iter().chain(guard).reduce(both);
+        loop {
+            let pattern = match subjects.is_apart {
+                true => self.side_by_side(&arm.case, &subjects.by, &mut found),
+                false => self.pattern(&arm.case, &mut found, true),
+            };
 
-        let mut body = self.own_names(arm, subjects, &used, &boxed);
-        body.extend(self.block(&arm.body));
-        self.derefs.retain(|var| !arm.case.vars().contains(var));
-        forms::Arm { pattern, guard, body }
+            if arm.guard.is_some() && !found.choices.is_empty() {
+                let name = tried.get_or_insert_with(|| self.guard_flag(lines));
+                let args = vec![Expr::BorrowMut(Box::new(Expr::name(name))), Expr::Bool(true)];
+                let call = Expr::Call { function: "std::mem::replace".to_owned(), args };
+                found.tests.push(Expr::Not(Box::new(call)));
+            }
+            let guard = arm.guard.as_ref().map(|guard| self.plain(guard));
+            let both = |left, right| Expr::binary(left, Sign::Logic(Logic::And), right);
+            let guard = found.tests.drain(..).chain(guard).reduce(both);
+
+            let mut body = self.own_names(arm, subjects, &used, &found.boxed);
+            body.extend(self.block(&arm.body));
+            self.derefs.retain(|var| !arm.case.vars().contains(var));
+            sides.push(forms::Arm { pattern, guard, body });
+            found.boxed.clear();
+            if !found.advance() {
+                return sides;
+            }
+        }
+    }
+
+    /// Only the first matching side of a case evaluates its guard.
+    fn guard_flag(&mut self, lines: &mut Vec<StmtKind>) -> String {
+        let name = self.plan.fresh("tried");
+        lines.push(StmtKind::Let {
+            mutable: true,
+            name: name.clone(),
+            ty: None,
+            value: Some(Expr::Bool(false)),
+        });
+        name
     }
 
     /// The lines that give names of a case something of their own, where what the pattern gives does not do.
@@ -164,8 +203,7 @@ impl Lowerer<'_> {
             }
 
             Case::Either(all) => {
-                let sides = all.iter().map(|one| self.side_by_side(one, by, found));
-                sides.collect::<Vec<String>>().join(" | ")
+                self.alternatives(all, found, |c, one, f| c.side_by_side(one, by, f))
             }
             _ => "_".to_owned(),
         }

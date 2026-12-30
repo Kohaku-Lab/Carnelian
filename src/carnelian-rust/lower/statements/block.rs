@@ -96,7 +96,7 @@ impl Lowerer<'_> {
                 vec![self.while_loop(condition, body, line.span)]
             }
             program::StmtKind::For { each, body } => vec![self.for_loop(each, body)],
-            program::StmtKind::Match { subject, arms } => vec![self.matched(subject, arms)],
+            program::StmtKind::Match { subject, arms } => self.matched(subject, arms),
         }
     }
 

@@ -233,7 +233,7 @@ impl Checker {
             one => one.has_text_inside(is_whole),
         });
 
-        if is_mixed && Case::texts(&made).is_none() {
+        if is_mixed && Case::slices(&made).is_none() {
             let span = all[0].span.to(all[all.len() - 1].span);
             let message = "`|` stands between texts, and not around them, in a list so far";
             let wrong = Diagnostic::new(Kind::Type, span, message);
