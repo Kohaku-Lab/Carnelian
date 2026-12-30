@@ -50,6 +50,7 @@ impl File<'_> {
                 Some(class) => format!("{}.{}", short(class), one.name),
                 None => one.name.clone(),
             },
+
             generics: self.bounds(one, class),
             apart: one.copied_types.iter().map(|s| layout::type_name(s)).collect(),
             is_spare: one.is_spare,

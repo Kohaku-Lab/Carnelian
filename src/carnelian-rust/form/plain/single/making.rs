@@ -100,6 +100,7 @@ impl Plain<'_> {
             // What is not for every thread is reached through a function.
             (true, _) if !for_all => {
                 let one = Expr::name("one");
+
                 let clone = match self.program.needs.goes_to_python {
                     // One for Python hands on the object, and one for a thread what holds it.
                     true => Expr::call(&format!("<{}>::clone", layout::stored(ty)), one),

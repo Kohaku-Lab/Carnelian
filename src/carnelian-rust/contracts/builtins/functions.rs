@@ -19,17 +19,7 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::Bool => Contract::of("{0:truth}").runs(&[Runs::Shows]),
         Function::Len => of_len(first),
 
-        Function::Clone if matches!(first, Type::Any(..)) => {
-            Contract::of("carnelian_std::Apart::apart({&0})").gives(Gives::Pointer)
-        }
-        Function::Clone if matches!(first, Type::List(_)) => {
-            Contract::of("({0}).iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>()")
-                .gives(Gives::New)
-        }
-        Function::Clone if first.is_plain() => Contract::of("{0}"),
-        Function::Clone if *first == Type::Str => Contract::of("{0}.to_owned()"),
-        Function::Clone if *first == Type::Bytes => Contract::of("{0}.to_vec()"),
-        Function::Clone => Contract::of("carnelian_std::Apart::apart({0})").gives(Gives::New),
+        Function::Clone => of_clone(first),
         Function::IsInstance => Contract::of("{0:is}"),
 
         Function::Abs | Function::Round | Function::Sum | Function::Divmod | Function::Pow => {
@@ -134,5 +124,21 @@ fn made_number(function: Function, from: &Type) -> Contract {
         }
         (_, Type::Int | Type::Bool) => Contract::of("carnelian_std::bigint::BigInt::from({0})"),
         _ => Contract::of("crn::parse_bigint({0})").fails(),
+    }
+}
+
+/// A copy of something and of all that it holds.
+fn of_clone(first: &Type) -> Contract {
+    match first {
+        Type::Any(..) => Contract::of("carnelian_std::Apart::apart({&0})").gives(Gives::Pointer),
+        Type::List(_) => {
+            Contract::of("({0}).iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>()")
+                .gives(Gives::New)
+        }
+
+        Type::Str => Contract::of("{0}.to_owned()"),
+        Type::Bytes => Contract::of("{0}.to_vec()"),
+        first if first.is_plain() => Contract::of("{0}"),
+        _ => Contract::of("carnelian_std::Apart::apart({0})").gives(Gives::New),
     }
 }

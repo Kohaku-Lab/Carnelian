@@ -64,12 +64,15 @@ fn format_for(found: &[Entry<'_>], message: &str) -> String {
 /// A command ends quietly when the reader of its stdout pipe has closed it.
 fn output_message(info: &std::panic::PanicHookInfo<'_>) -> String {
     let message = payload(info);
-    let code = message.strip_prefix("failed printing to stdout: ")
+    let code = message
+        .strip_prefix("failed printing to stdout: ")
         .and_then(|text| text.strip_suffix(')'))
         .and_then(|text| text.rsplit_once("(os error "))
         .and_then(|(_, code)| code.parse().ok());
 
-    if code.is_some_and(|n| std::io::Error::from_raw_os_error(n).kind() == std::io::ErrorKind::BrokenPipe) {
+    if code.is_some_and(|n| {
+        std::io::Error::from_raw_os_error(n).kind() == std::io::ErrorKind::BrokenPipe
+    }) {
         std::process::exit(0);
     }
     message
@@ -83,11 +86,11 @@ fn payload(info: &std::panic::PanicHookInfo<'_>) -> String {
 }
 
 /// Parses `map` on demand and resolves each backtrace frame to a Carnelian entry, outermost first.
-fn collect<'a>(trace: &str, map: &'a str) -> Vec<Entry<'a>> {
+pub fn collect<'a>(trace: &str, map: &'a str) -> Vec<Entry<'a>> {
     let (files, names, sections) = parse_map(map);
 
-    let mut found = Vec::new();
-    let (mut symbol, mut inside) = ("", None);
+    let mut found: Vec<Entry<'_>> = Vec::new();
+    let (mut symbol, mut inside, mut is_next) = ("", None, false);
     for line in trace.lines() {
         let Some((path, rust_line)) = at_line(line) else {
             symbol = line;
@@ -95,8 +98,19 @@ fn collect<'a>(trace: &str, map: &'a str) -> Vec<Entry<'a>> {
         };
         let norm = path.replace('\\', "/");
         let Some(entry) = lookup(&norm, rust_line, &sections, &files, &names) else {
+            is_next = false;
             continue;
         };
+
+        // LLVM lets methods with the same lines share one, which the others only call. The outer one is
+        // what the program called.
+        let was_next = std::mem::replace(&mut is_next, true);
+        let shared =
+            |last: &&mut Entry<'_>| (last.0, last.1) == (entry.0, entry.1) && last.2 != entry.2;
+        if let Some(last) = found.last_mut().filter(|last| was_next && shared(last)) {
+            *last = entry;
+            continue;
+        }
 
         // The function around a closure is the same frame of the program.
         if inside.take() != Some(entry) {

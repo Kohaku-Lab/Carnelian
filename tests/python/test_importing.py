@@ -435,7 +435,7 @@ def test_what_lets_go_of_the_gil_uses_other_files(folder: Path):
     """A copy inside of a module of its own finds the constants and types of other files."""
     write(
         folder,
-        limits="""export Code to python
+        limits="""export Wrong to python
 
 type Code = distinct int
 
