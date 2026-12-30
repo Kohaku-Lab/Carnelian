@@ -21,9 +21,7 @@ impl Writer {
         let around = std::mem::replace(&mut self.span, value.span);
 
         let slot = match &value.kind {
-            ExprKind::Local(var) if self.late.contains_key(var) => {
-                self.misses("passing a local function with rebound captures")
-            }
+            ExprKind::Local(var) if self.late.contains_key(var) => self.passed_local(*var),
             ExprKind::Local(var) if self.slots[*var].is_own || self.has_lent_parts(*var) => {
                 let into = self.slot(value.ty.clone());
                 self.slots[into].is_lent = !self.slots[*var].is_own;

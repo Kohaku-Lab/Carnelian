@@ -1,0 +1,9 @@
+refused.crn:16:28: type: cannot yet pass `more` to another function because `step` gets a new value
+   |
+16 |     return applied([1, 2], more)
+   |                            ^^^^
+
+refused.crn:27:21: type: cannot yet pass `counted` to another function because `calls` gets a new value
+   |
+27 |     applied([1, 2], counted)
+   |                     ^^^^^^^

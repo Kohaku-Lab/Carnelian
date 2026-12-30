@@ -20,16 +20,23 @@ mod state;
 
 use std::collections::BTreeMap;
 
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::calls::Summary;
 use crate::homes::flow::Flow;
 use crate::homes::lent::kept;
 use crate::homes::reach::Reach;
 use crate::program::{Function, Program};
 use crate::source::Span;
-use crate::steps::{steps, Body};
+use crate::steps::steps;
 
 pub use lent::Lends;
+
+/// A callback whose current inputs are available only to its direct calls.
+fn cannot_pass(name: &str, input: &str, span: Span) -> Diagnostic {
+    let message =
+        format!("cannot yet pass `{name}` to another function because `{input}` gets a new value");
+    Diagnostic::new(Kind::Type, span, message)
+}
 
 /// What functions do with what they get, by their names.
 pub type Summaries = BTreeMap<String, Summary>;
@@ -39,11 +46,23 @@ pub type Summaries = BTreeMap<String, Summary>;
 /// function only borrows.
 pub fn check(program: &Program, wrong: &[Span]) -> (Vec<Diagnostic>, Lends) {
     let reach = Reach::new(program);
-    let bodies: Vec<(String, Body)> = program
-        .all_functions()
-        .filter(|(one, _)| !wrong.iter().any(|at| is_in(*at, one)))
-        .filter_map(|(one, class)| Some((name_of(&one.name, class), steps(one).ok()?)))
-        .collect();
+    let mut callbacks = Vec::new();
+    let mut bodies = Vec::new();
+    for (one, class) in program.all_functions() {
+        if wrong.iter().any(|at| is_in(*at, one)) {
+            continue;
+        }
+
+        match steps(one) {
+            Ok(body) => bodies.push((name_of(&one.name, class), body)),
+            Err(missing) => callbacks.extend(missing.into_iter().filter_map(|part| {
+                let (function, input) = part.passed?;
+                let name = &one.vars[function].name;
+                let input = &one.vars[input].name;
+                Some(cannot_pass(name, input, part.span))
+            })),
+        }
+    }
 
     // What a function does depends on those that it calls, until nothing new is found.
     let mut summaries = Summaries::new();
@@ -62,7 +81,7 @@ pub fn check(program: &Program, wrong: &[Span]) -> (Vec<Diagnostic>, Lends) {
 
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
     let views = bodies.iter().flat_map(|(_, body)| kept(body));
-    (found.chain(views).collect(), lent::lends(program, &bodies))
+    (found.chain(views).chain(callbacks).collect(), lent::lends(program, &bodies))
 }
 
 /// Whether a place is in a function.

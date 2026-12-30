@@ -65,8 +65,14 @@ impl Lowerer<'_> {
         result.unwrap_or_else(|(what, span)| {
             self.plan = Plan::new(function, &self.consts);
             let mut lines = Vec::new();
-            for (at, var) in function.vars.iter().enumerate() {
-                if matches!(var.role, Role::Param(_)) && self.plan.is_used(at) {
+            let params = function
+                .vars
+                .iter()
+                .enumerate()
+                .filter(|(_, var)| matches!(var.role, Role::Param(_)));
+
+            for (at, _) in params.take(function.params.len()) {
+                if self.plan.is_used(at) {
                     let name = self.plan.rust(at);
                     let kind = StmtKind::Rust(format!("let _ = &{name};"));
                     lines.push(Stmt { kind, span });

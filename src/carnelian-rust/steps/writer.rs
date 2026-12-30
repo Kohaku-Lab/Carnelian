@@ -13,6 +13,8 @@ use crate::types::Type;
 pub struct Missing {
     pub what: &'static str,
     pub span: Span,
+    /// A local function and the name it would lose if passed on.
+    pub passed: Option<(Slot, Slot)>,
 }
 
 /// What a function does. Its variables are the first slots, with the same numbers.
@@ -167,7 +169,15 @@ impl Writer {
 
     /// Notes a part of the language that has no steps yet. The slot stands for its value.
     pub fn misses(&mut self, what: &'static str) -> Slot {
-        self.missing.push(Missing { what, span: self.span });
+        self.missing.push(Missing { what, span: self.span, passed: None });
+        self.slot(Type::None)
+    }
+
+    /// A function with live inputs needs those inputs at each call.
+    pub fn passed_local(&mut self, var: Slot) -> Slot {
+        let what = "passing a local function with rebound captures";
+        let passed = Some((var, self.late[&var][0]));
+        self.missing.push(Missing { what, span: self.span, passed });
         self.slot(Type::None)
     }
 
