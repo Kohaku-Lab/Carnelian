@@ -25,7 +25,7 @@ def before_and_after() -> str:
     return f"{before} and {after}"
 
 
-# A list that goes into another one and changes later needs a `clone`.
+# Each copy keeps the row as it was at that step.
 def growing_rows(count: int) -> list[list[int]]:
     rows = []
     row = []

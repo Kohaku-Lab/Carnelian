@@ -1,19 +1,6 @@
-"""Each of these is refused. `sharing.crn` has the ones that work."""
+"""A second name for a list still refers to the caller's list."""
 
 
-# `row` is in `rows` each time. In Python, all rows would be one list that grows.
-def growing_rows(count: int) -> list[list[int]]:
-    rows = []
-    row = []
-    for number in range(count):
-        row.append(number)
-        rows.append(row)
-    return rows
-
-
-# The list is in a dict and has a name, and one of them changes.
-def start_and_now() -> dict[str, list[int]]:
-    now = [1, 2]
-    states = {"start": now}
-    now.append(3)
-    return states
+def clear_first(rows: list[list[int]]):
+    first = rows[0]
+    first.clear()

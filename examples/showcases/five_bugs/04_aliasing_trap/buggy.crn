@@ -1,12 +1,15 @@
 """Assign guests to two rows of booths."""
 
 
-def main():
+def reserve(front: list[str]) -> list[str]:
     """Reserve a booth in the back row only."""
-    rows: list[list[str]] = []
-    row = ["open", "open"]
-    rows.append(row)
-    row[1] = "Ada"
-    rows.append(row)
-    print("Front booths:", rows[0])
-    print("Back booths:", rows[1])
+    back = front
+    back[1] = "Ada"
+    return back
+
+
+def main():
+    front = ["open", "open"]
+    back = reserve(front)
+    print("Front booths:", front)
+    print("Back booths:", back)

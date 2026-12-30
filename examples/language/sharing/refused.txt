@@ -1,19 +1,7 @@
-refused.crn:9:9: type: `row` is also in `rows`, and both would change
+refused.crn:6:5: type: `rows` belongs to the caller, who would see the change
   |
-9 |         row.append(number)
-  |         ^^^
-  = change a separate copy instead: row = clone(row)
-
-refused.crn:11:12: type: this may hold the same value twice, and the caller could not know
-   |
-11 |     return rows
-   |            ^^^^
-   = put in a value of its own: clone(...)
-
-refused.crn:18:5: type: `now` is also in `states`, and both would change
-   |
-18 |     now.append(3)
-   |     ^^^
-   = change the item in `states`:    states["start"].append(3)
-   = change a separate copy instead: now = clone(now)
+6 |     first.clear()
+  |     ^^^^^
+  = say so in the first line: mutable rows: list[list[int]]
+  = change one of your own:   own = [one for one in first]
 
