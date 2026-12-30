@@ -2,7 +2,10 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
+use crate::lower::names::{method_name, name, path, type_name};
+use crate::lower::types::{owned, read};
 use crate::lower::values::{Lowered, Rep};
+use crate::program::{Expr as Expression, ExprKind, Key, Sort};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -37,6 +40,59 @@ impl Lowerer<'_> {
             _ => right.read(),
         };
         left.expr.method("cmp", vec![right])
+    }
+
+    /// Whether computing a key may act or stop, treating quiet local key functions as pure.
+    pub(super) fn key_may_act_or_stop(&self, expr: &Expression) -> bool {
+        match &expr.kind {
+            ExprKind::Call { function, types, args, .. }
+                if types.is_empty()
+                    && args.len() == 1
+                    && !args[0].may_act_or_stop()
+                    && self.shown.direct_keys.contains_key(&(None, function.clone())) =>
+            {
+                false
+            }
+            ExprKind::CallMethod { class, name: method, of, types, args, .. }
+                if types.is_empty()
+                    && args.is_empty()
+                    && !of.may_act_or_stop()
+                    && self
+                        .shown
+                        .direct_keys
+                        .contains_key(&(Some(class.clone()), method.clone())) =>
+            {
+                false
+            }
+            _ => expr.may_act_or_stop(),
+        }
+    }
+
+    /// A bare function or inherent method path for `sort_by_key` when Rust types match `&T -> K`.
+    pub(super) fn direct_key_fn(&self, sort: &Sort, key: &Key, is_copied: bool) -> Option<Expr> {
+        if is_copied || read(&sort.ty) != format!("&{}", owned(&sort.ty)) {
+            return None;
+        }
+        match &key.value.kind {
+            ExprKind::Call { function, types, args, .. }
+                if types.is_empty()
+                    && matches!(args.as_slice(), [arg] if matches!(arg.kind, ExprKind::Local(v) if v == key.item))
+                    && self.shown.direct_keys.get(&(None, function.clone())) == Some(&sort.ty) =>
+            {
+                Some(Expr::Name(path(function, name)))
+            }
+            ExprKind::CallMethod { class, name: method, of, types, args, .. }
+                if types.is_empty()
+                    && args.is_empty()
+                    && matches!(of.kind, ExprKind::Local(v) if v == key.item)
+                    && self.far_trait(class, method).is_none()
+                    && self.shown.direct_keys.get(&(Some(class.clone()), method.clone()))
+                        == Some(&sort.ty) =>
+            {
+                Some(Expr::Name(format!("{}::{}", type_name(class), method_name(method))))
+            }
+            _ => None,
+        }
     }
 }
 

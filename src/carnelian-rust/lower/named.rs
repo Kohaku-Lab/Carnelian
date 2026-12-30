@@ -219,19 +219,65 @@ pub fn variants_of(program: &program::Program) -> Vec<((String, String), Vec<Par
     all.collect()
 }
 
-/// Types that the file writes via `crn::Repr`, and those that define a custom `__repr__`.
+/// Types that the file writes via `crn::Repr`, custom `__repr__` types, and quiet key functions.
 pub struct ShownInfo {
     pub types: std::collections::BTreeSet<String>,
     pub distinct: std::collections::BTreeSet<String>,
     pub custom: std::collections::HashSet<String>,
+    pub direct_keys: std::collections::HashMap<(Option<String>, String), Type>,
 }
 
-/// Initializes `ShownInfo` with all classes and enums that define a custom `__repr__`.
+/// Initializes `ShownInfo` with custom `__repr__` types and quiet direct key functions.
 pub fn shown_info(program: &program::Program) -> ShownInfo {
     let classes = program.classes.iter().chain(&program.others).filter(|c| c.says.repr);
     let enums = program.enums.iter().chain(&program.other_enums).filter(|e| e.says.repr);
     let custom = classes.map(|c| c.name.clone()).chain(enums.map(|e| e.name.clone())).collect();
-    ShownInfo { types: Default::default(), distinct: Default::default(), custom }
+    let direct_keys = direct_keys(program);
+    ShownInfo { types: Default::default(), distinct: Default::default(), custom, direct_keys }
+}
+
+/// Quiet 1-argument functions and 0-argument `&self` methods eligible for direct `sort_by_key`.
+fn direct_keys(
+    program: &program::Program,
+) -> std::collections::HashMap<(Option<String>, String), Type> {
+    let mut found = std::collections::HashMap::new();
+    let is_quiet = |one: &program::Function| {
+        !one.is_async
+            && one.generics.is_empty()
+            && one.raises.is_empty()
+            && one.lent.is_none()
+            && matches!(
+                one.body.as_slice(),
+                [program::Stmt { kind: program::StmtKind::Return(Some(expr)), .. }]
+                    if !expr.may_act_or_stop()
+            )
+    };
+
+    for one in &program.functions {
+        if is_quiet(one) && one.params.len() == 1 && one.params[0].mode == program::Mode::Read {
+            found.insert((None, one.name.clone()), one.params[0].ty.clone());
+        }
+    }
+
+    let mut add_methods = |owner: &str, ty: Type, methods: &[program::Function]| {
+        for method in methods {
+            if is_quiet(method)
+                && method.contract.is_none()
+                && method.receiver == Some(program::Mode::Read)
+                && method.params.is_empty()
+            {
+                found.insert((Some(owner.to_owned()), method.name.clone()), ty.clone());
+            }
+        }
+    };
+
+    for class in program.classes.iter().filter(|c| c.generics.is_empty()) {
+        add_methods(&class.name, Type::Class(class.name.clone(), Vec::new()), &class.methods);
+    }
+    for one in &program.enums {
+        add_methods(&one.name, one.ty.clone(), &one.methods);
+    }
+    found
 }
 
 /// Whether any generic function in `program` writes values of a type parameter as text.

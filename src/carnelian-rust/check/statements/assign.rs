@@ -35,6 +35,10 @@ impl Checker {
         }
 
         let wanted = known.or(said).or_else(|| self.empty_local(name, value));
+        if let Some(line) = self.assigned_lambda(name, before.clone(), wanted.as_ref(), value) {
+            return line;
+        }
+
         let previous = before.as_ref().map(|one| &one.place);
         let found = self.found.len();
         let hint = wanted.as_ref().filter(|_| !previous.is_some_and(|of| self.awaits_type(of)));
@@ -63,7 +67,7 @@ impl Checker {
     }
 
     /// Keeps the type known at the assignment until another write or a branch joins it.
-    fn let_name(
+    pub(crate) fn let_name(
         &mut self,
         name: &tree::Name,
         before: Option<Binding>,
@@ -279,21 +283,8 @@ impl Checker {
     /// The value a name gets. `wanted` is the type of the name, if it has one already.
     fn assigned(&mut self, name: &str, wanted: Option<&Type>, value: &tree::Expr) -> Expr {
         let Some(wanted) = wanted else {
-            let value = self.value(value);
-            if matches!(value.kind, ExprKind::Nothing) {
-                let message = format!("nothing says what `{name}` is when it is not None");
-                let write = format!("{name}: int | None = None");
-                self.wrong_type(value.span, message, "say its type", write);
-                return self.broken_at(value.span);
-            }
-
-            if value.ty == Type::None {
-                let message = format!("this gives nothing, and `{name}` needs a value");
-                self.wrong(Kind::Type, value.span, message);
-            }
-            return value;
+            return self.assigned_untyped(name, value);
         };
-
         self.expected(value, wanted, |given| format!("`{name}` is {wanted}, and this is {given}"))
     }
 }

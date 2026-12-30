@@ -50,7 +50,7 @@ impl Lowerer<'_> {
     /// Puts `list` in the order that `sort` asks for.
     pub(super) fn in_order(&mut self, sort: &Sort, list: Lowered, refs: bool, span: Span) -> Expr {
         let is_copied = sort.ty.is_plain() || refs;
-        if let Some(key) = sort.key.as_ref().filter(|key| key.value.may_act_or_stop()) {
+        if let Some(key) = sort.key.as_ref().filter(|key| self.key_may_act_or_stop(&key.value)) {
             return self.sort_by_keys(sort, key, list, is_copied, span);
         }
         if let Some((method, args)) = self.plain_order(sort, is_copied) {
@@ -62,7 +62,7 @@ impl Lowerer<'_> {
 
     /// `sorted(...)[0]`: a reference to the item that comes first, which needs no list in order.
     pub fn first_of(&mut self, sort: &Sort, span: Span) -> Option<(Expr, Rep)> {
-        if sort.key.as_ref().is_some_and(|key| key.value.may_act_or_stop()) {
+        if sort.key.as_ref().is_some_and(|key| self.key_may_act_or_stop(&key.value)) {
             return None;
         }
 
@@ -97,6 +97,9 @@ impl Lowerer<'_> {
         let Some(key) = &sort.key else {
             return Some(("sort", Vec::new()));
         };
+        if let Some(function) = self.direct_key_fn(sort, key, is_copied) {
+            return Some(("sort_by_key", vec![function]));
+        }
         if !ty.is_plain() {
             return None;
         }

@@ -141,7 +141,9 @@ impl Checker {
             tree::ExprKind::Text(text) => (ExprKind::Text(text.clone()), Type::Str),
             tree::ExprKind::Bytes(bytes) => (ExprKind::Bytes(bytes.clone()), Type::Bytes),
             tree::ExprKind::Bool(one) => (ExprKind::Bool(*one), Type::Bool),
-            tree::ExprKind::Name(name) => self.name(name, span),
+            tree::ExprKind::Name(name) => inside
+                .and_then(|wanted| self.callable_as_closure(value, wanted))
+                .unwrap_or_else(|| self.name(name, span)),
             tree::ExprKind::None => self.nothing(wanted),
             tree::ExprKind::IsNone { of, is_not } => self.is_none(of, *is_not),
 
@@ -160,7 +162,9 @@ impl Checker {
 
             tree::ExprKind::Await(inner) => self.wait_for(inner, inside, span),
             tree::ExprKind::Call { .. } => self.call(value, inside),
-            tree::ExprKind::Attribute { of, name } => self.attribute(of, name, value),
+            tree::ExprKind::Attribute { of, name } => inside
+                .and_then(|wanted| self.callable_as_closure(value, wanted))
+                .unwrap_or_else(|| self.attribute(of, name, value)),
 
             tree::ExprKind::Index { of, at } => self.index(of, at),
             tree::ExprKind::Slice { of, from, to, step } => self.slice(of, from, to, step),

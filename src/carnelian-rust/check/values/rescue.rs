@@ -25,6 +25,13 @@ impl Checker {
         self.rescues.last().is_some_and(|frame| matches!(frame.how, Rescue::Stop))
     }
 
+    /// Marks the innermost `or raise` / `or stop` frame as used after reporting a failing callable.
+    pub fn mark_rescue_used(&mut self) {
+        if let Some(frame) = self.rescues.last_mut() {
+            frame.is_used = true;
+        }
+    }
+
     /// `value or how`. It is for every call in `value` that may fail. When there is none, it is for
     /// a value that does not count as true.
     pub fn rescued(

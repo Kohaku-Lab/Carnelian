@@ -1,6 +1,7 @@
 //! Minima and maxima with an optional default and key.
 
 use crate::check::checker::Checker;
+use crate::check::values::calls::sorting::wrap_held;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
@@ -62,7 +63,7 @@ impl Checker {
             let (kind, ty) = checker.once("otherwise", default, |checker, no| {
                 let condition = Box::new(checker.truth(items.clone()));
                 let keys = key.map_or(&[][..], std::slice::from_ref);
-                let mut sort = checker.order(items, keys, span);
+                let (mut sort, held) = checker.order(items, keys, span);
                 let made = |kind, ty| Expr { kind, ty, span };
                 if function == Function::Max {
                     sort.reverse = Some(made(ExprKind::Bool(true), Type::Bool));
@@ -81,7 +82,7 @@ impl Checker {
 
                 let ty = no.ty.clone();
                 let (yes, no) = (Box::new(yes), Box::new(no));
-                made(ExprKind::Choice { condition, yes, no }, ty)
+                wrap_held(made(ExprKind::Choice { condition, yes, no }, ty), held)
             });
             Expr { kind, ty, span }
         })

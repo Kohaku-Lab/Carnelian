@@ -1162,3 +1162,192 @@ def main():
     began = time.perf_counter()
     assert run(folder, program)[:2] == (0, "4999950000 0 {3}\n")
     assert time.perf_counter() - began < 25
+
+
+def test_key_functions_codegen_stdlib_and_stops(folder: Path):
+    """Functions and methods work in key= and std.seq without Arc, preserving stop lines."""
+    direct = """
+class Talk:
+    name: str
+    start: int
+
+    def size(self) -> int:
+        return self.start
+
+def begins(talk: Talk) -> int:
+    return talk.start
+
+def main():
+    talks = [Talk("b", 2), Talk("a", 1)]
+    talks.sort(key=begins)
+    talks.sort(key=Talk.size)
+    print(talks[0].name)
+"""
+    source = folder / "direct.crn"
+    source.write_text(direct, encoding="utf-8")
+    out = folder / "direct.rs"
+    built = subprocess.run(
+        [sys.executable, "-m", "carnelian", "build", str(source), "-o", str(out)],
+        cwd=folder,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert built.returncode == 0, built.stderr
+    rust = out.read_text(encoding="utf-8")
+    assert "talks.sort_by_key(begins);" in rust
+    assert "talks.sort_by_key(Talk::size);" in rust
+    assert "Arc<" not in rust
+
+    program = """
+from std.seq import grouped, partition, count_where
+
+class Talk:
+    name: str
+    start: int
+
+    def size(self) -> int:
+        return self.start
+
+def begins(talk: Talk) -> int:
+    return talk.start
+
+def sort_with[T](xs: list[T], key_fn: (T) -> int) -> list[T]:
+    return sorted(xs, key=key_fn)
+
+def make_key() -> (int) -> int:
+    print("make_key")
+    return lambda n: -n
+
+def main():
+    talks = [Talk("b", 2), Talk("a", 1), Talk("c", 2)]
+    print([t.name for t in sort_with(talks, begins)], sort_with(["bb", "a"], len))
+    print(grouped(["bb", "a", "cc"], key=len), grouped(key=len, items=["bb", "a"]))
+    print(grouped(["B", "a", "b"], key=str.lower))
+    print(grouped(talks, key=Talk.size), grouped([-3, 2, 3], key=abs))
+    print(partition(["a", "1", "b", "2"], str.isdigit), count_where(["A", "b", "C"], str.isupper))
+    how = lambda n: n % 2
+    print(grouped([1, 2, 3, 4], key=how))
+    empty: list[int] = []
+    print(sorted([1, 2, 3], key=make_key()), sorted(empty, key=make_key()))
+"""
+    expected = (
+        "['a', 'b', 'c'] ['a', 'bb']\n"
+        "{2: ['bb', 'cc'], 1: ['a']} {2: ['bb'], 1: ['a']}\n"
+        "{'b': ['B', 'b'], 'a': ['a']}\n"
+        "{2: [Talk(name='b', start=2), Talk(name='c', start=2)], 1: [Talk(name='a', start=1)]} "
+        "{3: [-3, 3], 2: [2]}\n"
+        "(['1', '2'], ['a', 'b']) 2\n"
+        "{1: [1, 3], 0: [2, 4]}\n"
+        "make_key\nmake_key\n"
+        "[3, 2, 1] []\n"
+    )
+    assert run(folder, program) == (0, expected, "")
+
+    overflow = """
+def main():
+    print(sorted([-9223372036854775808], key=abs))
+"""
+    code, _, err = run(folder, overflow)
+    assert code == 101 and "main.crn:3:" in err, err
+
+    divzero = """
+def inv(n: int) -> int:
+    return 10 // n
+
+def main():
+    print(min([0], key=inv))
+"""
+    code, _, err = run(folder, divzero)
+    assert code == 101 and "main.crn:3:" in err and "division by zero" in err, err
+
+
+def test_key_functions_refuse_invalid_callables(folder: Path):
+    """Failing, mutating, async, wrong-type, or aliasing callables are refused as keys."""
+    program = """
+from std.seq import grouped
+
+class Talk:
+    name: str
+    start: int
+
+    def size(self) -> int:
+        return self.start
+
+    def bump(mutable self) -> int:
+        self.start += 1
+        return self.start
+
+    def parse(self) -> int raises ParseError:
+        return int(self.name) or raise
+
+    async def later(self) -> int:
+        return self.start
+
+def bad_raise(x: str) -> int raises ParseError:
+    return int(x) or raise
+
+def bad_mut(mutable t: Talk) -> int:
+    t.start += 1
+    return t.start
+
+async def bad_async(t: Talk) -> int:
+    return t.start
+
+def two(a: int, b: int) -> int:
+    return a + b
+
+async def main() raises ParseError:
+    talks = [Talk("1", 1)]
+    print(sorted(["2", "1"], key=int))
+    print(sorted(["2", "1"], key=int) or raise)
+    print(sorted(["2", "1"], key=bad_raise) or raise)
+    print(sorted([b"a"], key=bytes.decode) or raise)
+    print(sorted(talks, key=Talk.parse))
+    print(sorted(talks, key=Talk.bump))
+    print(sorted(talks, key=bad_mut))
+    print(sorted([[1], [2]], key=list.pop))
+    print(sorted(talks, key=bad_async))
+    print(sorted(talks, key=Talk.later))
+    print(sorted([1, 2], key=str.lower))
+    print(sorted([1, 2], key=Talk.size))
+    print(sorted([1, 2], key=lambda a, b: a + b))
+    print(sorted([1, 2], key=two))
+    print(sorted([1, 2], key=3))
+    xs = [1, 2]
+    how = lambda n: n + len(xs)
+    xs.sort(key=how)
+    print(grouped(["2", "1"], key=int))
+    print(grouped(talks, key=Talk.bump))
+"""
+    source = folder / "bad_keys.crn"
+    source.write_text(program, encoding="utf-8")
+    checked = subprocess.run(
+        [sys.executable, "-m", "carnelian", "check", str(source)],
+        cwd=folder,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    code, err = checked.returncode, checked.stderr
+    assert code == 1
+    for expected in (
+        "`int` may fail, and cannot be used as a `key`",
+        "`bad_raise` may fail, and cannot be used as a `key`",
+        "`bytes.decode` may fail, and cannot be used as a `key`",
+        "`Talk.parse` may fail, and cannot be used as a `key`",
+        "`Talk.bump` changes what it is given, and a `key` only looks at the items",
+        "`bad_mut` changes what it is given, and a `key` only looks at the items",
+        "`list.pop` changes what it is given, and a `key` only looks at the items",
+        "`bad_async` is async and cannot be used as a `key`",
+        "`Talk.later` is async and cannot be used as a `key`",
+        "`str.lower` takes str, and the items are int",
+        "`Talk.size` takes Talk, and the items are int",
+        "a `key` takes one item",
+        "`two` also needs `b`",
+        "a `key` is a function for one item, and this is int",
+        "this looks at `xs` while it is being sorted",
+        "`int` may fail, and cannot be used as a callback",
+        "`Talk.bump` changes what it is given, and such a function cannot",
+    ):
+        assert expected in err, (expected, err)

@@ -48,7 +48,10 @@ impl Checker {
         let is_open = !choice.names.is_empty();
         let mut all: Vec<(usize, &tree::Arg)> = args.iter().enumerate().collect();
         all.sort_by_key(|(_, arg)| {
-            is_open && (says_no_type(&arg.value) || self.is_untold(&arg.value))
+            is_open
+                && (says_no_type(&arg.value)
+                    || self.is_untold(&arg.value)
+                    || self.is_unbound_callable(&arg.value))
         });
 
         for (written, arg) in all {
@@ -147,7 +150,8 @@ impl Checker {
         choice: &mut Choice,
         arg: &tree::Expr,
     ) -> Expr {
-        let guide = needs_guide(arg).then(|| wanted.clone());
+        let guide =
+            (needs_guide(arg) || matches!(&wanted, Type::Function(_))).then(|| wanted.clone());
         let value = self.value_as(arg, guide.as_ref());
         wanted.learn(&value.ty, &choice.names, &mut choice.chosen);
         wanted = wanted.with(&choice.chosen);
@@ -194,8 +198,9 @@ impl Checker {
 
     /// Preserves the order of effects across named arguments.
     fn waiting(&mut self, head: &Head, order: &[usize], args: &mut [Expr]) -> Vec<(VarId, Expr)> {
-        let is_active =
-            |arg: &Expr| !matches!(arg.kind, ExprKind::Lend(_)) && arg.may_act_or_stop();
+        let is_active = |arg: &Expr| {
+            !matches!(arg.kind, ExprKind::Lend(_) | ExprKind::Closure(_)) && arg.may_act_or_stop()
+        };
         let active: Vec<_> = order.iter().copied().filter(|at| is_active(&args[*at])).collect();
         if active.is_sorted() {
             return Vec::new();

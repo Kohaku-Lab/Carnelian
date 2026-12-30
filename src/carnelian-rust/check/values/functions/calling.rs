@@ -67,7 +67,7 @@ impl Checker {
     }
 
     /// The call with its values.
-    fn called_value(
+    pub fn called_value(
         &mut self,
         of: Expr,
         args: Vec<Expr>,

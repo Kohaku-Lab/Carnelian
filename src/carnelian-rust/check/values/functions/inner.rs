@@ -1,9 +1,11 @@
 //! `def` in a function.
 
 use crate::check::checker::Checker;
+use crate::check::flow::Binding;
 use crate::check::values::functions::names::given_in;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, Role, StmtKind};
+use crate::source::Span;
 use crate::syntax::tree::{self, TypeForm};
 use crate::types::{Taken, Type};
 
@@ -49,9 +51,66 @@ impl Checker {
         self.name_var(&one.name, var);
         if one.params.iter().any(|param| matches!(param.ty.form, TypeForm::LeftOut)) {
             let params = one.params.iter().map(|param| param.name.clone());
-            self.left_out.insert(var, params.collect());
+            self.left_out.insert(var, (params.collect(), None));
         }
         vec![StmtKind::Set { var, value, is_first: true }]
+    }
+
+    /// `name = lambda ...: ...` without a known type; its parameters are learned from its first use.
+    pub fn assigned_lambda(
+        &mut self,
+        name: &tree::Name,
+        before: Option<Binding>,
+        wanted: Option<&Type>,
+        value: &tree::Expr,
+    ) -> Option<StmtKind> {
+        let tree::ExprKind::Lambda(one) = &value.kind else { return None };
+        if wanted.is_some() || one.params.is_empty() {
+            return None;
+        }
+
+        let params: Vec<(tree::Name, Taken)> = one
+            .params
+            .iter()
+            .map(|param| {
+                let ty = self.told.get(&param.span.start).cloned().unwrap_or(Type::Broken);
+                (param.clone(), Taken { ty, is_open: false, is_own: false })
+            })
+            .collect();
+
+        let ready = params.iter().all(|(_, taken)| taken.ty != Type::Broken);
+        let (kind, ty) = self.closure(&params, None, value.span, |checker| {
+            if !ready {
+                return (Vec::new(), None, Type::Broken);
+            }
+            let body = checker.value(&one.value);
+            let gives = body.ty.clone();
+            (Vec::new(), Some(body), gives)
+        });
+
+        let expr = Expr { kind, ty: ty.clone(), span: value.span };
+        let line = self.let_name(name, before, ty, expr);
+        if let StmtKind::Set { var, .. } = &line {
+            self.left_out.insert(*var, (one.params.clone(), Some(value.span)));
+        }
+        Some(line)
+    }
+
+    /// Evaluates an untyped assignment value, rejecting bare `None` and void calls.
+    pub fn assigned_untyped(&mut self, name: &str, value: &tree::Expr) -> Expr {
+        let value = self.value(value);
+        if matches!(value.kind, crate::program::ExprKind::Nothing) {
+            let message = format!("nothing says what `{name}` is when it is not None");
+            let write = format!("{name}: int | None = None");
+            self.wrong_type(value.span, message, "say its type", write);
+            return self.broken_at(value.span);
+        }
+
+        if value.ty == Type::None {
+            let message = format!("this gives nothing, and `{name}` needs a value");
+            self.wrong(Kind::Type, value.span, message);
+        }
+        value
     }
 
     /// Checks that a function in another one asks for nothing that only one at the left edge can have.
@@ -97,7 +156,11 @@ impl Checker {
             _ => None,
         };
         let function = var.map(|var| &self.vars[var].ty);
-        let names = var.and_then(|var| self.left_out.get(&var)).into_iter().flatten();
+        let names = var
+            .and_then(|var| self.left_out.get(&var))
+            .map(|(names, _)| names.as_slice())
+            .into_iter()
+            .flatten();
 
         names.enumerate().filter(move |(at, name)| {
             let is_said = match function {
@@ -110,6 +173,18 @@ impl Checker {
 
     /// Notes what a function takes where it is used. Its lines are then read again.
     pub fn tell(&mut self, value: &tree::Expr, takes: &[Type]) {
+        let total = match &value.kind {
+            tree::ExprKind::Name(name) => self
+                .place_of(name, true)
+                .and_then(|one| one.root())
+                .and_then(|var| self.left_out.get(&var))
+                .map(|(names, _)| names.len()),
+            _ => None,
+        };
+        if total != Some(takes.len()) {
+            return;
+        }
+
         let is_known = |ty: &Type| !ty.has(&|one| *one == Type::Broken) && *ty != Type::None;
         let told = self.untold(value).filter_map(|(at, name)| {
             let ty = takes.get(at).filter(|ty| is_known(ty))?;
@@ -123,12 +198,31 @@ impl Checker {
 
     /// Says which parameters have no type, when nothing in the whole function told it.
     pub fn all_are_told(&mut self) {
-        let left_out: Vec<tree::Name> = self.left_out.values().flatten().cloned().collect();
-        for name in left_out {
-            let is_said = self.vars.iter().any(|var| {
-                var.site == name.span.start && var.name == name.text && var.ty != Type::Broken
-            });
-            if !is_said {
+        let mut entries: Vec<(Vec<tree::Name>, Option<Span>)> =
+            self.left_out.values().cloned().collect();
+        entries.sort_by_key(|(names, span)| {
+            span.map(|s| s.start).or_else(|| names.first().map(|n| n.span.start))
+        });
+
+        for (names, lambda) in entries {
+            let is_missing = |name: &tree::Name| {
+                !self.vars.iter().any(|var| {
+                    var.site == name.span.start && var.name == name.text && var.ty != Type::Broken
+                })
+            };
+            let missing: Vec<tree::Name> = names.into_iter().filter(is_missing).collect();
+            if missing.is_empty() {
+                continue;
+            }
+
+            if let Some(span) = lambda {
+                let message = "nothing says what this `lambda` takes".to_owned();
+                let write = "def f(x: int) -> int:".to_owned();
+                self.wrong_type(span, message, "make it a function", write);
+                continue;
+            }
+
+            for name in missing {
                 let message = format!("nothing says what `{}` is", name.text);
                 self.wrong_type(name.span, message, "say it", format!("{}: int", name.text));
             }

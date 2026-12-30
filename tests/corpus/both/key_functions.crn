@@ -1,0 +1,87 @@
+"""Functions, methods, built-ins, and local lambdas passed to key=."""
+
+
+class Talk:
+    name: str
+    start: int
+    score: float
+
+    def size(self) -> int:
+        return self.start
+
+    def label(self) -> str:
+        return self.name
+
+    @staticmethod
+    def rank(talk: Talk) -> int:
+        return -talk.start
+
+
+class Priority:
+    level: int
+
+    def __lt__(self, other: Priority) -> bool:
+        return self.level < other.level
+
+    def __le__(self, other: Priority) -> bool:
+        return self.level <= other.level
+
+    def __eq__(self, other: Priority) -> bool:
+        return self.level == other.level
+
+
+def begins(talk: Talk) -> int:
+    return talk.start
+
+
+def rating(talk: Talk) -> float:
+    return talk.score
+
+
+def priority(talk: Talk) -> Priority:
+    return Priority(talk.start)
+
+
+def noisy(n: int) -> int:
+    print("noisy", n)
+    return -n
+
+
+def scaled(n: int, factor: int = 2) -> int:
+    return n * factor
+
+
+def main():
+    talks = [Talk("b", 2, 1.5), Talk("a", 1, 0.5), Talk("c", 2, 1.0)]
+    print(sorted(talks, key=begins)[0].name, max(talks, key=begins).name)
+    print([t.name for t in sorted(talks, key=begins, reverse=True)])
+    print([t.name for t in sorted(talks, key=Talk.size)])
+    print([t.name for t in sorted(talks, key=Talk.label)])
+    print([t.name for t in sorted(talks, key=Talk.rank)])
+    print([t.name for t in sorted(talks, key=rating)])
+    print([t.name for t in sorted(talks, key=priority)])
+
+    talks.sort(key=begins)
+    print([t.name for t in talks])
+    talks.sort(key=Talk.label, reverse=True)
+    print([t.name for t in talks])
+
+    print(sorted(["B", "a", "b"], key=str.lower))
+    print(sorted(["bb", "a", "cc"], key=len), max(["bb", "a", "cc"], key=len))
+    print(min("bb", "a", "ccc", key=len), max("bb", "a", "ccc", key=len))
+    print(sorted([-3, 2, -1], key=abs), sorted([1.5, -0.5, 2.2], key=int))
+    print(sorted([3, 1, 2], key=scaled))
+
+    how = lambda n: -n
+    print(sorted([1, 2, 3], key=how))
+
+    def rev(n):
+        return -n
+
+    print(sorted([1, 2, 3], key=rev))
+    print(sorted([5], key=noisy), min([6], key=noisy), max([7], key=noisy))
+
+    fallback = Talk("none", 0, 0.0)
+    empty: list[Talk] = []
+    print(min(talks, key=begins, default=fallback).name)
+    print(max(empty, key=begins, default=fallback).name)

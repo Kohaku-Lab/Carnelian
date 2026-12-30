@@ -297,7 +297,8 @@ Read each `for` and `if` from left to right. Use braces for a set (`{len(w) for 
 `any(price < 100 for price in prices)`. `max(prices, default=0)` evaluates the default even for a nonempty list.
 
 `sorted` returns a new list; `xs.sort()` changes `xs`. Both are stable and accept `key` and `reverse`, as in
-`sorted(words, key=lambda word: len(word))`. `min` and `max` also accept a key or several values.
+`sorted(words, key=len)`, `sorted(words, key=str.lower)`, or `sorted(words, key=lambda word: len(word))`.
+`min` and `max` also accept a key or several values.
 
 `map(f, xs)` applies a function to each item. `filter(test, xs)` keeps matches and `filter(None, xs)` keeps
 truthy items. Like `zip`, they process one item at a time. `list(...)` collects the results.

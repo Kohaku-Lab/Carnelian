@@ -234,7 +234,8 @@ pub struct Checker {
     /// Where a value of a crate is given away that nobody can copy.
     pub handed_on: HashSet<usize>,
     /// The parameters of functions in this one that have no type, by the variable of such a function.
-    pub left_out: HashMap<VarId, Vec<tree::Name>>,
+    /// The optional span is set for an assigned `lambda`, so an unused one keeps its `lambda` message.
+    pub left_out: HashMap<VarId, (Vec<tree::Name>, Option<Span>)>,
     /// The type of such a parameter, by its place, as soon as a use of the function told it.
     pub told: HashMap<usize, Type>,
     /// Whether the next object that is made stands behind a `raise`.
