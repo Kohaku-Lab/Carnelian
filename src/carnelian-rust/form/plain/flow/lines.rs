@@ -53,6 +53,8 @@ impl<'a> Plain<'a> {
     fn step(&mut self, line: &'a Line) -> Vec<Stmt> {
         let kinds = match &line.step {
             Step::Leave { to, with } => return self.leave(line, *to, *with),
+            Step::Loop { way, body } => return self.repeats(*way, body),
+            Step::Scope { way, body, closes } => return self.scope(*way, body, closes),
             Step::Make { into, what: Make::Closure { params, body, .. } } => {
                 vec![self.closure(line, *into, params, body)]
             }
@@ -62,8 +64,6 @@ impl<'a> Plain<'a> {
             Step::Choose { yes, no, .. } => self.choose(line, yes, no),
             Step::Open { shape, parts, no, .. } => self.open(line, shape, parts, no),
 
-            Step::Loop { way, body } => vec![self.repeats(*way, body)],
-            Step::Scope { way, body, closes } => self.scope(*way, body, closes),
             Step::Catch { number, body, handlers } => self.catch(*number, body, handlers),
             _ => self.single(line),
         };
@@ -86,22 +86,25 @@ impl<'a> Plain<'a> {
     }
 
     /// Lines that run until something leaves them. Without a way to a second round they are a block.
-    fn repeats(&mut self, way: usize, body: &'a [Line]) -> StmtKind {
+    fn repeats(&mut self, way: usize, body: &'a [Line]) -> Vec<Stmt> {
+        let span = self.span;
         self.frames.push(Frame::Way(way));
         let lines = self.lines(body);
         self.frames.pop();
 
         let label = self.label(way);
         let is_once = ends(body) && !goes_to(body, Way::Again(way));
-        match label {
+        let kind = match label {
             Some(label) if is_once => labelled(label, lines),
-            None if is_once => StmtKind::Value(block(lines)),
+            None if is_once => return lines,
             label => StmtKind::While { label, condition: None, body: lines },
-        }
+        };
+        vec![Stmt { kind, span }]
     }
 
     /// Lines that something leaves, with what runs on every way out.
-    fn scope(&mut self, way: usize, body: &'a [Line], closes: &'a [Line]) -> Vec<StmtKind> {
+    fn scope(&mut self, way: usize, body: &'a [Line], closes: &'a [Line]) -> Vec<Stmt> {
+        let span = self.span;
         self.frames.push(Frame::Way(way));
         self.frames.push(Frame::Closes(closes));
         let mut lines = self.lines(body);
@@ -112,11 +115,12 @@ impl<'a> Plain<'a> {
         if !ends(body) {
             lines.extend(self.lines(closes));
         }
-        vec![match self.label(way) {
+        let kind = match self.label(way) {
             Some(label) => labelled(label, lines),
-            None if lines.is_empty() => return Vec::new(),
+            None if ends(body) || lines.is_empty() => return lines,
             None => StmtKind::Value(block(lines)),
-        }]
+        };
+        vec![Stmt { kind, span }]
     }
 
     /// The label of a loop or a scope, if something goes there.
