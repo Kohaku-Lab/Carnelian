@@ -20,6 +20,8 @@ pub enum How {
     Used,
     /// An assignment takes this slot as its value.
     Assigned,
+    /// In a function that gets it with each call, and so not here.
+    Within,
 }
 
 /// One time that a slot is named, with the blocks around it, and whether each repeats.
@@ -58,8 +60,15 @@ pub fn look(
             found(slot, Seen { how, around: around.clone(), at, other });
         });
 
+        let params = match &line.step {
+            Step::Make { what: Make::Closure { params, .. }, .. } => params.as_slice(),
+            _ => &[],
+        };
         for (lines, repeats) in below(&line.step) {
-            look(lines, around, repeats, found);
+            look(lines, around, repeats, &mut |slot, seen| match params.contains(&slot) {
+                true => found(slot, Seen { how: How::Within, ..seen }),
+                false => found(slot, seen),
+            });
         }
     }
     around.pop();

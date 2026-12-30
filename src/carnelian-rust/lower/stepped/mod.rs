@@ -12,7 +12,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::names::{name, own_name};
+use crate::lower::names::{name, own_name, unused_name};
 use crate::lower::plan::Plan;
 use crate::lower::stepped::flow::{Frame, Slots};
 use crate::lower::types::owned;
@@ -170,7 +170,12 @@ impl Lowerer<'_> {
             let rust = given.filter(|_| !receiver).unwrap_or_else(|| {
                 let own =
                     if receiver { "this".to_owned() } else { own_name(&empty.vars[slot].name) };
-                let own = if slots.is_used(slots.of(slot)) { own } else { format!("_{own}") };
+                let one = slots.of(slot);
+                let own = match slots.is_used(one) && !slots.is_replaced(one) {
+                    true => own,
+                    false => unused_name(&own),
+                };
+
                 let mut names = std::iter::once(own.clone())
                     .chain((2..).map(|number| format!("{own}_{number}")));
                 names.find(|one| !taken.contains(one)).unwrap_or_default()

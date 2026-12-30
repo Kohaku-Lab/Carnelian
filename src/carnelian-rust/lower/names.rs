@@ -97,3 +97,8 @@ pub fn module_name(text: &str) -> String {
 pub fn name(text: &str) -> String {
     rust_ident(text, RustKind::Local)
 }
+
+/// The name of a variable that nobody looks at.
+pub fn unused_name(name: &str) -> String {
+    format!("_{}", name.trim_start_matches("r#"))
+}

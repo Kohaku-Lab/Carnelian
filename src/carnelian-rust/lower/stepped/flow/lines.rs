@@ -39,6 +39,15 @@ impl<'s> Stepped<'s, '_> {
             });
             let mut kinds: Vec<StmtKind> = begins.collect();
 
+            if let Step::Rust(written) = &line.step {
+                out.extend(kinds.into_iter().map(|kind| Stmt { kind, span: line.span }));
+                out.extend(written.iter().map(|one| {
+                    let kind = if one.in_text { StmtKind::RustInText } else { StmtKind::Rust };
+                    Stmt { kind: kind(one.text.clone()), span: one.span }
+                }));
+                break;
+            }
+
             kinds.extend(self.step(&line.step));
             out.extend(kinds.into_iter().map(|kind| Stmt { kind, span: line.span }));
 
@@ -90,13 +99,8 @@ impl<'s> Stepped<'s, '_> {
             Step::Catch { number, body, handlers } => self.catch(*number, body, handlers),
 
             Step::Leave { to, with } => self.leave(*to, *with),
-            Step::Rust(lines) => {
-                let line = |one: &crate::syntax::tree::RustLine| match one.in_text {
-                    true => StmtKind::RustInText(one.text.clone()),
-                    false => StmtKind::Rust(one.text.clone()),
-                };
-                lines.iter().map(line).collect()
-            }
+            // Each of its lines has a place of its own, which `lines` keeps.
+            Step::Rust(_) => Vec::new(),
         }
     }
 

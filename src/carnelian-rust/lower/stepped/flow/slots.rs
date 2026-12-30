@@ -21,6 +21,7 @@ pub struct Slots {
     put_at_once: HashSet<Slot>,
     changes: HashSet<Slot>,
     used: HashSet<Slot>,
+    replaced: HashSet<Slot>,
     /// Unnamed pointers assigned once, at their last use in the block that made them.
     pub movable: HashSet<Slot>,
 }
@@ -56,11 +57,17 @@ impl Slots {
 
     /// Notes where a variable begins.
     fn settle(&mut self, slot: Slot, seen: &[Seen], is_given: bool) {
-        let overwritten = matches!(seen, [first, next, ..] if first.how == How::First
-            && next.how == How::Again && first.around == next.around && first.at < next.at);
-        let read = |one: &Seen| matches!(one.how, How::Used | How::Assigned);
-        if !overwritten && seen.iter().any(read) {
+        let read = |one: &Seen| matches!(one.how, How::Used | How::Assigned | How::Within);
+        if seen.iter().any(read) {
             self.used.insert(slot);
+        }
+
+        let mut here = seen.iter().filter(|one| one.how != How::Within);
+        if let (Some(first), Some(next)) = (here.next(), here.next()) {
+            let is_next = first.around == next.around && first.at < next.at;
+            if is_next && first.how == How::First && next.how == How::Again {
+                self.replaced.insert(slot);
+            }
         }
         let gets = |how: How| seen.iter().filter(move |one| one.how == how).collect::<Vec<_>>();
 
@@ -121,6 +128,11 @@ impl Slots {
         self.changes.contains(&slot)
     }
 
+    /// Whether nobody looks at its first value.
+    pub fn is_replaced(&self, slot: Slot) -> bool {
+        self.replaced.contains(&slot)
+    }
+
     /// Whether anything looks at it.
     pub fn is_used(&self, slot: Slot) -> bool {
         self.used.contains(&slot)
@@ -136,7 +148,7 @@ fn same(body: &Body, all: &[(Slot, Seen)]) -> Vec<Slot> {
         match seen.how {
             How::First if !written[*slot] => written[*slot] = true,
             How::First | How::Again => changing[*slot] = true,
-            How::Assigned | How::Used => {}
+            How::Assigned | How::Used | How::Within => {}
         }
     }
 

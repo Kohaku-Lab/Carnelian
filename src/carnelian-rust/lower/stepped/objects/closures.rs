@@ -1,6 +1,7 @@
 //! A callable value with its own parameters, body and captured slots.
 
 use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::lower::names::unused_name;
 use crate::lower::stepped::Stepped;
 use crate::lower::types::{handed_over, owned, read, viewed};
 use crate::program::Mode;
@@ -46,6 +47,9 @@ impl<'s> Stepped<'s, '_> {
                 };
 
                 let name = self.name(slot);
+                if !self.slots.is_used(slot) {
+                    return format!("{}: {ty}", unused_name(&name));
+                }
                 if arg.is_open && arg.ty.is_plain() {
                     body.push(self.binding(slot, Expr::name(&name).deref()));
                 }

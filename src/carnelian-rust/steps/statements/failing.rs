@@ -133,6 +133,14 @@ impl Writer {
     /// `assert condition, message`. Without a message it says what the program does, and the two values that were
     /// compared if it `shows_values`.
     pub fn asserts(&mut self, condition: &Expr, message: Option<&Expr>, shows_values: bool) {
+        if matches!(condition.kind, ExprKind::Bool(false)) {
+            let said = match message {
+                Some(message) => self.value(message),
+                None => self.says(condition, None),
+            };
+            return self.leave(Way::Stop, Some(said));
+        }
+
         let (on, pair) = match shows_values {
             true => self.asks(condition),
             false => (self.value(condition), None),
