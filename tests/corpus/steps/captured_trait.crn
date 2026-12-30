@@ -1,0 +1,29 @@
+"""Use an any parameter in a callback."""
+
+
+trait Named:
+    def name(self) -> str
+
+
+class Person(Named):
+    title: str
+
+    def name(self) -> str:
+        return self.title
+
+
+def greet(person: any Named) -> str:
+    return f"hello {person.name()}"
+
+
+def ask(work: () -> str):
+    print(work())
+
+
+def show(person: any Named):
+    ask(lambda: greet(person))
+    print(person.name())
+
+
+def main():
+    show(Person("Alice"))

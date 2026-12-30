@@ -75,6 +75,7 @@ impl<'s> Stepped<'s, '_> {
             let value = match kept.ty {
                 Type::Str => name.method("as_str", vec![]),
                 Type::Bytes => name.method("as_slice", vec![]),
+                Type::Any(..) => name.method("as_ref", vec![]),
                 _ => name.borrow(),
             };
             body.push(self.binding(slot, value));

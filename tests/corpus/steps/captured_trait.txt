@@ -1,0 +1,28 @@
+greet
+call t1 = Named.name(person)
+call t2 = format "hello " _(t1)
+leave to the caller with t2
+
+ask
+call t1 = Value(work)
+call Builtin(Print)(t1)
+
+show
+make t2 = lambda keeping person:
+  call t1 = greet(person)
+  leave to the caller with t1
+call ask(t2)
+call t3 = Named.name(person)
+call Builtin(Print)(t3)
+
+main
+make t0 = Text("Alice")
+call t1 = new Person(t0)
+call t2 = As(t1)
+call show(t2)
+
+Person.name
+name t1 = self.title
+leave to the caller with t1
+
+Named.name
