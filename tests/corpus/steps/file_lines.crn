@@ -1,0 +1,11 @@
+"""A Rust iterator can give a line, reach the end, or fail while reading."""
+
+from rust.std.fs import File
+from rust.std.io import BufReader
+
+
+def lines(path: str) -> list[str] raise IoError:
+    found: list[str] = []
+    for line in BufReader(File.open(path) or raise).lines() or raise:
+        found.append(line)
+    return found

@@ -95,7 +95,8 @@ impl Stepped<'_, '_> {
     pub fn takes(&mut self, into: Option<Slot>, value: Expr) -> Vec<StmtKind> {
         vec![match into {
             Some(slot) if matches!(self.body.slots[slot].kind, crate::steps::Kind::Walk) => {
-                StmtKind::Let { mutable: true, name: self.name(slot), ty: None, value: Some(value) }
+                let mutable = !super::is_pointer(&self.body.slots[slot]);
+                StmtKind::Let { mutable, name: self.name(slot), ty: None, value: Some(value) }
             }
             Some(into) => self.first(into, value, false),
             None => StmtKind::Value(value),
@@ -122,7 +123,7 @@ impl Stepped<'_, '_> {
         let as_it_is: Keeps = Box::new(|value| value);
 
         match does {
-            Does::Next => return Some((self.next(args[0]), as_it_is)),
+            Does::Next { fails } => return Some((self.next(args[0], *fails), as_it_is)),
             Does::Entry(seen) => return Some((self.entry(args[0], args[1], *seen), as_it_is)),
             Does::Items => return Some((self.items(args[0])?, Box::new(shared))),
             Does::HashOwn => {

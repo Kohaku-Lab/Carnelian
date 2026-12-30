@@ -267,8 +267,10 @@ pub enum Does {
     Range {
         is_back: bool,
     },
-    /// The next item, or `None` behind the last.
-    Next,
+    /// The next item, or `None` behind the last. An item may carry an error.
+    Next {
+        fails: bool,
+    },
     /// The way through a dict or a set.
     Walk,
     /// The next entry on this way, or `None` behind the last. The program stops if one came or went.

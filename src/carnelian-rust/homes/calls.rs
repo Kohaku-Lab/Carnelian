@@ -80,7 +80,7 @@ impl Flow<'_> {
 
             Does::Crate(call) => self.of_crate(into, call, args),
 
-            Does::Next => {
+            Does::Next { .. } => {
                 if let Some(sources) = self.sources.get(&args[0]) {
                     self.walking.extend(sources);
                 }

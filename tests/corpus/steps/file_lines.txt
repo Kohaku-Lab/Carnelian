@@ -1,0 +1,19 @@
+lines
+make t3 = []
+name found = t3
+call t4 = crate open(path)
+failed error5:
+  leave failed to the caller with error5
+call t6 = HandsOver(t4)
+call t7 = crate new(t6)
+call t8 = HandsOver(t7)
+call walk9 = crate lines(t8)
+loop 1:
+  call t10 = Next(walk9)
+  failed error11:
+    leave failed to the caller with error11
+  open t10 as Some(t12), or
+    leave behind 1
+  name line = t12
+  call Part(Append)(found, line)
+leave to the caller with found

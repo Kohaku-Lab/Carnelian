@@ -7,14 +7,21 @@ use crate::types::Type;
 
 impl Stepped<'_, '_> {
     /// The next item of something that is gone through.
-    pub fn next(&mut self, walk: Slot) -> Expr {
-        match self.files.get(&walk).copied() {
+    pub fn next(&mut self, walk: Slot, fails: bool) -> Expr {
+        let iterator = match self.files.get(&walk).copied() {
             Some(file) => {
                 let file = Expr::Name(self.name(file)).method("borrow_mut", vec![]).deref();
-                let lines = self.low.help(Helper::Lines, vec![Expr::BorrowMut(Box::new(file))]);
-                lines.method("next", vec![]).method("transpose", vec![])
+                self.low.help(Helper::Lines, vec![Expr::BorrowMut(Box::new(file))])
             }
-            None => Expr::Name(self.name(walk)).method("next", vec![]),
+            None if crate::lower::stepped::is_pointer(&self.body.slots[walk]) => self.changed(walk),
+            None => Expr::Name(self.name(walk)),
+        };
+
+        let next = iterator.method("next", vec![]);
+        if fails {
+            next.method("transpose", vec![])
+        } else {
+            next
         }
     }
 

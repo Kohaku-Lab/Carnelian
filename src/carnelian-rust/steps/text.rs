@@ -162,6 +162,7 @@ impl Text<'_> {
             }
             Does::New { class, .. } => format!("new {class}"),
             Does::Crate(one) => format!("crate {}", crate_name(one)),
+            Does::Next { .. } => "Next".to_owned(),
 
             Does::Format(pieces) => {
                 let pieces = pieces.iter().map(|piece| match piece {

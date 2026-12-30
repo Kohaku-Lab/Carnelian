@@ -156,7 +156,7 @@ impl Writer {
 
         let way = self.way();
         let body = self.block(|writer| {
-            let next = (Does::Next, vec![walk]);
+            let next = (Does::Next { fails: false }, vec![walk]);
             let at = writer.next_of_walk(next, &Type::Int, None, Way::Behind(way));
             inner(writer, at);
         });
@@ -168,7 +168,7 @@ impl Writer {
         match walk {
             Walk::List { .. } => Got::One(self.next_of_list(walk, end)),
             Walk::Next { walk, item, fails } => {
-                let next = (Does::Next, vec![*walk]);
+                let next = (Does::Next { fails: fails.is_some() }, vec![*walk]);
                 Got::One(self.next_of_walk(next, item, *fails, end))
             }
 

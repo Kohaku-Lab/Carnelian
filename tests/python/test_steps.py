@@ -96,6 +96,32 @@ def main():
     assert "overflow.crn:2: the result does not fit into int" in ran.stderr
 
 
+def test_rust_lines_distinguish_read_errors_from_eof(tmp_path: Path):
+    """A failed item reaches except rather than ending the iteration normally."""
+    source = (STEPS / "file_lines.crn").read_text(encoding="utf-8")
+    source += """
+
+def main() raise IoError:
+    print(lines("good") or raise)
+    try:
+        print(lines("bad"))
+    except IoError:
+        print("read failed")
+"""
+    (tmp_path / "good").write_bytes(b"tea\n\ncoffee")
+    (tmp_path / "bad").write_bytes(b"tea\n\xff\ncoffee")
+    (tmp_path / "lines.crn").write_text(source, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", "lines.crn"],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout.splitlines() == ["['tea', '', 'coffee']", "read failed"]
+
+
 def test_rust_writes_through_the_same_counter(tmp_path: Path):
     """The mutable Write receiver changes the object held by its caller."""
     source = (STEPS / "counter.crn").read_text(encoding="utf-8")
