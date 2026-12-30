@@ -9,6 +9,11 @@ def separator() -> str:
 
 def join(base: str, *parts: str) -> str:
     """Join path components, starting over at an absolute path."""
+    return _join(base, parts)
+
+
+def _join(base: str, parts: view list[str]) -> str:
+    """A path built from the base and a sequence of components."""
     rust:
         let mut path = std::path::PathBuf::from(base);
         path.extend(parts);
@@ -70,7 +75,7 @@ def is_absolute(path: str) -> bool:
         std::path::Path::new(path).is_absolute()
 
 
-def parts(path: str) -> list[str]:
+def parts(path: str) -> own list[str]:
     """The components of a path, including its drive or root when present."""
     rust:
         std::path::Path::new(path).iter().map(|part| part.to_str().unwrap().to_owned()).collect()

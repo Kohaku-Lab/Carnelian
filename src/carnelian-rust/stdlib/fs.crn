@@ -29,7 +29,7 @@ def file_size(path: str) -> int raise IoError:
         Ok(std::fs::metadata(path)?.len() as i64)
 
 
-def list_dir(path: str) -> list[str] raise IoError:
+def list_dir(path: str) -> own list[str] raise IoError:
     """The names of what is in a folder, in the order of their letters."""
     rust:
         let mut names = std::fs::read_dir(path)?
@@ -42,7 +42,7 @@ def list_dir(path: str) -> list[str] raise IoError:
         Ok(names)
 
 
-def list_tree(path: str) -> list[str] raise IoError:
+def list_tree(path: str) -> own list[str] raise IoError:
     """The paths of all that is in a folder and in the folders below it, each folder before what is in it.
 
     It does not go through links, so that it always comes to an end.

@@ -5,7 +5,7 @@ stop the program.
 """
 
 
-def split_lines(text: str, keep_ends: bool = False) -> list[str]:
+def split_lines(text: str, keep_ends: bool = False) -> own list[str]:
     """The lines of a text. A line ends with `\n`, `\r` or both, and with nothing else."""
     rust:
         let mut lines = Vec::new();

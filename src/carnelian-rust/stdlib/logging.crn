@@ -70,7 +70,7 @@ def is_enabled(level: int, module: str = "root") -> bool:
     return _enabled(level, module, None)
 
 
-def _emit(level: int, message: str, module: str, fields: dict[str, str], minimum: int | None):
+def _emit(level: int, message: str, module: str, fields: view dict[str, str], minimum: int | None):
     """Sends a record to the program's log."""
     rust:
         carnelian_std::log::emit(level, message, module, fields, minimum);
@@ -102,7 +102,7 @@ def error(message: str, module: str = "root", fields: dict[str, str] = {}):
     _emit(ERROR, message, module, fields, None)
 
 
-def _format(level: int, message: str, module: str, fields: dict[str, str]) -> str:
+def _format(level: int, message: str, module: str, fields: view dict[str, str]) -> str:
     """The record as it appears on standard error, without the time."""
     rust:
         carnelian_std::log::format_record(level, message, module, fields)

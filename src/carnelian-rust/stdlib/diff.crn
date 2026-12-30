@@ -16,7 +16,7 @@ def diff_lines(before: str, after: str) -> list[Change]:
     return _compare(split_lines(before), split_lines(after))
 
 
-def _compare(before: list[str], after: list[str]) -> list[Change]:
+def _compare(before: view list[str], after: view list[str]) -> own list[Change]:
     """The changes between two sequences of lines."""
     rust:
         use carnelian_std::diff::{ChangeTag, TextDiff};

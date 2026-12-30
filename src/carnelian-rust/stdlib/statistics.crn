@@ -193,7 +193,7 @@ def _dot(x: list[float], y: list[float]) -> float:
     return result
 
 
-def _sum_products(x: list[float], y: list[float]) -> float:
+def _sum_products(x: view list[float], y: view list[float]) -> float:
     """A dot product with the low parts of products and sums, as in math.sumprod."""
     rust:
         let add = |a: f64, b: f64| {
@@ -230,7 +230,7 @@ def _check_finite(data: list[float]):
     assert all(isfinite(value) for value in data), "expected finite observations"
 
 
-def _total(x: list[float], y: list[float]) -> list[int]:
+def _total(x: view list[float], y: view list[float]) -> own list[int]:
     """Exact sum in units of 2**-1088, or sum of products in units of 2**-2176."""
     rust:
         let parts = |value: f64| {
@@ -269,7 +269,7 @@ def _total(x: list[float], y: list[float]) -> list[int]:
         }).collect()
 
 
-def _scatter(total: list[int], squares: list[int], count: int) -> list[int]:
+def _scatter(total: view list[int], squares: view list[int], count: int) -> own list[int]:
     """The exact numerator n * sum(x²) - sum(x)² in units of 2**-2176."""
     rust:
         let mut result: Vec<i128> = squares.iter().map(|&x| i128::from(x) * i128::from(count)).collect();
@@ -295,7 +295,7 @@ def _rounded(parts: list[int], places: int, first: int, second: int, root: bool)
     return result
 
 
-def _nearest(parts: list[int], places: int, first: int, second: int, root: bool) -> float:
+def _nearest(parts: view list[int], places: int, first: int, second: int, root: bool) -> float:
     """Rounds the quotient to 53 bits, with ties going to the even one."""
     rust:
         let sign = match parts.iter().rev().find(|&&part| part != 0) {
