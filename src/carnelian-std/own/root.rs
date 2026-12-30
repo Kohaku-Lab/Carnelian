@@ -28,6 +28,15 @@ impl<T> Root<T> {
     }
 }
 
+/// Two things that look the same are equal, whichever names stand for their parts.
+impl<T: PartialEq> PartialEq for Root<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.inside == other.inside
+    }
+}
+
+impl<T: Eq> Eq for Root<T> {}
+
 impl<T> At<T> for Root<T> {
     #[inline]
     fn borrow(&self) -> Ref<'_, T> {

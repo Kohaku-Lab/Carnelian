@@ -233,6 +233,8 @@ pub struct Function {
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
     pub params: Vec<Param>,
+    /// The fields of the classes here that have their things themselves, without a pointer.
+    pub own_fields: Arc<BTreeSet<(String, String)>>,
     /// Its variables; those of the parameters come first.
     pub vars: Vec<Variable>,
     pub gives: Type,

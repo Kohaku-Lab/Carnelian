@@ -19,7 +19,7 @@ impl Checker {
 
         if written.is_own {
             let message =
-                "`own` stands before a parameter, a result, or what a list or a dict holds";
+                "`own` stands before a parameter, a result, a field, or what a list or a dict holds";
             let write = write_type(&tree::TypeName { is_own: false, ..written.clone() });
             self.wrong_type(written.name.span, message.to_owned(), "leave it out", write);
         }

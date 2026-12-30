@@ -1,7 +1,9 @@
 //! A class's Rust data and the handle shared by its callers.
 
 use crate::backend::rust::declarations::classes::shown::shown;
-use crate::backend::rust::declarations::classes::written::{default_new, has_lower_type_param};
+use crate::backend::rust::declarations::classes::written::{
+    cell, default_new, has_lower_type_param,
+};
 use crate::backend::rust::declarations::functions::head;
 use crate::backend::rust::text::Rust;
 use crate::lower::forms::Struct;
@@ -86,7 +88,13 @@ pub fn forward(out: &mut Rust, one: &Struct) {
     let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
     line(0, &format!("{allow}impl{holds} From<{data}{args}> for {name}{args} {{"));
     line(1, &format!("fn from(data: {data}{args}) -> Self {{"));
-    line(2, "Self(std::rc::Rc::new(std::cell::RefCell::new(data)))");
+    line(
+        2,
+        match one.owns_parts {
+            true => "Self(carnelian_std::own::Root::new(data))",
+            false => "Self(std::rc::Rc::new(std::cell::RefCell::new(data)))",
+        },
+    );
     line(1, "}");
     line(0, "}\n");
 
@@ -111,10 +119,10 @@ pub fn forward(out: &mut Rust, one: &Struct) {
 
 /// What an object needs to leave its pointer, and to be shown without one.
 pub fn alone(out: &mut Rust, one: &Struct) {
-    let (name, data) = (&one.name, &one.data);
+    let (name, data, cell) = (&one.name, &one.data, cell(one));
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
     let text = format!(
-        "\nimpl{holds} From<{name}{args}> for std::rc::Rc<std::cell::RefCell<{data}{args}>> {{
+        "\nimpl{holds} From<{name}{args}> for std::rc::Rc<{cell}<{data}{args}>> {{
     fn from(object: {name}{args}) -> Self {{
         object.0
     }}
@@ -127,6 +135,28 @@ pub fn alone(out: &mut Rust, one: &Struct) {
         let data = Struct { name: data.clone(), is_shared: false, ..one.clone() };
         shown(out, &data, false, false);
     }
+}
+
+/// The pointer to an object as a place, where what stands in the object can have names.
+pub fn place(out: &mut Rust, one: &Struct) {
+    let (name, data) = (&one.name, &one.data);
+    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
+    let text = format!(
+        "\nimpl{holds} carnelian_std::own::At<{data}{args}> for {name}{args} {{
+    fn borrow(&self) -> std::cell::Ref<'_, {data}{args}> {{
+        carnelian_std::own::At::borrow(&*self.0)
+    }}
+
+    fn borrow_mut(&self) -> std::cell::RefMut<'_, {data}{args}> {{
+        carnelian_std::own::At::borrow_mut(&*self.0)
+    }}
+
+    fn trail(&self) -> Option<carnelian_std::own::Trail<'_>> {{
+        self.0.trail()
+    }}
+}}\n"
+    );
+    out.line(0, &text, Some(one.span));
 }
 
 /// Write the fields through the implementation derived on the data.

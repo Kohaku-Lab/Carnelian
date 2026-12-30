@@ -157,6 +157,8 @@ pub struct Checker {
     /// Each function that changes what it was lent, with a type of object that it changes there.
     pub changing: HashSet<((Option<String>, String), Type)>,
     pub owns_objects: bool,
+    /// The fields that are `own`, by the class and the name, once somebody asked.
+    pub own_fields: Option<Arc<BTreeSet<(String, String)>>>,
     pub copied_types: HashMap<(Option<String>, String), BTreeSet<String>>,
     /// The class and the name of the function that is being checked.
     pub at: (Option<String>, String),

@@ -92,7 +92,7 @@ fn handle(out: &mut Rust, one: &Struct) {
     let (word, name) = (public(one.public), &one.name);
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     let holds = &one.abilities.holds;
-    let inside = format!("std::cell::RefCell<{}{args}>", one.data);
+    let inside = format!("{}<{}{args}>", cell(one), one.data);
 
     let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
     let text = format!(
@@ -110,6 +110,14 @@ fn handle(out: &mut Rust, one: &Struct) {
 "
     );
     out.line(0, &text, Some(one.span));
+}
+
+/// What the pointer to an object points to, which holds the data.
+pub fn cell(one: &Struct) -> &'static str {
+    match one.owns_parts {
+        true => "carnelian_std::own::Root",
+        false => "std::cell::RefCell",
+    }
 }
 
 /// An object with these fields.

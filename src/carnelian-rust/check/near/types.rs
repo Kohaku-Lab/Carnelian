@@ -68,6 +68,7 @@ impl Checker {
 
                 contract: self.contract_of(class, name),
                 method_kind: head.method_kind,
+                own_fields: Default::default(),
                 receiver: head.receiver,
                 params: head.params.clone(),
                 vars: Vec::new(),

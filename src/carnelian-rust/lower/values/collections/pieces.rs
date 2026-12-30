@@ -7,6 +7,7 @@ use crate::lower::values::{text, Rep};
 use crate::program::{self, ExprKind, Sort, Source};
 use crate::source::Span;
 use crate::types::builtins::Method;
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// The pieces of a text, for `text.split(...)`.
@@ -59,7 +60,11 @@ impl Lowerer<'_> {
     pub fn shown_item(&mut self, value: &program::Expr) -> Expr {
         // What stands right there is shown itself, as nothing points to it alone.
         if self.is_direct(value) {
-            return self.plain(value).borrow();
+            let shown = self.plain(value);
+            return match value.ty {
+                Type::Class(..) => shown.method("borrow", vec![]).deref().borrow(),
+                _ => shown.borrow(),
+            };
         }
         if let Some(pointer) = self.pointed(value) {
             return pointer;

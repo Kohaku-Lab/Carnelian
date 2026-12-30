@@ -1,6 +1,7 @@
 //! Functions: their heads and their bodies.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
+use std::sync::Arc;
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::open::is_only_lent;
@@ -146,6 +147,7 @@ impl Checker {
             is_spare,
             above_of: function.above_of.clone(),
 
+            own_fields: self.own_fields(),
             receiver: head.receiver,
             params: head.params,
             vars: std::mem::take(&mut self.vars),
@@ -282,6 +284,20 @@ impl Checker {
         self.given(var, mode);
         self.name_var(name, var);
         var
+    }
+
+    /// The fields of all classes known here that are `own`.
+    fn own_fields(&mut self) -> Arc<BTreeSet<(String, String)>> {
+        let heads = &self.heads;
+        let all = self.own_fields.get_or_insert_with(|| {
+            let classes = heads.iter().filter(|(_, head)| head.is_class);
+            let fields = classes.flat_map(|(class, head)| {
+                let own = head.params.iter().filter(|one| matches!(one.ty, Type::Own(_)));
+                own.map(|one| (class.to_string(), one.name.clone()))
+            });
+            Arc::new(fields.collect())
+        });
+        all.clone()
     }
 
     /// Checks that a function cannot end without the value it promises.

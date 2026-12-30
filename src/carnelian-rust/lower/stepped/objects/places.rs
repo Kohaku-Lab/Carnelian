@@ -154,6 +154,13 @@ impl<'s> Stepped<'s, '_> {
         let (name, at) = match place.path.as_slice() {
             [Link::Item(at)] => ("Item", Expr::Name(self.name(*at))),
             [Link::Key(key)] => ("Entry", self.kept(*key)),
+            [Link::Field(field)] => {
+                let name = self.low.field_of(&self.local(place.root), field);
+                let way = |sign: &str| Expr::Name(format!("|one| {sign}one.{name}"));
+                let args = vec![of, Expr::Text(field.clone()), way("&"), way("&mut ")];
+                let function = "carnelian_std::own::Field::new".to_owned();
+                return Expr::Call { function, args };
+            }
             _ => return self.no_rust("a name further in"),
         };
         let function = format!("carnelian_std::own::{name}::new");
@@ -216,6 +223,13 @@ impl<'s> Stepped<'s, '_> {
 
             Link::Field(field) => {
                 let name = self.low.field_of(&self.local(place.root), field);
+                let of = match self.low.is_own_field(&self.body.slots[place.root].ty, field) {
+                    true => {
+                        self.low.plan.asks = self.asks("field", vec![Expr::Text(field.clone())]);
+                        self.low.asked(Expr::Name(self.name(place.root)))
+                    }
+                    false => of,
+                };
                 let place = Expr::Field { of: Box::new(of), name };
                 StmtKind::Assign { place, value }
             }

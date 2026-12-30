@@ -43,7 +43,10 @@ impl Checker {
         let (is_view, is_own) = (is_whole && param.ty.is_view, is_whole && param.ty.is_own);
 
         let mode = if is_own { Mode::Take } else { param.mode };
-        let ty = self.param_type(param, is_view, is_own);
+        let ty = match is_field && param.ty.is_own {
+            true => self.part_type(&param.ty),
+            false => self.param_type(param, is_view, is_own),
+        };
         let ty = match passing {
             tree::Passing::Args => Type::List(Box::new(ty)),
             tree::Passing::Options => Type::Dict(Box::new(Type::Str), Box::new(ty)),
@@ -59,8 +62,8 @@ impl Checker {
         });
 
         if is_field {
-            self.can_be_field(&ty, param.ty.name.span);
-            self.can_leave(&ty, param.ty.name.span);
+            self.can_be_field(ty.held(), param.ty.name.span);
+            self.can_leave(ty.held(), param.ty.name.span);
         }
         if is_field && mode != Mode::Read {
             let message = "a field can always change with its object, so it needs no word";

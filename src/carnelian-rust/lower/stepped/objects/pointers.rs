@@ -40,6 +40,20 @@ pub fn is_pointed(ty: &Type) -> bool {
 }
 
 impl Lowerer<'_> {
+    /// Whether an object has the thing of this field itself.
+    pub fn is_own_field(&self, ty: &Type, field: &str) -> bool {
+        let Some(class) = ty.key() else { return false };
+        let names = self.field_names.get(class).into_iter().flatten();
+        let types = self.fields.get(class).into_iter().flatten();
+        names.zip(types).any(|(name, ty)| name == field && matches!(ty, Type::Own(_)))
+    }
+
+    /// Whether an object of this type has something itself.
+    pub fn has_own_fields(&self, ty: &Type) -> bool {
+        let fields = ty.key().and_then(|class| self.fields.get(class)).into_iter().flatten();
+        matches!(ty, Type::Class(..)) && fields.into_iter().any(|ty| matches!(ty, Type::Own(_)))
+    }
+
     /// Whether objects of this type stay behind a name that everybody who has one shares. Only what is in
     /// them has to be borrowed.
     pub fn is_handle(&self, ty: &Type) -> bool {

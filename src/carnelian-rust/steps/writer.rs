@@ -1,6 +1,7 @@
 //! Writes steps in order, and numbers what they keep.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use crate::program::{Function, Mode, Role, Variable};
 use crate::source::Span;
@@ -19,6 +20,7 @@ pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
     let mut writer = Writer::new(&function.vars, function.span);
     writer.late = super::captures::late(function);
     writer.gives_own = own_result(&function.gives_own);
+    writer.own_fields = function.own_fields.clone();
     let lines = writer.block(|writer| writer.lines(&function.body));
 
     match writer.missing.is_empty() {
@@ -44,6 +46,8 @@ pub struct Writer {
     pub late: BTreeMap<Slot, Vec<Slot>>,
     /// What the caller gets itself, with no pointer to it.
     pub gives_own: Option<Type>,
+    /// The fields that have their things themselves, by the class and the name.
+    own_fields: Arc<BTreeSet<(String, String)>>,
     /// The lines of the innermost block.
     lines: Vec<Line>,
     ways: usize,
@@ -79,6 +83,7 @@ impl Writer {
             slots: slots.collect(),
             late: BTreeMap::new(),
             gives_own: None,
+            own_fields: Default::default(),
             lines: Vec::new(),
             ways: 0,
             loops: Vec::new(),
@@ -170,6 +175,10 @@ impl Writer {
         match place.path.last() {
             None => root.is_part,
             Some(Link::Item(_) | Link::Key(_)) => root.ty.has_own_parts(),
+            Some(Link::Field(name)) => root
+                .ty
+                .key()
+                .is_some_and(|class| self.own_fields.contains(&(class.to_owned(), name.clone()))),
             Some(_) => false,
         }
     }

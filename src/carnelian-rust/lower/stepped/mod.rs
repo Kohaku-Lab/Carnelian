@@ -146,7 +146,11 @@ impl Lowerer<'_> {
 
         self.plan.own = (0..body.slots.len()).filter(|slot| body.slots[*slot].is_own).collect();
         self.plan.parts = (0..body.slots.len()).filter(|slot| body.slots[*slot].is_part).collect();
-        if body.slots.iter().any(|kept| kept.is_part || kept.ty.has_own_parts()) {
+        if body
+            .slots
+            .iter()
+            .any(|kept| kept.is_part || kept.ty.has_own_parts() || self.has_own_fields(&kept.ty))
+        {
             self.uses.insert("carnelian_std::own::At".to_owned());
         }
 

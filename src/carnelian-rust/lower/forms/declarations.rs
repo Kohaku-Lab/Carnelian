@@ -32,6 +32,8 @@ pub struct Struct {
     pub is_error: bool,
     /// Whether everybody who has one shares it. What it holds is a struct of its own then.
     pub is_shared: bool,
+    /// Whether it has something itself, for which names have to be known.
+    pub owns_parts: bool,
     /// Whether the program writes one as text.
     pub is_shown: bool,
     /// Whether another file formats this class via `crn::Repr`.

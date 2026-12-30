@@ -31,16 +31,25 @@ impl Stepped<'_, '_> {
         let name = Expr::Name(self.name(slot));
 
         if let Type::Class(..) = ty {
+            if self.low.has_own_fields(ty) {
+                let root = format!("std::rc::Rc::<carnelian_std::own::Root<{}>>::from", itself(ty));
+                return self.given(Expr::call(&root, name));
+            }
             let pointed = format!("std::rc::Rc::<std::cell::RefCell<{}>>::from", itself(ty));
             let pointer = Expr::call(&pointed, name);
             return self.low.help(Helper::TakeShared, vec![pointer, line]);
         }
         if ty.has_own_parts() {
-            let line = self.low.stop_at(self.span).trim_end_matches(": ").to_owned();
-            let function = "carnelian_std::own::Given::given".to_owned();
-            return Expr::Call { function, args: vec![name, Expr::Text(line)] };
+            return self.given(name);
         }
         self.low.help(Helper::TakeShared, vec![name, line])
+    }
+
+    /// What a pointer to something with things right inside of it points to, for one alone.
+    fn given(&self, pointer: Expr) -> Expr {
+        let line = self.low.stop_at(self.span).trim_end_matches(": ").to_owned();
+        let function = "carnelian_std::own::Given::given".to_owned();
+        Expr::Call { function, args: vec![pointer, Expr::Text(line)] }
     }
 
     /// What is in the object of a slot, to call something that changes it.

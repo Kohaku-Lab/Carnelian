@@ -203,6 +203,9 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         if module.needs.owns_objects && one.is_shared {
             super::classes::alone(out, one);
         }
+        if one.owns_parts {
+            super::classes::place(out, one);
+        }
         cross_shown(out, one);
         records(out, one);
         if module.needs.copies_deeply && !one.is_error {
