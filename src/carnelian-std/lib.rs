@@ -6,6 +6,7 @@
 mod apart;
 mod csv;
 mod dict;
+mod once;
 mod records;
 #[cfg(feature = "serde")]
 mod serialization;
@@ -36,5 +37,6 @@ pub use dict::{
     Changed, Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut, Walk,
 };
 pub use hashbrown::Equivalent;
+pub use once::Once;
 pub use records::{FieldError, FromJson, JsonReader, JsonToken, JsonWriter, ToJson};
 pub use set::{IntoMembers, Members, Set};

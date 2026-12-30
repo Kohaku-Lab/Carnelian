@@ -8,7 +8,7 @@ use crate::check::declarations::shaped::{constants, held, joined, kinds, makers,
 use crate::check::near::{Exports, Near};
 use crate::diagnostics::Diagnostic;
 use crate::imports::Apis;
-use crate::program::Program;
+use crate::program::{Needs, Program};
 use crate::source::SourceFile;
 use crate::syntax::tree::{self, Item, Origin};
 use crate::types::Type;
@@ -157,9 +157,17 @@ impl Checker {
         }
 
         program.enums.extend(self.union_enums());
-        program.tests_types = self.tests_types;
-        program.copies_deeply = !self.copied_types.is_empty();
+        program.needs = self.brings(&program);
         program
+    }
+
+    /// What the other files of the project have to bring along for this one.
+    fn brings(&self, program: &Program) -> Needs {
+        Needs {
+            tests_types: self.tests_types,
+            copies_deeply: !self.copied_types.is_empty(),
+            goes_round: self.by_steps && program.has_rounds(),
+        }
     }
 }
 

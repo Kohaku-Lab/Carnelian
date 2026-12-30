@@ -1,6 +1,6 @@
 //! A program, from its values to its functions.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Enum, Helper, Module, Record, Standard, Struct};
@@ -45,8 +45,8 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         contracts,
         added,
         kinds,
-        parents: program.tests_types.then(|| parents(program)),
-        copies_deeply: program.copies_deeply,
+        parents: program.needs.tests_types.then(|| parents(program)),
+        needs: program.needs,
         structs,
         enums,
         shown_structs,
@@ -55,12 +55,20 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         error_sets,
         functions,
         parses: lowerer.parses.into_iter().collect(),
-        helpers: lowerer.helpers,
+        helpers: with_rounds(lowerer.helpers, program.needs.goes_round),
         clones: lowerer.clones,
         copies,
         scans,
         copied: lowerer.copied,
     }
+}
+
+/// The helpers, with the one that writes an object once if objects may be in themselves.
+fn with_rounds(mut helpers: BTreeSet<Helper>, goes_round: bool) -> BTreeSet<Helper> {
+    if goes_round && helpers.remove(&Helper::ReprShared) {
+        helpers.insert(Helper::ReprRound);
+    }
+    helpers
 }
 
 /// Imported traits and optional collection support needed by this module.

@@ -1,6 +1,8 @@
 //! What a module holds.
 
 mod fields;
+mod needs;
+mod rounds;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
@@ -10,6 +12,8 @@ use crate::program::{
 };
 use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
+
+pub use needs::Needs;
 
 /// The standard library modules reachable from a file, each with its source.
 pub type Library = BTreeMap<String, Arc<(Program, SourceFile)>>;
@@ -39,9 +43,8 @@ pub struct Program {
     pub shown: BTreeSet<String>,
     /// The types used for `T: Shown` at call sites.
     pub shown_args: BTreeSet<Type>,
-    /// Whether runtime type tests or Serde collections are needed in this project.
-    pub tests_types: bool,
-    pub copies_deeply: bool,
+    pub needs: Needs,
+    /// Whether Serde collections are needed in this project.
     pub serde_collections: bool,
     /// Shifted span ranges for code copied from ancestor classes in other files.
     pub copied: Vec<CopiedSpan>,

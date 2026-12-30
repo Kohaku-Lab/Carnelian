@@ -1,0 +1,76 @@
+"""Objects that are in themselves, written as text."""
+
+
+class Node:
+    name: str
+    next: list[Node]
+    other: Node | None = None
+
+
+class Room:
+    doors: dict[str, Room]
+
+
+class Key:
+    name: str
+    beside: set[Key]
+
+    def __hash__(self) -> int:
+        return hash(self.name)
+
+    def __eq__(self, other: Key) -> bool:
+        return self.name == other.name
+
+
+class Box[T]:
+    item: T
+    all: list[Box[T]]
+
+
+enum Tree:
+    Leaf
+    Many(all: list[Tree])
+
+
+class Said:
+    name: str
+    next: list[Said]
+
+    def __repr__(self) -> str:
+        return f"<{self.name} {len(self.next)}>"
+
+
+def main():
+    a = Node("a", [])
+    a.next.append(a)
+    print(a, a.next)
+    print(f"{a.next}", [str(a.next), repr(a)])
+    a.other = Node("b", [], a)
+    print(a.other)
+
+    room = Room({})
+    room.doors["here"] = room
+    room.doors["there"] = Room({})
+    print(room)
+    print(room.doors)
+
+    key = Key("k", set())
+    key.beside.add(key)
+    print(key, key.beside)
+
+    box = Box(3, [])
+    box.all.append(box)
+    print(box, box.all)
+
+    trees: list[Tree] = [Tree.Leaf]
+    trees.append(Tree.Many(trees))
+    print(trees, Tree.Many(trees))
+
+    said = Said("s", [])
+    said.next.append(said)
+    print(said, said.next)
+
+    # Twice the same is not in itself.
+    leaf = Node("leaf", [])
+    both = [leaf, leaf]
+    print(both, [both, both])

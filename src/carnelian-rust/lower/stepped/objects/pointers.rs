@@ -36,6 +36,16 @@ impl Lowerer<'_> {
         }
     }
 
+    /// The pointer that a variable is, to look at. What is written as text is known by it.
+    pub fn pointed(&self, value: &program::Expr) -> Option<Expr> {
+        match value.kind {
+            ExprKind::Local(var) if self.plan.shared.contains(&var) => {
+                Some(Expr::Name(self.plan.rust(var)).borrow())
+            }
+            _ => None,
+        }
+    }
+
     /// Another pointer to the object of a variable, if the variable is one.
     pub fn pointer(&self, value: &program::Expr) -> Option<Expr> {
         match value.kind {

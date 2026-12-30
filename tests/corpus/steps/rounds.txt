@@ -1,0 +1,99 @@
+main
+make t8 = Text("a")
+make t9 = []
+make t10 = Nothing
+call t11 = new Node(t8, t9, t10)
+name a = t11
+name t12 = a.next
+call Part(Append)(t12, a)
+name t13 = a.next
+call Builtin(Print)(a, t13)
+name t14 = a.next
+call t15 = format _(t14)
+name t16 = a.next
+call t17 = Builtin(Str)(t16)
+call t18 = Builtin(Repr)(a)
+make t19 = [t17, t18]
+call Builtin(Print)(t15, t19)
+make t20 = Text("b")
+make t21 = []
+make t22 = Some(a)
+call t23 = new Node(t20, t21, t22)
+make t24 = Some(t23)
+put a.other = t24
+name t25 = a.other
+name t26 = t25!
+call Builtin(Print)(t26)
+make t27 = {}
+call t28 = new Room(t27)
+name room = t28
+name t29 = room.doors
+make t30 = Text("here")
+put t29[t30] = room
+make t31 = {}
+call t32 = new Room(t31)
+name t33 = room.doors
+make t34 = Text("there")
+put t33[t34] = t32
+call Builtin(Print)(room)
+name t35 = room.doors
+call Builtin(Print)(t35)
+make t36 = Text("k")
+make t37 = set()
+call t38 = new Key(t36, t37)
+name key = t38
+name t39 = key.beside
+call Part(Add)(t39, key)
+name t40 = key.beside
+call Builtin(Print)(key, t40)
+make t41 = Int(3)
+make t42 = []
+call t43 = new Box(t41, t42)
+name box = t43
+name t44 = box.all
+call Part(Append)(t44, box)
+name t45 = box.all
+call Builtin(Print)(box, t45)
+make t46 = Tree.Leaf()
+make t47 = [t46]
+name trees = t47
+make t48 = Tree.Many(trees)
+call Part(Append)(trees, t48)
+make t49 = Tree.Many(trees)
+call Builtin(Print)(trees, t49)
+make t50 = Text("s")
+make t51 = []
+call t52 = new Said(t50, t51)
+name said = t52
+name t53 = said.next
+call Part(Append)(t53, said)
+call t54 = Said.__repr__(said)
+name t55 = said.next
+call Builtin(Print)(t54, t55)
+make t56 = Text("leaf")
+make t57 = []
+make t58 = Nothing
+call t59 = new Node(t56, t57, t58)
+name leaf = t59
+make t60 = [leaf, leaf]
+name both = t60
+make t61 = [both, both]
+call Builtin(Print)(both, t61)
+
+Key.__hash__
+name t1 = self.name
+call t2 = Builtin(Hash)(t1)
+leave to the caller with t2
+
+Key.__eq__
+name t2 = self.name
+name t3 = other.name
+call t4 = Compare(Equal)(t2, t3)
+leave to the caller with t4
+
+Said.__repr__
+name t1 = self.name
+name t2 = self.next
+call t3 = Builtin(Len)(t2)
+call t4 = format "<" _ " " _ ">"(t1, t3)
+leave to the caller with t4

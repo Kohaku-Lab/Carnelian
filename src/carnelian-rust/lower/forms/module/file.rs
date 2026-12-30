@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::lower::forms::{
     Added, Binding, Const, Contract, Copy, Enum, ErrorSet, Function, Helper, Kinds, Scan, Struct,
 };
-use crate::program::CopiedSpan;
+use crate::program::{CopiedSpan, Needs};
 use crate::source::{SourceFile, Span};
 
 /// A standard module, or the Rust path to the file that already defines it.
@@ -38,8 +38,7 @@ pub struct Module {
     pub kinds: Vec<Kinds>,
     /// Every class with its immediate parent, by Rust path.
     pub parents: Option<BTreeMap<String, String>>,
-    /// Whether this project needs implementations of `Apart`.
-    pub copies_deeply: bool,
+    pub needs: Needs,
     pub structs: Vec<Struct>,
     pub enums: Vec<Enum>,
     /// Types of other files that this one writes as text.

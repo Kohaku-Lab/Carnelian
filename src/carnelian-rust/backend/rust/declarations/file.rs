@@ -73,7 +73,7 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
 fn shown_others(out: &mut Rust, module: &Module) {
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for one in &module.shown_structs {
-        shown(out, one, true);
+        shown(out, one, true, module.needs.goes_round);
         if has_open_text {
             shown_impl(out, &one.abilities);
         }
@@ -136,7 +136,7 @@ fn types(out: &mut Rust, module: &Module) {
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for one in &module.contracts {
         out.line(0, "", None);
-        contract(out, one, module.parents.is_some(), module.copies_deeply);
+        contract(out, one, module.parents.is_some(), module.needs.copies_deeply);
     }
 
     for one in &module.enums {
@@ -147,7 +147,7 @@ fn types(out: &mut Rust, module: &Module) {
             enumeration(out, one);
 
             enum_fields(out, one);
-            if module.copies_deeply {
+            if module.needs.copies_deeply {
                 super::classes::apart::of_enum(out, one);
             }
             abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
@@ -193,11 +193,11 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         }
 
         if one.is_shown {
-            shown(out, one, false);
+            shown(out, one, false, module.needs.goes_round);
         }
         cross_shown(out, one);
         records(out, one);
-        if module.copies_deeply && !one.is_error {
+        if module.needs.copies_deeply && !one.is_error {
             let fields = one.fields.iter().map(|field| field.name.as_str()).collect::<Vec<_>>();
             super::classes::apart::of_class(out, one, &fields);
         }
@@ -207,7 +207,7 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
     module
         .kinds
         .iter()
-        .for_each(|one| kinds(out, one, module.parents.as_ref(), module.copies_deeply));
+        .for_each(|one| kinds(out, one, module.parents.as_ref(), module.needs.copies_deeply));
     module.added.iter().for_each(|one| added(out, one));
 }
 

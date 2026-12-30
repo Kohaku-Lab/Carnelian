@@ -13,7 +13,7 @@ use crate::cargo::Crates;
 use crate::diagnostics::Diagnostic;
 use crate::lower::forms::{Module, Standard};
 use crate::lower::{lower, module_name as rust_module};
-use crate::program::{is_public, Program};
+use crate::program::{is_public, Needs, Program};
 use crate::source::SourceFile;
 use crate::stdlib::ROOT;
 use crate::types::short;
@@ -26,8 +26,7 @@ pub struct Shared {
     any: super::owners::ClassRequests,
     records: super::owners::Records,
     shown: super::owners::ClassRequests,
-    tests_types: bool,
-    copies_deeply: bool,
+    needs: Needs,
     pub library: Library,
 }
 
@@ -46,11 +45,7 @@ impl Shared {
 
     /// Records the traits a file needs from its neighbours.
     pub fn note_traits(&mut self, program: &Program, here: &Path) {
-        self.tests_types |=
-            program.tests_types || program.library.values().any(|p| p.0.tests_types);
-
-        self.copies_deeply |=
-            program.copies_deeply || program.library.values().any(|p| p.0.copies_deeply);
+        self.needs.note(program);
 
         self.records.note(program, here);
         self.shown.note_all(here, &program.shown);
@@ -81,17 +76,14 @@ impl Shared {
     ) -> Module {
         let here = Path::new(&file.name);
         self.note_program(program, here);
-        program.tests_types = self.tests_types;
-        program.copies_deeply = self.copies_deeply;
+        program.needs = self.needs;
         self.any.share(&mut program.any_classes, here);
         self.shown.share(&mut program.shown, here);
 
         let mut shared = BTreeMap::new();
         for (key, entry) in &mut program.library {
-            if self.tests_types || self.copies_deeply {
-                let program = &mut Arc::make_mut(entry).0;
-                program.tests_types = self.tests_types;
-                program.copies_deeply = self.copies_deeply;
+            if self.needs != Needs::default() {
+                Arc::make_mut(entry).0.needs = self.needs;
             }
             self.any.share_std(key, entry, |p| &mut p.any_classes);
             self.shown.share_std(key, entry, |p| &mut p.shown);

@@ -57,6 +57,10 @@ impl Lowerer<'_> {
 
     /// Reference to `value` for `crn::repr`, sorting by reference when `value` is `sorted(...)`.
     pub fn shown_item(&mut self, value: &program::Expr) -> Expr {
+        if let Some(pointer) = self.pointed(value) {
+            return pointer;
+        }
+
         if let ExprKind::Sorted(sort) = &value.kind {
             if let Some(refs) = self.sorted_refs(sort, value.span, false) {
                 return refs.borrow();

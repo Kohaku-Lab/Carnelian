@@ -159,7 +159,7 @@ impl Lowerer<'_> {
         Some(match &value.ty {
             ty if ty.is_plain() => sized(self.read(value)).borrow(),
             Type::Maybe(_) => self.owned(value).borrow(),
-            _ => self.read_exactly(value),
+            _ => self.pointed(value).unwrap_or_else(|| self.read_exactly(value)),
         })
     }
 

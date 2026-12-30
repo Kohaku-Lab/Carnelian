@@ -390,3 +390,46 @@ def test_a_loop_stops_when_entries_come_or_go(loop: str, tmp_path: Path, fixed_f
     assert ran.returncode != 0
     assert ran.stdout.splitlines() == said.getvalue().splitlines()
     assert "going.crn:10: this changed its size while a loop goes through it" in ran.stderr
+
+
+MODEL = """
+class Node:
+    name: str
+    next: list[Node]
+"""
+
+FAR_ROUNDS = """
+from .model import Node
+
+
+class Team:
+    lead: Node
+    teams: dict[str, Team]
+
+
+def main():
+    a = Node("a", [])
+    a.next.append(a)
+    print(a.next, a)
+    team = Team(a, {})
+    team.teams["me"] = team
+    print(team.teams)
+"""
+
+
+def test_an_object_of_another_file_is_written_once(tmp_path: Path, fixed_folder: Path):
+    (tmp_path / "model.crn").write_text(MODEL, encoding="utf-8")
+    program = tmp_path / "rounds.crn"
+    program.write_text(FAR_ROUNDS, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+        cwd=fixed_folder,
+        check=False,
+    )
+    assert ran.stdout.splitlines() == [
+        "[Node(name='a', next=[...])] Node(name='a', next=[...])",
+        "{'me': Team(lead=Node(name='a', next=[...]), teams={...})}",
+    ], ran.stderr

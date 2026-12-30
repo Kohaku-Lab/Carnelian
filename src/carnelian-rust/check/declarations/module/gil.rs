@@ -26,7 +26,7 @@ impl Checker {
         }
 
         for class in program.classes.iter().filter(|one| one.is_python && !one.is_error) {
-            program.copies_deeply = true;
+            program.needs.copies_deeply = true;
             if class.releases == Some(true) {
                 self.needs_gil(&class.name, class.span);
             }
