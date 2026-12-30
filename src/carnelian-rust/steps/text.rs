@@ -1,0 +1,221 @@
+//! Steps as text, one on each line, to read and to compare.
+
+use crate::steps::{Body, Does, Kind, Line, Link, Make, Place, Shape, Slot, Step, Way};
+
+/// The steps of a function. A slot without a name is `t` and its number.
+pub fn text(body: &Body) -> String {
+    let mut out = Text { body, text: String::new(), depth: 0 };
+    out.lines(&body.lines);
+    out.text
+}
+
+/// What is written so far.
+struct Text<'a> {
+    body: &'a Body,
+    text: String,
+    depth: usize,
+}
+
+impl Text<'_> {
+    /// One line.
+    fn says(&mut self, line: &str) {
+        self.text.push_str(&"  ".repeat(self.depth));
+        self.text.push_str(line);
+        self.text.push('\n');
+    }
+
+    /// Lines below a head.
+    fn below(&mut self, head: &str, lines: &[Line]) {
+        self.says(head);
+        self.depth += 1;
+        self.lines(lines);
+        self.depth -= 1;
+    }
+
+    /// Step after step.
+    fn lines(&mut self, lines: &[Line]) {
+        lines.iter().for_each(|line| self.step(&line.step));
+    }
+
+    /// One step, with what is in it.
+    fn step(&mut self, step: &Step) {
+        match step {
+            Step::Make { into, what } => self.make(*into, what),
+            Step::Name { into, place } => {
+                let line = format!("name {} = {}", self.slot(*into), self.place(place));
+                self.says(&line);
+            }
+            Step::Put { place, from } => {
+                let line = format!("put {} = {}", self.place(place), self.slot(*from));
+                self.says(&line);
+            }
+
+            Step::Call { into, does, args } => {
+                let line = self.call(*into, does, args);
+                self.says(&line);
+            }
+            Step::Leave { to, with } => {
+                let with = with.map(|with| format!(" with {}", self.slot(with)));
+                self.says(&format!("leave {}{}", way(*to), with.unwrap_or_default()));
+            }
+            Step::Rust(lines) => self.says(&format!("rust, {} lines", lines.len())),
+            _ => self.nested(step),
+        }
+    }
+
+    /// A step with lines of its own.
+    fn nested(&mut self, step: &Step) {
+        match step {
+            Step::Try { into, does, args, error, failed } => {
+                let line = self.call(*into, does, args);
+                self.says(&line);
+                self.below(&format!("failed {}:", self.slot(*error)), failed);
+            }
+
+            Step::Choose { on, yes, no } => {
+                if !yes.is_empty() || no.is_empty() {
+                    self.below(&format!("if {}:", self.slot(*on)), yes);
+                }
+                if !no.is_empty() {
+                    self.below(&format!("if not {}:", self.slot(*on)), no);
+                }
+            }
+
+            Step::Open { on, shape, parts, no } => {
+                let shape = match shape {
+                    Shape::Some => "Some".to_owned(),
+                    Shape::Variant { of, name } => format!("{of}.{name}"),
+                };
+                let parts = parts.iter().map(|part| match part {
+                    Some(part) => self.slot(*part),
+                    None => "_".to_owned(),
+                });
+                let parts = parts.collect::<Vec<_>>().join(", ");
+                self.below(&format!("open {} as {shape}({parts}), or", self.slot(*on)), no);
+            }
+
+            Step::Loop { way, body } => self.below(&format!("loop {way}:"), body),
+            Step::Scope { way, body, closes } => {
+                self.below(&format!("scope {way}:"), body);
+                if !closes.is_empty() {
+                    self.below("at last:", closes);
+                }
+            }
+
+            Step::Catch { number, body, handlers } => {
+                self.below(&format!("try {number}:"), body);
+                for one in handlers {
+                    let head =
+                        format!("except {} in {}:", one.errors.join(", "), self.slot(one.into));
+                    self.below(&head, &one.body);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Something new.
+    fn make(&mut self, into: Slot, what: &Make) {
+        let made = match what {
+            Make::Some(one) => format!("Some({})", self.slot(*one)),
+            Make::Tuple(all) => format!("({})", self.slots(all)),
+            Make::List(all) => format!("[{}]", self.slots(all)),
+            Make::Set(all) => format!("set({})", self.slots(all)),
+            Make::Dict(entries) => {
+                let entry = |(key, value): &(Slot, Slot)| {
+                    format!("{}: {}", self.slot(*key), self.slot(*value))
+                };
+                format!("{{{}}}", entries.iter().map(entry).collect::<Vec<_>>().join(", "))
+            }
+
+            Make::Object { class, fields } => format!("{class}({})", self.slots(fields)),
+            Make::Variant { of, name, parts } => format!("{of}.{name}({})", self.slots(parts)),
+            Make::Closure { params, body, .. } => {
+                let head = format!("make {} = lambda {}:", self.slot(into), self.slots(params));
+                return self.below(&head, body);
+            }
+            other => format!("{other:?}"),
+        };
+        self.says(&format!("make {} = {made}", self.slot(into)));
+    }
+
+    /// What is done with what.
+    fn call(&self, into: Option<Slot>, does: &Does, args: &[Slot]) -> String {
+        let does = match does {
+            Does::Function { name, .. } => name.clone(),
+            Does::Method { class, name, .. } | Does::Static { class, name, .. } => {
+                format!("{class}.{name}")
+            }
+            Does::New { class, .. } => format!("new {class}"),
+            Does::Crate(one) => format!("crate {}", crate_name(one)),
+
+            Does::Format(pieces) => {
+                let pieces = pieces.iter().map(|piece| match piece {
+                    Ok(text) => format!("{text:?}"),
+                    Err(_) => "_".to_owned(),
+                });
+                format!("format {}", pieces.collect::<Vec<_>>().join(" "))
+            }
+            other => format!("{other:?}"),
+        };
+
+        let into = into.map(|into| format!("{} = ", self.slot(into)));
+        format!("call {}{does}({})", into.unwrap_or_default(), self.slots(args))
+    }
+
+    /// Several slots.
+    fn slots(&self, slots: &[Slot]) -> String {
+        slots.iter().map(|slot| self.slot(*slot)).collect::<Vec<_>>().join(", ")
+    }
+
+    /// The name of a slot, with its number where another one is called the same.
+    fn slot(&self, slot: Slot) -> String {
+        let kept = &self.body.slots[slot];
+        let is_same = |one: &&crate::steps::Kept| one.name == kept.name;
+
+        match (&kept.name, &kept.kind) {
+            (Some(name), _) if self.body.slots.iter().filter(is_same).count() > 1 => {
+                format!("{name}#{slot}")
+            }
+            (Some(name), _) => name.clone(),
+            (None, Kind::Value) => format!("t{slot}"),
+            (None, Kind::Error(_)) => format!("error{slot}"),
+            (None, Kind::Walk) => format!("walk{slot}"),
+        }
+    }
+
+    /// A slot, and the way into it.
+    fn place(&self, place: &Place) -> String {
+        let mut text = self.slot(place.root);
+        for link in &place.path {
+            match link {
+                Link::Field(name) => text.push_str(&format!(".{name}")),
+                Link::Part(at) => text.push_str(&format!(".{at}")),
+                Link::Item(at) | Link::Key(at) => text.push_str(&format!("[{}]", self.slot(*at))),
+                Link::Known => text.push('!'),
+            }
+        }
+        text
+    }
+}
+
+/// Where it goes on.
+fn way(to: Way) -> String {
+    match to {
+        Way::Behind(way) => format!("behind {way}"),
+        Way::Again(way) => format!("again {way}"),
+        Way::Caller => "to the caller".to_owned(),
+        Way::Failed(crate::program::Exit::Caller) => "failed to the caller".to_owned(),
+        Way::Failed(crate::program::Exit::Try(number)) => format!("failed to try {number}"),
+        Way::Stop => "stop".to_owned(),
+        Way::Never => "never".to_owned(),
+    }
+}
+
+/// How a program calls something of a crate.
+fn crate_name(one: &crate::program::RustCall) -> String {
+    match &one.name {
+        crate::program::RustName::OfFile(call) => format!("{call:?}"),
+        _ => one.written().to_owned(),
+    }
+}

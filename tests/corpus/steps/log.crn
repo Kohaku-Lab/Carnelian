@@ -1,0 +1,47 @@
+"""Reads the log of a shop, and tells who spent the most."""
+
+from rust.regex import Regex
+
+export Event, BadLine, read_log, best_customers to python
+
+
+enum Event:
+    Login(user: str)
+    Paid(user: str, amount: float)
+
+
+class BadLine(Exception):
+    number: int
+
+
+def read_log(path: str) -> list[Event] raise IoError, BadLine:
+    """The events of a log. Lines with no time in front are left out."""
+    time = Regex(r"^\d{2}:\d{2} ") or stop
+    events: list[Event] = []
+
+    with (open(path) or raise) as file:
+        for number, line in enumerate(file or raise, 1):
+            if not time.is_match(line):
+                continue
+            match line.split():
+                case [_, "login", user]:
+                    events.append(Event.Login(user))
+                case [_, "paid", user, amount]:
+                    events.append(Event.Paid(user, float(amount) or raise BadLine(number)))
+                case _:
+                    raise BadLine(number)
+    return events
+
+
+def best_customers(events: list[Event], limit: int = 3) -> list[str]:
+    """Who spent the most, and how much."""
+    spent: dict[str, float] = {}
+    for event in events:
+        match event:
+            case Event.Paid(user, amount):
+                spent[user] = spent.get(user, 0.0) + amount
+            case Event.Login(_):
+                pass
+
+    best = sorted(spent.items(), key=lambda one: one[1], reverse=True)[:limit]
+    return [f"{user} spent {total:.2f}" for user, total in best]

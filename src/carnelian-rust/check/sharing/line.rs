@@ -7,6 +7,9 @@ use crate::program::{Expr, ExprKind};
 impl Checker {
     /// Checks that no part of a value looks at a place while another part of it changes that.
     pub fn settled(&mut self, value: &Expr) {
+        if self.by_steps {
+            return;
+        }
         let mut found = Vec::new();
 
         value.walk(&mut |one| {
@@ -40,6 +43,9 @@ impl Checker {
 
     /// Checks that `value` does not lead `target`, to which it is added, to something else.
     pub fn stays_there(&mut self, target: &Expr, value: &Expr) {
+        if self.by_steps {
+            return;
+        }
         let (of, at) = match &target.kind {
             ExprKind::Field { of, .. } => (of, None),
             ExprKind::Index { of, at: key } | ExprKind::Entry { of, key } => (of, Some(key)),

@@ -1,0 +1,20 @@
+//! Program to steps: what a function does, one thing after the other. Nothing here knows Rust, and
+//! nothing behind here knows how the program was written.
+//!
+//! - `step`: what a step is
+//! - `writer`: writes them in order, and numbers what they keep
+//! - `values`: a step for each part of a value, from left to right
+//! - `statements`: lines, and the ways out of them
+//! - `text`: steps as text, to read and to compare
+
+mod statements;
+mod step;
+mod text;
+mod values;
+mod writer;
+
+pub use step::{
+    Body, Caught, Does, Kept, Kind, Line, Link, Make, Place, Seen, Shape, Slot, Step, Way,
+};
+pub use text::text;
+pub use writer::{steps, Missing};

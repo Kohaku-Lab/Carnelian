@@ -1,0 +1,141 @@
+//! Lines that give something a value.
+
+use crate::program::{Expr, ExprKind, Slot as Names, StmtKind};
+use crate::steps::values::Got;
+use crate::steps::writer::Writer;
+use crate::steps::{Does, Link, Make, Place, Slot, Step};
+use crate::types::Type;
+
+impl Writer {
+    /// A line that gives something another value. That is worked out before the place.
+    pub fn assigns(&mut self, line: &StmtKind) {
+        match line {
+            StmtKind::Set { var, value, is_first } => {
+                let from = self.value(value);
+                match is_first {
+                    true => self.name(*var, from),
+                    false => self.put(*var, from),
+                }
+            }
+            StmtKind::Unpack { slot, value } => {
+                let from = self.value(value);
+                self.bind(slot, Got::One(from));
+            }
+
+            StmtKind::Put { place, value } => {
+                let from = self.value(value);
+                self.puts(place, from);
+            }
+
+            StmtKind::Swap { of, first, second } => self.swaps(of, first, second),
+            StmtKind::Delete(place) => self.deletes(place),
+            _ => {
+                self.misses("this line");
+            }
+        }
+    }
+
+    /// Lets a place be what is in a slot.
+    fn puts(&mut self, place: &Expr, from: Slot) {
+        let place = self.place(place);
+        self.push(Step::Put { place, from });
+    }
+
+    /// `xs[a], xs[b] = xs[b], xs[a]`, where each number is worked out each time that it stands there.
+    fn swaps(&mut self, of: &Expr, first: &Expr, second: &Expr) {
+        let ty = match &of.ty {
+            Type::List(item) => (**item).clone(),
+            _ => Type::None,
+        };
+        let item = |at: &Expr| {
+            let kind = ExprKind::Index { of: Box::new(of.clone()), at: Box::new(at.clone()) };
+            Expr { kind, ty: ty.clone(), span: at.span }
+        };
+
+        let (one, other) = (item(first), item(second));
+        let (from_other, from_one) = (self.value(&other), self.value(&one));
+        self.puts(&one, from_other);
+        self.puts(&other, from_one);
+    }
+
+    /// `del entries[key]`.
+    fn deletes(&mut self, place: &Expr) {
+        let ty = place.part_of().map_or(Type::None, |of| of.ty.clone());
+        let Place { root, mut path } = self.place(place);
+        let Some(Link::Key(key) | Link::Item(key)) = path.pop() else {
+            self.misses("this `del`");
+            return;
+        };
+
+        let of = self.slot(ty);
+        self.push(Step::Name { into: of, place: Place { root, path } });
+        self.push(Step::Call { into: None, does: Does::Delete, args: vec![of, key] });
+    }
+
+    /// Gives names to an item or to its parts.
+    pub fn bind(&mut self, names: &Names, got: Got) {
+        match (names, got) {
+            (Names::One(var), got) => {
+                let from = self.whole(got);
+                self.name(*var, from);
+            }
+            (Names::Several(names), got) => self.bind_parts(names, got),
+            (Names::List(names, _), got) => self.bind_list(names, got),
+        }
+    }
+
+    /// Gives a name to each part of an item.
+    pub fn bind_parts(&mut self, names: &[Names], got: Got) {
+        let from = match got {
+            Got::One(from) => from,
+            Got::Several(parts) => {
+                return names.iter().zip(parts).for_each(|(one, got)| self.bind(one, got));
+            }
+        };
+        let Type::Tuple(types) = self.slots[from].ty.clone() else {
+            self.misses("the parts of this");
+            return;
+        };
+
+        for (at, (one, ty)) in names.iter().zip(types).enumerate() {
+            let part = self.part(from, Link::Part(at), ty);
+            self.bind(one, Got::One(part));
+        }
+    }
+
+    /// Gives names to the items of a list, which has to have just as many.
+    fn bind_list(&mut self, names: &[Names], got: Got) {
+        let from = self.whole(got);
+        let Type::List(item) = self.slots[from].ty.clone() else {
+            self.misses("the items of this");
+            return;
+        };
+
+        let does = Does::HasCount(names.len());
+        self.push(Step::Call { into: None, does, args: vec![from] });
+        for (at, one) in names.iter().enumerate() {
+            let at = self.int(at as i64);
+            let part = self.part(from, Link::Item(at), (*item).clone());
+            self.bind(one, Got::One(part));
+        }
+    }
+
+    /// An item as one value.
+    fn whole(&mut self, got: Got) -> Slot {
+        match got {
+            Got::One(slot) => slot,
+            Got::Several(parts) => {
+                let parts: Vec<Slot> = parts.into_iter().map(|part| self.whole(part)).collect();
+                let types = parts.iter().map(|part| self.slots[*part].ty.clone()).collect();
+                self.make(Make::Tuple(parts), Type::Tuple(types))
+            }
+        }
+    }
+
+    /// A part of what is in a slot, in one of its own.
+    pub fn part(&mut self, of: Slot, link: Link, ty: Type) -> Slot {
+        let into = self.slot(ty);
+        self.push(Step::Name { into, place: Place { root: of, path: vec![link] } });
+        into
+    }
+}

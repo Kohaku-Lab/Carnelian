@@ -1,0 +1,32 @@
+"""Two names for one object, and a function that changes it."""
+
+
+class Player:
+    hp: int
+    attack: int
+
+
+class Account:
+    balance: int
+
+    def transfer(mutable self, mutable other: Account, amount: int):
+        self.balance -= amount
+        other.balance += amount
+
+
+def hit(mutable enemy: Player, me: Player):
+    enemy.hp -= me.attack
+
+
+def main():
+    ann = Player(10, 3)
+    team = [ann]
+    injured = [ann]
+    hit(ann, ann)
+    first = team[0]
+    first.hp += 5
+    print(ann.hp, injured[0].hp)
+
+    a = Account(100)
+    a.transfer(a, 10)
+    print(a.balance)

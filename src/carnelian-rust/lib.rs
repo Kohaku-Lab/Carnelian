@@ -10,6 +10,7 @@
 //! - imports: the public API of Rust crates, as signatures
 //! - program: a program whose names and types are settled
 //! - check: tree to program, with every rule of the language
+//! - steps: program to what it does, one thing after the other
 //! - lower: program to the few forms the backends know
 //! - backend: Rust source, and its Python binding
 //! - cargo: runs cargo and maturin, and brings their errors back to the `.crn` file
@@ -27,6 +28,7 @@ pub mod program;
 pub mod serve;
 pub mod source;
 mod stdlib;
+pub mod steps;
 pub mod syntax;
 pub mod types;
 
@@ -91,6 +93,26 @@ pub fn forms(file: &SourceFile, crates: &mut Crates) -> Result<Module, Vec<Diagn
 /// the file.
 pub fn replacement(file: &SourceFile, crates: &mut Crates) -> Result<Rust, Vec<Diagnostic>> {
     cargo::Shared::default().compile(file, crates, true)
+}
+
+/// What each function of a file does, step by step, or everything that is wrong with the file.
+pub fn steps_text(file: &SourceFile, crates: &mut Crates) -> Result<String, Vec<Diagnostic>> {
+    let program = program(file, crates)?;
+    let all = program.all_functions().map(|(one, class)| {
+        let class = class.map(|class| format!("{class}.")).unwrap_or_default();
+
+        let said = match steps::steps(one) {
+            Ok(body) => steps::text(&body),
+            Err(missing) => missing
+                .iter()
+                .map(|one| {
+                    format!("missing {}: {}\n", one.what, &file.text[one.span.start..one.span.end])
+                })
+                .collect(),
+        };
+        format!("{class}{}\n{said}", one.name)
+    });
+    Ok(all.collect::<Vec<_>>().join("\n"))
 }
 
 /// The program of a file, or everything that is wrong with it.

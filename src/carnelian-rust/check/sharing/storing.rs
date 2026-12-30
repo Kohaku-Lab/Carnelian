@@ -13,7 +13,9 @@ use crate::types::Type;
 impl Checker {
     /// Notes that a variable gets a value.
     pub fn land(&mut self, var: VarId, value: &Expr) {
-        self.state.heap.vars[var] = self.nodes(value);
+        if !self.by_steps {
+            self.state.heap.vars[var] = self.nodes(value);
+        }
     }
 
     /// Notes that `value` is one step inside of `into` from now on.
@@ -107,7 +109,7 @@ impl Checker {
     /// Puts nodes one step inside of `into`. Those in `often` come more than once.
     fn store_nodes(&mut self, into: &Expr, step: &Step, parts: &Nodes, often: &Nodes, span: Span) {
         let targets = self.nodes(into);
-        if parts.is_empty() || targets.is_empty() {
+        if self.by_steps || parts.is_empty() || targets.is_empty() {
             return;
         }
 
@@ -193,6 +195,9 @@ impl Checker {
 
     /// Checks what a function gives, and notes whether that has something it was given.
     pub fn give(&mut self, value: &Expr) {
+        if self.by_steps {
+            return;
+        }
         if let Some(first) = self.sealed {
             return self.give_new(value, first);
         }

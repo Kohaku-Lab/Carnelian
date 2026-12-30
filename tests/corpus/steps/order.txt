@@ -1,0 +1,78 @@
+key
+make t0 = Text("key")
+call Builtin(Print)(t0)
+make t1 = Text("a")
+leave to the caller with t1
+
+value
+make t0 = Text("value")
+call Builtin(Print)(t0)
+make t1 = Int(1)
+leave to the caller with t1
+
+join
+call Part(Append)(names, name)
+call t2 = Builtin(Len)(names)
+leave to the caller with t2
+
+number
+try 1:
+  make t1 = Int(0)
+  name t2 = names[t1]
+  call t3 = Builtin(Int)(t2)
+  failed error4:
+    leave failed to try 1 with error4
+  leave to the caller with t3
+except ParseError in error5:
+  make t6 = Text("bad")
+  call Part(Append)(names, t6)
+  call t7 = Builtin(Len)(names)
+  leave to the caller with t7
+
+main
+make t5 = Int(7)
+name at#0 = t5
+make t6 = Text("a")
+make t7 = Int(0)
+make t8 = {t6: t7}
+name counts = t8
+call t9 = value()
+call t10 = key()
+put counts[t10] = t9
+call t11 = key()
+name at#2 = t11
+name t12 = counts[at#2]
+call t13 = value()
+call t14 = Compute(Add)(t12, t13)
+put counts[at#2] = t14
+make t15 = Text("a")
+name t16 = counts[t15]
+call Builtin(Print)(at#0, t16)
+make t17 = Text("a")
+make t18 = Text("b")
+make t19 = [t17, t18]
+name names = t19
+make t20 = []
+make t21 = Int(0)
+name t22 = t21
+loop 1:
+  call t23 = Count(names)
+  call t24 = Compare(Less)(t22, t23)
+  if not t24:
+    leave behind 1
+  name t25 = names[t22]
+  make t26 = Int(1)
+  call t27 = Compute(Add)(t22, t26)
+  put t22 = t27
+  name n = t25
+  call t28 = Builtin(Len)(n)
+  make t29 = Int(1)
+  call t30 = Compare(Equal)(t28, t29)
+  if not t30:
+    leave again 1
+  call t31 = Join(n, n)
+  call t32 = join(names, t31)
+  call Part(Append)(t20, t32)
+call Builtin(Print)(t20)
+call t33 = number(names)
+call Builtin(Print)(t33)

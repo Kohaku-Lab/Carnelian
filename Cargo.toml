@@ -59,6 +59,10 @@ name = "layers"
 path = "tests/compiler/layers.rs"
 
 [[test]]
+name = "steps"
+path = "tests/compiler/steps.rs"
+
+[[test]]
 name = "style"
 path = "tests/compiler/style.rs"
 

@@ -1,0 +1,147 @@
+//! Calls: what one does, and the slots that it does it with.
+
+use crate::program::{Expr, ExprKind, Piece};
+use crate::steps::writer::Writer;
+use crate::steps::{Does, Slot, Step};
+use crate::types::Type;
+
+impl Writer {
+    /// What a call does, once everything that it needs is in a slot. `None` is for what is no call.
+    pub fn does(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
+        self.of_program(value).or_else(|| self.of_language(value)).or_else(|| self.of_types(value))
+    }
+
+    /// Calls of functions, methods and classes.
+    fn of_program(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
+        if is_async(value) {
+            self.misses("await");
+        }
+
+        Some(match &value.kind {
+            ExprKind::Call { function, types, is_told, args, .. } => {
+                let types = if *is_told { Vec::new() } else { types.clone() };
+                (Does::Function { name: function.clone(), types }, self.values(args))
+            }
+            ExprKind::CallMethod { class, name, of, types, args, .. } => {
+                let (class, name) = (class.clone(), name.clone());
+                (Does::Method { class, name, types: types.clone() }, self.with(of, args))
+            }
+
+            ExprKind::CallStatic(one) => {
+                let (class, name) = (one.class.clone(), one.name.clone());
+                (Does::Static { class, name, types: one.types.clone() }, self.values(&one.args))
+            }
+
+            ExprKind::Make { class, left_out, args } => {
+                let does = Does::New { class: class.clone(), left_out: left_out.clone() };
+                (does, self.values(args))
+            }
+            ExprKind::CallValue { of, args } => (Does::Value, self.with(of, args)),
+            ExprKind::Rust(one) => {
+                let args = one.values().into_iter().map(|value| self.value(value)).collect();
+                (Does::Crate(one.clone()), args)
+            }
+
+            ExprKind::Builtin { function, args } => (Does::Builtin(*function), self.values(args)),
+            ExprKind::Method { method, of, args } => (Does::Part(*method), self.with(of, args)),
+            _ => return None,
+        })
+    }
+
+    /// What the signs and the words of the language do.
+    fn of_language(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
+        Some(match &value.kind {
+            ExprKind::Negate(of) => (Does::Negate, vec![self.value(of)]),
+            ExprKind::Not(of) => (Does::Not, vec![self.value(of)]),
+            ExprKind::Truth(of) => (Does::Truth, vec![self.value(of)]),
+            ExprKind::Arithmetic { op, left, right } => {
+                (Does::Compute(*op), self.as_written(left, right).to_vec())
+            }
+            ExprKind::Compare { op, left, right } => {
+                (Does::Compare(*op), self.as_written(left, right).to_vec())
+            }
+
+            ExprKind::Join { left, right } => (Does::Join, self.as_written(left, right).to_vec()),
+            ExprKind::Repeat { of, times } => (Does::Repeat, self.as_written(of, times).to_vec()),
+            ExprKind::Contains { of, item } => (Does::Contains, self.as_written(of, item).to_vec()),
+            ExprKind::Slice { of, from, to, step } => {
+                let ends = [from, to, step];
+                let mut args = vec![self.value(of)];
+                args.extend(ends.into_iter().flatten().map(|end| self.value(end)));
+                (Does::Slice { has: ends.map(Option::is_some) }, args)
+            }
+
+            ExprKind::Spread(parts) => (Does::Spread, self.values(parts)),
+            ExprKind::Options { parts, reserved } => {
+                (Does::Options(reserved.clone()), self.values(parts))
+            }
+            ExprKind::Format(pieces) => self.formatted(pieces),
+            _ => return None,
+        })
+    }
+
+    /// Questions about a type, and values as another one.
+    fn of_types(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
+        Some(match &value.kind {
+            ExprKind::ToFloat(of)
+            | ExprKind::Distinct(of)
+            | ExprKind::Widened(of)
+            | ExprKind::Narrowed(of)
+            | ExprKind::AsAny(of) => (Does::As, vec![self.value(of)]),
+
+            ExprKind::IsNone { of, is_not } => {
+                (Does::IsNone { is_not: *is_not }, vec![self.value(of)])
+            }
+            ExprKind::IsVariant { of, variant } => {
+                (Does::IsVariant(variant.clone()), vec![self.value(of)])
+            }
+            ExprKind::IsInstance { of, target } => {
+                (Does::IsInstance(target.clone()), vec![self.value(of)])
+            }
+            _ => return None,
+        })
+    }
+
+    /// What something is called on, and then the arguments.
+    fn with(&mut self, of: &Expr, args: &[Expr]) -> Vec<Slot> {
+        let mut slots = vec![self.value(of)];
+        slots.extend(self.values(args));
+        slots
+    }
+
+    /// `f"..."`.
+    fn formatted(&mut self, pieces: &[Piece]) -> (Does, Vec<Slot>) {
+        let mut args = Vec::new();
+        let pieces = pieces.iter().map(|piece| match piece {
+            Piece::Text(text) => Ok(text.clone()),
+            Piece::Value { value, spec } => {
+                args.push(self.value(value));
+                Err(spec.clone())
+            }
+        });
+        (Does::Format(pieces.collect()), args)
+    }
+
+    /// A value that nobody takes.
+    pub fn done(&mut self, value: &Expr) {
+        let is_call = value.ty == Type::None && !matches!(value.kind, ExprKind::Handled { .. });
+        let call = if is_call { self.does(value) } else { None };
+
+        match call {
+            Some((does, args)) => self.push(Step::Call { into: None, does, args }),
+            None => {
+                self.value(value);
+            }
+        }
+    }
+}
+
+/// Whether a call itself has to be waited for.
+fn is_async(value: &Expr) -> bool {
+    match &value.kind {
+        ExprKind::Call { is_async, .. } | ExprKind::CallMethod { is_async, .. } => *is_async,
+        ExprKind::CallStatic(one) => one.is_async,
+        ExprKind::Rust(one) => one.is_async,
+        _ => false,
+    }
+}

@@ -1,0 +1,36 @@
+"""Everything is worked out once, from left to right."""
+
+
+def key() -> str:
+    print("key")
+    return "a"
+
+
+def value() -> int:
+    print("value")
+    return 1
+
+
+def join(mutable names: list[str], name: str) -> int:
+    names.append(name)
+    return len(names)
+
+
+def number(mutable names: list[str]) -> int:
+    try:
+        return int(names[0])
+    except ParseError:
+        names.append("bad")
+        return len(names)
+
+
+def main():
+    at = 7
+    counts = {"a": 0}
+    counts[key()] = value()
+    counts[key()] += value()
+    print(at, counts["a"])
+
+    names = ["a", "b"]
+    print([join(names, n + n) for n in names if len(n) == 1])
+    print(number(names))

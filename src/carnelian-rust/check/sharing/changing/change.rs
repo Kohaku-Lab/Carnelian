@@ -26,6 +26,10 @@ impl Checker {
         let Some(root) = place.root() else {
             return;
         };
+        if self.by_steps {
+            self.is_not_shown_only(place, span);
+            return self.changes(root);
+        }
 
         let changed = self.nodes(place);
         self.changed(place, root, &changed, how, written, span);
@@ -58,6 +62,11 @@ impl Checker {
         let Some(root) = place.root() else {
             return;
         };
+
+        if self.by_steps {
+            self.is_not_shown_only(place, span);
+            return self.changes(root);
+        }
 
         // Of an object whose type is open nobody knows what is in it.
         let lent = self.nodes(place);

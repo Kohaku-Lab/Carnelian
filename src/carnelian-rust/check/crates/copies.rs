@@ -8,6 +8,9 @@ use crate::types::Type;
 impl Checker {
     /// Checks that these lines, and the blocks below them, need no copy of what has none.
     pub fn need_no_copy(&mut self, lines: &[Stmt]) {
+        if self.by_steps {
+            return;
+        }
         for line in lines {
             let mut kept: Vec<&Expr> = Vec::new();
             if let StmtKind::Set { value, .. } = &line.kind {

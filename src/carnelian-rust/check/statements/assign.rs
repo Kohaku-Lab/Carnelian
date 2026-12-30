@@ -118,7 +118,7 @@ impl Checker {
         if is_part {
             self.parts.insert(name.span.start);
         }
-        if is_there && !value.ty.is_plain() && !is_apart && !is_part {
+        if is_there && !value.ty.is_plain() && !is_apart && !is_part && !self.by_steps {
             self.alias(name, value.clone());
 
             // An item may not be there, and the program stops here then.
@@ -144,6 +144,9 @@ impl Checker {
 
     /// Lets the names of parts that change mean the place itself. The function is checked again then.
     pub fn mean_places(&mut self) {
+        if self.by_steps {
+            return;
+        }
         let changed = self.vars.iter().filter(|var| var.role == Role::Local && var.changes);
         let sites: Vec<usize> = changed.map(|var| var.site).collect();
 
@@ -196,7 +199,7 @@ impl Checker {
             self.wrong_type(name.span, message, "use another name", "own = ...".to_owned());
             return StmtKind::Pass;
         }
-        if self.vars[var].role != Role::Local {
+        if self.vars[var].role != Role::Local && !self.by_steps {
             self.set_apart(before.site);
             return StmtKind::Pass;
         }
@@ -228,7 +231,7 @@ impl Checker {
         ty: Type,
         value: Expr,
     ) -> StmtKind {
-        let entry = value.inserts_entry() && ty.can_change();
+        let entry = value.inserts_entry() && ty.can_change() && !self.by_steps;
         if let Some(Expr { kind: ExprKind::Local(var), .. }) = before.map(|before| before.place) {
             let variable = &self.vars[var];
             let looks = ty.foreign().is_some_and(|one| one.borrows) || entry;

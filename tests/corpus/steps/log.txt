@@ -1,0 +1,174 @@
+read_log
+make t10 = Text("^\\d{2}:\\d{2} ")
+call t11 = crate new(t10)
+failed error12:
+  leave stop with error12
+name time = t11
+make t13 = []
+name events = t13
+call t14 = crate Open(path)
+failed error15:
+  leave failed to the caller with error15
+name with.held = t14
+make t16 = Nothing
+name file = with.held
+scope 1:
+  call t17 = crate Lines(file)
+  make t18 = Int(1)
+  name t19 = t18
+  loop 2:
+    call t20 = Next(t17)
+    failed error21:
+      leave failed to the caller with error21
+    open t20 as Some(t22), or
+      leave behind 2
+    name t23 = t19
+    make t24 = Int(1)
+    call t25 = Compute(Add)(t19, t24)
+    put t19 = t25
+    name number = t23
+    name line = t22
+    call t26 = crate is_match(time, line)
+    call t27 = Not(t26)
+    if t27:
+      leave again 2
+    call t28 = Part(Split)(line)
+    scope 3:
+      scope 4:
+        call t29 = Count(t28)
+        make t30 = Int(3)
+        call t31 = Compare(Equal)(t29, t30)
+        if not t31:
+          leave behind 4
+        make t32 = Int(1)
+        name t33 = t28[t32]
+        make t34 = Text("login")
+        call t35 = Compare(Equal)(t33, t34)
+        if not t35:
+          leave behind 4
+        make t36 = Int(2)
+        name t37 = t28[t36]
+        name user#7 = t37
+        make t38 = Event.Login(user#7)
+        call Part(Append)(events, t38)
+        leave behind 3
+      scope 5:
+        call t39 = Count(t28)
+        make t40 = Int(4)
+        call t41 = Compare(Equal)(t39, t40)
+        if not t41:
+          leave behind 5
+        make t42 = Int(1)
+        name t43 = t28[t42]
+        make t44 = Text("paid")
+        call t45 = Compare(Equal)(t43, t44)
+        if not t45:
+          leave behind 5
+        make t46 = Int(2)
+        name t47 = t28[t46]
+        name user#8 = t47
+        make t48 = Int(3)
+        name t49 = t28[t48]
+        name amount = t49
+        call t50 = Builtin(Float)(amount)
+        failed error51:
+          call t52 = new BadLine(number)
+          call t53 = Because(t52, error51)
+          leave failed to the caller with t53
+        make t54 = Event.Paid(user#8, t50)
+        call Part(Append)(events, t54)
+        leave behind 3
+      scope 6:
+        call t55 = new BadLine(number)
+        leave failed to the caller with t55
+      leave never
+at last:
+  call crate Drop(with.held)
+leave to the caller with events
+
+best_customers
+make t13 = {}
+name spent = t13
+make t14 = Int(0)
+name t15 = t14
+loop 1:
+  call t16 = Count(events)
+  call t17 = Compare(Less)(t15, t16)
+  if not t17:
+    leave behind 1
+  name t18 = events[t15]
+  make t19 = Int(1)
+  call t20 = Compute(Add)(t15, t19)
+  put t15 = t20
+  name event = t18
+  scope 2:
+    scope 3:
+      open event as Event.Paid(t21, t22), or
+        leave behind 3
+      name user#4 = t21
+      name amount = t22
+      make t23 = Float(0.0)
+      call t24 = Part(Get)(spent, user#4, t23)
+      call t25 = Compute(Add)(t24, amount)
+      put spent[user#4] = t25
+      leave behind 2
+    scope 4:
+      open event as Event.Login(_), or
+        leave behind 4
+      leave behind 2
+    leave never
+make t26 = []
+call t27 = Items(Pairs)(spent)
+make t28 = Int(0)
+name t29 = t28
+loop 5:
+  call t30 = Count(t27)
+  call t31 = Compare(Less)(t29, t30)
+  if not t31:
+    leave behind 5
+  name t32 = t27[t29]
+  make t33 = Int(1)
+  call t34 = Compute(Add)(t29, t33)
+  put t29 = t34
+  name t35 = t32.0
+  name one#6 = t35
+  name t36 = t32.1
+  name other = t36
+  make t37 = (one#6, other)
+  call Part(Append)(t26, t37)
+call t38 = Items(Items)(t26)
+make t39 = Bool(true)
+make t40 = []
+call t41 = Count(t38)
+make t42 = Int(0)
+make t43 = Int(1)
+call walk44 = Range { is_back: false }(t42, t41, t43)
+loop 6:
+  call t45 = Next(walk44)
+  open t45 as Some(t46), or
+    leave behind 6
+  name one#8 = t38[t46]
+  name t47 = one#8.1
+  call Part(Append)(t40, t47)
+call Order { by_keys: true, has_reverse: true }(t38, t40, t39)
+call t48 = Slice { has: [false, true, false] }(t38, limit)
+name best = t48
+make t49 = []
+make t50 = Int(0)
+name t51 = t50
+loop 7:
+  call t52 = Count(best)
+  call t53 = Compare(Less)(t51, t52)
+  if not t53:
+    leave behind 7
+  name t54 = best[t51]
+  make t55 = Int(1)
+  call t56 = Compute(Add)(t51, t55)
+  put t51 = t56
+  name t57 = t54.0
+  name user#11 = t57
+  name t58 = t54.1
+  name total = t58
+  call t59 = format _ " spent " _(user#11, total)
+  call Part(Append)(t49, t59)
+leave to the caller with t49

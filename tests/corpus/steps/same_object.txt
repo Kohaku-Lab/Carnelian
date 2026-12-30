@@ -1,0 +1,42 @@
+hit
+name t2 = enemy.hp
+name t3 = me.attack
+call t4 = Compute(Subtract)(t2, t3)
+put enemy.hp = t4
+
+main
+make t5 = Int(10)
+make t6 = Int(3)
+call t7 = new Player(t5, t6)
+name ann = t7
+make t8 = [ann]
+name team = t8
+make t9 = [ann]
+name injured = t9
+call hit(ann, ann)
+make t10 = Int(0)
+name t11 = team[t10]
+name first = t11
+name t12 = first.hp
+make t13 = Int(5)
+call t14 = Compute(Add)(t12, t13)
+put first.hp = t14
+name t15 = ann.hp
+make t16 = Int(0)
+name t17 = injured[t16].hp
+call Builtin(Print)(t15, t17)
+make t18 = Int(100)
+call t19 = new Account(t18)
+name a = t19
+make t20 = Int(10)
+call Account.transfer(a, a, t20)
+name t21 = a.balance
+call Builtin(Print)(t21)
+
+Account.transfer
+name t3 = self.balance
+call t4 = Compute(Subtract)(t3, amount)
+put self.balance = t4
+name t5 = other.balance
+call t6 = Compute(Add)(t5, amount)
+put other.balance = t6

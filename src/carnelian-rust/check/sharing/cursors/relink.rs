@@ -59,6 +59,9 @@ struct TailMatch {
 impl Checker {
     /// Finds in-place linked-list relinking loops that can be lowered safely via `.take()`.
     pub fn find_relinks(&mut self, lines: &[Stmt]) {
+        if self.by_steps {
+            return;
+        }
         self.scan_relink_block(lines);
     }
 

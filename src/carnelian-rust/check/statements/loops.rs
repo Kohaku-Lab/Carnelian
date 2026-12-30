@@ -150,6 +150,9 @@ impl Checker {
     /// Checks that none of these values, which stand in a loop, looks at what the loop goes
     /// through, when it changes the items of that. `who` is the loop, or the case that has them.
     pub fn items_alone(&mut self, items: &[VarId], values: &[&Expr], who: &str) {
+        if self.by_steps {
+            return;
+        }
         for item in items.iter().filter(|item| self.vars[**item].changes) {
             let Some(from) = self.origin(*item) else {
                 continue;

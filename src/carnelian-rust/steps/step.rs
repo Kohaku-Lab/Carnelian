@@ -1,0 +1,263 @@
+//! What a function does, as steps in the order in which they are done.
+
+use crate::program::{Exit, RustCall, Spec};
+use crate::source::Span;
+use crate::syntax::tree::{Comparison, Mode, Op, RustLine};
+use crate::types::builtins::{Function, Method};
+use crate::types::Type;
+
+/// A variable, or a value that is kept until it is used, by its number.
+pub type Slot = usize;
+
+/// The steps of a function, and what they keep.
+#[derive(Clone, Debug, Default)]
+pub struct Body {
+    pub slots: Vec<Kept>,
+    pub lines: Vec<Line>,
+}
+
+/// What a slot is there for.
+#[derive(Clone, Debug)]
+pub struct Kept {
+    /// The name that the program gives it. What has none gets one when it is written.
+    pub name: Option<String>,
+    pub ty: Type,
+    pub kind: Kind,
+    /// Whether the caller gave it, and what the first line says about that.
+    pub given: Option<Mode>,
+    /// Whether it gets another value after its first one.
+    pub changes: bool,
+}
+
+/// What a slot can hold.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Value,
+    /// One of these errors.
+    Error(Vec<String>),
+    /// Something that gives one item after the other.
+    Walk,
+}
+
+/// A step, and the part of the program that it comes from.
+#[derive(Clone, Debug)]
+pub struct Line {
+    pub step: Step,
+    pub span: Span,
+}
+
+/// One step. Everything that it looks at is in a slot already.
+#[derive(Clone, Debug)]
+pub enum Step {
+    /// Makes something new.
+    Make { into: Slot, what: Make },
+    /// Lets a slot be what is at a place. That is the same object, not another one.
+    Name { into: Slot, place: Place },
+    /// Lets a place be what is in a slot.
+    Put { place: Place, from: Slot },
+    /// Does one thing with what is in the slots.
+    Call { into: Option<Slot>, does: Does, args: Vec<Slot> },
+    /// The same where it may fail. The error is in `error` while the lines of `failed` run.
+    Try { into: Option<Slot>, does: Does, args: Vec<Slot>, error: Slot, failed: Vec<Line> },
+    /// Goes one of two ways.
+    Choose { on: Slot, yes: Vec<Line>, no: Vec<Line> },
+    /// Goes on when a value is made like `shape`, whose parts are in the slots `parts` then, and through
+    /// `no` when it is not.
+    Open { on: Slot, shape: Shape, parts: Vec<Option<Slot>>, no: Vec<Line> },
+    /// Goes on until something leaves it.
+    Loop { way: usize, body: Vec<Line> },
+    /// The lines `body`, and `closes` on every way out of them.
+    Scope { way: usize, body: Vec<Line>, closes: Vec<Line> },
+    /// The lines `body`. An error that leaves for the `try` with this number goes on in one of `handlers`.
+    Catch { number: usize, body: Vec<Line>, handlers: Vec<Caught> },
+    /// Goes away from here, with a value if that way takes one.
+    Leave { to: Way, with: Option<Slot> },
+    /// Lines that the user wrote in Rust.
+    Rust(Vec<RustLine>),
+}
+
+/// The lines for some errors.
+#[derive(Clone, Debug)]
+pub struct Caught {
+    pub errors: Vec<String>,
+    /// The slot that has the error.
+    pub into: Slot,
+    pub body: Vec<Line>,
+}
+
+/// Where to go on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    /// Behind the loop or the scope with this number.
+    Behind(usize),
+    /// The next round of the loop with this number.
+    Again(usize),
+    /// The caller, who gets a value.
+    Caller,
+    /// The caller or a `try`, who gets an error.
+    Failed(Exit),
+    /// Nowhere: the program ends and says the line. What is in the slot is the reason, if there is one.
+    Stop,
+    /// Nowhere: nothing ever comes here.
+    Never,
+}
+
+/// Something new.
+#[derive(Clone, Debug)]
+pub enum Make {
+    Int(i64),
+    /// The digits and the base of a number beyond the range of int.
+    BigInt(String, u32),
+    Float(f64),
+    Bool(bool),
+    Text(String),
+    Bytes(Vec<u8>),
+    Nothing,
+    /// A value that the file, a class or an enum gives a name.
+    Const {
+        of: Option<String>,
+        name: String,
+        lazy: bool,
+    },
+    Some(Slot),
+    Tuple(Vec<Slot>),
+    List(Vec<Slot>),
+    Set(Vec<Slot>),
+    Dict(Vec<(Slot, Slot)>),
+    /// An object of a class in its `__init__`, with a value for each field.
+    Object {
+        class: String,
+        fields: Vec<Slot>,
+    },
+    /// One of an enum, with a value for each part.
+    Variant {
+        of: String,
+        name: String,
+        parts: Vec<Slot>,
+    },
+    /// A function that looks at the slots around it.
+    Closure {
+        params: Vec<Slot>,
+        body: Vec<Line>,
+        gives: Type,
+    },
+}
+
+/// A slot, and the way from there to a part of what is in it.
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub root: Slot,
+    pub path: Vec<Link>,
+}
+
+/// One step into something. A number or a key was worked out before, so the place stays the same.
+#[derive(Clone, Debug)]
+pub enum Link {
+    Field(String),
+    Part(usize),
+    Item(Slot),
+    Key(Slot),
+    /// What is in a value that could be `None`, where it is not.
+    Known,
+}
+
+/// What a value is made like.
+#[derive(Clone, Debug)]
+pub enum Shape {
+    Some,
+    Variant { of: String, name: String },
+}
+
+/// Which side of a dict is gone through. Everything else has only items.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
+    Items,
+    Keys,
+    Values,
+    Pairs,
+}
+
+/// The one thing that a call does.
+#[derive(Clone, Debug)]
+pub enum Does {
+    /// A function of the program, with the types that nothing else says.
+    Function {
+        name: String,
+        types: Vec<Type>,
+    },
+    /// A method of a class of the program. The object comes first.
+    Method {
+        class: String,
+        name: String,
+        types: Vec<Type>,
+    },
+    /// A `@staticmethod` or `@classmethod`.
+    Static {
+        class: String,
+        name: String,
+        types: Vec<Type>,
+    },
+    /// Makes an object the way its class says. It says itself what the fields at `left_out` are.
+    New {
+        class: String,
+        left_out: Vec<usize>,
+    },
+    /// A function that is a value, which comes first.
+    Value,
+    /// Something of a crate. The object comes first, if there is one.
+    Crate(Box<RustCall>),
+    Builtin(Function),
+    /// A method of the language. What it belongs to comes first.
+    Part(Method),
+    Compute(Op),
+    Negate,
+    Compare(Comparison),
+    Not,
+    /// Whether a value counts as true.
+    Truth,
+    /// The value as the type of the slot that it goes into. The program stops when it does not fit.
+    As,
+    IsNone {
+        is_not: bool,
+    },
+    IsVariant(String),
+    IsInstance(Type),
+    /// Two lists or texts, one behind the other.
+    Join,
+    /// A list or a text, several times.
+    Repeat,
+    Contains,
+    /// From one place to another. A slot is there only for the ends that the program writes.
+    Slice {
+        has: [bool; 3],
+    },
+    /// A text from pieces: what stands there, or the next value in the way it says.
+    Format(Vec<Result<String, Spec>>),
+    /// A fresh list or dict of what is in several, one behind the other.
+    Spread,
+    /// Named arguments from dicts, without the names that are taken.
+    Options(Vec<String>),
+    /// Takes an entry out of a dict.
+    Delete,
+    /// An error with the one that came before it as its cause.
+    Because,
+    /// What an error says.
+    Says,
+    /// Brings a list into order, by a list of keys if there is one, and backwards if the last value says so.
+    Order {
+        by_keys: bool,
+        has_reverse: bool,
+    },
+    /// What is in something now, as a new list.
+    Items(Seen),
+    /// How many items a list has.
+    Count,
+    /// Stops the program unless a list has so many.
+    HasCount(usize),
+    /// The numbers from one to another, or the same from the last to the first.
+    Range {
+        is_back: bool,
+    },
+    /// The next item, or `None` behind the last.
+    Next,
+}

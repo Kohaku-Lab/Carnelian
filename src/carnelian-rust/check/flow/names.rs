@@ -79,6 +79,9 @@ impl Checker {
     /// Gives a name that means a place a variable of its own instead. The function is checked again
     /// from its start, now that this is known.
     pub fn set_apart(&mut self, site: usize) {
+        if self.by_steps {
+            return;
+        }
         self.again |= self.apart.insert(site);
     }
 
@@ -95,6 +98,9 @@ impl Checker {
 
     /// Gives the names for which `is_lost` holds a variable of their own, if they are used again.
     pub fn lose(&mut self, is_lost: impl Fn(&Binding) -> bool) {
+        if self.by_steps {
+            return;
+        }
         let lost = self.aliases.iter().filter(|alias| is_lost(alias));
         let used = lost.filter(|alias| self.is_used(alias, self.line));
         let sites: Vec<usize> = used.map(|alias| alias.site).collect();

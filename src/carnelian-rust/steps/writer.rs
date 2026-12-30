@@ -1,0 +1,149 @@
+//! Writes steps in order, and numbers what they keep.
+
+use crate::program::{Function, Role, Variable};
+use crate::source::Span;
+use crate::steps::{Body, Does, Kept, Kind, Line, Make, Place, Slot, Step, Way};
+use crate::types::Type;
+
+/// A part of the language that has no steps yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Missing {
+    pub what: &'static str,
+    pub span: Span,
+}
+
+/// What a function does. Its variables are the first slots, with the same numbers.
+pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
+    let mut writer = Writer::new(&function.vars, function.span);
+    let lines = writer.block(|writer| writer.lines(&function.body));
+
+    match writer.missing.is_empty() {
+        true => Ok(Body { slots: writer.slots, lines }),
+        false => Err(writer.missing),
+    }
+}
+
+/// The steps of one function, while they are written.
+pub struct Writer {
+    pub slots: Vec<Kept>,
+    /// The lines of the innermost block.
+    lines: Vec<Line>,
+    ways: usize,
+    /// The loops around this line, from the outside in.
+    pub loops: Vec<usize>,
+    /// The errors that the `except` around this line have.
+    pub caught: Vec<Slot>,
+    pub missing: Vec<Missing>,
+    pub span: Span,
+}
+
+impl Writer {
+    /// A writer that has these variables and no line.
+    fn new(vars: &[Variable], span: Span) -> Self {
+        let slots = vars.iter().map(|var| Kept {
+            name: Some(var.name.clone()),
+            ty: var.ty.clone(),
+            kind: Kind::Value,
+            given: match var.role {
+                Role::Me(mode) | Role::Param(mode) => Some(mode),
+                _ => None,
+            },
+            changes: var.changes,
+        });
+
+        Self {
+            slots: slots.collect(),
+            lines: Vec::new(),
+            ways: 0,
+            loops: Vec::new(),
+            caught: Vec::new(),
+            missing: Vec::new(),
+            span,
+        }
+    }
+
+    /// A slot for a value that has no name in the program.
+    pub fn slot(&mut self, ty: Type) -> Slot {
+        self.slot_of(ty, Kind::Value, false)
+    }
+
+    /// The same for one that gets other values later.
+    pub fn changing(&mut self, ty: Type) -> Slot {
+        self.slot_of(ty, Kind::Value, true)
+    }
+
+    /// A slot for something of this kind.
+    pub fn slot_of(&mut self, ty: Type, kind: Kind, changes: bool) -> Slot {
+        self.slots.push(Kept { name: None, ty, kind, given: None, changes });
+        self.slots.len() - 1
+    }
+
+    /// A number for a loop or a scope.
+    pub fn way(&mut self) -> usize {
+        self.ways += 1;
+        self.ways
+    }
+
+    /// Notes a part of the language that has no steps yet. The slot stands for its value.
+    pub fn misses(&mut self, what: &'static str) -> Slot {
+        self.missing.push(Missing { what, span: self.span });
+        self.slot(Type::None)
+    }
+
+    /// The next step. Behind one that goes away there is none.
+    pub fn push(&mut self, step: Step) {
+        let is_left = self.lines.last().is_some_and(|line| matches!(line.step, Step::Leave { .. }));
+        if !is_left {
+            self.lines.push(Line { step, span: self.span });
+        }
+    }
+
+    /// The lines that `write` writes, as a block of their own.
+    pub fn block(&mut self, write: impl FnOnce(&mut Self)) -> Vec<Line> {
+        let around = std::mem::take(&mut self.lines);
+        write(self);
+        std::mem::replace(&mut self.lines, around)
+    }
+
+    /// Something new in a slot of its own.
+    pub fn make(&mut self, what: Make, ty: Type) -> Slot {
+        let into = self.slot(ty);
+        self.push(Step::Make { into, what });
+        into
+    }
+
+    /// What a call gives, in a slot of its own.
+    pub fn call(&mut self, does: Does, args: Vec<Slot>, ty: Type) -> Slot {
+        let into = self.slot(ty);
+        self.push(Step::Call { into: Some(into), does, args });
+        into
+    }
+
+    /// Lets `into` be what is in `from`.
+    pub fn name(&mut self, into: Slot, from: Slot) {
+        self.push(Step::Name { into, place: Place::of(from) });
+    }
+
+    /// Gives a slot that has a value another one.
+    pub fn put(&mut self, into: Slot, from: Slot) {
+        self.push(Step::Put { place: Place::of(into), from });
+    }
+
+    /// Goes on somewhere else.
+    pub fn leave(&mut self, to: Way, with: Option<Slot>) {
+        self.push(Step::Leave { to, with });
+    }
+
+    /// Goes on somewhere else unless `on` holds.
+    pub fn unless(&mut self, on: Slot, to: Way) {
+        let no = self.block(|writer| writer.leave(to, None));
+        self.push(Step::Choose { on, yes: Vec::new(), no });
+    }
+}
+
+impl Place {
+    /// All that is in a slot.
+    pub fn of(root: Slot) -> Self {
+        Self { root, path: Vec::new() }
+    }
+}

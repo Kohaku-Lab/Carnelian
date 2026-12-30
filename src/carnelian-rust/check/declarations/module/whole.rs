@@ -23,7 +23,7 @@ pub fn check(
     near: &Near,
 ) -> (Program, Vec<Diagnostic>, Exports) {
     let own_source = Arc::new(file.clone());
-    let mut checker = Checker { apis: apis.clone(), own_source, ..Checker::default() };
+    let mut checker = Checker { apis: apis.clone(), own_source, ..started() };
     let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
         module.imports.iter().partition(|one| one.origin != Origin::Rust || one.is_own());
 
@@ -154,4 +154,11 @@ impl Checker {
         program.tests_types = self.tests_types;
         program
     }
+}
+
+/// A checker that knows nothing yet. With `CARNELIAN_STEPS` it leaves to the steps what lives where, so
+/// that each name is a variable of its own and nobody asks who else has an object.
+fn started() -> Checker {
+    let by_steps = std::env::var_os("CARNELIAN_STEPS").is_some();
+    Checker { by_steps, ..Checker::default() }
 }

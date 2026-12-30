@@ -13,6 +13,9 @@ use crate::types::Type;
 impl Checker {
     /// Finds local cursors that can safely reborrow `&mut T` across a loop without cloning.
     pub fn find_cursors(&mut self, lines: &[Stmt]) {
+        if self.by_steps {
+            return;
+        }
         self.scan_cursor_block(lines);
     }
 

@@ -67,10 +67,10 @@ pub struct Head {
 /// The names that are known, and what is wrong so far.
 #[derive(Default)]
 pub struct Checker {
+    pub by_steps: bool,
     /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
     pub defaults: HashMap<usize, String>,
-    /// Every name that the file declares.
     pub declared: HashSet<String>,
     /// The methods, by class or enum and name.
     pub methods: HashMap<(String, String), Head>,

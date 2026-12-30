@@ -186,6 +186,9 @@ impl Checker {
 
     /// Notes that a variable has a function which looks at others. They stay as they are while it is used.
     pub fn looks_on(&mut self, var: VarId, value: &Expr) {
+        if self.by_steps {
+            return;
+        }
         if let ExprKind::Closure(one) = &value.kind {
             self.vars[var].looks_into = one.looks.iter().filter_map(Expr::root).collect();
         }
@@ -193,6 +196,9 @@ impl Checker {
 
     /// Checks that no function that is still used looks at a variable, which changes at `span`.
     pub fn nobody_looks(&mut self, var: VarId, span: Span) {
+        if self.by_steps {
+            return;
+        }
         if self.sealed.is_some_and(|first| var < first && var < self.vars.len()) {
             let name = &self.vars[var].name;
             let message =
