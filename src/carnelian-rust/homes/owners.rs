@@ -97,6 +97,11 @@ impl Owned {
         Self { itself, inside, ..Self::default() }
     }
 
+    /// Whether nobody else has any of it.
+    pub fn is_nobodys(&self) -> bool {
+        self.itself.0.is_empty() && self.inside.0.is_empty()
+    }
+
     /// Everything that somebody may have of it.
     pub fn all(&self) -> Shares {
         let mut all = self.itself.clone();

@@ -37,6 +37,9 @@ impl Summary {
 
     /// Notes that these are in a parameter afterwards.
     pub fn keeps(&mut self, into: Slot, owned: &Owned) {
+        if owned.is_nobodys() {
+            return;
+        }
         self.keeps.entry(into).or_default().takes_in(owned);
     }
 
