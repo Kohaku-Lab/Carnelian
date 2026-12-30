@@ -472,3 +472,56 @@ from inner import sums
 print(sums.sums([("a", 1), ("a", 9), ("b", 2)]), sums.first([1, 5, 2]), sums.checked("4"))
 """
     assert said(folder, program)[0] == "{'a': 3, 'b': 2} [1, 2] 4"
+
+
+def test_what_stays_with_the_gil_stands_beside_what_lets_go(folder: Path):
+    """A function that lets go of it is no reason to refuse another one that uses classes."""
+    write(
+        folder,
+        ledger="""export totals, books to python
+
+
+class Unknown(Exception):
+    name: str
+
+
+class Refused(Exception):
+    name: str
+
+
+class Ledger:
+    lines: list[str] = []
+
+    def move(mutable self, name: str) raise Unknown, Refused:
+        if name == "a":
+            raise Unknown(name)
+        if name == "b":
+            raise Refused(name)
+        self.lines.append(name)
+
+
+def books(names: list[str]) -> list[str]:
+    ledger = Ledger()
+    for name in names:
+        try:
+            ledger.move(name)
+        except Unknown as error:
+            ledger.lines.append(f"nobody is {error.name}")
+        except Refused as error:
+            ledger.lines.append(f"refused {error.name}")
+    return ledger.lines
+
+
+def totals(rows: list[int]) -> int:
+    sum = 0
+    for one in rows:
+        sum += one
+    return sum
+""",
+    )
+    program = """
+import ledger
+
+print(ledger.totals([1, 2, 3]), ledger.books(["x", "a", "b"]))
+"""
+    assert said(folder, program)[0] == "6 ['x', 'nobody is a', 'refused b']"

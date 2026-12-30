@@ -24,15 +24,21 @@ pub fn detached(program: &Program, file: &SourceFile, stands_alone: bool) -> Opt
 
     Some(Box::new(Detached {
         entries: entries.collect(),
-        module: copies(&module(&narrow(program), file, stands_alone), &copied),
+        module: copies(&module(&narrow(program, &copied), file, stands_alone), &copied),
     }))
 }
 
 /// The same program for one thread. What a copy only names stands outside, and stays there.
-fn narrow(program: &Program) -> Program {
+fn narrow(program: &Program, copied: &HashSet<String>) -> Program {
     let mut one = program.clone();
     one.needs.goes_to_python = false;
-    one.functions.iter_mut().for_each(|function| function.detaches = false);
+    for function in &mut one.functions {
+        function.detaches = false;
+        if !copied.contains(&function.name) {
+            function.body.clear();
+            function.vars.clear();
+        }
+    }
 
     one.library.clear();
     one.consts.clear();
