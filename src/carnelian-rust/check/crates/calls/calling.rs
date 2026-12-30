@@ -56,7 +56,6 @@ impl Checker {
         let types = said_types(&signature, &known);
         let name = self.qualified(called.path, &signature, &known);
         let raises = signature.raises.is_some();
-        let is_async = signature.is_async;
 
         let kind = RustCall {
             name,
@@ -66,9 +65,11 @@ impl Checker {
             gives,
             raises,
             types,
+
             looks_into,
             temporary,
-            is_async,
+            is_async: signature.is_async,
+            must_use: signature.must_use,
         };
 
         self.called(ExprKind::Rust(Box::new(kind)), &chosen, waiting, written.call)

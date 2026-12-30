@@ -53,7 +53,9 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
             of.forms.entry(name).or_default().push((args, signature(&mut words)?));
         }
 
-        "tuple" | "field" | "associated" | "variant" => member(api, last, kind, name, &mut words)?,
+        "must" | "tuple" | "field" | "associated" | "variant" => {
+            member(api, last, kind, name, &mut words)?
+        }
         "unavailable" => {
             let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
             of.unavailable.insert(name, rest(words));
@@ -66,10 +68,7 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
         "const" => drop(api.items.insert(name, Item::Constant(shape(&mut words)?))),
 
         "other" => drop(api.items.insert(name, Item::Other(rest(words)))),
-        "fn" => {
-            let made = signature(&mut words)?;
-            belongs(api, last, name, Ok(made));
-        }
+        "fn" => belongs(api, last, name, Ok(signature(&mut words)?)),
         "no" => belongs(api, last, name, Err(rest(words))),
 
         "impl" => {
@@ -105,6 +104,11 @@ fn member(
     words: &mut SplitWhitespace,
 ) -> Option<()> {
     let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
+    if kind == "must" {
+        of.must_use = Some(rest(words.clone()));
+        return Some(());
+    }
+
     if kind == "tuple" {
         of.tuple = Some(Box::new(signature(words)?));
     } else if kind == "variant" {
@@ -203,9 +207,11 @@ fn signature(words: &mut SplitWhitespace) -> Option<Signature> {
     let raises = path(words)?;
     let lends = many(words, |words| words.next()?.parse().ok())?;
     let lends_itself = words.next()? == "lends";
+    let must_use = (words.next() == Some("must")).then(|| rest(words.clone()));
 
     Some(Signature {
         is_async,
+        must_use,
         receiver,
         generics,
         open,

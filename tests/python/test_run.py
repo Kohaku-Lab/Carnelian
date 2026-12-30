@@ -277,6 +277,55 @@ def main():
     assert "main.crn:7" in error and "record 2" in error and "1 fields" in error, error
 
 
+def test_deprecated_rust_types_and_constants_are_not_exposed(folder: Path):
+    """A method or constant on a deprecated type can itself appear current."""
+    dated = "from rust.chrono import Date\n\ndef main():\n    print(1)\n"
+    code, _, error = run(folder, dated)
+    assert code != 0 and "outdated" in error, error
+    constant = "from rust.chrono import NaiveDateTime\n\n"
+    constant += "def main():\n    print(NaiveDateTime.UNIX_EPOCH)\n"
+    code, _, error = run(folder, constant)
+    assert code != 0 and "has no public constant `UNIX_EPOCH`" in error, error
+
+
+def test_a_handled_must_use_result_needs_a_name_or_an_explicit_discard(folder: Path):
+    """Ignoring a directory handle does not ignore whether opening it succeeded."""
+    program = """from rust.tokio.fs import read_dir
+
+
+async def main():
+    await read_dir(".") or stop
+    print("opened")
+"""
+    code, _, error = run(folder, program)
+    assert code != 0 and "streams do nothing unless polled" in error, error
+    assert 'one = await read_dir(".") or stop' in error and "or drop it on purpose: _ =" in error
+    passing = program.replace("main():", "main() raises IoError:").replace("or stop", "or raise")
+    code, _, error = run(folder, passing)
+    assert code != 0 and 'one = await read_dir(".") or raise' in error, error
+    explicit = program.replace("await read_dir", "_ = await read_dir")
+    assert run(folder, explicit) == (0, "opened\n", "")
+    code, output, error = run(folder, explicit.replace('"."', '"absent"'))
+    assert code != 0 and output == "" and "main.crn:5" in error, error
+
+
+def test_unread_underscore_drops_a_permit_while_a_named_guard_keeps_it(folder: Path):
+    """A deliberate discard releases a resource at the end of the statement."""
+    program = """from rust.tokio.sync import Semaphore
+
+
+def main():
+    lock = Semaphore(1)
+    _ = lock.try_acquire() or stop
+    print(lock.available_permits())
+"""
+    assert run(folder, program) == (0, "1\n", "")
+    assert run(folder, program.replace("_ =", "guard =")) == (0, "0\n", "")
+    code, _, error = run(folder, program.replace("_ = ", ""))
+    assert code != 0 and "SemaphorePermit` must be used" in error, error
+    assert run(folder, "def main():\n    _ = 7\n    print(_)\n") == (0, "7\n", "")
+
+
 def test_a_single_concrete_impl_can_supply_the_owner_type(folder: Path):
     """Reader.from_path and DateTime.from_timestamp belong to specific Rust types."""
     (folder / "people.csv").write_text("name,age\nRay,2\nSue,5\n", encoding="utf-8")

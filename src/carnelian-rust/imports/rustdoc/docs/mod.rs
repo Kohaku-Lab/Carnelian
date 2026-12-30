@@ -208,6 +208,13 @@ fn is_needed(one: &Impl, items: &BTreeMap<String, Item>) -> bool {
     is_known && items.contains_key(&one.of)
 }
 
+/// The reason given by `#[must_use]`, or an empty string for the bare attribute.
+pub(super) fn must_use(item: &Json) -> Option<String> {
+    let mut attrs = item.get("attrs").items().iter().map(|attr| attr.get("must_use"));
+    let reason = attrs.find(|one| **one != Json::Null)?.get("reason").text();
+    Some(reason.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
 /// An item in the words of the language. Notes which types have which traits.
 fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
     let (kind, inner) = item.get("inner").only();
@@ -225,14 +232,18 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
 
     match kind {
         "struct" | "enum" => {
+            if item.get("deprecation") != &Json::Null {
+                return other("a type its crate marks as outdated");
+            }
             let mut one = rust_type(doc, path, inner, impls);
+
             let attrs = item.get("attrs").items();
             let non_exhaustive = attrs.iter().any(|a| a.text() == "non_exhaustive");
             if kind == "struct" && !non_exhaustive {
                 one.tuple = super::data::tuple(doc, &one, inner);
             }
             let data = data(doc, kind, inner, &mut one.unavailable);
-            Item::Type(RustType { data, non_exhaustive, ..one })
+            Item::Type(RustType { data, non_exhaustive, must_use: must_use(item), ..one })
         }
 
         "function" => Item::Function(signature(doc, item, None)),

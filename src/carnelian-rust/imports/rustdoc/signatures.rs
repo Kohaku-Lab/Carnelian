@@ -20,11 +20,9 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     let inner = item.get("inner").get("function");
     can_be_called(item, inner.get("header"))?;
 
-    // What its names mean.
     let mut scope = block.map(|block| block.scope.clone()).unwrap_or_default();
     scope.read(doc, inner.get("generics"))?;
 
-    // What it takes.
     let sig = inner.get("sig");
     let mut inputs = sig.get("inputs").items().iter().map(Json::items).peekable();
     let itself = inputs.next_if(|one| one.first().is_some_and(|name| name.text() == "self"));
@@ -53,7 +51,21 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     }
 
     let open = needed(&scope, &params, &gives, block.is_some());
-    Ok(Signature { is_async, receiver, generics, open, params, gives, raises, lends, lends_itself })
+    let must_use = super::docs::must_use(item);
+
+    Ok(Signature {
+        is_async,
+        must_use,
+        receiver,
+        generics,
+        open,
+        params,
+
+        gives,
+        raises,
+        lends,
+        lends_itself,
+    })
 }
 
 /// Checks that a part of something is one of what the function is called on.

@@ -286,6 +286,7 @@ pub fn traits_said(ty: &Type) -> Vec<String> {
 fn from(path: &str, source: Shape) -> Signature {
     Signature {
         is_async: false,
+        must_use: None,
         receiver: None,
         generics: Vec::new(),
         open: Vec::new(),

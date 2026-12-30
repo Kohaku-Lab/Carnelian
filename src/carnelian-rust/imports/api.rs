@@ -70,6 +70,8 @@ pub struct RustType {
     pub open: Vec<String>,
     /// Whether omitting trailing type arguments selects Rust defaults.
     pub has_defaults: bool,
+    /// The reason Rust requires a use, empty when the attribute has no message.
+    pub must_use: Option<String>,
     /// The lifetime parameters before its type parameters.
     pub lifetimes: usize,
     /// Its functions and methods, or why the language cannot call them.
@@ -142,6 +144,7 @@ pub enum Receiver {
 pub struct Signature {
     /// Whether the call must be awaited to get its result.
     pub is_async: bool,
+    pub must_use: Option<String>,
     /// Nothing when it is called on the type.
     pub receiver: Option<Receiver>,
     /// The names in its own brackets, in the order of Rust.

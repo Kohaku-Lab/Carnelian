@@ -19,7 +19,7 @@ pub enum Taken {
     /// A type, by its path.
     Type(String),
     /// A function with its path, or why the language cannot call it.
-    Function(String, Callable),
+    Function(String, Box<Callable>),
     /// A trait, by its path.
     Trait(String),
     /// A macro, which only `@derive` can name.
@@ -97,7 +97,9 @@ impl Checker {
                 Some(Taken::Type(path.clone()))
             }
             Some(Item::Trait(_)) => Some(Taken::Trait(full)),
-            Some(Item::Function(signature)) => Some(Taken::Function(full, signature.clone())),
+            Some(Item::Function(signature)) => {
+                Some(Taken::Function(full, Box::new(signature.clone())))
+            }
             Some(Item::Other(what)) if what == "a macro" || what == "of another crate" => {
                 Some(Taken::Derive(full))
             }

@@ -63,6 +63,9 @@ fn type_head(lines: &mut Vec<String>, path: &str, one: &crate::imports::RustType
     let defaults = if one.has_defaults { " defaults" } else { "" };
     lines.push(format!("type {path} {borrows} {}{more}{defaults}", counted(&one.open)));
 
+    if let Some(reason) = &one.must_use {
+        lines.push(format!("must {path} {reason}"));
+    }
     for (name, why) in &one.unavailable {
         lines.push(format!("unavailable {name} {why}"));
     }
@@ -128,7 +131,12 @@ fn written(one: &Signature) -> String {
         counted(&lends),
         if one.lends_itself { "lends".to_owned() } else { "-".to_owned() },
     ];
-    parts.join(" ")
+
+    let mut result = parts.join(" ");
+    if let Some(reason) = &one.must_use {
+        result.push_str(&format!(" must {reason}"));
+    }
+    result
 }
 
 /// The lifetime parameters before the type parameters.

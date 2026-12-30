@@ -9,6 +9,7 @@ use crate::types::Type;
 #[derive(Clone, Debug)]
 pub struct RustCall {
     pub is_async: bool,
+    pub must_use: Option<String>,
     pub name: RustName,
     /// What a method is called on.
     pub of: Option<Expr>,

@@ -35,6 +35,36 @@ impl Checker {
         call.args.iter().for_each(|one| self.parts_stay(one, false));
     }
 
+    /// A crate call whose successful result must be used, even after handling its error.
+    pub fn use_result(&mut self, value: &Expr, written: &crate::syntax::tree::Expr) {
+        let mut inner = value;
+        while let ExprKind::Hold { body, .. } | ExprKind::Handled { call: body, .. } = &inner.kind {
+            inner = body;
+        }
+        let ExprKind::Rust(call) = &inner.kind else { return };
+        if matches!(value.ty, crate::types::Type::None | crate::types::Type::Broken) {
+            return;
+        }
+
+        let function = call.must_use.as_deref().filter(|_| !call.raises);
+        let result = match &value.ty {
+            crate::types::Type::Rust(ty) if !call.lends_reference() => {
+                self.type_at(&ty.path).and_then(|one| one.must_use.as_deref())
+            }
+            _ => None,
+        };
+        let Some(reason) = function.or(result) else { return };
+
+        let mut message = format!("this `{}` must be used", value.ty);
+        if !reason.is_empty() {
+            message.push_str(&format!(": {reason}"));
+        }
+        let source = crate::syntax::write_value(written);
+        let wrong = Diagnostic::new(Kind::Type, written.span, message);
+        let wrong = wrong.or("keep the result", format!("one = {source}"));
+        self.found.push(wrong.or("or drop it on purpose", format!("_ = {source}")));
+    }
+
     /// Checks a line that is only a value. One that changes something new does nothing.
     pub fn part_alone(&mut self, value: &Expr) {
         let lost = match &value.kind {

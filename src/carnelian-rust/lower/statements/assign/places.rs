@@ -12,12 +12,19 @@ use crate::types::Type;
 impl Lowerer<'_> {
     /// A variable that gets its value later.
     pub fn declare(&mut self, var: VarId) -> Vec<StmtKind> {
+        if self.plan.discards(var) {
+            return vec![];
+        }
         let (mutable, name) = (self.plan.changes(var), self.plan.rust(var));
         vec![StmtKind::Let { mutable, name, ty: None, value: None }]
     }
 
     /// `var = value`.
     pub fn set(&mut self, var: VarId, value: &program::Expr, is_first: bool) -> Vec<StmtKind> {
+        if self.plan.discards(var) {
+            return vec![self.discarded(value)];
+        }
+
         if let Some(lines) = self.bind_place(var, value, is_first) {
             return lines;
         }
@@ -43,16 +50,13 @@ impl Lowerer<'_> {
             }
         }
 
-        if !is_first {
-            if let Some(lines) = self.longer(var, value).or_else(|| self.take_local(var, value)) {
-                return lines;
-            }
-        }
-
         if is_first {
             if let Some(line) = self.lent_line(var, value) {
                 return vec![line];
             }
+        } else if let Some(lines) = self.longer(var, value).or_else(|| self.take_local(var, value))
+        {
+            return lines;
         }
 
         // Rust learns nothing from a `None` alone.
@@ -67,6 +71,16 @@ impl Lowerer<'_> {
             false if computes => StmtKind::compute(Expr::Name(name), value),
             false => StmtKind::Assign { place: Expr::Name(name), value },
         }]
+    }
+
+    /// An unread `_` drops the result without keeping a variable alive.
+    fn discarded(&mut self, value: &program::Expr) -> StmtKind {
+        if !matches!(value.kind, ExprKind::Nothing) && !needs_size(value) {
+            return StmtKind::Unused(self.plain(value));
+        }
+        let ty = Some(owned(&value.ty));
+        let value = Some(self.owned(value));
+        StmtKind::Let { mutable: false, name: "_".to_owned(), ty, value }
     }
 
     /// Bind an entry, a cursor or a node taken out of a link.

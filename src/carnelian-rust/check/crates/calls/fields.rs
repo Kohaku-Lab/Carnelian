@@ -77,6 +77,7 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let signature = Signature {
             is_async: false,
+            must_use: None,
             receiver: called.of.as_ref().map(|_| Receiver::Looks),
             generics: Vec::new(),
             open: Vec::new(),

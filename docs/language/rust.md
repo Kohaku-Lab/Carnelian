@@ -55,6 +55,9 @@ run `cargo add reqwest --features blocking,json`.
 | `bytes::Bytes`, `Cow<[u8]>` results | `bytes`, including `body = await reply.bytes() or stop` |
 | `&[T]`, `Vec<T>` for other element types | `list[T]` |
 
+Use a result marked `#[must_use]` even after `or raise` or `or stop`. Give a resource a name to
+keep it alive. To discard a result immediately, write `_ = ...` and leave `_` unread.
+
 A Rust tuple struct with all fields public uses positional arguments: `reply = Json("tea")`.
 Read `reply[0]` or match it with `case Json(value):`. The same rule applies to `State` from
 `rust.axum.extract`, `Wrapping` from `rust.std.num`, and `Reverse` from `rust.std.cmp`.

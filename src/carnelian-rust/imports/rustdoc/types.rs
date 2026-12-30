@@ -67,6 +67,10 @@ fn members(doc: Doc, found: &mut RustType, params: &[Json], one: &Json) {
                 found.functions.insert(name, made);
             }
         } else if kind == "assoc_const" && params.is_empty() {
+            if item.get("deprecation") != &Json::Null {
+                continue;
+            }
+
             let Ok(block) = &block else { continue };
             if let Ok(ty) = shape(doc, inner.get("type"), &block.scope) {
                 found.constants.insert(name, ty);

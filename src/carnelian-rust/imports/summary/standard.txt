@@ -404,7 +404,7 @@ other std::char no type and no function
 type std::char::CharTryFromError owns 0
 type std::char::DecodeUtf16 owns 1 I
 type std::char::DecodeUtf16Error owns 0
-fn unpaired_surrogate looks 0 0 0 int u16 - 0 -
+fn unpaired_surrogate looks 0 0 0 int u16 - 0 - must
 type std::char::EscapeDebug owns 0
 type std::char::EscapeDefault owns 0
 type std::char::EscapeUnicode owns 0
@@ -421,45 +421,45 @@ no std::char::from_u32 its crate says that it is outdated
 no std::char::from_u32_unchecked it is `unsafe`
 other std::clone a module
 trait std::clone::Clone needs clone
-fn clone looks 0 0 0 open Self - 0 -
+fn clone looks 0 0 0 open Self - 0 - must cloning is often expensive and is not expected to have side effects
 fn clone_from changes 0 1 Self 0 1 source openref Self () - 0 -
 other std::cmp a module
 trait std::cmp::Eq blocked it also requires `PartialEq`
 trait std::cmp::Ord blocked it also requires `Eq`
-fn clamp uses 0 1 Self 1 std::marker::Sized 2 min open Self max open Self open Self - 0 -
-fn cmp looks 0 0 1 other openref Self type std::cmp::Ordering 0 - 0 -
-fn max uses 0 1 Self 1 std::marker::Sized 1 other open Self open Self - 0 -
-fn min uses 0 1 Self 1 std::marker::Sized 1 other open Self open Self - 0 -
+fn clamp uses 0 1 Self 1 std::marker::Sized 2 min open Self max open Self open Self - 0 - must
+fn cmp looks 0 0 1 other openref Self type std::cmp::Ordering 0 - 0 - must
+fn max uses 0 1 Self 1 std::marker::Sized 1 other open Self open Self - 0 - must
+fn min uses 0 1 Self 1 std::marker::Sized 1 other open Self open Self - 0 - must
 type std::cmp::Ordering owns 0
 variant Less 0
 variant Equal 0
 variant Greater 0
-fn is_eq uses 0 0 0 bool - 0 -
-fn is_ge uses 0 0 0 bool - 0 -
-fn is_gt uses 0 0 0 bool - 0 -
-fn is_le uses 0 0 0 bool - 0 -
-fn is_lt uses 0 0 0 bool - 0 -
-fn is_ne uses 0 0 0 bool - 0 -
-fn reverse uses 0 0 0 type std::cmp::Ordering 0 - 0 -
-fn then uses 0 0 1 other type std::cmp::Ordering 0 type std::cmp::Ordering 0 - 0 -
-fn then_with uses 1 F 0 1 f fnonce 0 type std::cmp::Ordering 0 - type std::cmp::Ordering 0 - 0 -
+fn is_eq uses 0 0 0 bool - 0 - must
+fn is_ge uses 0 0 0 bool - 0 - must
+fn is_gt uses 0 0 0 bool - 0 - must
+fn is_le uses 0 0 0 bool - 0 - must
+fn is_lt uses 0 0 0 bool - 0 - must
+fn is_ne uses 0 0 0 bool - 0 - must
+fn reverse uses 0 0 0 type std::cmp::Ordering 0 - 0 - must
+fn then uses 0 0 1 other type std::cmp::Ordering 0 type std::cmp::Ordering 0 - 0 - must
+fn then_with uses 1 F 0 1 f fnonce 0 type std::cmp::Ordering 0 - type std::cmp::Ordering 0 - 0 - must
 trait std::cmp::PartialEq blocked the trait needs type parameters
-fn eq looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
-fn ne looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
+fn eq looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 - must
+fn ne looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 - must
 trait std::cmp::PartialOrd blocked the trait needs type parameters
-fn ge looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
-fn gt looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
-fn le looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
-fn lt looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
-fn partial_cmp looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs maybe type std::cmp::Ordering 0 - 0 -
+fn ge looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 - must
+fn gt looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 - must
+fn le looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 - must
+fn lt looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 - must
+fn partial_cmp looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs maybe type std::cmp::Ordering 0 - 0 - must
 type std::cmp::Reverse owns 1 T
 tuple std::cmp::Reverse none 1 T 1 T 0 1 0 open T type std::cmp::Reverse 1 open T - 0 -
-fn std::cmp::max none 1 T 1 T 1 std::cmp::Ord 2 v1 open T v2 open T open T - 0 -
-fn std::cmp::max_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fnonce 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 -
-fn std::cmp::max_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fnmut 1 openref T open K - open T - 0 -
-fn std::cmp::min none 1 T 1 T 1 std::cmp::Ord 2 v1 open T v2 open T open T - 0 -
-fn std::cmp::min_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fnonce 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 -
-fn std::cmp::min_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fnmut 1 openref T open K - open T - 0 -
+fn std::cmp::max none 1 T 1 T 1 std::cmp::Ord 2 v1 open T v2 open T open T - 0 - must
+fn std::cmp::max_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fnonce 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 - must
+fn std::cmp::max_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fnmut 1 openref T open K - open T - 0 - must
+fn std::cmp::min none 1 T 1 T 1 std::cmp::Ord 2 v1 open T v2 open T open T - 0 - must
+fn std::cmp::min_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fnonce 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 - must
+fn std::cmp::min_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fnmut 1 openref T open K - open T - 0 - must
 other std::collections a module
 type std::collections::BTreeMap owns 2 K V defaults
 fn append changes 0 2 K 1 std::cmp::Ord V 0 1 other mut std::collections::BTreeMap 2 open K open V () - 0 -
@@ -475,14 +475,14 @@ no get_mut it gives something that it changes
 fn insert changes 0 2 K 1 std::cmp::Ord V 0 2 key open K value open V maybe open V - 0 -
 fn into_keys uses 0 2 K 0 V 0 0 type std::collections::btree_map::IntoKeys 2 open K open V - 0 -
 fn into_values uses 0 2 K 0 V 0 0 type std::collections::btree_map::IntoValues 2 open K open V - 0 -
-fn is_empty looks 0 2 K 0 V 0 0 bool - 0 -
+fn is_empty looks 0 2 K 0 V 0 0 bool - 0 - must
 fn iter looks 0 2 K 0 V 0 0 type std::collections::btree_map::Iter 2 open K open V - 0 lends
 fn iter_mut changes 0 2 K 0 V 0 0 type std::collections::btree_map::IterMut 2 open K open V - 0 lends
 fn keys looks 0 2 K 0 V 0 0 type std::collections::btree_map::Keys 2 open K open V - 0 lends
 fn last_entry changes 0 2 K 1 std::cmp::Ord V 0 0 maybe type std::collections::btree_map::OccupiedEntry 2 open K open V - 0 lends
 fn last_key_value looks 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 openref K openref V - 0 lends
-fn len looks 0 2 K 0 V 0 0 int usize - 0 -
-fn new none 0 2 K 0 V 0 0 type std::collections::BTreeMap 2 open K open V - 0 -
+fn len looks 0 2 K 0 V 0 0 int usize - 0 - must
+fn new none 0 2 K 0 V 0 0 type std::collections::BTreeMap 2 open K open V - 0 - must
 fn pop_first changes 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 open K open V - 0 -
 fn pop_last changes 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 open K open V - 0 -
 fn range looks 2 T R 2 K 2 std::cmp::Ord ?Sized V 0 1 range type std::ops::Range 1 open K type std::collections::btree_map::Range 2 open K open V - 0 lends
@@ -499,18 +499,18 @@ fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
 fn difference looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Difference 1 open T - 1 0 lends
 fn extract_if changes 2 F R 1 T 1 std::cmp::Ord 2 range type std::ops::Range 1 open T pred fnmut 1 openref T bool - type std::collections::btree_set::ExtractIf 3 open T type std::ops::Range 1 open T fnmut 1 openref T bool - - 0 lends
-fn first looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends
+fn first looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends must
 fn get looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe openref T - 0 lends
 fn insert changes 0 1 T 1 std::cmp::Ord 1 value open T bool - 0 -
 fn intersection looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Intersection 1 open T - 1 0 lends
-fn is_disjoint looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 -
-fn is_empty looks 0 1 T 0 0 bool - 0 -
-fn is_subset looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 -
-fn is_superset looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 -
+fn is_disjoint looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 - must
+fn is_empty looks 0 1 T 0 0 bool - 0 - must
+fn is_subset looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 - must
+fn is_superset looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 - must
 fn iter looks 0 1 T 0 0 type std::collections::btree_set::Iter 1 open T - 0 lends
-fn last looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends
-fn len looks 0 1 T 0 0 int usize - 0 -
-fn new none 0 1 T 0 0 type std::collections::BTreeSet 1 open T - 0 -
+fn last looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends must
+fn len looks 0 1 T 0 0 int usize - 0 - must
+fn new none 0 1 T 0 0 type std::collections::BTreeSet 1 open T - 0 - must
 fn pop_first changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn pop_last changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn range looks 2 K R 1 T 2 std::cmp::Ord ?Sized 1 range type std::ops::Range 1 open T type std::collections::btree_set::Range 1 open T - 0 lends
@@ -523,17 +523,17 @@ fn take changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe open T - 
 fn union looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Union 1 open T - 1 0 lends
 type std::collections::BinaryHeap owns 1 T defaults
 fn append changes 0 1 T 1 std::cmp::Ord 1 other mut std::collections::BinaryHeap 1 open T () - 0 -
-fn as_slice looks 0 1 T 0 0 items open T - 0 lends
-fn capacity looks 0 1 T 0 0 int usize - 0 -
+fn as_slice looks 0 1 T 0 0 items open T - 0 lends must
+fn capacity looks 0 1 T 0 0 int usize - 0 - must
 fn clear changes 0 1 T 0 0 () - 0 -
 fn drain changes 0 1 T 0 0 type std::collections::binary_heap::Drain 1 open T - 0 lends
-fn into_sorted_vec uses 0 1 T 1 std::cmp::Ord 0 list open T - 0 -
-fn into_vec uses 0 1 T 0 0 list open T - 0 -
-fn is_empty looks 0 1 T 0 0 bool - 0 -
+fn into_sorted_vec uses 0 1 T 1 std::cmp::Ord 0 list open T - 0 - must `self` will be dropped if the result is not used
+fn into_vec uses 0 1 T 0 0 list open T - 0 - must `self` will be dropped if the result is not used
+fn is_empty looks 0 1 T 0 0 bool - 0 - must
 fn iter looks 0 1 T 0 0 type std::collections::binary_heap::Iter 1 open T - 0 lends
-fn len looks 0 1 T 0 0 int usize - 0 -
-fn new none 0 1 T 0 0 type std::collections::BinaryHeap 1 open T - 0 -
-fn peek looks 0 1 T 0 0 maybe openref T - 0 lends
+fn len looks 0 1 T 0 0 int usize - 0 - must
+fn new none 0 1 T 0 0 type std::collections::BinaryHeap 1 open T - 0 - must
+fn peek looks 0 1 T 0 0 maybe openref T - 0 lends must
 fn peek_mut changes 0 1 T 1 std::cmp::Ord 0 maybe type std::collections::binary_heap::PeekMut 1 open T - 0 lends
 fn pop changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn push changes 0 1 T 1 std::cmp::Ord 1 item open T () - 0 -
@@ -544,7 +544,7 @@ fn shrink_to changes 0 1 T 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 1 T 0 0 () - 0 -
 fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
-fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::BinaryHeap 1 open T - 0 -
+fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::BinaryHeap 1 open T - 0 - must
 type std::collections::HashMap owns 2 K V defaults
 fn capacity looks 0 2 K 0 V 0 0 int usize - 0 -
 fn clear changes 0 2 K 0 V 0 0 () - 0 -
@@ -566,7 +566,7 @@ fn iter looks 0 2 K 0 V 0 0 type std::collections::hash_map::Iter 2 open K open 
 fn iter_mut changes 0 2 K 0 V 0 0 type std::collections::hash_map::IterMut 2 open K open V - 0 lends
 fn keys looks 0 2 K 0 V 0 0 type std::collections::hash_map::Keys 2 open K open V - 0 lends
 fn len looks 0 2 K 0 V 0 0 int usize - 0 -
-fn new none 0 2 K 0 V 0 0 type std::collections::HashMap 2 open K open V - 0 -
+fn new none 0 2 K 0 V 0 0 type std::collections::HashMap 2 open K open V - 0 - must
 fn remove changes 1 Q 2 K 3 std::cmp::Eq std::hash::Hash ?Sized V 0 1 k openref K maybe open V - 0 -
 fn remove_entry changes 1 Q 2 K 3 std::cmp::Eq std::hash::Hash ?Sized V 0 1 k openref K maybe tuple 2 open K open V - 0 -
 fn reserve changes 0 2 K 2 std::cmp::Eq std::hash::Hash V 0 1 additional int usize () - 0 -
@@ -576,9 +576,9 @@ fn shrink_to_fit changes 0 2 K 2 std::cmp::Eq std::hash::Hash V 0 0 () - 0 -
 fn try_reserve changes 0 2 K 2 std::cmp::Eq std::hash::Hash V 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn values looks 0 2 K 0 V 0 0 type std::collections::hash_map::Values 2 open K open V - 0 lends
 fn values_mut changes 0 2 K 0 V 0 0 type std::collections::hash_map::ValuesMut 2 open K open V - 0 lends
-fn with_capacity none 0 2 K 0 V 0 1 capacity int usize type std::collections::HashMap 2 open K open V - 0 -
-fn with_capacity_and_hasher none 0 2 K 0 V 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 -
-fn with_hasher none 0 2 K 0 V 0 1 hash_builder type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 -
+fn with_capacity none 0 2 K 0 V 0 1 capacity int usize type std::collections::HashMap 2 open K open V - 0 - must
+fn with_capacity_and_hasher none 0 2 K 0 V 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 - must
+fn with_hasher none 0 2 K 0 V 0 1 hash_builder type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 - must
 type std::collections::HashSet owns 1 T defaults
 fn capacity looks 0 1 T 0 0 int usize - 0 -
 fn clear changes 0 1 T 0 0 () - 0 -
@@ -596,7 +596,7 @@ fn is_subset looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collect
 fn is_superset looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections::HashSet 1 open T bool - 0 -
 fn iter looks 0 1 T 0 0 type std::collections::hash_set::Iter 1 open T - 0 lends
 fn len looks 0 1 T 0 0 int usize - 0 -
-fn new none 0 1 T 0 0 type std::collections::HashSet 1 open T - 0 -
+fn new none 0 1 T 0 0 type std::collections::HashSet 1 open T - 0 - must
 fn remove changes 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T bool - 0 -
 fn replace changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 value open T maybe open T - 0 -
 fn reserve changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 additional int usize () - 0 -
@@ -607,23 +607,23 @@ fn symmetric_difference looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref s
 fn take changes 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T maybe open T - 0 -
 fn try_reserve changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 additional int usize () std::collections::TryReserveError 0 -
 fn union looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections::HashSet 1 open T type std::collections::hash_set::Union 2 open T type std::hash::RandomState 0 - 1 0 lends
-fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::HashSet 1 open T - 0 -
-fn with_capacity_and_hasher none 0 1 T 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 -
-fn with_hasher none 0 1 T 0 1 hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 -
+fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::HashSet 1 open T - 0 - must
+fn with_capacity_and_hasher none 0 1 T 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 - must
+fn with_hasher none 0 1 T 0 1 hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 - must
 type std::collections::LinkedList owns 1 T defaults
 fn append changes 0 1 T 0 1 other mut std::collections::LinkedList 1 open T () - 0 -
-fn back looks 0 1 T 0 0 maybe openref T - 0 lends
+fn back looks 0 1 T 0 0 maybe openref T - 0 lends must
 no back_mut it gives something that it changes
 fn clear changes 0 1 T 0 0 () - 0 -
 no contains it asks more of its types than the language can say
 no extract_if something that it changes
-fn front looks 0 1 T 0 0 maybe openref T - 0 lends
+fn front looks 0 1 T 0 0 maybe openref T - 0 lends must
 no front_mut it gives something that it changes
-fn is_empty looks 0 1 T 0 0 bool - 0 -
+fn is_empty looks 0 1 T 0 0 bool - 0 - must
 fn iter looks 0 1 T 0 0 type std::collections::linked_list::Iter 1 open T - 0 lends
 fn iter_mut changes 0 1 T 0 0 type std::collections::linked_list::IterMut 1 open T - 0 lends
-fn len looks 0 1 T 0 0 int usize - 0 -
-fn new none 0 1 T 0 0 type std::collections::LinkedList 1 open T - 0 -
+fn len looks 0 1 T 0 0 int usize - 0 - must
+fn new none 0 1 T 0 0 type std::collections::LinkedList 1 open T - 0 - must
 fn pop_back changes 0 1 T 0 0 maybe open T - 0 -
 fn pop_front changes 0 1 T 0 0 maybe open T - 0 -
 fn push_back changes 0 1 T 0 1 elt open T () - 0 -
@@ -656,7 +656,7 @@ fn iter looks 0 1 T 0 0 type std::collections::vec_deque::Iter 1 open T - 0 lend
 fn iter_mut changes 0 1 T 0 0 type std::collections::vec_deque::IterMut 1 open T - 0 lends
 fn len looks 0 1 T 0 0 int usize - 0 -
 no make_contiguous it gives something that it changes
-fn new none 0 1 T 0 0 type std::collections::VecDeque 1 open T - 0 -
+fn new none 0 1 T 0 0 type std::collections::VecDeque 1 open T - 0 - must
 fn partition_point looks 1 P 1 T 0 1 pred fnmut 1 openref T bool - int usize - 0 -
 fn pop_back changes 0 1 T 0 0 maybe open T - 0 -
 no pop_back_if it takes something that it changes
@@ -679,28 +679,28 @@ fn rotate_left changes 0 1 T 0 1 n int usize () - 0 -
 fn rotate_right changes 0 1 T 0 1 n int usize () - 0 -
 fn shrink_to changes 0 1 T 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 1 T 0 0 () - 0 -
-fn split_off changes 0 1 T 0 1 at int usize type std::collections::VecDeque 1 open T - 0 -
+fn split_off changes 0 1 T 0 1 at int usize type std::collections::VecDeque 1 open T - 0 - must use `.truncate()` if you don't need the other half
 fn swap changes 0 1 T 0 2 i int usize j int usize () - 0 -
 fn swap_remove_back changes 0 1 T 0 1 index int usize maybe open T - 0 -
 fn swap_remove_front changes 0 1 T 0 1 index int usize maybe open T - 0 -
 fn truncate changes 0 1 T 0 1 len int usize () - 0 -
 fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
-fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::VecDeque 1 open T - 0 -
+fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::VecDeque 1 open T - 0 - must
 other std::collections::binary_heap a module
 type std::collections::binary_heap::BinaryHeap owns 1 T defaults
 fn append changes 0 1 T 1 std::cmp::Ord 1 other mut std::collections::binary_heap::BinaryHeap 1 open T () - 0 -
-fn as_slice looks 0 1 T 0 0 items open T - 0 lends
-fn capacity looks 0 1 T 0 0 int usize - 0 -
+fn as_slice looks 0 1 T 0 0 items open T - 0 lends must
+fn capacity looks 0 1 T 0 0 int usize - 0 - must
 fn clear changes 0 1 T 0 0 () - 0 -
 fn drain changes 0 1 T 0 0 type std::collections::binary_heap::Drain 1 open T - 0 lends
-fn into_sorted_vec uses 0 1 T 1 std::cmp::Ord 0 list open T - 0 -
-fn into_vec uses 0 1 T 0 0 list open T - 0 -
-fn is_empty looks 0 1 T 0 0 bool - 0 -
+fn into_sorted_vec uses 0 1 T 1 std::cmp::Ord 0 list open T - 0 - must `self` will be dropped if the result is not used
+fn into_vec uses 0 1 T 0 0 list open T - 0 - must `self` will be dropped if the result is not used
+fn is_empty looks 0 1 T 0 0 bool - 0 - must
 fn iter looks 0 1 T 0 0 type std::collections::binary_heap::Iter 1 open T - 0 lends
-fn len looks 0 1 T 0 0 int usize - 0 -
-fn new none 0 1 T 0 0 type std::collections::BinaryHeap 1 open T - 0 -
-fn peek looks 0 1 T 0 0 maybe openref T - 0 lends
+fn len looks 0 1 T 0 0 int usize - 0 - must
+fn new none 0 1 T 0 0 type std::collections::BinaryHeap 1 open T - 0 - must
+fn peek looks 0 1 T 0 0 maybe openref T - 0 lends must
 fn peek_mut changes 0 1 T 1 std::cmp::Ord 0 maybe type std::collections::binary_heap::PeekMut 1 open T - 0 lends
 fn pop changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn push changes 0 1 T 1 std::cmp::Ord 1 item open T () - 0 -
@@ -711,10 +711,11 @@ fn shrink_to changes 0 1 T 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 1 T 0 0 () - 0 -
 fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
-fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::BinaryHeap 1 open T - 0 -
+fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::BinaryHeap 1 open T - 0 - must
 type std::collections::binary_heap::Drain borrows 1 T defaults
 type std::collections::binary_heap::IntoIter owns 1 T defaults
 type std::collections::binary_heap::Iter borrows 1 T
+must std::collections::binary_heap::Iter iterators are lazy and do nothing unless consumed
 type std::collections::binary_heap::PeekMut borrows 1 T defaults
 fn pop none 0 1 T 1 std::cmp::Ord 1 this type std::collections::binary_heap::PeekMut 1 open T open T - 0 -
 other std::collections::btree_map a module
@@ -732,14 +733,14 @@ no get_mut it gives something that it changes
 fn insert changes 0 2 K 1 std::cmp::Ord V 0 2 key open K value open V maybe open V - 0 -
 fn into_keys uses 0 2 K 0 V 0 0 type std::collections::btree_map::IntoKeys 2 open K open V - 0 -
 fn into_values uses 0 2 K 0 V 0 0 type std::collections::btree_map::IntoValues 2 open K open V - 0 -
-fn is_empty looks 0 2 K 0 V 0 0 bool - 0 -
+fn is_empty looks 0 2 K 0 V 0 0 bool - 0 - must
 fn iter looks 0 2 K 0 V 0 0 type std::collections::btree_map::Iter 2 open K open V - 0 lends
 fn iter_mut changes 0 2 K 0 V 0 0 type std::collections::btree_map::IterMut 2 open K open V - 0 lends
 fn keys looks 0 2 K 0 V 0 0 type std::collections::btree_map::Keys 2 open K open V - 0 lends
 fn last_entry changes 0 2 K 1 std::cmp::Ord V 0 0 maybe type std::collections::btree_map::OccupiedEntry 2 open K open V - 0 lends
 fn last_key_value looks 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 openref K openref V - 0 lends
-fn len looks 0 2 K 0 V 0 0 int usize - 0 -
-fn new none 0 2 K 0 V 0 0 type std::collections::BTreeMap 2 open K open V - 0 -
+fn len looks 0 2 K 0 V 0 0 int usize - 0 - must
+fn new none 0 2 K 0 V 0 0 type std::collections::BTreeMap 2 open K open V - 0 - must
 fn pop_first changes 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 open K open V - 0 -
 fn pop_last changes 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 open K open V - 0 -
 fn range looks 2 T R 2 K 2 std::cmp::Ord ?Sized V 0 1 range type std::ops::Range 1 open K type std::collections::btree_map::Range 2 open K open V - 0 lends
@@ -759,29 +760,39 @@ no or_insert it gives something that it changes
 no or_insert_with it gives something that it changes
 no or_insert_with_key it gives something that it changes
 type std::collections::btree_map::ExtractIf borrows 4 K V R F defaults
+must std::collections::btree_map::ExtractIf iterators are lazy and do nothing unless consumed; use `retain` or `extract_if().for_each(drop)` to remove and discard elements
 type std::collections::btree_map::IntoIter owns 2 K V defaults
 type std::collections::btree_map::IntoKeys owns 2 K V defaults
+must std::collections::btree_map::IntoKeys iterators are lazy and do nothing unless consumed
 type std::collections::btree_map::IntoValues owns 2 K V defaults
+must std::collections::btree_map::IntoValues iterators are lazy and do nothing unless consumed
 type std::collections::btree_map::Iter borrows 2 K V
+must std::collections::btree_map::Iter iterators are lazy and do nothing unless consumed
 type std::collections::btree_map::IterMut borrows 2 K V
+must std::collections::btree_map::IterMut iterators are lazy and do nothing unless consumed
 type std::collections::btree_map::Keys borrows 2 K V
+must std::collections::btree_map::Keys iterators are lazy and do nothing unless consumed
 type std::collections::btree_map::OccupiedEntry borrows 2 K V defaults
-fn get looks 0 2 K 1 std::cmp::Ord V 0 0 openref V - 0 lends
+fn get looks 0 2 K 1 std::cmp::Ord V 0 0 openref V - 0 lends must
 no get_mut it gives something that it changes
 fn insert changes 0 2 K 1 std::cmp::Ord V 0 1 value open V open V - 0 -
 no into_mut it gives something that it changes
-fn key looks 0 2 K 1 std::cmp::Ord V 0 0 openref K - 0 lends
+fn key looks 0 2 K 1 std::cmp::Ord V 0 0 openref K - 0 lends must
 fn remove uses 0 2 K 1 std::cmp::Ord V 0 0 open V - 0 -
 fn remove_entry uses 0 2 K 1 std::cmp::Ord V 0 0 tuple 2 open K open V - 0 -
 type std::collections::btree_map::Range borrows 2 K V
+must std::collections::btree_map::Range iterators are lazy and do nothing unless consumed
 type std::collections::btree_map::RangeMut borrows 2 K V
+must std::collections::btree_map::RangeMut iterators are lazy and do nothing unless consumed
 type std::collections::btree_map::VacantEntry borrows 2 K V defaults
 no insert it gives something that it changes
 fn insert_entry uses 0 2 K 1 std::cmp::Ord V 0 1 value open V type std::collections::btree_map::OccupiedEntry 2 open K open V - 0 -
 fn into_key uses 0 2 K 1 std::cmp::Ord V 0 0 open K - 0 -
 fn key looks 0 2 K 1 std::cmp::Ord V 0 0 openref K - 0 lends
 type std::collections::btree_map::Values borrows 2 K V
+must std::collections::btree_map::Values iterators are lazy and do nothing unless consumed
 type std::collections::btree_map::ValuesMut borrows 2 K V
+must std::collections::btree_map::ValuesMut iterators are lazy and do nothing unless consumed
 other std::collections::btree_set a module
 type std::collections::btree_set::BTreeSet owns 1 T defaults
 fn append changes 0 1 T 1 std::cmp::Ord 1 other mut std::collections::btree_set::BTreeSet 1 open T () - 0 -
@@ -789,18 +800,18 @@ fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
 fn difference looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Difference 1 open T - 1 0 lends
 fn extract_if changes 2 F R 1 T 1 std::cmp::Ord 2 range type std::ops::Range 1 open T pred fnmut 1 openref T bool - type std::collections::btree_set::ExtractIf 3 open T type std::ops::Range 1 open T fnmut 1 openref T bool - - 0 lends
-fn first looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends
+fn first looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends must
 fn get looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe openref T - 0 lends
 fn insert changes 0 1 T 1 std::cmp::Ord 1 value open T bool - 0 -
 fn intersection looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Intersection 1 open T - 1 0 lends
-fn is_disjoint looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 -
-fn is_empty looks 0 1 T 0 0 bool - 0 -
-fn is_subset looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 -
-fn is_superset looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 -
+fn is_disjoint looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 - must
+fn is_empty looks 0 1 T 0 0 bool - 0 - must
+fn is_subset looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 - must
+fn is_superset looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T bool - 0 - must
 fn iter looks 0 1 T 0 0 type std::collections::btree_set::Iter 1 open T - 0 lends
-fn last looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends
-fn len looks 0 1 T 0 0 int usize - 0 -
-fn new none 0 1 T 0 0 type std::collections::BTreeSet 1 open T - 0 -
+fn last looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends must
+fn len looks 0 1 T 0 0 int usize - 0 - must
+fn new none 0 1 T 0 0 type std::collections::BTreeSet 1 open T - 0 - must
 fn pop_first changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn pop_last changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn range looks 2 K R 1 T 2 std::cmp::Ord ?Sized 1 range type std::ops::Range 1 open T type std::collections::btree_set::Range 1 open T - 0 lends
@@ -812,16 +823,23 @@ fn symmetric_difference looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections
 fn take changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe open T - 0 -
 fn union looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Union 1 open T - 1 0 lends
 type std::collections::btree_set::Difference borrows 1 T defaults
+must std::collections::btree_set::Difference this returns the difference as an iterator, without modifying either input set
 type std::collections::btree_set::ExtractIf borrows 3 T R F defaults
+must std::collections::btree_set::ExtractIf iterators are lazy and do nothing unless consumed; use `retain` or `extract_if().for_each(drop)` to remove and discard elements
 type std::collections::btree_set::Intersection borrows 1 T defaults
+must std::collections::btree_set::Intersection this returns the intersection as an iterator, without modifying either input set
 type std::collections::btree_set::IntoIter owns 1 T defaults
 type std::collections::btree_set::Iter borrows 1 T
+must std::collections::btree_set::Iter iterators are lazy and do nothing unless consumed
 type std::collections::btree_set::Range borrows 1 T
+must std::collections::btree_set::Range iterators are lazy and do nothing unless consumed
 type std::collections::btree_set::SymmetricDifference borrows 1 T
+must std::collections::btree_set::SymmetricDifference this returns the difference as an iterator, without modifying either input set
 type std::collections::btree_set::Union borrows 1 T
+must std::collections::btree_set::Union this returns the union as an iterator, without modifying either input set
 other std::collections::hash_map a module
 type std::collections::hash_map::DefaultHasher owns 0
-fn new none 0 0 0 type std::hash::DefaultHasher 0 - 0 -
+fn new none 0 0 0 type std::hash::DefaultHasher 0 - 0 - must
 type std::collections::hash_map::Drain borrows 2 K V defaults
 type std::collections::hash_map::Entry borrows 2 K V defaults
 no and_modify something that it changes
@@ -832,6 +850,7 @@ no or_insert it gives something that it changes
 no or_insert_with it gives something that it changes
 no or_insert_with_key it gives something that it changes
 type std::collections::hash_map::ExtractIf borrows 3 K V F defaults
+must std::collections::hash_map::ExtractIf iterators are lazy and do nothing unless consumed; use `retain` to remove and discard elements
 type std::collections::hash_map::HashMap owns 2 K V defaults
 fn capacity looks 0 2 K 0 V 0 0 int usize - 0 -
 fn clear changes 0 2 K 0 V 0 0 () - 0 -
@@ -853,7 +872,7 @@ fn iter looks 0 2 K 0 V 0 0 type std::collections::hash_map::Iter 2 open K open 
 fn iter_mut changes 0 2 K 0 V 0 0 type std::collections::hash_map::IterMut 2 open K open V - 0 lends
 fn keys looks 0 2 K 0 V 0 0 type std::collections::hash_map::Keys 2 open K open V - 0 lends
 fn len looks 0 2 K 0 V 0 0 int usize - 0 -
-fn new none 0 2 K 0 V 0 0 type std::collections::HashMap 2 open K open V - 0 -
+fn new none 0 2 K 0 V 0 0 type std::collections::HashMap 2 open K open V - 0 - must
 fn remove changes 1 Q 2 K 3 std::cmp::Eq std::hash::Hash ?Sized V 0 1 k openref K maybe open V - 0 -
 fn remove_entry changes 1 Q 2 K 3 std::cmp::Eq std::hash::Hash ?Sized V 0 1 k openref K maybe tuple 2 open K open V - 0 -
 fn reserve changes 0 2 K 2 std::cmp::Eq std::hash::Hash V 0 1 additional int usize () - 0 -
@@ -863,9 +882,9 @@ fn shrink_to_fit changes 0 2 K 2 std::cmp::Eq std::hash::Hash V 0 0 () - 0 -
 fn try_reserve changes 0 2 K 2 std::cmp::Eq std::hash::Hash V 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn values looks 0 2 K 0 V 0 0 type std::collections::hash_map::Values 2 open K open V - 0 lends
 fn values_mut changes 0 2 K 0 V 0 0 type std::collections::hash_map::ValuesMut 2 open K open V - 0 lends
-fn with_capacity none 0 2 K 0 V 0 1 capacity int usize type std::collections::HashMap 2 open K open V - 0 -
-fn with_capacity_and_hasher none 0 2 K 0 V 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 -
-fn with_hasher none 0 2 K 0 V 0 1 hash_builder type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 -
+fn with_capacity none 0 2 K 0 V 0 1 capacity int usize type std::collections::HashMap 2 open K open V - 0 - must
+fn with_capacity_and_hasher none 0 2 K 0 V 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 - must
+fn with_hasher none 0 2 K 0 V 0 1 hash_builder type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 - must
 type std::collections::hash_map::IntoIter owns 2 K V defaults
 type std::collections::hash_map::IntoKeys owns 2 K V defaults
 type std::collections::hash_map::IntoValues owns 2 K V defaults
@@ -881,7 +900,7 @@ fn key looks 0 2 K 0 V 0 0 openref K - 0 lends
 fn remove uses 0 2 K 0 V 0 0 open V - 0 -
 fn remove_entry uses 0 2 K 0 V 0 0 tuple 2 open K open V - 0 -
 type std::collections::hash_map::RandomState owns 0
-fn new none 0 0 0 type std::hash::RandomState 0 - 0 -
+fn new none 0 0 0 type std::hash::RandomState 0 - 0 - must
 type std::collections::hash_map::VacantEntry borrows 2 K V defaults
 no insert it asks how long a type lasts
 no insert_entry it asks how long a type lasts
@@ -891,8 +910,10 @@ type std::collections::hash_map::Values borrows 2 K V
 type std::collections::hash_map::ValuesMut borrows 2 K V
 other std::collections::hash_set a module
 type std::collections::hash_set::Difference borrows 2 T S defaults
+must std::collections::hash_set::Difference this returns the difference as an iterator, without modifying either input set
 type std::collections::hash_set::Drain borrows 1 K defaults
 type std::collections::hash_set::ExtractIf borrows 2 K F defaults
+must std::collections::hash_set::ExtractIf iterators are lazy and do nothing unless consumed; use `retain` to remove and discard elements
 type std::collections::hash_set::HashSet owns 1 T defaults
 fn capacity looks 0 1 T 0 0 int usize - 0 -
 fn clear changes 0 1 T 0 0 () - 0 -
@@ -910,7 +931,7 @@ fn is_subset looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collect
 fn is_superset looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections::HashSet 1 open T bool - 0 -
 fn iter looks 0 1 T 0 0 type std::collections::hash_set::Iter 1 open T - 0 lends
 fn len looks 0 1 T 0 0 int usize - 0 -
-fn new none 0 1 T 0 0 type std::collections::HashSet 1 open T - 0 -
+fn new none 0 1 T 0 0 type std::collections::HashSet 1 open T - 0 - must
 fn remove changes 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T bool - 0 -
 fn replace changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 value open T maybe open T - 0 -
 fn reserve changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 additional int usize () - 0 -
@@ -921,33 +942,39 @@ fn symmetric_difference looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref s
 fn take changes 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T maybe open T - 0 -
 fn try_reserve changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 additional int usize () std::collections::TryReserveError 0 -
 fn union looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections::HashSet 1 open T type std::collections::hash_set::Union 2 open T type std::hash::RandomState 0 - 1 0 lends
-fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::HashSet 1 open T - 0 -
-fn with_capacity_and_hasher none 0 1 T 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 -
-fn with_hasher none 0 1 T 0 1 hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 -
+fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::HashSet 1 open T - 0 - must
+fn with_capacity_and_hasher none 0 1 T 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 - must
+fn with_hasher none 0 1 T 0 1 hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 - must
 type std::collections::hash_set::Intersection borrows 2 T S defaults
+must std::collections::hash_set::Intersection this returns the intersection as an iterator, without modifying either input set
 type std::collections::hash_set::IntoIter owns 1 K defaults
 type std::collections::hash_set::Iter borrows 1 K
 type std::collections::hash_set::SymmetricDifference borrows 2 T S defaults
+must std::collections::hash_set::SymmetricDifference this returns the difference as an iterator, without modifying either input set
 type std::collections::hash_set::Union borrows 2 T S defaults
+must std::collections::hash_set::Union this returns the union as an iterator, without modifying either input set
 other std::collections::linked_list a module
 type std::collections::linked_list::ExtractIf borrows 2 T F defaults
+must std::collections::linked_list::ExtractIf iterators are lazy and do nothing unless consumed; use `extract_if().for_each(drop)` to remove and discard elements
 type std::collections::linked_list::IntoIter owns 1 T defaults
 type std::collections::linked_list::Iter borrows 1 T
+must std::collections::linked_list::Iter iterators are lazy and do nothing unless consumed
 type std::collections::linked_list::IterMut borrows 1 T
+must std::collections::linked_list::IterMut iterators are lazy and do nothing unless consumed
 type std::collections::linked_list::LinkedList owns 1 T defaults
 fn append changes 0 1 T 0 1 other mut std::collections::linked_list::LinkedList 1 open T () - 0 -
-fn back looks 0 1 T 0 0 maybe openref T - 0 lends
+fn back looks 0 1 T 0 0 maybe openref T - 0 lends must
 no back_mut it gives something that it changes
 fn clear changes 0 1 T 0 0 () - 0 -
 no contains it asks more of its types than the language can say
 no extract_if something that it changes
-fn front looks 0 1 T 0 0 maybe openref T - 0 lends
+fn front looks 0 1 T 0 0 maybe openref T - 0 lends must
 no front_mut it gives something that it changes
-fn is_empty looks 0 1 T 0 0 bool - 0 -
+fn is_empty looks 0 1 T 0 0 bool - 0 - must
 fn iter looks 0 1 T 0 0 type std::collections::linked_list::Iter 1 open T - 0 lends
 fn iter_mut changes 0 1 T 0 0 type std::collections::linked_list::IterMut 1 open T - 0 lends
-fn len looks 0 1 T 0 0 int usize - 0 -
-fn new none 0 1 T 0 0 type std::collections::linked_list::LinkedList 1 open T - 0 -
+fn len looks 0 1 T 0 0 int usize - 0 - must
+fn new none 0 1 T 0 0 type std::collections::linked_list::LinkedList 1 open T - 0 - must
 fn pop_back changes 0 1 T 0 0 maybe open T - 0 -
 fn pop_front changes 0 1 T 0 0 maybe open T - 0 -
 fn push_back changes 0 1 T 0 1 elt open T () - 0 -
@@ -984,7 +1011,7 @@ fn iter looks 0 1 T 0 0 type std::collections::vec_deque::Iter 1 open T - 0 lend
 fn iter_mut changes 0 1 T 0 0 type std::collections::vec_deque::IterMut 1 open T - 0 lends
 fn len looks 0 1 T 0 0 int usize - 0 -
 no make_contiguous it gives something that it changes
-fn new none 0 1 T 0 0 type std::collections::VecDeque 1 open T - 0 -
+fn new none 0 1 T 0 0 type std::collections::VecDeque 1 open T - 0 - must
 fn partition_point looks 1 P 1 T 0 1 pred fnmut 1 openref T bool - int usize - 0 -
 fn pop_back changes 0 1 T 0 0 maybe open T - 0 -
 no pop_back_if it takes something that it changes
@@ -1007,24 +1034,24 @@ fn rotate_left changes 0 1 T 0 1 n int usize () - 0 -
 fn rotate_right changes 0 1 T 0 1 n int usize () - 0 -
 fn shrink_to changes 0 1 T 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 1 T 0 0 () - 0 -
-fn split_off changes 0 1 T 0 1 at int usize type std::collections::vec_deque::VecDeque 1 open T - 0 -
+fn split_off changes 0 1 T 0 1 at int usize type std::collections::vec_deque::VecDeque 1 open T - 0 - must use `.truncate()` if you don't need the other half
 fn swap changes 0 1 T 0 2 i int usize j int usize () - 0 -
 fn swap_remove_back changes 0 1 T 0 1 index int usize maybe open T - 0 -
 fn swap_remove_front changes 0 1 T 0 1 index int usize maybe open T - 0 -
 fn truncate changes 0 1 T 0 1 len int usize () - 0 -
 fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
-fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::VecDeque 1 open T - 0 -
+fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::VecDeque 1 open T - 0 - must
 other std::convert a module
 trait std::convert::AsMut blocked the trait needs type parameters
 no as_mut it gives something that it changes
 trait std::convert::AsRef blocked the trait needs type parameters
 fn as_ref looks 0 1 T 1 core::marker::PointeeSized 0 openref T - 0 lends
 trait std::convert::From blocked the trait needs type parameters
-fn from none 0 1 T 0 1 value open T open Self - 0 -
+fn from none 0 1 T 0 1 value open T open Self - 0 - must
 type std::convert::Infallible owns 0
 trait std::convert::Into blocked the trait needs type parameters
-fn into uses 0 1 T 0 0 open T - 0 -
+fn into uses 0 1 T 0 0 open T - 0 - must
 trait std::convert::TryFrom blocked the trait needs type parameters
 no try_from it fails with an error that is no type of a crate
 trait std::convert::TryInto blocked the trait needs type parameters
@@ -1035,9 +1062,12 @@ trait std::default::Default needs default
 fn default none 0 0 0 open Self - 0 -
 other std::env a module
 type std::env::Args owns 0
+must std::env::Args iterators are lazy and do nothing unless consumed
 type std::env::ArgsOs owns 0
+must std::env::ArgsOs iterators are lazy and do nothing unless consumed
 type std::env::JoinPathsError owns 0
 type std::env::SplitPaths borrows 0
+must std::env::SplitPaths iterators are lazy and do nothing unless consumed
 type std::env::VarError owns 0
 variant NotPresent 0
 variant NotUnicode 1 0 type std::ffi::OsString 0
@@ -1056,17 +1086,17 @@ const std::env::consts::FAMILY &str
 const std::env::consts::OS &str
 fn std::env::current_dir none 0 0 0 type std::path::PathBuf 0 std::io::Error 0 -
 fn std::env::current_exe none 0 0 0 type std::path::PathBuf 0 std::io::Error 0 -
-fn std::env::home_dir none 0 0 0 maybe type std::path::PathBuf 0 - 0 -
+fn std::env::home_dir none 0 0 0 maybe type std::path::PathBuf 0 - 0 - must
 fn std::env::join_paths none 2 I T 0 1 paths list String type std::ffi::OsString 0 std::env::JoinPathsError 0 -
 no std::env::remove_var it is `unsafe`
 fn std::env::set_current_dir none 1 P 1 P 1 AsRef<Path> 1 path open P () std::io::Error 0 -
 no std::env::set_var it is `unsafe`
 fn std::env::split_paths none 1 T 0 1 unparsed &str type std::env::SplitPaths 0 - 1 0 -
-fn std::env::temp_dir none 0 0 0 type std::path::PathBuf 0 - 0 -
+fn std::env::temp_dir none 0 0 0 type std::path::PathBuf 0 - 0 - must
 fn std::env::var none 1 K 0 1 key &str String std::env::VarError 0 -
-fn std::env::var_os none 1 K 0 1 key &str maybe type std::ffi::OsString 0 - 0 -
-fn std::env::vars none 0 0 0 type std::env::Vars 0 - 0 -
-fn std::env::vars_os none 0 0 0 type std::env::VarsOs 0 - 0 -
+fn std::env::var_os none 1 K 0 1 key &str maybe type std::ffi::OsString 0 - 0 - must
+fn std::env::vars none 0 0 0 type std::env::Vars 0 - 0 - must
+fn std::env::vars_os none 0 0 0 type std::env::VarsOs 0 - 0 - must
 other std::error a module
 trait std::error::Error blocked it also requires `Debug`
 no cause its crate says that it is outdated
@@ -1075,26 +1105,26 @@ no source it gives a value that is any of several
 other std::ffi a module
 type std::ffi::CStr owns 0
 no as_ptr it gives a type that the language does not have
-fn count_bytes looks 0 0 0 int usize - 0 -
+fn count_bytes looks 0 0 0 int usize - 0 - must
 fn from_bytes_until_nul none 0 0 1 bytes &bytes ref std::ffi::CStr 0 std::ffi::FromBytesUntilNulError 1 0 -
 fn from_bytes_with_nul none 0 0 1 bytes &bytes ref std::ffi::CStr 0 std::ffi::FromBytesWithNulError 1 0 -
 no from_bytes_with_nul_unchecked it is `unsafe`
 no from_ptr it is `unsafe`
 fn is_empty looks 0 0 0 bool - 0 -
-fn to_bytes looks 0 0 0 &bytes - 0 lends
-fn to_bytes_with_nul looks 0 0 0 &bytes - 0 lends
+fn to_bytes looks 0 0 0 &bytes - 0 lends must this returns the result of the operation, without modifying the original
+fn to_bytes_with_nul looks 0 0 0 &bytes - 0 lends must this returns the result of the operation, without modifying the original
 fn to_str looks 0 0 0 &str std::str::Utf8Error 0 lends
 type std::ffi::CString owns 0
-fn as_bytes looks 0 0 0 &bytes - 0 lends
-fn as_bytes_with_nul looks 0 0 0 &bytes - 0 lends
-fn as_c_str looks 0 0 0 ref std::ffi::CStr 0 - 0 lends
+fn as_bytes looks 0 0 0 &bytes - 0 lends must
+fn as_bytes_with_nul looks 0 0 0 &bytes - 0 lends must
+fn as_c_str looks 0 0 0 ref std::ffi::CStr 0 - 0 lends must
 no from_raw it is `unsafe`
 no from_vec_unchecked it is `unsafe`
 fn from_vec_with_nul none 0 0 1 v bytes type std::ffi::CString 0 std::ffi::FromVecWithNulError 0 -
 no from_vec_with_nul_unchecked it is `unsafe`
 no into_boxed_c_str it gives `Box`
-fn into_bytes uses 0 0 0 bytes - 0 -
-fn into_bytes_with_nul uses 0 0 0 bytes - 0 -
+fn into_bytes uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
+fn into_bytes_with_nul uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
 no into_raw it gives a type that the language does not have
 fn into_string uses 0 0 0 String std::ffi::IntoStringError 0 -
 fn new none 1 T 0 1 t bytes type std::ffi::CString 0 std::ffi::NulError 0 -
@@ -1103,41 +1133,41 @@ type std::ffi::FromBytesWithNulError owns 0
 variant InteriorNul 1 position int usize
 variant NotNulTerminated 0
 type std::ffi::FromVecWithNulError owns 0
-fn as_bytes looks 0 0 0 &bytes - 0 lends
-fn into_bytes uses 0 0 0 bytes - 0 -
+fn as_bytes looks 0 0 0 &bytes - 0 lends must
+fn into_bytes uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
 type std::ffi::IntoStringError owns 0
-fn into_cstring uses 0 0 0 type std::ffi::CString 0 - 0 -
-fn utf8_error looks 0 0 0 type std::str::Utf8Error 0 - 0 -
+fn into_cstring uses 0 0 0 type std::ffi::CString 0 - 0 - must `self` will be dropped if the result is not used
+fn utf8_error looks 0 0 0 type std::str::Utf8Error 0 - 0 - must
 type std::ffi::NulError owns 0
-fn into_vec uses 0 0 0 bytes - 0 -
-fn nul_position looks 0 0 0 int usize - 0 -
+fn into_vec uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
+fn nul_position looks 0 0 0 int usize - 0 - must
 type std::ffi::OsStr owns 0
 fn as_encoded_bytes looks 0 0 0 &bytes - 0 lends
-fn display looks 0 0 0 type std::ffi::os_str::Display 0 - 0 lends
+fn display looks 0 0 0 type std::ffi::os_str::Display 0 - 0 lends must this does not display the `OsStr`; it returns an object that can be displayed
 fn eq_ignore_ascii_case looks 1 S 0 1 other &str bool - 0 -
 no from_encoded_bytes_unchecked it is `unsafe`
 no into_os_string it is called on a value that something else holds
-fn is_ascii looks 0 0 0 bool - 0 -
-fn is_empty looks 0 0 0 bool - 0 -
-fn len looks 0 0 0 int usize - 0 -
+fn is_ascii looks 0 0 0 bool - 0 - must
+fn is_empty looks 0 0 0 bool - 0 - must
+fn len looks 0 0 0 int usize - 0 - must
 fn make_ascii_lowercase changes 0 0 0 () - 0 -
 fn make_ascii_uppercase changes 0 0 0 () - 0 -
 fn new none 1 S 0 1 s &str ref std::ffi::OsStr 0 - 1 0 -
-fn to_ascii_lowercase looks 0 0 0 type std::ffi::OsString 0 - 0 -
-fn to_ascii_uppercase looks 0 0 0 type std::ffi::OsString 0 - 0 -
-fn to_os_string looks 0 0 0 type std::ffi::OsString 0 - 0 -
-fn to_str looks 0 0 0 maybe &str - 0 lends
-fn to_string_lossy looks 0 0 0 text - 0 lends
+fn to_ascii_lowercase looks 0 0 0 type std::ffi::OsString 0 - 0 - must to lowercase the value in-place, use `make_ascii_lowercase`
+fn to_ascii_uppercase looks 0 0 0 type std::ffi::OsString 0 - 0 - must to uppercase the value in-place, use `make_ascii_uppercase`
+fn to_os_string looks 0 0 0 type std::ffi::OsString 0 - 0 - must this returns the result of the operation, without modifying the original
+fn to_str looks 0 0 0 maybe &str - 0 lends must this returns the result of the operation, without modifying the original
+fn to_string_lossy looks 0 0 0 text - 0 lends must this returns the result of the operation, without modifying the original
 type std::ffi::OsString owns 0
-fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 lends
-fn capacity looks 0 0 0 int usize - 0 -
+fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 lends must
+fn capacity looks 0 0 0 int usize - 0 - must
 fn clear changes 0 0 0 () - 0 -
 no from_encoded_bytes_unchecked it is `unsafe`
 no into_boxed_os_str it gives `Box`
 fn into_encoded_bytes uses 0 0 0 bytes - 0 -
 fn into_string uses 0 0 0 String std::ffi::OsString 0 -
 no leak it gives a part of something to change, in a way that has no words here
-fn new none 0 0 0 type std::ffi::OsString 0 - 0 -
+fn new none 0 0 0 type std::ffi::OsString 0 - 0 - must
 fn push changes 1 T 0 1 s &str () - 0 -
 fn reserve changes 0 0 1 additional int usize () - 0 -
 fn reserve_exact changes 0 0 1 additional int usize () - 0 -
@@ -1145,7 +1175,7 @@ fn shrink_to changes 0 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 0 0 () - 0 -
 fn try_reserve changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
-fn with_capacity none 0 0 1 capacity int usize type std::ffi::OsString 0 - 0 -
+fn with_capacity none 0 0 1 capacity int usize type std::ffi::OsString 0 - 0 - must
 other std::ffi::c_char another name for a type
 other std::ffi::c_double another name for a type
 other std::ffi::c_float another name for a type
@@ -1157,26 +1187,26 @@ other std::ffi::c_short another name for a type
 other std::ffi::c_str a module
 type std::ffi::c_str::CStr owns 0
 no as_ptr it gives a type that the language does not have
-fn count_bytes looks 0 0 0 int usize - 0 -
+fn count_bytes looks 0 0 0 int usize - 0 - must
 fn from_bytes_until_nul none 0 0 1 bytes &bytes ref std::ffi::CStr 0 std::ffi::FromBytesUntilNulError 1 0 -
 fn from_bytes_with_nul none 0 0 1 bytes &bytes ref std::ffi::c_str::CStr 0 std::ffi::FromBytesWithNulError 1 0 -
 no from_bytes_with_nul_unchecked it is `unsafe`
 no from_ptr it is `unsafe`
 fn is_empty looks 0 0 0 bool - 0 -
-fn to_bytes looks 0 0 0 &bytes - 0 lends
-fn to_bytes_with_nul looks 0 0 0 &bytes - 0 lends
+fn to_bytes looks 0 0 0 &bytes - 0 lends must this returns the result of the operation, without modifying the original
+fn to_bytes_with_nul looks 0 0 0 &bytes - 0 lends must this returns the result of the operation, without modifying the original
 fn to_str looks 0 0 0 &str std::str::Utf8Error 0 lends
 type std::ffi::c_str::CString owns 0
-fn as_bytes looks 0 0 0 &bytes - 0 lends
-fn as_bytes_with_nul looks 0 0 0 &bytes - 0 lends
-fn as_c_str looks 0 0 0 ref std::ffi::CStr 0 - 0 lends
+fn as_bytes looks 0 0 0 &bytes - 0 lends must
+fn as_bytes_with_nul looks 0 0 0 &bytes - 0 lends must
+fn as_c_str looks 0 0 0 ref std::ffi::CStr 0 - 0 lends must
 no from_raw it is `unsafe`
 no from_vec_unchecked it is `unsafe`
 fn from_vec_with_nul none 0 0 1 v bytes type std::ffi::c_str::CString 0 std::ffi::FromVecWithNulError 0 -
 no from_vec_with_nul_unchecked it is `unsafe`
 no into_boxed_c_str it gives `Box`
-fn into_bytes uses 0 0 0 bytes - 0 -
-fn into_bytes_with_nul uses 0 0 0 bytes - 0 -
+fn into_bytes uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
+fn into_bytes_with_nul uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
 no into_raw it gives a type that the language does not have
 fn into_string uses 0 0 0 String std::ffi::IntoStringError 0 -
 fn new none 1 T 0 1 t bytes type std::ffi::CString 0 std::ffi::NulError 0 -
@@ -1185,14 +1215,14 @@ type std::ffi::c_str::FromBytesWithNulError owns 0
 variant InteriorNul 1 position int usize
 variant NotNulTerminated 0
 type std::ffi::c_str::FromVecWithNulError owns 0
-fn as_bytes looks 0 0 0 &bytes - 0 lends
-fn into_bytes uses 0 0 0 bytes - 0 -
+fn as_bytes looks 0 0 0 &bytes - 0 lends must
+fn into_bytes uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
 type std::ffi::c_str::IntoStringError owns 0
-fn into_cstring uses 0 0 0 type std::ffi::CString 0 - 0 -
-fn utf8_error looks 0 0 0 type std::str::Utf8Error 0 - 0 -
+fn into_cstring uses 0 0 0 type std::ffi::CString 0 - 0 - must `self` will be dropped if the result is not used
+fn utf8_error looks 0 0 0 type std::str::Utf8Error 0 - 0 - must
 type std::ffi::c_str::NulError owns 0
-fn into_vec uses 0 0 0 bytes - 0 -
-fn nul_position looks 0 0 0 int usize - 0 -
+fn into_vec uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
+fn nul_position looks 0 0 0 int usize - 0 - must
 other std::ffi::c_uchar another name for a type
 other std::ffi::c_uint another name for a type
 other std::ffi::c_ulong another name for a type
@@ -1203,31 +1233,31 @@ other std::ffi::os_str a module
 type std::ffi::os_str::Display borrows 0
 type std::ffi::os_str::OsStr owns 0
 fn as_encoded_bytes looks 0 0 0 &bytes - 0 lends
-fn display looks 0 0 0 type std::ffi::os_str::Display 0 - 0 lends
+fn display looks 0 0 0 type std::ffi::os_str::Display 0 - 0 lends must this does not display the `OsStr`; it returns an object that can be displayed
 fn eq_ignore_ascii_case looks 1 S 0 1 other &str bool - 0 -
 no from_encoded_bytes_unchecked it is `unsafe`
 no into_os_string it is called on a value that something else holds
-fn is_ascii looks 0 0 0 bool - 0 -
-fn is_empty looks 0 0 0 bool - 0 -
-fn len looks 0 0 0 int usize - 0 -
+fn is_ascii looks 0 0 0 bool - 0 - must
+fn is_empty looks 0 0 0 bool - 0 - must
+fn len looks 0 0 0 int usize - 0 - must
 fn make_ascii_lowercase changes 0 0 0 () - 0 -
 fn make_ascii_uppercase changes 0 0 0 () - 0 -
 fn new none 1 S 0 1 s &str ref std::ffi::OsStr 0 - 1 0 -
-fn to_ascii_lowercase looks 0 0 0 type std::ffi::OsString 0 - 0 -
-fn to_ascii_uppercase looks 0 0 0 type std::ffi::OsString 0 - 0 -
-fn to_os_string looks 0 0 0 type std::ffi::OsString 0 - 0 -
-fn to_str looks 0 0 0 maybe &str - 0 lends
-fn to_string_lossy looks 0 0 0 text - 0 lends
+fn to_ascii_lowercase looks 0 0 0 type std::ffi::OsString 0 - 0 - must to lowercase the value in-place, use `make_ascii_lowercase`
+fn to_ascii_uppercase looks 0 0 0 type std::ffi::OsString 0 - 0 - must to uppercase the value in-place, use `make_ascii_uppercase`
+fn to_os_string looks 0 0 0 type std::ffi::OsString 0 - 0 - must this returns the result of the operation, without modifying the original
+fn to_str looks 0 0 0 maybe &str - 0 lends must this returns the result of the operation, without modifying the original
+fn to_string_lossy looks 0 0 0 text - 0 lends must this returns the result of the operation, without modifying the original
 type std::ffi::os_str::OsString owns 0
-fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 lends
-fn capacity looks 0 0 0 int usize - 0 -
+fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 lends must
+fn capacity looks 0 0 0 int usize - 0 - must
 fn clear changes 0 0 0 () - 0 -
 no from_encoded_bytes_unchecked it is `unsafe`
 no into_boxed_os_str it gives `Box`
 fn into_encoded_bytes uses 0 0 0 bytes - 0 -
 fn into_string uses 0 0 0 String std::ffi::OsString 0 -
 no leak it gives a part of something to change, in a way that has no words here
-fn new none 0 0 0 type std::ffi::OsString 0 - 0 -
+fn new none 0 0 0 type std::ffi::OsString 0 - 0 - must
 fn push changes 1 T 0 1 s &str () - 0 -
 fn reserve changes 0 0 1 additional int usize () - 0 -
 fn reserve_exact changes 0 0 1 additional int usize () - 0 -
@@ -1235,24 +1265,26 @@ fn shrink_to changes 0 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 0 0 () - 0 -
 fn try_reserve changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
-fn with_capacity none 0 0 1 capacity int usize type std::ffi::OsString 0 - 0 -
+fn with_capacity none 0 0 1 capacity int usize type std::ffi::OsString 0 - 0 - must
 other std::fmt a module
 type std::fmt::Alignment owns 0
 variant Left 0
 variant Right 0
 variant Center 0
 type std::fmt::Arguments borrows 0
-fn as_str looks 0 0 0 maybe &str - 0 -
+fn as_str looks 0 0 0 maybe &str - 0 - must
 trait std::fmt::Binary needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 trait std::fmt::Debug needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 type std::fmt::DebugList 2 0
+must std::fmt::DebugList must eventually call `finish()` on Debug builders
 fn entries changes 2 D I 1 D 1 std::fmt::Debug 1 entries list open D mut std::fmt::DebugList 0 - 0 lends
 no entry it takes a value that is any of several
 fn finish changes 0 0 0 () std::fmt::Error 0 -
 fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
 type std::fmt::DebugMap 2 0
+must std::fmt::DebugMap must eventually call `finish()` on Debug builders
 fn entries changes 3 K V I 2 K 1 std::fmt::Debug V 1 std::fmt::Debug 1 entries list tuple 2 open K open V mut std::fmt::DebugMap 0 - 0 lends
 no entry it takes a value that is any of several
 fn finish changes 0 0 0 () std::fmt::Error 0 -
@@ -1260,15 +1292,18 @@ fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
 no key it takes a value that is any of several
 no value it takes a value that is any of several
 type std::fmt::DebugSet 2 0
+must std::fmt::DebugSet must eventually call `finish()` on Debug builders
 fn entries changes 2 D I 1 D 1 std::fmt::Debug 1 entries list open D mut std::fmt::DebugSet 0 - 0 lends
 no entry it takes a value that is any of several
 fn finish changes 0 0 0 () std::fmt::Error 0 -
 fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
 type std::fmt::DebugStruct 2 0
+must std::fmt::DebugStruct must eventually call `finish()` on Debug builders
 no field it takes a value that is any of several
 fn finish changes 0 0 0 () std::fmt::Error 0 -
 fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
 type std::fmt::DebugTuple 2 0
+must std::fmt::DebugTuple must eventually call `finish()` on Debug builders
 no field it takes a value that is any of several
 fn finish changes 0 0 0 () std::fmt::Error 0 -
 fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
@@ -1276,22 +1311,22 @@ trait std::fmt::Display needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 type std::fmt::Error owns 0
 type std::fmt::Formatter borrows 0
-fn align looks 0 0 0 maybe type std::fmt::Alignment 0 - 0 -
-fn alternate looks 0 0 0 bool - 0 -
+fn align looks 0 0 0 maybe type std::fmt::Alignment 0 - 0 - must
+fn alternate looks 0 0 0 bool - 0 - must
 fn debug_list changes 0 0 0 type std::fmt::DebugList 0 - 0 lends
 fn debug_map changes 0 0 0 type std::fmt::DebugMap 0 - 0 lends
 fn debug_set changes 0 0 0 type std::fmt::DebugSet 0 - 0 lends
 fn debug_struct changes 0 0 1 name &str type std::fmt::DebugStruct 0 - 0 lends
 fn debug_tuple changes 0 0 1 name &str type std::fmt::DebugTuple 0 - 0 lends
-fn fill looks 0 0 0 char - 0 -
+fn fill looks 0 0 0 char - 0 - must
 no flags its crate says that it is outdated
 fn pad changes 0 0 1 s &str () std::fmt::Error 0 -
 fn pad_integral changes 0 0 3 is_nonnegative bool prefix &str buf &str () std::fmt::Error 0 -
-fn precision looks 0 0 0 maybe int usize - 0 -
-fn sign_aware_zero_pad looks 0 0 0 bool - 0 -
-fn sign_minus looks 0 0 0 bool - 0 -
-fn sign_plus looks 0 0 0 bool - 0 -
-fn width looks 0 0 0 maybe int usize - 0 -
+fn precision looks 0 0 0 maybe int usize - 0 - must
+fn sign_aware_zero_pad looks 0 0 0 bool - 0 - must
+fn sign_minus looks 0 0 0 bool - 0 - must
+fn sign_plus looks 0 0 0 bool - 0 - must
+fn width looks 0 0 0 maybe int usize - 0 - must
 fn write_fmt changes 0 0 1 fmt type std::fmt::Arguments 0 () std::fmt::Error 0 -
 fn write_str changes 0 0 1 data &str () std::fmt::Error 0 -
 type std::fmt::FromFn owns 1 F
@@ -1312,19 +1347,19 @@ trait std::fmt::Write needs write_str
 fn write_char changes 0 0 1 c char () std::fmt::Error 0 -
 fn write_fmt changes 0 0 1 args type std::fmt::Arguments 0 () std::fmt::Error 0 -
 fn write_str changes 0 0 1 s &str () std::fmt::Error 0 -
-fn std::fmt::format none 0 0 1 args type std::fmt::Arguments 0 String - 0 -
+fn std::fmt::format none 0 0 1 args type std::fmt::Arguments 0 String - 0 - must
 no std::fmt::from_fn it gives a part of something to change, in a way that has no words here
 no std::fmt::write it takes something that it changes
 other std::fs a module
 type std::fs::DirBuilder owns 0
 fn create looks 1 P 1 P 1 AsRef<Path> 1 path open P () std::io::Error 0 -
-fn new none 0 0 0 type std::fs::DirBuilder 0 - 0 -
+fn new none 0 0 0 type std::fs::DirBuilder 0 - 0 - must
 fn recursive changes 0 0 1 recursive bool mut std::fs::DirBuilder 0 - 0 lends
 type std::fs::DirEntry owns 0
-fn file_name looks 0 0 0 type std::ffi::OsString 0 - 0 -
+fn file_name looks 0 0 0 type std::ffi::OsString 0 - 0 - must
 fn file_type looks 0 0 0 type std::fs::FileType 0 std::io::Error 0 -
 fn metadata looks 0 0 0 type std::fs::Metadata 0 std::io::Error 0 -
-fn path looks 0 0 0 type std::path::PathBuf 0 - 0 -
+fn path looks 0 0 0 type std::path::PathBuf 0 - 0 - must
 type std::fs::File owns 0
 fn create none 1 P 1 P 1 AsRef<Path> 1 path open P type std::fs::File 0 std::io::Error 0 -
 fn create_new none 1 P 1 P 1 AsRef<Path> 1 path open P type std::fs::File 0 std::io::Error 0 -
@@ -1332,7 +1367,7 @@ fn lock looks 0 0 0 () std::io::Error 0 -
 fn lock_shared looks 0 0 0 () std::io::Error 0 -
 fn metadata looks 0 0 0 type std::fs::Metadata 0 std::io::Error 0 -
 fn open none 1 P 1 P 1 AsRef<Path> 1 path open P type std::fs::File 0 std::io::Error 0 -
-fn options none 0 0 0 type std::fs::OpenOptions 0 - 0 -
+fn options none 0 0 0 type std::fs::OpenOptions 0 - 0 - must
 fn set_len looks 0 0 1 size int u64 () std::io::Error 0 -
 fn set_modified looks 0 0 1 time type std::time::SystemTime 0 () std::io::Error 0 -
 fn set_permissions looks 0 0 1 perm type std::fs::Permissions 0 () std::io::Error 0 -
@@ -1344,34 +1379,35 @@ fn try_lock looks 0 0 0 () std::fs::TryLockError 0 -
 fn try_lock_shared looks 0 0 0 () std::fs::TryLockError 0 -
 fn unlock looks 0 0 0 () std::io::Error 0 -
 type std::fs::FileTimes owns 0
+must std::fs::FileTimes must be applied to a file via `File::set_times` to have any effect
 fn new none 0 0 0 type std::fs::FileTimes 0 - 0 -
 fn set_accessed uses 0 0 1 t type std::time::SystemTime 0 type std::fs::FileTimes 0 - 0 -
 fn set_modified uses 0 0 1 t type std::time::SystemTime 0 type std::fs::FileTimes 0 - 0 -
 type std::fs::FileType owns 0
-fn is_dir looks 0 0 0 bool - 0 -
-fn is_file looks 0 0 0 bool - 0 -
-fn is_symlink looks 0 0 0 bool - 0 -
+fn is_dir looks 0 0 0 bool - 0 - must
+fn is_file looks 0 0 0 bool - 0 - must
+fn is_symlink looks 0 0 0 bool - 0 - must
 type std::fs::Metadata owns 0
 fn accessed looks 0 0 0 type std::time::SystemTime 0 std::io::Error 0 -
 fn created looks 0 0 0 type std::time::SystemTime 0 std::io::Error 0 -
-fn file_type looks 0 0 0 type std::fs::FileType 0 - 0 -
-fn is_dir looks 0 0 0 bool - 0 -
-fn is_file looks 0 0 0 bool - 0 -
-fn is_symlink looks 0 0 0 bool - 0 -
-fn len looks 0 0 0 int u64 - 0 -
+fn file_type looks 0 0 0 type std::fs::FileType 0 - 0 - must
+fn is_dir looks 0 0 0 bool - 0 - must
+fn is_file looks 0 0 0 bool - 0 - must
+fn is_symlink looks 0 0 0 bool - 0 - must
+fn len looks 0 0 0 int u64 - 0 - must
 fn modified looks 0 0 0 type std::time::SystemTime 0 std::io::Error 0 -
-fn permissions looks 0 0 0 type std::fs::Permissions 0 - 0 -
+fn permissions looks 0 0 0 type std::fs::Permissions 0 - 0 - must
 type std::fs::OpenOptions owns 0
 fn append changes 0 0 1 append bool mut std::fs::OpenOptions 0 - 0 lends
 fn create changes 0 0 1 create bool mut std::fs::OpenOptions 0 - 0 lends
 fn create_new changes 0 0 1 create_new bool mut std::fs::OpenOptions 0 - 0 lends
-fn new none 0 0 0 type std::fs::OpenOptions 0 - 0 -
+fn new none 0 0 0 type std::fs::OpenOptions 0 - 0 - must
 fn open looks 1 P 1 P 1 AsRef<Path> 1 path open P type std::fs::File 0 std::io::Error 0 -
 fn read changes 0 0 1 read bool mut std::fs::OpenOptions 0 - 0 lends
 fn truncate changes 0 0 1 truncate bool mut std::fs::OpenOptions 0 - 0 lends
 fn write changes 0 0 1 write bool mut std::fs::OpenOptions 0 - 0 lends
 type std::fs::Permissions owns 0
-fn readonly looks 0 0 0 bool - 0 -
+fn readonly looks 0 0 0 bool - 0 - must call `set_readonly` to modify the readonly flag
 fn set_readonly changes 0 0 1 readonly bool () - 0 -
 type std::fs::ReadDir owns 0
 type std::fs::TryLockError owns 0
@@ -1403,12 +1439,12 @@ no hash_one it asks more of its types than the language can say
 type std::hash::BuildHasherDefault owns 1 H
 fn new none 0 1 H 0 0 type std::hash::BuildHasherDefault 1 open H - 0 -
 type std::hash::DefaultHasher owns 0
-fn new none 0 0 0 type std::hash::DefaultHasher 0 - 0 -
+fn new none 0 0 0 type std::hash::DefaultHasher 0 - 0 - must
 trait std::hash::Hash blocked it also requires `marker::PointeeSized`
 no hash it takes something that it changes
 no hash_slice it takes something that it changes
 trait std::hash::Hasher needs finish write
-fn finish looks 0 0 0 int u64 - 0 -
+fn finish looks 0 0 0 int u64 - 0 - must
 fn write changes 0 0 1 bytes &bytes () - 0 -
 fn write_i128 changes 0 0 1 i int i128 () - 0 -
 fn write_i16 changes 0 0 1 i int i16 () - 0 -
@@ -1423,10 +1459,8 @@ fn write_u64 changes 0 0 1 i int u64 () - 0 -
 fn write_u8 changes 0 0 1 i int u8 () - 0 -
 fn write_usize changes 0 0 1 i int usize () - 0 -
 type std::hash::RandomState owns 0
-fn new none 0 0 0 type std::hash::RandomState 0 - 0 -
-type std::hash::SipHasher owns 0
-no new its crate says that it is outdated
-no new_with_keys its crate says that it is outdated
+fn new none 0 0 0 type std::hash::RandomState 0 - 0 - must
+other std::hash::SipHasher a type its crate marks as outdated
 other std::io a module
 trait std::io::BufRead blocked it also requires `Read`
 fn consume changes 0 0 1 amount int usize () - 0 -
@@ -1469,15 +1503,15 @@ fn set_position changes 0 1 T 0 1 pos int u64 () - 0 -
 type std::io::Empty owns 0 more
 type std::io::Error owns 0
 fn downcast uses 1 E 1 E 3 std::error::Error std::marker::Send std::marker::Sync 0 open E std::io::Error 0 -
-fn from_raw_os_error none 0 0 1 code int i32 type std::io::Error 0 - 0 -
+fn from_raw_os_error none 0 0 1 code int i32 type std::io::Error 0 - 0 - must
 no get_mut it gives something that it changes
 no get_ref it gives a value that is any of several
 no into_inner it gives `Box`
-fn kind looks 0 0 0 type std::io::ErrorKind 0 - 0 -
-fn last_os_error none 0 0 0 type std::io::Error 0 - 0 -
+fn kind looks 0 0 0 type std::io::ErrorKind 0 - 0 - must
+fn last_os_error none 0 0 0 type std::io::Error 0 - 0 - must
 no new `Box`
 no other `Box`
-fn raw_os_error looks 0 0 0 maybe int i32 - 0 -
+fn raw_os_error looks 0 0 0 maybe int i32 - 0 - must
 type std::io::ErrorKind owns 0 more
 unavailable FilesystemLoop Rust marks it unstable
 unavailable InProgress Rust marks it unstable
@@ -1528,7 +1562,7 @@ fn into_parts uses 0 1 W 0 0 tuple 2 type std::io::Error 0 open W - 0 -
 type std::io::IoSlice borrows 0
 fn advance changes 0 0 1 n int usize () - 0 -
 no advance_slices it takes something that it changes
-fn new none 0 0 1 buf &bytes type std::io::IoSlice 0 - 1 0 -
+fn new none 0 0 1 buf &bytes type std::io::IoSlice 0 - 1 0 - must
 type std::io::IoSliceMut borrows 0
 fn advance changes 0 0 1 n int usize () - 0 -
 no advance_slices it takes something that it changes
@@ -1572,14 +1606,17 @@ type std::io::Split owns 1 B
 type std::io::Stderr owns 0
 fn lock looks 0 0 0 type std::io::StderrLock 0 - 0 -
 type std::io::StderrLock borrows 0
+must std::io::StderrLock if unused stderr will immediately unlock
 type std::io::Stdin owns 0
-fn lines uses 0 0 0 type std::io::Lines 1 type std::io::StdinLock 0 - 0 -
+fn lines uses 0 0 0 type std::io::Lines 1 type std::io::StdinLock 0 - 0 - must `self` will be dropped if the result is not used
 fn lock looks 0 0 0 type std::io::StdinLock 0 - 0 -
 no read_line it takes something that it changes
 type std::io::StdinLock borrows 0
+must std::io::StdinLock if unused stdin will immediately unlock
 type std::io::Stdout owns 0
 fn lock looks 0 0 0 type std::io::StdoutLock 0 - 0 -
 type std::io::StdoutLock borrows 0
+must std::io::StdoutLock if unused stdout will immediately unlock
 type std::io::Take owns 1 T more
 no get_mut it gives something that it changes
 fn get_ref looks 0 1 T 0 0 openref T - 0 lends
@@ -1594,9 +1631,9 @@ fn write_all changes 0 0 1 buf &bytes () std::io::Error 0 -
 fn write_fmt changes 0 0 1 args type std::fmt::Arguments 0 () std::io::Error 0 -
 fn write_vectored changes 0 0 1 bufs items type std::io::IoSlice 0 int usize std::io::Error 0 -
 type std::io::WriterPanicked owns 0
-fn into_inner uses 0 0 0 bytes - 0 -
+fn into_inner uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
 no std::io::copy it takes something that it changes
-fn std::io::empty none 0 0 0 type std::io::Empty 0 - 0 -
+fn std::io::empty none 0 0 0 type std::io::Empty 0 - 0 - must
 fn std::io::pipe none 0 0 0 tuple 2 type std::io::PipeReader 0 type std::io::PipeWriter 0 std::io::Error 0 -
 other std::io::prelude a module
 trait std::io::prelude::BufRead blocked it also requires `Read`
@@ -1630,16 +1667,20 @@ fn write_all changes 0 0 1 buf &bytes () std::io::Error 0 -
 fn write_fmt changes 0 0 1 args type std::fmt::Arguments 0 () std::io::Error 0 -
 fn write_vectored changes 0 0 1 bufs items type std::io::IoSlice 0 int usize std::io::Error 0 -
 fn std::io::read_to_string none 1 R 1 R 1 std::io::Read 1 reader open R String std::io::Error 0 -
-fn std::io::repeat none 0 0 1 byte int u8 type std::io::Repeat 0 - 0 -
-fn std::io::sink none 0 0 0 type std::io::Sink 0 - 0 -
-fn std::io::stderr none 0 0 0 type std::io::Stderr 0 - 0 -
-fn std::io::stdin none 0 0 0 type std::io::Stdin 0 - 0 -
-fn std::io::stdout none 0 0 0 type std::io::Stdout 0 - 0 -
+fn std::io::repeat none 0 0 1 byte int u8 type std::io::Repeat 0 - 0 - must
+fn std::io::sink none 0 0 0 type std::io::Sink 0 - 0 - must
+fn std::io::stderr none 0 0 0 type std::io::Stderr 0 - 0 - must
+fn std::io::stdin none 0 0 0 type std::io::Stdin 0 - 0 - must
+fn std::io::stdout none 0 0 0 type std::io::Stdout 0 - 0 - must
 other std::iter a module
 type std::iter::Chain owns 2 A B
+must std::iter::Chain iterators are lazy and do nothing unless consumed
 type std::iter::Cloned owns 1 I
+must std::iter::Cloned iterators are lazy and do nothing unless consumed
 type std::iter::Copied owns 1 I
+must std::iter::Copied iterators are lazy and do nothing unless consumed
 type std::iter::Cycle owns 1 I
+must std::iter::Cycle iterators are lazy and do nothing unless consumed
 trait std::iter::DoubleEndedIterator blocked it also requires `Iterator`
 no next_back it gives a type that the language does not have
 no nth_back it gives a type that the language does not have
@@ -1647,21 +1688,29 @@ no rfind a type that the language does not have
 no rfold a type that the language does not have
 no try_rfold a type that the language does not have
 type std::iter::Empty owns 1 T
+must std::iter::Empty iterators are lazy and do nothing unless consumed
 type std::iter::Enumerate owns 1 I
+must std::iter::Enumerate iterators are lazy and do nothing unless consumed
 trait std::iter::ExactSizeIterator blocked it also requires `Iterator`
 fn len looks 0 0 0 int usize - 0 -
 trait std::iter::Extend blocked the trait needs type parameters
 fn extend changes 1 T 1 A 0 1 iter list open A () - 0 -
 type std::iter::Filter owns 2 I P
+must std::iter::Filter iterators are lazy and do nothing unless consumed
 type std::iter::FilterMap owns 2 I F
+must std::iter::FilterMap iterators are lazy and do nothing unless consumed
 type std::iter::FlatMap owns 3 I U F
+must std::iter::FlatMap iterators are lazy and do nothing unless consumed
 type std::iter::Flatten owns 1 I
+must std::iter::Flatten iterators are lazy and do nothing unless consumed
 type std::iter::FromFn owns 1 F
 trait std::iter::FromIterator blocked the trait needs type parameters
 fn from_iter none 1 T 1 A 0 1 iter list open A open Self - 0 -
 type std::iter::Fuse owns 1 I
+must std::iter::Fuse iterators are lazy and do nothing unless consumed
 trait std::iter::FusedIterator blocked it also requires `Iterator`
 type std::iter::Inspect owns 2 I F
+must std::iter::Inspect iterators are lazy and do nothing unless consumed
 trait std::iter::IntoIterator blocked it declares an associated item `Item`
 no into_iter it gives a type that the language does not have
 trait std::iter::Iterator blocked it declares an associated item `Item`
@@ -1727,10 +1776,13 @@ no try_for_each a type that the language does not have
 no unzip it asks more of its types than the language can say
 no zip it gives a type that the language does not have
 type std::iter::Map owns 2 I F
+must std::iter::Map iterators are lazy and do nothing unless consumed
 type std::iter::MapWhile owns 2 I P
+must std::iter::MapWhile iterators are lazy and do nothing unless consumed
 type std::iter::Once owns 1 T
 type std::iter::OnceWith owns 1 F
 type std::iter::Peekable owns 1 I
+must std::iter::Peekable iterators are lazy and do nothing unless consumed
 no next_if it takes a type that the language does not have
 no next_if_eq it asks more of its types than the language can say
 no next_if_map it takes a type that the language does not have
@@ -1743,16 +1795,24 @@ type std::iter::Repeat owns 1 A
 type std::iter::RepeatN owns 1 A
 type std::iter::RepeatWith owns 1 F
 type std::iter::Rev owns 1 T
+must std::iter::Rev iterators are lazy and do nothing unless consumed
 type std::iter::Scan owns 3 I St F
+must std::iter::Scan iterators are lazy and do nothing unless consumed
 type std::iter::Skip owns 1 I
+must std::iter::Skip iterators are lazy and do nothing unless consumed
 type std::iter::SkipWhile owns 2 I P
+must std::iter::SkipWhile iterators are lazy and do nothing unless consumed
 type std::iter::StepBy owns 1 I
+must std::iter::StepBy iterators are lazy and do nothing unless consumed
 type std::iter::Successors owns 2 T F
 trait std::iter::Sum blocked the trait needs type parameters
 fn sum none 1 I 2 A 0 I 1 std::iter::Iterator = std::iter::Iterator Item open A 1 iter open I open Self - 0 -
 type std::iter::Take owns 1 I
+must std::iter::Take iterators are lazy and do nothing unless consumed
 type std::iter::TakeWhile owns 2 I P
+must std::iter::TakeWhile iterators are lazy and do nothing unless consumed
 type std::iter::Zip owns 2 A B
+must std::iter::Zip iterators are lazy and do nothing unless consumed
 no std::iter::chain a type that the language does not have
 fn std::iter::empty none 1 T 1 T 0 0 type std::iter::Empty 1 open T - 0 -
 fn std::iter::from_fn none 2 T F 1 T 0 1 f fnmut 0 maybe open T - type std::iter::FromFn 1 fnmut 0 maybe open T - - 0 -
@@ -1774,53 +1834,54 @@ trait std::marker::Unpin blocked it is not for you to implement
 other std::net a module
 type std::net::AddrParseError owns 0
 type std::net::Incoming borrows 0
+must std::net::Incoming iterators are lazy and do nothing unless consumed
 type std::net::IpAddr owns 0
 variant V4 1 0 type std::net::Ipv4Addr 0
 variant V6 1 0 type std::net::Ipv6Addr 0
-fn is_ipv4 looks 0 0 0 bool - 0 -
-fn is_ipv6 looks 0 0 0 bool - 0 -
-fn is_loopback looks 0 0 0 bool - 0 -
-fn is_multicast looks 0 0 0 bool - 0 -
-fn is_unspecified looks 0 0 0 bool - 0 -
-fn to_canonical looks 0 0 0 type std::net::IpAddr 0 - 0 -
+fn is_ipv4 looks 0 0 0 bool - 0 - must
+fn is_ipv6 looks 0 0 0 bool - 0 - must
+fn is_loopback looks 0 0 0 bool - 0 - must
+fn is_multicast looks 0 0 0 bool - 0 - must
+fn is_unspecified looks 0 0 0 bool - 0 - must
+fn to_canonical looks 0 0 0 type std::net::IpAddr 0 - 0 - must this returns the result of the operation, without modifying the original
 type std::net::Ipv4Addr owns 0
 associated BITS int u32
 associated BROADCAST type std::net::Ipv4Addr 0
 associated LOCALHOST type std::net::Ipv4Addr 0
 associated UNSPECIFIED type std::net::Ipv4Addr 0
-fn from_bits none 0 0 1 bits int u32 type std::net::Ipv4Addr 0 - 0 -
-fn from_octets none 0 0 1 octets array 4 type std::net::Ipv4Addr 0 - 0 -
-fn is_broadcast looks 0 0 0 bool - 0 -
-fn is_documentation looks 0 0 0 bool - 0 -
-fn is_link_local looks 0 0 0 bool - 0 -
-fn is_loopback looks 0 0 0 bool - 0 -
-fn is_multicast looks 0 0 0 bool - 0 -
-fn is_private looks 0 0 0 bool - 0 -
-fn is_unspecified looks 0 0 0 bool - 0 -
-fn new none 0 0 4 a int u8 b int u8 c int u8 d int u8 type std::net::Ipv4Addr 0 - 0 -
-fn octets looks 0 0 0 array 4 - 0 lends
-fn to_bits uses 0 0 0 int u32 - 0 -
-fn to_ipv6_compatible looks 0 0 0 type std::net::Ipv6Addr 0 - 0 -
-fn to_ipv6_mapped looks 0 0 0 type std::net::Ipv6Addr 0 - 0 -
+fn from_bits none 0 0 1 bits int u32 type std::net::Ipv4Addr 0 - 0 - must
+fn from_octets none 0 0 1 octets array 4 type std::net::Ipv4Addr 0 - 0 - must
+fn is_broadcast looks 0 0 0 bool - 0 - must
+fn is_documentation looks 0 0 0 bool - 0 - must
+fn is_link_local looks 0 0 0 bool - 0 - must
+fn is_loopback looks 0 0 0 bool - 0 - must
+fn is_multicast looks 0 0 0 bool - 0 - must
+fn is_private looks 0 0 0 bool - 0 - must
+fn is_unspecified looks 0 0 0 bool - 0 - must
+fn new none 0 0 4 a int u8 b int u8 c int u8 d int u8 type std::net::Ipv4Addr 0 - 0 - must
+fn octets looks 0 0 0 array 4 - 0 lends must
+fn to_bits uses 0 0 0 int u32 - 0 - must
+fn to_ipv6_compatible looks 0 0 0 type std::net::Ipv6Addr 0 - 0 - must this returns the result of the operation, without modifying the original
+fn to_ipv6_mapped looks 0 0 0 type std::net::Ipv6Addr 0 - 0 - must this returns the result of the operation, without modifying the original
 type std::net::Ipv6Addr owns 0
 associated BITS int u32
 associated LOCALHOST type std::net::Ipv6Addr 0
 associated UNSPECIFIED type std::net::Ipv6Addr 0
-fn from_bits none 0 0 1 bits int u128 type std::net::Ipv6Addr 0 - 0 -
-fn from_octets none 0 0 1 octets array 16 type std::net::Ipv6Addr 0 - 0 -
+fn from_bits none 0 0 1 bits int u128 type std::net::Ipv6Addr 0 - 0 - must
+fn from_octets none 0 0 1 octets array 16 type std::net::Ipv6Addr 0 - 0 - must
 no from_segments it takes an array
-fn is_loopback looks 0 0 0 bool - 0 -
-fn is_multicast looks 0 0 0 bool - 0 -
-fn is_unicast_link_local looks 0 0 0 bool - 0 -
-fn is_unique_local looks 0 0 0 bool - 0 -
-fn is_unspecified looks 0 0 0 bool - 0 -
-fn new none 0 0 8 a int u16 b int u16 c int u16 d int u16 e int u16 f int u16 g int u16 h int u16 type std::net::Ipv6Addr 0 - 0 -
-fn octets looks 0 0 0 array 16 - 0 lends
+fn is_loopback looks 0 0 0 bool - 0 - must
+fn is_multicast looks 0 0 0 bool - 0 - must
+fn is_unicast_link_local looks 0 0 0 bool - 0 - must
+fn is_unique_local looks 0 0 0 bool - 0 - must
+fn is_unspecified looks 0 0 0 bool - 0 - must
+fn new none 0 0 8 a int u16 b int u16 c int u16 d int u16 e int u16 f int u16 g int u16 h int u16 type std::net::Ipv6Addr 0 - 0 - must
+fn octets looks 0 0 0 array 16 - 0 lends must
 no segments it gives an array
-fn to_bits uses 0 0 0 int u128 - 0 -
-fn to_canonical looks 0 0 0 type std::net::IpAddr 0 - 0 -
-fn to_ipv4 looks 0 0 0 maybe type std::net::Ipv4Addr 0 - 0 -
-fn to_ipv4_mapped looks 0 0 0 maybe type std::net::Ipv4Addr 0 - 0 -
+fn to_bits uses 0 0 0 int u128 - 0 - must
+fn to_canonical looks 0 0 0 type std::net::IpAddr 0 - 0 - must this returns the result of the operation, without modifying the original
+fn to_ipv4 looks 0 0 0 maybe type std::net::Ipv4Addr 0 - 0 - must this returns the result of the operation, without modifying the original
+fn to_ipv4_mapped looks 0 0 0 maybe type std::net::Ipv4Addr 0 - 0 - must this returns the result of the operation, without modifying the original
 type std::net::Shutdown owns 0
 variant Read 0
 variant Write 0
@@ -1828,25 +1889,25 @@ variant Both 0
 type std::net::SocketAddr owns 0
 variant V4 1 0 type std::net::SocketAddrV4 0
 variant V6 1 0 type std::net::SocketAddrV6 0
-fn ip looks 0 0 0 type std::net::IpAddr 0 - 0 -
-fn is_ipv4 looks 0 0 0 bool - 0 -
-fn is_ipv6 looks 0 0 0 bool - 0 -
-fn new none 0 0 2 ip type std::net::IpAddr 0 port int u16 type std::net::SocketAddr 0 - 0 -
-fn port looks 0 0 0 int u16 - 0 -
+fn ip looks 0 0 0 type std::net::IpAddr 0 - 0 - must
+fn is_ipv4 looks 0 0 0 bool - 0 - must
+fn is_ipv6 looks 0 0 0 bool - 0 - must
+fn new none 0 0 2 ip type std::net::IpAddr 0 port int u16 type std::net::SocketAddr 0 - 0 - must
+fn port looks 0 0 0 int u16 - 0 - must
 fn set_ip changes 0 0 1 new_ip type std::net::IpAddr 0 () - 0 -
 fn set_port changes 0 0 1 new_port int u16 () - 0 -
 type std::net::SocketAddrV4 owns 0
-fn ip looks 0 0 0 ref std::net::Ipv4Addr 0 - 0 lends
-fn new none 0 0 2 ip type std::net::Ipv4Addr 0 port int u16 type std::net::SocketAddrV4 0 - 0 -
-fn port looks 0 0 0 int u16 - 0 -
+fn ip looks 0 0 0 ref std::net::Ipv4Addr 0 - 0 lends must
+fn new none 0 0 2 ip type std::net::Ipv4Addr 0 port int u16 type std::net::SocketAddrV4 0 - 0 - must
+fn port looks 0 0 0 int u16 - 0 - must
 fn set_ip changes 0 0 1 new_ip type std::net::Ipv4Addr 0 () - 0 -
 fn set_port changes 0 0 1 new_port int u16 () - 0 -
 type std::net::SocketAddrV6 owns 0
-fn flowinfo looks 0 0 0 int u32 - 0 -
-fn ip looks 0 0 0 ref std::net::Ipv6Addr 0 - 0 lends
-fn new none 0 0 4 ip type std::net::Ipv6Addr 0 port int u16 flowinfo int u32 scope_id int u32 type std::net::SocketAddrV6 0 - 0 -
-fn port looks 0 0 0 int u16 - 0 -
-fn scope_id looks 0 0 0 int u32 - 0 -
+fn flowinfo looks 0 0 0 int u32 - 0 - must
+fn ip looks 0 0 0 ref std::net::Ipv6Addr 0 - 0 lends must
+fn new none 0 0 4 ip type std::net::Ipv6Addr 0 port int u16 flowinfo int u32 scope_id int u32 type std::net::SocketAddrV6 0 - 0 - must
+fn port looks 0 0 0 int u16 - 0 - must
+fn scope_id looks 0 0 0 int u32 - 0 - must
 fn set_flowinfo changes 0 0 1 new_flowinfo int u32 () - 0 -
 fn set_ip changes 0 0 1 new_ip type std::net::Ipv6Addr 0 () - 0 -
 fn set_port changes 0 0 1 new_port int u16 () - 0 -
@@ -1930,137 +1991,137 @@ variant PosOverflow 0
 variant NegOverflow 0
 variant Zero 0
 type std::num::NonZero owns 1 T
-fn abs uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+fn abs uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 no bit_width it gives numbers of another size inside of something
-fn cast_signed uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+fn cast_signed uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 no cast_unsigned it gives numbers of another size inside of something
-fn checked_abs uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 -
+fn checked_abs uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 no checked_add it gives numbers of another size inside of something
-fn checked_mul uses 0 0 1 other type std::num::NonZero 1 int i64 maybe type std::num::NonZero 1 int i64 - 0 -
+fn checked_mul uses 0 0 1 other type std::num::NonZero 1 int i64 maybe type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 fn checked_neg uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 -
 no checked_next_power_of_two it gives numbers of another size inside of something
-fn checked_pow uses 0 0 1 other int u32 maybe type std::num::NonZero 1 int i64 - 0 -
+fn checked_pow uses 0 0 1 other int u32 maybe type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 no count_ones it gives numbers of another size inside of something
 no div_ceil it takes something that the language keeps in another way
 fn get uses 0 1 T 1 core::num::nonzero::ZeroablePrimitive 0 open T - 0 -
-fn highest_one uses 0 0 0 int u32 - 0 -
-fn ilog10 uses 0 0 0 int u32 - 0 -
-fn ilog2 uses 0 0 0 int u32 - 0 -
-fn is_negative uses 0 0 0 bool - 0 -
-fn is_positive uses 0 0 0 bool - 0 -
-fn is_power_of_two uses 0 0 0 bool - 0 -
-fn isolate_highest_one uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
-fn isolate_lowest_one uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+fn highest_one uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+fn ilog10 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+fn ilog2 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+fn is_negative uses 0 0 0 bool - 0 - must
+fn is_positive uses 0 0 0 bool - 0 - must
+fn is_power_of_two uses 0 0 0 bool - 0 - must
+fn isolate_highest_one uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn isolate_lowest_one uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 no isqrt it gives numbers of another size inside of something
-fn leading_zeros uses 0 0 0 int u32 - 0 -
-fn lowest_one uses 0 0 0 int u32 - 0 -
+fn leading_zeros uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+fn lowest_one uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
 no midpoint it takes something that the language keeps in another way
-fn new none 0 1 T 1 core::num::nonzero::ZeroablePrimitive 1 n open T maybe type std::num::NonZero 1 open T - 0 -
+fn new none 0 1 T 1 core::num::nonzero::ZeroablePrimitive 1 n open T maybe type std::num::NonZero 1 open T - 0 - must
 no new_unchecked it is `unsafe`
-fn overflowing_abs uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 -
+fn overflowing_abs uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 - must this returns the result of the operation, without modifying the original
 fn overflowing_neg uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 -
-fn saturating_abs uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+fn saturating_abs uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 no saturating_add it gives numbers of another size inside of something
-fn saturating_mul uses 0 0 1 other type std::num::NonZero 1 int i64 type std::num::NonZero 1 int i64 - 0 -
+fn saturating_mul uses 0 0 1 other type std::num::NonZero 1 int i64 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 fn saturating_neg uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
-fn saturating_pow uses 0 0 1 other int u32 type std::num::NonZero 1 int i64 - 0 -
-fn trailing_zeros uses 0 0 0 int u32 - 0 -
+fn saturating_pow uses 0 0 1 other int u32 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn trailing_zeros uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
 no unsigned_abs it gives numbers of another size inside of something
-fn wrapping_abs uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+fn wrapping_abs uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 fn wrapping_neg uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
-form abs 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
-form cast_signed 1 int u64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
-form checked_abs 1 int i64 uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 -
-form checked_mul 1 int i64 uses 0 0 1 other type std::num::NonZero 1 int i64 maybe type std::num::NonZero 1 int i64 - 0 -
+form abs 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form cast_signed 1 int u64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form checked_abs 1 int i64 uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form checked_mul 1 int i64 uses 0 0 1 other type std::num::NonZero 1 int i64 maybe type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 form checked_neg 1 int i64 uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 -
-form checked_pow 1 int i64 uses 0 0 1 other int u32 maybe type std::num::NonZero 1 int i64 - 0 -
-form highest_one 1 int u8 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int u16 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int u32 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int u64 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int u128 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int usize uses 0 0 0 int u32 - 0 -
-form highest_one 1 int i8 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int i16 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int i32 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int i64 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int i128 uses 0 0 0 int u32 - 0 -
-form highest_one 1 int isize uses 0 0 0 int u32 - 0 -
-form ilog10 1 int u8 uses 0 0 0 int u32 - 0 -
-form ilog10 1 int u16 uses 0 0 0 int u32 - 0 -
-form ilog10 1 int u32 uses 0 0 0 int u32 - 0 -
-form ilog10 1 int u64 uses 0 0 0 int u32 - 0 -
-form ilog10 1 int u128 uses 0 0 0 int u32 - 0 -
-form ilog10 1 int usize uses 0 0 0 int u32 - 0 -
-form ilog2 1 int u8 uses 0 0 0 int u32 - 0 -
-form ilog2 1 int u16 uses 0 0 0 int u32 - 0 -
-form ilog2 1 int u32 uses 0 0 0 int u32 - 0 -
-form ilog2 1 int u64 uses 0 0 0 int u32 - 0 -
-form ilog2 1 int u128 uses 0 0 0 int u32 - 0 -
-form ilog2 1 int usize uses 0 0 0 int u32 - 0 -
-form is_negative 1 int i8 uses 0 0 0 bool - 0 -
-form is_negative 1 int i16 uses 0 0 0 bool - 0 -
-form is_negative 1 int i32 uses 0 0 0 bool - 0 -
-form is_negative 1 int i64 uses 0 0 0 bool - 0 -
-form is_negative 1 int i128 uses 0 0 0 bool - 0 -
-form is_negative 1 int isize uses 0 0 0 bool - 0 -
-form is_positive 1 int i8 uses 0 0 0 bool - 0 -
-form is_positive 1 int i16 uses 0 0 0 bool - 0 -
-form is_positive 1 int i32 uses 0 0 0 bool - 0 -
-form is_positive 1 int i64 uses 0 0 0 bool - 0 -
-form is_positive 1 int i128 uses 0 0 0 bool - 0 -
-form is_positive 1 int isize uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u8 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u16 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u32 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u64 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u128 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int usize uses 0 0 0 bool - 0 -
-form isolate_highest_one 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
-form isolate_lowest_one 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
-form leading_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int usize uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int isize uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int u8 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int u16 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int u32 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int u64 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int u128 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int usize uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int i8 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int i16 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int i32 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int i64 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int i128 uses 0 0 0 int u32 - 0 -
-form lowest_one 1 int isize uses 0 0 0 int u32 - 0 -
-form overflowing_abs 1 int i64 uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 -
+form checked_pow 1 int i64 uses 0 0 1 other int u32 maybe type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int i8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int i16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int i32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int i64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int i128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form highest_one 1 int isize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog10 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog10 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog10 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog10 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog10 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog10 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog2 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog2 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog2 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog2 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog2 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form ilog2 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form is_negative 1 int i8 uses 0 0 0 bool - 0 - must
+form is_negative 1 int i16 uses 0 0 0 bool - 0 - must
+form is_negative 1 int i32 uses 0 0 0 bool - 0 - must
+form is_negative 1 int i64 uses 0 0 0 bool - 0 - must
+form is_negative 1 int i128 uses 0 0 0 bool - 0 - must
+form is_negative 1 int isize uses 0 0 0 bool - 0 - must
+form is_positive 1 int i8 uses 0 0 0 bool - 0 - must
+form is_positive 1 int i16 uses 0 0 0 bool - 0 - must
+form is_positive 1 int i32 uses 0 0 0 bool - 0 - must
+form is_positive 1 int i64 uses 0 0 0 bool - 0 - must
+form is_positive 1 int i128 uses 0 0 0 bool - 0 - must
+form is_positive 1 int isize uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u8 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u16 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u32 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u64 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u128 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int usize uses 0 0 0 bool - 0 - must
+form isolate_highest_one 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form isolate_lowest_one 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int isize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int i8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int i16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int i32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int i64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int i128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form lowest_one 1 int isize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form overflowing_abs 1 int i64 uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 - must this returns the result of the operation, without modifying the original
 form overflowing_neg 1 int i64 uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 -
-form saturating_abs 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
-form saturating_mul 1 int i64 uses 0 0 1 other type std::num::NonZero 1 int i64 type std::num::NonZero 1 int i64 - 0 -
+form saturating_abs 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form saturating_mul 1 int i64 uses 0 0 1 other type std::num::NonZero 1 int i64 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 form saturating_neg 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
-form saturating_pow 1 int i64 uses 0 0 1 other int u32 type std::num::NonZero 1 int i64 - 0 -
-form trailing_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int usize uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int isize uses 0 0 0 int u32 - 0 -
-form wrapping_abs 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+form saturating_pow 1 int i64 uses 0 0 1 other int u32 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int isize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form wrapping_abs 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 form wrapping_neg 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
 other std::num::NonZeroI128 another name for a type
 other std::num::NonZeroI16 another name for a type
@@ -2076,109 +2137,109 @@ other std::num::NonZeroU8 another name for a type
 other std::num::NonZeroUsize another name for a type
 type std::num::ParseFloatError owns 0
 type std::num::ParseIntError owns 0
-fn kind looks 0 0 0 ref std::num::IntErrorKind 0 - 0 lends
+fn kind looks 0 0 0 ref std::num::IntErrorKind 0 - 0 lends must
 type std::num::Saturating owns 1 T
 tuple std::num::Saturating none 1 T 1 T 0 1 0 open T type std::num::Saturating 1 open T - 0 -
-fn abs uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-fn count_ones uses 0 0 0 int u32 - 0 -
-fn count_zeros uses 0 0 0 int u32 - 0 -
-fn from_be none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 -
-fn from_le none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 -
-fn is_negative uses 0 0 0 bool - 0 -
-fn is_positive uses 0 0 0 bool - 0 -
-fn is_power_of_two uses 0 0 0 bool - 0 -
-fn leading_zeros uses 0 0 0 int u32 - 0 -
-fn pow uses 0 0 1 exp int u32 type std::num::Saturating 1 int i64 - 0 -
-fn reverse_bits uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-fn rotate_left uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 -
-fn rotate_right uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 -
-fn signum uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-fn swap_bytes uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-fn to_be uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-fn to_le uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-fn trailing_zeros uses 0 0 0 int u32 - 0 -
-form abs 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-form count_ones 1 int usize uses 0 0 0 int u32 - 0 -
-form count_ones 1 int u8 uses 0 0 0 int u32 - 0 -
-form count_ones 1 int u16 uses 0 0 0 int u32 - 0 -
-form count_ones 1 int u32 uses 0 0 0 int u32 - 0 -
-form count_ones 1 int u64 uses 0 0 0 int u32 - 0 -
-form count_ones 1 int u128 uses 0 0 0 int u32 - 0 -
-form count_ones 1 int isize uses 0 0 0 int u32 - 0 -
-form count_ones 1 int i8 uses 0 0 0 int u32 - 0 -
-form count_ones 1 int i16 uses 0 0 0 int u32 - 0 -
-form count_ones 1 int i32 uses 0 0 0 int u32 - 0 -
-form count_ones 1 int i64 uses 0 0 0 int u32 - 0 -
-form count_ones 1 int i128 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int usize uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int isize uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
-form count_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
-form from_be 1 int i64 none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 -
-form from_le 1 int i64 none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 -
-form is_negative 1 int isize uses 0 0 0 bool - 0 -
-form is_negative 1 int i8 uses 0 0 0 bool - 0 -
-form is_negative 1 int i16 uses 0 0 0 bool - 0 -
-form is_negative 1 int i32 uses 0 0 0 bool - 0 -
-form is_negative 1 int i64 uses 0 0 0 bool - 0 -
-form is_negative 1 int i128 uses 0 0 0 bool - 0 -
-form is_positive 1 int isize uses 0 0 0 bool - 0 -
-form is_positive 1 int i8 uses 0 0 0 bool - 0 -
-form is_positive 1 int i16 uses 0 0 0 bool - 0 -
-form is_positive 1 int i32 uses 0 0 0 bool - 0 -
-form is_positive 1 int i64 uses 0 0 0 bool - 0 -
-form is_positive 1 int i128 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int usize uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u8 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u16 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u32 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u64 uses 0 0 0 bool - 0 -
-form is_power_of_two 1 int u128 uses 0 0 0 bool - 0 -
-form leading_zeros 1 int isize uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int usize uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
-form leading_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
-form pow 1 int i64 uses 0 0 1 exp int u32 type std::num::Saturating 1 int i64 - 0 -
-form reverse_bits 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-form rotate_left 1 int i64 uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 -
-form rotate_right 1 int i64 uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 -
-form signum 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-form swap_bytes 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-form to_be 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-form to_le 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
-form trailing_zeros 1 int usize uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int isize uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
-form trailing_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
+fn abs uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn count_ones uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+fn count_zeros uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+fn from_be none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 - must
+fn from_le none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 - must
+fn is_negative uses 0 0 0 bool - 0 - must
+fn is_positive uses 0 0 0 bool - 0 - must
+fn is_power_of_two uses 0 0 0 bool - 0 - must
+fn leading_zeros uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+fn pow uses 0 0 1 exp int u32 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn reverse_bits uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn rotate_left uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn rotate_right uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn signum uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn swap_bytes uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn to_be uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn to_le uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+fn trailing_zeros uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form abs 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int isize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int i8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int i16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int i32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int i64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_ones 1 int i128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int isize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int i8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int i16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int i32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int i64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form count_zeros 1 int i128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form from_be 1 int i64 none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 - must
+form from_le 1 int i64 none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 - must
+form is_negative 1 int isize uses 0 0 0 bool - 0 - must
+form is_negative 1 int i8 uses 0 0 0 bool - 0 - must
+form is_negative 1 int i16 uses 0 0 0 bool - 0 - must
+form is_negative 1 int i32 uses 0 0 0 bool - 0 - must
+form is_negative 1 int i64 uses 0 0 0 bool - 0 - must
+form is_negative 1 int i128 uses 0 0 0 bool - 0 - must
+form is_positive 1 int isize uses 0 0 0 bool - 0 - must
+form is_positive 1 int i8 uses 0 0 0 bool - 0 - must
+form is_positive 1 int i16 uses 0 0 0 bool - 0 - must
+form is_positive 1 int i32 uses 0 0 0 bool - 0 - must
+form is_positive 1 int i64 uses 0 0 0 bool - 0 - must
+form is_positive 1 int i128 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int usize uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u8 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u16 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u32 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u64 uses 0 0 0 bool - 0 - must
+form is_power_of_two 1 int u128 uses 0 0 0 bool - 0 - must
+form leading_zeros 1 int isize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int i128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form leading_zeros 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form pow 1 int i64 uses 0 0 1 exp int u32 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form reverse_bits 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form rotate_left 1 int i64 uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form rotate_right 1 int i64 uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form signum 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form swap_bytes 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form to_be 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form to_le 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int usize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int u128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int isize uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i8 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i16 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i32 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i64 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
+form trailing_zeros 1 int i128 uses 0 0 0 int u32 - 0 - must this returns the result of the operation, without modifying the original
 type std::num::TryFromIntError owns 0
 type std::num::Wrapping owns 1 T
 tuple std::num::Wrapping none 1 T 1 T 0 1 0 open T type std::num::Wrapping 1 open T - 0 -
-fn reverse_bits uses 0 0 0 type std::num::Wrapping 1 int i64 - 0 -
-form reverse_bits 1 int i64 uses 0 0 0 type std::num::Wrapping 1 int i64 - 0 -
+fn reverse_bits uses 0 0 0 type std::num::Wrapping 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
+form reverse_bits 1 int i64 uses 0 0 0 type std::num::Wrapping 1 int i64 - 0 - must this returns the result of the operation, without modifying the original
 other std::ops a module
 trait std::ops::Add blocked the trait needs type parameters
 no add it gives a type that the language does not have
@@ -2201,6 +2262,7 @@ fn as_ref looks 0 1 T 0 0 type std::ops::Bound 1 openref T - 0 lends
 no cloned it belongs to one form of a type that has several
 fn map uses 2 U F 2 T 0 U 0 1 f fnonce 1 open T open U - type std::ops::Bound 1 open U - 0 -
 type std::ops::ControlFlow owns 1 B defaults
+must std::ops::ControlFlow
 no break_ok it fails with an error that is no type of a crate
 fn break_value uses 0 2 B 0 Self 0 0 maybe open B - 0 -
 no continue_ok it fails with an error that is no type of a crate
@@ -2278,62 +2340,65 @@ trait std::ops::SubAssign blocked the trait needs type parameters
 fn sub_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
 other std::path a module
 type std::path::Ancestors borrows 0
+must std::path::Ancestors iterators are lazy and do nothing unless consumed
 type std::path::Component borrows 0
-fn as_os_str uses 0 0 0 ref std::ffi::OsStr 0 - 0 -
+fn as_os_str uses 0 0 0 ref std::ffi::OsStr 0 - 0 - must `self` will be dropped if the result is not used
 type std::path::Components borrows 0
-fn as_path looks 0 0 0 &path - 0 -
+must std::path::Components iterators are lazy and do nothing unless consumed
+fn as_path looks 0 0 0 &path - 0 - must
 type std::path::Display borrows 0
 type std::path::Iter borrows 0
-fn as_path looks 0 0 0 &path - 0 -
+must std::path::Iter iterators are lazy and do nothing unless consumed
+fn as_path looks 0 0 0 &path - 0 - must
 const std::path::MAIN_SEPARATOR char
 const std::path::MAIN_SEPARATOR_STR &str
 type std::path::Path owns 0
 fn ancestors looks 0 0 0 type std::path::Ancestors 0 - 0 lends
-fn as_mut_os_str changes 0 0 0 mut std::ffi::OsStr 0 - 0 lends
-fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 lends
+fn as_mut_os_str changes 0 0 0 mut std::ffi::OsStr 0 - 0 lends must
+fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 lends must
 fn canonicalize looks 0 0 0 type std::path::PathBuf 0 std::io::Error 0 -
 fn components looks 0 0 0 type std::path::Components 0 - 0 lends
-fn display looks 0 0 0 type std::path::Display 0 - 0 lends
-fn ends_with looks 1 P 1 P 1 AsRef<Path> 1 child open P bool - 0 -
-fn exists looks 0 0 0 bool - 0 -
-fn extension looks 0 0 0 maybe ref std::ffi::OsStr 0 - 0 lends
-fn file_name looks 0 0 0 maybe ref std::ffi::OsStr 0 - 0 lends
-fn file_prefix looks 0 0 0 maybe ref std::ffi::OsStr 0 - 0 lends
-fn file_stem looks 0 0 0 maybe ref std::ffi::OsStr 0 - 0 lends
-fn has_root looks 0 0 0 bool - 0 -
+fn display looks 0 0 0 type std::path::Display 0 - 0 lends must this does not display the path, it returns an object that can be displayed
+fn ends_with looks 1 P 1 P 1 AsRef<Path> 1 child open P bool - 0 - must
+fn exists looks 0 0 0 bool - 0 - must
+fn extension looks 0 0 0 maybe ref std::ffi::OsStr 0 - 0 lends must
+fn file_name looks 0 0 0 maybe ref std::ffi::OsStr 0 - 0 lends must
+fn file_prefix looks 0 0 0 maybe ref std::ffi::OsStr 0 - 0 lends must
+fn file_stem looks 0 0 0 maybe ref std::ffi::OsStr 0 - 0 lends must
+fn has_root looks 0 0 0 bool - 0 - must
 no into_path_buf it is called on a value that something else holds
-fn is_absolute looks 0 0 0 bool - 0 -
-fn is_dir looks 0 0 0 bool - 0 -
-fn is_file looks 0 0 0 bool - 0 -
-fn is_relative looks 0 0 0 bool - 0 -
-fn is_symlink looks 0 0 0 bool - 0 -
+fn is_absolute looks 0 0 0 bool - 0 - must
+fn is_dir looks 0 0 0 bool - 0 - must
+fn is_file looks 0 0 0 bool - 0 - must
+fn is_relative looks 0 0 0 bool - 0 - must
+fn is_symlink looks 0 0 0 bool - 0 - must
 fn iter looks 0 0 0 type std::path::Iter 0 - 0 lends
-fn join looks 1 P 1 P 1 AsRef<Path> 1 path open P type std::path::PathBuf 0 - 0 -
+fn join looks 1 P 1 P 1 AsRef<Path> 1 path open P type std::path::PathBuf 0 - 0 - must
 fn metadata looks 0 0 0 type std::fs::Metadata 0 std::io::Error 0 -
 fn new none 1 S 0 1 s &str &path - 1 0 -
-fn parent looks 0 0 0 maybe &path - 0 lends
+fn parent looks 0 0 0 maybe &path - 0 lends must
 fn read_dir looks 0 0 0 type std::fs::ReadDir 0 std::io::Error 0 -
 fn read_link looks 0 0 0 type std::path::PathBuf 0 std::io::Error 0 -
-fn starts_with looks 1 P 1 P 1 AsRef<Path> 1 base open P bool - 0 -
+fn starts_with looks 1 P 1 P 1 AsRef<Path> 1 base open P bool - 0 - must
 fn strip_prefix looks 1 P 1 P 1 AsRef<Path> 1 base open P &path std::path::StripPrefixError 0 lends
 fn symlink_metadata looks 0 0 0 type std::fs::Metadata 0 std::io::Error 0 -
-fn to_path_buf looks 0 0 0 type std::path::PathBuf 0 - 0 -
-fn to_str looks 0 0 0 maybe &str - 0 lends
-fn to_string_lossy looks 0 0 0 text - 0 lends
+fn to_path_buf looks 0 0 0 type std::path::PathBuf 0 - 0 - must this returns the result of the operation, without modifying the original
+fn to_str looks 0 0 0 maybe &str - 0 lends must this returns the result of the operation, without modifying the original
+fn to_string_lossy looks 0 0 0 text - 0 lends must this returns the result of the operation, without modifying the original
 fn try_exists looks 0 0 0 bool std::io::Error 0 -
 fn with_added_extension looks 1 S 0 1 extension &str type std::path::PathBuf 0 - 0 -
 fn with_extension looks 1 S 0 1 extension &str type std::path::PathBuf 0 - 0 -
-fn with_file_name looks 1 S 0 1 file_name &str type std::path::PathBuf 0 - 0 -
+fn with_file_name looks 1 S 0 1 file_name &str type std::path::PathBuf 0 - 0 - must
 type std::path::PathBuf owns 0
 fn add_extension changes 1 S 0 1 extension &str bool - 0 -
-fn as_mut_os_string changes 0 0 0 mut std::ffi::OsString 0 - 0 lends
-fn as_path looks 0 0 0 &path - 0 lends
-fn capacity looks 0 0 0 int usize - 0 -
+fn as_mut_os_string changes 0 0 0 mut std::ffi::OsString 0 - 0 lends must
+fn as_path looks 0 0 0 &path - 0 lends must
+fn capacity looks 0 0 0 int usize - 0 - must
 fn clear changes 0 0 0 () - 0 -
 no into_boxed_path it gives `Box`
-fn into_os_string uses 0 0 0 type std::ffi::OsString 0 - 0 -
+fn into_os_string uses 0 0 0 type std::ffi::OsString 0 - 0 - must `self` will be dropped if the result is not used
 no leak it gives a part of something to change, in a way that has no words here
-fn new none 0 0 0 type std::path::PathBuf 0 - 0 -
+fn new none 0 0 0 type std::path::PathBuf 0 - 0 - must
 fn pop changes 0 0 0 bool - 0 -
 fn push changes 1 P 1 P 1 AsRef<Path> 1 path open P () - 0 -
 fn reserve changes 0 0 1 additional int usize () - 0 -
@@ -2344,18 +2409,18 @@ fn shrink_to changes 0 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 0 0 () - 0 -
 fn try_reserve changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
-fn with_capacity none 0 0 1 capacity int usize type std::path::PathBuf 0 - 0 -
+fn with_capacity none 0 0 1 capacity int usize type std::path::PathBuf 0 - 0 - must
 type std::path::Prefix borrows 0
-fn is_verbatim looks 0 0 0 bool - 0 -
+fn is_verbatim looks 0 0 0 bool - 0 - must
 type std::path::PrefixComponent borrows 0
-fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 -
-fn kind looks 0 0 0 type std::path::Prefix 0 - 0 -
+fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 - must
+fn kind looks 0 0 0 type std::path::Prefix 0 - 0 - must
 type std::path::StripPrefixError owns 0
 fn std::path::absolute none 1 P 1 P 1 AsRef<Path> 1 path open P type std::path::PathBuf 0 std::io::Error 0 -
-fn std::path::is_separator none 0 0 1 c char bool - 0 -
+fn std::path::is_separator none 0 0 1 c char bool - 0 - must
 other std::process a module
 type std::process::Child owns 0
-fn id looks 0 0 0 int u32 - 0 -
+fn id looks 0 0 0 int u32 - 0 - must
 fn kill changes 0 0 0 () std::io::Error 0 -
 fn try_wait changes 0 0 0 maybe type std::process::ExitStatus 0 std::io::Error 0 -
 fn wait changes 0 0 0 type std::process::ExitStatus 0 std::io::Error 0 -
@@ -2372,9 +2437,9 @@ fn env_clear changes 0 0 0 mut std::process::Command 0 - 0 lends
 fn env_remove changes 1 K 0 1 key &str mut std::process::Command 0 - 0 lends
 fn envs changes 3 I K V 0 1 vars list tuple 2 &str &str mut std::process::Command 0 - 0 lends
 fn get_args looks 0 0 0 type std::process::CommandArgs 0 - 0 lends
-fn get_current_dir looks 0 0 0 maybe &path - 0 lends
+fn get_current_dir looks 0 0 0 maybe &path - 0 lends must
 fn get_envs looks 0 0 0 type std::process::CommandEnvs 0 - 0 lends
-fn get_program looks 0 0 0 ref std::ffi::OsStr 0 - 0 lends
+fn get_program looks 0 0 0 ref std::ffi::OsStr 0 - 0 lends must
 fn new none 1 S 0 1 program &str type std::process::Command 0 - 0 -
 fn output changes 0 0 0 type std::process::Output 0 std::io::Error 0 -
 fn spawn changes 0 0 0 type std::process::Child 0 std::io::Error 0 -
@@ -2383,33 +2448,38 @@ fn stderr changes 1 T 0 1 cfg type std::process::Stdio 0 mut std::process::Comma
 fn stdin changes 1 T 0 1 cfg type std::process::Stdio 0 mut std::process::Command 0 - 0 lends
 fn stdout changes 1 T 0 1 cfg type std::process::Stdio 0 mut std::process::Command 0 - 0 lends
 type std::process::CommandArgs borrows 0
+must std::process::CommandArgs iterators are lazy and do nothing unless consumed
 type std::process::CommandEnvs borrows 0
+must std::process::CommandEnvs iterators are lazy and do nothing unless consumed
 type std::process::ExitCode owns 0
 associated FAILURE type std::process::ExitCode 0
 associated SUCCESS type std::process::ExitCode 0
 type std::process::ExitStatus owns 0
-fn code looks 0 0 0 maybe int i32 - 0 -
-fn success looks 0 0 0 bool - 0 -
+fn code looks 0 0 0 maybe int i32 - 0 - must
+fn success looks 0 0 0 bool - 0 - must
 type std::process::Output owns 0
 field status ref std::process::ExitStatus 0
 field stderr &bytes
 field stdout &bytes
 type std::process::Stdio owns 0
-fn inherit none 0 0 0 type std::process::Stdio 0 - 0 -
-fn null none 0 0 0 type std::process::Stdio 0 - 0 -
-fn piped none 0 0 0 type std::process::Stdio 0 - 0 -
+fn inherit none 0 0 0 type std::process::Stdio 0 - 0 - must
+fn null none 0 0 0 type std::process::Stdio 0 - 0 - must
+fn piped none 0 0 0 type std::process::Stdio 0 - 0 - must
 trait std::process::Termination needs report
 fn report uses 0 0 0 type std::process::ExitCode 0 - 0 -
 no std::process::abort it gives `never`
 no std::process::exit it gives `never`
-fn std::process::id none 0 0 0 int u32 - 0 -
+fn std::process::id none 0 0 0 int u32 - 0 - must
 other std::str no type and no function
 type std::str::Bytes borrows 0
+must std::str::Bytes iterators are lazy and do nothing unless consumed
 type std::str::CharIndices borrows 0
-fn as_str looks 0 0 0 &str - 0 -
-fn offset looks 0 0 0 int usize - 0 -
+must std::str::CharIndices iterators are lazy and do nothing unless consumed
+fn as_str looks 0 0 0 &str - 0 - must
+fn offset looks 0 0 0 int usize - 0 - must
 type std::str::Chars borrows 0
-fn as_str looks 0 0 0 &str - 0 -
+must std::str::Chars iterators are lazy and do nothing unless consumed
+fn as_str looks 0 0 0 &str - 0 - must
 type std::str::EncodeUtf16 borrows 0
 type std::str::EscapeDebug borrows 0
 type std::str::EscapeDefault borrows 0
@@ -2417,7 +2487,8 @@ type std::str::EscapeUnicode borrows 0
 trait std::str::FromStr blocked it declares an associated item `Err`
 no from_str it fails with an error that is no type of a crate
 type std::str::Lines borrows 0
-type std::str::LinesAny borrows 0
+must std::str::Lines iterators are lazy and do nothing unless consumed
+other std::str::LinesAny a type its crate marks as outdated
 type std::str::MatchIndices borrows 1 P
 type std::str::Matches borrows 1 P
 type std::str::ParseBoolError owns 0 more
@@ -2433,12 +2504,13 @@ type std::str::SplitN borrows 1 P
 type std::str::SplitTerminator borrows 1 P
 type std::str::SplitWhitespace borrows 0
 type std::str::Utf8Chunk borrows 0
-fn invalid looks 0 0 0 &bytes - 0 -
-fn valid looks 0 0 0 &str - 0 -
+fn invalid looks 0 0 0 &bytes - 0 - must
+fn valid looks 0 0 0 &str - 0 - must
 type std::str::Utf8Chunks borrows 0
+must std::str::Utf8Chunks iterators are lazy and do nothing unless consumed
 type std::str::Utf8Error owns 0
-fn error_len looks 0 0 0 maybe int usize - 0 -
-fn valid_up_to looks 0 0 0 int usize - 0 -
+fn error_len looks 0 0 0 maybe int usize - 0 - must
+fn valid_up_to looks 0 0 0 int usize - 0 - must
 no std::str::from_boxed_utf8_unchecked it is `unsafe`
 fn std::str::from_utf8 none 0 0 1 v &bytes &str std::str::Utf8Error 1 0 -
 no std::str::from_utf8_mut it takes something that it changes
@@ -2446,19 +2518,19 @@ no std::str::from_utf8_unchecked it is `unsafe`
 no std::str::from_utf8_unchecked_mut it is `unsafe`
 other std::string a module
 type std::string::Drain borrows 0
-fn as_str looks 0 0 0 &str - 0 lends
+fn as_str looks 0 0 0 &str - 0 lends must
 type std::string::FromUtf16Error owns 0
 type std::string::FromUtf8Error owns 0
-fn as_bytes looks 0 0 0 &bytes - 0 lends
-fn into_bytes uses 0 0 0 bytes - 0 -
-fn utf8_error looks 0 0 0 type std::str::Utf8Error 0 - 0 -
+fn as_bytes looks 0 0 0 &bytes - 0 lends must
+fn into_bytes uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
+fn utf8_error looks 0 0 0 type std::str::Utf8Error 0 - 0 - must
 other std::string::ParseError another name for a type
 type std::string::String owns 0
-fn as_bytes looks 0 0 0 &bytes - 0 lends
+fn as_bytes looks 0 0 0 &bytes - 0 lends must
 no as_mut_str it gives something that it changes
 no as_mut_vec it is `unsafe`
-fn as_str looks 0 0 0 &str - 0 lends
-fn capacity looks 0 0 0 int usize - 0 -
+fn as_str looks 0 0 0 &str - 0 lends must
+fn capacity looks 0 0 0 int usize - 0 - must
 fn clear changes 0 0 0 () - 0 -
 fn drain changes 1 R 0 1 range type std::ops::Range 1 int usize type std::string::Drain 0 - 0 lends
 fn extend_from_within changes 1 R 0 1 src type std::ops::Range 1 int usize () - 0 -
@@ -2466,17 +2538,17 @@ no from_raw_parts it is `unsafe`
 no from_utf16 it takes a list of something that the language keeps in another way
 no from_utf16_lossy it takes a list of something that the language keeps in another way
 fn from_utf8 none 0 0 1 vec bytes String std::string::FromUtf8Error 0 -
-fn from_utf8_lossy none 0 0 1 v &bytes text - 1 0 -
+fn from_utf8_lossy none 0 0 1 v &bytes text - 1 0 - must
 no from_utf8_unchecked it is `unsafe`
 fn insert changes 0 0 2 idx int usize ch char () - 0 -
 fn insert_str changes 0 0 2 idx int usize string &str () - 0 -
 no into_boxed_str it gives `Box`
-fn into_bytes uses 0 0 0 bytes - 0 -
+fn into_bytes uses 0 0 0 bytes - 0 - must `self` will be dropped if the result is not used
 no into_raw_parts it gives a type that the language does not have
-fn is_empty looks 0 0 0 bool - 0 -
+fn is_empty looks 0 0 0 bool - 0 - must
 no leak it gives something that it changes
-fn len looks 0 0 0 int usize - 0 -
-fn new none 0 0 0 String - 0 -
+fn len looks 0 0 0 int usize - 0 - must
+fn new none 0 0 0 String - 0 - must
 fn pop changes 0 0 0 maybe char - 0 -
 fn push changes 0 0 1 ch char () - 0 -
 fn push_str changes 0 0 1 string &str () - 0 -
@@ -2487,16 +2559,17 @@ fn reserve_exact changes 0 0 1 additional int usize () - 0 -
 no retain it takes something that the language keeps in another way
 fn shrink_to changes 0 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 0 0 () - 0 -
-fn split_off changes 0 0 1 at int usize String - 0 -
+fn split_off changes 0 0 1 at int usize String - 0 - must use `.truncate()` if you don't need the other half
 fn truncate changes 0 0 1 new_len int usize () - 0 -
 fn try_reserve changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
-fn with_capacity none 0 0 1 capacity int usize String - 0 -
+fn with_capacity none 0 0 1 capacity int usize String - 0 - must
 trait std::string::ToString needs to_string
 fn to_string looks 0 0 0 String - 0 -
 other std::thread a module
 type std::thread::AccessError owns 0 more
 type std::thread::Builder owns 0
+must std::thread::Builder must eventually spawn the thread
 fn name uses 0 0 1 name String type std::thread::Builder 0 - 0 -
 fn new none 0 0 0 type std::thread::Builder 0 - 0 -
 fn spawn uses 2 F T 1 T 1 std::marker::Send 1 f fnonce+static+send 0 open T - type std::thread::JoinHandle 1 open T std::io::Error 0 -
@@ -2506,7 +2579,7 @@ fn stack_size uses 0 0 1 size int usize type std::thread::Builder 0 - 0 -
 type std::thread::JoinHandle owns 1 T
 fn is_finished looks 0 1 T 0 0 bool - 0 -
 no join it fails with an error that is no type of a crate
-fn thread looks 0 1 T 0 0 ref std::thread::Thread 0 - 0 lends
+fn thread looks 0 1 T 0 0 ref std::thread::Thread 0 - 0 lends must
 type std::thread::LocalKey owns 1 T
 no get it belongs to one form of a type that has several
 no replace it belongs to one form of a type that has several
@@ -2522,15 +2595,15 @@ no spawn it asks how long a type lasts
 type std::thread::ScopedJoinHandle borrows 1 T
 fn is_finished looks 0 1 T 0 0 bool - 0 -
 no join it fails with an error that is no type of a crate
-fn thread looks 0 1 T 0 0 ref std::thread::Thread 0 - 0 lends
+fn thread looks 0 1 T 0 0 ref std::thread::Thread 0 - 0 lends must
 type std::thread::Thread owns 0
-fn id looks 0 0 0 type std::thread::ThreadId 0 - 0 -
-fn name looks 0 0 0 maybe &str - 0 lends
+fn id looks 0 0 0 type std::thread::ThreadId 0 - 0 - must
+fn name looks 0 0 0 maybe &str - 0 lends must
 fn unpark looks 0 0 0 () - 0 -
 type std::thread::ThreadId owns 0
 no std::thread::available_parallelism it gives numbers of another size inside of something
-fn std::thread::current none 0 0 0 type std::thread::Thread 0 - 0 -
-fn std::thread::panicking none 0 0 0 bool - 0 -
+fn std::thread::current none 0 0 0 type std::thread::Thread 0 - 0 - must
+fn std::thread::panicking none 0 0 0 bool - 0 - must
 fn std::thread::park none 0 0 0 () - 0 -
 fn std::thread::park_timeout none 0 0 1 dur type std::time::Duration 0 () - 0 -
 no std::thread::park_timeout_ms its crate says that it is outdated
@@ -2543,59 +2616,59 @@ other std::time a module
 type std::time::Duration owns 0
 associated MAX type std::time::Duration 0
 associated ZERO type std::time::Duration 0
-fn abs_diff uses 0 0 1 other type std::time::Duration 0 type std::time::Duration 0 - 0 -
-fn as_micros looks 0 0 0 int u128 - 0 -
-fn as_millis looks 0 0 0 int u128 - 0 -
-fn as_nanos looks 0 0 0 int u128 - 0 -
-fn as_secs looks 0 0 0 int u64 - 0 -
-fn as_secs_f32 looks 0 0 0 f32 - 0 -
-fn as_secs_f64 looks 0 0 0 f64 - 0 -
-fn checked_add uses 0 0 1 rhs type std::time::Duration 0 maybe type std::time::Duration 0 - 0 -
-fn checked_div uses 0 0 1 rhs int u32 maybe type std::time::Duration 0 - 0 -
-fn checked_mul uses 0 0 1 rhs int u32 maybe type std::time::Duration 0 - 0 -
-fn checked_sub uses 0 0 1 rhs type std::time::Duration 0 maybe type std::time::Duration 0 - 0 -
-fn div_duration_f32 uses 0 0 1 rhs type std::time::Duration 0 f32 - 0 -
-fn div_duration_f64 uses 0 0 1 rhs type std::time::Duration 0 f64 - 0 -
-fn div_f32 uses 0 0 1 rhs f32 type std::time::Duration 0 - 0 -
-fn div_f64 uses 0 0 1 rhs f64 type std::time::Duration 0 - 0 -
-fn from_hours none 0 0 1 hours int u64 type std::time::Duration 0 - 0 -
-fn from_micros none 0 0 1 micros int u64 type std::time::Duration 0 - 0 -
-fn from_millis none 0 0 1 millis int u64 type std::time::Duration 0 - 0 -
-fn from_mins none 0 0 1 mins int u64 type std::time::Duration 0 - 0 -
-fn from_nanos none 0 0 1 nanos int u64 type std::time::Duration 0 - 0 -
-fn from_nanos_u128 none 0 0 1 nanos int u128 type std::time::Duration 0 - 0 -
-fn from_secs none 0 0 1 secs int u64 type std::time::Duration 0 - 0 -
-fn from_secs_f32 none 0 0 1 secs f32 type std::time::Duration 0 - 0 -
-fn from_secs_f64 none 0 0 1 secs f64 type std::time::Duration 0 - 0 -
-fn is_zero looks 0 0 0 bool - 0 -
-fn mul_f32 uses 0 0 1 rhs f32 type std::time::Duration 0 - 0 -
-fn mul_f64 uses 0 0 1 rhs f64 type std::time::Duration 0 - 0 -
-fn new none 0 0 2 secs int u64 nanos int u32 type std::time::Duration 0 - 0 -
-fn saturating_add uses 0 0 1 rhs type std::time::Duration 0 type std::time::Duration 0 - 0 -
-fn saturating_mul uses 0 0 1 rhs int u32 type std::time::Duration 0 - 0 -
-fn saturating_sub uses 0 0 1 rhs type std::time::Duration 0 type std::time::Duration 0 - 0 -
-fn subsec_micros looks 0 0 0 int u32 - 0 -
-fn subsec_millis looks 0 0 0 int u32 - 0 -
-fn subsec_nanos looks 0 0 0 int u32 - 0 -
+fn abs_diff uses 0 0 1 other type std::time::Duration 0 type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn as_micros looks 0 0 0 int u128 - 0 - must
+fn as_millis looks 0 0 0 int u128 - 0 - must
+fn as_nanos looks 0 0 0 int u128 - 0 - must
+fn as_secs looks 0 0 0 int u64 - 0 - must
+fn as_secs_f32 looks 0 0 0 f32 - 0 - must
+fn as_secs_f64 looks 0 0 0 f64 - 0 - must
+fn checked_add uses 0 0 1 rhs type std::time::Duration 0 maybe type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn checked_div uses 0 0 1 rhs int u32 maybe type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn checked_mul uses 0 0 1 rhs int u32 maybe type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn checked_sub uses 0 0 1 rhs type std::time::Duration 0 maybe type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn div_duration_f32 uses 0 0 1 rhs type std::time::Duration 0 f32 - 0 - must this returns the result of the operation, without modifying the original
+fn div_duration_f64 uses 0 0 1 rhs type std::time::Duration 0 f64 - 0 - must this returns the result of the operation, without modifying the original
+fn div_f32 uses 0 0 1 rhs f32 type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn div_f64 uses 0 0 1 rhs f64 type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn from_hours none 0 0 1 hours int u64 type std::time::Duration 0 - 0 - must
+fn from_micros none 0 0 1 micros int u64 type std::time::Duration 0 - 0 - must
+fn from_millis none 0 0 1 millis int u64 type std::time::Duration 0 - 0 - must
+fn from_mins none 0 0 1 mins int u64 type std::time::Duration 0 - 0 - must
+fn from_nanos none 0 0 1 nanos int u64 type std::time::Duration 0 - 0 - must
+fn from_nanos_u128 none 0 0 1 nanos int u128 type std::time::Duration 0 - 0 - must
+fn from_secs none 0 0 1 secs int u64 type std::time::Duration 0 - 0 - must
+fn from_secs_f32 none 0 0 1 secs f32 type std::time::Duration 0 - 0 - must
+fn from_secs_f64 none 0 0 1 secs f64 type std::time::Duration 0 - 0 - must
+fn is_zero looks 0 0 0 bool - 0 - must
+fn mul_f32 uses 0 0 1 rhs f32 type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn mul_f64 uses 0 0 1 rhs f64 type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn new none 0 0 2 secs int u64 nanos int u32 type std::time::Duration 0 - 0 - must
+fn saturating_add uses 0 0 1 rhs type std::time::Duration 0 type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn saturating_mul uses 0 0 1 rhs int u32 type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn saturating_sub uses 0 0 1 rhs type std::time::Duration 0 type std::time::Duration 0 - 0 - must this returns the result of the operation, without modifying the original
+fn subsec_micros looks 0 0 0 int u32 - 0 - must
+fn subsec_millis looks 0 0 0 int u32 - 0 - must
+fn subsec_nanos looks 0 0 0 int u32 - 0 - must
 fn try_from_secs_f32 none 0 0 1 secs f32 type std::time::Duration 0 std::time::TryFromFloatSecsError 0 -
 fn try_from_secs_f64 none 0 0 1 secs f64 type std::time::Duration 0 std::time::TryFromFloatSecsError 0 -
 type std::time::Instant owns 0
 fn checked_add looks 0 0 1 duration type std::time::Duration 0 maybe type std::time::Instant 0 - 0 -
-fn checked_duration_since looks 0 0 1 earlier type std::time::Instant 0 maybe type std::time::Duration 0 - 0 -
+fn checked_duration_since looks 0 0 1 earlier type std::time::Instant 0 maybe type std::time::Duration 0 - 0 - must
 fn checked_sub looks 0 0 1 duration type std::time::Duration 0 maybe type std::time::Instant 0 - 0 -
-fn duration_since looks 0 0 1 earlier type std::time::Instant 0 type std::time::Duration 0 - 0 -
-fn elapsed looks 0 0 0 type std::time::Duration 0 - 0 -
-fn now none 0 0 0 type std::time::Instant 0 - 0 -
-fn saturating_duration_since looks 0 0 1 earlier type std::time::Instant 0 type std::time::Duration 0 - 0 -
+fn duration_since looks 0 0 1 earlier type std::time::Instant 0 type std::time::Duration 0 - 0 - must
+fn elapsed looks 0 0 0 type std::time::Duration 0 - 0 - must
+fn now none 0 0 0 type std::time::Instant 0 - 0 - must
+fn saturating_duration_since looks 0 0 1 earlier type std::time::Instant 0 type std::time::Duration 0 - 0 - must
 type std::time::SystemTime owns 0
 associated UNIX_EPOCH type std::time::SystemTime 0
 fn checked_add looks 0 0 1 duration type std::time::Duration 0 maybe type std::time::SystemTime 0 - 0 -
 fn checked_sub looks 0 0 1 duration type std::time::Duration 0 maybe type std::time::SystemTime 0 - 0 -
 fn duration_since looks 0 0 1 earlier type std::time::SystemTime 0 type std::time::Duration 0 std::time::SystemTimeError 0 -
 fn elapsed looks 0 0 0 type std::time::Duration 0 std::time::SystemTimeError 0 -
-fn now none 0 0 0 type std::time::SystemTime 0 - 0 -
+fn now none 0 0 0 type std::time::SystemTime 0 - 0 - must
 type std::time::SystemTimeError owns 0
-fn duration looks 0 0 0 type std::time::Duration 0 - 0 -
+fn duration looks 0 0 0 type std::time::Duration 0 - 0 - must
 type std::time::TryFromFloatSecsError owns 0
 const std::time::UNIX_EPOCH type std::time::SystemTime 0
 impl std::clone::Clone type std::char::CharTryFromError 0 0 -

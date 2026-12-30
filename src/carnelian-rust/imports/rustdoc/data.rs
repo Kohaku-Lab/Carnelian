@@ -34,6 +34,7 @@ pub(super) fn tuple(doc: Doc, of: &RustType, inner: &Json) -> Option<Box<Signatu
     Some(Box::new(Signature {
         receiver: None,
         is_async: false,
+        must_use: None,
         open: scope.open,
         generics: of.open.clone(),
         params,

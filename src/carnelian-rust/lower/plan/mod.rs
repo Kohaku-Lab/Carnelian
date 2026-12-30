@@ -35,6 +35,7 @@ pub struct Plan {
     pub told: Told,
     /// Whether something looks into each variable.
     lent: Vec<bool>,
+    ignored: HashSet<VarId>,
     /// Locals lowered as reborrowed mutable cursors (`&mut T`).
     pub cursors: HashSet<VarId>,
     /// In-place linked-list relinking loops lowered via `.take()`.
@@ -45,11 +46,15 @@ impl Plan {
     /// The plan for a function.
     pub fn new(function: &Function, consts: &HashSet<String>) -> Self {
         let uses = Uses::new(function);
+        let ignored = function.vars.iter().enumerate().filter_map(|(id, var)| {
+            (var.name == "_" && !uses.is_used(id) && !uses.has_rust).then_some(id)
+        });
 
         Plan {
             changes: function.vars.iter().map(|var| var.changes).collect(),
             views: Views::new(function, &uses),
             names: Names::new(function, consts),
+            ignored: ignored.collect(),
             uses,
             ints: Ints::new(function),
             told: Told::new(function),
@@ -67,6 +72,11 @@ impl Plan {
     /// Whether a line gives a variable its value, and not a part of one.
     pub fn has_line(&self, var: VarId) -> bool {
         self.uses.assigned.contains_key(&var)
+    }
+
+    /// Whether an assignment to `_` intentionally discards its result.
+    pub fn discards(&self, var: VarId) -> bool {
+        self.ignored.contains(&var)
     }
 
     /// Whether something looks at a variable.
