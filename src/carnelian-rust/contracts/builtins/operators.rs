@@ -22,7 +22,8 @@ pub fn of_operator(op: Op, left: &Type, gives: &Type) -> Option<Contract> {
         (Type::Int, Type::Int) => of_ints(op)?,
         (Type::Int, _) if op == Op::Divide => "crn::divide_ints({0}, {1}, {line})",
         (Type::BigInt, _) => return of_bigints(op),
-        _ => of_floats(op)?,
+        (Type::Float | Type::Sized(_), _) => of_floats(op)?,
+        _ => return None,
     };
     Some(Contract::of(rust))
 }
@@ -44,7 +45,8 @@ fn of_sets(op: Op) -> Option<Contract> {
         Op::Both => "{0} & {1}",
         Op::Subtract => "{0} - {1}",
         Op::Differ => "{0} ^ {1}",
-        _ => return None,
+        Op::Add | Op::Multiply | Op::Divide | Op::FloorDivide => return None,
+        Op::Remainder | Op::Power | Op::Left | Op::Right => return None,
     };
     Some(joined(rust).runs(&[Runs::Hashes, Runs::Equals]))
 }
@@ -78,7 +80,7 @@ fn of_floats(op: Op) -> Option<&'static str> {
         Op::FloorDivide => "crn::floor_divide({0}, {1}, {line})",
         Op::Remainder => "crn::remainder({0}, {1}, {line})",
         Op::Power => "crn::power({0}, {1}, {line})",
-        _ => return None,
+        Op::Either | Op::Both | Op::Differ | Op::Left | Op::Right => return None,
     })
 }
 

@@ -1,5 +1,7 @@
 //! What the methods of texts, bytes and numbers do. None of them changes anything.
 
+use crate::contracts::builtins::absent::{not_of_bytes, not_of_numbers, not_of_texts};
+use crate::contracts::builtins::absent::{one_text, parts_of_a_text};
 use crate::contracts::contract::{Contract, Gives};
 use crate::types::builtins::Method;
 
@@ -38,7 +40,8 @@ pub fn of_text(method: Method, count: usize) -> Option<Contract> {
         Method::Rindex => Contract::of("crn::text_rindex({0}, {1}, {2|0}, {3|i64::MAX}, {line})"),
         Method::Count => Contract::of("crn::text_count({0}, {1}, {2|0}, {3|i64::MAX})"),
 
-        _ => return parts_of_text(method, count),
+        parts_of_a_text!() => return parts_of_text(method, count),
+        not_of_texts!() => return None,
     })
 }
 
@@ -80,7 +83,7 @@ fn parts_of_text(method: Method, count: usize) -> Option<Contract> {
         Method::IsAlpha => Contract::of("crn::is_alpha({0})"),
         Method::IsSpace => Contract::of("crn::is_space({0})"),
         Method::Encode => Contract::of("{0}.as_bytes().to_vec()"),
-        _ => return None,
+        one_text!() | not_of_texts!() => return None,
     })
 }
 
@@ -120,7 +123,7 @@ pub fn of_bytes(method: Method) -> Option<Contract> {
         Method::IsSpace => Contract::of(
             "(!{0}.is_empty() && {0}.iter().all(|one| matches!(one, b' ' | b'\\t'..=b'\\r')))",
         ),
-        _ => return None,
+        not_of_bytes!() => return None,
     })
 }
 
@@ -135,6 +138,6 @@ pub fn of_number(method: Method) -> Option<Contract> {
         Method::Index => {
             Contract::of("crn::list_index(&{0:parts}, {&1}, {2|0}, {3|i64::MAX}, {line})")
         }
-        _ => return None,
+        not_of_numbers!() => return None,
     })
 }

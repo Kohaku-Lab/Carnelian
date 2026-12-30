@@ -99,7 +99,7 @@ pub enum Method {
 }
 
 /// The methods of a list.
-const OF_LISTS: [(&str, Method); 11] = [
+pub const OF_LISTS: [(&str, Method); 11] = [
     ("append", Method::Append),
     ("clear", Method::Clear),
     ("copy", Method::Copy),
@@ -114,7 +114,7 @@ const OF_LISTS: [(&str, Method); 11] = [
 ];
 
 /// The methods of a dict.
-const OF_DICTS: [(&str, Method); 10] = [
+pub const OF_DICTS: [(&str, Method); 10] = [
     ("clear", Method::Clear),
     ("copy", Method::Copy),
     ("get", Method::Get),
@@ -128,7 +128,7 @@ const OF_DICTS: [(&str, Method); 10] = [
 ];
 
 /// The methods of a set.
-const OF_SETS: [(&str, Method); 17] = [
+pub const OF_SETS: [(&str, Method); 17] = [
     ("add", Method::Add),
     ("clear", Method::Clear),
     ("copy", Method::Copy),
@@ -149,7 +149,7 @@ const OF_SETS: [(&str, Method); 17] = [
 ];
 
 /// The methods of bytes.
-const OF_BYTES: [(&str, Method); 23] = [
+pub const OF_BYTES: [(&str, Method); 23] = [
     ("count", Method::Count),
     ("decode", Method::Decode),
     ("endswith", Method::EndsWith),
@@ -176,7 +176,7 @@ const OF_BYTES: [(&str, Method); 23] = [
 ];
 
 /// The methods of a text.
-const OF_TEXTS: [(&str, Method); 39] = [
+pub const OF_TEXTS: [(&str, Method); 39] = [
     ("capitalize", Method::Capitalize),
     ("casefold", Method::Casefold),
     ("center", Method::Center),
@@ -219,14 +219,14 @@ const OF_TEXTS: [(&str, Method); 39] = [
 ];
 
 /// The methods of an integer.
-const OF_INTS: [(&str, Method); 2] =
+pub const OF_INTS: [(&str, Method); 2] =
     [("bit_count", Method::BitCount), ("bit_length", Method::BitLength)];
 
 /// The methods of a float.
-const OF_FLOATS: [(&str, Method); 1] = [("is_integer", Method::IsInteger)];
+pub const OF_FLOATS: [(&str, Method); 1] = [("is_integer", Method::IsInteger)];
 
 /// The methods of a homogeneous tuple.
-const OF_TUPLES: [(&str, Method); 2] = [("count", Method::Count), ("index", Method::Index)];
+pub const OF_TUPLES: [(&str, Method); 2] = [("count", Method::Count), ("index", Method::Index)];
 
 impl Method {
     /// All methods of a type, by their names.

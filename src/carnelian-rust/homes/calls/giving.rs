@@ -119,8 +119,9 @@ impl Flow<'_> {
             Does::HandsOver => self.gives_away(args[0]),
             Does::As => self.of(args[0]),
 
-            // Everything else makes something new of what is in the things that it gets.
-            _ => self.any_of(args).fresh(),
+            // An object has what it is made of.
+            Does::New { .. } => self.any_of(args).held(),
+            does => self.of_row(into, does, args),
         };
 
         if let Some(into) = into {
@@ -132,6 +133,25 @@ impl Flow<'_> {
             }
             if matches!(does, Does::Negate) {
                 self.turns(into, args[0]);
+            }
+        }
+    }
+
+    /// Any other operation, by what its row says that it gives.
+    fn of_row(&mut self, into: Option<Slot>, does: &Does, args: &[Slot]) -> Owned {
+        let owned = self.any_of(args);
+        let Some(row) = operation(self.body, does, args, into) else { return owned };
+        if row.changes() {
+            self.changes(args[0]);
+        }
+
+        match row.gives {
+            Gives::Nothing | Gives::Value | Gives::New | Gives::Shared => owned.fresh(),
+            Gives::Pointer | Gives::Part(_) => owned.part(),
+            Gives::PartOr(_) | Gives::OneOf | Gives::Piece(_) => {
+                let mut all = owned.part();
+                all.joins(&owned);
+                all
             }
         }
     }

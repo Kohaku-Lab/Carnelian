@@ -1,5 +1,6 @@
 //! The operations of the language, a row for each.
 
+mod absent;
 mod collections;
 mod functions;
 mod operators;

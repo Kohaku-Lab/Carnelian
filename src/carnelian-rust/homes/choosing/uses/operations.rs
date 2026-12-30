@@ -76,9 +76,9 @@ fn row(
         Options(_) => Contract::of("{options}").gives(Gives::Shared),
         Slice { .. } => Contract::of("{slice}").gives(Gives::Shared),
         Delete => deleted(first),
-        DeleteSlice { .. } => Contract::change("{slice}").moves(Moves::All),
-        PutSlice { .. } => Contract::change("{slice}").shares().moves(Moves::All),
-        Swap => Contract::change("crn::swap({0}, {1}, {2}, {line})").moves(Moves::All),
+        DeleteSlice { .. } => Contract::change("{slice}", Moves::All),
+        PutSlice { .. } => Contract::change("{slice}", Moves::All).shares(),
+        Swap => Contract::change("crn::swap({0}, {1}, {2}, {line})", Moves::All),
 
         Best { .. } | Order { .. } => ordered(does),
         MovesAll => moved(),
@@ -98,13 +98,16 @@ fn row(
 
 /// A borrow lasts as long as its result.
 fn looked_at(changes: bool) -> Contract {
-    let wants = if changes { Use::Change } else { Use::Look };
-    Contract::of("{0}").uses(&[wants]).gives(Gives::Part(0))
+    let looks = match changes {
+        true => Contract::change("{0}", Moves::Nothing),
+        false => Contract::of("{0}"),
+    };
+    looks.gives(Gives::Part(0))
 }
 
 /// A sort moves the items out of the source list and back, changing both lists.
 fn moved() -> Contract {
-    Contract::change("crn::move_all({0}, {1}, {line})").uses(&[Use::Change]).moves(Moves::All)
+    Contract::change("crn::move_all({0}, {1}, {line})", Moves::All).uses(&[Use::Change])
 }
 
 /// An integer negation can overflow.
@@ -129,10 +132,9 @@ fn compared(sign: Comparison) -> Contract {
 /// Drops a removed item only after the container has been changed.
 fn deleted(first: &Type) -> Contract {
     match first {
-        Type::Dict(..) => Contract::change("let _ = crn::remove({0}, {&1}, {line})")
-            .moves(Moves::Key(1))
+        Type::Dict(..) => Contract::change("let _ = crn::remove({0}, {&1}, {line})", Moves::Key(1))
             .runs(&[Runs::Hashes, Runs::Equals]),
-        _ => Contract::change("let _ = crn::pop({0}, {1}, {line})").moves(Moves::Behind(1)),
+        _ => Contract::change("let _ = crn::pop({0}, {1}, {line})", Moves::Behind(1)),
     }
 }
 
@@ -140,7 +142,7 @@ fn deleted(first: &Type) -> Contract {
 fn ordered(does: &Does) -> Contract {
     let made = match does {
         Does::Best { .. } => Contract::of("crn::first_at({candidates}, {line}, {order})"),
-        _ => Contract::change("{sort}").moves(Moves::All),
+        _ => Contract::change("{sort}", Moves::All),
     };
     made.runs(&[Runs::Orders])
 }
@@ -180,7 +182,7 @@ fn next(fails: bool, item: Option<&crate::imports::Shape>, gives: &Type) -> Cont
     let lends = matches!(item, Some(crate::imports::Shape::TypeRef(..)))
         && gives.bare().foreign().is_some_and(|ty| !ty.is_clone);
     let from = if lends { Gives::Part(0) } else { Gives::Pointer };
-    let next = Contract::change("{next}").gives(from);
+    let next = Contract::change("{next}", Moves::Nothing).gives(from);
     if fails {
         next.fails()
     } else {
@@ -198,5 +200,5 @@ fn entry(seen: Seen, source: &Type) -> Contract {
             "crn::unchanged({1}.next_of({0}), {line}).map(|(k, v)| (k.clone(), v.clone()))"
         }
     };
-    Contract::change(rust).gives(Gives::Pointer)
+    Contract::change(rust, Moves::Nothing).gives(Gives::Pointer)
 }

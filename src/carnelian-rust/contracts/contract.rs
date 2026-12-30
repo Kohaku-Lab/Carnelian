@@ -83,7 +83,7 @@ pub struct Contract {
 }
 
 impl Contract {
-    /// An operation that looks at everything and gives a value.
+    /// An operation that looks at everything and gives a value. Nothing in it can get another place.
     pub fn of(rust: &'static str) -> Self {
         let (moves, gives) = (Moves::Nothing, Gives::Value);
         let (shares, fails) = (false, false);
@@ -91,13 +91,16 @@ impl Contract {
         Self { uses, moves, gives, shares, borrows, runs: &[], fails, rust }
     }
 
-    /// The same for one that changes the first argument and gives nothing.
-    pub fn change(rust: &'static str) -> Self {
-        Self::of(rust).uses(&[Use::Change, Use::Look]).gives(Gives::Nothing)
+    /// The same for one that changes the first argument and gives nothing. What has another place
+    /// afterwards cannot be seen in the Rust, so each of them says it.
+    pub fn change(rust: &'static str, moves: Moves) -> Self {
+        let uses = vec![Use::Change, Use::Look];
+        Self { uses, moves, gives: Gives::Nothing, ..Self::of(rust) }
     }
 
-    /// What it does with each argument.
+    /// What it does with each argument. One that changes the first is made by `change`.
     pub fn uses(mut self, uses: &[Use]) -> Self {
+        debug_assert!(uses[0] != Use::Change || self.changes(), "`{}` says no moves", self.rust);
         self.uses = uses.to_vec();
         self
     }
@@ -112,12 +115,6 @@ impl Contract {
     /// The things in an argument are in the first one afterwards, too.
     pub fn shares(mut self) -> Self {
         self.shares = true;
-        self
-    }
-
-    /// What has another place afterwards.
-    pub fn moves(mut self, moves: Moves) -> Self {
-        self.moves = moves;
         self
     }
 

@@ -1,0 +1,20 @@
+"""An object has what it is made of, so a change in it is a change of that."""
+
+
+class Team:
+    rows: list[int]
+
+
+def hidden(rows: list[int]):
+    team = Team(rows)
+    team.rows.append(1)
+
+
+def said(mutable rows: list[int]):
+    team = Team(rows)
+    team.rows.append(1)
+
+
+def own(rows: list[int]):
+    team = Team(clone(rows))
+    team.rows.append(1)

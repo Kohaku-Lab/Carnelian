@@ -1,0 +1,6 @@
+main.crn:10:5: type: `rows` belongs to the caller, who would see the change
+   |
+10 |     team.rows.append(1)
+   |     ^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable rows: list[int]
+   = change one of your own:   own = clone(rows)
