@@ -1,5 +1,7 @@
 //! Lists that an iterator of Rust collects, where nothing leaves before the end.
 
+use std::collections::HashSet;
+
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Sign, Stmt, StmtKind};
 use crate::lower::values::Rep;
@@ -35,6 +37,11 @@ impl Lowerer<'_> {
             (None, method) => mapped(source, pattern, method, element),
             (Some(condition), Some(method)) if is_borrowed => {
                 filtered(source, pattern, method, condition)
+            }
+            (Some(condition), None) if is_borrowed && asks_and_gives(made) => {
+                let is_copied = pattern.starts_with('&');
+                let items = filtered(source, pattern, is_copied.then_some("copied"), condition);
+                mapped(items, pattern.trim_start_matches('&'), None, element)
             }
             _ => return None,
         };
@@ -101,6 +108,13 @@ fn added(mut lines: &[Stmt]) -> Option<(Option<Expr>, &Expr)> {
         }
         _ => None,
     }
+}
+
+/// Whether the conditions and the element both look at each part of an item, so that no name is for nothing.
+fn asks_and_gives(made: &Comprehension) -> bool {
+    let asked: HashSet<_> = made.each.conditions.iter().flat_map(program::Expr::vars).collect();
+    let given = made.element.vars();
+    made.each.items.iter().all(|item| asked.contains(item) && given.contains(item))
 }
 
 /// Each item as `element` has it.

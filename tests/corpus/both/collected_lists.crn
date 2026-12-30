@@ -68,3 +68,14 @@ def main():
     print(
         [one for one in [["a"], ["b", "c"]] if len(one) > 1], [w for w in ["q", "rr"] if len(w) > 1]
     )
+
+    print([one.name for one in pairs if one.size > 1], [x * 2 for x in xs if x > 1 if x < 4])
+    counts = {"a": 1, "b": 2, "c": 3}
+    print(
+        [f"{key}{n}" for key, n in counts.items() if key != "a" and n < 3],
+        [key for key, n in counts.items() if n > 1],
+    )
+    print(
+        [x for x, y in zip(xs, own) if y > 1],
+        [word.upper() for word in "a bc d".split() if len(word) == 1],
+    )
