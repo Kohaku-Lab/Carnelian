@@ -180,7 +180,7 @@ impl Lowerer<'_> {
     }
 
     /// Notes what is known about a function before its first line.
-    fn enters_function(&mut self, function: &program::Function, class: Option<&str>) {
+    pub fn enters_function(&mut self, function: &program::Function, class: Option<&str>) {
         self.plan = Plan::new(function, &self.consts);
         let vars = function.vars.iter().enumerate();
         let reps = vars.map(|(var, one)| match one.role {

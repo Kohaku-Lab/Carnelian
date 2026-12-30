@@ -38,7 +38,7 @@ impl Checker {
             ExprKind::Part { of, at } => self.part(of, &Step::Field(at.to_string())),
             ExprKind::Index { of, .. } => self.index_nodes(of, value.span),
             ExprKind::Entry { of, .. } => self.part(of, &Step::Item),
-            ExprKind::Const(name) => self.of_the_file(name),
+            ExprKind::Const(one) => self.of_the_file(&one.name),
             ExprKind::ClassConst { of, name } => self.of_class_const(of, name),
 
             ExprKind::Known(inner) if inner.ty.union().is_some() => {

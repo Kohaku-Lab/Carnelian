@@ -3,16 +3,6 @@ main.crn:2:1: name: there is another `LIMIT` above
 2 | LIMIT = 11
   | ^^^^^
 
-main.crn:3:8: type: a value of the whole file is written out, or made of others above it
-  |
-3 | LATE = LATER
-  |        ^^^^^
-
-main.crn:5:10: type: a value of the whole file is written out, or made of others above it
-  |
-5 | CALLED = len("abc")
-  |          ^^^
-
 main.crn:6:8: type: this does not fit, or is only known when the program runs
   |
 6 | HUGE = 9223372036854775807 + 1

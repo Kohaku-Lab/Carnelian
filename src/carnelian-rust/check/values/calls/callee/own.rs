@@ -180,7 +180,8 @@ impl Checker {
             return false;
         }
 
-        if let ExprKind::Const(name) = &root.kind {
+        if let ExprKind::Const(one) = &root.kind {
+            let name = &one.name;
             let name = self
                 .near
                 .iter()

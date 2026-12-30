@@ -49,12 +49,7 @@ impl Checker {
             }
         }
 
-        for item in &module.items {
-            if let Item::Const(one) = item {
-                self.constructor_heads(&one.value, module);
-                self.constant(one);
-            }
-        }
+        self.file_constants(module);
 
         for item in &module.items {
             let consts = match item {
@@ -66,6 +61,7 @@ impl Checker {
         }
         self.all_class_constants(&module.items);
         self.consts_in_rust(&module.items);
+        self.methods.retain(|(owner, _), _| !self.declared.contains(owner));
 
         let heads: Vec<Option<Head>> = module.items.iter().map(|item| self.head(item)).collect();
         for item in &module.items {
@@ -113,12 +109,16 @@ impl Checker {
         }
     }
 
-    /// Registers the class constructors used in a constant after all preceding defaults are known.
-    fn constructor_heads(&mut self, value: &tree::Expr, module: &tree::Module) {
+    /// Registers function and constructor signatures needed to check an initializer.
+    pub fn constructor_heads(&mut self, value: &tree::Expr, module: &tree::Module) {
         value.walk(&mut |node| {
             let tree::ExprKind::Call { callee, .. } = &node.kind else { return };
+            if let tree::ExprKind::Attribute { name, .. } = &callee.kind {
+                self.initializer_methods(module, &name.text);
+                return;
+            }
             let tree::ExprKind::Name(name) = &callee.kind else { return };
-            if self.heads.contains_key(name) || !self.classes.contains(name) {
+            if self.heads.contains_key(name) {
                 return;
             }
 
@@ -128,11 +128,33 @@ impl Checker {
         });
     }
 
+    /// The methods an initializer can call before ordinary function bodies are checked.
+    fn initializer_methods(&mut self, module: &tree::Module, name: &str) {
+        for item in &module.items {
+            let (owner, methods) = match item {
+                Item::Class(one) => (&one.name, &one.methods),
+                Item::Enum(one) => (&one.name, &one.methods),
+                _ => continue,
+            };
+            let key = (owner.text.clone(), name.to_owned());
+            if self.methods.contains_key(&key) {
+                continue;
+            }
+            let Some(method) = methods.iter().find(|m| m.name.text == name) else { continue };
+
+            self.head(item);
+            let open = self.open_classes.get(&owner.text).cloned().unwrap_or_default();
+            self.with_open(&open, |checker| {
+                checker.method_heads(owner, &[], std::slice::from_ref(method));
+            });
+        }
+    }
+
     /// What a class or a function takes and gives.
     fn head(&mut self, item: &Item) -> Option<Head> {
         let head = match item {
-            Item::Class(class) if self.heads.contains_key(&class.name.text) => {
-                return self.heads.get(&class.name.text).cloned();
+            Item::Class(_) | Item::Function(_) if self.heads.contains_key(&item.name().text) => {
+                return self.heads.get(&item.name().text).cloned();
             }
             Item::Class(class) => self.class_head(class),
             Item::Function(function) => self.function_head(function),

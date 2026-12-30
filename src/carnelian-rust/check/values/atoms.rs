@@ -100,7 +100,7 @@ impl Checker {
 
         let one = self.consts.get(&self.full(name));
         if let Some(one) = one.filter(|_| !self.names.contains_key(name)) {
-            return (ExprKind::Const(one.name.clone()), one.value.ty.clone());
+            return (ExprKind::Const(one.reference()), one.value.ty.clone());
         }
 
         let full = self.full(name);

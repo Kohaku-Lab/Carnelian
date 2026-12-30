@@ -1,0 +1,8 @@
+A = B + 1
+B = A + 1
+C = read()
+D = int("bad") or raise
+
+
+def read() -> int:
+    return C

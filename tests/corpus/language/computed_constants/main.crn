@@ -1,0 +1,22 @@
+"""A constant runs on first use, unlike a field default."""
+
+LIMIT = 3
+TWICE = LIMIT * 2
+NUMBER = once()
+TEXT = text()
+MORE = NUMBER + TWICE
+
+
+def once() -> int:
+    print("number")
+    return 4
+
+
+def text() -> str:
+    print("text")
+    return "ready"
+
+
+def main():
+    print("first")
+    print(TEXT, MORE, TEXT, NUMBER)

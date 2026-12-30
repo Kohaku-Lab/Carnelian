@@ -11,7 +11,10 @@ impl Expr {
         let all = |values: &[Expr]| values.iter().map(|value| *one(value)).collect();
 
         let kind = match &self.kind {
-            ExprKind::Const(of) => ExprKind::Const(name(of)),
+            ExprKind::Const(of) => {
+                ExprKind::Const(crate::program::ConstRef { name: name(&of.name), lazy: of.lazy })
+            }
+
             ExprKind::Call { function, types, is_told, .. } => ExprKind::Call {
                 function: name(function),
                 types: types.iter().map(ty).collect(),

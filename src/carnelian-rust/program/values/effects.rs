@@ -1,10 +1,41 @@
 //! Whether evaluating a value may have an effect or stop the program.
 
-use crate::program::{Expr, ExprKind};
+use crate::program::{Const, ConstRef, Expr, ExprKind};
 use crate::types::builtins::Function;
 use crate::types::Type;
 
+impl Const {
+    /// Which reference to emit, including when another module imports this name.
+    pub fn reference(&self) -> ConstRef {
+        ConstRef { name: self.name.clone(), lazy: !self.value.is_static_value() }
+    }
+}
+
 impl Expr {
+    /// Whether this folded value can stand directly in a Rust `const`.
+    pub fn is_static_value(&self) -> bool {
+        if !self.ty.is_plain() && !matches!(self.ty, Type::Str | Type::Bytes) {
+            return false;
+        }
+        match &self.kind {
+            ExprKind::Const(one) => !one.lazy,
+            ExprKind::Int(_)
+            | ExprKind::Float(_)
+            | ExprKind::Bool(_)
+            | ExprKind::Text(_)
+            | ExprKind::Bytes(_)
+            | ExprKind::Nothing
+            | ExprKind::ClassConst { .. } => true,
+
+            ExprKind::Tuple(_)
+            | ExprKind::Variant { .. }
+            | ExprKind::Narrowed(_)
+            | ExprKind::Some(_)
+            | ExprKind::Distinct(_) => self.children().into_iter().all(Self::is_static_value),
+            _ => false,
+        }
+    }
+
     /// Whether working it out may do more than give a value, or take long.
     pub fn does_something(&self) -> bool {
         let mut found = false;
@@ -14,6 +45,7 @@ impl Expr {
                     true
                 }
                 ExprKind::CallValue { .. } | ExprKind::Rust(_) => true,
+                ExprKind::Const(ref one) => one.lazy,
 
                 ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Sort(_) => true,
                 ExprKind::Builtin { function, .. } => {
@@ -37,8 +69,8 @@ impl Expr {
             | ExprKind::Text(_)
             | ExprKind::Bytes(_) => true,
 
-            ExprKind::Const(_)
-            | ExprKind::ClassConst { .. }
+            ExprKind::Const(one) => !one.lazy,
+            ExprKind::ClassConst { .. }
             | ExprKind::Local(_)
             | ExprKind::Nothing
             | ExprKind::Unit

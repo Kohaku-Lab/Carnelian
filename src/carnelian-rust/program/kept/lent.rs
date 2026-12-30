@@ -24,9 +24,10 @@ impl Lent {
 }
 
 /// How much of a result somebody else has too.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Keeps {
     /// All of it is new.
+    #[default]
     Nothing,
     /// It is new, and something in it may not be.
     Inside,

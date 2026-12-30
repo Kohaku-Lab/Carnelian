@@ -108,8 +108,10 @@ VOWELS = {"a", "e", "i", "o", "u"}
 type Row = list[float]
 ```
 
-Values at file scope are constants. They can use earlier constants and objects built directly from fields
-and defaults. To change a copy, write `letters = clone(VOWELS)`.
+Values at file scope are constants. Unlike Python, Carnelian evaluates `WORDS = Regex(r"\w+")` the
+first time `WORDS` is used, not when the file is imported. Every use shares that same value. To change
+a copy, write `letters = clone(VOWELS)`. A constant must be safe to share across threads and cannot
+depend on itself, even through a function. Use `or stop` for a call that can fail.
 
 `type Row` gives `list[float]` a shorter name. To keep two kinds of numbers separate, use
 [a distinct type](abstractions.md#distinct-types).

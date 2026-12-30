@@ -110,7 +110,9 @@ impl Checker {
             self.keeps_type_above(owner, name, &value.ty);
             self.class_const_in_rust(owner, name, &value.ty, &mut in_rust);
 
-            let made = Const { name: name.text.clone(), value, span: name.span };
+            let vars = std::mem::take(&mut self.vars);
+            self.state = Default::default();
+            let made = Const { name: name.text.clone(), value, vars, span: name.span };
             self.class_consts.insert((owner.to_owned(), name.text.clone()), made);
         }
     }

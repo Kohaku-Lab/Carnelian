@@ -30,6 +30,13 @@ pub use values::{
 };
 pub use variables::{Relink, RelinkStep, Role, VarId, Variable};
 
+/// A constant at a use site, with the storage chosen by its declaration.
+#[derive(Clone, Debug)]
+pub struct ConstRef {
+    pub name: String,
+    pub lazy: bool,
+}
+
 /// Shifted spans from copied ancestor code or a monotonically renumbered merged `__init__`.
 #[derive(Clone, Debug)]
 pub enum CopiedSpan {

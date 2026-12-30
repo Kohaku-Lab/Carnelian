@@ -124,6 +124,7 @@ pub struct Added {
 pub struct Const {
     pub name: String,
     pub value: Expr,
+    pub vars: Vec<Variable>,
     /// Where its name stands.
     pub span: Span,
 }
@@ -192,7 +193,7 @@ pub struct Class {
 }
 
 /// A function and its body.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, std::default::Default)]
 pub struct Function {
     pub is_async: bool,
     pub name: String,

@@ -1,0 +1,14 @@
+main.crn:1:1: type: constant cycle: A -> B -> A
+  |
+1 | A = B + 1
+  | ^
+
+main.crn:3:1: type: constant cycle: C -> read() -> C
+  |
+3 | C = read()
+  | ^
+
+main.crn:4:5: type: a constant cannot raise; use `or stop`
+  |
+4 | D = int("bad") or raise
+  |     ^^^^^^^^^^^^^^^^^^^

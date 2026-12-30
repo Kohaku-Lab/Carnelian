@@ -65,13 +65,8 @@ impl Checker {
     pub fn constant(&mut self, one: &tree::Const) {
         let (name, said) = (&one.name, one.ty.as_ref().map(|ty| self.type_of(ty)));
 
-        let fixed = not_fixed(&one.value, &|name| self.is_const(name), &|name| {
-            self.is_made_of_fields(name)
-        });
-
-        let value = if let Some(span) = fixed {
-            self.not_constant(one, span);
-            Expr { ty: said.unwrap_or(Type::Broken), ..self.broken_at(name.span) }
+        let value = if self.is_said(one.value.span) {
+            self.broken_at(name.span)
         } else {
             let value = match &said {
                 Some(ty) => self.expected(&one.value, ty, |given| {
@@ -88,31 +83,11 @@ impl Checker {
             self.folded(value)
         };
 
-        let made = Const { name: name.text.clone(), value, span: name.span };
+        let vars = std::mem::take(&mut self.vars);
+        self.state = Default::default();
+        let made = Const { name: name.text.clone(), value, vars, span: name.span };
         // A use means the first.
         self.consts.entry(name.text.clone()).or_insert(made);
-    }
-
-    /// Points to the constructor or expression that would have to run.
-    fn not_constant(&mut self, one: &tree::Const, span: crate::source::Span) {
-        let mut custom = None;
-        one.value.walk(&mut |node| {
-            if let tree::ExprKind::Name(name) = &node.kind {
-                let head = self.heads.get(&self.full(name));
-                if node.span == span && head.is_some_and(|head| head.makes.is_some()) {
-                    custom = Some(name.clone());
-                }
-            }
-        });
-
-        if let Some(class) = custom {
-            let message = "a constant cannot run `__init__`".to_owned();
-            let write = format!("def make_{}() -> {class}:", one.name.text.to_lowercase());
-            self.wrong_type(span, message, "make it in a function", write);
-        } else {
-            let message = "a value of the whole file is written out, or made of others above it";
-            self.wrong(Kind::Type, span, message);
-        }
     }
 
     /// Whether a name means a class whose objects are made of their fields alone, without lines that run.
@@ -168,7 +143,7 @@ impl Checker {
             ExprKind::Const(_) | ExprKind::ClassConst { .. } | ExprKind::Broken => {}
             _ => match self.worked_out(&value) {
                 Some(kind) => value.kind = kind,
-                None if self.is_refused(&value) => {}
+                None if self.is_refused(&value) || !self.fixed_arithmetic(&value) => {}
                 None => {
                     let message = "this does not fit, or is only known when the program runs";
                     self.wrong(Kind::Type, value.span, message);
@@ -178,12 +153,19 @@ impl Checker {
         value
     }
 
+    /// An arithmetic expression with known operands must fit at compile time.
+    fn fixed_arithmetic(&self, value: &Expr) -> bool {
+        matches!(value.kind, ExprKind::Arithmetic { .. } | ExprKind::Negate(_))
+            && matches!(value.ty, Type::Int | Type::Float)
+            && value.children().into_iter().all(|part| self.worked_out(part).is_some())
+    }
+
     /// Whether something in a value was refused already.
     fn is_refused(&self, value: &Expr) -> bool {
         let is_so = match &value.kind {
             ExprKind::Broken => true,
             ExprKind::Const(name) => {
-                self.consts.get(name).is_some_and(|one| self.is_refused(&one.value))
+                self.consts.get(&name.name).is_some_and(|one| self.is_refused(&one.value))
             }
             ExprKind::ClassConst { of, name } => self
                 .class_consts
@@ -214,7 +196,7 @@ impl Checker {
         Some(match &value.kind {
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) => value.kind.clone(),
             ExprKind::Text(_) | ExprKind::Bytes(_) | ExprKind::Nothing => value.kind.clone(),
-            ExprKind::Const(name) => self.worked_out(&self.consts.get(name)?.value)?,
+            ExprKind::Const(name) => self.worked_out(&self.consts.get(&name.name)?.value)?,
             ExprKind::ClassConst { of, name } => {
                 self.worked_out(&self.class_consts.get(&(of.clone(), name.clone()))?.value)?
             }

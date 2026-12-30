@@ -180,9 +180,8 @@ fn moved_class_consts(
     all.iter()
         .map(|((owner, name), one)| {
             let moved_one = Const {
-                name: one.name.clone(),
                 value: one.value.rewritten(&|n| moved(path, n), &|ty| moved_type(path, ty)),
-                span: one.span,
+                ..one.clone()
             };
             ((moved(path, owner), name.clone()), moved_one)
         })

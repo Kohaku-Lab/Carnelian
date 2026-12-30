@@ -13,11 +13,23 @@ impl Lowerer<'_> {
     /// `const NAME: ty = value;`, or a `static` for what has to be made when it is needed first.
     pub fn constant(&mut self, one: &program::Const) -> Const {
         let ty = &one.value.ty;
-        let is_made = !ty.is_plain() && !matches!(ty, Type::Str | Type::Bytes);
+        let is_made = !one.value.is_static_value();
+
+        if !one.vars.is_empty() {
+            let kind = program::StmtKind::Return(Some(one.value.clone()));
+            let init = program::Function {
+                vars: one.vars.clone(),
+                gives: ty.clone(),
+                name: one.name.clone(),
+                body: vec![program::Stmt { kind, span: one.span }],
+                ..Default::default()
+            };
+            self.enters_function(&init, None);
+        }
 
         let (ty, value) = match ty {
-            Type::Str => ("&str".to_owned(), self.plain(&one.value)),
-            Type::Bytes => ("&[u8]".to_owned(), self.plain(&one.value)),
+            Type::Str if !is_made => ("&str".to_owned(), self.plain(&one.value)),
+            Type::Bytes if !is_made => ("&[u8]".to_owned(), self.plain(&one.value)),
             ty => (owned(ty), self.owned(&one.value)),
         };
 
@@ -50,12 +62,13 @@ impl Lowerer<'_> {
     }
 
     /// The value of a name of the whole file.
-    pub fn named_value(&self, text: &str, ty: &Type) -> (Expr, Rep) {
-        let made = Expr::Name(crate::lower::names::path(text, const_name));
+    pub fn named_value(&self, one: &program::ConstRef, ty: &Type) -> (Expr, Rep) {
+        let made = Expr::Name(crate::lower::names::path(&one.name, const_name));
+        let value = if one.lazy { made.deref() } else { made };
         match ty {
-            Type::Str | Type::Bytes => (made, Rep::Slice),
-            ty if ty.is_plain() => (made, Rep::Plain),
-            _ => (made.deref(), Rep::Place),
+            ty if ty.is_plain() => (value, Rep::Plain),
+            _ if one.lazy => (value, Rep::Place),
+            _ => (value, Rep::Slice),
         }
     }
 

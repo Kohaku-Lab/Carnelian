@@ -45,7 +45,7 @@ pub enum ExprKind {
     Text(String),
     Bytes(Vec<u8>),
     /// A value that the file gives a name.
-    Const(String),
+    Const(crate::program::ConstRef),
     /// A constant that belongs to a class or an enum.
     ClassConst {
         of: String,

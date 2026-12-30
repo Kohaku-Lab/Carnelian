@@ -50,6 +50,7 @@ pub fn check(
         }
     };
 
+    checker.check_initializers(&program);
     checker.async_functions(&program);
     checker.decorators(module);
     checker.keeps_word(&program);
