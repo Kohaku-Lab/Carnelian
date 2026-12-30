@@ -1,0 +1,10 @@
+//! The words of an operation's template that depend on the types of its inputs.
+
+mod formats;
+mod operations;
+mod records;
+mod repr;
+mod shown;
+
+pub use records::{fields, record, record_bound};
+pub use shown::Words;

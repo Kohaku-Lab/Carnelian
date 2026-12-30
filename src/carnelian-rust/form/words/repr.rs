@@ -1,0 +1,160 @@
+//! Representations, including the difference between `bytes` and a list of `u8`.
+
+use crate::form::rust::{Expr, Helper, Sign, Stmt, StmtKind};
+use crate::form::words::shown::{reference, Words};
+use crate::program::Comparison;
+use crate::types::Type;
+
+impl Words<'_> {
+    /// The text of `repr`, where strings are quoted even at the top level.
+    pub fn repr(&mut self, ty: &Type, value: Expr) -> Expr {
+        let ty = ty.held();
+        if matches!(ty, Type::Rust(_)) || matches!(ty, Type::Class(id, _) if id.is_error) {
+            return value.method("to_string", vec![]);
+        }
+        self.describe(ty);
+        let value = reference(ty, value);
+        if !contains_bytes(ty) {
+            return self.help(Helper::Repr, vec![value]);
+        }
+
+        if *ty == Type::Bytes {
+            return self.help(Helper::Repr, vec![Expr::call("crn::Bytes", value).borrow()]);
+        }
+        let mut body = vec![binding("__value", value, false)];
+        body.push(binding("__out", Expr::Text(String::new()).to_text(), true));
+        write(&mut body, ty, Expr::name("__value"), false);
+        Expr::Block { body, value: Box::new(Expr::name("__out")) }
+    }
+
+    /// A field needs an adapter only where Rust's type has lost the bytes distinction.
+    pub fn field_repr(&mut self, ty: &Type, value: Expr) -> Option<Expr> {
+        if !contains_bytes(ty) {
+            return None;
+        }
+        if *ty == Type::Bytes {
+            self.need(Helper::ReprBytes);
+            return Some(Expr::call("crn::Bytes", value));
+        }
+
+        self.need(Helper::ReprWritten);
+        let value = inside(ty, value);
+        Some(Expr::call("crn::Written", self.repr(ty, value)))
+    }
+}
+
+/// Only the immediate structural types share the representation of their elements.
+fn contains_bytes(ty: &Type) -> bool {
+    match ty {
+        Type::Bytes => true,
+        Type::List(t) | Type::Set(t) | Type::Maybe(t) | Type::Own(t) => contains_bytes(t),
+        Type::Dict(k, v) => contains_bytes(k) || contains_bytes(v),
+        Type::Tuple(parts) => parts.iter().any(contains_bytes),
+        _ => false,
+    }
+}
+
+/// A container stored inside another value is a pointer unless that place says `own`.
+fn inside(ty: &Type, value: Expr) -> Expr {
+    match ty {
+        Type::List(_) | Type::Set(_) | Type::Dict(..) => {
+            value.method("borrow", vec![]).deref().borrow()
+        }
+        _ => value,
+    }
+}
+
+/// A statement in a representation of an already evaluated value.
+fn statement(kind: StmtKind) -> Stmt {
+    Stmt { kind, span: Default::default() }
+}
+
+/// A name within the block writing one representation.
+fn binding(name: &str, value: Expr, mutable: bool) -> Stmt {
+    statement(StmtKind::Let { name: name.into(), mutable, ty: None, value: Some(value) })
+}
+
+/// Adds punctuation to the one output buffer.
+fn push(text: &str) -> Stmt {
+    let push = Expr::name("__out").method("push_str", vec![Expr::Text(text.into())]);
+    statement(StmtKind::Value(push))
+}
+
+/// Writes structural values with byte leaves to the same buffer, without copying their containers.
+fn write(out: &mut Vec<Stmt>, ty: &Type, value: Expr, nested: bool) {
+    if !contains_bytes(ty) || *ty == Type::Bytes {
+        let value = match ty {
+            Type::Bytes => Expr::call("crn::Bytes", value).borrow(),
+            _ => value,
+        };
+        let args = vec![value, Expr::BorrowMut(Box::new(Expr::name("__out")))];
+        let call = Expr::Call { function: "crn::Repr::write".into(), args };
+        out.push(statement(StmtKind::Value(call)));
+        return;
+    }
+
+    let value = if nested { inside(ty, value) } else { value };
+    match ty.held() {
+        Type::List(item) => sequence(out, value, None, item, false),
+        Type::Set(item) => sequence(out, value, None, item, true),
+        Type::Dict(key, item) => sequence(out, value, Some(key), item, false),
+
+        Type::Maybe(item) => {
+            let condition = Expr::IsSome { name: "__some".into(), value: Box::new(value) };
+            let mut body = Vec::new();
+            write(&mut body, item, Expr::name("__some"), true);
+            let otherwise = vec![push("None")];
+            out.push(statement(StmtKind::If { condition, body, otherwise }));
+        }
+
+        Type::Tuple(parts) => {
+            out.push(push("("));
+            for (at, part) in parts.iter().enumerate() {
+                if at > 0 {
+                    out.push(push(", "));
+                }
+                let field = Expr::Field { of: Box::new(value.clone()), name: at.to_string() };
+                write(out, part, field.borrow(), true);
+            }
+            out.push(push(if parts.len() == 1 { ",)" } else { ")" }));
+        }
+
+        _ => out.push(statement(StmtKind::Value(Expr::name(
+            "todo!(\"no Rust yet for this byte representation\")",
+        )))),
+    }
+}
+
+/// Lists, sets and dictionaries in iteration order.
+fn sequence(out: &mut Vec<Stmt>, value: Expr, key: Option<&Type>, item: &Type, set: bool) {
+    let condition =
+        Expr::binary(Expr::name("__at"), Sign::Comparison(Comparison::Differs), Expr::Int(0));
+    let comma = StmtKind::If { condition, body: vec![push(", ")], otherwise: vec![] };
+    let mut body = vec![statement(comma)];
+
+    let pattern = match key {
+        Some(key) => {
+            write(&mut body, key, Expr::name("__key"), true);
+            body.push(push(": "));
+            "(__at, (__key, __item))"
+        }
+        None => "(__at, __item)",
+    };
+
+    write(&mut body, item, Expr::name("__item"), true);
+    let source = value.clone().method("iter", vec![]).method("enumerate", vec![]);
+    let parts = statement(StmtKind::For { label: None, pattern: pattern.into(), source, body });
+    let (left, right) = if set || key.is_some() { ("{", "}") } else { ("[", "]") };
+    let parts = vec![push(left), parts, push(right)];
+
+    if set {
+        let condition = value.method("is_empty", vec![]);
+        out.push(statement(StmtKind::If {
+            condition,
+            body: vec![push("set()")],
+            otherwise: parts,
+        }));
+    } else {
+        out.extend(parts);
+    }
+}
