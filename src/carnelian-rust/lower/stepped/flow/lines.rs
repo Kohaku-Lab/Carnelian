@@ -144,6 +144,15 @@ impl<'s> Stepped<'s, '_> {
         lines
     }
 
+    /// An unnamed result of the computation can go straight to the caller.
+    fn returned(&mut self, slot: Slot) -> Expr {
+        let one = &self.body.slots[self.slots.of(slot)];
+        if one.name.is_none() && one.kind == Kind::Value && !one.is_part && !one.is_view {
+            return Expr::Name(self.name(slot));
+        }
+        self.kept(slot)
+    }
+
     /// The line that goes there.
     fn goes(&mut self, to: Way, with: Option<Slot>) -> StmtKind {
         match to {
@@ -160,7 +169,7 @@ impl<'s> Stepped<'s, '_> {
             }
 
             Way::Caller => {
-                let value = with.map(|with| self.kept(with));
+                let value = with.map(|slot| self.returned(slot));
                 match self.low.raises {
                     Some(_) => StmtKind::Return(Some(self.low.well(value.unwrap_or(Expr::Unit)))),
                     None => StmtKind::Return(value),

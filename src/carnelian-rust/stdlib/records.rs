@@ -20,12 +20,24 @@ pub fn field_parser(module: &str, class: &str) -> Option<&'static str> {
     }
 }
 
+/// The record conversion bound on a standard library function or method.
+impl Direction {
+    /// Looks up the declared operation in the function's own file.
+    pub fn declared(file: &str, class: Option<&str>, name: &str) -> Option<Self> {
+        let module = file.strip_prefix("std/")?.strip_suffix(".crn")?;
+        match class {
+            Some(class) => conversion(&format!("{module}::{class}"), name),
+            None => conversion(module, name),
+        }
+    }
+}
+
 /// The operation for a function declared by a standard library module.
 pub fn conversion(module: &str, name: &str) -> Option<Direction> {
     match (module, name) {
-        ("http", "get_json") | ("http::Response", "json") | ("json", "parse_json") => {
-            Some(Direction::FromJson)
-        }
+        ("http", "get_json" | "_read_body")
+        | ("http::Response", "json")
+        | ("json", "parse_json") => Some(Direction::FromJson),
         ("http", "post_json") => Some(Direction::ToJson),
         ("json", "write_json" | "to_json") => Some(Direction::ToJson),
         ("csv", "parse_csv") => Some(Direction::FromCsv),

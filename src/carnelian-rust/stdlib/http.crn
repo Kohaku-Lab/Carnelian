@@ -1,6 +1,6 @@
 """Synchronous HTTP requests, typed JSON and streaming file downloads."""
 
-from .json import JsonError
+from .json import JsonError, to_json
 
 
 class HttpError(Exception):
@@ -37,18 +37,23 @@ class Response:
 
     def json[T](self, allow_extra: bool = True) -> T raise JsonError:
         """Reads the body by field name, reporting the URL on errors."""
-        rust:
-            let text = std::str::from_utf8(&self.body).map_err(|e| {
-                let prefix = &self.body[..e.valid_up_to()];
-                let line = prefix.iter().filter(|&&b| b == b'\n').count() as i64 + 1;
-                let last = prefix.rsplit(|&b| b == b'\n').next().unwrap();
-                let column = std::str::from_utf8(last).unwrap().chars().count() as i64 + 1;
-                super::json::JsonError::new(line, column, "invalid UTF-8".into(), self._source.clone())
-            })?;
-            super::json::parse_json(text, allow_extra).map_err(|mut error| {
-                error.path = self._source.clone();
-                error
-            })
+        return _read_body[T](self, allow_extra) or raise
+
+
+def _read_body[T](reply: view Response, allow_extra: bool) -> T raise JsonError:
+    """Reads the JSON directly from the response bytes."""
+    rust:
+        let text = std::str::from_utf8(&reply.body).map_err(|error| {
+            let prefix = &reply.body[..error.valid_up_to()];
+            let line = prefix.iter().filter(|&&b| b == b'\n').count() as i64 + 1;
+            let last = prefix.rsplit(|&b| b == b'\n').next().unwrap();
+            let column = std::str::from_utf8(last).unwrap().chars().count() as i64 + 1;
+            super::json::JsonError::new(line, column, "invalid UTF-8".into(), reply._source.clone())
+        })?;
+        super::json::parse_json(text, allow_extra).map_err(|mut error| {
+            error.path = reply._source.clone();
+            error
+        })
 
 
 def get(
@@ -74,28 +79,53 @@ def post_json[T](
     check: bool = True,
 ) -> Response raise HttpError:
     """Posts one JSON value without following redirects."""
-    rust:
-        let data = super::json::to_json(value, None);
-        _send(url, headers, timeout, check, Some(&data))
+    return _send(url, headers, timeout, check, to_json(value)) or raise
 
 
 def _send(
     url: str, headers: dict[str, str] | None, timeout: float, check: bool, data: str | None
 ) -> Response raise HttpError:
     """Sends a GET or JSON POST request and reads the entire body."""
+    if headers is None:
+        return _fetch(url, {}, timeout, check, data) or raise
+    return _fetch(url, headers, timeout, check, data) or raise
+
+
+def _fetch(
+    url: str, headers: view dict[str, str], timeout: float, check: bool, data: str | None
+) -> Response raise HttpError:
+    """Reads the response using the supplied request headers."""
+    status, body, fields, source = _request(url, headers, timeout, check, data) or raise
+    return Response(status, body, fields, source)
+
+
+def _request(
+    url: str, headers: view dict[str, str], timeout: float, check: bool, data: str | None
+) -> tuple[int, bytes, own dict[str, str], str] raise HttpError:
+    """Returns the status, body, headers and public URL of the reply."""
     rust:
-        let reply = carnelian_std::http::fetch(url, headers, timeout, check, data)
+        let reply = carnelian_std::http::fetch(url, Some(headers), timeout, check, data.as_deref())
             .map_err(|e| HttpError::new(e.message, e.status, e.timed_out))?;
-        Ok(Response::new(reply.status, reply.body, reply.headers, reply.source).into())
+        Ok((reply.status, reply.body, reply.headers, reply.source))
 
 
 def download(
     url: str, path: str, headers: dict[str, str] | None = None, timeout: float = 30.0
 ) raise HttpError, IoError:
     """Streams a GET response into a file, replacing the destination on success."""
+    if headers is None:
+        _download(url, path, {}, timeout) or raise
+    else:
+        _download(url, path, headers, timeout) or raise
+
+
+def _download(
+    url: str, path: str, headers: view dict[str, str], timeout: float
+) raise HttpError, IoError:
+    """Writes a response without keeping its body in memory."""
     rust:
         use carnelian_std::http::DownloadError;
-        match carnelian_std::http::download(url, path, headers, timeout) {
+        match carnelian_std::http::download(url, path, Some(headers), timeout) {
             Ok(()) => Ok(()),
             Err(DownloadError::Http(e)) => Err(HttpError::new(e.message, e.status, e.timed_out).into()),
             Err(DownloadError::File(e)) => Err(e.into()),

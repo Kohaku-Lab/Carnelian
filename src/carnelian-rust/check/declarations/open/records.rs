@@ -24,6 +24,13 @@ impl Checker {
         };
         let Some(direction) = conversion(module, name) else { return };
 
+        // A generic library entry point can forward its own record type to the same conversion.
+        if let Type::Param(one) = ty {
+            let own = Direction::declared(&self.own_source.name, self.at.0.as_deref(), &self.at.1);
+            if one.name == "T" && own == Some(direction) {
+                return;
+            }
+        }
         let mut seen = HashSet::new();
         self.record_type(ty, direction, span, &mut seen);
     }

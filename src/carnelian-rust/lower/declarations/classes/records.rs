@@ -4,7 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Helper, Record, RecordField, Struct};
 use crate::lower::names::field_name;
 use crate::program::{is_public, Class, Function, Program};
-use crate::stdlib::{conversion, field_parser, Direction};
+use crate::stdlib::{field_parser, Direction};
 use crate::types::Type;
 
 impl Record {
@@ -57,17 +57,15 @@ impl Lowerer<'_> {
 
     /// Includes a record bound for the corresponding standard library entry point.
     pub fn function_generics(&mut self, function: &Function, class: Option<&str>) -> String {
-        let module = self.file.name.strip_prefix("std/").and_then(|name| name.strip_suffix(".crn"));
-        let direction = module.and_then(|module| match class {
-            Some(class) => conversion(&format!("{module}::{class}"), &function.name),
-            None => conversion(module, &function.name),
-        });
+        let direction = Direction::declared(&self.file.name, class, &function.name);
         let Some(direction) = direction else { return self.generics(&function.generics) };
 
-        if module == Some("json") {
+        if self.file.name == "std/json.crn" {
             self.needs(Helper::JsonRecords);
         }
-        if module != Some("http") && matches!(direction, Direction::ToJson | Direction::ToCsv) {
+        if self.file.name != "std/http.crn"
+            && matches!(direction, Direction::ToJson | Direction::ToCsv)
+        {
             self.needs(Helper::FloatText);
         }
         format!("<T: carnelian_std::{direction:?}>")
