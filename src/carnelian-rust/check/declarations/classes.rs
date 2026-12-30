@@ -135,7 +135,7 @@ impl Checker {
         match &method.receiver {
             Some(receiver) if receiver.is_cls && receiver.mode == Mode::Read => {}
             Some(receiver) if receiver.is_cls => {
-                let message = "`cls` never changes, so it takes no `mutable` or `take`".to_owned();
+                let message = "`cls` never changes, so it takes no `mutable`".to_owned();
                 self.wrong_type(receiver.span, message, "write `cls` alone", write);
             }
             Some(receiver) => {

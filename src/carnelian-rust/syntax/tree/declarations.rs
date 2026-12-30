@@ -255,7 +255,7 @@ pub enum Mode {
     Read,
     /// `mutable`: change it, so that the caller sees it.
     Mutable,
-    /// `take`: keep it.
+    /// `own`: keep it.
     Take,
 }
 

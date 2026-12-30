@@ -37,7 +37,7 @@ class Stack[T]:
 
     items: list[T]
 
-    def push(mutable self, take item: T):
+    def push(mutable self, item: own T):
         self.items.append(item)
 
     def top(self) -> T | None:

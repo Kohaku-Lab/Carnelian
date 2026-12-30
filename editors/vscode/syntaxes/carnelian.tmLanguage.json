@@ -203,8 +203,8 @@
           }
         },
         { "match": "\\b(?:raise|try|except|finally)\\b", "name": "keyword.control.exception.carnelian" },
-        { "match": "\\b(?:mutable|take|any|view)\\b(?=\\s+[A-Za-z_])", "name": "storage.modifier.carnelian" },
-        { "match": "\\b(?:mutable|take)\\b", "name": "storage.modifier.carnelian" },
+        { "match": "\\b(?:mutable|any|own|view)\\b(?=\\s+[A-Za-z_])", "name": "storage.modifier.carnelian" },
+        { "match": "\\bmutable\\b", "name": "storage.modifier.carnelian" },
         { "match": "\\b(?:and|or|not|in|is)\\b", "name": "keyword.operator.logical.carnelian" },
         {
           "match": "\\b(?:as|assert|async|await|break|case|continue|del|elif|else|for|from|global|if|import|implement|lambda|match|nonlocal|pass|return|stop|while|with|yield)\\b",

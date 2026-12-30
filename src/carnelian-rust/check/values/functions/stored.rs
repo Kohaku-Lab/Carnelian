@@ -30,6 +30,7 @@ impl Checker {
     ) {
         let factory = result.has(&|one| matches!(one, Type::Function(_)));
         let maker = function.name.text == "__init__";
+
         for param in params {
             if !matches!(param.ty, Type::Function(_)) || param.mode != Mode::Read {
                 continue;
@@ -84,7 +85,8 @@ impl Checker {
                 let name = variable.name.clone();
                 let span = Span::new(variable.site, variable.site + name.len());
                 let message = format!("`{name}` is borrowed and cannot be kept");
-                self.wrong_type(span, message, "take the function", format!("take {name}: ..."));
+                let write = format!("{name}: own ...");
+                self.wrong_type(span, message, "get the function itself", write);
             }
         }
 
@@ -165,6 +167,7 @@ fn needed_part(closure: &Closure, var: VarId) -> Option<String> {
                 match &one.kind {
                     ExprKind::Field { name, .. } => part = Some(format!("{name}: {}", one.ty)),
                     ExprKind::Index { .. } => part = Some(format!("item: {}", one.ty)),
+
                     _ => {}
                 }
             }
@@ -212,6 +215,7 @@ impl<'a> Stored<'a> {
                 if keeps {
                     self.captures.push((one, value.span));
                 }
+
                 self.lines(&one.body);
                 if let Some(value) = &one.value {
                     self.value(value, true);
@@ -261,6 +265,7 @@ fn stored_by(lines: &[tree::Stmt], name: &str) -> bool {
 fn as_data(value: &tree::Expr, name: &str) -> bool {
     match &value.kind {
         tree::ExprKind::Name(one) => one == name,
+
         tree::ExprKind::Call { args, callee } => {
             let method = matches!(callee.kind, tree::ExprKind::Attribute { .. });
             args.iter().any(|arg| {

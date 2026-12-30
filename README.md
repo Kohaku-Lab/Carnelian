@@ -290,7 +290,7 @@ In Rust, `load_port` gives a `Result<i64, LoadPortError>`, and `LoadPortError` i
 | Word | Meaning |
 |---|---|
 | [`mutable`](docs/language/README.md#what-a-function-changes) | The caller sees the changes. |
-| [`take`](docs/language/README.md#what-is-copied) | Keep the argument and reuse its storage when possible. |
+| [`own`](docs/language/README.md#what-is-copied) | Hand over the thing itself, as an argument or a result. |
 | [`view`](docs/language/README.md#results-to-look-at) | Return a reference to part of an input. |
 | [`any`](docs/language/abstractions.md#traits) | Accept any implementation or subclass. |
 | [`raise`](docs/language/README.md#errors) | List the errors a caller may receive. |
@@ -365,7 +365,7 @@ pub fn top<T: Clone>(items: &[T], count: i64, score: impl Fn(&T) -> f64) -> Vec<
 
 | | Today | Not yet |
 |---|---|---|
-| Functions | defaults, named and starred arguments, `mutable`, `take`, `view`, generics, decorators, lambdas, functions in lists, dicts and fields, [`async def` and `await`](docs/language/README.md#waiting-for-a-result) | `yield` |
+| Functions | defaults, named and starred arguments, `mutable`, `own`, `view`, generics, decorators, lambdas, functions in lists, dicts and fields, [`async def` and `await`](docs/language/README.md#waiting-for-a-result) | `yield` |
 | Types | numbers including `bigint`, text, bytes, lists, dicts, sets, tuples, `T \| None`, `int \| str`, aliases and distinct types | |
 | Classes | fields, constants, `__init__`, `@staticmethod`, `@classmethod`, operators, `Node \| None`, inheritance across files with `super()` | |
 | Traits | `trait`, `implement`, `any`, adding methods to existing types, `@derive` | a generic class implementing a trait |
@@ -472,7 +472,7 @@ The language, one topic in each file, in reading order:
 | [Classes](examples/language/classes/classes.crn) | fields, methods, objects in objects |
 | [Matching](examples/language/matching/matching.crn) | `match` with values, lists, names and conditions |
 | [Enums](examples/language/enums/enums.crn) | values that are one of several kinds |
-| [Changes](examples/language/changes/changes.crn) | what a function may change: `mutable`, `take` |
+| [Changes](examples/language/changes/changes.crn) | what a function may change: `mutable`, `own` |
 | [Sharing](examples/language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Lambdas](examples/language/lambdas/lambdas.crn) | functions that are given to functions: `lambda`, `def` inside, `(T) -> bool` |
 | [Generics](examples/language/generics/generics.crn) | functions and classes for any type: `[T]`, `[T: Ordered]` |

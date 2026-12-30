@@ -289,7 +289,7 @@ impl Checker {
     fn not_its_own(&mut self, name: &str, span: Span) {
         let message = format!("this uses up the `{name}`, which belongs to somebody else");
         let wrong = Diagnostic::new(Kind::Type, span, message);
-        self.found.push(wrong.or("take it from the caller", format!("take it: {name}")));
+        self.found.push(wrong.or("ask the caller for the thing itself", format!("it: own {name}")));
     }
 
     /// Says that a value that looks into something is given to a name from outside of its block.

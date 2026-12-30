@@ -34,7 +34,7 @@ main.crn:32:27: type: this uses up the `File`, which belongs to somebody else
    |
 32 |     for byte in BufReader(file).bytes():
    |                           ^^^^
-   = take it from the caller: take it: File
+   = ask the caller for the thing itself: it: own File
 
 main.crn:38:12: type: nothing here says what `K` of `HashMap` is
    |

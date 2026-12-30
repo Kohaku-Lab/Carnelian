@@ -134,7 +134,7 @@ fn told<'a>(one: &Copy, module: &'a Module, file: &'a SourceFile) -> (&'a Source
 
     let told = Diagnostic::new(Kind::Copy, span, message).or("why", why);
     let note = match &one.why {
-        Why::Lent(name, Some(ty)) => told.or("to get it instead", format!("take {name}: {ty}")),
+        Why::Lent(name, Some(ty)) => told.or("to get it instead", format!("{name}: own {ty}")),
         _ => told,
     };
     (origin, note)

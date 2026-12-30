@@ -113,7 +113,7 @@ def reverse_built(n: int) -> Node | None:
     return before
 
 
-def parted(take head: Node | None, pivot: int) -> tuple[Node | None, Node | None]:
+def parted(head: own Node | None, pivot: int) -> tuple[Node | None, Node | None]:
     small: Node | None = None
     large: Node | None = None
     at = head

@@ -93,7 +93,7 @@ class ByteReader:
     _order: ByteOrder
     _at: int
 
-    def __init__(self, take data: bytes, order: ByteOrder):
+    def __init__(self, data: own bytes, order: ByteOrder):
         """Starts at the first byte of data."""
         self._data = data
         self._order = order

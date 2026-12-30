@@ -46,7 +46,7 @@ main.crn:33:22: type: `cls` takes no type
    |                      ^^^
    = leave out the type: def c_typed(cls, ...):
 
-main.crn:37:15: type: `cls` never changes, so it takes no `mutable` or `take`
+main.crn:37:15: type: `cls` never changes, so it takes no `mutable`
    |
 37 |     def c_mut(mutable cls) -> int:
    |               ^^^^^^^^^^^

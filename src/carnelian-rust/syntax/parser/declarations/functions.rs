@@ -225,12 +225,10 @@ impl Parser {
         Some(Receiver { is_cls, mode, span })
     }
 
-    /// Reads `mutable` or `take`, if one stands here.
+    /// Reads `mutable`, if it stands here.
     fn mode(&mut self) -> Mode {
         if self.eat_word("mutable") {
             Mode::Mutable
-        } else if self.eat_word("take") {
-            Mode::Take
         } else {
             Mode::Read
         }

@@ -65,7 +65,10 @@ impl Checker {
         // A parameter can say that it is changed or taken. Everything else can be copied.
         if let Witness::Caller = witness {
             if let Some((means, word, at, insert)) = self.caller_repair(root, top) {
-                wrong = wrong.or(means, word).edit(Span::new(at, at), insert);
+                wrong = wrong.or(means, word);
+                if !insert.is_empty() {
+                    wrong = wrong.edit(Span::new(at, at), insert);
+                }
             }
         }
 
@@ -157,7 +160,7 @@ impl Checker {
         self.found.push(wrong);
     }
 
-    /// Suggests `mutable` or `take` on the signature when mutating a caller-owned value.
+    /// Suggests `mutable` or `own` on the signature when mutating a caller-owned value.
     fn caller_repair(
         &self,
         root: VarId,
@@ -175,8 +178,8 @@ impl Checker {
             }
 
             Role::Param(_) if matches!(variable.ty, Type::Maybe(_)) => {
-                let word = format!("take {}: {}", variable.name, variable.ty);
-                return Some(("take it from the caller", word, variable.site, "take "));
+                let word = format!("{}: own {}", variable.name, variable.ty);
+                return Some(("ask the caller for the thing itself", word, variable.site, ""));
             }
             Role::Param(_) => {
                 let word = format!("mutable {}: {}", variable.name, variable.ty);
@@ -195,8 +198,8 @@ impl Checker {
         let info = &self.vars[param];
         match info.ty {
             Type::Maybe(_) => {
-                let word = format!("take {}: {}", info.name, info.ty);
-                Some(("take it from the caller", word, info.site, "take "))
+                let word = format!("{}: own {}", info.name, info.ty);
+                Some(("ask the caller for the thing itself", word, info.site, ""))
             }
             Type::List(_) | Type::Dict(..) => {
                 let word = format!("mutable {}: {}", info.name, info.ty);

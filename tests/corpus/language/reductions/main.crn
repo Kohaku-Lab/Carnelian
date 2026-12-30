@@ -29,7 +29,7 @@ def selected() -> list[str]:
     return [w for w in ["", "a", "b"] if w]
 
 
-def combine(take words: list[str], suffix: list[str]) -> list[str]:
+def combine(words: own list[str], suffix: list[str]) -> list[str]:
     return words + suffix[1:]
 
 

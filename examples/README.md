@@ -27,7 +27,7 @@ carnelian run examples/language/functions/functions.crn
 | [Classes](language/classes/classes.crn) | fields, methods, objects in objects |
 | [Matching](language/matching/matching.crn) | `match` with values, lists, names and conditions |
 | [Enums](language/enums/enums.crn) | values that are one of several kinds |
-| [Changes](language/changes/changes.crn) | what a function may change: `mutable`, `take` |
+| [Changes](language/changes/changes.crn) | what a function may change: `mutable`, `own` |
 | [Sharing](language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Lambdas](language/lambdas/lambdas.crn) | functions that are given to functions: `lambda`, `def` inside, `(T) -> bool` |
 | [Generics](language/generics/generics.crn) | functions and classes for any type: `[T]`, `[T: Ordered]` |
@@ -87,7 +87,7 @@ that uses it, and what the program prints.
 | [Text table](programs/text_table/) | makes a Markdown table from text with commas | lists in lists, `zip`, names that stay inside |
 | [Heat](programs/heat/) | lets heat spread over a plate | numbers, `clone`, two names for one row |
 | [Timetable](programs/timetable/) | gives the talks of a day their rooms | classes, groups in a dict |
-| [Inventory](programs/inventory/) | sells, fills up and reduces prices | methods, `mutable`, `take` |
+| [Inventory](programs/inventory/) | sells, fills up and reduces prices | methods, `mutable`, `own` |
 | [Settings](programs/settings/) | reads and checks a file | errors with causes, files |
 | [Calculator](programs/calculator/) | works out formulas | methods that call each other and raise errors |
 

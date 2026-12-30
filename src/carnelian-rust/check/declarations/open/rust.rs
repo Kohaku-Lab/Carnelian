@@ -190,8 +190,8 @@ impl Header {
         let receiver = if self.receiver == Mode::Mutable { "mutable self" } else { "self" };
         let mut params = vec![receiver.to_owned()];
         for (param, mode, ty) in &self.params {
-            let prefix = if *mode == Mode::Take { "take " } else { "" };
-            params.push(format!("{prefix}{param}: {ty}"));
+            let held = if *mode == Mode::Take { "own " } else { "" };
+            params.push(format!("{param}: {held}{ty}"));
         }
 
         let mut head = format!("def {name}({})", params.join(", "));

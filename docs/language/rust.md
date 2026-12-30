@@ -252,7 +252,7 @@ def copied(source: str, target: str) raise IoError:
 The `or raise` after `lines()` handles errors from individual items. `std::io::Error` is `IoError`.
 [open](README.md#files) accepts a `str` or `PathBuf` and returns a `BufReader[File]` or `BufWriter[File]`.
 
-Passing a `File` to `BufWriter` transfers ownership. A function can accept it as `take file: File`. Use
+Passing a `File` to `BufWriter` transfers ownership. A function can accept it as `file: own File`. Use
 `with (File.create(path) or raise) as file:` to close the file at the end of a block. The same works for other
 non-copyable resources such as connections and locks.
 

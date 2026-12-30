@@ -757,16 +757,16 @@ class Song:
 class Album:
     songs: list[Song] = []
 
-    def add(mutable self, take song: Song):
+    def add(mutable self, song: own Song):
         self.songs.append(song)
 
-def keep(take songs: list[Song]) -> list[Song]:
+def keep(songs: own list[Song]) -> list[Song]:
     return songs
 
-def again(take songs: list[Song]) -> int:
+def again(songs: own list[Song]) -> int:
     return len(keep(songs))
 
-def name(take title: str) -> str:
+def name(title: own str) -> str:
     return title + "!"
 
 def read(songs: list[Song]) -> int:

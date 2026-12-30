@@ -155,7 +155,7 @@ fn has_field_step(expr: &Expr) -> bool {
     }
 }
 
-/// Whether a root variable can be mutably borrowed (`mutable self`, `mutable`/`take` param, or local).
+/// Whether a root variable can be mutably borrowed (`mutable self`, `mutable`/`own` param, or local).
 pub(super) fn is_mutable_root(role: Role) -> bool {
     matches!(role, Role::Me(Mode::Mutable) | Role::Param(Mode::Mutable | Mode::Take) | Role::Local)
 }

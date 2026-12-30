@@ -6,7 +6,7 @@ or look up the words that change how you read a line.
 | Carnelian's own words | How to read them |
 |---|---|
 | [`mutable`](#what-a-function-changes) | The caller sees changes to this argument. |
-| [`take`](#what-is-copied) | The function keeps the value and can reuse its storage. |
+| [`own`](#what-is-copied) | The thing itself is handed over, to the function or to its caller. |
 | [`view`](#results-to-look-at) | The result refers to part of an argument. |
 | [`any`](abstractions.md#traits) | Accept any type with this trait, or a class and its subclasses. |
 | [`or raise`](#errors) | Pass an error on to the caller. |
@@ -553,10 +553,10 @@ def two_rows() -> list[list[str]]:
 ### What is copied
 
 `carnelian explain shop.crn` points out copies, including those made inside loops. If a function keeps an argument,
-`take` lets it reuse the value when the caller has finished with it.
+`own` before its type lets it reuse the value when the caller has finished with it.
 
 ```python
-def remember(mutable history: list[Item], take item: Item):
+def remember(mutable history: list[Item], item: own Item):
     history.append(item)
 ```
 

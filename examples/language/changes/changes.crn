@@ -39,8 +39,8 @@ def doubled(points: int) -> int:
     return points * 2
 
 
-# `take`: the function keeps what it is given. This can save a copy and changes nothing else.
-def team(take players: list[Player], captain: str) -> list[Player]:
+# `own`: the function keeps what it is given. This can save a copy and changes nothing else.
+def team(players: own list[Player], captain: str) -> list[Player]:
     return [Player(captain)] + players
 
 

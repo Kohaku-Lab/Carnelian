@@ -121,7 +121,7 @@ fn the_flow_of_a_function_stays_as_it_is() {
         "class Shop:",
         "    items: dict[str, list[int]] = {}",
         "",
-        "    def add(mutable self, take name: str, mutable other: list[int]):",
+        "    def add(mutable self, name: own str, mutable other: list[int]):",
         "        self.items[name] = other",
         "        self.count += 1",
         "",

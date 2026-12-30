@@ -3,7 +3,7 @@ main.crn:15:27: copy: `user` is copied
 15 |         self.users.append(user)
    |                           ^^^^
    = why:               it belongs to whoever calls this
-   = to get it instead: take user: User
+   = to get it instead: user: own User
 
 main.crn:18:16: copy: `self.users` is copied
    |

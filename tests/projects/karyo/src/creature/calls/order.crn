@@ -69,7 +69,7 @@ class Calls:
         ordered: bool,
         notify: bool,
         refused: bool,
-        take after: list[u64],
+        after: own list[u64],
     ) -> u64:
         """A call that the model wrote in `answer`. One that is refused has ended with that.
         `after`: earlier calls of this answer that it waits for."""

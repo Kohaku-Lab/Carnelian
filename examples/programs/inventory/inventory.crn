@@ -18,7 +18,7 @@ class Item:
 class Inventory:
     items: list[Item] = []
 
-    def add(mutable self, take item: Item):
+    def add(mutable self, item: own Item):
         self.items.append(item)
 
     def has(self, name: str) -> bool:

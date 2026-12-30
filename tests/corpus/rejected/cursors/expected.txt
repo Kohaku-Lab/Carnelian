@@ -84,8 +84,8 @@ main.crn:81:5: type: `at` belongs to the caller, who would see the change
    |
 81 |     while at is not None:
    |     ^^^^^^^^^^^^^^^^^^^^^
-   = take it from the caller: take head: Node | None
-   = change one of your own:  own = clone(at)
+   = ask the caller for the thing itself: head: own Node | None
+   = change one of your own:              own = clone(at)
 
 main.crn:92:5: type: `at` is also `head`, and both would change
    |

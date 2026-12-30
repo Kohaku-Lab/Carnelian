@@ -237,9 +237,9 @@ pub fn head(one: &Function) -> String {
 /// The word before a parameter, with the space behind it.
 fn mode(mode: Mode) -> &'static str {
     match mode {
-        Mode::Read => "",
         Mode::Mutable => "mutable ",
-        Mode::Take => "take ",
+        // `own` stands before the type.
+        Mode::Read | Mode::Take => "",
     }
 }
 

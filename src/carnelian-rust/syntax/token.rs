@@ -52,7 +52,7 @@ pub const MARKS: [&str; 45] = [
 ];
 
 /// Every word that cannot be a name.
-pub const KEYWORDS: [&str; 44] = [
+pub const KEYWORDS: [&str; 43] = [
     "False",
     "None",
     "True",
@@ -91,7 +91,6 @@ pub const KEYWORDS: [&str; 44] = [
     "return",
     "stop",
     "struct",
-    "take",
     "trait",
     "try",
     "while",

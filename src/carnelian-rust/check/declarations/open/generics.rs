@@ -4,7 +4,6 @@ use std::collections::HashSet;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::Mode;
 use crate::source::Span;
 use crate::syntax::tree::{self, Generic, TypeForm, TypeName};
 use crate::types::{Can, Signature, Taken, Type, TypeParam};
@@ -119,7 +118,7 @@ fn holds_a_function(ty: &Type) -> bool {
 pub fn is_only_lent(function: &tree::Function, name: &str) -> bool {
     let is_kept = |one: &tree::Param| {
         let is_whole = one.ty.name.text == name && one.ty.args.is_empty() && !one.ty.or_none;
-        says(&one.ty, name) && (!is_whole || one.mode == Mode::Take)
+        says(&one.ty, name) && (!is_whole || one.ty.is_own)
     };
     let gives = function.gives.as_ref().is_some_and(|gives| says(gives, name));
     !gives && !function.params.iter().any(is_kept)

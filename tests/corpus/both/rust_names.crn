@@ -15,7 +15,7 @@ def Ok(x: int) -> int raise Boom:
     raise Boom()
 
 
-def Err(take e: Boom) -> int raise Boom:
+def Err(e: own Boom) -> int raise Boom:
     return 999
 
 

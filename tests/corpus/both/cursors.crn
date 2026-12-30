@@ -178,7 +178,7 @@ def reverse_built(n: int) -> Node | None:
     return before
 
 
-def turned_local(take head: Node | None) -> Node | None:
+def turned_local(head: own Node | None) -> Node | None:
     done: Node | None = None
     at = head
     while at is not None:
@@ -189,7 +189,7 @@ def turned_local(take head: Node | None) -> Node | None:
     return done
 
 
-def turned_typed(take head: Node | None) -> Node | None:
+def turned_typed(head: own Node | None) -> Node | None:
     done: Node | None = None
     at: Node | None = head
     while at is not None:
@@ -200,7 +200,7 @@ def turned_typed(take head: Node | None) -> Node | None:
     return done
 
 
-def turned_direct(take at: Node | None) -> Node | None:
+def turned_direct(at: own Node | None) -> Node | None:
     done: Node | None = None
     while at is not None:
         rest = at.next
@@ -210,7 +210,7 @@ def turned_direct(take at: Node | None) -> Node | None:
     return done
 
 
-def parted(take head: Node | None, pivot: int) -> tuple[Node | None, Node | None]:
+def parted(head: own Node | None, pivot: int) -> tuple[Node | None, Node | None]:
     small: Node | None = None
     large: Node | None = None
     at = head
@@ -226,7 +226,7 @@ def parted(take head: Node | None, pivot: int) -> tuple[Node | None, Node | None
     return small, large
 
 
-def append_owned(take head: Node, value: int) -> Node:
+def append_owned(head: own Node, value: int) -> Node:
     cur = head
     while cur.next is not None:
         cur = cur.next

@@ -86,7 +86,7 @@ def turn_without_take(head: Node | None) -> Node | None:
     return before
 
 
-def turn_taken_and_reuse(take head: Node | None) -> tuple[Node | None, Node | None]:
+def turn_taken_and_reuse(head: own Node | None) -> tuple[Node | None, Node | None]:
     before: Node | None = None
     at = head
     while at is not None:

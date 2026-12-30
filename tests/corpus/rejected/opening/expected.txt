@@ -62,7 +62,7 @@ main.crn:50:10: type: this uses up the `File`, which belongs to somebody else
    |
 50 |     with file:
    |          ^^^^
-   = take it from the caller: take it: File
+   = ask the caller for the thing itself: it: own File
 
 main.crn:56:25: type: this uses up the `File`, and the `with` around it still has to end it
    |

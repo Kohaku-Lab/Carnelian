@@ -13,7 +13,7 @@ class QueuedEvent:
     alone: bool
     age: u64
 
-    def __init__(self, no: u64, kind: EventKind, take sender: str | None, when: When):
+    def __init__(self, no: u64, kind: EventKind, sender: own str | None, when: When):
         self.no = no
         self.kind = kind
         self.sender = sender
@@ -40,7 +40,7 @@ class Queue:
     aside: list[QueuedEvent] = []
     next_age: u64 = 0
 
-    def put(mutable self, take event: QueuedEvent):
+    def put(mutable self, event: own QueuedEvent):
         one = clone(event)
         self.next_age += 1
         one.age = self.next_age
@@ -51,7 +51,7 @@ class Queue:
         else:
             self.line.append(one)
 
-    def put_back(mutable self, take events: list[QueuedEvent]):
+    def put_back(mutable self, events: own list[QueuedEvent]):
         """Put taken events back before all others, but behind older ones that were put back before."""
         for event in reversed(events):
             one = clone(event)
@@ -154,19 +154,19 @@ class Queue:
             self.aside = [one for one in self.aside if one.when != When.NoWake]
         return run
 
-    def claim_more(mutable self, take limits: JoinLimits) -> list[QueuedEvent]:
+    def claim_more(mutable self, limits: own JoinLimits) -> list[QueuedEvent]:
         """What may join the running turn, oldest first.
 
         An event that keeps its own turn stays, with all its sender said after it, and one
         that came as the first stays with everything behind it."""
         return self.take_out(self.joining(limits))
 
-    def person_may_join(self, take limits: JoinLimits) -> bool:
+    def person_may_join(self, limits: own JoinLimits) -> bool:
         """Whether words of a person are among what may join."""
         ages = self.joining(limits)
         return any(one.kind == EventKind.Person and one.age in ages for one in self.line)
 
-    def joining(self, take limits: JoinLimits) -> list[u64]:
+    def joining(self, limits: own JoinLimits) -> list[u64]:
         """The ages of what may join."""
         nothing = not self.line and (not self.aside or limits.not_only_aside)
         if nothing or self.line and self.line[0].alone:
