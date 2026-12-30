@@ -29,7 +29,7 @@ pub fn of_operator(op: Op, left: &Type, gives: &Type) -> Option<Contract> {
 
 /// The left operand of a concatenation can go straight into its result.
 fn appended(rust: &'static str) -> Contract {
-    Contract::of(rust).uses(&[Use::Keep, Use::Look])
+    Contract::of(rust).uses(&[Use::Reuse, Use::Look])
 }
 
 /// A new list with the same things in it.

@@ -30,6 +30,7 @@ pub fn of_crate(
     };
 
     Contract {
+        shares: false,
         uses,
         moves,
         gives,

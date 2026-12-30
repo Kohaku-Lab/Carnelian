@@ -18,7 +18,7 @@ pub fn kept(body: &Body) -> Vec<Diagnostic> {
 /// Goes through these lines and the blocks below them.
 fn lines(body: &Body, all: &[Line], found: &mut Vec<Diagnostic>) {
     for line in all {
-        let all = held(&line.step, &|does, at| does.views().contains(&at));
+        let all = held(body, &line.step, &|does, at| does.views().contains(&at));
         let views = all.into_iter().filter(|slot| {
             let one = &body.slots[*slot];
             one.is_view
@@ -38,7 +38,7 @@ fn moved(body: &Body, step: &Step) -> Vec<Slot> {
     match step {
         Step::Name { .. } => Vec::new(),
         Step::Put { place, .. } if place.path.is_empty() => Vec::new(),
-        step => held(step, &|_, _| true).into_iter().filter(is_part).collect(),
+        step => held(body, step, &|_, _| true).into_iter().filter(is_part).collect(),
     }
 }
 

@@ -38,7 +38,7 @@ use crate::source::Span;
 use crate::steps::{steps, Body};
 
 pub use calls::Summary;
-pub use lent::Lends;
+pub use lent::{doubles, Lends};
 pub use reach::{is_behind, is_object, Reach};
 
 /// A callback whose current inputs are available only to its direct calls.

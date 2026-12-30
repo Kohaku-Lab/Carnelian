@@ -97,7 +97,7 @@ impl Plain<'_> {
         let Type::Maybe(element) = ty else { return self.no_rust("a Rust optional argument") };
         let usage = crate_use(item);
         let source = match usage {
-            Use::Take | Use::Keep => value,
+            Use::Take | Use::Keep | Use::Reuse => value,
             Use::Change => value.method("as_mut", vec![]),
             Use::Look if ty.is_plain() => value,
             Use::Look if matches!(**element, Type::Str | Type::Bytes) => {
@@ -121,7 +121,7 @@ impl Plain<'_> {
                     let line = self.places.line(self.span);
                     return mapped(source, self.help(Helper::TakeShared, vec![one, line]));
                 }
-                Use::Keep => {}
+                Use::Keep | Use::Reuse => {}
             }
         }
         mapped(source, self.outgoing(item, element, one))

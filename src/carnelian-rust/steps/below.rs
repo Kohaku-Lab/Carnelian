@@ -1,7 +1,6 @@
 //! What is inside of a step.
 
 use crate::steps::{Does, Line, Link, Make, Place, Slot, Step, Way};
-use crate::types::builtins::{Function, Method};
 
 impl Step {
     /// The blocks right below this step.
@@ -120,33 +119,6 @@ impl Does {
         match self {
             Does::Await(one) => one,
             one => one,
-        }
-    }
-}
-
-impl Does {
-    /// Whether the result has things of a list that is an argument, or a list gets those of another one.
-    pub fn doubles_parts(&self) -> bool {
-        match self {
-            Does::Part(method) => !matches!(
-                method,
-                Method::Append
-                    | Method::Insert
-                    | Method::Pop
-                    | Method::Clear
-                    | Method::Reverse
-                    | Method::Remove
-                    | Method::Count
-                    | Method::Index
-            ),
-
-            Does::Builtin(function) => !matches!(
-                function,
-                Function::Len | Function::Print | Function::Str | Function::Repr | Function::Sum
-            ),
-            Does::Join | Does::Repeat | Does::Slice { .. } | Does::PutSlice { .. } => true,
-            Does::Items | Does::Options(_) => true,
-            _ => false,
         }
     }
 }

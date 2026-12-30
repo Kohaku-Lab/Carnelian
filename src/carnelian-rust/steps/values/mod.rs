@@ -24,7 +24,9 @@ impl Writer {
             ExprKind::Local(var) if self.late.contains_key(var) => self.passed_local(*var),
             ExprKind::Local(var) if self.slots[*var].is_own || self.has_lent_parts(*var) => {
                 let into = self.slot(value.ty.clone());
-                self.slots[into].is_lent = !self.slots[*var].is_own;
+                let is_own = self.slots[*var].is_own;
+                self.slots[into].is_lent = !is_own;
+                self.slots[into].is_view = !is_own && self.slots[*var].is_view;
                 self.holds(*var, into);
                 into
             }

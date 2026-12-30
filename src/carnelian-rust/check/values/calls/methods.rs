@@ -4,6 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::crates::{traits_said, Written};
 use crate::check::sharing::{Change, Step};
 use crate::check::values::calls::forms::form;
+use crate::contracts::changes;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -125,7 +126,7 @@ impl Checker {
             }
         }
 
-        if method.changes() && self.need_place(&of) {
+        if changes(method, &of.ty) && self.need_place(&of) {
             let change = match method {
                 Method::Remove | Method::Pop | Method::PopItem | Method::Discard => Change::Removal,
                 _ => Change::Itself,

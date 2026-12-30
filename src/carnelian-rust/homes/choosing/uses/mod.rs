@@ -89,7 +89,7 @@ impl Uses {
         for (slot, want) in &mut uses.wants {
             let kept = &body.slots[*slot];
             let is_for_one = kept.is_own && kept.given.is_none() && kept.name.is_none();
-            if is_for_one && *want == Want::Use(Use::Keep) {
+            if is_for_one && matches!(want, Want::Use(Use::Keep | Use::Reuse)) {
                 *want = Want::Use(Use::Take);
             }
         }

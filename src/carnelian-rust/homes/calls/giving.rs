@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 
 use crate::check::moved_type;
+use crate::contracts::Gives;
+use crate::homes::choosing::operation;
 use crate::homes::flow::Flow;
 use crate::homes::owners::{Owned, Owner};
 use crate::program::ExprKind;
@@ -225,7 +227,8 @@ impl Flow<'_> {
     /// A method of the language.
     fn of_method(&mut self, method: Method, args: &[Slot]) -> Owned {
         let of = self.of(args[0]);
-        if method.changes() {
+        let row = operation(self.body, &Does::Part(method), args, None);
+        if row.as_ref().is_some_and(|row| row.changes()) {
             self.changes(args[0]);
             for arg in &args[1..] {
                 let owned = self.of(*arg);
@@ -238,13 +241,12 @@ impl Flow<'_> {
             self.ends_with(args[0], owned);
         }
 
-        match method {
-            Method::Pop | Method::PopItem | Method::Get | Method::SetDefault => {
-                let mut part = of.part();
-                args[1..].iter().for_each(|arg| part.joins(&self.of(*arg)));
-                part
-            }
-            _ => self.any_of(args).fresh(),
+        // What stands in it, or something else that was given.
+        if row.is_some_and(|row| row.gives == Gives::Pointer) {
+            let mut part = of.part();
+            args[1..].iter().for_each(|arg| part.joins(&self.of(*arg)));
+            return part;
         }
+        self.any_of(args).fresh()
     }
 }

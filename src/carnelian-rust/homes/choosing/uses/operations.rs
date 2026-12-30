@@ -52,7 +52,7 @@ fn row(
         Slice { .. } => Contract::of("{slice}").gives(Gives::Shared),
         Delete => deleted(first),
         DeleteSlice { .. } => Contract::change("{slice}").moves(Moves::All),
-        PutSlice { .. } => Contract::change("{slice}").moves(Moves::All),
+        PutSlice { .. } => Contract::change("{slice}").shares().moves(Moves::All),
         Swap => Contract::change("crn::swap({0}, {1}, {2}, {line})").moves(Moves::All),
 
         Order { .. } => Contract::change("{sort}").moves(Moves::All).runs(&[Runs::Orders]),
@@ -67,7 +67,7 @@ fn row(
 
         LetGo => Contract::of("drop({0})").gives(Gives::Nothing),
         HandsOver | Holds => Contract::of("{0}").uses(&[Use::Take]).gives(Gives::New),
-        HoldsLent => Contract::of("{0}").uses(&[Use::Keep]).gives(Gives::New),
+        HoldsLent => Contract::of("{0}").uses(&[Use::Reuse]).gives(Gives::New),
         Looks(changes) => looked_at(*changes),
     })
 }

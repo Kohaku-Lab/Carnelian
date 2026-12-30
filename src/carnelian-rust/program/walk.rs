@@ -1,5 +1,6 @@
 //! Going through a value and everything in it.
 
+use crate::contracts::changes;
 use std::collections::HashSet;
 
 use crate::program::{Each, Expr, ExprKind, Lent, Piece, Rescue, Slot, Source, VarId};
@@ -166,7 +167,7 @@ impl Expr {
         match &self.kind {
             ExprKind::Lend(place) => Some(place),
             ExprKind::CallMethod { of, changes: true, .. } if of.is_place() => Some(of),
-            ExprKind::Method { method, of, .. } if method.changes() => Some(of),
+            ExprKind::Method { method, of, .. } if changes(*method, &of.ty) => Some(of),
             ExprKind::Sort(sort) => Some(&sort.list),
             _ => None,
         }

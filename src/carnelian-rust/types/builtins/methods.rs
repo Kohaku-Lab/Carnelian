@@ -252,28 +252,6 @@ impl Method {
         Method::of(ty).iter().find(|(one, _)| *one == name).map(|(_, method)| *method)
     }
 
-    /// Whether it changes what it is called on.
-    pub fn changes(self) -> bool {
-        let is_of_a_set = matches!(
-            self,
-            Method::Add
-                | Method::Discard
-                | Method::Remove
-                | Method::IntersectionUpdate
-                | Method::DifferenceUpdate
-                | Method::SymmetricDifferenceUpdate
-        );
-        let is_of_a_list = matches!(self, Method::Append | Method::Extend | Method::Insert);
-        let is_of_a_dict = matches!(self, Method::PopItem | Method::SetDefault);
-
-        let is_of_both = matches!(self, Method::Clear | Method::Pop | Method::Update);
-        is_of_a_set
-            || is_of_a_list
-            || is_of_a_dict
-            || is_of_both
-            || matches!(self, Method::Reverse | Method::Sort)
-    }
-
     /// Whether it gives something that can only be gone through.
     pub fn is_source(self) -> bool {
         matches!(self, Method::Items | Method::Keys | Method::Values)

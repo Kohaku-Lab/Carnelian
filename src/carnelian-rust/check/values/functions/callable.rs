@@ -1,6 +1,7 @@
 //! Named functions, built-ins, and unbound methods used as 1-argument callables.
 
 use crate::check::checker::Checker;
+use crate::contracts::changes;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, MethodKind};
 use crate::source::Span;
@@ -115,7 +116,7 @@ impl Checker {
     ) -> Option<Expr> {
         if let Some((word, owner_ty)) = self.builtin_owner(of, item) {
             let label = format!("{word}.{}", name.text);
-            if Method::named(&owner_ty, &name.text).is_some_and(Method::changes) {
+            if Method::named(&owner_ty, &name.text).is_some_and(|one| changes(one, &owner_ty)) {
                 self.refuse_mutating(&label, span, for_key);
                 return Some(self.broken_at(span));
             }

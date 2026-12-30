@@ -12,6 +12,11 @@ use crate::types::Type;
 pub use functions::of_function;
 pub use operators::of_operator;
 
+/// Whether a method of a type of the language changes what it is called on.
+pub fn changes(method: Method, of: &Type) -> bool {
+    of_method(method, of.bare(), 0).is_some_and(|row| row.changes())
+}
+
 /// A method of a type of the language, with so many arguments besides what it belongs to.
 pub fn of_method(method: Method, of: &Type, count: usize) -> Option<Contract> {
     match of {

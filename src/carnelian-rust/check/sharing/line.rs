@@ -1,6 +1,7 @@
 //! Lines that change something and look at it at once.
 
 use crate::check::checker::Checker;
+use crate::contracts;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
 
@@ -28,7 +29,7 @@ impl Checker {
                 }
 
                 // What a method changes is found last, and has to be the same as before.
-                ExprKind::Method { method, of, args } if method.changes() => {
+                ExprKind::Method { method, of, args } if contracts::changes(*method, &of.ty) => {
                     found.extend(args.iter().any(|arg| moves(arg, of)).then_some(&**of));
                 }
                 _ if !is_in_order => found.extend(conflict(&one.children())),

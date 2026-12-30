@@ -13,7 +13,7 @@ const FINDS: &[Runs] = &[Runs::Hashes, Runs::Equals];
 pub fn of_list(method: Method) -> Option<Contract> {
     Some(match method {
         Method::Append => Contract::change("{0}.push({1})").uses(PUT),
-        Method::Extend => Contract::change("{0}.extend_from_slice({1})"),
+        Method::Extend => Contract::change("{0}.extend_from_slice({1})").shares(),
         Method::Insert => Contract::change("crn::insert({0}, {1}, {2})")
             .uses(&[Use::Change, Use::Look, Use::Keep])
             .moves(Moves::Behind(1)),
@@ -51,7 +51,7 @@ pub fn of_dict(method: Method, count: usize) -> Option<Contract> {
             .gives(Gives::Pointer)
             .runs(FINDS),
         Method::SetDefault => Contract::change("crn::setdefault({0}, {&1}, {2|None})")
-            .uses(&[Use::Change, Use::Look, Use::Keep])
+            .uses(PUT)
             .gives(Gives::Pointer)
             .runs(FINDS),
 
@@ -69,7 +69,7 @@ pub fn of_dict(method: Method, count: usize) -> Option<Contract> {
         }
 
         Method::Update => {
-            Contract::change("crn::dict_update({0}, {1})").moves(Moves::All).runs(FINDS)
+            Contract::change("crn::dict_update({0}, {1})").shares().moves(Moves::All).runs(FINDS)
         }
         Method::Clear => Contract::change("{0}.clear()").moves(Moves::All),
         Method::Copy => Contract::of("{0}.clone()").gives(Gives::Shared),
@@ -105,10 +105,10 @@ pub fn of_set(method: Method) -> Option<Contract> {
         Method::Clear => Contract::change("{0}.clear()").moves(Moves::All),
         Method::Copy => Contract::of("{0}.clone()").gives(Gives::Shared),
 
-        Method::Update => edits("{0}.extend({1}.iter().cloned())"),
+        Method::Update => edits("{0}.extend({1}.iter().cloned())").shares(),
         Method::IntersectionUpdate => edits("crn::intersect_set({0}, {1})"),
         Method::DifferenceUpdate => edits("crn::subtract_set({0}, {1})"),
-        Method::SymmetricDifferenceUpdate => edits("crn::differ_set({0}, {1})"),
+        Method::SymmetricDifferenceUpdate => edits("crn::differ_set({0}, {1})").shares(),
 
         Method::Union => makes("{0} | {1}"),
         Method::Intersection => makes("{0} & {1}"),

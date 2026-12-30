@@ -8,5 +8,6 @@ mod holding;
 mod staying;
 mod views;
 
+pub use holding::doubles;
 pub use staying::{lends, Lends};
 pub use views::kept;

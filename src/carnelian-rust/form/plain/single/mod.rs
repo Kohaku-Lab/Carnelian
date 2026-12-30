@@ -20,6 +20,7 @@ mod template;
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, StmtKind};
+use crate::homes::doubles;
 use crate::steps::{Does, Line, Step};
 use crate::types::Type;
 
@@ -43,6 +44,10 @@ impl Plain<'_> {
                 let is_item = self.homes.kinds[args[0]] == crate::homes::Home::Item;
                 let drops = is_item.then(|| Expr::call("drop", self.name(args[0])));
                 drops.map(StmtKind::Value).into_iter().collect()
+            }
+
+            Step::Call { into, does, args } if doubles(self.body, *into, does, args) => {
+                vec![StmtKind::Value(self.no_rust("this with things that stand right in a list"))]
             }
 
             Step::Call { into, .. } => {

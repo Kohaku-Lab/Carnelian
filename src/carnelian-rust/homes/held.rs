@@ -88,8 +88,11 @@ impl Kind {
             (_, Kind::Value) => Held::Copy,
             (_, Kind::View(_) | Kind::Change(_)) if is_fixed => Held::Copy,
 
-            (Use::Keep, Kind::Shared) if is_last => Held::Move,
-            (Use::Keep, Kind::Shared | Kind::View(Pointer) | Kind::Change(Pointer)) => Held::Point,
+            (Use::Keep | Use::Reuse, Kind::Shared) if is_last => Held::Move,
+            (
+                Use::Keep | Use::Reuse,
+                Kind::Shared | Kind::View(Pointer) | Kind::Change(Pointer),
+            ) => Held::Point,
             (Use::Take, Kind::Shared) => Held::TakeOut,
             _ => return None,
         })

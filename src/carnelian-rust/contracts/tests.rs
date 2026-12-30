@@ -3,9 +3,11 @@
 use std::collections::BTreeMap;
 
 use crate::contracts::{
-    from_rust, of_crate, of_method, settle, to_rust, Conversion, Effects, Gives, Moves, Runs, Use,
+    changes, from_rust, of_crate, of_method, of_operator, settle, to_rust, Conversion, Effects,
+    Gives, Moves, Runs, Use,
 };
 use crate::imports::{Bounds, Closure, Receiver, Shape};
+use crate::syntax::tree::Op;
 use crate::types::builtins::Method;
 use crate::types::Type;
 
@@ -73,15 +75,47 @@ fn an_unknown_call_alone_can_change_a_summary() {
 }
 
 #[test]
-fn the_table_agrees_with_check_on_what_changes() {
+fn the_table_says_which_methods_change_something() {
+    let expected = [
+        ("list", "append clear extend insert pop remove reverse sort"),
+        ("dict", "clear pop popitem setdefault update"),
+        (
+            "set",
+            concat!(
+                "add clear difference_update discard intersection_update pop remove ",
+                "symmetric_difference_update update"
+            ),
+        ),
+    ];
+
     for ty in types() {
-        for (name, method) in Method::of(&ty) {
-            let Some(row) = of_method(*method, &ty, 0) else { continue };
-            let changes = row.use_of(0) == Use::Change;
-            assert_eq!(changes, method.changes(), "{ty}.{name}");
-            assert!(row.borrows.is_empty());
-        }
+        let named = Method::of(&ty).iter().filter(|(_, method)| changes(*method, &ty));
+        let mut found: Vec<&str> = named.map(|(name, _)| *name).collect();
+        found.sort_unstable();
+
+        let shown = ty.to_string();
+        let row = expected.iter().find(|(kind, _)| shown.starts_with(kind));
+        assert_eq!(found.join(" "), row.map_or("", |(_, all)| all), "{ty}");
     }
+}
+
+#[test]
+fn what_a_method_puts_somewhere_is_kept_or_shared() {
+    let list = Type::List(Box::new(Type::Int));
+    let dict = Type::Dict(Box::new(Type::Str), Box::new(Type::Int));
+
+    let row = of_method(Method::SetDefault, &dict, 2).unwrap();
+    assert_eq!([row.use_of(1), row.use_of(2)], [Use::Keep, Use::Keep]);
+    assert!(row.leaves_it());
+    assert!(!of_method(Method::Pop, &dict, 1).unwrap().leaves_it());
+
+    assert!(of_method(Method::Extend, &list, 1).unwrap().shares);
+    assert!(of_method(Method::Copy, &list, 0).unwrap().shares);
+    assert!(!of_method(Method::Append, &list, 1).unwrap().shares);
+
+    let joined = of_operator(Op::Add, &list, &list).unwrap();
+    assert_eq!(joined.use_of(0), Use::Reuse);
+    assert!(joined.shares);
 }
 
 #[test]

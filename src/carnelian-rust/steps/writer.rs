@@ -186,23 +186,6 @@ impl Writer {
         self.slot(Type::None)
     }
 
-    /// Whether a call would have the things of a list in two places, where each stands in one alone.
-    fn doubles(&self, does: &Does, args: &[Slot]) -> bool {
-        // A function of the program gets a pointer so far, and a method has one as its `self`.
-        let calls = matches!(
-            does.itself(),
-            Does::Function { .. } | Does::Method { .. } | Does::Static { .. } | Does::Value
-        );
-        let is_place =
-            |slot: &Kept| slot.is_part || slot.is_lent && matches!(slot.ty, Type::Class(..));
-        if calls && args.iter().any(|arg| is_place(&self.slots[*arg])) {
-            return true;
-        }
-
-        let has_own = args.iter().any(|arg| self.slots[*arg].ty.has_own_parts());
-        has_own && does.doubles_parts()
-    }
-
     /// Whether a place is right inside of a list or a dict that has its things itself.
     fn is_part(&self, place: &Place) -> bool {
         let root = &self.slots[place.root];
@@ -238,10 +221,6 @@ impl Writer {
                 Step::Name { into, place }
             }
 
-            Step::Call { does, args, into } if self.doubles(&does, &args) => {
-                self.misses("this with things that stand right in a list");
-                Step::Call { does, args, into }
-            }
             step => step,
         };
 

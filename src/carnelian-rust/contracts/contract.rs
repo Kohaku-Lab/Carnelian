@@ -9,6 +9,8 @@ pub enum Use {
     Change,
     /// Somebody has the same object after it.
     Keep,
+    /// It works with the very thing, and nobody has that object because of it.
+    Reuse,
     /// It gets the thing itself, and nobody else has it.
     Take,
 }
@@ -66,6 +68,8 @@ pub struct Contract {
     pub uses: Vec<Use>,
     pub moves: Moves,
     pub gives: Gives,
+    /// Whether the things in an argument are in something else afterwards, too.
+    pub shares: bool,
     /// All arguments the result borrows until its last use, including a receiver at zero.
     pub borrows: Vec<usize>,
     pub runs: &'static [Runs],
@@ -82,8 +86,9 @@ impl Contract {
     /// An operation that looks at everything and gives a value.
     pub fn of(rust: &'static str) -> Self {
         let (moves, gives) = (Moves::Nothing, Gives::Value);
-        let borrows = Vec::new();
-        Self { uses: vec![Use::Look], moves, gives, borrows, runs: &[], fails: false, rust }
+        let (shares, fails) = (false, false);
+        let (uses, borrows) = (vec![Use::Look], Vec::new());
+        Self { uses, moves, gives, shares, borrows, runs: &[], fails, rust }
     }
 
     /// The same for one that changes the first argument and gives nothing.
@@ -99,7 +104,14 @@ impl Contract {
 
     /// What comes of it.
     pub fn gives(mut self, gives: Gives) -> Self {
+        self.shares |= gives == Gives::Shared;
         self.gives = gives;
+        self
+    }
+
+    /// The things in an argument are in the first one afterwards, too.
+    pub fn shares(mut self) -> Self {
+        self.shares = true;
         self
     }
 
@@ -125,6 +137,16 @@ impl Contract {
     pub fn use_of(&self, at: usize) -> Use {
         let last = self.uses.last().copied().unwrap_or(Use::Look);
         self.uses.get(at).copied().unwrap_or(last)
+    }
+
+    /// Whether it changes the first argument.
+    pub fn changes(&self) -> bool {
+        self.use_of(0) == Use::Change
+    }
+
+    /// Whether what it gives still stands in the first argument.
+    pub fn leaves_it(&self) -> bool {
+        self.gives == Gives::Pointer && self.moves == Moves::Nothing
     }
 
     /// Whether it may stop the program, with the line that it stands in.

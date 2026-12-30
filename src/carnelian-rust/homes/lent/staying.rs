@@ -102,7 +102,7 @@ fn find(body: &Body, lines: &[Line], lends: &Lends, kept: &mut BTreeSet<Slot>) {
             let known = does.name().and_then(|name| lends.get(&name));
             is_known && known.is_some_and(|all| all.contains(&at)) || does.views().contains(&at)
         };
-        kept.extend(held(&line.step, &stays));
+        kept.extend(held(body, &line.step, &stays));
         line.step.below().into_iter().for_each(|below| find(body, below, lends, kept));
     }
 }
