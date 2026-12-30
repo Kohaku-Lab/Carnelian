@@ -73,7 +73,7 @@ impl Plain<'_> {
         let is_shared = matches!(self.homes.kinds[slot], Home::Shared | Home::View(Layer::Pointer));
         let is_round = matches!(ty, Type::List(_) | Type::Set(_) | Type::Dict(..));
 
-        if is_round && is_shared && !contains_bytes(ty) && !ty.has_own_parts() {
+        if is_round && is_shared && !contains_bytes(ty) {
             return self.lent(slot);
         }
         self.examined(slot)

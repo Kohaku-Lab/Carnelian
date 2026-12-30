@@ -1,0 +1,19 @@
+main
+make t1 = []
+call t2 = new Holder(t1)
+name holder = t2
+name t3 = holder.parts
+make t4 = Text("a")
+make t5 = []
+call t6 = new Part(t4, t5)
+call t7 = HandsOver(t6)
+call Part(Append)(t3, t7)
+name t8 = holder.parts
+make t9 = Int(0)
+name t10 = t8[t9]
+name t11 = t10.beside
+call LetGo(t10)
+call Part(Append)(t11, holder)
+call Builtin(Print)(holder)
+name t12 = holder.parts
+call Builtin(Print)(t12)

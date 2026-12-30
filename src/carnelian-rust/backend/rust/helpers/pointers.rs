@@ -26,6 +26,16 @@ pub fn source(helper: Helper) -> Option<&'static str> {
     })
 }
 
+/// The same for the pointers to what has things right in it.
+fn own_source(helper: Helper) -> Option<&'static str> {
+    Some(match helper {
+        Helper::ReprRound => include_str!("sources/pointers/own/round.rs"),
+        Helper::ReprShared => include_str!("sources/pointers/own/repr.rs"),
+        Helper::ShownShared => include_str!("sources/pointers/own/shown.rs"),
+        _ => return None,
+    })
+}
+
 /// The definitions of the names that a file uses, or its helpers. `text` is the file up to them.
 pub fn definitions(pointers: Pointers, text: &str, helpers: &BTreeSet<Helper>) -> Vec<String> {
     if pointers == Pointers::Spelled {
@@ -34,6 +44,7 @@ pub fn definitions(pointers: Pointers, text: &str, helpers: &BTreeSet<Helper>) -
 
     // Others have functions of their own with such names. A local variable may have one, too, so only a
     // call or a type counts.
+    let for_wholes = helpers.iter().filter_map(|one| own_source(*one)).map(without_head);
     let helpers: Vec<&str> = helpers.iter().filter_map(|one| source(*one)).collect();
     let is_in_helper = |name: &str| {
         let is_it = |end| helpers.iter().any(|one| uses(one, "", &format!("{name}{end}")));
@@ -46,6 +57,7 @@ pub fn definitions(pointers: Pointers, text: &str, helpers: &BTreeSet<Helper>) -
         let mut all: Vec<_> = of_things.iter().map(|(_, source)| without_head(source)).collect();
         if !of_wholes.is_empty() {
             all.push("pub use carnelian_std::own::plain as own;\n".to_owned());
+            all.extend(for_wholes);
         }
         return all;
     }
@@ -57,6 +69,7 @@ pub fn definitions(pointers: Pointers, text: &str, helpers: &BTreeSet<Helper>) -
     }
     if !of_wholes.is_empty() {
         all.push(either("carnelian_std::own", " as own"));
+        all.extend(for_wholes);
     }
     all
 }

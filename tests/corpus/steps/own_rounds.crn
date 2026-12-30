@@ -1,0 +1,18 @@
+"""A list with things right in it may be in one of them, and is written once then."""
+
+
+class Part:
+    name: str
+    beside: list[Holder]
+
+
+class Holder:
+    parts: list[own Part]
+
+
+def main():
+    holder = Holder([])
+    holder.parts.append(Part("a", []))
+    holder.parts[0].beside.append(holder)
+    print(holder)
+    print(holder.parts)
