@@ -7,6 +7,8 @@ mod values;
 
 pub use declarations::{head as write_head, param as write_param, type_name as write_type, write};
 
+pub(crate) use values::pattern as write_pattern;
+
 use crate::syntax::tree::Expr;
 
 /// The text of a value that stands alone.

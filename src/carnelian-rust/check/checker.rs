@@ -182,6 +182,7 @@ pub struct Checker {
     pub state: State,
     /// Where this line begins.
     pub line: usize,
+    pub discarded: Option<Span>,
     /// Every name that the function looks at.
     pub mentions: Vec<Mention>,
     /// Every name that means what a `with` holds, where it gets that.

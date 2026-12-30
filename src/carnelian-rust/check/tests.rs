@@ -65,6 +65,22 @@ fn a_right_program_has_no_mistake() {
 }
 
 #[test]
+fn a_call_inside_an_unused_value_still_runs() {
+    let text = "def send(x: int) -> int:
+    print(x)
+    return x
+
+def actions():
+    xs = [1, 2]
+    [send(x) for x in xs]
+    xs.pop() + 1
+    _ = sorted(xs)
+    pass
+";
+    assert_eq!(mistakes(text), []);
+}
+
+#[test]
 fn a_name_that_is_not_there_gets_the_nearest() {
     assert_eq!(mistake("return amuont"), said("amuont", "there is no `amuont` here", "amount"));
     assert_eq!(mistake("return ad(1, 2)"), said("ad", "there is no function `ad`", "add"));

@@ -8,6 +8,7 @@ mod leaving;
 mod loops;
 mod places;
 mod unpacking;
+mod unused;
 
 pub use inference::Empty;
 pub use loops::{every_value, LOOP};

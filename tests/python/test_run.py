@@ -960,15 +960,15 @@ def test_a_stop_names_the_line_and_nothing_of_rust(folder: Path):
 @pytest.mark.parametrize(
     "expression",
     [
-        "any([1 // x > 0 for x in [1, 0]])",
-        "all([1 // x < 0 for x in [1, 0]])",
-        "sorted([0], key=lambda x: 1 // x)[0]",
-        "sorted([1, 0], key=lambda x: (x, 1 // x))",
-        "min([0], key=lambda x: 1 // x)",
-        "max([0], default=1, key=lambda x: 1 // x)",
+        "_ = any([1 // x > 0 for x in [1, 0]])",
+        "_ = all([1 // x < 0 for x in [1, 0]])",
+        "_ = sorted([0], key=lambda x: 1 // x)[0]",
+        "_ = sorted([1, 0], key=lambda x: (x, 1 // x))",
+        "_ = min([0], key=lambda x: 1 // x)",
+        "_ = max([0], default=1, key=lambda x: 1 // x)",
         "items.sort(key=lambda x: 1 // x)",
         "items.sort(reverse=1 // items[0] > 0)",
-        '10 // 0 in b""',
+        '_ = 10 // 0 in b""',
     ],
 )
 def test_eager_expressions_stop_on_their_own_line(folder: Path, expression: str):

@@ -1,0 +1,80 @@
+main.crn:8:5: type: this line does nothing with the result
+  |
+8 |     sorted(xs, reverse=True)
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^
+  = sort the list in place: xs.sort(reverse=True)
+  = or drop it on purpose:  _ = sorted(xs, reverse=True)
+
+main.crn:9:5: type: this line does nothing with the result
+  |
+9 |     text.upper()
+  |     ^^^^^^^^^^^^
+  = keep the new text:     text = text.upper()
+  = or drop it on purpose: _ = text.upper()
+
+main.crn:10:5: type: this line does nothing with the result
+   |
+10 |     text.replace("a", "b")
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+   = keep the new text:     text = text.replace("a", "b")
+   = or drop it on purpose: _ = text.replace("a", "b")
+
+main.crn:11:5: type: this line does nothing with the result
+   |
+11 |     n == 4
+   |     ^^^^^^
+   = assign the value:      n = 4
+   = or drop it on purpose: _ = n == 4
+
+main.crn:12:5: type: this line does nothing with the result
+   |
+12 |     n + 1
+   |     ^^^^^
+   = keep the result:       one = n + 1
+   = or drop it on purpose: _ = n + 1
+
+main.crn:13:5: type: this line does nothing with the result
+   |
+13 |     len(xs)
+   |     ^^^^^^^
+   = keep the result:       one = len(xs)
+   = or drop it on purpose: _ = len(xs)
+
+main.crn:14:5: type: this line does nothing with the result
+   |
+14 |     d.get("a")
+   |     ^^^^^^^^^^
+   = keep the result:       one = d.get("a")
+   = or drop it on purpose: _ = d.get("a")
+
+main.crn:15:5: type: this line does nothing with the result
+   |
+15 |     [x for x in xs]
+   |     ^^^^^^^^^^^^^^^
+   = keep the result:       one = [x for x in xs]
+   = or drop it on purpose: _ = [x for x in xs]
+
+main.crn:16:5: type: this line does nothing with the result
+   |
+16 |     xs[0]
+   |     ^^^^^
+   = keep the result:       one = xs[0]
+   = or drop it on purpose: _ = xs[0]
+
+main.crn:17:5: type: `None` does nothing here
+   |
+17 |     None
+   |     ^^^^
+   = leave this block empty: pass
+
+main.crn:18:6: type: this gives nothing, and a list holds values
+   |
+18 |     [send(x) for x in xs]
+   |      ^^^^^^^
+   = use a loop: for x in xs:
+    send(x)
+
+main.crn:19:16: type: this gives nothing, and a list holds values
+   |
+19 |     results = [send(x) for x in xs]
+   |                ^^^^^^^

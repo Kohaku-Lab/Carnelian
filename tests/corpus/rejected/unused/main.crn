@@ -1,0 +1,19 @@
+def send(x: int):
+    print(x)
+
+
+def ignored(text: str, n: int):
+    xs = [1, 2]
+    d = {"a": 1}
+    sorted(xs, reverse=True)
+    text.upper()
+    text.replace("a", "b")
+    n == 4
+    n + 1
+    len(xs)
+    d.get("a")
+    [x for x in xs]
+    xs[0]
+    None
+    [send(x) for x in xs]
+    results = [send(x) for x in xs]

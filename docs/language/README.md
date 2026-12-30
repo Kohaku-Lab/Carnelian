@@ -94,6 +94,10 @@ If nothing fills in the type, write it yourself: `slots: list[int | None] = [Non
 Each tuple position has its own type. `(1, None)` gives `tuple[int, None]` and also fits
 `pair: tuple[int, str | None] = (1, None)`.
 
+`text.upper()` returns new text. Write `text = text.upper()` to keep it. A line like `sorted(xs)` that
+makes a value and does nothing with it is an error. Use `xs.sort()` to change the list or `_ = sorted(xs)`
+to discard the result on purpose.
+
 | Type | Example |
 |---|---|
 | `int`, `bigint`, `float`, `bool` | `42`, `bigint(2) ** 200`, `3.5`, `True` |

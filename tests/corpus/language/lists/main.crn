@@ -53,7 +53,7 @@ def again(numbers: list[int]) -> list[int]:
 def team() -> Team:
     young: list[Member] = []
     members = [Member("b", 2), Member(age=1, name="a", _notes=["x", 'y"'])]
-    len(young)
+    _ = len(young)
     return Team("t", members=members)
 
 

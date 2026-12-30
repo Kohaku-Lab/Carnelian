@@ -6,10 +6,11 @@ use crate::check::statements::LOOP;
 use crate::check::values::collections::lists::item_of;
 use crate::check::values::collections::sources::{Items, Part};
 use crate::check::values::value::fitted;
-use crate::diagnostics::Kind;
+use crate::diagnostics::{Kind, Repair};
 use crate::program::{Comprehension, DictComprehension, Each, Expr, ExprKind, Slot, Source, Test};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::syntax::{write_pattern, write_value};
 use crate::types::builtins::Function;
 use crate::types::Type;
 
@@ -35,6 +36,27 @@ fn can_short_circuit(made: &Comprehension) -> bool {
         && !made.element.may_act_or_stop()
 }
 
+/// Run a call for each item without trying to collect a list of its results.
+fn as_loop(one: &tree::Comprehension) -> Repair {
+    let mut code = String::new();
+    let mut indent = String::new();
+    let mut each = Some(&one.each);
+    while let Some(clause) = each {
+        let target = write_pattern(&clause.target);
+        let source = write_value(&clause.source);
+        code += &format!("{indent}for {target} in {source}:\n");
+        indent += "    ";
+
+        for condition in &clause.conditions {
+            code += &format!("{indent}if {}:\n", write_value(condition));
+            indent += "    ";
+        }
+        each = clause.next.as_deref();
+    }
+    let write = format!("{code}{indent}{}", write_value(&one.element));
+    Repair { means: "use a loop".into(), write, edit: None }
+}
+
 impl Checker {
     /// `[element for target in source if condition]`.
     pub fn comprehension(
@@ -46,8 +68,16 @@ impl Checker {
         let wanted = item_of(wanted);
         let (each, element) = self.each(&one.each, span, |checker| {
             let element = checker.value_as(&one.element, wanted);
+            let no_result = checker.discarded == Some(span)
+                && element.ty == Type::None
+                && element.does_something();
             let item = wanted.cloned().unwrap_or_else(|| element.ty.clone());
             let element = checker.item(element, &item);
+
+            if no_result {
+                checker.found.last_mut().expect("a list needs values").repairs.push(as_loop(one));
+            }
+
             checker.collect(span, Type::List(Box::new(element.ty.clone())), &element);
             element
         });

@@ -15,6 +15,7 @@ pub(crate) use parser::imports;
 pub use parser::parse;
 pub(crate) use token::{Kind, Token};
 pub use token::{KEYWORDS, MARKS};
+pub(crate) use writer::write_pattern;
 pub use writer::{write, write_head, write_param, write_type, write_value};
 
 #[cfg(test)]

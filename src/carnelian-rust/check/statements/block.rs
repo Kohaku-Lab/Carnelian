@@ -114,15 +114,7 @@ impl Checker {
                 vec![self.asserted(condition, message.as_ref())]
             }
 
-            tree::StmtKind::Value(value) if matches!(value.kind, tree::ExprKind::None) => vec![],
-            tree::StmtKind::Value(value) => {
-                let before = self.found.len();
-                let checked = self.value(value);
-                if before == self.found.len() {
-                    self.use_result(&checked, value);
-                }
-                vec![StmtKind::Value(checked)]
-            }
+            tree::StmtKind::Value(value) => self.expression_statement(value),
 
             tree::StmtKind::Assign { name, ty, value } => {
                 vec![self.assign(name, ty.as_ref(), value)]
