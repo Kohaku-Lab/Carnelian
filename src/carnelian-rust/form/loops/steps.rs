@@ -33,6 +33,11 @@ pub fn numbers(body: &[Line], way: usize) -> Option<(Slot, Slot, Slot, &[Line])>
     (goes_on && is_item && is_next && is_put).then_some((list, number, *item, head))
 }
 
+/// Whether a starting number leaves room to count the items with a Rust range.
+pub fn small_start(from: i64) -> bool {
+    from.unsigned_abs() <= 1 << 32
+}
+
 /// Whether two lines let a number begin at 0.
 pub fn starts(lines: &[Line; 2], number: Slot) -> bool {
     let Step::Make { into: zero, what: Make::Int(0) } = lines[0].step else { return false };

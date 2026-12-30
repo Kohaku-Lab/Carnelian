@@ -2,9 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::form::loops::steps::{ends_at, entries, leaves_none, numbers, starts, uses};
+use crate::form::loops::steps::{
+    ends_at, entries, leaves_none, numbers, small_start, starts, uses,
+};
 use crate::homes::{Home, Homes};
-use crate::steps::{Body, Does, Line, Seen, Slot, Step};
+use crate::steps::{Body, Does, Line, Make, Seen, Slot, Step};
 use crate::types::builtins::Method;
 use crate::types::Type;
 
@@ -82,12 +84,13 @@ impl Sources {
                 continue;
             }
 
+            let list = || items(before, line).or_else(|| numbered(before, line));
             let found = pieces(body, before, line)
                 .filter(|one| {
                     !behind.iter().any(|line| one.inner.iter().any(|slot| uses(line, *slot)))
                 })
                 .filter(|one| self.fits(one, line.number, homes))
-                .or_else(|| items(before, line).filter(|one| self.fits(one, line.number, homes)))
+                .or_else(|| list().filter(|one| self.fits(one, line.number, homes)))
                 .or_else(|| {
                     all_entries(before, line).filter(|one| self.fits(one, line.number, homes))
                 });
@@ -140,6 +143,18 @@ fn items<'a>(before: &'a [Line], line: &'a Line) -> Option<Found<'a>> {
     let found =
         Found { source, gives: vec![item], before: begins, head, rest, inner: vec![number] };
     starts(begins, number).then_some(found)
+}
+
+/// A list with a separate, constant starting number for `enumerate`.
+fn numbered<'a>(before: &'a [Line], line: &'a Line) -> Option<Found<'a>> {
+    let [earlier @ .., start, count] = before else { return None };
+    let Step::Make { into, what: Make::Int(from) } = start.step else { return None };
+    let Step::Name { place, .. } = &count.step else { return None };
+    if place.root != into || !place.path.is_empty() || !small_start(from) {
+        return None;
+    }
+
+    items(earlier, line)
 }
 
 /// A loop through a list of the pieces of a text, which nobody else asks for.

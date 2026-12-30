@@ -156,6 +156,58 @@ def main():
     assert "aliases.crn:9: this is given away, and something else still has it" in ran.stderr
 
 
+@pytest.mark.parametrize("plain", ["", "all"])
+def test_enumerate_only_zips_stable_lists_from_small_constants(tmp_path: Path, monkeypatch, plain):
+    """Counting can be implicit only while neither the list nor overflow is observable."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    program = tmp_path / "numbered.crn"
+    program.write_text(
+        """def report(items: list[str]) -> list[str]:
+    lines: list[str] = []
+    for i, item in enumerate(items, 1):
+        lines.append(f"{i}:{item}")
+    return lines
+
+
+def grow(mutable items: list[str]):
+    for i, item in enumerate(items):
+        if i == 0:
+            items.append("added")
+        print(i, item)
+
+
+def first(items: list[str], start: int) -> int:
+    for i, item in enumerate(items, start):
+        return i
+    return -1
+
+
+def main():
+    items = ["a"]
+    grow(items)
+    print(report(items))
+    print(first(items, 9223372036854775807))
+""",
+        encoding="utf-8",
+    )
+    rust = to_rust(program)
+    report, rest = rust.split("pub fn grow(", 1)
+    assert (".zip(" in report) == (not plain)
+    if not plain:
+        assert "(1_i64..)" in report and ".cloned()" not in report
+        assert ".map(|(i, item)|" in report and ".collect()" in report
+    assert ".zip(" not in rest.partition("pub fn main(")[0]
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program.name],
+        capture_output=True,
+        encoding="utf-8",
+        cwd=tmp_path,
+    )
+    assert ran.stdout.splitlines() == ["0 a", "1 added", "['1:a', '2:added']"]
+    assert ran.returncode != 0
+    assert "numbered.crn:16: the result does not fit into int" in ran.stderr
+
+
 def test_final_index_still_overflows_before_a_return(tmp_path: Path, fixed_folder: Path):
     """Even without a next iteration, computing the next index may stop the program."""
     program = tmp_path / "overflow.crn"

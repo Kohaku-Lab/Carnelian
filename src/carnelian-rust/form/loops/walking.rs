@@ -2,6 +2,7 @@
 
 use crate::form::inline::said_in;
 use crate::form::loops::heads::is_end;
+use crate::form::loops::steps::small_start;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// Writes such loops in these lines with a `for`.
@@ -126,18 +127,11 @@ fn numbered(lines: &mut Vec<Stmt>, at: usize) -> bool {
     let mut rest = body.clone();
     rest.drain(takes..(takes + 2).min(body.len()));
 
-    let mut number = number.clone();
-    if let Some(StmtKind::Let { mutable: false, name, value: Some(Expr::Name(from)), .. }) =
-        rest.get(takes).map(|line| &line.kind)
-    {
-        if *from == number && !rest[takes + 1..].iter().any(|line| line.says(from)) {
-            number = name.clone();
-            rest.remove(takes);
-        }
-    }
+    let number = named_part(&mut rest, takes, number);
+    let pattern = named_part(&mut rest, 0, pattern);
 
     let mut others = rest.iter().chain(&lines[at + 1..]);
-    if !is_counted || from.unsigned_abs() > 1 << 32 || others.any(|line| line.says(count)) {
+    if !is_counted || !small_start(*from) || others.any(|line| line.says(count)) {
         return false;
     }
 
@@ -151,6 +145,20 @@ fn numbered(lines: &mut Vec<Stmt>, at: usize) -> bool {
     };
     lines.remove(at - 1);
     true
+}
+
+/// The name a loop gives to a number or item before its first use.
+fn named_part(lines: &mut Vec<Stmt>, at: usize, part: &str) -> String {
+    if let Some(StmtKind::Let { mutable: false, name, value: Some(Expr::Name(from)), .. }) =
+        lines.get(at).map(|line| &line.kind)
+    {
+        if from == part && !lines[at + 1..].iter().any(|line| line.says(from)) {
+            let name = name.clone();
+            lines.remove(at);
+            return name;
+        }
+    }
+    part.to_owned()
 }
 
 /// Whether a line adds one to a number.
