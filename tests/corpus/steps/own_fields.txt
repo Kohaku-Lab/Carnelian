@@ -1,60 +1,60 @@
 main
-make t4 = Text("s")
-make t5 = Text("tea")
-make t6 = Int(1)
-call t7 = new Item(t5, t6)
-call t8 = HandsOver(t7)
-make t9 = [t8]
+make t6 = Text("s")
+make t7 = Text("tea")
+make t8 = Int(1)
+call t9 = new Item(t7, t8)
 call t10 = HandsOver(t9)
-make t11 = Text("gold")
-make t12 = Int(9)
-call t13 = new Item(t11, t12)
-call t14 = HandsOver(t13)
-make t15 = {}
+make t11 = [t10]
+call t12 = HandsOver(t11)
+make t13 = Text("gold")
+make t14 = Int(9)
+call t15 = new Item(t13, t14)
 call t16 = HandsOver(t15)
-call t17 = new Shop(t4, t10, t14, t16)
-name shop = t17
+make t17 = {}
+call t18 = HandsOver(t17)
+call t19 = new Shop(t6, t12, t16, t18)
+name shop = t19
 name same = shop
-make t18 = Text("milk")
-make t19 = Int(4)
-call Shop.add(shop, t18, t19)
-call t20 = Shop.total(shop)
-call t21 = Shop.total(same)
-name t22 = shop.items
-call t23 = Builtin(Len)(t22)
-call LetGo(t22)
-call Builtin(Print)(t20, t21, t23)
+make t20 = Text("milk")
+make t21 = Int(4)
+call Shop.add(shop, t20, t21)
+call t22 = Shop.total(shop)
+call t23 = Shop.total(same)
+name t24 = shop.items
+call t25 = Builtin(Len)(t24)
+call LetGo(t24)
+call Builtin(Print)(t22, t23, t25)
 call Builtin(Print)(shop)
-name t24 = shop.best
-name best = t24
-name t25 = best.count
-make t26 = Int(1)
-call t27 = Compute(Add)(t25, t26)
-put best.count = t27
-name t28 = same.best
-name t29 = t28.count
-call LetGo(t28)
-name t30 = best.name
+name t26 = shop.best
+name best = t26
+name old#3 = best.count
+make t27 = Int(1)
+call t28 = Compute(Add)(old#3, t27)
+put best.count = t28
+name t29 = same.best
+name t30 = t29.count
+call LetGo(t29)
+name t31 = best.name
 call LetGo(best)
-call Builtin(Print)(t29, t30)
-make t31 = Text("ring")
-make t32 = Int(2)
-call t33 = new Item(t31, t32)
-call t34 = HandsOver(t33)
-put shop.best = t34
-name t35 = shop.best
-name t36 = shop.prices
-call Builtin(Print)(t35, t36)
-call LetGo(t36)
-call LetGo(t35)
-name t37 = shop.items
-make t38 = Int(0)
-name t39 = t37[t38]
+call Builtin(Print)(t30, t31)
+make t32 = Text("ring")
+make t33 = Int(2)
+call t34 = new Item(t32, t33)
+call t35 = HandsOver(t34)
+put shop.best = t35
+name t36 = shop.best
+name t37 = shop.prices
+call Builtin(Print)(t36, t37)
 call LetGo(t37)
-name first = t39
-name t40 = first.name
+call LetGo(t36)
+name t38 = shop.items
+make t39 = Int(0)
+name t40 = t38[t39]
+call LetGo(t38)
+name first = t40
+name old#5 = first.name
 make t41 = Text("!")
-call t42 = Join(t40, t41)
+call t42 = Join(old#5, t41)
 put first.name = t42
 call LetGo(first)
 name t43 = shop.items

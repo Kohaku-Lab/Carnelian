@@ -32,11 +32,11 @@ call t5 = Builtin(Str)(port)
 call Part(Append)(t4, t5)
 
 kept
-call t2 = Holds(server#0)
-name server#1 = t2
-name t3 = server#1.name
+call t3 = Holds(server#0)
+name server#1 = t3
+name old = server#1.name
 make t4 = Text("!")
-call t5 = Join(t3, t4)
+call t5 = Join(old, t4)
 put server#1.name = t5
 name t6 = server#1.name
 leave to the caller with t6
