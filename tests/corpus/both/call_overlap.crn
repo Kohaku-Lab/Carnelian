@@ -51,9 +51,9 @@ def same_list():
 
 
 def add_all(mutable bins: list[Bin], more: list[Bin]):
-    bins.append(more[0])
     bins[0].count += 1
-    print(len(more), more[-1].count)
+    bins.append(Bin(9))
+    print(len(more), more[0].count, more[-1].count)
 
 
 def twice():
