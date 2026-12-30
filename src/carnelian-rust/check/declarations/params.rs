@@ -104,16 +104,19 @@ impl Checker {
         ty
     }
 
-    /// Checks that `view` says something about a parameter: that a list, a dict or a set is lent.
+    /// Checks that `view` says something about a parameter: that something behind a pointer is lent.
     fn can_be_lent(&mut self, param: &tree::Param, ty: &Type) {
-        if matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_) | Type::Broken) {
+        let is_held = matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_));
+        if is_held || *ty == Type::Broken || matches!(ty, Type::Rust(_)) && !ty.is_plain() {
             return;
         }
 
         let message = match ty {
             Type::Str | Type::Bytes => format!("{ty} is only lent anyway"),
             ty if ty.is_plain() => format!("{ty} is so small that it is always copied"),
-            ty => format!("only a list, a dict or a set can be a `view`, and this is {ty}"),
+            ty => format!(
+                "only a list, a dict, a set or what a crate has can be a `view`, and this is {ty}"
+            ),
         };
         let write = format!("{}: {ty}", param.name.text);
         self.wrong_type(param.ty.name.span, message, "leave it out", write);

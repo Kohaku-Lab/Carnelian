@@ -52,7 +52,7 @@ def hidden(pattern: Regex, text: str) -> str:
 
 
 # What the language has no words for is written in Rust, here a function that `replace_all` calls.
-def loud(pattern: Regex, text: str) -> str:
+def loud(pattern: view Regex, text: str) -> str:
     rust:
         pattern.replace_all(text, |found: &regex::Captures| found[0].to_uppercase()).into_owned()
 

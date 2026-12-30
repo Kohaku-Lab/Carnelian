@@ -2,7 +2,7 @@
 
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::source::Span;
-use crate::steps::{Body, Does, Line, Make, Slot, Step, Way};
+use crate::steps::{Body, Does, Line, Slot, Step, Way};
 use crate::types::builtins::Method;
 
 /// Everything that keeps a `view` for longer than the function runs, or lends it twice at once.
@@ -29,20 +29,8 @@ fn held(step: &Step) -> Vec<Slot> {
         Step::Name { place, .. } if place.path.is_empty() => vec![place.root],
         Step::Put { from, .. } => vec![*from],
         Step::Leave { to: Way::Caller, with } => with.iter().copied().collect(),
-        Step::Make { what, .. } => parts(what),
+        Step::Make { what, .. } => what.parts(),
         Step::Call { does, args, .. } | Step::Try { does, args, .. } => given(does.itself(), args),
-        _ => Vec::new(),
-    }
-}
-
-/// The slots that something new is made of.
-pub(super) fn parts(what: &Make) -> Vec<Slot> {
-    match what {
-        Make::Some(one) => vec![*one],
-        Make::Tuple(all) | Make::List(all) | Make::Set(all) => all.clone(),
-        Make::Object { fields: all, .. } | Make::Variant { parts: all, .. } => all.clone(),
-        Make::Dict(entries) => entries.iter().flat_map(|(key, value)| [*key, *value]).collect(),
-        Make::Closure { captures, .. } => captures.clone(),
         _ => Vec::new(),
     }
 }

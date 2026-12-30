@@ -1,6 +1,6 @@
 //! What is inside of a step.
 
-use crate::steps::{Does, Line, Make, Step, Way};
+use crate::steps::{Does, Line, Make, Slot, Step, Way};
 
 impl Step {
     /// The blocks right below this step.
@@ -53,6 +53,20 @@ impl Does {
         match self {
             Does::Await(one) => one,
             one => one,
+        }
+    }
+}
+
+impl Make {
+    /// The slots that something new is made of.
+    pub fn parts(&self) -> Vec<Slot> {
+        match self {
+            Make::Some(one) => vec![*one],
+            Make::Tuple(all) | Make::List(all) | Make::Set(all) => all.clone(),
+            Make::Object { fields: all, .. } | Make::Variant { parts: all, .. } => all.clone(),
+            Make::Dict(entries) => entries.iter().flat_map(|(key, value)| [*key, *value]).collect(),
+            Make::Closure { captures, .. } => captures.clone(),
+            _ => Vec::new(),
         }
     }
 }

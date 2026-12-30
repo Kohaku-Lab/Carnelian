@@ -236,7 +236,10 @@ fn look(
 fn in_step(step: &Step, found: &mut dyn FnMut(Slot, How)) {
     match step {
         Step::Make { into, what } => {
-            in_make(what, found);
+            // What a closure looks at is seen where its lines do.
+            if !matches!(what, Make::Closure { .. }) {
+                what.parts().into_iter().for_each(|one| found(one, How::Used));
+            }
             found(*into, How::First);
         }
 
@@ -272,25 +275,6 @@ fn in_step(step: &Step, found: &mut dyn FnMut(Slot, How)) {
         }
         Step::Leave { with, .. } => with.iter().for_each(|with| found(*with, How::Used)),
         Step::Loop { .. } | Step::Scope { .. } | Step::Rust(_) => {}
-    }
-}
-
-/// The slots that something new is made of.
-fn in_make(what: &Make, found: &mut dyn FnMut(Slot, How)) {
-    match what {
-        Make::Some(one) => found(*one, How::Used),
-        Make::Tuple(all) | Make::List(all) | Make::Set(all) => {
-            all.iter().for_each(|one| found(*one, How::Used));
-        }
-
-        Make::Object { fields: all, .. } | Make::Variant { parts: all, .. } => {
-            all.iter().for_each(|one| found(*one, How::Used));
-        }
-        Make::Dict(entries) => entries.iter().for_each(|(key, value)| {
-            found(*key, How::Used);
-            found(*value, How::Used);
-        }),
-        _ => {}
     }
 }
 

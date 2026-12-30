@@ -2,7 +2,7 @@
 
 use crate::homes::flow::Flow;
 use crate::homes::owners::{Owned, Owner};
-use crate::homes::{refused, views};
+use crate::homes::refused;
 use crate::program::Mode;
 use crate::steps::{Link, Place, Slot, Step};
 use crate::types::Type;
@@ -19,7 +19,7 @@ impl Flow<'_> {
         };
 
         match step {
-            Step::Make { what, .. } => views::parts(what).into_iter().for_each(read),
+            Step::Make { what, .. } => what.parts().into_iter().for_each(read),
             Step::Call { args, .. } | Step::Try { args, .. } => args.iter().copied().for_each(read),
             Step::Choose { on, .. } | Step::Open { on, .. } => read(*on),
             Step::Leave { with, .. } => with.iter().copied().for_each(read),
