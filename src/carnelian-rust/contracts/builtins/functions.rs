@@ -18,8 +18,13 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::Hash => Contract::of("{0:hash}").runs(&[Runs::Hashes]),
         Function::Bool => Contract::of("{0:truth}").runs(&[Runs::Shows]),
         Function::Len => of_len(first),
+
         Function::Clone if matches!(first, Type::Any(..)) => {
             Contract::of("carnelian_std::Apart::apart({&0})").gives(Gives::Pointer)
+        }
+        Function::Clone if matches!(first, Type::List(_)) => {
+            Contract::of("({0}).iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>()")
+                .gives(Gives::New)
         }
         Function::Clone => Contract::of("carnelian_std::Apart::apart({0})").gives(Gives::New),
         Function::IsInstance => Contract::of("{0:is}"),

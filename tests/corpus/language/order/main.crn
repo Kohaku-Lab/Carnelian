@@ -11,7 +11,7 @@ def text() -> str:
     return "t"
 
 
-def written_order(numbers: list[int]) -> Pair:
+def written_order(numbers: view list[int]) -> Pair:
     # `text` is called first, as it is written.
     return Pair(second=text(), first=one(numbers[0]))
 

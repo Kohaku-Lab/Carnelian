@@ -16,7 +16,7 @@ struct Ticket:
 @derive(Copy)
 enum Entry:
     Empty
-    Issued(ticket: Ticket)
+    Issued(number: EventNo)
 
 
 class Board:
@@ -28,12 +28,21 @@ def next_ticket(ticket: Ticket) -> Ticket:
     return Ticket(EventNo(int(ticket.number) + 1), ticket.count)
 
 
+def serial(entry: Entry) -> EventNo:
+    match entry:
+        case Entry.Issued(number):
+            return number
+        case Entry.Empty:
+            return EventNo(0)
+
+
 def main():
     number = EventNo(5)
     ticket = Ticket(number, Count(2))
     board = Board([ticket], Entry.Empty)
-    board.status = Entry.Issued(ticket)
+    board.status = Entry.Issued(ticket.number)
     assert board.status != Entry.Empty
+    assert serial(Entry.Issued(ticket.number)) == number
     assert number < next_ticket(ticket).number
     assert EventNo(5) == number and int(number) == 5
     print(number, str(number), ticket.count, [number])

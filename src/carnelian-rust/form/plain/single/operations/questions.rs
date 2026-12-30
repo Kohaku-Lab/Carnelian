@@ -154,6 +154,10 @@ impl Plain<'_> {
             (_, Type::Any(..)) => {
                 let pointer = match source {
                     Type::Any(..) => value,
+                    Type::Int | Type::Float | Type::Sized(_) => {
+                        let function = format!("std::rc::Rc::<{}>::new", layout::stored(source));
+                        Expr::call(&function, value)
+                    }
                     _ => Expr::call("std::rc::Rc::new", value),
                 };
                 Expr::As { value: Box::new(pointer), ty: layout::stored(target) }

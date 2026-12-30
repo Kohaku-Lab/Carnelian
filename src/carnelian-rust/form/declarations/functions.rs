@@ -135,7 +135,7 @@ pub(super) fn bound(arg: &TypeParam, copied: bool) -> String {
         bounds.push("carnelian_std::Apart");
     }
     if can.key {
-        bounds.extend(["Eq", "std::hash::Hash"]);
+        bounds.extend(["Eq", "std::hash::Hash", "std::fmt::Debug"]);
     } else if can.equal && !can.order {
         bounds.push("PartialEq");
     }

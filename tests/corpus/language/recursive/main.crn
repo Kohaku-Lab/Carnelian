@@ -1,4 +1,4 @@
-"""Recursive class fields box automatically and use iterative Drop, Clone, and PartialEq."""
+"""Deep chains and trees use iterative destruction, independent copying, and equality."""
 
 
 class Node:

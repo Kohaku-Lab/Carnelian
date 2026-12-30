@@ -186,6 +186,26 @@ impl File<'_> {
     /// A checked default expression or a call of its factory.
     pub fn default_value(&mut self, one: &program::Param) -> Option<rust::Expr> {
         let value = &one.default.as_ref()?.value;
+        if matches!(one.ty, Type::Own(_)) {
+            let value = match &value.kind {
+                program::ExprKind::Own(inner) => inner,
+                _ => value,
+            };
+
+            match &value.kind {
+                program::ExprKind::List(items) if items.is_empty() => {
+                    return Some(rust::Expr::NoItems)
+                }
+                program::ExprKind::Dict(items) if items.is_empty() => {
+                    return Some(rust::Expr::NoEntries)
+                }
+
+                program::ExprKind::Set(items) if items.is_empty() => {
+                    return Some(rust::Expr::NoMembers)
+                }
+                _ => {}
+            }
+        }
         Some((self.value)(value, &[], &mut self.helpers))
     }
 }

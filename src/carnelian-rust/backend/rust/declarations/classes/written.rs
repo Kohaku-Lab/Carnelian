@@ -74,7 +74,12 @@ fn holds(out: &mut Rust, one: &Struct) {
         super::handles::forward(out, one);
     }
 
-    out.line(0, &format!("#[derive({})]", one.can.join(", ")), origin);
+    let derive = one
+        .can
+        .iter()
+        .filter(|name| name.as_str() != "PartialEq" || one.links.is_empty() || !one.auto_eq);
+    let traits = derive.cloned().collect::<Vec<_>>().join(", ");
+    out.line(0, &format!("#[derive({traits})]"), origin);
     if one.fields.iter().any(|field| has_upper(&field.name)) {
         out.line(0, "#[allow(non_snake_case)]", origin);
     }

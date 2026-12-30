@@ -9,20 +9,20 @@ class Item:
         return f"{self.name}: {self.count}"
 
 
-def restock(mutable items: list[Item], n: int):
-    for item in items:
-        if item.count < n:
-            item.add(n)
+def restock(mutable items: view list[Item], n: int):
+    for i in range(len(items)):
+        if items[i].count < n:
+            items[i].add(n)
 
 
-def count(words: list[str]) -> dict[str, int]:
+def count(words: view list[str]) -> own dict[str, int]:
     counts: dict[str, int] = {}
     for word in words:
         counts[word] = counts.get(word, 0) + 1
     return counts
 
 
-def first_above(xs: list[int], limit: int) -> int:
+def first_above(xs: view list[int], limit: int) -> int:
     at = 0
     while at < len(xs):
         if xs[at] > limit:
@@ -31,6 +31,6 @@ def first_above(xs: list[int], limit: int) -> int:
     return at
 
 
-def report(items: list[Item]) -> str:
+def report(items: view list[Item]) -> str:
     lines = [f"{i:>2} {item.label()}" for i, item in enumerate(items, 1)]
     return "\n".join(lines)

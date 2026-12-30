@@ -109,10 +109,10 @@ fn compared(sign: Comparison) -> Contract {
 /// Drops a removed item only after the container has been changed.
 fn deleted(first: &Type) -> Contract {
     match first {
-        Type::Dict(..) => Contract::change("drop(crn::remove({0}, {&1}, {line}))")
+        Type::Dict(..) => Contract::change("let _ = crn::remove({0}, {&1}, {line})")
             .moves(Moves::Key(1))
             .runs(&[Runs::Hashes, Runs::Equals]),
-        _ => Contract::change("drop(crn::pop({0}, {1}, {line}))").moves(Moves::Behind(1)),
+        _ => Contract::change("let _ = crn::pop({0}, {1}, {line})").moves(Moves::Behind(1)),
     }
 }
 

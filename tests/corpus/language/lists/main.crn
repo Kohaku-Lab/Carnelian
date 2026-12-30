@@ -1,28 +1,28 @@
 class Team:
     name: str
-    members: list[Member] = []
+    members: own list[Member] = []
 
 
 class Member:
     name: str
     age: int
-    _notes: list[str] = []
+    _notes: own list[str] = []
 
 
-def ages(team: Team) -> list[int]:
+def ages(team: Team) -> own list[int]:
     ages = [m.age for m in team.members]
     ages.sort()
     return ages
 
 
-def by_name(teams: list[Team], reverse: bool = False) -> list[Member]:
-    # The members are copied once, where the list is given back.
+def by_name(teams: view list[Team], reverse: bool = False) -> own list[Member]:
+    # The list is new, but the members still belong to the team.
     first = [m for m in teams[0].members]
     first.sort(key=lambda m: m.name, reverse=reverse)
     return first
 
 
-def names(team: Team) -> list[str]:
+def names(team: Team) -> own list[str]:
     all = [m.name for m in team.members]
     all.sort()
     last = [name for name in all[-2:]]
@@ -30,17 +30,17 @@ def names(team: Team) -> list[str]:
     return [name for name in last]
 
 
-def pairs(numbers: list[int]) -> list[list[int]]:
+def pairs(numbers: view list[int]) -> own list[own list[int]]:
     return [[n, -n * 2, len(numbers)] for n in numbers if True]
 
 
-def flat(rows: list[list[int]]) -> list[int]:
-    own = [row for row in rows]
+def flat(rows: view list[own list[int]]) -> own list[int]:
+    own = [clone(row) for row in rows]
     own.sort(key=lambda row: row[0] - row[-1])
-    return own[0]
+    return own.pop(0)
 
 
-def again(numbers: list[int]) -> list[int]:
+def again(numbers: view list[int]) -> own list[int]:
     numbers = [n + 1 for n in numbers]
     numbers = [n * 2 for n in numbers[1:]]
     zeros = [0 for n in numbers]
@@ -62,10 +62,10 @@ def mean(a: float, b: int) -> float:
     return (a + b) * half - 1
 
 
-def same(xs: list[int]) -> list[int]:
+def same(xs: own list[int]) -> own list[int]:
     ys = xs
     return ys
 
 
-def item(numbers: list[int], at: int) -> int:
+def item(numbers: view list[int], at: int) -> int:
     return numbers[at]

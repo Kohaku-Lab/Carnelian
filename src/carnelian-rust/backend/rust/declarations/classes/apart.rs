@@ -7,17 +7,26 @@ use crate::source::Span;
 
 /// Writes how an object is copied with everything in it.
 pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
-    let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
     let (name, args) = (&one.data, &one.abilities.args);
     let generics = one.abilities.generics.replace(": Clone", ": Clone + carnelian_std::Apart");
+    if !one.links.is_empty() {
+        super::recursive::copy(out, one, &generics);
+    }
 
+    let mut line = |deep, text: &str| out.line(deep, text, Some(one.span));
     line(0, &format!("\nimpl{generics} carnelian_std::Apart for {name}{args} {{"));
     line(1, "fn apart(&self) -> Self {");
 
-    let fields =
-        fields.iter().map(|field| format!("{field}: carnelian_std::Apart::apart(&self.{field})"));
-    let fields = fields.collect::<Vec<_>>().join(", ");
-    line(2, &format!("Self {{ {fields} }}").replace("{  }", "{}"));
+    if one.links.is_empty() {
+        let fields = fields
+            .iter()
+            .map(|field| format!("{field}: carnelian_std::Apart::apart(&self.{field})"));
+        let fields = fields.collect::<Vec<_>>().join(", ");
+        line(2, &format!("Self {{ {fields} }}").replace("{  }", "{}"));
+    } else {
+        let take = if one.owns_parts { "crn::own::alone" } else { "crn::alone" };
+        line(2, &format!("{take}(self.__crn_copy(None).0).expect(\"a fresh root\")"));
+    }
     line(1, "}");
     line(0, "}");
 
@@ -25,7 +34,11 @@ pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
         let handle = &one.name;
         line(0, &format!("\nimpl{generics} carnelian_std::Apart for {handle}{args} {{"));
         line(1, "fn apart(&self) -> Self {");
-        line(2, "Self::from(carnelian_std::Apart::apart(&*self.borrow()))");
+        if one.links.is_empty() {
+            line(2, "Self::from(carnelian_std::Apart::apart(&*self.borrow()))");
+        } else {
+            line(2, "self.borrow().__crn_copy(Some(self))");
+        }
         line(1, "}");
         line(0, "}");
     }

@@ -6,7 +6,7 @@ trait Rule:
 
     def allows(self, value: int) -> bool
 
-    def passing(self, values: list[int]) -> list[int]:
+    def passing(self, values: view list[int]) -> own list[int]:
         """The numbers that pass."""
         return [value for value in values if self.allows(value)]
 
@@ -35,7 +35,7 @@ class Loose(Limit):
 class Stack[T]:
     """Things on top of each other."""
 
-    items: list[T]
+    items: own list[T]
 
     def push(mutable self, item: own T):
         self.items.append(item)
@@ -66,7 +66,7 @@ class Counter:
         return f"{self.name}: {len(self)}"
 
 
-def largest[T: Ordered](items: list[T]) -> T | None:
+def largest[T: Ordered](items: view list[T]) -> T | None:
     """The largest item, if there is one."""
     if not items:
         return None
@@ -77,16 +77,16 @@ def largest[T: Ordered](items: list[T]) -> T | None:
     return best
 
 
-def changed[T, U](items: list[T], change: (T) -> U) -> list[U]:
+def changed[T, U](items: view list[T], change: (T) -> U) -> own list[U]:
     """Every item, changed."""
     return [change(item) for item in items]
 
 
-def count(rules: list[any Rule], value: int) -> int:
+def count(rules: view list[any Rule], value: int) -> int:
     """How many rules let a number pass."""
     return len([rule for rule in rules if rule.allows(value)])
 
 
-def bounds(limits: list[any Limit]) -> list[int]:
+def bounds(limits: view list[any Limit]) -> own list[int]:
     """The bound of every kind of limit."""
     return [limit.bound() for limit in limits]

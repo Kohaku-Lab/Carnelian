@@ -1,7 +1,7 @@
 """Every loop iteration has its own bindings for the callbacks it makes."""
 
 
-def late() -> list[(int) -> int]:
+def late() -> own list[(int) -> int]:
     return [lambda x: x + i for i in range(3)]
 
 

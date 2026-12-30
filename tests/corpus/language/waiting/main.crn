@@ -22,7 +22,7 @@ async def read[T: Count](it: T) -> int:
     return await it.get()
 
 
-async def total(mutable rows: list[int]) -> int:
+async def total(mutable rows: view list[int]) -> int:
     c = Counter()
     for n in [2, 3]:
         rows.append(n)

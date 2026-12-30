@@ -120,6 +120,20 @@ impl Writer {
 
     /// One of an enum, with its parts.
     fn variant(&mut self, shape: Shape, parts: &[Case], types: &[Type], on: Slot, other: Way) {
+        if let (Some(union), Shape::Variant { name, .. }) = (self.slots[on].ty.union(), &shape) {
+            let selected = union.members.iter().find(|ty| ty.tag() == *name).cloned();
+            if let Some(ty @ Type::Class(..)) = selected {
+                let used = parts.iter().any(|part| !matches!(part, Case::Any));
+                let payload = used.then(|| self.slot(ty));
+
+                self.opens(on, shape, vec![payload], other);
+                if let Some(payload) = payload {
+                    self.parts(parts, types, payload, other);
+                }
+                return;
+            }
+        }
+
         let slots: Vec<_> = parts
             .iter()
             .zip(types)

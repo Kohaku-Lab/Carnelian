@@ -1,7 +1,7 @@
-use made::{top_names, User};
+use made::{top_names, UserRef};
 
 fn main() {
-    let user = |name: &str, score: f64, active: bool| User::new(name.to_owned(), score, active);
+    let user = |name: &str, score: f64, active: bool| UserRef::new(name.to_owned(), score, active);
     let users = [
         user("ann", 1.0, true),
         user("bob", 3.5, true),
@@ -18,5 +18,5 @@ fn main() {
 
     std::panic::set_hook(Box::new(|why| println!("{}", why.payload_as_str().unwrap())));
     let users = [user("ann", f64::NAN, true), user("bob", 1.0, true)];
-    println!("{}", std::panic::catch_unwind(|| top_names(&users, 1)).is_err());
+    println!("{}", std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| top_names(&users, 1))).is_err());
 }

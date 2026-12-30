@@ -25,9 +25,9 @@ pub struct Struct {
     pub defaults: Option<Vec<Expr>>,
     /// The traits that Rust derives for it.
     pub can: Vec<String>,
-    /// Names of fields holding `Option<Box<Self>>` (requiring iterative `Drop`, `Clone`, `PartialEq`).
-    pub self_boxed: Vec<String>,
-    /// Whether structural `PartialEq` is generated (iteratively when `self_boxed` is non-empty).
+    /// Optional links to another instance of this class.
+    pub links: Vec<String>,
+    /// Whether equality compares the fields of the object.
     pub auto_eq: bool,
     pub abilities: Abilities,
     /// Whether it is an error, which has a cause and can be shown.

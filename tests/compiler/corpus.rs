@@ -65,7 +65,7 @@ edition = "2021"
 "#,
     "carnelian-std = { path = '",
     env!("CARGO_MANIFEST_DIR"),
-    "/src/carnelian-std' }",
+    "/src/carnelian-std', features = ['own'] }",
     r#"
 regex = "1"
 
@@ -156,7 +156,10 @@ fn the_rust_does_what_the_program_says() {
     let cases = cases("language");
     let programs = cases.iter().map(|case| {
         let rust = compile(&program(case)).unwrap().text;
-        (name(case).to_owned(), format!("mod made {{\n{rust}}}\n{}", read(&case.join("use.rs"))))
+        (
+            name(case).to_owned(),
+            format!("pub mod made {{\n{rust}}}\n{}", read(&case.join("use.rs"))),
+        )
     });
     let folder = build("made", &programs.collect::<Vec<_>>());
 
@@ -171,7 +174,7 @@ fn rust_that_stands_alone_does_the_same() {
     let mut programs = Vec::new();
     for case in &cases {
         let rust = alone(&program(case));
-        let source = format!("mod made {{\n{rust}}}\n{}", read(&case.join("use.rs")));
+        let source = format!("pub mod made {{\n{rust}}}\n{}", read(&case.join("use.rs")));
         programs.push((name(case).to_owned(), source));
     }
 
@@ -186,7 +189,7 @@ fn rust_that_stands_alone_does_the_same() {
         let text = read(&topic.join(format!("{}.crn", name(topic))));
         let rust = alone(&SourceFile::new("main.crn", &text));
         let main = "fn main() {\n    made::main()\n}\n";
-        let source = format!("#[allow(dead_code)]\nmod made {{\n{rust}}}\n{main}");
+        let source = format!("#[allow(dead_code)]\npub mod made {{\n{rust}}}\n{main}");
         programs.push((format!("topic_{}", name(topic)), source));
     }
 

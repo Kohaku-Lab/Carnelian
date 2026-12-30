@@ -115,7 +115,7 @@ def filled() -> Queue:
     return queue
 
 
-def looks() -> list[str]:
+def looks() -> own list[str]:
     """Goes through what is lent, in each of the ways."""
     queue = filled()
     out: list[str] = []
@@ -135,7 +135,7 @@ def looks() -> list[str]:
     return out
 
 
-def keeps() -> list[str]:
+def keeps() -> own list[str]:
     """Keeps what was lent, while the queue changes."""
     queue = filled()
     title = queue.title()
@@ -155,7 +155,7 @@ def keeps() -> list[str]:
     return out
 
 
-def opens() -> list[str]:
+def opens() -> own list[str]:
     """Chooses the types."""
     numbers, words = [4, 5, 6], ["a", "b"]
     one, word = pick(numbers, 1), pick(words, -1)

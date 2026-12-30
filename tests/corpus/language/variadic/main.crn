@@ -5,7 +5,7 @@ def total(base: int, *items: int, scale: int = 1, **options: int) -> int:
     return (base + sum(items) + options.get("extra", 0)) * scale
 
 
-def dynamic(options: dict[str, int]) -> int:
+def dynamic(options: view dict[str, int]) -> int:
     return total(1, 2, suffix=3, **options)
 
 

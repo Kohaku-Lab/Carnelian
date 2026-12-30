@@ -1,6 +1,6 @@
 //! Where the steps name each slot, and in which blocks.
 
-use crate::steps::{Body, Line, Make, Slot, Step};
+use crate::steps::{Body, Does, Line, Make, Slot, Step};
 
 /// What happens to a slot at a line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +74,7 @@ pub fn uses(body: &Body, step: &Step) -> Vec<Slot> {
     match step {
         // What a function keeps is looked at by its lines.
         Step::Make { what: Make::Closure { .. }, .. } => return Vec::new(),
+        Step::Call { does: Does::LetGo, .. } => return Vec::new(),
         Step::Rust(lines) => {
             let says = |name: &String| lines.iter().any(|line| line.text.contains(name));
             let slots = body.slots.iter().enumerate();

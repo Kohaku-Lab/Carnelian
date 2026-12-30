@@ -34,11 +34,11 @@ implement Shape for str:
         return float(len(self))
 
 
-def areas(shapes: list[any Shape]) -> list[float]:
+def areas(shapes: view list[any Shape]) -> own list[float]:
     return [shape.area() for shape in shapes]
 
 
-def largest[T: Shape](items: list[T]) -> float:
+def largest[T: Shape](items: view list[T]) -> float:
     return max([item.area() for item in items])
 
 

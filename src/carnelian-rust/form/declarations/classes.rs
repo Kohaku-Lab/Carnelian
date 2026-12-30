@@ -28,6 +28,11 @@ impl File<'_> {
             one.made_directly().filter(|_| crate::form::nicer::Nicer::chosen().constructors);
         let maker = self.maker(one, direct);
 
+        let mut can = derives(&one.derives, one.is_equal && !one.says.equal, false);
+        if one.fields.iter().any(|f| f.ty.has(&|ty| matches!(ty, Type::Function(_)))) {
+            can.retain(|name| name != "Debug");
+        }
+
         rust::Struct {
             public: is_public(&one.name),
             name,
@@ -43,8 +48,8 @@ impl File<'_> {
             ordered_fields: one.ordered_fields(),
             defaults,
 
-            can: derives(&one.derives, one.is_equal && !one.says.equal, false),
-            self_boxed: recursive_fields(one),
+            can,
+            links: recursive_fields(one),
             auto_eq: one.is_equal && !one.says.equal,
             abilities,
             is_error: one.is_error,
@@ -81,10 +86,13 @@ impl File<'_> {
 
         let mut all = Some(Vec::new());
         for (param, field) in one.fields.iter().zip(fields) {
+            let default = self.default_value(param);
             if param.is_hidden() {
-                field.value = self.default_value(param);
-            } else if let Some(values) = &mut all {
-                match self.default_value(param) {
+                field.value = default.clone();
+            }
+
+            if let Some(values) = &mut all {
+                match default {
                     Some(value) => values.push(value),
                     None => all = None,
                 }
@@ -242,11 +250,13 @@ fn derives(explicit: &[String], equal: bool, copy: bool) -> Vec<String> {
     can
 }
 
-/// Recursive fields pointing to this very type, rather than another member of its cycle.
+/// Optional links to another instance of this class, rather than another member of a cycle.
 fn recursive_fields(one: &program::Class) -> Vec<String> {
     one.fields
         .iter()
-        .filter(|f| f.boxed && f.ty.bare().key() == Some(&one.name.path))
+        .filter(|f| {
+            !f.boxed && matches!(&f.ty, Type::Maybe(inner) if inner.key() == Some(&one.name.path))
+        })
         .map(|f| layout::field_name(&f.name))
         .collect()
 }

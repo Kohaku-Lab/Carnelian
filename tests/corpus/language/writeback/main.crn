@@ -1,7 +1,7 @@
 """Appending directly and through an immediately written-back temporary."""
 
 
-def add(mutable groups: dict[str, list[int]], key: str, value: int):
+def add(mutable groups: view dict[str, list[int]], key: str, value: int):
     numbers = groups.get(key, [])
     numbers.append(value)
     groups[key] = numbers

@@ -4,7 +4,7 @@ class Member:
 
 
 class Team:
-    members: list[Member]
+    members: own list[Member]
 
 
 def source_changes() -> list[int]:
@@ -14,7 +14,7 @@ def source_changes() -> list[int]:
     return before[0]
 
 
-def source_is_replaced() -> list[int]:
+def source_is_replaced() -> own list[int]:
     rows = [[2], [1]]
     before = [row for row in rows]
     rows = [[3]]
@@ -30,24 +30,24 @@ def passed(team: Team) -> int:
     return size(members) + size([m for m in members])
 
 
-def nested(teams: list[Team]) -> list[list[str]]:
+def nested(teams: view list[Team]) -> own list[own list[str]]:
     return [[m.name for m in t.members] for t in teams]
 
 
-def part_of_a_view(team: Team) -> list[str]:
+def part_of_a_view(team: Team) -> own list[str]:
     members = [m for m in team.members]
     names = [m.name for m in members[1:]]
     members.sort(key=lambda m: m.age)
     return [name for name in names]
 
 
-def taken_names(out: list[int], b: int) -> list[int]:
+def taken_names(out: view list[int], b: int) -> own list[int]:
     a = 2
     own = [out for out in out]
     own.sort(key=lambda out: out * a - b)
     return [x + a for x in own]
 
 
-def used_twice(name: str) -> list[Member]:
+def used_twice(name: str) -> own list[Member]:
     first = Member(name, 1)
     return [first, clone(first), Member(name=name, age=first.age)]

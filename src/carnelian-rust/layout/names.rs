@@ -43,7 +43,11 @@ pub fn variant_name(text: &str) -> String {
 
 /// The identifier of a constant.
 pub fn const_name(text: &str) -> String {
-    rust_ident(text, RustKind::Const)
+    let name = rust_ident(short(text), RustKind::Const);
+    match text.rsplit_once("::") {
+        Some((path, _)) => format!("{path}::{name}"),
+        None => name,
+    }
 }
 
 /// The data of a class, by its name in the defining file.

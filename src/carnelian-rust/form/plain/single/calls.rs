@@ -119,6 +119,9 @@ impl Plain<'_> {
 
     /// The object that a method belongs to.
     fn receiver(&mut self, line: &Line, of: Slot) -> Expr {
+        if self.body.slots[of].ty == Type::Str && matches!(self.homes.kinds[of], Home::View(_)) {
+            return self.inside(of).to_text();
+        }
         match Uses::of(self.body, &line.step).wants[0].1 {
             Want::Pointer => self.name(of),
             Want::Use(crate::contracts::Use::Change) => self.inside_changed(of),

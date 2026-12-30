@@ -50,18 +50,9 @@ impl Shared {
         self.records.note(program, here);
         self.shown.note_all(here, &program.shown);
 
-        let all = || program.classes.iter().chain(&program.others);
-        for class in all() {
-            let mut parent = class.parent.as_deref();
-            while let Some(name) = parent {
-                if name.contains("::") && is_public(short(name)) {
-                    self.any.note_one(here, name);
-                }
-                parent = all().find(|c| c.name.path == name).and_then(|c| c.parent.as_deref());
-            }
-        }
-
-        for name in &program.any_classes {
+        let all = program.classes.iter().chain(&program.others);
+        let parents = all.filter_map(|class| class.parent.as_ref());
+        for name in parents.chain(&program.any_classes) {
             if name.contains("::") && is_public(short(name)) {
                 self.any.note_one(here, name);
             }
@@ -79,6 +70,14 @@ impl Shared {
         self.note_program(program, here);
         program.needs = self.needs;
         self.any.share(&mut program.any_classes, here);
+        for class in program.classes.iter().chain(&program.others) {
+            if let Some(name) =
+                class.parent.as_ref().filter(|n| n.contains("::") && is_public(short(n)))
+            {
+                program.any_classes.insert(name.clone());
+            }
+        }
+
         self.shown.share(&mut program.shown, here);
 
         let mut shared = BTreeMap::new();

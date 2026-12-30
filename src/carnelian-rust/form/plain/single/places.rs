@@ -43,7 +43,8 @@ impl Plain<'_> {
             }
             Link::Part(at) => {
                 let of = Box::new(self.inside(root));
-                self.at_place(into, Expr::Field { of, name: at.to_string() })
+                let name = self.part_name(root, *at);
+                self.at_place(into, Expr::Field { of, name })
             }
 
             Link::Item(at) => {
@@ -67,6 +68,17 @@ impl Plain<'_> {
             // Somebody else may have taken it away since the program asked.
             Link::Known => self.known_part(root, into, line),
         }
+    }
+
+    /// The field at a position in a tuple or a class pattern in a union.
+    fn part_name(&self, root: Slot, at: usize) -> String {
+        if let Type::Class(name, _) = &self.body.slots[root].ty {
+            let mut all = self.program.classes.iter().chain(&self.program.others);
+            if let Some(field) = all.find(|c| c.name == *name).and_then(|c| c.fields.get(at)) {
+                return self.field(root, &field.name);
+            }
+        }
+        at.to_string()
     }
 
     /// The part of a union or option after a successful test.

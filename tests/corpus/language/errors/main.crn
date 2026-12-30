@@ -29,11 +29,11 @@ def save(path: str, text: str) raise IoError:
     write_text(path, text) or raise
 
 
-def numbers(texts: list[str]) -> list[int] raise ParseError:
+def numbers(texts: view list[str]) -> own list[int] raise ParseError:
     return [int(text) * 2 for text in texts] or raise
 
 
-def by_number(texts: list[str]) -> list[str] raise ParseError:
+def by_number(texts: view list[str]) -> own list[str] raise ParseError:
     own = [text for text in texts]
     own.sort(key=lambda text: int(text), reverse=True) or raise
     return own

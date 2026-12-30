@@ -9,7 +9,7 @@ class Bad(Exception):
     path: str
 
 
-def save(path: str, words: list[str]) raise IoError:
+def save(path: str, words: view list[str]) raise IoError:
     with (open(path, "w") or raise) as file:
         for word in words:
             file.write(word + "\n") or raise
@@ -41,7 +41,7 @@ def copied(source: str, target: str) raise IoError:
         b.write(a.read() or raise) or raise
 
 
-def head(mutable file: BufReader[File], count: int) -> list[str] raise IoError:
+def head(mutable file: view BufReader[File], count: int) -> list[str] raise IoError:
     found: list[str] = []
     for line in file or raise:
         found.append(line)
@@ -65,7 +65,7 @@ def tried(path: str) -> str:
         return "not there"
 
 
-def by_rust(path: PathBuf) raise IoError:
+def by_rust(path: view PathBuf) raise IoError:
     with (File.create(path) or raise) as file:
         file.write_all(b"raw") or raise
     with (open(path) or raise) as file:
@@ -73,7 +73,7 @@ def by_rust(path: PathBuf) raise IoError:
 
 
 # A file that is given on is closed by whoever has it then.
-def filled(path: PathBuf, words: list[str]) raise IoError:
+def filled(path: view PathBuf, words: view list[str]) raise IoError:
     with (BufWriter(File.create(path) or raise) or raise) as out:
         for word in words:
             out.write_all(word.encode()) or raise

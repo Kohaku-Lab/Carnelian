@@ -1,7 +1,7 @@
 """Comprehensions consumed in place, and comparisons at storage width."""
 
 
-def wide(a: u64, b: u64, c: u64, numbers: list[u64]) -> bool:
+def wide(a: u64, b: u64, c: u64, numbers: view list[u64]) -> bool:
     return a < b <= c and b in numbers and c != a
 
 
@@ -9,19 +9,19 @@ def some(values: list[int]) -> list[int]:
     return [n for n in values if n in [1, 2, 4]]
 
 
-def joined(words: list[str], separator: str) -> str:
+def joined(words: view list[str], separator: str) -> str:
     return separator.join([word for word in words if word != "skip"])
 
 
-def best(words: list[str]) -> str:
+def best(words: view list[str]) -> str:
     return max([w for w in words if w], key=lambda w: len(w))
 
 
-def integers(words: list[str]) -> int raise ParseError:
+def integers(words: view list[str]) -> int raise ParseError:
     return sum([int(w) or raise for w in words if w])
 
 
-def least(words: list[str]) -> float raise ParseError:
+def least(words: view list[str]) -> float raise ParseError:
     return min([float(w) or raise for w in words])
 
 

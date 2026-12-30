@@ -1,5 +1,5 @@
 fn main() {
-    let mut words = made::words("a b").unwrap();
+    let words = made::words("a b").unwrap();
     words[0].more();
     println!("{words:?}");
     println!("{}", made::words("").unwrap_err());

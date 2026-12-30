@@ -73,12 +73,11 @@ fn a_class_can_be_a_kind_of_one_in_another_file_and_survives_eject() {
     let src = folder.join("src");
     assert!(read(&src.join("animals.rs")).contains("pub trait AnyAnimal"));
     assert!(!read(&src.join("pets/dogs.rs")).contains("trait AnyAnimal"));
-    assert!(
-        read(&src.join("pets/dogs.rs")).contains("impl super::super::animals::AnyAnimal for Dog")
-    );
+    assert!(read(&src.join("pets/dogs.rs"))
+        .contains("impl super::super::animals::AnyAnimal for DogRef {"));
     assert!(!read(&src.join("pets/puppies.rs")).contains("trait AnyAnimal"));
     assert!(read(&src.join("pets/puppies.rs"))
-        .contains("impl super::super::animals::AnyAnimal for Puppy"));
+        .contains("impl super::super::animals::AnyAnimal for PuppyRef {"));
 
     for rel in ["animals.crn", "pets/dogs.crn", "pets/puppies.crn", "app.crn"] {
         fs::remove_file(src.join(rel)).unwrap();

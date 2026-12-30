@@ -87,6 +87,12 @@ impl<'a> Words<'a> {
             }
         }
 
+        for error in program.classes.iter().filter(|one| one.is_error) {
+            if !error.says.text && !matches!(&error.fields[..], [f] if f.name == "message") {
+                self.named(&error.name, false);
+            }
+        }
+
         for name in &program.shown {
             self.named(name, false);
         }
