@@ -76,7 +76,7 @@ impl Lowerer<'_> {
     pub fn borrowed_callback(&mut self, value: &program::Expr) -> Expr {
         let borrowed = match &value.kind {
             ExprKind::Closure(_) => true,
-            ExprKind::Local(var) => !self.owns_callback(*var),
+            ExprKind::Local(var) => !program::by_steps() && !self.owns_callback(*var),
             _ => false,
         };
         if borrowed {

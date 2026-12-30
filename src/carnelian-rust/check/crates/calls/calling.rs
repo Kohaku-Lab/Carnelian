@@ -107,6 +107,9 @@ impl Checker {
         called: &Called,
         args: &[Expr],
     ) -> (Vec<crate::program::VarId>, Option<Span>) {
+        if self.by_steps && sig.raises.is_none() && snapshot(sig, ty) {
+            return (Vec::new(), None);
+        }
         if ty.foreign_in(|one| one.borrows).is_some() || sig.lends_itself || !sig.lends.is_empty() {
             self.looked_into(sig, called.of.as_ref(), args)
         } else {
@@ -188,10 +191,8 @@ impl Checker {
     /// Checks that nothing keeps hold of a value that the call changes. A part of it does not get so far.
     fn keeps_no_hold(&mut self, signature: &Signature, gives: &Type, name: &str, span: Span) {
         let is_held = signature.receiver == Some(Receiver::Changes) && signature.lends_itself;
-        let snapshot = matches!(signature.gives, Shape::TypeRef(..))
-            && gives.foreign().is_some_and(|ty| ty.is_clone && !ty.borrows);
         if !is_held
-            || snapshot
+            || snapshot(signature, gives)
             || signature.gives.is_part()
             || matches!(signature.gives, Shape::Iterator(_))
             || self.item_shape(gives).is_some()
@@ -246,6 +247,12 @@ pub fn only_lent(gives: &Shape, ty: &Type) -> Type {
         }
         ty => ty.clone(),
     }
+}
+
+/// Whether the call gives a reference that becomes a copy independent of the receiver.
+fn snapshot(signature: &Signature, gives: &Type) -> bool {
+    matches!(signature.gives, Shape::TypeRef(..))
+        && gives.foreign().is_some_and(|ty| ty.is_clone && !ty.borrows)
 }
 
 /// Whether a value is a part of something, to be changed on this line.

@@ -8,6 +8,7 @@ from http.client import HTTPConnection
 from pathlib import Path
 from threading import Timer
 
+import pytest
 from crates import cargo_build
 
 PROJECT = Path(__file__).resolve().parents[1] / "projects" / "items"
@@ -67,3 +68,77 @@ def test_items(tmp_path: Path):
     with service(binary, tmp_path) as client:
         assert request(client, "/items", 200) == [tea, cup]
         assert request(client, "/items/2", 200) == cup
+
+
+def test_borrowed_callbacks_and_copied_results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Rust can call a callback and consume an object after a snapshot of its field."""
+    compiler = Path(__file__).resolve().parents[2].as_posix()
+    (tmp_path / "Cargo.toml").write_text(
+        f"""[package]
+name = "borrowed_calls"
+version = "0.1.0"
+edition = "2021"
+
+[build-dependencies]
+carnelian = {{ path = "{compiler}" }}
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "build.rs").write_text('fn main() { carnelian::build("src"); }', encoding="utf-8")
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "main.rs").write_text(
+        'pub mod raw;\ninclude!(concat!(env!("OUT_DIR"), "/carnelian.rs"));\n'
+        "fn main() { demo::main(); }\n",
+        encoding="utf-8",
+    )
+    (src / "raw.rs").write_text(RAW, encoding="utf-8")
+    (src / "demo.crn").write_text(DEMO, encoding="utf-8")
+    monkeypatch.setenv("CARNELIAN_STEPS", "1")
+    target = cargo_build(tmp_path)
+    binary = target / ("borrowed_calls.exe" if os.name == "nt" else "borrowed_calls")
+    ran = subprocess.run([binary], capture_output=True, text=True, check=False)
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout.splitlines() == ["42", "42", "42", "16", "16", "22"]
+
+
+RAW = """
+#[derive(Clone)]
+pub struct Page(i64);
+impl Page {
+    pub fn read(&self) -> i64 { self.0 }
+}
+
+pub struct Folder(Page);
+impl Folder {
+    pub fn new(n: i64) -> Self { Self(Page(n)) }
+    pub fn page(&self) -> &Page { &self.0 }
+    pub fn take(self) -> i64 { self.0.0 }
+}
+
+pub fn call(f: impl Fn(i64) -> i64) -> i64 { f(10) + f(4) }
+"""
+
+DEMO = """
+from rust.crate.raw import Folder, call
+
+
+def add(n: int) -> int:
+    return n + 1
+
+
+def relay(f: (int) -> int) -> int:
+    return call(f)
+
+
+def main():
+    folder = Folder(42)
+    old = folder.page()
+    print(folder.page().read())
+    print(folder.take())
+    print(old.read())
+    print(call(add))
+    print(relay(add))
+    offset = 4
+    print(call(lambda n: n + offset))
+"""
