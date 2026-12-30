@@ -80,6 +80,7 @@ impl Flow<'_> {
                 self.takes_in(args[0], &items);
                 Owned::default()
             }
+            Does::HandsOver => self.gives_away(args[0]),
             Does::As => self.of(args[0]),
 
             // Everything else makes something new of what is in the things that it gets.

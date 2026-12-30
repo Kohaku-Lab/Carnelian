@@ -2,12 +2,62 @@
 
 use crate::homes::flow::Flow;
 use crate::homes::owners::{Owned, Owner};
-use crate::homes::refused;
+use crate::homes::{refused, views};
 use crate::program::Mode;
-use crate::steps::{Link, Place, Slot};
+use crate::steps::{Link, Place, Slot, Step};
 use crate::types::Type;
 
 impl Flow<'_> {
+    /// Every input needs a value, but replacing a name does not need the old one.
+    pub fn check_reads(&mut self, step: &Step) {
+        let mut read = |slot: Slot| {
+            if self.state.as_ref().is_some_and(|state| state[slot].gone) {
+                if let Some(name) = &self.body.slots[slot].name {
+                    self.found.push(refused::gone(name, self.span));
+                }
+            }
+        };
+
+        match step {
+            Step::Make { what, .. } => views::parts(what).into_iter().for_each(read),
+            Step::Call { args, .. } | Step::Try { args, .. } => args.iter().copied().for_each(read),
+            Step::Choose { on, .. } | Step::Open { on, .. } => read(*on),
+            Step::Leave { with, .. } => with.iter().copied().for_each(read),
+            Step::Name { place, .. } | Step::Put { place, .. } => {
+                if let Step::Put { from, .. } = step {
+                    read(*from);
+                    if place.path.is_empty() {
+                        return;
+                    }
+                }
+
+                read(place.root);
+                for link in &place.path {
+                    if let Link::Item(at) | Link::Key(at) = link {
+                        read(*at);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Only the name being handed over loses its value, not a different name for the object.
+    pub fn gives_away(&mut self, slot: Slot) -> Owned {
+        let kept = &self.body.slots[slot];
+        if let Some(name) = &kept.name {
+            if kept.given.is_some() && !kept.is_own && !matches!(kept.ty, Type::Str | Type::Bytes) {
+                self.found.push(refused::borrowed(name, &kept.ty, self.span));
+            }
+        }
+
+        let owned = self.of(slot);
+        if let Some(all) = &mut self.state {
+            all[slot].gone = true;
+        }
+        owned
+    }
+
     /// Whose the value of a slot may be.
     pub fn of(&self, slot: Slot) -> Owned {
         self.state.as_ref().map(|all| all[slot].clone()).unwrap_or_default()

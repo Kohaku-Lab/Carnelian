@@ -5,6 +5,20 @@ use crate::homes::owners::Owner;
 use crate::source::Span;
 use crate::steps::{Body, Slot};
 
+/// Another use of a name after it has handed over its value.
+pub fn gone(name: &str, span: Span) -> Diagnostic {
+    let message = format!("`{name}` may already have been given away");
+    Diagnostic::new(Kind::Type, span, message)
+        .or("give it a new value first", format!("{name} = ..."))
+}
+
+/// A call would take an object that belongs to the caller.
+pub fn borrowed(name: &str, ty: &crate::types::Type, span: Span) -> Diagnostic {
+    let message = format!("`{name}` belongs to the caller and cannot be given away");
+    Diagnostic::new(Kind::Type, span, message)
+        .or("take it in the first line", format!("{name}: own {ty}"))
+}
+
 /// Something changes that somebody else has, and the first line of the function does not say so.
 pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic {
     let own = |name: &str| ("change one of your own", format!("own = clone({name})"));

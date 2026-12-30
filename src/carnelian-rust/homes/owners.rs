@@ -50,6 +50,8 @@ pub struct Owned {
     pub inside: Shares,
     /// Whose the last item of a list may be, as long as nothing came behind it.
     pub last: Option<Box<Owned>>,
+    /// Whether the name has handed over its value on any path here.
+    pub gone: bool,
 }
 
 impl Owned {
@@ -57,7 +59,7 @@ impl Owned {
     pub fn by(owner: &Owner, ty: &Type, reach: &Reach) -> Self {
         let mut inside = Shares::default();
         reach.inside(ty.bare()).iter().for_each(|one| inside.joins(&Shares::one(owner, one)));
-        Self { itself: Shares::one(owner, ty), inside, last: None }
+        Self { itself: Shares::one(owner, ty), inside, ..Self::default() }
     }
 
     /// Everything that somebody may have of it.
@@ -79,7 +81,7 @@ impl Owned {
 
     /// What is one step inside of it.
     pub fn part(&self) -> Self {
-        Self { itself: self.inside.clone(), inside: self.inside.clone(), last: None }
+        Self { itself: self.inside.clone(), inside: self.inside.clone(), ..Self::default() }
     }
 
     /// The same for a value of the type `ty`: only what that type can be, and can hold.
@@ -88,11 +90,17 @@ impl Owned {
         for (owner, _) in self.itself.only(|from| reach.holds(from, ty)).iter() {
             itself.joins(&Shares::one(owner, ty));
         }
-        Self { itself, inside: self.inside.only(|from| reach.meet(from, ty)), last: self.last }
+        Self {
+            itself,
+            inside: self.inside.only(|from| reach.meet(from, ty)),
+            last: self.last,
+            gone: false,
+        }
     }
 
     /// Either this or the other.
     pub fn joins(&mut self, other: &Owned) {
+        self.gone |= other.gone;
         self.itself.joins(&other.itself);
         self.inside.joins(&other.inside);
         if self.last != other.last {

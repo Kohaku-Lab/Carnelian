@@ -28,6 +28,8 @@ pub struct Flow<'a> {
     behind: HashMap<usize, State>,
     again: HashMap<usize, State>,
     failed: HashMap<usize, State>,
+    /// The blocks around this line and what runs on the way out of them.
+    around: Vec<(Way, &'a [Line])>,
     pub summary: Summary,
     pub found: Vec<Diagnostic>,
     pub span: Span,
@@ -55,6 +57,7 @@ impl<'a> Flow<'a> {
             behind: HashMap::new(),
             again: HashMap::new(),
             failed: HashMap::new(),
+            around: Vec::new(),
             summary: Summary { takes: takes.collect(), ..Summary::default() },
             found: Vec::new(),
             span: Span::new(0, 0),
@@ -69,17 +72,18 @@ impl<'a> Flow<'a> {
     }
 
     /// Line after line.
-    fn lines(&mut self, lines: &[Line]) {
+    fn lines(&mut self, lines: &'a [Line]) {
         for line in lines {
             self.span = line.span;
             if self.state.is_some() {
+                self.check_reads(&line.step);
                 self.step(&line.step);
             }
         }
     }
 
     /// One step.
-    fn step(&mut self, step: &Step) {
+    fn step(&mut self, step: &'a Step) {
         match step {
             Step::Make { into, what } => self.make(*into, what),
             Step::Name { into, place } => {
@@ -131,9 +135,10 @@ impl<'a> Flow<'a> {
     }
 
     /// A step that others leave.
-    fn nested(&mut self, step: &Step) {
+    fn nested(&mut self, step: &'a Step) {
         match step {
             Step::Loop { way, body } => {
+                self.around.push((Way::Behind(*way), &[]));
                 // Once more until a round brings nothing new.
                 loop {
                     let before = self.state.clone();
@@ -147,21 +152,24 @@ impl<'a> Flow<'a> {
                         break;
                     }
                 }
+                self.around.pop();
                 self.state = self.behind.remove(way).flatten();
             }
 
             Step::Scope { way, body, closes } => {
+                self.around.push((Way::Behind(*way), closes));
                 self.lines(body);
+                self.around.pop();
                 join(&mut self.state, self.behind.remove(way).flatten());
                 self.lines(closes);
             }
             Step::Catch { number, body, handlers } => {
-                let before = self.state.clone();
+                self.around.push((Way::Failed(Exit::Try(*number)), &[]));
                 self.lines(body);
+                self.around.pop();
                 let mut after = self.state.take();
 
-                let mut failed = before;
-                join(&mut failed, self.failed.remove(number).flatten());
+                let failed = self.failed.remove(number).flatten();
                 for one in handlers {
                     self.state = failed.clone();
                     self.lines(&one.body);
@@ -174,7 +182,7 @@ impl<'a> Flow<'a> {
     }
 
     /// Something new, with others in it.
-    fn make(&mut self, into: Slot, what: &Make) {
+    fn make(&mut self, into: Slot, what: &'a Make) {
         if let Make::Int(number) = what {
             self.numbers.insert(into, *number);
         }
@@ -196,9 +204,11 @@ impl<'a> Flow<'a> {
 
             // It may run whenever somebody calls it, with what is around it now.
             Make::Closure { body, .. } => {
-                let around = self.state.clone();
+                let around = std::mem::take(&mut self.around);
+                let state = self.state.clone();
                 self.lines(body);
-                self.state = around;
+                self.state = state;
+                self.around = around;
                 Vec::new()
             }
             _ => Vec::new(),
@@ -209,6 +219,22 @@ impl<'a> Flow<'a> {
         self.gets(into, owned);
     }
 
+    /// Every `finally` between this line and its destination.
+    fn closes_before(&mut self, to: Way) {
+        let target = if let Way::Again(way) = to { Way::Behind(way) } else { to };
+        let from = self.around.iter().rposition(|(way, _)| *way == target).map_or(0, |at| at + 1);
+        if self.around[from..].iter().all(|(_, closes)| closes.is_empty()) {
+            return;
+        }
+
+        let around = self.around.clone();
+        for at in (from..around.len()).rev() {
+            self.around.truncate(at);
+            self.lines(around[at].1);
+        }
+        self.around = around;
+    }
+
     /// Goes on somewhere else.
     fn leaves(&mut self, to: Way, with: Option<Slot>) {
         if let (Way::Caller, Some(with)) = (to, with) {
@@ -216,6 +242,9 @@ impl<'a> Flow<'a> {
             self.summary.gives.joins(&owned);
         }
 
+        if !matches!(to, Way::Stop | Way::Never) {
+            self.closes_before(to);
+        }
         let state = self.state.take();
         let there = match to {
             Way::Behind(way) => self.behind.entry(way),

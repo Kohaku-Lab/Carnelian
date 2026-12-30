@@ -1,0 +1,25 @@
+show
+call t2 = Holds(xs#0)
+name xs#1 = t2
+call Builtin(Print)(xs#1)
+
+main
+make t3 = Int(2)
+make t4 = Int(0)
+call walk5 = Range { is_back: false }(t4, t3)
+loop 1:
+  call t6 = Next(walk5)
+  open t6 as Some(t7), or
+    leave behind 1
+  name i = t7
+  make t8 = [i]
+  name xs = t8
+  call t9 = HandsOver(xs)
+  call show(t9)
+make t10 = Int(3)
+make t11 = [t10]
+name other = t11
+call t12 = HandsOver(other)
+call show(t12)
+make t13 = Text("done")
+call Builtin(Print)(t13)

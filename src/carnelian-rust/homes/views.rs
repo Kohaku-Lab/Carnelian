@@ -36,7 +36,7 @@ fn held(step: &Step) -> Vec<Slot> {
 }
 
 /// The slots that something new is made of.
-fn parts(what: &Make) -> Vec<Slot> {
+pub(super) fn parts(what: &Make) -> Vec<Slot> {
     match what {
         Make::Some(one) => vec![*one],
         Make::Tuple(all) | Make::List(all) | Make::Set(all) => all.clone(),

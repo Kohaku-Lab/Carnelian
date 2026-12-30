@@ -1,0 +1,69 @@
+"""After an owner has taken the object, the name needs a fresh value."""
+
+
+class Low(Exception):
+    count: int
+
+
+def empty(xs: own list[int]):
+    xs.clear()
+
+
+def checked(xs: own list[int]) raise Low:
+    if not xs:
+        raise Low(0)
+
+
+def later():
+    xs = [1]
+    empty(xs)
+    print(xs)  # wrong
+
+
+def another_round():
+    xs = [2]
+    for _ in range(2):
+        empty(xs)  # wrong
+
+
+def branch(flag: bool):
+    xs = [3]
+    if flag:
+        empty(xs)
+    xs[0] = 7  # wrong
+
+
+def failed():
+    xs = [4]
+    try:
+        checked(xs)
+    except Low:
+        print(xs)  # wrong
+
+
+def not_ours(xs: list[int]):
+    empty(xs)  # wrong
+
+
+def forward(xs: own list[int]):
+    empty(xs)
+    print(xs)  # wrong
+
+
+def fresh():
+    xs = [1]
+    empty(xs)
+    try:
+        xs = [2]
+        raise Low(0)
+    except Low:
+        print(xs)
+
+
+def cleanup():
+    xs = [3]
+    try:
+        empty(xs)
+        return
+    finally:
+        print(xs)  # wrong

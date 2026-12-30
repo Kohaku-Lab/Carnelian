@@ -1,0 +1,14 @@
+"""Giving a name a new value lets it be used again, including on the next round."""
+
+
+def show(xs: own list[int]):
+    print(xs)
+
+
+def main():
+    for i in range(2):
+        xs = [i]
+        show(xs)
+    other = [3]
+    show(other)
+    print("done")
