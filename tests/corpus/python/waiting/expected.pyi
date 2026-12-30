@@ -12,7 +12,7 @@ class Clock:
     def wait(self) -> int: ...
 
 class Timer:
-    """Waits while others go on."""
+    """Waits, and counts how often."""
 
     seconds: float
     count: int

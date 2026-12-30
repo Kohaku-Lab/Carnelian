@@ -92,7 +92,7 @@ class Drawer:
     def long(self) -> list[str]:
         """The names with more than three characters."""
 
-    def all(self) -> Sequence[str]:
+    def all(self) -> list[str]:
         """Every name."""
 
 def mirrored(pair: tuple[int, str], rest: tuple[list[int], bool]) -> tuple[str, int, list[int]]: ...
