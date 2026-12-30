@@ -58,7 +58,6 @@ impl Stepped<'_, '_> {
         let one = || Box::new(self.local(args[0]));
 
         Some(match does {
-            Does::Spread => ExprKind::Spread(self.locals(args)),
             Does::Options(reserved) => {
                 ExprKind::Options { parts: self.locals(args), reserved: reserved.clone() }
             }

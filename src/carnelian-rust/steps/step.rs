@@ -233,8 +233,6 @@ pub enum Does {
     },
     /// A text from pieces: what stands there, or the next value in the way it says.
     Format(Vec<Result<String, Spec>>),
-    /// A fresh list or dict of what is in several, one behind the other.
-    Spread,
     /// Named arguments from dicts, without the names that are taken.
     Options(Vec<String>),
     /// Takes an entry out of a dict, or an item out of a list.

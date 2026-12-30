@@ -1,0 +1,110 @@
+total
+call t3 = Builtin(Sum)(items)
+make t4 = Text("bonus")
+make t5 = Int(0)
+call t6 = Part(Get)(options, t4, t5)
+call t7 = Compute(Add)(t3, t6)
+call t8 = Compute(Add)(t7, limit)
+leave to the caller with t8
+
+add
+make t1 = Int(7)
+call Part(Append)(row, t1)
+make t2 = Int(9)
+leave to the caller with t2
+
+change
+make t1 = Int(8)
+make t2 = Text("bonus")
+put rates[t2] = t1
+make t3 = Int(0)
+leave to the caller with t3
+
+main
+make t11 = Int(1)
+make t12 = [t11]
+name row = t12
+make t13 = [row]
+name rows = t13
+make t14 = []
+call Part(Extend)(t14, rows)
+call Part(Extend)(t14, rows)
+name both = t14
+make t15 = Int(2)
+call Part(Append)(row, t15)
+call Builtin(Print)(both)
+make t16 = Text("bonus")
+make t17 = Int(3)
+make t18 = {t16: t17}
+name rates = t18
+call t19 = Builtin(Dict)(rates)
+name copy = t19
+make t20 = Int(7)
+make t21 = Text("bonus")
+put copy[t21] = t20
+make t22 = []
+call Part(Extend)(t22, row)
+make t23 = Int(0)
+call t24 = Options(["limit"])(rates)
+call t25 = total(t22, t23, t24)
+make t26 = []
+call Part(Extend)(t26, row)
+make t27 = Int(0)
+call t28 = Options(["limit"])(copy)
+call t29 = total(t26, t27, t28)
+call Builtin(Print)(t25, t29)
+make t30 = []
+call Part(Extend)(t30, row)
+call t31 = add(row)
+make t32 = [t31]
+call Part(Extend)(t30, t32)
+call Builtin(Print)(t30, row)
+make t33 = []
+make t34 = Int(0)
+call t35 = Options([])(rates)
+make t36 = Text("other")
+call t37 = change(rates)
+make t38 = {t36: t37}
+call t39 = Options(["limit"])(t35, t38)
+call t40 = total(t33, t34, t39)
+call Builtin(Print)(t40, rates)
+make t41 = []
+name items_0 = t41
+make t42 = {}
+call Part(Update)(t42, copy)
+name options_1 = t42
+call t43 = change(copy)
+name limit_2 = t43
+call t44 = Options(["limit"])(options_1)
+call t45 = total(items_0, limit_2, t44)
+call Builtin(Print)(t45, copy)
+make t46 = []
+call Part(Extend)(t46, row)
+name printed0 = t46
+call t47 = add(row)
+name printed1 = t47
+make t48 = Text(" ")
+make t49 = []
+make t50 = []
+make t51 = Int(0)
+name t52 = t51
+loop 1:
+  call t53 = Count(printed0)
+  call t54 = Compare(Less)(t52, t53)
+  if not t54:
+    leave behind 1
+  name t55 = printed0[t52]
+  make t56 = Int(1)
+  call t57 = Compute(Add)(t52, t56)
+  put t52 = t57
+  name one = t55
+  call t58 = Builtin(Str)(one)
+  call Part(Append)(t50, t58)
+call Part(Extend)(t49, t50)
+call t59 = Builtin(Str)(printed1)
+make t60 = [t59]
+call Part(Extend)(t49, t60)
+call t61 = Part(Join)(t48, t49)
+make t62 = Text("")
+make t63 = Text("\n")
+call t64 = Builtin(PrintWith(false))(t61, t62, t63)

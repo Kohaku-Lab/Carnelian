@@ -79,7 +79,7 @@ impl Lowerer<'_> {
             Function::Repr => (self.repr_text(first), Rep::New),
             Function::Len => (self.len(first), Rep::Plain),
             Function::Clone => (self.asked_for(first), Rep::New),
-            Function::Dict => (self.owned(first), Rep::New),
+            Function::Dict => (self.contents(first), Rep::New),
 
             Function::Bytes => match &first.ty {
                 Type::List(item) if **item == Type::Int => {

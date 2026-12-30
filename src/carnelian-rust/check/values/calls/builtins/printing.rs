@@ -1,7 +1,7 @@
 //! A call of print with arguments from an iterable.
 
 use crate::check::checker::Checker;
-use crate::check::values::calls::packing::unpacks;
+use crate::check::values::calls::packing::{snapshot, unpacks};
 use crate::check::values::collections::Part;
 use crate::program::{Comprehension, Expr, ExprKind, Role, Source};
 use crate::source::Span;
@@ -27,6 +27,7 @@ impl Checker {
                 _ => (self.value(&arg.value), false),
             };
 
+            let value = if spread && at + 1 < args.len() { snapshot(value) } else { value };
             let name = format!("printed{at}");
             let var = self.variable(&name, value.ty.clone(), Role::Waiting, span);
             self.land(var, &value);

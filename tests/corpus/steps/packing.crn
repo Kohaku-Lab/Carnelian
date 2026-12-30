@@ -1,0 +1,31 @@
+"""Argument collections have fresh outer storage and keep the items inside."""
+
+
+def total(*items: int, limit: int = 0, **options: int) -> int:
+    return sum(items) + options.get("bonus", 0) + limit
+
+
+def add(mutable row: list[int]) -> int:
+    row.append(7)
+    return 9
+
+
+def change(mutable rates: dict[str, int]) -> int:
+    rates["bonus"] = 8
+    return 0
+
+
+def main():
+    row = [1]
+    rows = [row]
+    both = [*rows, *rows]
+    row.append(2)
+    print(both)
+    rates = {"bonus": 3}
+    copy = dict(rates)
+    copy["bonus"] = 7
+    print(total(*row, **rates), total(*row, **copy))
+    print([*row, add(row)], row)
+    print(total(**rates, other=change(rates)), rates)
+    print(total(**copy, limit=change(copy)), copy)
+    print(*row, add(row))

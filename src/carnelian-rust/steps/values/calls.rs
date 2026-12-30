@@ -71,10 +71,6 @@ impl Writer {
                 (Does::Slice { has: ends.map(Option::is_some) }, args)
             }
 
-            ExprKind::Spread(parts) => (Does::Spread, self.values(parts)),
-            ExprKind::Options { parts, reserved } => {
-                (Does::Options(reserved.clone()), self.values(parts))
-            }
             ExprKind::Format(pieces) => self.formatted(pieces),
             _ => return None,
         })

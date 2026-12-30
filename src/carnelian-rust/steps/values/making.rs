@@ -28,11 +28,40 @@ impl Writer {
                 into
             }
 
+            ExprKind::Spread(parts) => self.expanded(parts, &value.ty),
+            ExprKind::Options { parts, reserved } => self.options(parts, reserved, &value.ty),
             ExprKind::Test(test) => self.tested(test),
             ExprKind::Sort(sort) => self.sorted(sort, false),
             ExprKind::Sorted(sort) => self.sorted(sort, true),
             _ => return None,
         })
+    }
+
+    /// An expansion reads each collection before evaluating the following part.
+    fn expanded(&mut self, parts: &[Expr], ty: &Type) -> Slot {
+        let (empty, add) = match ty {
+            Type::List(_) => (Make::List(Vec::new()), Method::Extend),
+            Type::Dict(..) => (Make::Dict(Vec::new()), Method::Update),
+            _ => return self.misses("this expansion"),
+        };
+        let into = self.make(empty, ty.clone());
+        for part in parts {
+            let from = self.value(part);
+            self.push(Step::Call { into: None, does: Does::Part(add), args: vec![into, from] });
+        }
+        into
+    }
+
+    /// Merge each dictionary before the next argument may change it or have effects.
+    fn options(&mut self, parts: &[Expr], reserved: &[String], ty: &Type) -> Slot {
+        let mut options = None;
+        for (at, part) in parts.iter().enumerate() {
+            let mut args: Vec<_> = options.into_iter().collect();
+            args.push(self.value(part));
+            let fixed = if at + 1 == parts.len() { reserved.to_vec() } else { Vec::new() };
+            options = Some(self.call(Does::Options(fixed), args, ty.clone()));
+        }
+        options.unwrap_or_else(|| self.make(Make::Dict(Vec::new()), ty.clone()))
     }
 
     /// A list or a set with a value for each item.

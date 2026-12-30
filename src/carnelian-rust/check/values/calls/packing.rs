@@ -77,20 +77,22 @@ impl Checker {
             };
 
             for part in parts {
-                if part.may_act_or_stop() && !matches!(part.kind, ExprKind::Lend(_)) {
+                let reads = param.passing.collects()
+                    && !matches!(part.kind, ExprKind::List(_) | ExprKind::Dict(_));
+                if reads || (part.may_act_or_stop() && !matches!(part.kind, ExprKind::Lend(_))) {
                     let when =
                         if omitted.contains(&at) { (2, at) } else { (position, part.span.start) };
-                    active.push((when, param.name.as_str(), part));
+                    active.push((when, param.name.as_str(), part, reads));
                 }
             }
         }
-        if active.iter().map(|(at, _, _)| at).is_sorted() {
+        if active.iter().map(|(at, ..)| at).is_sorted() {
             return Vec::new();
         }
 
-        active.sort_by_key(|(at, _, _)| *at);
+        active.sort_by_key(|(at, ..)| *at);
         let mut waiting = Vec::new();
-        for (i, (_, name, part)) in active.into_iter().enumerate() {
+        for (i, (_, name, part, reads)) in active.into_iter().enumerate() {
             let name = format!("{name}_{i}");
             let (ty, span) = (part.ty.clone(), part.span);
             let var = self.variable(&name, ty, Role::Waiting, span);
@@ -101,6 +103,7 @@ impl Checker {
                     part.kind = ExprKind::Give(Box::new(self.local(var, span)));
                     *inner
                 }
+                _ if reads => snapshot(value),
                 _ => value,
             };
             self.land(var, &value);
@@ -209,6 +212,12 @@ impl Checker {
             extra.named.push((false, Expr { kind, span }));
         }
     }
+}
+
+/// What an expansion contributes before the following argument runs.
+pub(super) fn snapshot(value: program::Expr) -> program::Expr {
+    let (span, ty) = (value.span, value.ty.clone());
+    program::Expr { kind: ExprKind::Spread(vec![value]), ty, span }
 }
 
 /// The list or dictionary of extra values, including the empty case.

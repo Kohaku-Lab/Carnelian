@@ -26,6 +26,15 @@ impl Lowerer<'_> {
         Expr::Entries(entries.collect())
     }
 
+    /// A collection's contents, preserving the identity of any objects inside it.
+    pub fn contents(&mut self, value: &program::Expr) -> Expr {
+        if matches!(value.kind, ExprKind::Local(var) if self.plan.shared.contains(&var)) {
+            self.plain(value).method("clone", vec![])
+        } else {
+            self.owned(value)
+        }
+    }
+
     /// Adds entries and collections to a fresh list or dict in their written order.
     pub fn spread(&mut self, parts: &[program::Expr], ty: &Type, span: Span) -> Expr {
         let name = self.plan.free("out");
@@ -58,7 +67,7 @@ impl Lowerer<'_> {
 
     /// Combines named arguments whose keys are known only when the program runs.
     pub fn options(&mut self, parts: &[program::Expr], reserved: &[String], span: Span) -> Expr {
-        let maps = Expr::Array(parts.iter().map(|part| self.owned(part)).collect());
+        let maps = Expr::Array(parts.iter().map(|part| self.contents(part)).collect());
         let fixed = Expr::Array(reserved.iter().cloned().map(Expr::Text).collect()).borrow();
         let args = vec![maps, fixed, self.line(span)];
         self.help(Helper::Options, args)
