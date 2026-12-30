@@ -7,4 +7,5 @@ mod repr;
 mod shown;
 
 pub use records::{fields, record, record_bound};
+pub use repr::contains_bytes;
 pub use shown::Words;

@@ -44,7 +44,7 @@ impl Words<'_> {
 }
 
 /// Only the immediate structural types share the representation of their elements.
-fn contains_bytes(ty: &Type) -> bool {
+pub fn contains_bytes(ty: &Type) -> bool {
     match ty {
         Type::Bytes => true,
         Type::List(t) | Type::Set(t) | Type::Maybe(t) | Type::Own(t) => contains_bytes(t),

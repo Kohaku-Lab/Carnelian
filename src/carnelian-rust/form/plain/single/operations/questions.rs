@@ -2,6 +2,8 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, Sign, StmtKind};
+use crate::form::words::contains_bytes;
+use crate::homes::{Home, Layer};
 use crate::layout;
 use crate::program::Comparison;
 use crate::steps::Slot;
@@ -60,6 +62,19 @@ impl Plain<'_> {
         let kind =
             StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(copy) };
         Expr::Block { body: vec![self.at_hand(kind)], value: Box::new(Expr::Name(name)) }.borrow()
+    }
+
+    /// What becomes text. A pointer says which one it is, so that what holds itself is written once.
+    pub(super) fn written(&mut self, slot: Slot) -> Expr {
+        let ty = &self.body.slots[slot].ty;
+        let is_shared = matches!(self.homes.kinds[slot], Home::Shared | Home::View(Layer::Pointer));
+
+        match ty {
+            Type::List(_) | Type::Set(_) | Type::Dict(..) if is_shared && !contains_bytes(ty) => {
+                self.lent(slot)
+            }
+            _ => self.examined(slot),
+        }
     }
 
     /// Membership compares the stored key, not the data behind its pointer.

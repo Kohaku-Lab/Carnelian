@@ -28,7 +28,7 @@ impl Plain<'_> {
         }
         let body = self.body;
         let all = |this: &mut Self| {
-            args.iter().map(|&slot| (&body.slots[slot].ty, this.examined(slot))).collect()
+            args.iter().map(|&slot| (&body.slots[slot].ty, this.written(slot))).collect()
         };
 
         match (word, does) {
@@ -85,7 +85,8 @@ impl Plain<'_> {
     fn argument_word(&mut self, word: &str, does: &Does, slot: Slot) -> Expr {
         let ty = &self.body.slots[slot].ty;
         let value = match word {
-            "shown" | "repr" | "hash" => self.examined(slot),
+            "shown" | "repr" => self.written(slot),
+            "hash" => self.examined(slot),
             _ => self.looked_at(slot),
         };
         match word {
