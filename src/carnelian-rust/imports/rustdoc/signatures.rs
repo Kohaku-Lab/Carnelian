@@ -97,7 +97,9 @@ fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<
         None => (output.clone(), None),
     };
 
-    let gives = match super::types::iterator(doc, &value, scope) {
+    let special = super::types::iterator(doc, &value, scope)
+        .or_else(|| super::shapes::vector_view(doc, &value, scope));
+    let gives = match special {
         Some(iterator) => iterator,
         None => shape(doc, &value, scope).map_err(|what| format!("it gives {what}"))?,
     };

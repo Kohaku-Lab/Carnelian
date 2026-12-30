@@ -37,6 +37,21 @@ pub fn shape(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
     }
 }
 
+/// A borrowed vector result, including one inside `Option`, read as a slice.
+pub(super) fn vector_view(doc: Doc, value: &Json, scope: &Scope) -> Option<Shape> {
+    let path = value.get("resolved_path");
+    let optional = path.get("path").text().rsplit("::").next() == Some("Option");
+    let ty = if optional { *types_of(path).first()? } else { value };
+    let reference = ty.get("borrowed_ref");
+    if reference.get("is_mutable").is_true() {
+        return None;
+    }
+
+    let list @ Shape::List(_) = shape(doc, reference.get("type"), scope).ok()? else { return None };
+    let view = Shape::Seen(Box::new(list));
+    Some(if optional { Shape::Maybe(Box::new(view)) } else { view })
+}
+
 /// The words for a type that only the call knows.
 pub fn chosen_by_call() -> String {
     "a type that is chosen by the call".to_owned()

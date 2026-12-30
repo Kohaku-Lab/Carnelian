@@ -203,7 +203,10 @@ impl Checker {
 
     /// Checks that a call does not lend a part of a value that somebody may change later.
     fn gives_no_part(&mut self, gives: &Shape, ty: &Type, name: &str, span: Span) {
-        let is_part = |one: &Shape| matches!(one, Shape::TypeRef(..) | Shape::Seen(_));
+        let is_part = |one: &Shape| match one {
+            Shape::Seen(item) => !matches!(**item, Shape::List(_)),
+            _ => matches!(one, Shape::TypeRef(..)),
+        };
         if gives.has(&is_part) && ty.can_change() && ty.foreign().is_none() {
             let message = format!("`{name}` gives a part of something that can change");
             let wrong = Diagnostic::new(Kind::Type, span, message);

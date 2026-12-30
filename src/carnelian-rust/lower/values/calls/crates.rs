@@ -195,6 +195,9 @@ impl Lowerer<'_> {
                 Shape::Seen(one) if matches!(**one, Shape::OwnText) => {
                     (made.method("map", vec![Expr::name("String::as_str")]), Rep::Inside)
                 }
+                Shape::Seen(one) if matches!(**one, Shape::List(_)) => {
+                    (made.method("map", vec![Expr::name("Vec::as_slice")]), Rep::Inside)
+                }
                 Shape::Text | Shape::Items(_) | Shape::Bytes => (made, Rep::Inside),
                 Shape::TypeRef(..) | Shape::Seen(_) => (made, Rep::Inside),
 

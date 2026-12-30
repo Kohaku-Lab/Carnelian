@@ -61,6 +61,15 @@ impl Copies<'_> {
         }
     }
 
+    /// Names kept by the arguments to a Rust method that borrows its receiver.
+    fn borrowed_call(&mut self, call: &crate::program::RustCall) {
+        if let Some(of) = &call.of {
+            let read = of.root().is_some_and(|root| call.looks_into.contains(&root));
+            self.value(of, read);
+        }
+        call.args.iter().for_each(|arg| self.value(arg, false));
+    }
+
     /// Collects them from a value. `is_read` says that what is around it only looks at its items.
     fn value(&mut self, value: &Expr, is_read: bool) {
         // Only an order can change where there are references. The items cannot.
@@ -69,16 +78,15 @@ impl Copies<'_> {
         }
 
         match &value.kind {
-            ExprKind::Local(var) => {
-                if !is_read {
-                    self.found.insert(*var);
-                }
+            ExprKind::Local(var) if !is_read => {
+                self.found.insert(*var);
             }
 
             ExprKind::Truth(of) => self.value(of, true),
             ExprKind::Field { of, .. } => self.value(of, is_read || is_object(of)),
 
             // An object that is only read stays where it is.
+            ExprKind::Rust(call) if !call.looks_into.is_empty() => self.borrowed_call(call),
             ExprKind::CallMethod { changes: false, .. } => self.call(value),
             ExprKind::Call { function, .. } if !function.ends_with("::new") => self.call(value),
 

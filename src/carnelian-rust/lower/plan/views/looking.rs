@@ -1,5 +1,6 @@
 //! Which names can be a reference to something that stays where it is.
 
+use crate::imports::Shape;
 use crate::lower::plan::uses::Uses;
 use crate::lower::plan::views::copies::Copies;
 use crate::lower::plan::views::Views;
@@ -20,6 +21,13 @@ pub fn can_look(value: &Expr, uses: &Uses, copies: &Copies, views: &Views) -> bo
 /// Whether `value` produces a borrowed view (`&str`, `&[T]`, `&V`, or `Option<&V>`) directly.
 fn is_borrowed_expr(value: &Expr) -> bool {
     match &value.kind {
+        ExprKind::Rust(call) => match &call.gives {
+            Shape::Maybe(inner) => {
+                matches!(**inner, Shape::TypeRef(..) | Shape::Seen(_) | Shape::Text)
+            }
+            _ => false,
+        },
+
         ExprKind::Choice { .. } => value.ty == Type::Str,
         ExprKind::Slice { of, step: None, .. } => matches!(of.ty, Type::Str | Type::Bytes),
         ExprKind::Index { of, .. } => of.ty == Type::Str,
@@ -76,6 +84,11 @@ pub fn lent_roots(value: &Expr) -> Option<Vec<VarId>> {
             lent_roots(of)
         }
 
+        ExprKind::Rust(call) if is_borrowed_expr(value) => {
+            let receiver = call.of.as_ref()?;
+            let root = receiver.root()?;
+            (call.temporary.is_none() && call.looks_into == [root]).then_some(vec![root])
+        }
         ExprKind::Choice { yes, no, .. } if value.ty == Type::Str => both_roots(yes, no),
         ExprKind::Method { method: Method::SetDefault, .. } => None,
         ExprKind::Method { method: Method::Get, of, args } if matches!(of.ty, Type::Dict(..)) => {

@@ -31,6 +31,9 @@ pub(super) fn read(scope: &mut Scope, doc: Doc, generics: &Json) -> Result<(), S
         let bound = rule.get("bound_predicate");
         let ty = bound.get("type");
         let bounds = bound.get("bounds").items();
+        if text_key(doc, ty, bounds, scope) {
+            continue;
+        }
         if !bounds.iter().all(plain_trait) {
             return Err(why.to_owned());
         }
@@ -45,6 +48,31 @@ pub(super) fn read(scope: &mut Scope, doc: Doc, generics: &Json) -> Result<(), S
         scope.open.push(Open { name, traits, equalities });
     }
     Ok(())
+}
+
+/// A lookup by `&str` under `String: Borrow<Q>, Q: ?Sized + Eq + Ord + Hash`.
+fn text_key(doc: Doc, ty: &Json, bounds: &[Json], scope: &mut Scope) -> bool {
+    let [bound] = bounds else { return false };
+    let of = bound.get("trait_bound").get("trait");
+    if doc.written_at(ty.get("resolved_path").get("id")).as_deref() != Some("alloc::string::String")
+        || doc.written_at(of.get("id")).as_deref() != Some("core::borrow::Borrow")
+    {
+        return false;
+    }
+    let Some(key) = types_of(of).first().map(|ty| ty.get("generic").text()) else { return false };
+    let Some(param) = scope.open.iter().find(|p| p.name == key) else { return false };
+
+    let allowed = ["std::cmp::Ord", "std::cmp::Eq", "std::hash::Hash", "?Sized"];
+    let unsized_key = param.traits.iter().any(|t| t == "?Sized");
+    if !unsized_key
+        || !param.equalities.is_empty()
+        || !param.traits.iter().all(|t| allowed.contains(&t.as_str()))
+    {
+        return false;
+    }
+    scope.open.retain(|p| p.name != key);
+    scope.name(key, Shape::Text);
+    true
 }
 
 /// `I: Iterator<Item = B>, B: Borrow<X>` is satisfied by an iterator of `X` itself.

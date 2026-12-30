@@ -32,6 +32,34 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_read_json_catalog_views(folder: Path):
+    """Read an optional array and look up fields without copying the array or each object."""
+    program = """from rust.serde_json import from_str, Value
+
+
+def main():
+    source = '[{"name":"tea"},{"name":"milk"},{"price":2},null]'
+    document = from_str[Value](source) or stop
+    items = document.as_array()
+    if items is not None:
+        for item in items:
+            fields = item.as_object()
+            if fields is not None:
+                name = fields.get("name")
+                if name is not None:
+                    print(name.as_str())
+        print(len(items))
+"""
+    assert run(folder, program) == (0, "tea\nmilk\n4\n", "")
+    made = subprocess.check_output(
+        [sys.executable, "-m", "carnelian", "build", "main.crn"], cwd=folder, encoding="utf-8"
+    )
+    assert ".as_array().map(Vec::as_slice)" in made
+    assert "to_vec" not in made and ".clone" not in made
+    code, _, error = run(folder, program.replace('fields.get("name")', "fields.get(0)"))
+    assert code != 0 and "str" in error and "int" in error, error
+
+
 def test_crate_ordering_requires_ord_for_sorting_and_keys(folder: Path):
     """Use Ord for reduction and sorting, including a computed key and non-Copy contents."""
     program = """from rust.std.cmp import Reverse
