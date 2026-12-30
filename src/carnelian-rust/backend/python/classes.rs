@@ -9,6 +9,8 @@ use crate::program::by_steps;
 
 /// How an object is carried between Python and Rust on one thread.
 const SHARED: &str = include_str!("sources/classes/shared.rs");
+/// An independent copy of the outer data for handwritten Rust functions.
+const DATA: &str = include_str!("sources/classes/data.rs");
 
 /// Writes a class with its fields and methods, and how its objects go over.
 pub fn class(out: &mut Rust, one: &PyClass) {
@@ -221,15 +223,23 @@ pub fn shared(name: &str, python: &str, make: &str) -> String {
     filled(SHARED, &[("MAKE", &deeper(make, 2)), ("TYPE", name), ("PYTHON", python)])
 }
 
+/// Writes conversions for the shared handle and its data.
+fn handles(out: &mut Rust, one: &PyClass) {
+    let make = "Ok(pyo3::Py::new(py, {TYPE}::wrap(self.clone()))?.into_any())";
+    let text = shared(&one.name, &one.python, make);
+    let data = filled(DATA, &[("HANDLE", &one.name), ("DATA", &one.data)]);
+    out.line(0, "", None);
+    out.line(1, &text, Some(one.span));
+    out.line(0, "", None);
+    out.line(1, &data, Some(one.span));
+}
+
 /// Writes how an object comes from Python and goes there.
 fn goes_over(out: &mut Rust, one: &PyClass) {
-    let (name, python) = (&one.name, &one.python);
     if by_steps() {
-        let make = "Ok(pyo3::Py::new(py, {TYPE}::wrap(self.clone()))?.into_any())";
-        let text = shared(name, python, make);
-        out.line(0, "", None);
-        return out.line(1, &text, Some(one.span));
+        return handles(out, one);
     }
+    let (name, python) = (&one.name, &one.python);
 
     let text = format!(
         "\

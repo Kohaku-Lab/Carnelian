@@ -101,6 +101,10 @@ conversions inside collections, use that check. A fresh Python wrapper can hold 
 Neither `Local` nor the wrapper derives traits that read its contents. There are no Python references
 to traverse inside the handle.
 
+A handwritten PyO3 function can ask for a shared `PlayerRef` or for a `Player` by value. Both check
+the owner thread before reading the handle. The latter clones the outer data only: replacing a field
+leaves the Python object unchanged, but a field that is itself a handle still points to the same object.
+
 The GIL is not a condition of memory safety. Only the owner drops the handle. On another thread even
 changing the `Rc` count would be unsafe, so the handle and everything reachable from it can leak for the
 life of the process. Very late in thread shutdown, `std::thread::current()` can panic if Rust's thread

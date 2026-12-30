@@ -84,10 +84,17 @@ def add(n: int) -> int:
 HANDWRITTEN = """
 pub mod python {
     use pyo3::prelude::*;
-    use crate::made::PlayerRef;
+    use crate::made::{Player, PlayerRef};
 
     pub fn add_to(module: &Bound<'_, PyModule>) -> PyResult<()> {
+        module.add_function(wrap_pyfunction!(copied_hit, module)?)?;
         module.add_function(wrap_pyfunction!(first_hit, module)?)
+    }
+
+    #[pyfunction]
+    fn copied_hit(mut players: Vec<Player>) -> i64 {
+        players[0].hp -= 1;
+        players[0].hp
     }
 
     #[pyfunction]
@@ -130,6 +137,15 @@ def test_handles_in_fields_and_containers(players: ModuleType):
     copy.copy(ann).hit(1)
     copy.deepcopy(team).lead.hit(2)
     assert ann.hp == 13
+
+
+def test_handwritten_function_copies_data_only_on_the_creating_thread(players: ModuleType):
+    ann = players.Player("Ann", 10)
+    assert players.copied_hit([ann]) == 9
+    assert ann.hp == 10
+    with ThreadPoolExecutor(max_workers=1) as pool, pytest.raises(RuntimeError, match=ERROR):
+        pool.submit(players.copied_hit, [ann]).result()
+    assert ann.hp == 10
 
 
 def test_handwritten_function_extracts_the_checked_handle(players: ModuleType):

@@ -7,7 +7,7 @@ use crate::lower::errors::{case_name, full_name};
 use crate::lower::forms::{
     Binding, Helper, Owns, PyClass, PyDefault, PyEnum, PyFunction, PyParam, Way,
 };
-use crate::lower::names::{field_name, handle_name, method_name, name};
+use crate::lower::names::{data_name, field_name, handle_name, method_name, name};
 use crate::lower::python::defaults::{inside, shared_literal, shown, with_default};
 use crate::lower::python::enums::{from_near, in_python, outside, python_consts, scalars, uses};
 use crate::lower::python::ways::way;
@@ -104,6 +104,7 @@ impl Lowerer<'_> {
 
         PyClass {
             name,
+            data: data_name(&one.name),
             python: one.name.path.clone(),
             doc: one.doc.clone(),
             consts,

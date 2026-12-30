@@ -43,6 +43,8 @@ pub struct PyConst {
 pub struct PyClass {
     /// Its name in Rust.
     pub name: String,
+    /// The Rust struct that holds the fields.
+    pub data: String,
     /// Its name in Python.
     pub python: String,
     /// The text that says what it is for.
