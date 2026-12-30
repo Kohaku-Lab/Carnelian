@@ -21,7 +21,8 @@ impl Plain<'_> {
             body.push(binding(&name, Expr::BorrowMut(Box::new(target))));
             let at = Expr::name(&name).deref();
             body.push(binding(self.names.of(args[0]), at.clone()));
-            Expr::Written(vec![Err(at), Ok(" = ".into()), Err(self.made(line))])
+            body.push(StmtKind::Assign { place: at, value: self.made(line) });
+            Expr::Unit
         };
 
         let value = if body.is_empty() {
