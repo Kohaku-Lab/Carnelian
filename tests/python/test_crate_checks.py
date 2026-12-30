@@ -56,7 +56,11 @@ def test_check_names_missing_features_only_for_project_sources(tmp_path: Path):
     manifest = shop(tmp_path)
     line = f'carnelian-std = {{ path = "{LIBRARY}" }}'
     manifest.write_text(f"{PACKAGE}\n[dependencies]\n{line}\n", encoding="utf-8")
-    source = "def rows() -> own list[own list[int]]:\n    return [[1], [2]]\n"
+    source = """def rows(mutable items: list[own list[int]]):
+    first = items[0]
+    first.append(1)
+    print(items[0][0])
+"""
     (tmp_path / "app/grid.crn").write_text(source)
     (tmp_path / "app/shop.crn").write_text("from .grid import rows\n")
     (tmp_path / "script.crn").write_text(source)

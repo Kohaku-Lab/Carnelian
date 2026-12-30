@@ -19,6 +19,12 @@ impl Plain<'_> {
         value: Expr,
     ) -> Expr {
         let ty = &self.body.slots[slot].ty;
+        if matches!(shape, Shape::Maybe(_))
+            && crate_use(shape) == Use::Take
+            && has_handle(ty.bare())
+        {
+            return value;
+        }
         let direct = self.body.slots[slot].is_own;
         if let Shape::Function(one) = shape {
             if direct {
@@ -98,12 +104,12 @@ impl Plain<'_> {
         let usage = crate_use(item);
         let source = match usage {
             Use::Take | Use::Keep | Use::Reuse => value,
-            Use::Change => value.method("as_mut", vec![]),
+            Use::Change => value.receiver().method("as_mut", vec![]),
             Use::Look if ty.is_plain() => value,
             Use::Look if matches!(**element, Type::Str | Type::Bytes) => {
-                value.method("as_deref", vec![])
+                value.receiver().method("as_deref", vec![])
             }
-            Use::Look => value.method("as_ref", vec![]),
+            Use::Look => value.receiver().method("as_ref", vec![]),
         };
 
         let one = Expr::name("one");
@@ -140,12 +146,18 @@ impl Plain<'_> {
             return self.no_rust("a Rust vector without an element type");
         };
 
-        if matches!(shape, Shape::Open(_)) && crate::homes::is_object(item) {
-            return value.method("to_vec", vec![]);
+        if matches!(shape, Shape::Open(_)) && crate::homes::is_object(item)
+            || matches!(shape, Shape::OwnText | Shape::OwnBytes)
+        {
+            return value.receiver().method("to_vec", vec![]);
         }
         let by_value = matches!(shape, Shape::Type(..) | Shape::Open(_));
         if (has_handle(item) || by_value) && item.foreign().is_some_and(|one| !one.is_clone) {
             return self.no_rust("copying a non-Clone item into a Rust vector");
+        }
+
+        if by_value && !has_handle(item) {
+            return value.receiver().method("to_vec", vec![]);
         }
 
         let one = Expr::name("one");
@@ -153,14 +165,12 @@ impl Plain<'_> {
             one.method("borrow", vec![]).deref().method("clone", vec![])
         } else if item.is_plain() {
             one.deref()
-        } else if by_value {
-            one.method("clone", vec![])
         } else {
             one
         };
 
         let body = self.outgoing(shape, item, element);
-        let iter = value.method("iter", vec![]);
+        let iter = value.receiver().method("iter", vec![]);
         mapped(iter, body).method("collect::<Vec<_>>", vec![])
     }
 }

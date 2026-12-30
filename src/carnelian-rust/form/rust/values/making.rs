@@ -106,6 +106,14 @@ impl Expr {
         }
     }
 
+    /// A place for a method whose receiver takes a reference automatically.
+    pub fn receiver(self) -> Self {
+        match self {
+            Expr::Borrow(value) | Expr::BorrowMut(value) => *value,
+            value => value,
+        }
+    }
+
     /// `self.name(args)`. A dot goes through a constant that is made late by itself.
     pub fn method(self, name: &str, args: Vec<Expr>) -> Expr {
         let on = match self {

@@ -7,6 +7,12 @@ use crate::layout;
 use crate::steps::{Line, Slot};
 use crate::types::Type;
 
+/// Changes the representation of a present value without changing an absent one.
+fn optional(value: Expr, body: Expr) -> Expr {
+    let convert = Expr::Closure { params: vec!["one".into()], value: Box::new(body) };
+    value.method("map", vec![convert])
+}
+
 impl Plain<'_> {
     /// What a step gets for the slot that it uses at the place `at`.
     pub fn given(&mut self, line: &Line, at: usize) -> Expr {
@@ -121,6 +127,15 @@ impl Plain<'_> {
             return if held == Held::Copy { self.another(slot) } else { name };
         }
 
+        if let Type::Maybe(inner) = ty {
+            let value = self.taken(inner, Expr::name("one"));
+            return optional(name, value);
+        }
+        self.taken(ty, name)
+    }
+
+    /// Data transferred out of its only pointer.
+    fn taken(&mut self, ty: &Type, name: Expr) -> Expr {
         if ty.has_own_parts() {
             let at = Expr::Text(self.places.said(self.span).trim_end_matches(": ").to_owned());
             let args = vec![name, at];
@@ -200,15 +215,29 @@ impl Plain<'_> {
 
     /// A tuple whose parts came by themselves, with each of them for everybody to share.
     pub(super) fn held_by_all(&self, ty: &Type, value: Expr) -> Expr {
+        if matches!(ty, Type::Maybe(_)) {
+            return self.shared_option(ty, value);
+        }
         let Type::Tuple(parts) = ty else { return value };
         let part = |(at, ty): (usize, &Type)| {
             let part = Expr::Field { of: Box::new(value.clone()), name: at.to_string() };
             match ty {
-                Type::Own(inner) => self.behind(inner, part),
-                ty => self.held_by_all(ty, part),
+                Type::Own(inner) => self.shared_option(inner, part),
+                Type::Tuple(_) => self.held_by_all(ty, part),
+                _ => part,
             }
         };
         Expr::Tuple(parts.iter().enumerate().map(part).collect())
+    }
+
+    /// The first pointer to owned data, inside the option when there is one.
+    fn shared_option(&self, ty: &Type, value: Expr) -> Expr {
+        if let Type::Maybe(inner) = ty {
+            if is_behind(inner) {
+                return optional(value, self.behind(inner, Expr::name("one")));
+            }
+        }
+        self.behind(ty, value)
     }
 
     /// Something new behind its first pointer.
@@ -239,7 +268,8 @@ impl Plain<'_> {
             Home::Shared | Home::Item | Home::View(Layer::Pointer) | Home::Change(Layer::Pointer)
         );
         is_pointer
-            && is_behind(ty)
+            && (is_behind(ty)
+                || self.homes.kinds[slot] == Home::Item && matches!(ty, Type::Maybe(_)))
             && (self.homes.kinds[slot] != Home::Item || !self.sources.direct(slot))
     }
 

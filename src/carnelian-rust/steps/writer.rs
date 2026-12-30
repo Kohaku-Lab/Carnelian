@@ -188,7 +188,7 @@ impl Writer {
         let root = &self.slots[place.root];
 
         match place.path.last() {
-            None => root.is_part,
+            None | Some(Link::Known) => root.is_part,
             Some(Link::Item(_) | Link::Key(_)) => root.ty.has_own_parts(),
             Some(Link::Field(name)) => root
                 .ty

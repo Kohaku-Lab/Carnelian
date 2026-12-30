@@ -79,7 +79,7 @@ impl Plain<'_> {
                     return self.no_rust("a missing Rust receiver");
                 }
                 let method = format!("{}{types}", layout::name(name));
-                return args.remove(0).method(&method, args);
+                return args.remove(0).receiver().method(&method, args);
             }
             RustName::Field(name) => {
                 let Some(of) = args.pop() else { return self.no_rust("a missing Rust field") };

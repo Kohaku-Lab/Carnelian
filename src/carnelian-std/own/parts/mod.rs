@@ -4,11 +4,13 @@
 //! - `item`: a name for an item of a list
 //! - `entry`: a name for a value of a dict
 //! - `field`: a name for what is in a field
+//! - `present`: a name for what is in an option
 
 mod entry;
 mod field;
 mod item;
 mod names;
+mod present;
 #[cfg(test)]
 mod tests;
 
@@ -19,3 +21,4 @@ pub(super) use item::place;
 pub use item::Item;
 pub(super) use names::Step;
 pub use names::{Names, Trail};
+pub use present::Present;

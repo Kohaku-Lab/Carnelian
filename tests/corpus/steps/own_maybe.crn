@@ -1,0 +1,68 @@
+class Player:
+    hp: int
+
+    def hurt(mutable self, by: int):
+        self.hp -= by
+
+
+class Club:
+    members: own list[own Player] | None = None
+    lead: own Player | None = None
+    scores: own dict[str, int] | None = None
+    team: own list[Player] | None = None
+
+
+def members(group: own list[own Player] | None) -> own list[own Player] | None:
+    if group is not None:
+        group[0].hurt(1)
+    return group
+
+
+def player(p: own Player | None) -> own Player | None:
+    if p is not None:
+        p.hurt(2)
+    return p
+
+
+def players(team: own list[Player] | None) -> own list[Player] | None:
+    if team is not None:
+        team[0].hurt(2)
+    return team
+
+
+def points(d: own dict[str, int] | None) -> own dict[str, int] | None:
+    if d is not None:
+        d["a"] += 1
+    return d
+
+
+def main():
+    club = Club()
+    print(club.members is None)
+    team: list[own Player] = [Player(7)]
+    club.members = members(team)
+    if club.members is not None:
+        club.members[0].hurt(3)
+        club.members.append(Player(6))
+        print(len(club.members), club.members[0].hp)
+    club.members = None
+    club.lead = player(Player(9))
+    if club.lead is not None:
+        club.lead.hurt(1)
+        print(club.lead.hp)
+    club.lead = None
+    club.scores = points({"a": 10})
+    if club.scores is not None:
+        club.scores["a"] += 1
+        print(club.scores["a"])
+    club.scores = None
+    first = Player(7)
+    club.team = players([first, first])
+    if club.team is not None:
+        club.team[0].hurt(1)
+        second = club.team[1]
+        club.team = None
+        second.hurt(1)
+        print(second.hp)
+    print(first.hp, club.members is None, club.lead is None, club.scores is None, club.team is None)
+    print(player(None) is None, points(None) is None, players(None) is None, members(None) is None)

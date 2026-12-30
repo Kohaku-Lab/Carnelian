@@ -20,9 +20,13 @@ impl<'a> Plain<'a> {
         failed: &'a [Line],
     ) -> Vec<StmtKind> {
         let mut made = self.made(line);
+
         if stops(failed, error) {
             let value = self.or_stops(does, error, made);
-            return vec![match into {
+            let needs_name =
+                |i: &Slot| !self.unread[*i] || self.body.slots[*i].ty != crate::types::Type::None;
+
+            return vec![match into.filter(needs_name) {
                 Some(into) => {
                     let value = self.kept(into, value);
                     self.fill(into, value)

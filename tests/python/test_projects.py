@@ -642,7 +642,6 @@ def test_generated_rust_compiles_without_warnings(name: str):
         assert ran.returncode == 0, ran.stderr
 
 
-@pytest.mark.xfail(strict=True, reason="Step 3: readable Rust")
 @pytest.mark.parametrize("name", ["rust_python", "crate_user"])
 def test_clippy_has_nothing_to_say(name: str):
     if run("cargo", "clippy", "--version", at=ROOT).returncode != 0:

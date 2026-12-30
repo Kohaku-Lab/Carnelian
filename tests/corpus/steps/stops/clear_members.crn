@@ -1,0 +1,16 @@
+class Player:
+    hp: int
+
+
+class Club:
+    members: own list[own Player] | None = None
+
+
+def main():
+    club = Club()
+    team: list[own Player] = [Player(7)]
+    club.members = team
+    if club.members is not None:
+        first = club.members[0]
+        club.members = None
+        print(first.hp)

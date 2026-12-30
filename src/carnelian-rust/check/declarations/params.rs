@@ -130,7 +130,7 @@ impl Checker {
 
     /// Checks that `own` says something about a type.
     pub fn can_be_own(&mut self, written: &tree::TypeName, ty: &Type, write: &str) {
-        self.owns_objects |= matches!(ty, Type::Class(..));
+        self.owns_objects |= matches!(ty.bare(), Type::Class(..));
         if ty.is_plain() && *ty != Type::Broken {
             let message = format!("{ty} is so small that it is always copied");
             self.wrong_type(written.name.span, message, "leave it out", write.to_owned());

@@ -644,3 +644,30 @@ def test_a_name_for_what_would_move_stops(tmp_path: Path, fixed_folder: Path):
     )
     assert (ran.returncode != 0, ran.stdout) == (True, ""), ran.stderr
     assert "moved.crn:2: this would move what a name still stands for" in ran.stderr
+
+
+def test_clearing_an_occupied_field_stops_at_the_assignment(fixed_folder: Path):
+    """A name for an owned item keeps the optional field in place."""
+    program = STEPS / "stops/clear_members.crn"
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        cwd=fixed_folder,
+        check=False,
+    )
+    assert (ran.returncode != 0, ran.stdout) == (True, ""), ran.stderr
+    assert "clear_members.crn:15: this would move what a name still stands for" in ran.stderr
+
+
+def test_optional_ownership_is_inside_the_option():
+    """The same Rust data type appears in the field, parameter and return type."""
+    rust = to_rust(STEPS / "own_maybe.crn")
+    for name, ty in [
+        ("members", "Vec<Player>"),
+        ("team", "Vec<PlayerRef>"),
+        ("scores", "carnelian_std::Dict<String, i64>"),
+        ("lead", "Player"),
+    ]:
+        assert f"{name}: Option<{ty}>" in rust
+        assert f": Option<{ty}>) -> Option<{ty}>" in rust

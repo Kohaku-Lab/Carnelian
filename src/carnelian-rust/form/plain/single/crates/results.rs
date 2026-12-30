@@ -20,7 +20,7 @@ impl Plain<'_> {
         fails: bool,
     ) -> Expr {
         let [_] = args else { return self.no_rust("an iterator without its source") };
-        let mut value = self.given(line, 0).method("next", vec![]);
+        let mut value = self.given(line, 0).receiver().method("next", vec![]);
         if fails {
             value = value.method("transpose", vec![]);
         }

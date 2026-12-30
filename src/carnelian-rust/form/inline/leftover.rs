@@ -30,6 +30,16 @@ pub fn leftover(lines: &mut Vec<Stmt>, temporary: &HashSet<String>) {
 fn inside(value: &mut Expr, temporary: &HashSet<String>) {
     value.change_lines(|lines| leftover(lines, temporary));
     value.all_parts_mut().into_iter().for_each(|part| inside(part, temporary));
+    if let Expr::Method { on, name, args } = value {
+        if name == "iter" || name == "iter_mut" {
+            if let Expr::Method { on: source, .. } = &mut **on {
+                **source = std::mem::replace(&mut **source, Expr::Unit).receiver();
+            }
+        }
+        if name == "to_vec" && args.is_empty() && matches!(**on, Expr::Items(_)) {
+            *value = std::mem::replace(on, Expr::Unit);
+        }
+    }
 }
 
 /// The lines of a block that gives nothing and has no names, so that it ends nothing.

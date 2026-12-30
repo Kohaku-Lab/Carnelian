@@ -45,7 +45,13 @@ impl Words<'_> {
             }
         }
 
-        values.next().is_none().then_some(Expr::Format { prints: false, template, args })
+        if values.next().is_some() {
+            return None;
+        }
+        if template == "{}" && args.len() == 1 {
+            return Some(args.remove(0).method("to_string", vec![]));
+        }
+        Some(Expr::Format { prints: false, template, args })
     }
 
     /// Direct display needs no intermediate allocation for scalars or text.

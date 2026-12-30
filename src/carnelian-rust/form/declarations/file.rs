@@ -193,6 +193,7 @@ impl File<'_> {
             };
 
             match &value.kind {
+                program::ExprKind::Nothing => return Some(rust::Expr::name("None")),
                 program::ExprKind::List(items) if items.is_empty() => {
                     return Some(rust::Expr::NoItems)
                 }

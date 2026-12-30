@@ -24,7 +24,7 @@ pub use at::At;
 pub use given::Given;
 pub use guards::{Changing, Looking};
 pub use lent::{Lent, LentMut};
-pub use parts::{Entry, Field, Item, Names, Trail};
+pub use parts::{Entry, Field, Item, Names, Present, Trail};
 pub use pointers::plain;
 #[cfg(feature = "python")]
 pub use pointers::python;

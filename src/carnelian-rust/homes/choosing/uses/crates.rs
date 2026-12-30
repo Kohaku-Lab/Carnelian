@@ -27,7 +27,7 @@ impl Uses {
         let sources = contract.borrows.iter().filter_map(|at| args.get(*at).copied());
         match call.gives {
             Shape::Type(..) | Shape::Iterator(_) => From::Holding(sources.collect()),
-            Shape::Path => From::New,
+            Shape::Path | Shape::EitherBytes | Shape::EitherText => From::New,
             Shape::TypeRef(..) if call.looks_into.is_empty() && !call.raises => From::New,
             _ => From::Inside(sources.collect()),
         }

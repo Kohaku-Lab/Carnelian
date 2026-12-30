@@ -11,6 +11,9 @@ impl Plain<'_> {
         if rust == "{0}" {
             return value;
         }
+        if let Some(function) = rust.strip_suffix("({0})") {
+            return Expr::call(function, value);
+        }
         let Some((before, after)) = rust.split_once("{0}") else {
             return self.no_rust("a crate conversion without its operand");
         };
@@ -72,6 +75,11 @@ pub(super) fn has_handle(ty: &Type) -> bool {
 pub(super) fn mapped(source: Expr, body: Expr) -> Expr {
     if matches!(&body, Expr::Name(name) if name == "one") {
         return source;
+    }
+    if let Expr::Call { function, args } = &body {
+        if matches!(&args[..], [Expr::Name(name)] if name == "one") {
+            return source.method("map", vec![Expr::name(function)]);
+        }
     }
     let closure = Expr::Closure { params: vec!["one".into()], value: Box::new(body) };
     source.method("map", vec![closure])

@@ -121,7 +121,7 @@ fn truth(ty: &Type, value: Expr) -> Expr {
 
         Type::Tuple(items) => Expr::Bool(!items.is_empty()),
         Type::Str | Type::Bytes | Type::List(_) | Type::Set(_) | Type::Dict(..) => {
-            value.method("is_empty", vec![]).turned()
+            value.receiver().method("is_empty", vec![]).turned()
         }
         _ => Expr::Bool(true),
     }

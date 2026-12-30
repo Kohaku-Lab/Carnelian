@@ -1,0 +1,251 @@
+members
+call t2 = Holds(group#0)
+name group#1 = t2
+call t3 = IsNone { is_not: true }(group#1)
+if t3:
+  name t4 = group#1!
+  make t5 = Int(0)
+  name t6 = t4[t5]
+  make t7 = Int(1)
+  call Player.hurt(t6, t7)
+  call LetGo(t6)
+call t8 = HandsOver(group#1)
+leave to the caller with t8
+
+player
+call t2 = Holds(p#0)
+name p#1 = t2
+call t3 = IsNone { is_not: true }(p#1)
+if t3:
+  name t4 = p#1!
+  make t5 = Int(2)
+  call Player.hurt(t4, t5)
+call t6 = HandsOver(p#1)
+leave to the caller with t6
+
+players
+call t2 = Holds(team#0)
+name team#1 = t2
+call t3 = IsNone { is_not: true }(team#1)
+if t3:
+  name t4 = team#1!
+  make t5 = Int(0)
+  name t6 = t4[t5]
+  make t7 = Int(2)
+  call Player.hurt(t6, t7)
+call t8 = HandsOver(team#1)
+leave to the caller with t8
+
+points
+call t3 = Holds(d#0)
+name d#1 = t3
+call t4 = IsNone { is_not: true }(d#1)
+if t4:
+  name t5 = d#1!
+  make t6 = Text("a")
+  name old = t5[t6]
+  make t7 = Int(1)
+  call t8 = Compute(Add)(old, t7)
+  put t5[t6] = t8
+call t9 = HandsOver(d#1)
+leave to the caller with t9
+
+main
+make t5 = Nothing
+call t6 = HandsOver(t5)
+make t7 = Nothing
+call t8 = HandsOver(t7)
+make t9 = Nothing
+call t10 = HandsOver(t9)
+make t11 = Nothing
+call t12 = HandsOver(t11)
+call t13 = new Club(t6, t8, t10, t12)
+name club = t13
+name t14 = club.members
+call t15 = IsNone { is_not: false }(t14)
+call LetGo(t14)
+call Builtin(Print)(t15)
+make t16 = Int(7)
+call t17 = new Player(t16)
+call t18 = HandsOver(t17)
+make t19 = [t18]
+name team = t19
+make t20 = Some(team)
+call t21 = HandsOver(t20)
+call t22 = members(t21)
+call t23 = Holds(t22)
+call t24 = HandsOver(t23)
+put club.members = t24
+name t25 = club.members
+call t26 = IsNone { is_not: true }(t25)
+call LetGo(t25)
+if t26:
+  name t27 = club.members
+  name t28 = t27!
+  call LetGo(t27)
+  make t29 = Int(0)
+  name t30 = t28[t29]
+  call LetGo(t28)
+  make t31 = Int(3)
+  call Player.hurt(t30, t31)
+  call LetGo(t30)
+  name t32 = club.members
+  name t33 = t32!
+  call LetGo(t32)
+  make t34 = Int(6)
+  call t35 = new Player(t34)
+  call t36 = HandsOver(t35)
+  call Part(Append)(t33, t36)
+  call LetGo(t33)
+  name t37 = club.members
+  name t38 = t37!
+  call LetGo(t37)
+  call t39 = Builtin(Len)(t38)
+  call LetGo(t38)
+  name t40 = club.members
+  name t41 = t40!
+  call LetGo(t40)
+  make t42 = Int(0)
+  name t43 = t41[t42]
+  call LetGo(t41)
+  name t44 = t43.hp
+  call LetGo(t43)
+  call Builtin(Print)(t39, t44)
+make t45 = Nothing
+call t46 = HandsOver(t45)
+put club.members = t46
+make t47 = Int(9)
+call t48 = new Player(t47)
+make t49 = Some(t48)
+call t50 = HandsOver(t49)
+call t51 = player(t50)
+call t52 = Holds(t51)
+call t53 = HandsOver(t52)
+put club.lead = t53
+name t54 = club.lead
+call t55 = IsNone { is_not: true }(t54)
+call LetGo(t54)
+if t55:
+  name t56 = club.lead
+  name t57 = t56!
+  call LetGo(t56)
+  make t58 = Int(1)
+  call Player.hurt(t57, t58)
+  call LetGo(t57)
+  name t59 = club.lead
+  name t60 = t59!
+  call LetGo(t59)
+  name t61 = t60.hp
+  call LetGo(t60)
+  call Builtin(Print)(t61)
+make t62 = Nothing
+call t63 = HandsOver(t62)
+put club.lead = t63
+make t64 = Text("a")
+make t65 = Int(10)
+make t66 = {t64: t65}
+make t67 = Some(t66)
+call t68 = HandsOver(t67)
+call t69 = points(t68)
+call t70 = Holds(t69)
+call t71 = HandsOver(t70)
+put club.scores = t71
+name t72 = club.scores
+call t73 = IsNone { is_not: true }(t72)
+call LetGo(t72)
+if t73:
+  name t74 = club.scores
+  name t75 = t74!
+  call LetGo(t74)
+  make t76 = Text("a")
+  name old = t75[t76]
+  make t77 = Int(1)
+  call t78 = Compute(Add)(old, t77)
+  put t75[t76] = t78
+  call LetGo(t75)
+  name t79 = club.scores
+  name t80 = t79!
+  call LetGo(t79)
+  make t81 = Text("a")
+  name t82 = t80[t81]
+  call LetGo(t80)
+  call Builtin(Print)(t82)
+make t83 = Nothing
+call t84 = HandsOver(t83)
+put club.scores = t84
+make t85 = Int(7)
+call t86 = new Player(t85)
+name first = t86
+make t87 = [first, first]
+make t88 = Some(t87)
+call t89 = HandsOver(t88)
+call t90 = players(t89)
+call t91 = Holds(t90)
+call t92 = HandsOver(t91)
+put club.team = t92
+name t93 = club.team
+call t94 = IsNone { is_not: true }(t93)
+call LetGo(t93)
+if t94:
+  name t95 = club.team
+  name t96 = t95!
+  call LetGo(t95)
+  make t97 = Int(0)
+  name t98 = t96[t97]
+  call LetGo(t96)
+  make t99 = Int(1)
+  call Player.hurt(t98, t99)
+  name t100 = club.team
+  name t101 = t100!
+  call LetGo(t100)
+  make t102 = Int(1)
+  name t103 = t101[t102]
+  call LetGo(t101)
+  name second = t103
+  make t104 = Nothing
+  call t105 = HandsOver(t104)
+  put club.team = t105
+  make t106 = Int(1)
+  call Player.hurt(second, t106)
+  name t107 = second.hp
+  call Builtin(Print)(t107)
+name t108 = first.hp
+name t109 = club.members
+call t110 = IsNone { is_not: false }(t109)
+call LetGo(t109)
+name t111 = club.lead
+call t112 = IsNone { is_not: false }(t111)
+call LetGo(t111)
+name t113 = club.scores
+call t114 = IsNone { is_not: false }(t113)
+call LetGo(t113)
+name t115 = club.team
+call t116 = IsNone { is_not: false }(t115)
+call LetGo(t115)
+call Builtin(Print)(t108, t110, t112, t114, t116)
+make t117 = Nothing
+call t118 = HandsOver(t117)
+call t119 = player(t118)
+call t120 = Holds(t119)
+call t121 = IsNone { is_not: false }(t120)
+make t122 = Nothing
+call t123 = HandsOver(t122)
+call t124 = points(t123)
+call t125 = Holds(t124)
+call t126 = IsNone { is_not: false }(t125)
+make t127 = Nothing
+call t128 = HandsOver(t127)
+call t129 = players(t128)
+call t130 = Holds(t129)
+call t131 = IsNone { is_not: false }(t130)
+make t132 = Nothing
+call t133 = HandsOver(t132)
+call t134 = members(t133)
+call t135 = Holds(t134)
+call t136 = IsNone { is_not: false }(t135)
+call Builtin(Print)(t121, t126, t131, t136)
+
+Player.hurt
+name old = self.hp
+call t3 = Compute(Subtract)(old, by)
+put self.hp = t3

@@ -86,6 +86,7 @@ pub fn rust(ty: &Type, home: Home) -> String {
         Home::View(layer) => borrow(ty, layer, false),
         Home::Change(layer) => borrow(ty, layer, true),
         Home::Shared => value(ty, true),
+        Home::Own if matches!(ty, Type::Maybe(_)) => format!("Option<{}>", value(ty.bare(), false)),
         Home::Value | Home::Own => value(ty, false),
         // What it is made of depends on where it stands.
         Home::Item => "_".to_owned(),

@@ -166,6 +166,16 @@ pub fn closure_head(params: &[String], gives: Option<&str>) -> String {
 
 /// `value as ty`.
 fn cast(inner: &Expr, ty: &str, around: u8) -> String {
+    if ty == "f64" {
+        let literal = match inner {
+            Expr::Int(n) => Some(*n),
+            Expr::Name(n) => n.strip_suffix("_i64").and_then(|s| s.parse().ok()),
+            _ => None,
+        };
+        if let Some(n) = literal {
+            return signed(format!("{n}_f64"), around);
+        }
+    }
     bracketed(format!("{} as {ty}", value(inner, CAST)), CAST, around)
 }
 
@@ -215,6 +225,9 @@ fn receiver(on: &Expr) -> String {
 
 /// Lines and the value behind them, in braces. A list that is collected in one line needs none.
 fn braced(body: &[Stmt], last: &Expr, around: u8) -> String {
+    if matches!(last, Expr::Unit) && !body.is_empty() {
+        return bracketed(format!("{{\n{}}}", indented(body)), 0, around);
+    }
     let span = body.last().map_or_else(Span::default, |line| line.span);
     let last = Stmt { kind: StmtKind::Last(last.clone()), span };
     let inside = indented(&[body, &[last]].concat());

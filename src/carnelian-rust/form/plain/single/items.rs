@@ -38,6 +38,10 @@ impl Plain<'_> {
                 let args = vec![of, Expr::Text(field.clone()), way("&"), way("&mut ")];
                 return Expr::Call { function: "carnelian_std::own::Field::new".to_owned(), args };
             }
+            Link::Known => {
+                let function = "carnelian_std::own::Present::new".to_owned();
+                return Expr::Call { function, args: vec![of, line] };
+            }
             _ => return self.no_rust("a name for such a part"),
         };
         let function = format!("carnelian_std::own::{kind}::new");

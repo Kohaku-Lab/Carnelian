@@ -116,7 +116,7 @@ impl Checker {
             self.is_of_this_file(&of.ty, name);
             let made = Expr {
                 kind: ExprKind::Field { of: Box::new(of), name: name.text.clone() },
-                ty,
+                ty: ty.held().clone(),
                 span: whole.span,
             };
 
