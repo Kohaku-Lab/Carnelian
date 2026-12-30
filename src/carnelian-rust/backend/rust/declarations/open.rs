@@ -211,7 +211,8 @@ pub fn abilities(
 
     let read = if one.is_plain { "*" } else { "" };
     if one.says_equal {
-        let call = format!("self.equals({read}other)");
+        let same = one.place.map(|place| format!("{place}(&self.0) == {place}(&other.0) || "));
+        let call = format!("{}self.equals({read}other)", same.unwrap_or_default());
         has("PartialEq", ["fn eq(&self, other: &Self) -> bool {", &call]);
     }
     if one.says_hash {

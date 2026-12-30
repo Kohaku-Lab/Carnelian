@@ -176,6 +176,9 @@ class Basket:
 | `hash(x)` | [`__hash__`](#objects-as-keys) |
 | `with x:` | [`__enter__` and `__exit__`](#with) |
 
+As in Python, a list, tuple, dict or set takes an object to be equal to itself without asking `__eq__`: with `x` in it,
+`x in xs` is true. Only `x == x` asks. A `float` has no identity, so unlike in Python a NaN is never in a list.
+
 `x += y` assigns the result of `x + y` to `x`. Of the special methods, `__init__` and `__call__` can declare errors.
 
 ### Objects as keys

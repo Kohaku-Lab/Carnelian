@@ -20,8 +20,10 @@ pub fn frames(info: &std::panic::PanicHookInfo<'_>, map: &str) -> String {
 
 /// Prints a stop message with its Carnelian traceback to stderr.
 pub fn print_panic(info: &std::panic::PanicHookInfo<'_>, map: &str) {
-    let message = output_message(info);
-    let stack = frames(info, map);
+    let trace = Backtrace::force_capture().to_string();
+    let found = collect(&trace, map);
+    let message = in_words(output_message(info), &found);
+    let stack = format_for(&found, &message);
     if stack.is_empty() {
         eprintln!("{message}");
     } else {
@@ -38,6 +40,7 @@ pub fn print_if_mapped(info: &std::panic::PanicHookInfo<'_>, map: &str) -> bool 
         return false;
     }
 
+    let message = in_words(message, &found);
     let stack = format_for(&found, &message);
     if stack.is_empty() {
         eprintln!("{message}");
@@ -45,6 +48,19 @@ pub fn print_if_mapped(info: &std::panic::PanicHookInfo<'_>, map: &str) -> bool 
         eprintln!("Traceback (most recent call last):\n{stack}\n{message}");
     }
     true
+}
+
+/// Says what happened, and where, if two names lead to one thing that changes while it is looked at.
+fn in_words(message: String, found: &[Entry<'_>]) -> String {
+    let Some((file, line, _)) = found.last() else { return message };
+    let what = if message.starts_with("RefCell already mutably borrowed") {
+        "this is still changing, and cannot be looked at"
+    } else if message.starts_with("RefCell already borrowed") {
+        "something still looks at this, and it cannot change"
+    } else {
+        return message;
+    };
+    format!("{file}:{line}: {what}")
 }
 
 /// Formats `found`, returning empty when a single frame already matches `message`.

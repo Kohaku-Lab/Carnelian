@@ -1,0 +1,70 @@
+"""An object is equal to itself wherever it is kept, whatever its `__eq__` says."""
+
+
+class Never:
+    n: int
+
+    def __eq__(self, other: Never) -> bool:
+        print("asked", self.n, other.n)
+        return False
+
+
+class Key:
+    n: int
+
+    def __eq__(self, other: Key) -> bool:
+        return False
+
+    def __hash__(self) -> int:
+        return 1
+
+
+class Point:
+    x: float
+
+
+class Other:
+    n: int
+
+
+def not_a_number() -> float:
+    big = 1e308 * 10.0
+    return big - big
+
+
+def lists(one: Never, two: Never):
+    all = [two, one]
+    print(one in all, one not in all)
+    print(all == all, [one] == [one], [one] != [one], [one] == [two])
+    print(all.index(one), [one, two, one].count(one))
+    all.remove(one)
+    print(len(all))
+    print([[one]] == [[one]], (one, 1) == (one, 1), {1: one} == {1: one})
+
+
+def keys():
+    one = Key(1)
+    two = Key(2)
+    places = {one: "one"}
+    print(places[one], one in places, places.get(one), two in places, places.get(two))
+    print(one in {one}, two in {one}, len({one, one, two}))
+
+
+def by_itself(one: Never):
+    print(one == one, one != one)
+    maybe: Never | None = one
+    print(maybe == maybe, [maybe] == [maybe])
+    either: Never | Other = one
+    print(either == either, [either] == [either])
+
+
+def with_floats():
+    point = Point(not_a_number())
+    print(point in [point], [point] == [point], [point] == [Point(point.x)])
+
+
+def main():
+    lists(Never(1), Never(2))
+    keys()
+    by_itself(Never(3))
+    with_floats()

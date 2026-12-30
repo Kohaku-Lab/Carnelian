@@ -8,7 +8,7 @@ use crate::layout;
 use crate::program::{self, is_public, Param};
 use crate::source::Span;
 use crate::types::rust::{choose, RustKind};
-use crate::types::{short, Type};
+use crate::types::{short, Size, Type};
 
 impl File<'_> {
     /// An object and its methods. Error classes are values without a handle.
@@ -16,6 +16,7 @@ impl File<'_> {
         let name = layout::handle_name(&one.name);
         let shared = !one.is_error;
         let mut abilities = abilities(name.clone(), one.says, &one.generics, one.span);
+        abilities.place = place(one);
         abilities.is_error = one.is_error;
         let methods = self.methods(&one.name, &one.kept, &one.methods, &mut abilities);
 
@@ -51,16 +52,27 @@ impl File<'_> {
             can,
             links: recursive_fields(one),
             auto_eq: one.is_equal && !one.says.equal,
+            may_differ: one.fields.iter().any(|field| self.may_differ(&field.ty)),
             abilities,
             is_error: one.is_error,
             is_shared: shared,
-            owns_parts: one.fields.iter().any(|field| matches!(field.ty, Type::Own(_))),
+            owns_parts: owns_parts(one),
 
             is_shown: false,
             is_cross_shown: self.program.shown.contains(&one.name.path),
             methods,
             span: one.span,
         }
+    }
+
+    /// Whether a value of a type may differ from itself. Another object in it is the same one, so only what
+    /// has no pointer of its own counts.
+    fn may_differ(&self, ty: &Type) -> bool {
+        ty.has(&|part| match part {
+            Type::Float | Type::Sized(Size::F32) | Type::Param(_) => true,
+            Type::Enum(one) => !one.is_key,
+            _ => false,
+        })
     }
 
     /// The constructor, giving either data or a handle to the initialized object.
@@ -259,4 +271,15 @@ fn recursive_fields(one: &program::Class) -> Vec<String> {
         })
         .map(|f| layout::field_name(&f.name))
         .collect()
+}
+
+/// Whether something stands right in an object, which has to know of the names for it.
+fn owns_parts(one: &program::Class) -> bool {
+    one.fields.iter().any(|field| matches!(field.ty, Type::Own(_)))
+}
+
+/// What tells two objects of a class apart. An error is a value without a pointer.
+fn place(one: &program::Class) -> Option<&'static str> {
+    let place = if owns_parts(one) { "crn::own::place" } else { "crn::place" };
+    (!one.is_error).then_some(place)
 }

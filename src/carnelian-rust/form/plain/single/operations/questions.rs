@@ -16,6 +16,11 @@ impl Plain<'_> {
         let (left, right) = (&self.body.slots[a].ty, &self.body.slots[b].ty);
         let x = self.examined(a);
         let y = self.examined(b);
+        if matches!(op, Comparison::Equal | Comparison::Differs) {
+            if let Some(asked) = self.asks_itself(left, op == Comparison::Differs, [&x, &y]) {
+                return asked;
+            }
+        }
         let zero = Expr::Float(0.0);
         let result = match (left, right) {
             (Type::Int, Type::Float) => self.help(Helper::Exact, vec![x, y]),
@@ -40,6 +45,50 @@ impl Plain<'_> {
             _ => return Expr::binary(x, sign, y),
         };
         Expr::binary(result, sign, zero)
+    }
+
+    /// Two objects whose class has an `__eq__`, which also runs for one and the same. Everywhere else, such as in
+    /// a list, an object is equal to itself, and that is what `==` of Rust says.
+    fn asks_itself(&self, ty: &Type, is_turned: bool, [x, y]: [&Expr; 2]) -> Option<Expr> {
+        let turn = |asked: Expr| if is_turned { Expr::Not(Box::new(asked)) } else { asked };
+        if self.has_equals(ty) {
+            return Some(turn(x.clone().method("equals", vec![y.clone()])));
+        }
+
+        // The class of each alternative, with the pattern for it.
+        let cases: Vec<String> = match (ty, ty.union()) {
+            (Type::Maybe(inner), None) if self.has_equals(inner) => vec!["Some".to_owned()],
+            (Type::Enum(_), Some(one)) => {
+                let own = one.members.iter().filter(|member| self.has_equals(member));
+                let name = layout::type_name(&one.name);
+                own.map(|member| format!("{name}::{}", layout::variant_name(&member.tag())))
+                    .collect()
+            }
+            _ => return None,
+        };
+
+        if cases.is_empty() {
+            return None;
+        }
+        let (not, sign) = if is_turned { ("!", "!=") } else { ("", "==") };
+        let mut text = Vec::new();
+        for case in cases {
+            text.push(Ok(format!("if let ({case}(a), {case}(b)) = (")));
+            text.extend([Err(x.clone()), Ok(", ".to_owned()), Err(y.clone())]);
+            text.push(Ok(format!(") {{ {not}a.equals(b) }} else ")));
+        }
+
+        text.push(Ok("{ ".to_owned()));
+        text.extend([Err(x.clone()), Ok(format!(" {sign} ")), Err(y.clone())]);
+        text.push(Ok(" }".to_owned()));
+        Some(Expr::Written(text))
+    }
+
+    /// Whether a type is a class with an `__eq__` of its own.
+    fn has_equals(&self, ty: &Type) -> bool {
+        let Type::Class(name, _) = ty else { return false };
+        let mut all = self.program.classes.iter().chain(&self.program.others);
+        !name.is_error && all.any(|one| one.name == *name && one.says.equal)
     }
 
     /// Never run an element's comparison or display method under the container's loan.

@@ -99,8 +99,14 @@ fn holds(out: &mut Rust, one: &Struct) {
 
 /// Writes the type that everybody who has an object holds: a pointer to what is in it.
 fn handle(out: &mut Rust, one: &Struct) {
-    let traits = one.can.iter().filter(|one| matches!(one.as_str(), "Clone" | "PartialEq" | "Eq"));
+    // One that may differ from itself by its fields says which object it is first.
+    let is_same = one.may_differ && one.can.iter().any(|one| one == "PartialEq");
+    let traits = one.can.iter().filter(|name| match name.as_str() {
+        "PartialEq" => !is_same,
+        name => matches!(name, "Clone" | "Eq"),
+    });
     let traits = traits.map(String::as_str).collect::<Vec<_>>().join(", ");
+
     let word = if one.public { "pub " } else { "pub(crate) " };
     let name = &one.name;
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
@@ -118,6 +124,27 @@ fn handle(out: &mut Rust, one: &Struct) {
 
     fn deref(&self) -> &Self::Target {{
         &self.0
+    }}
+}}
+"
+    );
+    out.line(0, &text, Some(one.span));
+    if is_same {
+        same(out, one);
+    }
+}
+
+/// Lets an object be equal to itself, and to another one by its fields.
+fn same(out: &mut Rust, one: &Struct) {
+    let Some(place) = one.abilities.place else { return };
+    let (name, args) = (&one.name, &one.abilities.args);
+    let generics = &one.abilities.compared;
+    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
+    let text = format!(
+        "\
+{allow}impl{generics} PartialEq for {name}{args} {{
+    fn eq(&self, other: &Self) -> bool {{
+        {place}(&self.0) == {place}(&other.0) || self.0 == other.0
     }}
 }}
 "

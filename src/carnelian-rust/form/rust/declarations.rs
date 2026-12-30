@@ -29,6 +29,8 @@ pub struct Struct {
     pub links: Vec<String>,
     /// Whether equality compares the fields of the object.
     pub auto_eq: bool,
+    /// Whether an object may differ from itself by its fields, as one with a NaN does.
+    pub may_differ: bool,
     pub abilities: Abilities,
     /// Whether it is an error, which has a cause and can be shown.
     pub is_error: bool,
@@ -91,12 +93,16 @@ pub struct Abilities {
     pub args: String,
     /// The same as `args`, with what a dict or a set in a field needs of its keys.
     pub holds: String,
+    /// The open types with what they need so that two of the type can be compared.
+    pub compared: String,
     /// The traits of the program, each with the methods that are for it.
     pub contracts: Vec<(String, Vec<Function>)>,
     /// Whether comparison methods take their second argument by value.
     pub is_plain: bool,
     /// Whether the program says when two are equal.
     pub says_equal: bool,
+    /// What tells two objects apart, for a pointer. The same one is equal to itself wherever it is kept.
+    pub place: Option<&'static str>,
     /// Open types copied by the equality method.
     pub equal_apart: Vec<String>,
     /// Whether it is an error, which every error of Rust can write.

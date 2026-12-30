@@ -1262,6 +1262,26 @@ def main():
     )
 
 
+def test_a_change_of_what_is_lent_stops_with_its_line(folder: Path):
+    """A name hides from the compiler that both arguments lead to one list."""
+    program = """class Team:
+    rows: list[int]
+
+def grow(rows: view list[int], mutable team: Team):
+    team.rows.append(1)
+    print(len(rows))
+
+def main():
+    team = Team([1])
+    kept = team.rows
+    grow(kept, team)
+"""
+    code, _, err = run(folder, program)
+    assert code == 101
+    assert "  main.crn:11, in main\n" in err
+    assert err.endswith("main.crn:5: something still looks at this, and it cannot change\n")
+
+
 def test_a_closure_is_the_same_frame_as_its_function(folder: Path):
     """What a list or a test is made with is no caller, and each call of a function is still one."""
     program = """def deep(n: int) -> list[int]:
