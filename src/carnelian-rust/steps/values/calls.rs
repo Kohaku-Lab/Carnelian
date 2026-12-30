@@ -3,6 +3,7 @@
 use crate::program::{Expr, ExprKind, Piece};
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Slot, Step};
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 impl Writer {
@@ -43,9 +44,29 @@ impl Writer {
             }
 
             ExprKind::Builtin { function, args } => (Does::Builtin(*function), self.values(args)),
-            ExprKind::Method { method, of, args } => (Does::Part(*method), self.with(of, args)),
+            ExprKind::Method { method, of, args } => self.method_call(*method, of, args),
             _ => return None,
         })
+    }
+
+    /// An update reads the other collection before changing what may be the same one.
+    fn method_call(&mut self, method: Method, of: &Expr, args: &[Expr]) -> (Does, Vec<Slot>) {
+        let mut slots = self.with(of, args);
+        let updates = matches!(
+            method,
+            Method::Extend
+                | Method::Update
+                | Method::IntersectionUpdate
+                | Method::DifferenceUpdate
+                | Method::SymmetricDifferenceUpdate
+        );
+
+        if let [other] = args {
+            if updates && of.ty == other.ty {
+                slots[1] = self.call(Does::Part(Method::Copy), vec![slots[1]], other.ty.clone());
+            }
+        }
+        (Does::Part(method), slots)
     }
 
     /// What the signs and the words of the language do.

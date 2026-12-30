@@ -1,0 +1,21 @@
+"""A collection can be updated from itself, even through another parameter."""
+
+
+def update(mutable left: set[int], right: set[int]):
+    left.update(right)
+    print(sorted(left))
+    left.intersection_update(right)
+    print(sorted(left))
+    left.symmetric_difference_update(right)
+
+
+def main():
+    nums = {1, 2}
+    update(nums, nums)
+    print(sorted(nums))
+    prices = {"tea": 2}
+    prices.update(prices)
+    print(prices)
+    row = [3, 4]
+    row.extend(row)
+    print(row)
