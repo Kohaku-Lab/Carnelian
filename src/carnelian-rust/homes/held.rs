@@ -51,16 +51,26 @@ pub enum Held {
 pub struct Homes {
     /// By the number of the slot.
     pub kinds: Vec<Kind>,
-    /// By the number of the line, for each slot that its step uses, in the order of the step.
-    pub held: Vec<Vec<Held>>,
-    /// By the number of the line, the borrows that nothing needs behind it.
-    pub ends: Vec<Vec<Slot>>,
+    /// By the number of the line, each slot that its step uses, in the order of the step.
+    pub held: Vec<Vec<(Slot, Held)>>,
+    /// The things that stay open, so that names can be had for what is in them.
+    pub opened: Vec<Opened>,
+}
+
+/// Something behind a pointer that is borrowed once for some lines beside each other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Opened {
+    pub slot: Slot,
+    /// It is opened before the line with this number,
+    pub first: usize,
+    /// and closed behind this one, which is in the same block.
+    pub last: usize,
 }
 
 impl Kind {
     /// How a thing of this kind goes to somebody who does this with it, or `None` where it cannot.
-    /// `is_last` says that nothing uses the slot afterwards, on any way.
-    pub fn held(self, wants: Use, is_last: bool) -> Option<Held> {
+    /// `is_last` says that nothing uses the slot afterwards, on any way, and `is_fixed` that it never changes.
+    pub fn held(self, wants: Use, is_last: bool, is_fixed: bool) -> Option<Held> {
         use Layer::{Data, Pointer};
 
         Some(match (wants, self) {
@@ -68,20 +78,30 @@ impl Kind {
             (Use::Change, Kind::View(Data)) => return None,
             (Use::Change, _) => Held::BorrowMut,
 
-            (_, Kind::Value | Kind::Shared | Kind::Own) if is_last && wants == Use::Keep => {
-                Held::Move
-            }
-            (_, Kind::Value) => {
-                if is_last {
-                    Held::Move
-                } else {
-                    Held::Copy
-                }
-            }
+            (_, Kind::Value | Kind::Own) if is_last => Held::Move,
+            (_, Kind::Value) => Held::Copy,
+            (_, Kind::View(_) | Kind::Change(_)) if is_fixed => Held::Copy,
 
+            (Use::Keep, Kind::Shared) if is_last => Held::Move,
             (Use::Keep, Kind::Shared | Kind::View(Pointer) | Kind::Change(Pointer)) => Held::Point,
             (Use::Take, Kind::Shared) => Held::TakeOut,
-            (Use::Take, Kind::Own) if is_last => Held::Move,
+            _ => return None,
+        })
+    }
+
+    /// How it goes to a name that has it in the way `into`, or `None` where that cannot be.
+    pub fn named(self, into: Kind, is_last: bool) -> Option<Held> {
+        use Layer::{Data, Pointer};
+
+        Some(match (self, into) {
+            (_, Kind::View(_)) => Held::Borrow,
+            (Kind::Change(_), Kind::Change(_)) => Held::BorrowMut,
+            (Kind::Own | Kind::Shared | Kind::Value, _) if is_last => Held::Move,
+
+            (Kind::Value | Kind::View(Data), Kind::Value) => Held::Copy,
+            (Kind::Shared | Kind::View(Pointer) | Kind::Change(Pointer), Kind::Shared) => {
+                Held::Point
+            }
             _ => return None,
         })
     }

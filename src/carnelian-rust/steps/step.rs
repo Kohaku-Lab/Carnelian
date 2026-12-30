@@ -53,6 +53,8 @@ pub enum Kind {
 /// A step, and the part of the program that it comes from.
 #[derive(Clone, Debug)]
 pub struct Line {
+    /// Its place among all lines of the function, once they are all written.
+    pub number: usize,
     pub step: Step,
     pub span: Span,
 }

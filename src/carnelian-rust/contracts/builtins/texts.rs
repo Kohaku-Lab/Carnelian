@@ -75,6 +75,7 @@ fn parts_of_text(method: Method, count: usize) -> Option<Contract> {
         Method::IsAscii => Contract::of("{0}.is_ascii()"),
         Method::IsUpper => Contract::of("crn::is_case({0}, true)"),
         Method::IsLower => Contract::of("crn::is_case({0}, false)"),
+
         Method::IsDigit => Contract::of("crn::is_digit({0})"),
         Method::IsAlpha => Contract::of("crn::is_alpha({0})"),
         Method::IsSpace => Contract::of("crn::is_space({0})"),
@@ -129,6 +130,7 @@ pub fn of_number(method: Method) -> Option<Contract> {
         Method::BitCount => Contract::of("i64::from({0}.unsigned_abs().count_ones())"),
         Method::BitLength => Contract::of("i64::from(64 - {0}.unsigned_abs().leading_zeros())"),
         Method::IsInteger => Contract::of("({0}.fract() == 0.0)"),
+
         Method::Count => Contract::of("crn::list_count(&{0:parts}, {&1})"),
         Method::Index => {
             Contract::of("crn::list_index(&{0:parts}, {&1}, {2|0}, {3|i64::MAX}, {line})")

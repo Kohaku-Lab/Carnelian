@@ -122,6 +122,13 @@ pub fn steps_text(file: &SourceFile, crates: &mut Crates) -> Result<String, Vec<
     Ok(all.collect::<Vec<_>>().join("\n"))
 }
 
+/// How each function of a file has its things, beside its steps, or everything that is wrong with the file.
+pub fn homes_text(file: &SourceFile, crates: &mut Crates) -> Result<String, Vec<Diagnostic>> {
+    let all = homes::all(&program(file, crates)?);
+    let all = all.iter().map(|(name, body, homes)| format!("{name}\n{}", homes::text(body, homes)));
+    Ok(all.collect::<Vec<_>>().join("\n"))
+}
+
 /// The names of the parameters that stay with the caller, for each function of a file, or everything that is
 /// wrong with the file.
 pub fn lent(

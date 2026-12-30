@@ -71,6 +71,7 @@ pub fn of_dict(method: Method) -> Option<Contract> {
         Method::Values => {
             Contract::of("{0}.values().cloned().collect::<Vec<_>>()").gives(Gives::Shared)
         }
+
         Method::Items => Contract::of(
             "{0}.iter().map(|(key, value)| (key.clone(), value.clone())).collect::<Vec<_>>()",
         )

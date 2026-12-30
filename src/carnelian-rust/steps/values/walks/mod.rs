@@ -97,7 +97,7 @@ impl Writer {
 
         let way = self.way();
         let step = Step::Leave { to: Way::Behind(way), with: None };
-        body.push(crate::steps::Line { step, span: self.span });
+        body.push(crate::steps::Line { number: 0, step, span: self.span });
         self.push(Step::Scope { way, body, closes: Vec::new() });
     }
 

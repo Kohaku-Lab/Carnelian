@@ -6,12 +6,14 @@
 //! - `flow`: how that goes from step to step, along every way through a function
 //! - `state`: what is known at one line, and what changes about it
 //! - `calls`: what a call gives, keeps and changes
+//! - `choosing`: how each thing is had, by its words or by what its steps show
 //! - `reach`: which types a value of a type can hold
 //! - `held`: how each thing is had, and how it goes to a step that uses it
 //! - `lent`: what a function only borrows from its caller
 //! - `refused`: what is said where a word does not hold
 
 mod calls;
+mod choosing;
 mod flow;
 mod held;
 mod lent;
@@ -20,7 +22,8 @@ mod reach;
 mod refused;
 mod state;
 
-pub use held::{Held, Homes, Kind as Home, Layer};
+pub use choosing::{effects, homes, text, AllEffects};
+pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 
 use std::collections::BTreeMap;
 
@@ -31,7 +34,7 @@ use crate::homes::lent::kept;
 use crate::homes::reach::Reach;
 use crate::program::{Function, Program};
 use crate::source::Span;
-use crate::steps::steps;
+use crate::steps::{steps, Body};
 
 pub use lent::Lends;
 
@@ -92,6 +95,22 @@ pub fn check(program: &Program, wrong: &[Span]) -> (Vec<Diagnostic>, Lends) {
 fn is_in(at: Span, function: &Function) -> bool {
     let end = function.body.last().map_or(function.span.end, |last| last.span.end);
     function.span.start <= at.start && at.start <= end
+}
+
+/// How every function of a program has its things, with its name and its steps.
+pub fn all(program: &Program) -> Vec<(String, Body, Homes)> {
+    let reach = Reach::new(program);
+    let bodies = program
+        .all_functions()
+        .filter_map(|(one, class)| Some((name_of(&one.name, class), steps(one).ok()?)));
+    let bodies: Vec<_> = bodies.collect();
+
+    let all = effects(&bodies, &reach);
+    let decided = bodies.into_iter().map(|(name, body)| {
+        let homes = homes(&body, &reach, &all);
+        (name, body, homes)
+    });
+    decided.collect()
 }
 
 /// A function by its name and that of the class it belongs to.

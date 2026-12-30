@@ -29,6 +29,7 @@ pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
         true => {
             let mut body = Body { slots: writer.slots, lines };
             super::done::let_go(&mut body);
+            super::done::number(&mut body.lines, 0);
             Ok(body)
         }
         false => Err(writer.missing),
@@ -242,7 +243,7 @@ impl Writer {
 
         let is_left = self.lines.last().is_some_and(|line| matches!(line.step, Step::Leave { .. }));
         if !is_left {
-            self.lines.push(Line { step, span: self.span });
+            self.lines.push(Line { number: 0, step, span: self.span });
         }
     }
 

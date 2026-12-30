@@ -4,7 +4,12 @@ use crate::steps::{Body, Does, Kind, Line, Link, Make, Place, Shape, Slot, Step,
 
 /// The steps of a function. A slot without a name is `t` and its number.
 pub fn text(body: &Body) -> String {
-    let mut out = Text { body, text: String::new(), depth: 0 };
+    text_with(body, &|_| String::new())
+}
+
+/// The same, with something said behind each line, by its number.
+pub fn text_with(body: &Body, says: &dyn Fn(usize) -> String) -> String {
+    let mut out = Text { body, text: String::new(), depth: 0, says, note: String::new() };
     out.lines(&body.lines);
     out.text
 }
@@ -14,6 +19,9 @@ struct Text<'a> {
     body: &'a Body,
     text: String,
     depth: usize,
+    says: &'a dyn Fn(usize) -> String,
+    /// What is said behind the next line.
+    note: String,
 }
 
 impl Text<'_> {
@@ -21,6 +29,7 @@ impl Text<'_> {
     fn says(&mut self, line: &str) {
         self.text.push_str(&"  ".repeat(self.depth));
         self.text.push_str(line);
+        self.text.push_str(&std::mem::take(&mut self.note));
         self.text.push('\n');
     }
 
@@ -34,7 +43,10 @@ impl Text<'_> {
 
     /// Step after step.
     fn lines(&mut self, lines: &[Line]) {
-        lines.iter().for_each(|line| self.step(&line.step));
+        for line in lines {
+            self.note = (self.says)(line.number);
+            self.step(&line.step);
+        }
     }
 
     /// One step, with what is in it.

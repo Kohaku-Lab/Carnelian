@@ -1,14 +1,32 @@
 //! Which types a value of a type can hold.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::program::Program;
 use crate::types::Type;
 
+/// Whether a value is an object, which others can have, too, and which stays the same one while it changes.
+pub fn is_object(ty: &Type) -> bool {
+    match ty.bare().held() {
+        Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Any(..) => true,
+        Type::Class(name, _) => !name.is_error,
+        Type::Rust(one) => one.can_change && !one.borrows,
+        _ => false,
+    }
+}
+
 /// The types of the fields and parts of what a program declares.
 pub struct Reach {
     parts: HashMap<String, Vec<Type>>,
+    /// The classes and enums that say themselves how to compare, show or count their objects.
+    own_ways: HashSet<String>,
 }
+
+/// Methods that run where nobody writes their names.
+const OWN_WAYS: [&str; 10] = [
+    "__eq__", "__hash__", "__lt__", "__le__", "__gt__", "__ge__", "__str__", "__repr__",
+    "__bool__", "__len__",
+];
 
 impl Reach {
     /// Looks at every class and enum that the program knows.
@@ -22,7 +40,16 @@ impl Reach {
             let parts = one.variants.iter().flat_map(|variant| &variant.parts);
             (one.name.clone(), parts.map(|part| part.ty.clone()).collect())
         });
-        Self { parts: classes.chain(enums).collect() }
+        let own_ways = program.all_functions().filter_map(|(one, class)| {
+            OWN_WAYS.contains(&one.name.as_str()).then(|| class.map(str::to_owned)).flatten()
+        });
+
+        let others = program
+            .others
+            .iter()
+            .filter(|class| class.methods.iter().any(|one| OWN_WAYS.contains(&one.name.as_str())));
+        let own_ways = own_ways.chain(others.map(|class| class.name.path.clone())).collect();
+        Self { parts: classes.chain(enums).collect(), own_ways }
     }
 
     /// Whether something of the type `wanted` can be a value of the type `from`, or be in one.
@@ -48,6 +75,40 @@ impl Reach {
             seen.push(ty);
         }
         false
+    }
+
+    /// Whether lines of the program run where a value of this type is compared, shown or counted.
+    pub fn has_methods(&self, ty: &Type) -> bool {
+        self.within(ty).iter().any(|one| match one {
+            Type::Any(..) | Type::Param(_) => true,
+            one => one.key().is_some_and(|name| self.own_ways.contains(name)),
+        })
+    }
+
+    /// A type and those of what stands right inside of it, with no pointer in between.
+    pub fn directly(&self, ty: &Type) -> Vec<Type> {
+        let mut all = vec![ty.bare().held().clone()];
+        let mut at = 0;
+
+        while at < all.len() {
+            for inner in self.inside(&all[at]) {
+                if let Type::Own(inner) = inner {
+                    let inner = inner.bare().clone();
+                    if !all.contains(&inner) {
+                        all.push(inner);
+                    }
+                }
+            }
+
+            at += 1;
+        }
+        all
+    }
+
+    /// Whether values of these two types may be the same object.
+    pub fn may_be(&self, one: &Type, other: &Type) -> bool {
+        let is_open = |ty: &Type| matches!(ty, Type::Any(..) | Type::Param(_));
+        one.can_change() && other.can_change() && (one == other || is_open(one) || is_open(other))
     }
 
     /// Whether something that can change may be in values of both types.

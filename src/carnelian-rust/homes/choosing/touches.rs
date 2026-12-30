@@ -1,0 +1,88 @@
+//! What a line may do to objects that somebody borrows meanwhile.
+
+use std::collections::BTreeMap;
+
+use crate::contracts::{Effects, Runs, Use};
+use crate::homes::choosing::uses::{Uses, Want};
+use crate::homes::reach::Reach;
+use crate::steps::{Body, Does, Make, Slot, Step};
+use crate::types::Type;
+
+/// What the functions of the program may do, by their names.
+pub type AllEffects = BTreeMap<String, Effects>;
+
+/// What a line does, and all that runs because of it.
+pub fn touches(body: &Body, step: &Step, uses: &Uses, all: &AllEffects, reach: &Reach) -> Effects {
+    let (mut effects, calls) = itself(body, step, uses, reach);
+    if let Some(name) = calls {
+        match all.get(&name) {
+            Some(known) => {
+                effects.joins(known);
+            }
+            None => effects.unseen = true,
+        }
+    }
+    effects
+}
+
+/// What a line does itself, and the function of the program that it calls.
+pub fn itself(body: &Body, step: &Step, uses: &Uses, reach: &Reach) -> (Effects, Option<String>) {
+    let mut effects = Effects::default();
+    let mut calls = None;
+    let ty = |slot: Slot| body.slots[slot].ty.bare().clone();
+
+    for (slot, want) in &uses.wants {
+        let known = match want {
+            Want::Use(Use::Change) => &mut effects.changes,
+            _ => &mut effects.looks,
+        };
+        known.push(ty(*slot));
+    }
+
+    // The methods of a class run where its objects are compared, shown or looked for.
+    let has_methods = |slot: &Slot| reach.has_methods(&ty(*slot));
+    let runs_methods = uses.runs.iter().any(|one| *one != Runs::Calls)
+        && uses.wants.iter().any(|(slot, _)| has_methods(slot));
+    effects.unseen |= runs_methods || uses.runs.contains(&Runs::Calls);
+
+    match step {
+        Step::Call { does, args, .. } | Step::Try { does, args, .. } => {
+            // Which method runs is only known by the object that comes.
+            let is_open = |slot: &Slot| matches!(ty(*slot), Type::Any(..) | Type::Param(_));
+            let is_method = matches!(does.itself(), Does::Method { .. });
+            effects.unseen |= is_method && args.first().is_some_and(is_open);
+            effects.unseen |= matches!(does, Does::Await(_));
+            calls = name(does);
+        }
+
+        // It is worked out where it is read first, by lines that stand somewhere else.
+        Step::Make { what: Make::Const { lazy: true, .. }, .. } | Step::Rust(_) => {
+            effects.unseen = true;
+        }
+        _ => {}
+    }
+    (effects, calls)
+}
+
+/// The function of the program that runs here. One that makes an object is `__init__`.
+fn name(does: &Does) -> Option<String> {
+    match does.itself() {
+        Does::New { class, .. } => Some(format!("{class}.__init__")),
+        does => does.name(),
+    }
+}
+
+/// Whether such effects reach something of one of these types, which is borrowed. `alone` says that nobody
+/// else may even look at it.
+pub fn reaches(effects: &Effects, borrowed: &[Type], alone: bool, reach: &Reach) -> bool {
+    let meets = |all: &[Type]| {
+        all.iter().any(|ty| {
+            let parts = reach.directly(ty);
+            borrowed.iter().any(|one| {
+                parts.iter().any(|part| reach.may_be(one, part))
+                    || reach.directly(one).iter().any(|part| reach.may_be(part, ty))
+            })
+        })
+    };
+    effects.unseen || meets(&effects.changes) || alone && meets(&effects.looks)
+}
