@@ -2,7 +2,7 @@
 //! shows that this would not do.
 
 use crate::contracts::Effects;
-use crate::homes::choosing::borrowing::Borrowing;
+use crate::homes::choosing::borrowing::{self, Borrowing};
 use crate::homes::choosing::graph::{backwards, Graph};
 use crate::homes::choosing::ranges::Blocks;
 use crate::homes::choosing::touches::{touches, AllEffects};
@@ -62,8 +62,10 @@ impl<'a> Deciding<'a> {
         let effects = effects.collect();
         let blocks = Blocks::new(body);
         let kinds = vec![Kind::Shared; body.slots.len()];
+
         let mut deciding =
             Self { body, reach, blocks, uses, effects, fills, behind, before, captured, kinds };
+
         deciding.kinds = (0..body.slots.len()).map(|slot| deciding.begins(slot)).collect();
         deciding
     }
@@ -84,7 +86,8 @@ impl<'a> Deciding<'a> {
                 let lines = 0..self.uses.len();
                 let held = lines.map(|line| self.held(line, &borrowing)).collect();
                 let opened = borrowing.opened(&self);
-                return Homes { kinds: self.kinds, held, opened };
+                let quiet = borrowing::quiet(&self);
+                return Homes { kinds: self.kinds, held, opened, quiet };
             }
             wrong.into_iter().for_each(|slot| self.goes_back(slot));
         }
@@ -115,6 +118,7 @@ impl<'a> Deciding<'a> {
         if kept.kind != Holds::Value || kept.is_own {
             return Kind::Own;
         }
+
         if kept.is_lent {
             return Kind::Item;
         }

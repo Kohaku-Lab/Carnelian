@@ -57,6 +57,8 @@ pub struct Homes {
     pub held: Vec<Vec<(Slot, Held)>>,
     /// The things that stay open, so that names can be had for what is in them.
     pub opened: Vec<Opened>,
+    /// The numbers of the loops, each with the slots whose things stay as they are until it is over.
+    pub quiet: Vec<(usize, Slot)>,
 }
 
 /// Something behind a pointer that is borrowed once for some lines beside each other.

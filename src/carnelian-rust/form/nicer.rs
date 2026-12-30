@@ -3,11 +3,16 @@
 use std::collections::HashSet;
 
 use crate::form::inline::inline;
+use crate::form::loops::{heads, Lists};
 use crate::form::rust::Stmt;
+use crate::homes::Homes;
+use crate::steps::Body;
 
 /// Which of them a program gets.
 #[derive(Clone, Copy, Debug)]
 pub struct Nicer {
+    /// Loops ask a list for its items, and say in their heads what they ask first.
+    pub loops: bool,
     /// A value that is used once stands where it is used.
     pub inline: bool,
 }
@@ -17,11 +22,23 @@ impl Nicer {
     pub fn chosen() -> Self {
         let without = std::env::var("CARNELIAN_PLAIN").unwrap_or_default();
         let has = |name: &str| !without.split(',').any(|one| one == name || one == "all");
-        Self { inline: has("inline") }
+        Self { loops: has("loops"), inline: has("inline") }
+    }
+
+    /// The loops that ask a list for its items.
+    pub fn lists(self, body: &Body, homes: &Homes) -> Lists {
+        if self.loops {
+            Lists::new(body, homes)
+        } else {
+            Lists::default()
+        }
     }
 
     /// Writes the lines of a function more nicely. `temporary` are the names that no program says.
     pub fn lines(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>) {
+        if self.loops {
+            heads(lines);
+        }
         if self.inline {
             inline(lines, temporary);
         }

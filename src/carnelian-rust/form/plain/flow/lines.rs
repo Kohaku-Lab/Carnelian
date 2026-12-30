@@ -9,7 +9,11 @@ impl<'a> Plain<'a> {
     /// The lines of a block.
     pub fn lines(&mut self, lines: &'a [Line]) -> Vec<Stmt> {
         let mut out = Vec::new();
+
         for (at, line) in lines.iter().enumerate() {
+            if self.lists.left_out.contains(&line.number) {
+                continue;
+            }
             self.span = line.span;
             for slot in self.begins.before(line.number).to_vec() {
                 out.push(self.at_hand(self.declared(slot, None)));
@@ -53,8 +57,9 @@ impl<'a> Plain<'a> {
     fn step(&mut self, line: &'a Line) -> Vec<Stmt> {
         let kinds = match &line.step {
             Step::Leave { to, with } => return self.leave(line, *to, *with),
-            Step::Loop { way, body } => return self.repeats(*way, body),
+            Step::Loop { way, body } => return self.repeats(line.number, *way, body),
             Step::Scope { way, body, closes } => return self.scope(*way, body, closes),
+
             Step::Make { into, what: Make::Closure { params, body, .. } } => {
                 vec![self.closure(line, *into, params, body)]
             }
@@ -75,6 +80,7 @@ impl<'a> Plain<'a> {
     fn choose(&mut self, line: &Line, yes: &'a [Line], no: &'a [Line]) -> Vec<StmtKind> {
         let condition = self.given(line, 0);
         let (yes, no) = (self.lines(yes), self.lines(no));
+
         vec![match (yes.is_empty(), no.is_empty()) {
             (true, true) => return Vec::new(),
             (true, false) => {
@@ -86,14 +92,22 @@ impl<'a> Plain<'a> {
     }
 
     /// Lines that run until something leaves them. Without a way to a second round they are a block.
-    fn repeats(&mut self, way: usize, body: &'a [Line]) -> Vec<Stmt> {
+    fn repeats(&mut self, number: usize, way: usize, body: &'a [Line]) -> Vec<Stmt> {
         let span = self.span;
+        let source = self.lists.loops.get(&number).copied();
+        let source = source.map(|(list, item)| (self.items_of(list, item), item));
         self.frames.push(Frame::Way(way));
         let lines = self.lines(body);
         self.frames.pop();
 
         let label = self.label(way);
         let is_once = ends(body) && !goes_to(body, Way::Again(way));
+        if let Some((source, item)) = source {
+            let pattern = self.names.of(item).to_owned();
+            let kind = StmtKind::For { label, pattern, source, body: lines };
+            return vec![Stmt { kind, span }];
+        }
+
         let kind = match label {
             Some(label) if is_once => labelled(label, lines),
             None if is_once => return lines,

@@ -108,7 +108,29 @@ fn fits(line: &StmtKind, name: &str, value: &Expr) -> bool {
         Does::Looks => does <= Does::Names,
         Does::Acts => false,
     });
-    is_ready && (!holds(value) || lets_hold(line, all[at], name, value))
+    is_ready && !outlives(line, name) && (!holds(value) || lets_hold(line, all[at], name, value))
+}
+
+/// Whether a line leaves a name for something that may be inside of what only this line would have.
+fn outlives(line: &StmtKind, name: &str) -> bool {
+    let is_kept = match line {
+        StmtKind::Let { ty, .. } => ty.as_ref().is_none_or(|ty| ty.contains('&')),
+        StmtKind::Match { takes, .. } => takes.is_some(),
+        StmtKind::LetSome { .. } | StmtKind::LetList { .. } => true,
+        _ => false,
+    };
+    is_kept && line.values().into_iter().any(|value| is_lent(value, name))
+}
+
+/// Whether a value only borrows what has this name.
+fn is_lent(value: &Expr, name: &str) -> bool {
+    let is_it = |one: &Expr| find(one, name, &mut Vec::new());
+    match value {
+        Expr::Borrow(one) | Expr::BorrowMut(one) => is_it(one),
+        Expr::Method { on, .. } if is_it(on) => true,
+        Expr::Written(_) => is_it(value),
+        _ => value.parts().into_iter().flatten().any(|part| is_lent(part, name)),
+    }
 }
 
 /// Whether a line may keep open what a value looks into until the line is over.

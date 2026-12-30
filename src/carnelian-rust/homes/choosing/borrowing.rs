@@ -1,9 +1,10 @@
 //! How long each borrow lasts, what it leads to, and whether that stays as it is for so long.
 
+use crate::contracts::Use;
 use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::ranges::Range;
 use crate::homes::choosing::touches::reaches;
-use crate::homes::choosing::uses::From;
+use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Kind, Layer, Opened};
 use crate::homes::reach::is_object;
 use crate::steps::Slot;
@@ -63,13 +64,8 @@ impl Borrowing {
 
         self.leads[slot].iter().all(|(root, is_inside)| {
             let gets_another = of.fills[*root].iter().any(|(line, _)| range.has(*line));
-            let ty = of.body.slots[*root].ty.bare().clone();
-            let is_watched = *is_inside && is_object(&ty);
-
-            let types = [ty];
-            let mut effects = of.effects[range.first..range.end].iter();
-            let is_touched = is_watched && effects.any(|one| reaches(one, &types, alone, of.reach));
-            !gets_another && !is_touched
+            let is_watched = *is_inside && is_object(&of.body.slots[*root].ty);
+            !gets_another && !(is_watched && touched(of, *root, range, alone))
         })
     }
 
@@ -105,6 +101,55 @@ impl Borrowing {
         opened.sort_by_key(|one| (one.first, one.slot));
         opened
     }
+}
+
+/// Whether these lines may change what a slot leads to, or look at it if somebody has to be `alone` with it.
+fn touched(of: &Deciding, slot: Slot, range: Range, alone: bool) -> bool {
+    match of.kinds[slot] {
+        // Rust lets nobody change it for as long as it is lent.
+        Kind::View(Layer::Data) => false,
+
+        // Nobody else knows of it, so that only its own name leads there.
+        Kind::Own | Kind::Change(Layer::Data) => {
+            let mut lines = of.uses[range.first..range.end].iter();
+            let is_look = |want: &Want| match want {
+                Want::Use(one) => *one == Use::Look,
+                Want::Name(into) => matches!(of.kinds[*into], Kind::View(_)),
+                Want::Pointer => false,
+            };
+
+            let changes = |uses: &Uses| {
+                let mut wants = uses.wants.iter().filter(|(one, _)| *one == slot);
+                wants.any(|(_, want)| alone || !is_look(want))
+            };
+            lines.any(changes) || of.blocks.rust.iter().any(|line| range.has(*line))
+        }
+
+        _ => {
+            let types = [of.body.slots[slot].ty.bare().clone()];
+            let mut effects = of.effects[range.first..range.end].iter();
+            effects.any(|one| reaches(one, &types, alone, of.reach))
+        }
+    }
+}
+
+/// For each loop, the slots in it whose things stay as they are until it is over.
+pub fn quiet(of: &Deciding) -> Vec<(usize, Slot)> {
+    let mut all = Vec::new();
+    for line in &of.blocks.loops {
+        let Some(range) = of.blocks.around([*line]) else { continue };
+        let wants = of.uses[range.first..range.end].iter().flat_map(|uses| &uses.wants);
+        let mut slots: Vec<Slot> = wants.map(|(slot, _)| *slot).collect();
+        slots.sort_unstable();
+        slots.dedup();
+
+        let stays = |slot: &Slot| {
+            let gets_another = of.fills[*slot].iter().any(|(line, _)| range.has(*line));
+            !gets_another && !touched(of, *slot, range, false)
+        };
+        all.extend(slots.into_iter().filter(stays).map(|slot| (*line, slot)));
+    }
+    all
 }
 
 /// Adds a range to those of a slot, as one with all that it meets.

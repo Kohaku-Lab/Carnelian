@@ -52,6 +52,7 @@ impl Plain<'_> {
                             false => vec![call, self.fill(*into, Expr::Unit)],
                         };
                     }
+
                     Some(into) => {
                         let value = self.kept(*into, value);
                         self.fill(*into, value)

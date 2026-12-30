@@ -3,6 +3,7 @@
 
 pub mod declarations;
 mod inline;
+mod loops;
 mod nicer;
 pub mod plain;
 pub mod rust;

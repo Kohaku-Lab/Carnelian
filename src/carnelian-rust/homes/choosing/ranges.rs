@@ -22,6 +22,8 @@ pub struct Blocks {
     ends: Vec<usize>,
     /// The loops.
     pub loops: Vec<usize>,
+    /// The lines that the user wrote in Rust.
+    pub rust: Vec<usize>,
 }
 
 impl Range {
@@ -39,7 +41,8 @@ impl Range {
 impl Blocks {
     /// The blocks of a function.
     pub fn new(body: &Body) -> Self {
-        let mut blocks = Self { ways: Vec::new(), ends: Vec::new(), loops: Vec::new() };
+        let mut blocks =
+            Self { ways: Vec::new(), ends: Vec::new(), loops: Vec::new(), rust: Vec::new() };
         blocks.collect(&body.lines, &[], &mut 0);
         blocks
     }
@@ -52,8 +55,10 @@ impl Blocks {
             let way = [around, &[(block, line.number)]].concat();
             self.ways.push(way.clone());
             self.ends.push(0);
-            if matches!(line.step, Step::Loop { .. }) {
-                self.loops.push(line.number);
+            match line.step {
+                Step::Loop { .. } => self.loops.push(line.number),
+                Step::Rust(_) => self.rust.push(line.number),
+                _ => {}
             }
 
             line.step.below().into_iter().for_each(|below| self.collect(below, &way, count));
