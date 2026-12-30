@@ -1,0 +1,68 @@
+"""Item service on a local HTTP port."""
+
+from rust.crate.transport import listen
+from rust.serde import Deserialize, Serialize
+from rust.serde_json import Error as JsonError, from_slice, from_str, to_string
+from rust.std.fs import exists, read_to_string, rename, write
+
+
+@derive(Deserialize, Serialize)
+class Item:
+    id: int
+    name: str
+
+
+@derive(Deserialize)
+class NewItem:
+    name: str
+
+
+def load() -> list[Item]:
+    if not (exists("items.json") or stop):
+        return []
+    text = read_to_string("items.json") or stop
+    return from_str[list[Item]](text) or stop
+
+
+def save(items: list[Item]):
+    text = to_string(items) or stop
+    write("items.tmp", text) or stop
+    rename("items.tmp", "items.json") or stop
+
+
+def create(body: bytes) -> tuple[int, str]:
+    try:
+        incoming = from_slice[NewItem](body)
+    except JsonError as problem:
+        detail = str(problem)
+        return 400, to_string(f"Invalid item JSON: {detail}") or stop
+    name = incoming.name.strip()
+    if not name:
+        return 400, '"The name cannot be empty"'
+    items = load()
+    added = Item(len(items) + 1, name)
+    items.append(added)
+    save(items)
+    return 201, to_string(added) or stop
+
+
+def route(method: str, url: str, body: bytes) -> tuple[int, str]:
+    path = url.split("?")[0]
+    if path == "/items" and method == "POST":
+        if len(body) > 65536:
+            return 413, '"The item exceeds 64 KiB"'
+        return create(body)
+    if method == "GET":
+        if path == "/items":
+            return 200, to_string(load()) or stop
+        if path.startswith("/items/"):
+            for item in load():
+                if path == f"/items/{item.id}":
+                    return 200, to_string(item) or stop
+    return 404, '"Item not found"'
+
+
+def main():
+    server = listen() or stop
+    while True:
+        server.once(route) or stop
