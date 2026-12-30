@@ -227,7 +227,9 @@ impl Plain<'_> {
             self.homes.kinds[slot],
             Home::Shared | Home::Item | Home::View(Layer::Pointer) | Home::Change(Layer::Pointer)
         );
-        is_pointer && is_behind(ty)
+        is_pointer
+            && is_behind(ty)
+            && (self.homes.kinds[slot] != Home::Item || !self.sources.direct(slot))
     }
 
     /// Opens a thing for some lines, so that names can lead into it.

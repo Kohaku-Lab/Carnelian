@@ -57,7 +57,7 @@ pub struct Homes {
     pub held: Vec<Vec<(Slot, Held)>>,
     /// The things that stay open, so that names can be had for what is in them.
     pub opened: Vec<Opened>,
-    /// The numbers of the loops, each with the slots whose things stay as they are until it is over.
+    /// For each loop, the unchanged sources and the items that only it may touch.
     pub quiet: Vec<(usize, Slot)>,
     /// For each write, the previous look that can share one exclusive borrow with it.
     pub edits: Vec<Option<usize>>,

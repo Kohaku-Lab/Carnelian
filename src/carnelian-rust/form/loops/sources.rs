@@ -13,6 +13,8 @@ use crate::types::Type;
 pub enum Source {
     /// The items of a list.
     Items(Slot),
+    /// An exclusive reference to each item of a list.
+    Changing(Slot),
     /// The entries of a dict or a set.
     Entries(Slot, Seen),
     /// The characters of a text.
@@ -46,9 +48,11 @@ impl Source {
     /// What has to stay as it is.
     fn of(&self) -> Slot {
         match self {
-            Source::Items(of) | Source::Entries(of, _) | Source::Chars(of) | Source::Words(of) => {
-                *of
-            }
+            Source::Changing(of)
+            | Source::Items(of)
+            | Source::Entries(of, _)
+            | Source::Chars(of)
+            | Source::Words(of) => *of,
         }
     }
 }
@@ -57,15 +61,27 @@ impl Sources {
     /// Those of a function.
     pub fn new(body: &Body, homes: &Homes) -> Self {
         let mut sources = Self::default();
-        sources.collect(body, &body.lines, homes);
+        let mut mentions = Vec::new();
+        if homes.quiet.iter().any(|(_, slot)| homes.kinds[*slot] == Home::Item) {
+            mentions.resize(body.slots.len(), 0);
+            super::changing::count(&body.lines, &mut mentions);
+        }
+        sources.collect(body, &body.lines, homes, &mentions);
         sources
     }
 
     /// Those in a block, from the inside out.
-    fn collect(&mut self, body: &Body, lines: &[Line], homes: &Homes) {
+    fn collect(&mut self, body: &Body, lines: &[Line], homes: &Homes, mentions: &[usize]) {
         for (at, line) in lines.iter().enumerate() {
-            line.step.below().into_iter().for_each(|below| self.collect(body, below, homes));
+            line.step
+                .below()
+                .into_iter()
+                .for_each(|below| self.collect(body, below, homes, mentions));
             let (before, behind) = (&lines[..at], &lines[at + 1..]);
+            if !mentions.is_empty() && self.changing(before, line, mentions, homes) {
+                continue;
+            }
+
             let found = pieces(body, before, line)
                 .filter(|one| {
                     !behind.iter().any(|line| one.inner.iter().any(|slot| uses(line, *slot)))
@@ -82,6 +98,13 @@ impl Sources {
                 self.loops.insert(line.number, (found.source, found.gives));
             }
         }
+    }
+
+    /// Whether a slot already names the item given by the iterator itself.
+    pub fn direct(&self, item: Slot) -> bool {
+        self.loops
+            .values()
+            .any(|(source, slots)| matches!(source, Source::Changing(_)) && slots.contains(&item))
     }
 
     /// Whether a loop can be written like this.

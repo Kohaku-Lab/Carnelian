@@ -19,6 +19,7 @@ pub struct Deciding<'a> {
     pub reach: &'a Reach,
     pub blocks: Blocks,
     /// By the number of the line.
+    pub lines: Vec<&'a crate::steps::Line>,
     pub uses: Vec<Uses>,
     pub effects: Vec<Effects>,
     /// For each slot, where it gets a value, and what that is.
@@ -70,6 +71,7 @@ impl<'a> Deciding<'a> {
             body,
             reach,
             blocks,
+            lines: graph.lines,
             uses,
             effects,
 

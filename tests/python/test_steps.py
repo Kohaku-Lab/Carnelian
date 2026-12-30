@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from as_python import as_python
+from crates import to_rust
 
 STEPS = Path(__file__).resolve().parents[1] / "corpus" / "steps"
 PROGRAMS = [
@@ -36,6 +37,19 @@ def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
     assert ran.returncode == 0, ran.stderr
     assert len(ran.stdout.splitlines()) > 1
     assert ran.stdout.splitlines() == said.getvalue().splitlines()
+
+
+@pytest.mark.parametrize("plain", ["", "loops", "all"])
+def test_only_exclusive_items_can_share_a_mutable_list_borrow(plain, monkeypatch):
+    """A second name may access the same list while one item changes."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    rust = to_rust(STEPS / "own_players.crn")
+    heal, rest = rust.split("pub fn heal(", 1)[1].split("pub fn catch_up(", 1)
+    catch_up = rest.split("pub fn main(", 1)[0]
+    assert (".borrow_mut().iter_mut()" in heal) == (not plain)
+    assert ("Item::new(" in heal) == bool(plain)
+    assert "Item::new(" in catch_up
+    assert ".iter_mut()" not in catch_up
 
 
 def test_owned_defaults_are_fresh(tmp_path: Path, fixed_folder: Path):

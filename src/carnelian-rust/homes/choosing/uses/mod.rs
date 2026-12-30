@@ -1,7 +1,10 @@
 //! What one line does with each slot that it names, by the contract of what it does.
 
 mod crates;
+mod items;
 mod operations;
+
+pub use items::alone;
 
 pub use operations::operation;
 

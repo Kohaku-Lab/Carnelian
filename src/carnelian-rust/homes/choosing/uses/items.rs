@@ -1,0 +1,57 @@
+//! The one name for a list item that lives only for this round of a loop.
+
+use crate::homes::choosing::deciding::Deciding;
+use crate::homes::choosing::ranges::Range;
+use crate::homes::choosing::touches::{reaches, with_slots};
+use crate::homes::held::{Kind, Layer};
+use crate::steps::{Does, Link, Slot, Step};
+use crate::types::Type;
+
+/// Whether an exclusive reference can stand for the item until the end of each round.
+pub fn alone(of: &Deciding, item: Slot, range: Range) -> bool {
+    let [(at, _)] = of.fills[item].as_slice() else { return false };
+    if !range.has(*at) || of.before[range.first][item] {
+        return false;
+    }
+
+    let Step::Name { place, .. } = &of.lines[*at].step else { return false };
+    let list = place.root;
+    let ty = &of.body.slots[list].ty;
+    if !matches!(ty, Type::List(inner) if matches!(inner.as_ref(), Type::Own(_))) {
+        return false;
+    }
+
+    let is_shared = matches!(of.kinds[list], Kind::Shared | Kind::View(Layer::Pointer));
+    if !is_shared || of.fills[list].iter().any(|(line, _)| range.has(*line)) {
+        return false;
+    }
+    let borrowed = std::slice::from_ref(ty);
+    let touches = |effects: &crate::contracts::Effects| reaches(effects, borrowed, true, of.reach);
+
+    for line in range.first..range.end {
+        if line == *at {
+            continue;
+        }
+        let uses = &of.uses[line];
+        if uses.wants.iter().any(|(one, _)| *one == item) && !field(of, item, line) {
+            return false;
+        }
+
+        let others = with_slots(of.body, uses, |one| one != item);
+        if touches(&of.effects[line]) || touches(&others) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Only a value of a field goes on, never the name of the item or a loan of it.
+fn field(of: &Deciding, item: Slot, line: usize) -> bool {
+    let place = match &of.lines[line].step {
+        Step::Name { into, place } if of.body.slots[*into].ty.is_plain() => place,
+        Step::Put { place, from } if of.body.slots[*from].ty.is_plain() => place,
+        Step::Call { does: Does::LetGo, .. } => return true,
+        _ => return false,
+    };
+    place.root == item && matches!(place.path.as_slice(), [Link::Field(_)])
+}

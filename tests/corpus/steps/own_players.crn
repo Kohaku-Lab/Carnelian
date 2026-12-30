@@ -6,6 +6,16 @@ class Player:
     hp: int
 
 
+def heal(mutable team: list[own Player]):
+    for i in range(len(team)):
+        team[i].hp += 1
+
+
+def catch_up(mutable team: list[own Player], others: list[own Player]):
+    for i in range(len(team)):
+        team[i].hp += others[0].hp
+
+
 def main():
     team: list[own Player] = [Player("ann", 10), Player("bo", 3)]
     team.append(Player("cy", 7))
@@ -19,3 +29,7 @@ def main():
         player.hp *= 2
     print([player.hp for player in team])
     print(team)
+    heal(team)
+    print(weakest.hp)
+    catch_up(team, team)
+    print([p.hp for p in team])

@@ -4,6 +4,7 @@
 //! - `steps`: what such loops look like before
 //! - `heads`: what a loop asks first stands in its head
 
+mod changing;
 mod heads;
 mod sources;
 mod steps;

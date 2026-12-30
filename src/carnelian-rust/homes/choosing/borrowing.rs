@@ -90,6 +90,10 @@ impl Borrowing {
             slots.dedup();
 
             let stays = |slot: &Slot| {
+                if of.kinds[*slot] == Kind::Item {
+                    return super::uses::alone(of, *slot, range);
+                }
+
                 let gets_another = of.fills[*slot].iter().any(|(line, _)| range.has(*line));
                 let goes = |(one, held): &(Slot, Held)| {
                     one == slot && matches!(held, Held::Move | Held::TakeOut)

@@ -12,6 +12,7 @@ impl Plain<'_> {
     pub(super) fn source(&mut self, source: &Source, gives: &[Slot]) -> Expr {
         let one = gives[0];
         match source {
+            Source::Changing(of) => self.inside_changed(*of).method("iter_mut", vec![]),
             Source::Items(of) => {
                 let all = self.inside(*of).method("iter", vec![]);
                 self.each(all, one)
