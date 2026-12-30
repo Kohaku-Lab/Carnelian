@@ -152,8 +152,12 @@ fn error_set(
         })
         .collect();
 
+    // Who makes an object of a public class can name what goes wrong there.
+    let is_special = one.name.starts_with("__") && one.name.ends_with("__");
+    let is_known = is_special && class.is_none_or(|name| is_public(short(name)));
+
     ErrorSet {
-        public: is_public(&one.name),
+        public: is_public(&one.name) || is_known,
         name,
         errors,
         parses: Vec::new(),

@@ -7,7 +7,7 @@ use crate::backend::rust::declarations::detached::paths::deeper;
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::kinds::kinds;
-use crate::backend::rust::declarations::open::{abilities, added, contract, shown_impl};
+use crate::backend::rust::declarations::open::{abilities, added, contract, shown_impl, traits};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::errors::{error, error_set, parse_error};
 use crate::backend::rust::helpers;
@@ -40,7 +40,23 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
         out.line(0, &format!("\npub use crn::{shown};"), None);
     }
 
-    traits(&mut out, module);
+    let rest = declarations(module);
+    traits(&mut out, module, &rest.text);
+    out.append(rest);
+    out.text = deeper(&out.text, module.depth);
+
+    helpers::write(&mut out, module, name, module.has_foreign_copied(&file.name));
+    super::library::write(&mut out, &module.library);
+    super::detached::write(&mut out, module.detached.as_deref(), file);
+    remap_origins(&mut out, module, file);
+    out
+}
+
+/// Everything that the file itself declares.
+fn declarations(module: &Module) -> Rust {
+    let mut out = Rust::default();
+    out.pointers = module.pointers;
+
     for (name, ty) in &module.callbacks {
         out.line(0, &format!("\ntype {name} = {ty};"), None);
     }
@@ -58,12 +74,6 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     }
 
     shown_others(&mut out, module);
-    out.text = deeper(&out.text, module.depth);
-
-    helpers::write(&mut out, module, name, module.has_foreign_copied(&file.name));
-    super::library::write(&mut out, &module.library);
-    super::detached::write(&mut out, module.detached.as_deref(), file);
-    remap_origins(&mut out, module, file);
     out
 }
 
@@ -179,20 +189,6 @@ fn scalars(out: &mut Rust, module: &Module) {
             out.line(1, "fn shown(&self) -> String { self.to_string() }", None);
             out.line(0, "}", None);
         }
-    }
-}
-
-/// Brings the traits into the file whose methods it calls.
-fn traits(out: &mut Rust, module: &Module) {
-    if !module.uses.is_empty() {
-        out.line(0, "", None);
-    }
-    for one in &module.uses {
-        // A file may only make or hand on what stands in others, and never look into it.
-        if one.starts_with("carnelian_std::own") {
-            out.line(0, "#[allow(unused_imports)]", None);
-        }
-        out.line(0, &format!("use {one} as _;"), None);
     }
 }
 

@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use crate::backend::rust::declarations::functions::{function, head, public};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{Abilities, Added, Contract, Function};
-use crate::layout::{copy_name, is_lower_type};
+use crate::form::rust::{Abilities, Added, Contract, Function, Module};
+use crate::layout::{copy_name, is_lower_type, PARTS};
 use crate::source::Span;
 
 /// Writes a trait.
@@ -254,5 +254,23 @@ pub fn methods(out: &mut Rust, all: &[Function]) {
             out.line(0, "", None);
         }
         function(out, 1, method);
+    }
+}
+
+/// Brings the traits into the file whose methods it calls in `text`.
+pub fn traits(out: &mut Rust, module: &Module, text: &str) {
+    let looks = [".borrow()", ".borrow_mut()", ".trail()"].iter().any(|call| text.contains(call));
+    let is_called = |one: &&String| looks || *one != PARTS;
+
+    for (at, one) in module.uses.iter().filter(is_called).enumerate() {
+        if at == 0 {
+            out.line(0, "", None);
+        }
+
+        // The cell of a pointer has methods of the same names.
+        if one == PARTS {
+            out.line(0, "#[allow(unused_imports)]", None);
+        }
+        out.line(0, &format!("use {one} as _;"), None);
     }
 }

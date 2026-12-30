@@ -43,7 +43,7 @@ def test_input_prompt_line_ends_and_eof():
         source.write_text(QUESTIONS, encoding="utf-8")
         made = to_rust(source)
 
-    rust = f"mod made {{\n{made}}}\nfn main() {{ made::main() }}\n"
+    rust = f"pub mod made {{\n{made}}}\nfn main() {{ made::main() }}\n"
     path = build("questions", {"questions": rust})["questions"]
     ran = subprocess.run([path], input=b"Ann\r\n\nlast", capture_output=True, check=True)
     assert ran.stdout.splitlines() == [b"Name: Ann", b"", b"last", b"done"]
