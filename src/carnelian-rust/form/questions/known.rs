@@ -51,12 +51,14 @@ fn is_data(program: &Program, ty: &Type, seen: &mut HashSet<String>) -> bool {
         }
         Type::Dict(key, one) => is_data(program, key, seen) && is_data(program, one, seen),
         Type::Tuple(parts) => parts.iter().all(|part| is_data(program, part, seen)),
+
         Type::Distinct(_, base) => is_data(program, base, seen),
 
         Type::Class(id, args) => {
             if !seen.insert(id.path.clone()) {
                 return true;
             }
+
             let mut all = program.classes.iter().chain(&program.others);
             let class = all.find(|one| one.name.path == id.path);
             args.iter().all(|arg| is_data(program, arg, seen))
@@ -69,6 +71,7 @@ fn is_data(program: &Program, ty: &Type, seen: &mut HashSet<String>) -> bool {
             if !seen.insert(id.name.clone()) {
                 return true;
             }
+
             let mut all = program.enums.iter().chain(&program.other_enums);
             let parts = all.find(|one| one.name == id.name).map(|one| &one.variants);
 

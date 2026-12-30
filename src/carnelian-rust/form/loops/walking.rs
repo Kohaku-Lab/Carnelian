@@ -83,6 +83,7 @@ fn walk_of(asked: &Expr) -> Option<&str> {
         Expr::Method { name, args, .. } => name == wanted && args.is_empty(),
         _ => false,
     };
+
     let Expr::Method { on, .. } = asked else { return None };
     let Expr::Method { on: walk, .. } = &**on else { return None };
     if !method(asked, "transpose") || !method(on, "next") {
@@ -114,6 +115,7 @@ fn numbered(lines: &mut Vec<Stmt>, at: usize) -> bool {
     let takes = body[..names].iter().position(|line| {
         matches!(&line.kind, StmtKind::Let { value: Some(Expr::Name(one)), .. } if one == count)
     });
+
     let Some(takes) = takes else { return false };
 
     let is_counted = body.get(takes + 1).is_some_and(|line| counts(&line.kind, count));

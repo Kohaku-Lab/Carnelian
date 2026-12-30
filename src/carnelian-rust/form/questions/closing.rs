@@ -23,6 +23,7 @@ fn block(lines: &mut Vec<Stmt>, known: &Known, begun: &mut Vec<String>) {
             StmtKind::Match { subject: Expr::Name(name), .. } => Some(name.clone()),
             _ => None,
         });
+
         let line = &mut lines[at].kind;
         line.values_mut().into_iter().for_each(|value| inside(value, known, begun));
         let inner = begun.len();

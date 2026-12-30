@@ -56,6 +56,7 @@ fn asked(line: &StmtKind, next: &StmtKind, known: &Known) -> Option<StmtKind> {
     let StmtKind::Match { takes, subject: Expr::Name(subject), arms, .. } = next else {
         return None;
     };
+
     let [good, bad] = arms.as_slice() else { return None };
     if subject != result || good.guard.is_some() || bad.guard.is_some() {
         return None;
@@ -74,6 +75,7 @@ fn asked(line: &StmtKind, next: &StmtKind, known: &Known) -> Option<StmtKind> {
             };
 
             put_in(&mut raised, error, Expr::name(name));
+
             let params = vec![name.to_owned()];
             let making = Expr::Closure { params, value: Box::new(raised) };
             made.clone().method("map_err", vec![making])
@@ -82,6 +84,7 @@ fn asked(line: &StmtKind, next: &StmtKind, known: &Known) -> Option<StmtKind> {
     };
 
     let made = Expr::Try(Box::new(made));
+
     match (good.pattern.as_str(), good.body.as_slice(), takes) {
         ("Ok(_)", [], None) => Some(StmtKind::Value(made)),
 
@@ -123,6 +126,7 @@ fn raised(bad: &Arm, known: &Known) -> Option<Expr> {
         return None;
     }
 
+    // What it becomes for the caller is not said, since `?` does that by itself.
     let mut raised = match given {
         Expr::Call { function, args } if known.cases.contains(function) => args.first()?.clone(),
         given => given.clone(),

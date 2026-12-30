@@ -1,0 +1,119 @@
+"""Errors that go to the caller, loops with numbers, lists that a loop fills, and sorting."""
+
+
+class Bad(Exception):
+    text: str
+    at: int
+
+
+class Worse(Exception):
+    text: str
+
+
+class Rank:
+    name: str
+    level: int
+
+    def __lt__(self, other: Rank) -> bool:
+        return self.level < other.level
+
+
+def number(text: str) -> int raise Bad:
+    return int(text) or raise Bad(text, 0)
+
+
+def same(text: str) -> int raise Bad:
+    return number(text) or raise
+
+
+def either(text: str) -> int raise Bad, Worse:
+    if text == "":
+        raise Worse("empty")
+    value = number(text) or raise
+    return value + 1
+
+
+def told(mutable said: list[str], text: str) -> int raise Worse:
+    value = int(text) or raise Worse("not " + text + said[0])
+    said.append("fine")
+    return value
+
+
+def numbered(texts: list[str]) -> int raise Bad:
+    total = 0
+    for at, text in enumerate(texts, 1):
+        if text == "skip":
+            continue
+        if text == "stop":
+            break
+        total += at * (int(text) or raise Bad(text, at))
+    return total
+
+
+def try_all(texts: list[str]):
+    for text in texts:
+        try:
+            print(either(text), same(text))
+        except Bad as error:
+            print("bad", error.text, error.at)
+        except Worse as error:
+            print("worse", error.text)
+
+
+def fill(words: list[str]) -> list[str]:
+    found: list[str] = []
+    for at, word in enumerate(words):
+        found.append(f"{at}:{word}")
+    found.append("end")
+    return found
+
+
+def twice(rows: list[list[int]]) -> list[int]:
+    counts = [len(row) for row in rows]
+    more = [count * 2 for count in counts]
+    print(counts, more)
+    return counts
+
+
+def sorting(turned: bool):
+    pairs = [("b", 2), ("a", 2), ("c", 1), ("d", 3)]
+    print(sorted(pairs, key=lambda one: one[1]))
+    print(sorted(pairs, key=lambda one: one[1], reverse=True))
+    print(sorted(pairs, key=lambda one: one[1], reverse=turned))
+    print(pairs)
+
+    pairs.sort()
+    print(pairs)
+    pairs.sort(reverse=turned)
+    print(pairs)
+
+    prices = [2.5, 0.5, 1.5]
+    other = prices
+    prices.sort(reverse=True)
+    print(other, sorted(prices))
+
+    ranks = [Rank("x", 2), Rank("y", 1)]
+    ranks.sort()
+    print([one.name for one in ranks])
+
+
+def main():
+    try_all(["4", "x", ""])
+
+    said = ["!"]
+    for text in ["7", "q"]:
+        try:
+            print(told(said, text))
+        except Worse as error:
+            print("worse", error.text, said)
+
+    for texts in [["1", "skip", "3"], ["2", "stop", "x"], ["1", "x"]]:
+        try:
+            print(numbered(texts))
+        except Bad as error:
+            print("bad", error.text, error.at)
+
+    print(fill(["a", "b"]), fill([]))
+    print(twice([[1], [], [2, 3]]))
+    sorting(True)
+    sorting(False)
