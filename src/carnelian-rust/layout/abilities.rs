@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::homes::Home;
+use crate::homes::{is_object, Home};
 use crate::program::Program;
 use crate::types::{is_of_project, Chosen, Type};
 
@@ -60,7 +60,7 @@ impl<'a> Check<'a> {
         match ty {
             Type::Class(name, _) if !name.is_error && !is_of_project(name) => self.pointer(ty),
             Type::List(_) | Type::Dict(..) | Type::Set(_) => self.pointer(ty),
-            Type::Rust(one) if !one.is_copy && !one.borrows => POINTER,
+            Type::Rust(_) if is_object(ty) => POINTER,
             _ => self.data(ty),
         }
     }

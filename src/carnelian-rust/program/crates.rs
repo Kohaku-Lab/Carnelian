@@ -1,6 +1,6 @@
 //! What a program does with Rust crates.
 
-use crate::contracts::{of_crate, Contract};
+use crate::contracts::{of_crate, Contract, Gives};
 use crate::imports::{Receiver, Shape};
 use crate::program::{Expr, VarId};
 use crate::source::Span;
@@ -35,7 +35,28 @@ pub struct RustCall {
 impl RustCall {
     /// What the operation needs from each slot, including any loans that survive the call.
     pub fn contract(&self) -> Contract {
-        of_crate(self.receiver, &self.takes, &self.gives, self.raises, &self.borrows)
+        let mut contract =
+            of_crate(self.receiver, &self.takes, &self.gives, self.raises, &self.borrows);
+        if contract.gives == Gives::Pointer && self.builds_data() {
+            contract.gives = Gives::New;
+        }
+        contract
+    }
+
+    /// A trait implemented by a class runs on its handle.
+    pub fn uses_handle(&self) -> bool {
+        matches!(self.name, RustName::OfTrait(..))
+            && self.of.as_ref().is_some_and(|of| matches!(of.ty, Type::Class(..)))
+    }
+
+    /// A derived constructor gives class data, not a handle passed into the call.
+    fn builds_data(&self) -> bool {
+        if matches!(&self.name, RustName::Associated(Type::Class(..), ..)) {
+            return true;
+        }
+
+        let class = self.types.iter().flatten().any(|ty| matches!(ty, Type::Class(..)));
+        class && !self.takes.iter().any(|ty| ty.has(&|part| part == &self.gives))
     }
 
     /// Whether the result is itself a reference rather than an object containing references.

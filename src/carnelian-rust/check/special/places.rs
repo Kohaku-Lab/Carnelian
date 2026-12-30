@@ -26,6 +26,28 @@ impl Checker {
         }
     }
 
+    /// A name in `with ... as ...` refers to the very slot that closes a Rust resource.
+    pub fn name_entered(&mut self, name: &tree::Name, held: Expr) -> StmtKind {
+        if ends_by_itself(&held.ty) && matches!(held.kind, ExprKind::Local(_)) {
+            self.alias(name, held);
+            return StmtKind::Pass;
+        }
+
+        let ty = self.initial_type(name, &held);
+        self.let_name(name, None, ty, held)
+    }
+
+    /// A branch cannot change the name of the resource that the outer block closes.
+    pub fn split_alias(&mut self, before: &Binding, name: &tree::Name) -> StmtKind {
+        if self.by_steps {
+            let message = format!("`{}` names the resource of the outer `with`", name.text);
+            self.wrong_type(name.span, message, "use another name", "other = ...".to_owned());
+        } else {
+            self.set_apart(before.site);
+        }
+        StmtKind::Pass
+    }
+
     /// What `with` does before its lines. `word` says whether somebody takes what `__enter__` gives.
     fn entered(
         &mut self,

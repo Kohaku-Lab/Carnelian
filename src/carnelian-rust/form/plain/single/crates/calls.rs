@@ -3,6 +3,7 @@
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper};
 use crate::homes::{Home, Uses};
+use crate::imports::Receiver;
 use crate::layout;
 use crate::program::{FileCall, RustCall, RustName};
 use crate::steps::{Line, Slot, Step};
@@ -24,7 +25,12 @@ impl Plain<'_> {
         let uses = Uses::of(self.body, &line.step);
         let mut inputs = Vec::with_capacity(args.len());
         if offset == 1 {
-            inputs.push(self.given_as(line, 0, uses.wants[0].1));
+            let of = self.given_as(line, 0, uses.wants[0].1);
+            inputs.push(if call.uses_handle() && call.receiver == Some(Receiver::Changes) {
+                Expr::BorrowMut(Box::new(of))
+            } else {
+                of
+            });
         }
         let arguments = call.args.iter().zip(&call.takes);
         for (at, (source, shape)) in (offset..).zip(arguments) {

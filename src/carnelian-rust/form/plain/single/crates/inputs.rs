@@ -140,14 +140,21 @@ impl Plain<'_> {
             return self.no_rust("a Rust vector without an element type");
         };
 
+        if matches!(shape, Shape::Open(_)) && crate::homes::is_object(item) {
+            return value.method("to_vec", vec![]);
+        }
+        let by_value = matches!(shape, Shape::Type(..) | Shape::Open(_));
+        if (has_handle(item) || by_value) && item.foreign().is_some_and(|one| !one.is_clone) {
+            return self.no_rust("copying a non-Clone item into a Rust vector");
+        }
+
         let one = Expr::name("one");
         let element = if has_handle(item) {
-            if matches!(item.as_ref(), Type::Rust(foreign) if !foreign.is_clone) {
-                return self.no_rust("copying a non-Clone item into a Rust vector");
-            }
             one.method("borrow", vec![]).deref().method("clone", vec![])
         } else if item.is_plain() {
             one.deref()
+        } else if by_value {
+            one.method("clone", vec![])
         } else {
             one
         };

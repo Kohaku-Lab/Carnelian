@@ -1,6 +1,6 @@
 //! Types of slots, parameters, fields and collection entries.
 
-use crate::homes::{Home, Layer};
+use crate::homes::{is_object, Home, Layer};
 use crate::layout::wrapping::collection;
 use crate::program::{Mode, Param};
 use crate::types::rust::{module_path, reference, rust_ident, RustKind};
@@ -99,7 +99,7 @@ fn value(ty: &Type, pointer: bool) -> String {
         Type::List(item) => format!("Vec<{}>", stored(item)),
         Type::Dict(key, item) => format!("carnelian_std::Dict<{}, {}>", stored(key), stored(item)),
         Type::Set(item) => format!("carnelian_std::Set<{}>", stored(item)),
-        Type::Rust(one) if pointer && !one.borrows && !one.is_copy => foreign(one),
+        Type::Rust(one) if pointer && is_object(ty) => foreign(one),
         Type::Rust(one) => return foreign(one),
 
         Type::Class(name, args) => {

@@ -2,8 +2,7 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper};
-use crate::homes::Home;
-use crate::layout;
+use crate::homes::is_object;
 use crate::types::Type;
 
 impl Plain<'_> {
@@ -66,8 +65,7 @@ impl Plain<'_> {
 
 /// Whether Rust needs a handle in a collection rather than the data alone.
 pub(super) fn has_handle(ty: &Type) -> bool {
-    matches!(ty, Type::Rust(_) | Type::List(_) | Type::Set(_) | Type::Dict(..))
-        && layout::stored(ty) != layout::rust(ty, Home::Own)
+    matches!(ty, Type::Rust(_) | Type::List(_) | Type::Set(_) | Type::Dict(..)) && is_object(ty)
 }
 
 /// Converts an option, a successful result or the items of an iterator. An identity needs no map.

@@ -61,6 +61,8 @@ fn rust_types_hold_arguments_by_position() {
     };
     let pair = Type::Rust(Box::new(foreign));
     assert_eq!(rust(&pair, Home::Own), "shop::Pair<Player, PlayerRef>");
+    assert_eq!(stored(&pair), "shop::Pair<Player, PlayerRef>");
+    assert!(!abilities(&Program::default(), &pair, Home::Shared).clone);
 }
 
 /// Nested pointers are not hidden by a tuple or an owned outer list.

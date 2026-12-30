@@ -1,7 +1,6 @@
 //! Names that get a value.
 
 use crate::check::checker::Checker;
-use crate::check::declarations::is_entered;
 use crate::check::flow::Binding;
 use crate::check::values::fitted;
 use crate::diagnostics::Kind;
@@ -24,10 +23,13 @@ impl Checker {
             return self.discard(value, name.span);
         }
 
-        // The name of a `with` is a new one each time.
-        let is_new = self.by_steps && is_entered(value);
-        let before = self.names.get(&name.text).filter(|_| !is_new).cloned();
-        let known = self.type_of_name(&name.text).filter(|_| !is_new);
+        if self.by_steps && crate::check::declarations::is_entered(value) {
+            let held = self.assigned(&name.text, said.as_ref(), value);
+            return self.name_entered(name, held);
+        }
+
+        let before = self.names.get(&name.text).cloned();
+        let known = self.type_of_name(&name.text);
 
         if let (Some(known), Some(said)) = (&known, &said) {
             if !known.takes(said) {
@@ -188,8 +190,7 @@ impl Checker {
         };
 
         if self.vars[var].site != before.site {
-            self.set_apart(before.site);
-            return StmtKind::Pass;
+            return self.split_alias(before, name);
         }
 
         if matches!(self.vars[var].role, Role::Param(Mode::Mutable) | Role::Me(_)) {

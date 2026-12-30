@@ -1,6 +1,8 @@
 //! The loans of an external call, by the slots that actually supply its inputs.
 
-use super::{From, Uses};
+use super::{From, Uses, Want};
+use crate::contracts::Use;
+use crate::imports::Receiver;
 use crate::program::RustCall;
 use crate::steps::{Body, Slot};
 
@@ -9,6 +11,15 @@ impl Uses {
     pub(super) fn of_crate(&mut self, _body: &Body, call: &RustCall, args: &[Slot]) -> From {
         let contract = call.contract();
         let from = self.by_contract(&contract, args);
+        if call.uses_handle() {
+            if let Some((_, want)) = self.wants.first_mut() {
+                *want = match call.receiver {
+                    Some(Receiver::Looks) => Want::Pointer,
+                    _ => Want::Use(Use::Keep),
+                };
+            }
+        }
+
         if contract.borrows.is_empty() {
             return from;
         }

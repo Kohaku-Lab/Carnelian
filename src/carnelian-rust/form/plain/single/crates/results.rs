@@ -43,6 +43,17 @@ impl Plain<'_> {
         fails: bool,
     ) -> Expr {
         let ty = &self.body.slots[slot].ty;
+        if matches!(ty, Type::Str | Type::Bytes)
+            && borrowed(shape, ty)
+            && !matches!(self.comes, From::Inside(_))
+        {
+            return if fails {
+                mapped(value, self.in_storage(shape, ty, Expr::name("one")))
+            } else {
+                self.in_storage(shape, ty, value)
+            };
+        }
+
         if matches!(self.comes, From::Inside(_)) && !borrowed(shape, ty) {
             self.comes = From::New;
         }
