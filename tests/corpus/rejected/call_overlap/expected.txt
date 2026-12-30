@@ -1,0 +1,18 @@
+main.crn:13:14: type: `bins` holds the same value twice, and both would change
+   |
+13 |     take_one(bins)
+   |              ^^^^
+   = change one of your own: own = clone(bins)
+
+main.crn:26:19: type: `stock` holds something that is also `item`, and both would change
+   |
+26 |     take_and_read(stock, item)
+   |                   ^^^^^
+   = give `item` a value of its own before: item = clone(item)
+   = change one of your own:                own = clone(stock)
+
+main.crn:35:16: type: another part of this line changes this at the same time
+   |
+35 |     sort(bins, bins[0])
+   |                ^^^^^^^
+   = do one of them on a line before: first = ...

@@ -1,0 +1,38 @@
+"""Collections can change while shared items stay the same."""
+
+
+class Card:
+    name: str
+
+
+def prioritize(mutable cards: list[Card], vip: Card):
+    key = vip.name
+    cards.sort(key=lambda card: card.name != key)
+
+
+def shorten(mutable cards: list[Card], first: Card):
+    if cards[0].name == first.name:
+        cards.pop(0)
+
+
+def add_total(mutable rows: list[list[int]]):
+    rows.append([len(rows)])
+
+
+def main():
+    vip = Card("Ann")
+    cards = [Card("Bo"), vip]
+    prioritize(cards, vip)
+    print(cards[0].name)
+    shorten(cards, vip)
+    print(len(cards), vip.name)
+    common = [1]
+    rows = [common, common]
+    add_total(rows)
+    print(rows)
+    marker = Card("break")
+    plan = [marker, Card("a"), marker]
+    print(len(plan))
+    prioritize(plan, marker)
+    print([card.name for card in plan])
+    print(marker.name)

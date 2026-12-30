@@ -1,0 +1,35 @@
+class Bin:
+    count: int
+
+
+def take_one(mutable bins: list[Bin]):
+    last = bins.pop()
+    last.count -= 1
+
+
+def sold():
+    item = Bin(5)
+    bins = [item, item]
+    take_one(bins)
+    print(bins[0].count)
+
+
+def take_and_read(mutable bins: list[Bin], current: Bin):
+    last = bins.pop()
+    last.count -= 1
+    print(current.count)
+
+
+def shared():
+    item = Bin(3)
+    stock = [item]
+    take_and_read(stock, item)
+
+
+def sort(mutable bins: list[Bin], first: Bin):
+    bins.sort(key=lambda item: item.count != first.count)
+
+
+def borrowed():
+    bins = [Bin(2), Bin(1)]
+    sort(bins, bins[0])

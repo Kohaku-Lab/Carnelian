@@ -25,7 +25,8 @@ impl Checker {
         span: Span,
     ) {
         let given: Vec<Nodes> = args.iter().map(|arg| self.nodes(arg)).collect();
-        self.lends_apart(args, &given);
+        let types = self.changed_types(key);
+        self.lends_apart(key, args, &given, &types);
 
         // What two arguments have in common may come together in one tree.
         for (at, nodes) in given.iter().enumerate() {
@@ -40,7 +41,6 @@ impl Checker {
                 continue;
             }
             // Only what the function changes can get new objects.
-            let types = self.changed_types(key);
             if types.iter().any(|ty| !self.steps_of(ty).is_empty()) {
                 let new = Node::made(Site::new(arg.span, LENT), arg.ty.clone());
                 self.plant(&new);
@@ -132,8 +132,14 @@ impl Checker {
         name == method && has_it()
     }
 
-    /// Checks that what is lent has nothing in common with the other arguments, and nothing twice.
-    fn lends_apart(&mut self, args: &[&Expr], given: &[Nodes]) {
+    /// Checks that no changed or retained part of an argument occurs twice.
+    fn lends_apart(
+        &mut self,
+        key: &(Option<String>, String),
+        args: &[&Expr],
+        given: &[Nodes],
+        types: &[Type],
+    ) {
         let trees: Vec<Nodes> = given.iter().map(|nodes| self.state.heap.reach(nodes)).collect();
 
         for (at, arg) in args.iter().enumerate() {
@@ -142,12 +148,21 @@ impl Checker {
             }
 
             let root = arg.root();
+            let mut affected = trees[at].clone();
+            if !self.does(&self.storing, key) && !self.does(&self.keeping, key) {
+                affected.retain(|node| {
+                    given[at].contains(node) || self.may_be_changed(types, node.ty())
+                });
+            }
+
             let looks = |other: &Expr| match &other.kind {
                 ExprKind::Closure(one) => one.looks.iter().any(|one| one.root() == root),
                 _ => false,
             };
             let is_same = |other: &usize| {
-                *other != at && (looks(args[*other]) || !trees[at].is_disjoint(&trees[*other]))
+                let same_root = args[*other].root() == root;
+                let changes = if same_root { &trees[at] } else { &affected };
+                *other != at && (looks(args[*other]) || !changes.is_disjoint(&trees[*other]))
             };
 
             let message = match (0..args.len()).find(is_same) {
@@ -155,7 +170,7 @@ impl Checker {
                     args[other].span,
                     "this has something in common with what the call changes",
                 )),
-                None if !self.state.heap.doubled(&given[at]).is_empty() => {
+                None if self.state.heap.is_doubled(&given[at], &affected) => {
                     Some((arg.span, "this may hold the same value twice, and the call changes it"))
                 }
                 None => None,
