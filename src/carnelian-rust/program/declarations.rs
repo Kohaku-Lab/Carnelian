@@ -270,6 +270,18 @@ impl Param {
 }
 
 impl Class {
+    /// Whether the caller must fill private fields in sequence with the public ones.
+    pub fn ordered_fields(&self) -> bool {
+        !self.is_error
+            && self.maker.is_none()
+            && self.fields.iter().any(|field| {
+                !is_public(&field.name)
+                    && field.default.as_ref().is_some_and(|default| {
+                        matches!(default.value.kind, crate::program::ExprKind::Call { .. })
+                    })
+            })
+    }
+
     /// The places of the fields that are none of what makes an object.
     pub fn hidden(&self) -> Vec<usize> {
         let fields = self.fields.iter().enumerate();

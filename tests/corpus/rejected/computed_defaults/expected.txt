@@ -1,0 +1,14 @@
+main.crn:1:28: type: a default cannot use `a`
+  |
+1 | def wrong(a: int, b: int = a + 1):
+  |                            ^
+
+main.crn:7:14: name: there is no `self` here
+  |
+7 |     y: int = self.x
+  |              ^^^^
+
+main.crn:10:21: type: a default cannot raise; use `or stop`
+   |
+10 | def parsed(n: int = int("2") or raise):
+   |                     ^^^^^^^^^^^^^^^^^

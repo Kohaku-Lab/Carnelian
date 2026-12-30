@@ -72,7 +72,7 @@ pub struct Lowerer<'a> {
     pub consts: HashSet<String>,
     /// The names of the fields of each class, and the places of those that are none of what makes one.
     pub field_names: HashMap<String, Vec<String>>,
-    pub hidden: HashMap<String, Vec<usize>>,
+    pub hidden: HashMap<String, Option<Vec<usize>>>,
     /// The traits of other files that methods belong to, and those that this file calls.
     pub brought: BTreeMap<(String, String), String>,
     pub uses: BTreeSet<String>,
@@ -203,7 +203,7 @@ impl<'a> Lowerer<'a> {
             imports: program.imports.clone(),
             consts: program.consts.iter().map(|one| const_name(&one.name)).collect(),
             field_names: of_fields(program, |field| field.name.clone()),
-            hidden: classes(program).map(|one| (one.name.clone(), one.hidden())).collect(),
+            hidden: super::classes::hidden_fields(program),
             brought: program.brought.clone(),
             uses: BTreeSet::new(),
             far: far(program),

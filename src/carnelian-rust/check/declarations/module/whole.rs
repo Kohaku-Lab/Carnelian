@@ -75,6 +75,7 @@ impl Checker {
         });
         self.own_blueprints = classes.collect();
 
+        self.defaults(&mut items);
         kinds(self, &mut items);
         makers(self, &mut items);
         items

@@ -1,0 +1,34 @@
+"""Only omitted arguments and fields evaluate their defaults."""
+
+LIMIT = 3
+
+
+class Point:
+    x: int = 0
+
+
+class Shape:
+    at: Point = Point()
+    twice: int = LIMIT * 2
+
+
+def moved(by: Point = Point(1)) -> int:
+    return by.x
+
+
+def seen(x: int) -> int:
+    print(x)
+    return x
+
+
+def total(a: int = seen(1), b: int = seen(2), c: int = seen(3)) -> int:
+    return a + b + c
+
+
+def main():
+    first = Shape()
+    second = Shape()
+    first.at.x = 4
+    print(first.at.x, second.at.x, second.twice, moved())
+    print(total(c=seen(9)))
+    print(total(a=7, b=8))

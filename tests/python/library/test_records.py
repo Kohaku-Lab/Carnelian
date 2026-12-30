@@ -33,6 +33,42 @@ class Unused:
 """
 
 
+def test_computed_field_defaults(folder: Path):
+    """Each missing field evaluates its default in the class's file, once per row."""
+    model = """
+def _next() -> int:
+    print("default")
+    return 7
+
+class Row:
+    name: str
+    number: int = _next()
+"""
+    (folder / "model.crn").write_text(model, encoding="utf-8")
+    program = r"""
+from .model import Row
+from std.json import parse_json
+from std.csv import parse_csv
+
+def main():
+    rows = parse_json[list[Row]]('[{"name":"a"},{"name":"b"},{"name":"c","number":0}]') or stop
+    print([r.number for r in rows])
+    data = parse_csv[Row]("name\nx\ny\n") or stop
+    print([r.number for r in data])
+    print(Row("sample").number)
+"""
+    assert lines(folder, program) == [
+        "default",
+        "default",
+        "[7, 7, 0]",
+        "default",
+        "default",
+        "[7, 7]",
+        "default",
+        "7",
+    ]
+
+
 def test_json_file_records(folder: Path):
     """Reads a real file into nested, imported classes and reports the offending value."""
     (folder / "model.crn").write_text(MODEL, encoding="utf-8")

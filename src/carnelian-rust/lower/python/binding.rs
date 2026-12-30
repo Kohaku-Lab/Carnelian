@@ -8,7 +8,7 @@ use crate::lower::forms::{
     Binding, Helper, Owns, PyClass, PyDefault, PyEnum, PyFunction, PyParam, Way,
 };
 use crate::lower::names::{field_name, method_name, name, type_name};
-use crate::lower::python::defaults::{inside, shown};
+use crate::lower::python::defaults::{inside, shown, with_default};
 use crate::lower::python::enums::{from_near, outside, python_consts};
 use crate::lower::values::kept;
 use crate::program::{is_public, Class, Function, Keeps, Mode, Param, Program};
@@ -194,10 +194,12 @@ impl Lowerer<'_> {
 
     /// A parameter that is given in this way.
     pub fn python_param(&mut self, one: &Param, way: Way) -> PyParam {
+        let way = with_default(one, way);
+
         let default = one.default.as_ref().map(|default| PyDefault {
             value: match way {
                 Way::Text => inside(self.read(&default.value)),
-                _ => inside(self.owned(&default.value)),
+                _ => inside(self.box_arg(&default.value, one.boxed)),
             },
             written: shown(default),
         });

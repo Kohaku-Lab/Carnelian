@@ -1,11 +1,20 @@
 //! Defaults of parameters, as the binding of a file sees them.
 
-use crate::lower::forms::Expr;
+use crate::lower::forms::{Expr, Way};
 use crate::program::{self, ExprKind};
 use crate::types::is_of_project;
 
 /// What stands for a default that Python has no way to write.
 const ELSEWHERE: &str = "...";
+
+/// A temporary string or object belongs to the call, not to a Python argument.
+pub fn with_default(one: &program::Param, way: Way) -> Way {
+    let made = one.default.as_ref().is_some_and(|d| matches!(d.value.kind, ExprKind::Call { .. }));
+    match way {
+        Way::Text | Way::Object if made => Way::Look,
+        _ => way,
+    }
+}
 
 /// The value of a default inside of the binding. The types of what is empty in it are known from the
 /// parameter, and the names of the file have a path before them.
@@ -17,7 +26,9 @@ pub fn inside(value: Expr) -> Expr {
         Expr::NoItemsOf(_) => Expr::NoItems,
         Expr::NoEntriesOf(_) => Expr::NoEntries,
         Expr::NoMembersOf(_) => Expr::NoMembers,
-        Expr::Name(name) if name != "None" => Expr::Name(format!("super::{name}")),
+        Expr::Name(name) if name != "None" && name != "Box::new" => {
+            Expr::Name(format!("super::{name}"))
+        }
 
         Expr::Items(items) => Expr::Items(all(items)),
         Expr::Members(items) => Expr::Members(all(items)),
@@ -35,12 +46,12 @@ pub fn inside(value: Expr) -> Expr {
         }
 
         Expr::Call { function, args } => {
-            let is_class_const = args.is_empty()
-                && function.contains("::")
+            let outer = args.is_empty()
+                && !is_of_project(&function)
                 && !function.starts_with("String::")
                 && !function.starts_with("Vec::")
                 && !function.starts_with("carnelian_std::");
-            let function = if is_class_const { format!("super::{function}") } else { function };
+            let function = if outer { format!("super::{function}") } else { function };
             Expr::Call { function, args: all(args) }
         }
 
@@ -63,7 +74,10 @@ pub fn shown(default: &program::Default) -> String {
 /// Whether a value is made of something that the file gives a name.
 fn has_name(value: &program::Expr) -> bool {
     match &value.kind {
-        ExprKind::Const(_) | ExprKind::ClassConst { .. } | ExprKind::Variant { .. } => true,
+        ExprKind::Call { .. }
+        | ExprKind::Const(_)
+        | ExprKind::ClassConst { .. }
+        | ExprKind::Variant { .. } => true,
         _ => value.children().into_iter().any(has_name),
     }
 }

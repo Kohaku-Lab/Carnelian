@@ -12,6 +12,15 @@ impl Expr {
 
         let kind = match &self.kind {
             ExprKind::Const(of) => ExprKind::Const(name(of)),
+            ExprKind::Call { function, types, is_told, .. } => ExprKind::Call {
+                function: name(function),
+                types: types.iter().map(ty).collect(),
+                is_told: *is_told,
+                is_async: false,
+                args: Vec::new(),
+                lent: None,
+            },
+
             ExprKind::ClassConst { of, name: which } => {
                 ExprKind::ClassConst { of: name(of), name: which.clone() }
             }

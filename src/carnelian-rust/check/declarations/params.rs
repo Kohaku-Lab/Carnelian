@@ -4,10 +4,9 @@ use std::collections::HashSet;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::{Default, Expr, Mode, Param};
+use crate::program::{Default, Expr, ExprKind, Mode, Param};
 use crate::syntax::tree;
 use crate::syntax::write_value;
-use crate::types::builtins::Function;
 use crate::types::Type;
 
 impl Checker {
@@ -121,46 +120,22 @@ impl Checker {
 
     /// The value a parameter has when none is given.
     fn default(&mut self, name: &str, ty: &Type, value: &tree::Expr) -> Expr {
-        if !self.is_written_out(value) {
-            if !self.is_said(value.span) {
-                let message = "a default is written out, such as `10` or `\"\"`";
-                self.wrong(Kind::Type, value.span, message);
-            }
+        if self.is_said(value.span) {
             return self.broken_at(value.span);
         }
 
-        self.expected(value, ty, |given| format!("`{name}` is {ty}, and this is {given}"))
-    }
-}
-
-impl Checker {
-    /// Whether a value stands there as it is, or has a name in the whole file.
-    fn is_written_out(&self, value: &tree::Expr) -> bool {
-        let is_written_out = |one: &tree::Expr| self.is_written_out(one);
-        match &value.kind {
-            tree::ExprKind::Int(_) | tree::ExprKind::Float(_) => true,
-            tree::ExprKind::Text(_) | tree::ExprKind::Bytes(_) => true,
-            tree::ExprKind::Bool(_) | tree::ExprKind::None => true,
-            tree::ExprKind::Negate(inner) => is_written_out(inner),
-            tree::ExprKind::Name(name) => self.is_const(name),
-            tree::ExprKind::Attribute { of, .. } => {
-                self.enum_named(of).is_some() || self.class_named(of).is_some()
-            }
-
-            tree::ExprKind::List(items)
-            | tree::ExprKind::Tuple(items)
-            | tree::ExprKind::Set(items) => items.iter().all(is_written_out),
-            tree::ExprKind::Dict(entries) => {
-                entries.iter().all(|(key, one)| is_written_out(key) && is_written_out(one))
-            }
-
-            tree::ExprKind::Call { callee, args } => {
-                matches!(
-                    &callee.kind,
-                    tree::ExprKind::Name(name) if self.builtin_named(name) == Some(Function::Set)
-                ) && args.is_empty()
-            }
-            _ => false,
+        if let Some(function) = self.defaults.get(&value.span.start) {
+            let kind = ExprKind::Call {
+                is_async: false,
+                function: function.clone(),
+                types: Vec::new(),
+                is_told: false,
+                args: Vec::new(),
+                lent: None,
+            };
+            return Expr { kind, ty: ty.clone(), span: value.span };
         }
+
+        self.expected(value, ty, |given| format!("`{name}` is {ty}, and this is {given}"))
     }
 }

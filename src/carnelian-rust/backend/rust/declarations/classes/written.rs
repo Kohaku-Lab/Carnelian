@@ -41,6 +41,14 @@ pub fn class(out: &mut Rust, one: &Struct) {
         default_new(out, one);
     }
 
+    if one.ordered_fields {
+        let args = params.join(", ");
+        let fields: Vec<_> = one.fields.iter().map(|field| field.name.as_str()).collect();
+        out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
+        out.line(2, &format!("Self {{ {} }}", fields.join(", ")), origin);
+        out.line(1, "}", origin);
+    }
+
     if let Some(maker) = &one.maker {
         function(out, 1, maker);
     }
@@ -60,7 +68,8 @@ fn default_impl(out: &mut Rust, one: &Struct) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
     line(0, &format!("\nimpl Default for {} {{", one.name));
     line(1, "fn default() -> Self {");
-    line(2, &format!("Self::new({})", values.join(", ")));
+    let new = if one.ordered_fields { "__from_fields" } else { "new" };
+    line(2, &format!("Self::{new}({})", values.join(", ")));
     line(1, "}");
     line(0, "}");
 }

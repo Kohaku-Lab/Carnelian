@@ -120,7 +120,11 @@ impl Lowerer<'_> {
 
         // The Rust of the project says nothing about how one is made, so its fields are given.
         let is_of_rust = is_of_project(class);
-        let hidden = self.hidden.get(class).cloned().unwrap_or_default();
+        let (new, hidden) = match self.hidden.get(class) {
+            Some(None) => ("__from_fields", Vec::new()),
+            Some(Some(hidden)) => ("new", hidden.clone()),
+            None => ("new", Vec::new()),
+        };
         let names = self.field_names.get(class).cloned().unwrap_or_default();
 
         if !is_of_rust && hidden.iter().all(|at| left_out.contains(at)) {
@@ -135,7 +139,7 @@ impl Lowerer<'_> {
                 })
                 .collect();
 
-            return Expr::Call { function: format!("{of}::new"), args };
+            return Expr::Call { function: format!("{of}::{new}"), args };
         }
 
         // `new` does not take what stays in the file, and this is that file.

@@ -1,7 +1,7 @@
 //! How many values a call has to give.
 
 use crate::check::checker::{Checker, Head};
-use crate::program::Expr;
+use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 
 impl Checker {
@@ -29,7 +29,7 @@ impl Checker {
 
     /// The values, with the default where none is given.
     pub(super) fn with_defaults(
-        &self,
+        &mut self,
         head: &Head,
         given: Vec<Option<Expr>>,
         span: Span,
@@ -37,9 +37,17 @@ impl Checker {
         let params = head.params.iter().zip(given);
         params
             .map(|(param, value)| {
-                value.or_else(|| param.default.as_ref().map(|default| default.value.clone()))
+                if let Some(value) = value {
+                    return value;
+                }
+                let Some(default) = &param.default else { return self.broken_at(span) };
+                let mut value = default.value.clone();
+                if let ExprKind::Call { function, .. } = &value.kind {
+                    value.span = span;
+                    self.call_effects(&(None, function.clone()), &[], &value.ty, span);
+                }
+                value
             })
-            .map(|value| value.unwrap_or_else(|| self.broken_at(span)))
             .collect()
     }
 }

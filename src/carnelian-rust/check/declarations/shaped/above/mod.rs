@@ -117,7 +117,7 @@ fn given(
 
     for one in open {
         match &one.default {
-            Some(default) => made.push(set(one, default.clone(), before)),
+            Some(default) => made.push(set(one, checker.field_default(default), before)),
             None => {
                 let message = format!("the class above needs a value for `{}`", one.name.text);
                 checker.wrong(Kind::Type, span, message);

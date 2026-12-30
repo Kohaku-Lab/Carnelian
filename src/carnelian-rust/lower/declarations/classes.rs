@@ -34,6 +34,12 @@ pub fn boxed_info(program: &Program) -> BoxedInfo {
     BoxedInfo { fields, drops }
 }
 
+/// Fields that `new` fills in, or `None` where the call fills in all fields in order.
+pub fn hidden_fields(program: &Program) -> HashMap<String, Option<Vec<usize>>> {
+    let all = program.classes.iter().chain(&program.others);
+    all.map(|one| (one.name.clone(), (!one.ordered_fields()).then(|| one.hidden()))).collect()
+}
+
 /// Whether `field` holds `Option<Box<Self>>` for `class`.
 pub fn is_self_boxed(class: &Class, field: &Param) -> bool {
     field.boxed
@@ -75,6 +81,7 @@ impl Lowerer<'_> {
 
         Struct {
             record: Default::default(),
+            ordered_fields: one.ordered_fields(),
             public: is_public(&one.name),
             name: type_name(&one.name),
             written: short(&one.name).to_owned(),
@@ -187,7 +194,7 @@ impl Lowerer<'_> {
             return None;
         }
 
-        let hidden = one.hidden();
+        let hidden = if one.ordered_fields() { Vec::new() } else { one.hidden() };
         let shown = one.fields.iter().enumerate().filter(|(at, _)| !hidden.contains(at));
         let values =
             shown.map(|(_, field)| Some(self.box_arg(&field.default.as_ref()?.value, field.boxed)));

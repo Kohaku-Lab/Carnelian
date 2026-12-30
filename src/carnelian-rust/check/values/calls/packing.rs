@@ -65,6 +65,7 @@ impl Checker {
         head: &Head,
         written: &[Arg],
         args: &mut [program::Expr],
+        omitted: &[usize],
     ) -> Vec<(VarId, program::Expr)> {
         let positional = written.iter().take_while(|arg| arg.name.is_none()).count();
         let mut active = Vec::new();
@@ -76,8 +77,10 @@ impl Checker {
             };
 
             for part in parts {
-                if part.does_something() && !matches!(part.kind, ExprKind::Lend(_)) {
-                    active.push(((position, part.span.start), param.name.as_str(), part));
+                if part.may_act_or_stop() && !matches!(part.kind, ExprKind::Lend(_)) {
+                    let when =
+                        if omitted.contains(&at) { (2, at) } else { (position, part.span.start) };
+                    active.push((when, param.name.as_str(), part));
                 }
             }
         }

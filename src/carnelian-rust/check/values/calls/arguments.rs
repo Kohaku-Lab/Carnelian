@@ -79,11 +79,19 @@ impl Checker {
             false => with_types(head, &choice.chosen),
         };
 
-        let left_out = (0..given.len()).filter(|at| given[*at].is_none()).collect();
+        let left_out: Vec<_> = (0..given.len()).filter(|at| given[*at].is_none()).collect();
         let mut complete = self.with_defaults(&head, given, span);
         let waiting = match head.params.iter().any(|p| p.passing.collects()) {
-            true => self.packed_order(&head, args, &mut complete),
-            false => self.waiting(&head, &order, &mut complete),
+            true => self.packed_order(&head, args, &mut complete, &left_out),
+            false => {
+                let mut order = order;
+                order.extend(
+                    left_out
+                        .iter()
+                        .filter(|at| matches!(complete[**at].kind, ExprKind::Call { .. })),
+                );
+                self.waiting(&head, &order, &mut complete)
+            }
         };
 
         let types = choice.names.iter().filter_map(|name| choice.chosen.get(name).cloned());
@@ -190,7 +198,8 @@ impl Checker {
 
     /// Preserves the order of effects across named arguments.
     fn waiting(&mut self, head: &Head, order: &[usize], args: &mut [Expr]) -> Vec<(VarId, Expr)> {
-        let is_active = |arg: &Expr| !matches!(arg.kind, ExprKind::Lend(_)) && arg.does_something();
+        let is_active =
+            |arg: &Expr| !matches!(arg.kind, ExprKind::Lend(_)) && arg.may_act_or_stop();
         let active: Vec<_> = order.iter().copied().filter(|at| is_active(&args[*at])).collect();
         if active.is_sorted() {
             return Vec::new();

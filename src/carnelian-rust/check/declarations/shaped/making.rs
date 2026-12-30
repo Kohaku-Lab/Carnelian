@@ -67,7 +67,7 @@ fn maker(checker: &mut Checker, class: &Class, mut method: Function) -> Function
         checker.found.append(&mut wrong);
     }
 
-    with_defaults(&mut method, &class.fields);
+    with_defaults(checker, &mut method, &class.fields);
     let span = tail.first().map_or(method.name.span, |line| line.span);
     let args = class.fields.iter().map(|field| {
         let kind = ExprKind::Name(format!("self.{}", field.name.text));
@@ -199,14 +199,15 @@ fn given(lines: &mut [Stmt], fields: &[Param], wrong: &mut Vec<Diagnostic>) {
 }
 
 /// Lets a field with a default begin with that, unless the lines give it a value on every way.
-fn with_defaults(method: &mut Function, fields: &[Param]) {
+fn with_defaults(checker: &Checker, method: &mut Function, fields: &[Param]) {
     let given = given_everywhere(&[&method.body]);
     let is_open =
         |field: &&Param| !given.contains_key(format!("self.{}", field.name.text).as_str());
 
     let first = fields.iter().filter(is_open).filter_map(|field| {
         let name = Name { text: format!("self.{}", field.name.text), ..field.name.clone() };
-        let (ty, value) = (Some(field.ty.clone()), field.default.clone()?);
+        let ty = Some(field.ty.clone());
+        let value = checker.field_default(field.default.as_ref()?);
         Some(Stmt { kind: StmtKind::Assign { name, ty, value }, span: method.name.span })
     });
     let first: Vec<Stmt> = first.collect();

@@ -47,6 +47,37 @@ def test_positional_and_named_collections():
             invalid()
 
 
+def test_computed_defaults(tmp_path: Path):
+    """Omitted Python arguments run the factory, but explicitly given None stays None."""
+    source = tmp_path / "defaults.crn"
+    source.write_text(
+        """
+export Point, moved, label, maybe to python
+
+class Point:
+    x: int
+
+def moved(by: Point = Point(1)) -> int:
+    return by.x
+
+def _name() -> str:
+    return "base"
+
+def label(text: str = _name()) -> str:
+    return text
+
+def maybe(x: int | None = moved()) -> int | None:
+    return x
+""",
+        encoding="utf-8",
+    )
+    module = build_extension("defaults", to_rust(source))
+    assert module.moved() == 1 and module.moved(module.Point(4)) == 4
+    assert module.label() == "base" and module.label(text="other") == "other"
+    assert module.maybe() == 1 and module.maybe(None) is None
+    assert inspect.signature(module.moved).parameters["by"].default is Ellipsis
+
+
 def test_recursive_class_in_python():
     """Exported recursive classes construct, read, mutate, compare, and copy cleanly in Python."""
     program = """

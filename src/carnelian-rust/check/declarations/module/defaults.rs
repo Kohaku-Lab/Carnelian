@@ -1,0 +1,142 @@
+//! Functions that make a fresh value for each omitted argument.
+
+use std::collections::HashSet;
+
+use crate::check::checker::Checker;
+use crate::diagnostics::Kind;
+use crate::syntax::tree::{Expr, ExprKind, Function, Item, Name, Param, Rescue, Stmt, StmtKind};
+
+impl Checker {
+    /// Names each computed default in the file that declares it.
+    pub(super) fn defaults(&mut self, items: &mut Vec<Item>) {
+        let mut names: HashSet<_> = items.iter().map(|one| one.name().text.clone()).collect();
+        let mut made = Vec::new();
+        let mut add = |owner: &str, params: &[Param]| {
+            for param in params {
+                let Some(value) = &param.default else { continue };
+                if written(value) || self.defaults.contains_key(&value.span.start) {
+                    continue;
+                }
+                self.check_default(value, params);
+                if self.is_said(value.span) {
+                    continue;
+                }
+
+                let mut text = format!("{owner}_default_{}", param.name.text).to_lowercase();
+                while self.taken.contains_key(&text) || !names.insert(text.clone()) {
+                    text.push('_');
+                }
+
+                self.defaults.insert(value.span.start, text.clone());
+                let name = Name { text, span: value.span };
+                made.push(Item::Function(factory(name, param, value)));
+            }
+        };
+
+        for item in &*items {
+            let owner = &item.name().text;
+            let methods = match item {
+                Item::Function(one) => {
+                    add(owner, &one.params);
+                    continue;
+                }
+                Item::Class(one) => {
+                    add(owner, &one.fields);
+                    &one.methods
+                }
+
+                Item::Enum(one) => {
+                    for part in &one.variants {
+                        add(&format!("{owner}_{}", part.name.text), &part.parts);
+                    }
+                    &one.methods
+                }
+                Item::Trait(one) => &one.methods,
+                Item::Implement(one) => &one.methods,
+                _ => continue,
+            };
+
+            for method in methods {
+                add(&format!("{owner}_{}", method.name.text), &method.params);
+            }
+        }
+        items.extend(made);
+    }
+
+    /// The initializer to put into a constructor, before its own arguments come into scope.
+    pub fn field_default(&self, value: &Expr) -> Expr {
+        let Some(function) = self.defaults.get(&value.span.start) else { return value.clone() };
+        let span = value.span;
+        let callee = Box::new(Expr { kind: ExprKind::Name(function.clone()), span });
+        Expr { kind: ExprKind::Call { callee, args: Vec::new() }, span }
+    }
+
+    /// A default has no receiver, other arguments or caller to raise an error to.
+    fn check_default(&mut self, value: &Expr, params: &[Param]) {
+        value.walk(&mut |one| {
+            let message = match &one.kind {
+                ExprKind::Name(name)
+                    if name == "self" || params.iter().any(|p| p.name.text == *name) =>
+                {
+                    format!("a default cannot use `{name}`")
+                }
+                ExprKind::Rescue { how: Rescue::Pass | Rescue::Other(_), .. } => {
+                    "a default cannot raise; use `or stop`".to_owned()
+                }
+                _ => return,
+            };
+
+            self.wrong(Kind::Type, one.span, message);
+        });
+    }
+}
+
+/// A literal, a named value or a collection of them needs no function.
+fn written(value: &Expr) -> bool {
+    match &value.kind {
+        ExprKind::Int(_)
+        | ExprKind::Float(_)
+        | ExprKind::Text(_)
+        | ExprKind::Bytes(_)
+        | ExprKind::Bool(_)
+        | ExprKind::None
+        | ExprKind::Name(_) => true,
+        ExprKind::Attribute { of, .. } => matches!(of.kind, ExprKind::Name(_)),
+
+        ExprKind::List(_)
+        | ExprKind::Set(_)
+        | ExprKind::Tuple(_)
+        | ExprKind::Dict(_)
+        | ExprKind::Negate(_) => value.children().into_iter().all(written),
+        ExprKind::Call { callee, args } => {
+            matches!(&callee.kind, ExprKind::Name(name) if name == "set") && args.is_empty()
+        }
+        _ => false,
+    }
+}
+
+/// A zero-argument function whose return expression belongs to the declaration.
+fn factory(name: Name, param: &Param, value: &Expr) -> Function {
+    let kind = StmtKind::Return(Some(value.clone()));
+    Function {
+        name,
+        body: vec![Stmt { kind, span: value.span }],
+        gives: Some(param.ty.clone()),
+        params: Vec::new(),
+        generics: Vec::new(),
+        raises: Vec::new(),
+        decorators: Vec::new(),
+        method_kind: Default::default(),
+        receiver: None,
+
+        doc: None,
+        exported: None,
+        releases: None,
+        contract: None,
+        above_of: None,
+        gives_itself: false,
+        is_copy: false,
+        is_added: false,
+        is_async: false,
+    }
+}

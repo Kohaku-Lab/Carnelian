@@ -1,0 +1,11 @@
+def wrong(a: int, b: int = a + 1):
+    print(b)
+
+
+class Box:
+    x: int
+    y: int = self.x
+
+
+def parsed(n: int = int("2") or raise):
+    print(n)

@@ -1,0 +1,148 @@
+// Made by Carnelian from main.crn. Change that file, not this one.
+
+//! Only omitted arguments and fields evaluate their defaults.
+
+pub const LIMIT: i64 = 3;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Point {
+    pub x: i64,
+}
+
+impl Point {
+    pub fn new(x: i64) -> Self {
+        Self { x }
+    }
+}
+
+impl Default for Point {
+    fn default() -> Self {
+        Self::new(0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shape {
+    pub at: Point,
+    pub twice: i64,
+}
+
+impl Shape {
+    pub fn new(at: Point, twice: i64) -> Self {
+        Self { at, twice }
+    }
+}
+
+impl Default for Shape {
+    fn default() -> Self {
+        Self::new(shape_default_at(), shape_default_twice())
+    }
+}
+
+pub fn moved(by: &Point) -> i64 {
+    by.x
+}
+
+pub fn seen(x: i64) -> i64 {
+    println!("{x}");
+    x
+}
+
+pub fn total(a: i64, b: i64, c: i64) -> i64 {
+    (crn::int(a) + b + c).at(25)
+}
+
+pub fn main() {
+    let mut first = Shape::new(shape_default_at(), shape_default_twice());
+    let second = Shape::new(shape_default_at(), shape_default_twice());
+    first.at.x = 4;
+    println!("{} {} {} {}", first.at.x, second.at.x, second.twice, moved(&moved_default_by()));
+    println!("{}", {
+        let c = seen(9);
+        let a = total_default_a();
+        let b = total_default_b();
+        total(a, b, c)
+    });
+    println!("{}", total(7, 8, total_default_c()));
+}
+
+pub fn shape_default_at() -> Point {
+    Point::new(0)
+}
+
+pub fn shape_default_twice() -> i64 {
+    (crn::int(LIMIT) * 2).at(12)
+}
+
+pub fn moved_default_by() -> Point {
+    Point::new(1)
+}
+
+pub fn total_default_a() -> i64 {
+    seen(1)
+}
+
+pub fn total_default_b() -> i64 {
+    seen(2)
+}
+
+pub fn total_default_c() -> i64 {
+    seen(3)
+}
+
+mod crn {
+    /// A number while it is being calculated, or why there is none.
+    pub struct Int(Result<i64, &'static str>);
+
+    /// Begins a calculation.
+    pub fn int(number: i64) -> Int {
+        Int(Ok(number))
+    }
+
+    /// Why a calculation gives nothing.
+    const TOO_LARGE: &str = "the result does not fit into int";
+
+    impl Int {
+        /// The result, or a stop that names the line.
+        pub fn at(self, line: u32) -> i64 {
+            match self.0 {
+                Ok(number) => number,
+                Err(why) => panic!("main.crn:{line}: {why}"),
+            }
+        }
+    }
+
+    macro_rules! steps {
+        ($($name:ident $step:ident $with:expr;)*) => {$(
+            impl std::ops::$name<Int> for Int {
+                type Output = Int;
+
+                fn $step(self, other: Int) -> Int {
+                    Int(self.0.and_then(|a| other.0.and_then(|b| $with(a, b))))
+                }
+            }
+
+            impl std::ops::$name<i64> for Int {
+                type Output = Int;
+
+                fn $step(self, other: i64) -> Int {
+                    Int(self.0.and_then(|a| $with(a, other)))
+                }
+            }
+        )*};
+    }
+
+    steps! {
+        Add add |a: i64, b| a.checked_add(b).ok_or(TOO_LARGE);
+        Sub sub |a: i64, b| a.checked_sub(b).ok_or(TOO_LARGE);
+        Mul mul |a: i64, b| a.checked_mul(b).ok_or("the result does not fit into int; use bigint(a) * b");
+    }
+
+    impl std::ops::Neg for Int {
+        type Output = Int;
+
+        fn neg(self) -> Int {
+            Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
+        }
+    }
+}
