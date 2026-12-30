@@ -11,19 +11,25 @@ use crate::layout::{has_upper, is_lower_type};
 
 /// Writes a struct and its `new`.
 pub fn class(out: &mut Rust, one: &Struct) {
-    let origin = Some(one.span);
-    let params: Vec<String> =
-        one.fields.iter().map(|field| format!("{}: {}", field.local, field.ty)).collect();
-
     holds(out, one);
+    let has_constructor =
+        !one.is_shared || one.public || one.maker.is_some() || out.pointers == Pointers::Spelled;
+    if has_constructor || !one.methods.is_empty() || !one.consts.is_empty() {
+        implementation(out, one, has_constructor);
+    }
+    default_impl(out, one);
+    recursive::impls(out, one);
+}
 
-    // How it is made.
+/// The constructors, methods and constants provided by a class.
+fn implementation(out: &mut Rust, one: &Struct, has_constructor: bool) {
+    let origin = Some(one.span);
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     if has_lower_type_param(&one.abilities.args) {
         out.line(0, "#[allow(non_camel_case_types)]", origin);
     }
     out.line(0, &format!("impl{generics} {}{args} {{", one.name), origin);
-    if one.is_shared && one.maker.is_none() {
+    if has_constructor && one.is_shared && one.maker.is_none() {
         super::handles::new(out, one);
     }
 
@@ -32,8 +38,9 @@ pub fn class(out: &mut Rust, one: &Struct) {
         default_new(out, one);
     }
 
-    if one.ordered_fields {
-        let args = params.join(", ");
+    if one.ordered_fields && has_constructor {
+        let params = one.fields.iter().map(|field| format!("{}: {}", field.local, field.ty));
+        let args = params.collect::<Vec<_>>().join(", ");
         let fields: Vec<_> = one.fields.iter().map(|field| field.with_local()).collect();
         out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
         out.line(2, &made(one, &fields.join(", ")), origin);
@@ -49,8 +56,6 @@ pub fn class(out: &mut Rust, one: &Struct) {
         function(out, 1, method);
     }
     out.line(0, "}", origin);
-    default_impl(out, one);
-    recursive::impls(out, one);
 }
 
 /// Writes what an object holds, behind the type that everybody who has it shares, if they do.

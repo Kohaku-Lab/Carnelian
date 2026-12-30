@@ -136,7 +136,7 @@ impl Plain<'_> {
 
         // It gets its first pointer right here where it needs one.
         let is_shared = into.is_some_and(|into| self.homes.kinds[into] == Home::Shared);
-        let name = match is_shared && !one.name.is_error {
+        let name = match is_shared && !one.name.is_error && crate::program::is_public(&one.name) {
             true => {
                 self.comes = From::Anyone;
                 layout::handle_name(&one.name)
