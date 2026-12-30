@@ -22,6 +22,7 @@ WRONG = {
     "the first row is not the new last row": "say so in the first line: mutable base",
     "a loop takes a name that is needed": "use another name: for one in",
     "functions that take what they are given": "give it a new value first",
+    "a trait changes what it was given before": "say so in the first line: mutable first",
 }
 ARGS = {
     "base: list[list[int]]": ["[[1], [2]]"],
