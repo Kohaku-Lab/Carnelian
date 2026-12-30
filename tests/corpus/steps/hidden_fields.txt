@@ -1,0 +1,80 @@
+two
+make t0 = Int(1)
+make t1 = Int(2)
+make t2 = [t0, t1]
+leave to the caller with t2
+
+main
+make t3 = Text("a")
+call t4 = bag_default_items()
+make t5 = {}
+call t6 = bag_default__rows()
+call t7 = new Bag(t3, t4, t5, t6)
+name one = t7
+make t8 = Text("b")
+call t9 = bag_default_items()
+make t10 = {}
+call t11 = bag_default__rows()
+call t12 = new Bag(t8, t9, t10, t11)
+name other = t12
+make t13 = Text("x")
+call t14 = Bag.note(one, t13)
+make t15 = Text("x")
+call t16 = Bag.note(one, t15)
+make t17 = Text("x")
+call t18 = Bag.note(other, t17)
+call Builtin(Print)(t14, t16, t18)
+call t19 = Bag.rows(one)
+call t20 = Bag.rows(other)
+call Builtin(Print)(t19, t20)
+name t21 = one.items
+make t22 = Int(3)
+call Part(Append)(t21, t22)
+name t23 = one.items
+name t24 = other.items
+name t25 = one.name
+name t26 = other.name
+call t27 = Join(t25, t26)
+call Builtin(Print)(t23, t24, t27)
+make t28 = Text("c")
+make t29 = Int(9)
+make t30 = [t29]
+make t31 = {}
+call t32 = bag_default__rows()
+call t33 = new Bag(t28, t30, t31, t32)
+name t34 = t33.items
+call Builtin(Print)(t34)
+call t35 = Bag.rows(one)
+name mine = t35
+make t36 = Int(5)
+call Part(Append)(mine, t36)
+call t37 = Bag.rows(one)
+call Builtin(Print)(t37)
+
+bag_default_items
+call t0 = two()
+leave to the caller with t0
+
+bag_default__rows
+call t0 = two()
+leave to the caller with t0
+
+Bag.note
+name t2 = self._seen
+make t3 = Int(0)
+call t4 = Part(Get)(t2, word, t3)
+make t5 = Int(1)
+call t6 = Compute(Add)(t4, t5)
+name t7 = self._seen
+put t7[word] = t6
+name t8 = self._rows
+name t9 = self._seen
+call t10 = Builtin(Len)(t9)
+call Part(Append)(t8, t10)
+name t11 = self._seen
+name t12 = t11[word]
+leave to the caller with t12
+
+Bag.rows
+name t1 = self._rows
+leave to the caller with t1

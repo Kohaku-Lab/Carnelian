@@ -287,3 +287,29 @@ def test_rebinding_a_stored_capture_is_refused(tmp_path: Path, replacement: str)
     assert checked.returncode == 1
     assert "a stored function" in checked.stderr and "`seen`" in checked.stderr
     assert "def make(seen: list[int])" in checked.stderr
+
+
+RAW = """def items(data: own bytes) -> own list[u8]:
+    rust:
+        data
+
+
+def main():
+    print(items(b"ab"))
+"""
+
+
+def test_rust_gets_what_is_handed_over_as_it_comes(tmp_path: Path, fixed_folder: Path):
+    """An `own` parameter is the thing itself in lines of Rust."""
+    program = tmp_path / "raw.crn"
+    program.write_text(RAW, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+        cwd=fixed_folder,
+        check=False,
+    )
+    assert (ran.returncode, ran.stdout) == (0, "[97, 98]
+"), ran.stderr

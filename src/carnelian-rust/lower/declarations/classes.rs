@@ -48,6 +48,7 @@ pub fn is_self_boxed(class: &Class, field: &Param) -> bool {
         && !by_steps()
         && matches!(
             field.ty.bare(),
+
             Type::Class(name, args)
                 if *name == class.name
                     && args.len() == class.generics.len()
@@ -151,7 +152,7 @@ impl Lowerer<'_> {
                 .default
                 .as_ref()
                 .filter(|_| one.maker.is_none() && hidden.contains(&at))
-                .map(|default| self.box_arg(&default.value, field.boxed));
+                .map(|default| self.first_value(&default.value, field.boxed));
 
             let rust = field_name(&field.name, one.is_error);
             let public = is_public(&field.name);
@@ -198,6 +199,16 @@ impl Lowerer<'_> {
         Function { public: true, gives, ..made }
     }
 
+    /// What a field begins with. A function that works it out gives a pointer already.
+    fn first_value(&mut self, value: &program::Expr, boxed: bool) -> Expr {
+        let made = self.box_arg(value, boxed);
+        let is_given = matches!(value.kind, program::ExprKind::Call { .. });
+        match by_steps() && is_shared(&value.ty) && !is_given {
+            true => shared(made),
+            false => made,
+        }
+    }
+
     /// What each field of a class begins with, if the program can make one without a word. Then Rust can, too.
     fn defaults(&mut self, one: &program::Class) -> Option<Vec<Expr>> {
         if one.maker.is_some() || one.is_error || !one.generics.is_empty() {
@@ -211,17 +222,8 @@ impl Lowerer<'_> {
         let defaults = defaults.filter(|all| !all.is_empty())?;
 
         let before = self.copies.len();
-        let args = defaults
-            .into_iter()
-            .map(|(v, boxed)| {
-                let made = self.box_arg(v, boxed);
-                if by_steps() && is_shared(&v.ty) {
-                    shared(made)
-                } else {
-                    made
-                }
-            })
-            .collect();
+        let args = defaults.into_iter().map(|(value, boxed)| self.first_value(value, boxed));
+        let args = args.collect();
 
         for copy in &mut self.copies[before..] {
             copy.span = one.span;
@@ -246,6 +248,7 @@ pub fn can(is_equal: bool, derives: &[String]) -> Vec<String> {
     if is_equal {
         can.push("PartialEq".to_owned());
     }
+
     for one in derives {
         if !can.contains(one) {
             can.push(one.clone());

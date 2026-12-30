@@ -1,0 +1,33 @@
+"""Fields that begin with something of their own."""
+
+
+def two() -> list[int]:
+    return [1, 2]
+
+
+class Bag:
+    name: str
+    items: list[int] = two()
+    _seen: dict[str, int] = {}
+    _rows: list[int] = two()
+
+    def note(mutable self, word: str) -> int:
+        self._seen[word] = self._seen.get(word, 0) + 1
+        self._rows.append(len(self._seen))
+        return self._seen[word]
+
+    def rows(self) -> list[int]:
+        return self._rows
+
+
+def main():
+    one = Bag("a")
+    other = Bag("b")
+    print(one.note("x"), one.note("x"), other.note("x"))
+    print(one.rows(), other.rows())
+    one.items.append(3)
+    print(one.items, other.items, one.name + other.name)
+    print(Bag("c", [9]).items)
+    mine = one.rows()
+    mine.append(5)
+    print(one.rows())

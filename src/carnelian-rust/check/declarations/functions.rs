@@ -253,12 +253,16 @@ impl Checker {
             self.parameter(&name, self.own_type(class), Role::Me(mode), mode);
         }
 
+        // Lines of Rust get what is handed over as it comes.
+        let is_rust = matches!(function.body.as_slice(), [one] if matches!(one.kind, tree::StmtKind::Rust(_)));
+        let is_shared = self.by_steps && !is_rust;
+
         let mut lines = Vec::new();
         for (param, written) in head.params.iter().zip(&function.params) {
             let (name, mode) = (&written.name, param.mode);
             let var = self.parameter(name, param.ty.clone(), Role::Param(mode), mode);
             self.vars[var].is_view = param.is_view;
-            let is_own = self.by_steps && mode == Mode::Take && param.ty.can_be_own();
+            let is_own = is_shared && mode == Mode::Take && param.ty.can_be_own();
 
             if is_own || self.apart.contains(&name.span.start) {
                 let kind = self.own_copy(name, var);
