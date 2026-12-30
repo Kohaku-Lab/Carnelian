@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::classes::written::{
 };
 use crate::backend::rust::declarations::functions::head;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{Pointers, Struct};
+use crate::form::rust::{Function, Pointers, Struct};
 use crate::lower::has_upper;
 
 /// The default value of a class or a shared handle.
@@ -29,31 +29,7 @@ pub fn data(out: &mut Rust, one: &Struct) {
     out.line(0, &format!("impl{generics} {}{args} {{", one.data), origin);
 
     match &one.maker {
-        Some(maker) => {
-            let names = maker.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>();
-            let call = format!("{}::new({})", one.name, names.join(", "));
-            let mut signature = maker.clone();
-            signature.body.clear();
-            out.line(1, &format!("{} {{", head(&signature)), origin);
-
-            let is_spelled = out.pointers == Pointers::Spelled;
-            let take = |object: &str| {
-                let last = "expect(\"the new object is shared\")";
-                match (is_spelled, one.owns_parts) {
-                    (true, _) => format!("std::rc::Rc::into_inner({object}.0).{last}.into_inner()"),
-                    (_, true) => format!("crn::own::alone({object}.0).{last}"),
-                    _ => format!("crn::alone({object}.0).{last}"),
-                }
-            };
-            let body = if maker.raises {
-                format!("{call}.map(|object| {})", take("object"))
-            } else {
-                take(&call)
-            };
-
-            out.line(2, &body, origin);
-            out.line(1, "}", origin);
-        }
+        Some(maker) => maker_of_data(out, one, maker),
         None => default_new(out, one),
     }
 
@@ -66,6 +42,31 @@ pub fn data(out: &mut Rust, one: &Struct) {
         out.line(1, "}", origin);
     }
     out.line(0, "}\n", origin);
+}
+
+/// Makes the data by the initializer of the handle, which it then leaves.
+fn maker_of_data(out: &mut Rust, one: &Struct, maker: &Function) {
+    let origin = Some(one.span);
+    let names = maker.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>();
+    let call = format!("{}::new({})", one.name, names.join(", "));
+    let mut signature = maker.clone();
+    signature.body.clear();
+    out.line(1, &format!("{} {{", head(&signature)), origin);
+
+    let is_spelled = out.pointers == Pointers::Spelled;
+    let take = |object: &str| {
+        let last = "expect(\"the new object is shared\")";
+        match (is_spelled, one.owns_parts) {
+            (true, _) => format!("std::rc::Rc::into_inner({object}.0).{last}.into_inner()"),
+            (_, true) => format!("crn::own::alone({object}.0).{last}"),
+            _ => format!("crn::alone({object}.0).{last}"),
+        }
+    };
+
+    let body =
+        if maker.raises { format!("{call}.map(|object| {})", take("object")) } else { take(&call) };
+    out.line(2, &body, origin);
+    out.line(1, "}", origin);
 }
 
 /// A handle uses the same parameters and the same errors as the data constructor.

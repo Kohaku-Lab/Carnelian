@@ -55,10 +55,7 @@ pub fn module(
         doc: program.doc.clone(),
         copied: program.copied.clone(),
         needs: program.needs,
-        pointers: match program.needs.goes_to_python {
-            true => rust::Pointers::Python,
-            false => rust::Pointers::Plain,
-        },
+        pointers: rust::Pointers::of(program.needs),
         distinct: program
             .distinct
             .iter()

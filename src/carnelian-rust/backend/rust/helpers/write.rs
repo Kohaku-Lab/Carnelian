@@ -43,6 +43,7 @@ pub fn write(
             let of_pointers =
                 pointers::source(*helper).filter(|_| out.pointers != Pointers::Spelled);
             let source = without_head(of_pointers.unwrap_or_else(|| source(*helper)));
+
             match &name {
                 Some(_) if has_copied => with_at(&source),
                 Some(name) => source.replace("{FILE}", name),

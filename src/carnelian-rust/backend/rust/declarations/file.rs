@@ -257,7 +257,6 @@ pub(super) fn local_static(one: &Const, vis: &str, name: &str) -> String {
     if !one.for_python {
         return thread_static(one, vis, name);
     }
-
     let (ty, init) = (&one.ty, value(&one.value, 0));
     let constant = "carnelian_std::shared::python::Constant";
     let of_thread = thread_static(one, vis, name);

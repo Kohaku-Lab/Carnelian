@@ -27,6 +27,17 @@ pub enum Pointers {
     Python,
 }
 
+impl Pointers {
+    /// Those of a project that has these needs.
+    pub fn of(needs: Needs) -> Self {
+        if needs.goes_to_python {
+            Self::Python
+        } else {
+            Self::Plain
+        }
+    }
+}
+
 /// A Rust file.
 #[derive(Clone, Debug, Default)]
 pub struct Module {

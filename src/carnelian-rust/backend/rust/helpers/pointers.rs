@@ -38,23 +38,21 @@ pub fn definitions(pointers: Pointers, text: &str, helpers: &[String]) -> Vec<St
     let of_things = needed(|name| uses(text, "crn::", name) || is_in_helper(name));
     let of_wholes = needed(|name| uses(text, "crn::own::", name));
 
+    if pointers == Pointers::Plain {
+        let mut all: Vec<_> = of_things.iter().map(|(_, source)| without_head(source)).collect();
+        if !of_wholes.is_empty() {
+            all.push("pub use carnelian_std::own::plain as own;\n".to_owned());
+        }
+        return all;
+    }
+
     let mut all = Vec::new();
-    match pointers {
-        Pointers::Plain => {
-            all.extend(of_things.iter().map(|(_, source)| without_head(source)));
-            if !of_wholes.is_empty() {
-                all.push("pub use carnelian_std::own::plain as own;\n".to_owned());
-            }
-        }
-        _ => {
-            if !of_things.is_empty() {
-                let names: Vec<&str> = of_things.iter().map(|(name, _)| *name).collect();
-                all.push(either("carnelian_std::shared", &format!("::{{{}}}", names.join(", "))));
-            }
-            if !of_wholes.is_empty() {
-                all.push(either("carnelian_std::own", " as own"));
-            }
-        }
+    if !of_things.is_empty() {
+        let names: Vec<&str> = of_things.iter().map(|(name, _)| *name).collect();
+        all.push(either("carnelian_std::shared", &format!("::{{{}}}", names.join(", "))));
+    }
+    if !of_wholes.is_empty() {
+        all.push(either("carnelian_std::own", " as own"));
     }
     all
 }

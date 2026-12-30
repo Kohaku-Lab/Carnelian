@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::form::rust::{Enum, Helper, Module, Pointers, Record, Standard, Struct};
+use crate::form::rust::{Enum, ErrorSet, Helper, Module, Pointers, Record, Standard, Struct};
 use crate::lower::declarations::Lowerer;
 use crate::lower::names::{handle_name, type_name};
 use crate::lower::types::owned;
@@ -23,8 +23,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
 
     // What follows is about other files, too, whose copies are not those of this one.
     let (copies, scans) = (lowerer.copies_so_far(), lowerer.scans_so_far());
-    let all: Vec<(&program::Function, Option<&str>)> = program.all_functions().collect();
-    let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
+    let error_sets = error_sets(&mut lowerer, program);
 
     mark_shown(&mut structs, &mut enums, program, &mut lowerer);
     let (shown_structs, shown_enums) = lowerer.shown_of_others(program);
@@ -62,6 +61,12 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         scans,
         copied: lowerer.copied,
     }
+}
+
+/// The types for the errors of functions that raise several.
+fn error_sets(lowerer: &mut Lowerer, program: &Program) -> Vec<ErrorSet> {
+    let all = program.all_functions();
+    all.filter_map(|(one, class)| lowerer.error_set(one, class)).collect()
 }
 
 /// The helpers, with the one that writes an object once if objects may be in themselves.
