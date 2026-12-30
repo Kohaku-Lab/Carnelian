@@ -9,7 +9,6 @@ use crate::program::Program;
 use crate::source::Span;
 use crate::syntax::tree::{self, Item, Name};
 use crate::types::rust::{copy_name, rust_ident, RustKind};
-use crate::types::Type;
 
 impl Checker {
     /// Checks that file constants, functions, types, fields, methods, and type params stay distinct in Rust.
@@ -64,10 +63,9 @@ impl Checker {
         &mut self,
         owner: &str,
         name: &'a Name,
-        ty: &Type,
+        is_value: bool,
         taken: &mut HashMap<String, &'a str>,
     ) {
-        let is_value = ty.is_plain() || matches!(ty, Type::Str | Type::Bytes | Type::Broken);
         let rust = match is_value {
             true => rust_ident(&name.text, RustKind::Const),
             false => rust_ident(&name.text.to_lowercase(), RustKind::Local),

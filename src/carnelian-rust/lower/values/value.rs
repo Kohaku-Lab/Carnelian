@@ -27,7 +27,9 @@ impl Lowerer<'_> {
             ExprKind::Text(text) => (Expr::Text(text.clone()), Rep::Slice),
             ExprKind::Bytes(bytes) => (Expr::Bytes(bytes.clone()), Rep::Slice),
             ExprKind::Const(name) => self.named_value(name, &value.ty),
-            ExprKind::ClassConst { of, name } => self.class_const_value(of, name, &value.ty),
+            ExprKind::ClassConst { of, name, lazy } => {
+                self.class_const_value(of, name, &value.ty, *lazy)
+            }
 
             ExprKind::Nothing => (Expr::name("None"), Rep::New),
             ExprKind::Some(inner) => (Expr::call("Some", self.owned(inner)), Rep::New),

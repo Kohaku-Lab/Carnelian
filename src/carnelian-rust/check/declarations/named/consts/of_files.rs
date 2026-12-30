@@ -90,12 +90,6 @@ impl Checker {
         self.consts.entry(name.text.clone()).or_insert(made);
     }
 
-    /// Whether a name means a class whose objects are made of their fields alone, without lines that run.
-    pub fn is_made_of_fields(&self, name: &str) -> bool {
-        let head = self.heads.get(&self.full(name));
-        head.is_some_and(|head| head.is_class && !head.is_error && head.makes.is_none())
-    }
-
     /// Whether a name means a value of the whole file.
     pub fn is_const(&self, name: &str) -> bool {
         self.consts.contains_key(&self.full(name))
@@ -167,7 +161,7 @@ impl Checker {
             ExprKind::Const(name) => {
                 self.consts.get(&name.name).is_some_and(|one| self.is_refused(&one.value))
             }
-            ExprKind::ClassConst { of, name } => self
+            ExprKind::ClassConst { of, name, .. } => self
                 .class_consts
                 .get(&(of.clone(), name.clone()))
                 .is_some_and(|one| self.is_refused(&one.value)),
@@ -197,7 +191,7 @@ impl Checker {
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) => value.kind.clone(),
             ExprKind::Text(_) | ExprKind::Bytes(_) | ExprKind::Nothing => value.kind.clone(),
             ExprKind::Const(name) => self.worked_out(&self.consts.get(&name.name)?.value)?,
-            ExprKind::ClassConst { of, name } => {
+            ExprKind::ClassConst { of, name, .. } => {
                 self.worked_out(&self.class_consts.get(&(of.clone(), name.clone()))?.value)?
             }
 

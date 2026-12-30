@@ -24,10 +24,12 @@ impl Checker {
     /// Reads a constant of a class or an enum by its full owner name, if one exists.
     pub fn class_const(&mut self, owner: &str, name: &tree::Name) -> Option<(ExprKind, Type)> {
         let key = (owner.to_owned(), name.text.clone());
-        let ty = self.class_consts.get(&key)?.value.ty.clone();
+        let value = &self.class_consts.get(&key)?.value;
+        let ty = value.ty.clone();
+        let lazy = !value.is_static_value();
         let owner_ty = self.own_type(owner);
         self.is_of_this_file(&owner_ty, name);
-        Some((ExprKind::ClassConst { of: owner.to_owned(), name: name.text.clone() }, ty))
+        Some((ExprKind::ClassConst { of: owner.to_owned(), name: name.text.clone(), lazy }, ty))
     }
 
     /// `of.name` as a value: an enum constant/variant, a class constant, or a field.

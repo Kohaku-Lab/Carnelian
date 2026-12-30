@@ -4,14 +4,16 @@ use std::collections::HashSet;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::syntax::tree::{Expr, ExprKind, Function, Item, Name, Param, Rescue, Stmt, StmtKind};
+use crate::syntax::tree::{
+    Expr, ExprKind, Function, Generic, Item, Name, Param, Rescue, Stmt, StmtKind, TypeName,
+};
 
 impl Checker {
     /// Names each computed default in the file that declares it.
     pub(super) fn defaults(&mut self, items: &mut Vec<Item>) {
         let mut names: HashSet<_> = items.iter().map(|one| one.name().text.clone()).collect();
         let mut made = Vec::new();
-        let mut add = |owner: &str, params: &[Param]| {
+        let mut add = |owner: &str, params: &[Param], open: &[Generic]| {
             for param in params {
                 let Some(value) = &param.default else { continue };
                 if written(value) || self.defaults.contains_key(&value.span.start) {
@@ -29,25 +31,27 @@ impl Checker {
 
                 self.defaults.insert(value.span.start, text.clone());
                 let name = Name { text, span: value.span };
-                made.push(Item::Function(factory(name, param, value)));
+                made.push(Item::Function(factory(name, param, value, open)));
             }
         };
 
         for item in &*items {
             let owner = &item.name().text;
+            let mut open: &[Generic] = &[];
             let methods = match item {
                 Item::Function(one) => {
-                    add(owner, &one.params);
+                    add(owner, &one.params, &one.generics);
                     continue;
                 }
                 Item::Class(one) => {
-                    add(owner, &one.fields);
+                    open = &one.generics;
+                    add(owner, &one.fields, open);
                     &one.methods
                 }
 
                 Item::Enum(one) => {
                     for part in &one.variants {
-                        add(&format!("{owner}_{}", part.name.text), &part.parts);
+                        add(&format!("{owner}_{}", part.name.text), &part.parts, &[]);
                     }
                     &one.methods
                 }
@@ -57,7 +61,8 @@ impl Checker {
             };
 
             for method in methods {
-                add(&format!("{owner}_{}", method.name.text), &method.params);
+                let types = [open, &method.generics].concat();
+                add(&format!("{owner}_{}", method.name.text), &method.params, &types);
             }
         }
         items.extend(made);
@@ -115,15 +120,22 @@ fn written(value: &Expr) -> bool {
     }
 }
 
+/// Whether this type uses a type parameter of the enclosing declaration.
+fn uses(ty: &TypeName, name: &str) -> bool {
+    ty.name.text == name || ty.args.iter().any(|arg| uses(arg, name))
+}
+
 /// A zero-argument function whose return expression belongs to the declaration.
-fn factory(name: Name, param: &Param, value: &Expr) -> Function {
+fn factory(name: Name, param: &Param, value: &Expr, open: &[Generic]) -> Function {
     let kind = StmtKind::Return(Some(value.clone()));
+    let generics = open.iter().filter(|g| uses(&param.ty, &g.name.text)).cloned().collect();
+
     Function {
         name,
         body: vec![Stmt { kind, span: value.span }],
         gives: Some(param.ty.clone()),
         params: Vec::new(),
-        generics: Vec::new(),
+        generics,
         raises: Vec::new(),
         decorators: Vec::new(),
         method_kind: Default::default(),

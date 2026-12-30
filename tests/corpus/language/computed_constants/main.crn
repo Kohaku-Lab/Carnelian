@@ -17,6 +17,18 @@ def text() -> str:
     return "ready"
 
 
+class Base:
+    VALUE = once()
+    amount: int = VALUE
+
+
+class Child(Base):
+    LABEL = text()
+    description: str = LABEL
+
+
 def main():
     print("first")
     print(TEXT, MORE, TEXT, NUMBER)
+    child = Child()
+    print(child.amount, child.description, Base.VALUE, Child.VALUE, Child.LABEL)

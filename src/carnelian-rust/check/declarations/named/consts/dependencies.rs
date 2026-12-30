@@ -12,51 +12,63 @@ use crate::types::Type;
 
 impl Checker {
     /// Checks constants after their direct dependencies, even when written in the opposite order.
-    pub fn file_constants(&mut self, module: &tree::Module) {
+    pub fn initial_values(&mut self, module: &tree::Module) {
         let mut names = HashMap::new();
+        let mut order = Vec::new();
         for item in &module.items {
-            if let Item::Const(one) = item {
-                names.entry(one.name.text.as_str()).or_insert(one);
+            let (owner, constants) = match item {
+                Item::Const(one) => (None, std::slice::from_ref(one)),
+                Item::Class(one) => (Some(&one.name.text), one.consts.as_slice()),
+                Item::Enum(one) => (Some(&one.name.text), one.consts.as_slice()),
+                _ => continue,
+            };
+
+            for one in constants {
+                let name = &one.name.text;
+                let key = owner.map_or_else(|| name.clone(), |class| format!("{class}.{name}"));
+                names.entry(key.clone()).or_insert(one);
+                order.push(key);
             }
         }
 
         let mut chain = Vec::new();
-        for item in &module.items {
-            if let Item::Const(one) = item {
-                self.after_dependencies(one, module, &names, &mut chain);
-            }
+        for key in &order {
+            self.after_dependencies(key, module, &names, &mut chain);
         }
     }
 
     /// A path of names that have not yet received a type.
     fn after_dependencies<'a>(
         &mut self,
-        one: &'a tree::Const,
+        key: &str,
         module: &tree::Module,
-        names: &HashMap<&str, &'a tree::Const>,
+        names: &'a HashMap<String, &tree::Const>,
         chain: &mut Vec<&'a str>,
     ) {
-        let name = one.name.text.as_str();
-        if self.consts.contains_key(name) {
+        let Some((name, &one)) = names.get_key_value(key) else { return };
+        let field =
+            key.rsplit_once('.').map(|(owner, member)| (owner.to_owned(), member.to_owned()));
+        let known = match &field {
+            Some(key) => self.class_consts.contains_key(key),
+            None => self.consts.contains_key(key),
+        };
+        if known {
             return;
         }
 
-        if let Some(at) = chain.iter().position(|word| *word == name) {
+        if let Some(at) = chain.iter().position(|word| *word == key) {
             self.constant_cycle(one.name.span, &chain[at..], name);
-            let span = one.name.span;
-            let value = self.broken_at(span);
-            self.consts.insert(
-                name.to_owned(),
-                Const { name: name.to_owned(), span, value, vars: Vec::new() },
-            );
+            self.cyclic_value(field, &one.name);
             return;
         }
 
         chain.push(name);
         one.value.walk(&mut |expr| match &expr.kind {
-            tree::ExprKind::Name(word) => {
-                if let Some(next) = names.get(word.as_str()) {
-                    self.after_dependencies(next, module, names, chain);
+            tree::ExprKind::Name(word) => self.after_dependencies(word, module, names, chain),
+            tree::ExprKind::Attribute { of, name } => {
+                if let tree::ExprKind::Name(owner) = &of.kind {
+                    let key = format!("{owner}.{}", name.text);
+                    self.after_dependencies(&key, module, names, chain);
                 }
             }
 
@@ -68,18 +80,44 @@ impl Checker {
         chain.pop();
 
         self.constructor_heads(&one.value, module);
-        self.constant(one);
+        match field {
+            Some(key) => self.associated_constant(key, one),
+            None => self.constant(one),
+        }
+    }
+
+    /// A cyclic initializer has no inferred type. Its users already have a diagnostic.
+    fn cyclic_value(&mut self, field: Option<(String, String)>, name: &tree::Name) {
+        let span = name.span;
+        let value = self.broken_at(span);
+        let broken = Const { name: name.text.clone(), span, value, vars: Vec::new() };
+        if let Some(key) = field {
+            self.class_consts.insert(key, broken);
+        } else {
+            self.consts.insert(name.text.clone(), broken);
+        }
     }
 
     /// A static lazy value is shared by every thread and must not initialize itself through a call.
     pub fn check_initializers(&mut self, program: &Program) {
         let mut graph = HashMap::new();
-        for one in &program.consts {
+        let mut constants: Vec<_> =
+            program.consts.iter().map(|one| (one.name.clone(), one)).collect();
+        let owners = program
+            .classes
+            .iter()
+            .map(|c| (&c.name, &c.consts))
+            .chain(program.enums.iter().map(|e| (&e.name, &e.consts)));
+        for (owner, items) in owners {
+            constants.extend(items.iter().map(|one| (format!("{owner}.{}", one.name), one)));
+        }
+
+        for (name, one) in &constants {
             if one.value.is_static_value() || one.value.ty == Type::Broken {
                 continue;
             }
             self.shared_constant(one);
-            graph.insert(one.name.clone(), links([&one.value]));
+            graph.insert(name.clone(), links([&one.value]));
         }
         if graph.is_empty() {
             return;
@@ -94,12 +132,12 @@ impl Checker {
         }
 
         let mut reported = HashSet::new();
-        for one in &program.consts {
+        for (name, one) in &constants {
             let mut chain = Vec::new();
-            if !reported.contains(&one.name)
-                && reaches(&graph, &one.name, &one.name, &mut chain, &mut HashSet::new())
+            if !reported.contains(name)
+                && reaches(&graph, name, name, &mut chain, &mut HashSet::new())
             {
-                self.constant_cycle(one.span, &chain, &one.name);
+                self.constant_cycle(one.span, &chain, name);
                 reported.extend(chain.iter().map(|name| name.to_string()));
             }
         }
@@ -154,6 +192,7 @@ fn links<'a>(values: impl IntoIterator<Item = &'a Expr>) -> Vec<String> {
     for value in values {
         value.walk(&mut |expr| match &expr.kind {
             ExprKind::Const(one) => found.push(one.name.clone()),
+            ExprKind::ClassConst { of, name, .. } => found.push(format!("{of}.{name}")),
             ExprKind::Call { function, .. } => {
                 let function = function
                     .strip_suffix("::new")

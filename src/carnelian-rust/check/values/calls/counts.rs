@@ -42,8 +42,9 @@ impl Checker {
                 }
                 let Some(default) = &param.default else { return self.broken_at(span) };
                 let mut value = default.value.clone();
+                value.span = span;
+
                 if let ExprKind::Call { function, .. } = &value.kind {
-                    value.span = span;
                     self.call_effects(&(None, function.clone()), &[], &value.ty, span);
                 }
                 value

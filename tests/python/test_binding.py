@@ -55,6 +55,7 @@ def test_computed_defaults(tmp_path: Path):
 export Point, moved, label, maybe to python
 
 class Point:
+    LABEL = _name()
     x: int
 
 def moved(by: Point = Point(1)) -> int:
@@ -72,6 +73,7 @@ def maybe(x: int | None = moved()) -> int | None:
         encoding="utf-8",
     )
     module = build_extension("defaults", to_rust(source))
+    assert module.Point.LABEL == "base"
     assert module.moved() == 1 and module.moved(module.Point(4)) == 4
     assert module.label() == "base" and module.label(text="other") == "other"
     assert module.maybe() == 1 and module.maybe(None) is None

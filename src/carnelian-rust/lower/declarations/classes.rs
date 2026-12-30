@@ -196,10 +196,16 @@ impl Lowerer<'_> {
 
         let hidden = if one.ordered_fields() { Vec::new() } else { one.hidden() };
         let shown = one.fields.iter().enumerate().filter(|(at, _)| !hidden.contains(at));
-        let values =
-            shown.map(|(_, field)| Some(self.box_arg(&field.default.as_ref()?.value, field.boxed)));
-        let values: Option<Vec<Expr>> = values.collect();
-        values.filter(|all| !all.is_empty())
+        let defaults: Option<Vec<_>> =
+            shown.map(|(_, field)| Some((&field.default.as_ref()?.value, field.boxed))).collect();
+        let defaults = defaults.filter(|all| !all.is_empty())?;
+
+        let before = self.copies.len();
+        let args = defaults.into_iter().map(|(v, boxed)| self.box_arg(v, boxed)).collect();
+        for copy in &mut self.copies[before..] {
+            copy.span = one.span;
+        }
+        Some(args)
     }
 
     /// Methods of a type, each with the trait that it is for.

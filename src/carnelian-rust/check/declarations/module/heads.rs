@@ -49,16 +49,7 @@ impl Checker {
             }
         }
 
-        self.file_constants(module);
-
-        for item in &module.items {
-            let consts = match item {
-                Item::Class(one) => &one.consts,
-                Item::Enum(one) => &one.consts,
-                _ => continue,
-            };
-            consts.iter().for_each(|one| self.constructor_heads(&one.value, module));
-        }
+        self.initial_values(module);
         self.all_class_constants(&module.items);
         self.consts_in_rust(&module.items);
         self.methods.retain(|(owner, _), _| !self.declared.contains(owner));

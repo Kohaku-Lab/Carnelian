@@ -25,6 +25,16 @@ def total(a: int = seen(1), b: int = seen(2), c: int = seen(3)) -> int:
     return a + b + c
 
 
+def empty[T]() -> list[T]:
+    return []
+
+
+def choose[T](first: T, rows: list[T] = empty[T]()) -> T:
+    if rows:
+        return rows[0]
+    return first
+
+
 def main():
     first = Shape()
     second = Shape()
@@ -32,3 +42,4 @@ def main():
     print(first.at.x, second.at.x, second.twice, moved())
     print(total(c=seen(9)))
     print(total(a=7, b=8))
+    print(choose(7), choose("x"))

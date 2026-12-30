@@ -85,11 +85,7 @@ impl Checker {
             true => self.packed_order(&head, args, &mut complete, &left_out),
             false => {
                 let mut order = order;
-                order.extend(
-                    left_out
-                        .iter()
-                        .filter(|at| matches!(complete[**at].kind, ExprKind::Call { .. })),
-                );
+                order.extend(left_out.iter().filter(|at| complete[**at].does_something()));
                 self.waiting(&head, &order, &mut complete)
             }
         };

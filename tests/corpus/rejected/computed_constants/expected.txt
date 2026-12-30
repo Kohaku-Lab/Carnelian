@@ -12,3 +12,13 @@ main.crn:4:5: type: a constant cannot raise; use `or stop`
   |
 4 | D = int("bad") or raise
   |     ^^^^^^^^^^^^^^^^^^^
+
+main.crn:12:5: type: constant cycle: Example.LIMIT -> limit() -> Example.LIMIT
+   |
+12 |     LIMIT = limit()
+   |     ^^^^^
+
+main.crn:13:5: type: constant cycle: Example.LEFT -> Example.RIGHT -> Example.LEFT
+   |
+13 |     LEFT = RIGHT
+   |     ^^^^

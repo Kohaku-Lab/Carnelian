@@ -52,6 +52,17 @@ pub fn total(a: i64, b: i64, c: i64) -> i64 {
     (crn::int(a) + b + c).at(25)
 }
 
+pub fn empty<T: Clone>() -> Vec<T> {
+    Vec::<T>::new()
+}
+
+pub fn choose<T: Clone>(first: &T, rows: &[T]) -> T {
+    if !rows.is_empty() {
+        return crn::item(rows, 0, 34).clone();
+    }
+    first.clone()
+}
+
 pub fn main() {
     let mut first = Shape::new(shape_default_at(), shape_default_twice());
     let second = Shape::new(shape_default_at(), shape_default_twice());
@@ -64,6 +75,7 @@ pub fn main() {
         total(a, b, c)
     });
     println!("{}", total(7, 8, total_default_c()));
+    println!("{} {}", choose::<i64>(&7, &choose_default_rows()), choose(&"x".to_owned(), &choose_default_rows()));
 }
 
 pub fn shape_default_at() -> Point {
@@ -88,6 +100,10 @@ pub fn total_default_b() -> i64 {
 
 pub fn total_default_c() -> i64 {
     seen(3)
+}
+
+pub fn choose_default_rows<T: Clone>() -> Vec<T> {
+    empty::<T>()
 }
 
 mod crn {
@@ -143,6 +159,15 @@ mod crn {
 
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
+        }
+    }
+
+    /// An item, counted from the end when `at` is negative, or a stop that names the line.
+    pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {
+        let place = if at < 0 { at + all.len() as i64 } else { at };
+        match usize::try_from(place).ok().and_then(|place| all.get(place)) {
+            Some(item) => item,
+            None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
         }
     }
 }

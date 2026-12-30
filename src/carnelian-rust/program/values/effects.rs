@@ -19,13 +19,13 @@ impl Expr {
         }
         match &self.kind {
             ExprKind::Const(one) => !one.lazy,
+            ExprKind::ClassConst { lazy, .. } => !lazy,
             ExprKind::Int(_)
             | ExprKind::Float(_)
             | ExprKind::Bool(_)
             | ExprKind::Text(_)
             | ExprKind::Bytes(_)
-            | ExprKind::Nothing
-            | ExprKind::ClassConst { .. } => true,
+            | ExprKind::Nothing => true,
 
             ExprKind::Tuple(_)
             | ExprKind::Variant { .. }
@@ -46,6 +46,7 @@ impl Expr {
                 }
                 ExprKind::CallValue { .. } | ExprKind::Rust(_) => true,
                 ExprKind::Const(ref one) => one.lazy,
+                ExprKind::ClassConst { lazy, .. } => lazy,
 
                 ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Sort(_) => true,
                 ExprKind::Builtin { function, .. } => {
@@ -70,11 +71,8 @@ impl Expr {
             | ExprKind::Bytes(_) => true,
 
             ExprKind::Const(one) => !one.lazy,
-            ExprKind::ClassConst { .. }
-            | ExprKind::Local(_)
-            | ExprKind::Nothing
-            | ExprKind::Unit
-            | ExprKind::Broken => true,
+            ExprKind::ClassConst { lazy, .. } => !lazy,
+            ExprKind::Local(_) | ExprKind::Nothing | ExprKind::Unit | ExprKind::Broken => true,
 
             ExprKind::Field { .. }
             | ExprKind::Part { .. }

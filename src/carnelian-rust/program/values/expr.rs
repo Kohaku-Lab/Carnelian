@@ -50,6 +50,7 @@ pub enum ExprKind {
     ClassConst {
         of: String,
         name: String,
+        lazy: bool,
     },
     Local(VarId),
     /// `value`, held by a variable while `body` is worked out

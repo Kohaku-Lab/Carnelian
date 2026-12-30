@@ -24,8 +24,8 @@ impl Expr {
                 lent: None,
             },
 
-            ExprKind::ClassConst { of, name: which } => {
-                ExprKind::ClassConst { of: name(of), name: which.clone() }
+            ExprKind::ClassConst { of, name: which, lazy } => {
+                ExprKind::ClassConst { of: name(of), name: which.clone(), lazy: *lazy }
             }
             ExprKind::Variant { of, name: which, args } => {
                 ExprKind::Variant { of: name(of), name: which.clone(), args: all(args) }

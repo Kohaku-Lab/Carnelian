@@ -290,7 +290,8 @@ class Item:
 
 `tea = Item("tea")` starts with `count` set to zero. After `tea.add(3)`, `tea.label()` returns `"tea: 3"`.
 `count: int = 0` declares a field. Each object gets its own defaults. `LIMIT = 100` declares a class constant.
-In a field default like `count: int = LIMIT`, the name refers to the class or an inherited constant.
+Class constants follow the same rule as file constants: even `LIMIT = read_limit()` runs just once,
+on first use. In a field default like `count: int = LIMIT`, the name refers to the class or an inherited constant.
 In a method, use `self.LIMIT` or `Item.LIMIT`; a bare `LIMIT` refers to the file constant.
 See [building objects](abstractions.md#building-objects) for `__init__`, `@classmethod` and `@staticmethod`.
 

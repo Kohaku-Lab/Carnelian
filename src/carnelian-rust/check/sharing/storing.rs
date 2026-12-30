@@ -251,7 +251,7 @@ impl Checker {
         }
     }
 
-    /// What is wrong when one of these is the default of a parameter, which all calls share.
+    /// Only a named constant in a default is shared across calls.
     fn shared_default(&self, nodes: &Nodes) -> Option<String> {
         let (class, name) = &self.at;
         let head = match class {
@@ -263,15 +263,18 @@ impl Checker {
         let mut names = vars.map(|var| &self.vars[var].name);
         let name = names.find(|name| {
             let mut params = head.params.iter().filter(|param| param.name == **name);
-            params.any(|param| param.default.as_ref().is_some_and(|one| !is_none(&one.value)))
+            params.any(|param| param.default.as_ref().is_some_and(|one| has_constant(&one.value)))
         })?;
         Some(format!("all calls that do not give `{name}` would share this"))
     }
 }
 
-/// Whether a value is a `None` that stands there. Nothing can change in it.
-fn is_none(value: &Expr) -> bool {
-    matches!(value.kind, ExprKind::Nothing)
+/// Whether any part of the default refers to a constant that could be changed.
+fn has_constant(value: &Expr) -> bool {
+    if matches!(value.kind, ExprKind::Const(_) | ExprKind::ClassConst { .. }) {
+        return value.ty.can_change();
+    }
+    value.children().into_iter().any(has_constant)
 }
 
 /// Whether `value` is a strict subtree of `into.step` (e.g. `self.next.next` stored into `self.next`).

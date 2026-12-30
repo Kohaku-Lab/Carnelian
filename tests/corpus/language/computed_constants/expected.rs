@@ -12,6 +12,89 @@ pub static TEXT: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| text(
 
 pub static MORE: std::sync::LazyLock<i64> = std::sync::LazyLock::new(|| (crn::int(*NUMBER) + TWICE).at(7));
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Base {
+    pub amount: i64,
+}
+
+impl Base {
+    pub fn value() -> &'static i64 {
+        static VALUE: std::sync::LazyLock<i64> = std::sync::LazyLock::new(|| once());
+        &VALUE
+    }
+
+    pub fn new(amount: i64) -> Self {
+        Self { amount }
+    }
+}
+
+impl Default for Base {
+    fn default() -> Self {
+        Self::new(*Base::value())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Child {
+    pub amount: i64,
+    pub description: String,
+}
+
+impl Child {
+    pub fn value() -> &'static i64 {
+        Base::value()
+    }
+
+    pub fn label() -> &'static String {
+        static VALUE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| text());
+        &VALUE
+    }
+
+    pub fn new(amount: i64, description: String) -> Self {
+        Self { amount, description }
+    }
+}
+
+impl Default for Child {
+    fn default() -> Self {
+        Self::new(*Base::value(), Child::label().clone())
+    }
+}
+
+/// What every kind of `Base` can do.
+pub trait AnyBase: std::fmt::Debug + AnyBaseCopy + 'static {
+    fn amount(&self) -> i64;
+}
+
+/// Lets a `Box` of any `AnyBase` be copied.
+pub trait AnyBaseCopy {
+    fn boxed_any_base(&self) -> Box<dyn AnyBase>;
+}
+
+impl<T: AnyBase + Clone> AnyBaseCopy for T {
+    fn boxed_any_base(&self) -> Box<dyn AnyBase> {
+        Box::new(self.clone())
+    }
+}
+
+impl Clone for Box<dyn AnyBase> {
+    fn clone(&self) -> Self {
+        self.as_ref().boxed_any_base()
+    }
+}
+
+impl AnyBase for Base {
+    fn amount(&self) -> i64 {
+        self.amount
+    }
+}
+
+impl AnyBase for Child {
+    fn amount(&self) -> i64 {
+        self.amount
+    }
+}
+
 pub fn once() -> i64 {
     println!("number");
     4
@@ -25,6 +108,8 @@ pub fn text() -> String {
 pub fn main() {
     println!("first");
     println!("{} {} {} {}", *TEXT, *MORE, *TEXT, *NUMBER);
+    let child = Child::new(*Base::value(), Child::label().clone());
+    println!("{} {} {} {} {}", child.amount, child.description, *Base::value(), *Child::value(), Child::label());
 }
 
 mod crn {

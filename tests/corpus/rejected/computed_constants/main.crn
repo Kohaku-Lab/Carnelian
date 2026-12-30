@@ -6,3 +6,13 @@ D = int("bad") or raise
 
 def read() -> int:
     return C
+
+
+class Example:
+    LIMIT = limit()
+    LEFT = RIGHT
+    RIGHT = LEFT
+
+
+def limit() -> int:
+    return Example.LIMIT

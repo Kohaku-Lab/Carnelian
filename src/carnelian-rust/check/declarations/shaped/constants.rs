@@ -30,7 +30,7 @@ pub fn constants(checker: &mut Checker, items: &mut [Item]) {
             _ => continue,
         };
 
-        // One from above is there from the beginning, and an own one below its line.
+        // A class constant takes precedence over a file constant except in its own initializer.
         let from_above =
             line.iter().flat_map(|one| given_on(one)).map(|one| (one.name.text.clone(), 0));
         let own = consts.iter().map(|one| (one.name.text.clone(), one.name.span.start));
@@ -90,7 +90,7 @@ fn of_class(class: &str, name: Name) -> Expr {
     Expr { kind: ExprKind::Attribute { of, name }, span }
 }
 
-/// Writes the class before each of its constants that a line names, and refuses those that stand below it.
+/// Qualifies the constants a class body names.
 struct Named<'a> {
     checker: &'a mut Checker,
     owner: &'a str,
@@ -128,12 +128,9 @@ impl VisitMut for Named<'_> {
             return self.is_no_field(&word.clone(), expr.span);
         };
 
-        if *place < self.at {
+        let outer = self.of_file.contains(word) || self.checker.is_const(word);
+        if *place != self.at || !outer {
             *expr = of_class(self.owner, Name { text: word.clone(), span: expr.span });
-        } else if *place > self.at {
-            let message = format!("`{word}` is defined below this line in `{}`", self.owner);
-            let write = format!("{word} = ...");
-            self.checker.wrong_type(expr.span, message, "move it above this line", write);
         }
     }
 }

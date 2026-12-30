@@ -187,7 +187,7 @@ impl Checker {
             }
             (ExprKind::Index { .. }, Type::Int) => "bytes never change; make new ones",
 
-            (ExprKind::ClassConst { of, name }, ty) => {
+            (ExprKind::ClassConst { of, name, .. }, ty) => {
                 self.refused_class_const_write(of, name, ty, place.span);
                 return self.broken_at(place.span);
             }

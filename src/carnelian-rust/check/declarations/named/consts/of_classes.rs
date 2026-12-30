@@ -1,7 +1,6 @@
 //! Constants that belong to a class or an enum.
 
 use crate::check::checker::{Checker, Head};
-use crate::check::declarations::named::consts::fixed::not_fixed;
 use crate::diagnostics::Kind;
 use crate::program::{Const, Expr};
 use crate::source::Span;
@@ -106,14 +105,10 @@ impl Checker {
             }
             names.push(&name.text);
 
-            let value = self.class_const_value(one);
-            self.keeps_type_above(owner, name, &value.ty);
-            self.class_const_in_rust(owner, name, &value.ty, &mut in_rust);
-
-            let vars = std::mem::take(&mut self.vars);
-            self.state = Default::default();
-            let made = Const { name: name.text.clone(), value, vars, span: name.span };
-            self.class_consts.insert((owner.to_owned(), name.text.clone()), made);
+            let value = &self.class_consts[&(owner.to_owned(), name.text.clone())].value;
+            let fixed = value.is_static_value() || value.ty == Type::Broken;
+            self.keeps_type_above(owner, name, &value.ty.clone());
+            self.class_const_in_rust(owner, name, fixed, &mut in_rust);
         }
     }
 
@@ -131,6 +126,20 @@ impl Checker {
         }
     }
 
+    /// The value and temporaries of a constant in a class or enum.
+    pub(super) fn associated_constant(&mut self, key: (String, String), one: &tree::Const) {
+        let span = one.name.span;
+        let value = if self.is_said(one.value.span) {
+            self.broken_at(span)
+        } else {
+            self.class_const_value(one)
+        };
+        let vars = std::mem::take(&mut self.vars);
+        self.state = Default::default();
+        let made = Const { name: one.name.text.clone(), value, vars, span };
+        self.class_consts.entry(key).or_insert(made);
+    }
+
     /// The value of one constant.
     fn class_const_value(&mut self, one: &tree::Const) -> Expr {
         let name = &one.name;
@@ -138,17 +147,6 @@ impl Checker {
             let message = format!("nothing says what `{}` holds here", name.text);
             let write = format!("{}: {example}", name.text);
             self.wrong_type(one.value.span, message, "put it at the top of the file", write);
-            return self.broken_at(name.span);
-        }
-
-        let fixed = not_fixed(&one.value, &|word| self.is_const(word), &|word| {
-            self.is_made_of_fields(word)
-        });
-        if let Some(span) = fixed {
-            if !self.is_said(span) {
-                let message = "a class constant is written out, or made of constants above it";
-                self.wrong(Kind::Type, span, message);
-            }
             return self.broken_at(name.span);
         }
 

@@ -9,6 +9,12 @@ use crate::lower::values::Rep;
 use crate::program::{self, is_public, ExprKind, Param};
 use crate::types::{short, Type};
 
+/// A reference to the one shared value held by a class or enum.
+fn class_accessor(owner: &str, which: &str) -> Expr {
+    let function = format!("{owner}::{}", name(&which.to_lowercase()));
+    Expr::Call { function, args: Vec::new() }
+}
+
 impl Lowerer<'_> {
     /// `const NAME: ty = value;`, or a `static` for what has to be made when it is needed first.
     pub fn constant(&mut self, one: &program::Const) -> Const {
@@ -52,9 +58,9 @@ impl Lowerer<'_> {
             made.name = name(&one.name.to_lowercase());
 
             // One from a class above is that one, and no copy of it.
-            if matches!(one.value.kind, ExprKind::ClassConst { .. }) {
+            if let ExprKind::ClassConst { of, name: which, .. } = &one.value.kind {
                 self.copies.truncate(copies);
-                made.value = self.read(&one.value);
+                made.value = class_accessor(&type_name(of), which);
                 made.is_forward = true;
             }
         }
@@ -73,18 +79,15 @@ impl Lowerer<'_> {
     }
 
     /// The value of a constant belonging to a class or an enum.
-    pub fn class_const_value(&self, of: &str, which: &str, ty: &Type) -> (Expr, Rep) {
+    pub fn class_const_value(&self, of: &str, which: &str, ty: &Type, lazy: bool) -> (Expr, Rep) {
         let owner = type_name(of);
-        let made = Expr::Name(format!("{owner}::{}", const_name(which)));
-
-        match ty {
-            Type::Str | Type::Bytes => (made, Rep::Slice),
-            ty if ty.is_plain() => (made, Rep::Plain),
-            _ => {
-                let function = format!("{owner}::{}", name(&which.to_lowercase()));
-                (Expr::Call { function, args: Vec::new() }, Rep::Ref)
-            }
+        if lazy {
+            let call = class_accessor(&owner, which);
+            return if ty.is_plain() { (call.deref(), Rep::Plain) } else { (call, Rep::Ref) };
         }
+
+        let made = Expr::Name(format!("{owner}::{}", const_name(which)));
+        (made, if ty.is_plain() { Rep::Plain } else { Rep::Slice })
     }
 
     /// An enum with its methods.

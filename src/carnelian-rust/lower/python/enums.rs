@@ -49,23 +49,16 @@ pub fn python_consts(owner: &str, all: &[Const]) -> Vec<PyConst> {
 /// One class or enum constant as a PyO3 expression returning `PyResult<Py<PyAny>>`.
 fn python_const(owner: &str, one: &Const) -> PyConst {
     let ty = &one.value.ty;
+    let member = if one.value.is_static_value() {
+        const_name(&one.name)
+    } else {
+        format!("{}()", name(&one.name.to_lowercase()))
+    };
+    let value = format!("super::{owner}::{member}");
     let rust_expr = match ty {
-        Type::Str => format!(
-            "Ok(pyo3::types::PyString::new(py, super::{owner}::{}).into_any().unbind())",
-            const_name(&one.name)
-        ),
-        Type::Bytes => format!(
-            "Ok(pyo3::types::PyBytes::new(py, super::{owner}::{}).into_any().unbind())",
-            const_name(&one.name)
-        ),
-
-        ty if ty.is_plain() => {
-            format!("super::{owner}::{}.to_python(py, crn::Owns::Nothing)", const_name(&one.name))
-        }
-        _ => format!(
-            "super::{owner}::{}().to_python(py, crn::Owns::Nothing)",
-            name(&one.name.to_lowercase())
-        ),
+        Type::Str => format!("Ok(pyo3::types::PyString::new(py, {value}).into_any().unbind())"),
+        Type::Bytes => format!("Ok(pyo3::types::PyBytes::new(py, {value}).into_any().unbind())"),
+        _ => format!("{value}.to_python(py, crn::Owns::Nothing)"),
     };
 
     PyConst { python: one.name.clone(), rust_expr, ty: ty.clone(), span: one.span }
