@@ -21,6 +21,8 @@ pub fn can_look(value: &Expr, uses: &Uses, copies: &Copies, views: &Views) -> bo
 fn is_borrowed_expr(value: &Expr) -> bool {
     match &value.kind {
         ExprKind::Choice { .. } => value.ty == Type::Str,
+        ExprKind::Slice { of, step: None, .. } => matches!(of.ty, Type::Str | Type::Bytes),
+        ExprKind::Index { of, .. } => of.ty == Type::Str,
         ExprKind::Method { method: Method::Get, of, args } if matches!(of.ty, Type::Dict(..)) => {
             args.len() == 1 || !matches!(value.ty, Type::Maybe(_) | Type::Any(..))
         }
