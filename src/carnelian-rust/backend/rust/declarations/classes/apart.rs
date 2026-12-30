@@ -8,22 +8,27 @@ use crate::source::Span;
 /// Writes how an object is copied with everything in it.
 pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
-    let (name, args) = (&one.name, &one.abilities.args);
+    let (name, args) = (&one.data, &one.abilities.args);
     let generics = one.abilities.generics.replace(": Clone", ": Clone + carnelian_std::Apart");
 
     line(0, &format!("\nimpl{generics} carnelian_std::Apart for {name}{args} {{"));
     line(1, "fn apart(&self) -> Self {");
 
-    let of = if one.is_shared { "one" } else { "self" };
-    if one.is_shared {
-        line(2, "let one = self.borrow();");
-    }
     let fields =
-        fields.iter().map(|field| format!("{field}: carnelian_std::Apart::apart(&{of}.{field})"));
+        fields.iter().map(|field| format!("{field}: carnelian_std::Apart::apart(&self.{field})"));
     let fields = fields.collect::<Vec<_>>().join(", ");
-    line(2, &super::made(one, &fields));
+    line(2, &format!("Self {{ {fields} }}").replace("{  }", "{}"));
     line(1, "}");
     line(0, "}");
+
+    if one.is_shared {
+        let handle = &one.name;
+        line(0, &format!("\nimpl{generics} carnelian_std::Apart for {handle}{args} {{"));
+        line(1, "fn apart(&self) -> Self {");
+        line(2, "Self::from(carnelian_std::Apart::apart(&*self.borrow()))");
+        line(1, "}");
+        line(0, "}");
+    }
 }
 
 /// Writes how one of an enum is copied with everything in it.

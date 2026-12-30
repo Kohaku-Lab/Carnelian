@@ -1,0 +1,21 @@
+class Pair:
+    number: int
+    values: list[int]
+
+
+def copies(pairs: view list[own Pair]):
+    for pair in pairs:
+        other = clone(pair)
+        other.number += 4
+        other.values.append(5)
+        print(other.number, other.values, pair.number, pair.values)
+
+
+def main():
+    pairs: list[own Pair] = [Pair(1, [2])]
+    copies(pairs)
+    for pair in pairs:
+        other = clone(pair)
+        other.number += 8
+        other.values.append(9)
+        print(other.number, other.values, pair.number, pair.values)

@@ -121,7 +121,7 @@ pub fn cell(one: &Struct) -> &'static str {
 }
 
 /// An object with these fields.
-pub fn made(one: &Struct, fields: &str) -> String {
+fn made(one: &Struct, fields: &str) -> String {
     let fields = format!("{{ {fields} }}").replace("{  }", "{}");
     match one.is_shared {
         true => {

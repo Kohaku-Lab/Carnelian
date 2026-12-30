@@ -10,7 +10,7 @@ use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::method_name;
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
-use crate::lower::stepped::{flow, is_shared, shared, shared_as, Stepped};
+use crate::lower::stepped::{flow, is_place, is_shared, shared, shared_as, Stepped};
 use crate::lower::values::calls::in_brackets;
 use crate::program::{self, FileCall};
 use crate::steps::{Does, Line, Slot, Step};
@@ -162,12 +162,17 @@ impl Stepped<'_, '_> {
     /// A copy with nothing in it that is anywhere else.
     fn cloned(&mut self, slot: Slot) -> (Expr, Keeps) {
         // What is only lent is no object of its own, and its copy is one.
-        if self.is_view(slot) {
-            let copied = self.copied(slot).borrow();
-            let copy = Expr::call("carnelian_std::Apart::apart", copied);
-            return (copy, Box::new(shared));
-        }
-        (self.copy_value(slot), Box::new(|value| value))
+        let kept = &self.body.slots[self.slots.of(slot)];
+        let data = if is_place(kept) {
+            Expr::Name(self.name(slot)).method("borrow", vec![]).deref().borrow()
+        } else if kept.is_view && matches!(kept.ty, Type::List(_)) {
+            self.copied(slot).borrow()
+        } else if kept.is_view {
+            Expr::Name(self.name(slot))
+        } else {
+            return (self.copy_value(slot), Box::new(|value| value));
+        };
+        (Expr::call("carnelian_std::Apart::apart", data), shared_as(&kept.ty))
     }
 
     /// A call of a function that the program says or has as a value.
