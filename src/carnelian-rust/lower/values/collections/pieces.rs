@@ -1,10 +1,9 @@
 //! Pieces of a text, where nobody needs texts of their own.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
-use crate::lower::statements::apart;
+use crate::lower::forms::{Expr, Helper};
 use crate::lower::values::collections::lists::is_owned_temp;
-use crate::lower::values::{text, Lowered, Rep};
+use crate::lower::values::{text, Rep};
 use crate::program::{self, ExprKind, Sort, Source};
 use crate::source::Span;
 use crate::types::builtins::Method;
@@ -76,19 +75,7 @@ impl Lowerer<'_> {
             return None;
         }
         let collected = self.sorted_ref_items(&sort.list, as_str)?;
-        let name = self.plan.fresh("own");
-        let kind =
-            StmtKind::Let { mutable: true, name: name.clone(), ty: None, value: Some(collected) };
-
-        let own = Lowered::new(Expr::name(&name), Rep::Place);
-        let sorted = self.in_order(sort, own, true, span);
-        let mut lines = vec![kind];
-        let (more, last) = apart(sorted);
-        lines.extend(more);
-        lines.push(StmtKind::Value(last));
-
-        let body = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
-        Some(Expr::Block { body, value: Box::new(Expr::Name(name)) })
+        Some(self.collected_in_order(sort, collected, true, span))
     }
 
     /// Collects `&T` (or `&str`) references from a staying source of `sorted(...)`.

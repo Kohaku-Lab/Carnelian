@@ -19,13 +19,24 @@ impl Lowerer<'_> {
 
     /// A new list with the same items in order.
     pub fn sorted(&mut self, sort: &Sort, span: Span) -> Expr {
+        let source = self.owned_sort_source(sort);
+        self.collected_in_order(sort, source, false, span)
+    }
+
+    /// Gives the items of `source` a name, puts them in order, and is the list of them.
+    pub(super) fn collected_in_order(
+        &mut self,
+        sort: &Sort,
+        source: Expr,
+        refs: bool,
+        span: Span,
+    ) -> Expr {
         let name = self.plan.fresh("own");
-        let value = self.owned_sort_source(sort);
         let kind =
-            StmtKind::Let { mutable: true, name: name.clone(), ty: None, value: Some(value) };
+            StmtKind::Let { mutable: true, name: name.clone(), ty: None, value: Some(source) };
 
         let own = Lowered::new(Expr::name(&name), Rep::Place);
-        let sorted = self.in_order(sort, own, false, span);
+        let sorted = self.in_order(sort, own, refs, span);
         let mut lines = vec![kind];
         let (more, last) = apart(sorted);
         lines.extend(more);
