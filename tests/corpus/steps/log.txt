@@ -131,8 +131,8 @@ loop 5:
   call t34 = Compute(Add)(t29, t33)
   put t29 = t34
   name t35 = t32.0
-  name one#6 = t35
   name t36 = t32.1
+  name one#6 = t35
   name other = t36
   make t37 = (one#6, other)
   call Part(Append)(t26, t37)

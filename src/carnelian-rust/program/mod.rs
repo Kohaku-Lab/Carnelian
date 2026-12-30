@@ -11,7 +11,7 @@ mod variables;
 mod walk;
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::source::{SourceFile, Span};
 
@@ -29,6 +29,12 @@ pub use values::{
     Rescue, Slot, Sort, Source, Spec, StaticCall, Test,
 };
 pub use variables::{Relink, RelinkStep, Role, VarId, Variable};
+
+/// Whether functions become Rust by their steps, which `CARNELIAN_STEPS` asks for.
+pub fn by_steps() -> bool {
+    static ASKED: OnceLock<bool> = OnceLock::new();
+    *ASKED.get_or_init(|| std::env::var_os("CARNELIAN_STEPS").is_some())
+}
 
 /// A constant at a use site, with the storage chosen by its declaration.
 #[derive(Clone, Debug)]

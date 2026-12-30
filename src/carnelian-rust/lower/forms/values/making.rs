@@ -109,10 +109,20 @@ impl Expr {
     /// `self.name(args)`. A dot goes through a constant that is made late by itself.
     pub fn method(self, name: &str, args: Vec<Expr>) -> Expr {
         let on = match self {
-            Expr::Deref(inner) if inner.is_constant() => inner,
+            Expr::Deref(inner) if inner.is_constant() || inner.is_borrowed() => inner,
             on => Box::new(on),
         };
         Expr::Method { on, name: name.to_owned(), args }
+    }
+
+    /// Whether it is what a pointer gives to look into what it points to.
+    fn is_borrowed(&self) -> bool {
+        match self {
+            Expr::Method { name, args, .. } => {
+                args.is_empty() && matches!(name.as_str(), "borrow" | "borrow_mut")
+            }
+            _ => false,
+        }
     }
 
     /// Whether it is the name of a constant, which has capital letters.

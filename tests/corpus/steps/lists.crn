@@ -1,0 +1,36 @@
+def bump(mutable rows: list[list[int]]):
+    rows[0].append(1)
+    print(len(rows[1]))
+
+
+def grow(mutable names: list[str], name: str) -> int:
+    names.append(name)
+    return len(names)
+
+
+def main():
+    row = [0]
+    rows = [row, row]
+    bump(rows)
+    print(row, rows)
+    a = rows[1]
+    a.append(7)
+    print(row, rows[0] == a)
+    team = [row]
+    injured = [row]
+    row[0] = 5
+    print(team, injured)
+    turn = 0
+    one = rows[turn]
+    turn = 1
+    one.append(9)
+    print(rows[0], turn)
+    xs = [3, 1, 2]
+    xs = sorted(xs, key=lambda x: abs(x - xs[0]))
+    print(xs)
+    xs[0], xs[2] = xs[2], xs[0]
+    print(xs, [x * 2 for x in reversed(xs)])
+    for i, (x, y) in enumerate(zip(xs, "abc")):
+        if i == 1:
+            continue
+        print(i, x, y)

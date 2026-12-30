@@ -29,6 +29,7 @@ pub struct Writer {
     /// The lines of the innermost block.
     lines: Vec<Line>,
     ways: usize,
+
     /// The loops around this line, from the outside in.
     pub loops: Vec<usize>,
     /// The errors that the `except` around this line have.
@@ -43,6 +44,7 @@ impl Writer {
         let slots = vars.iter().map(|var| Kept {
             name: Some(var.name.clone()),
             ty: var.ty.clone(),
+
             kind: Kind::Value,
             given: match var.role {
                 Role::Me(mode) | Role::Param(mode) => Some(mode),

@@ -1,7 +1,7 @@
 //! Types.
 
 use crate::lower::names::{path, type_name};
-use crate::program::Mode;
+use crate::program::{by_steps, Mode};
 use crate::types::Type;
 
 /// The owner of an associated call, including any defaulted type arguments.
@@ -17,6 +17,16 @@ pub fn owner(path: &str, args: Option<&[Type]>) -> String {
 
 /// The Rust type of a value somebody owns.
 pub fn owned(ty: &Type) -> String {
+    let inside = inside(ty);
+    match by_steps() && matches!(ty, Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Rust(_))
+    {
+        true => format!("std::rc::Rc<std::cell::RefCell<{inside}>>"),
+        false => inside,
+    }
+}
+
+/// The same without the pointer that everybody who has the value shares.
+fn inside(ty: &Type) -> String {
     match ty {
         Type::Int => "i64".to_owned(),
         Type::BigInt => "carnelian_std::bigint::BigInt".to_owned(),
@@ -54,8 +64,9 @@ pub fn owned(ty: &Type) -> String {
         Type::Enum(one) => type_name(&one.name),
         Type::Distinct(name, _) => type_name(name),
         Type::Rust(one) if one.args.is_empty() => one.path.clone(),
+        // What a crate holds is its own, and no pointer.
         Type::Rust(one) => {
-            let args: Vec<String> = one.args.iter().map(owned).collect();
+            let args: Vec<String> = one.args.iter().map(inside).collect();
             format!("{}<{}>", one.path, args.join(", "))
         }
 
@@ -84,8 +95,12 @@ pub fn is_part(ty: &Type) -> bool {
 /// The Rust type of a parameter that is only read.
 pub fn read(ty: &Type) -> String {
     match ty {
+        Type::List(_) | Type::Rust(_) | Type::Maybe(_) if by_steps() && !ty.is_plain() => {
+            format!("&{}", owned(ty))
+        }
         Type::Str => "&str".to_owned(),
         Type::Bytes => "&[u8]".to_owned(),
+
         Type::Maybe(inner) if !inner.is_plain() => format!("Option<{}>", read(inner)),
         Type::List(item) => format!("&[{}]", owned(item)),
         Type::Rust(_) => format!("&{}", owned(ty)),
@@ -123,6 +138,7 @@ pub fn lent(ty: &Type, is_list: bool) -> String {
 /// The Rust type of a parameter.
 pub fn param(ty: &Type, mode: Mode) -> String {
     match (mode, ty) {
+        (Mode::Mutable, _) if by_steps() => read(ty),
         (Mode::Read, _) => read(ty),
         (Mode::Mutable, Type::Any(name, is_class)) => {
             format!("&mut dyn {}", any_name(name, *is_class))

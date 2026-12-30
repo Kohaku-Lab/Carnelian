@@ -9,6 +9,7 @@ impl Writer {
     /// The first arm whose case is for the subject. There always is one.
     pub fn matches(&mut self, subject: &Expr, arms: &[Arm]) {
         let on = self.value(subject);
+
         self.first_of(arms, Way::Never, |writer, arm, other| {
             writer.case(&arm.case, on, other);
             if let Some(guard) = &arm.guard {

@@ -17,6 +17,7 @@ impl Writer {
                     false => self.put(*var, from),
                 }
             }
+
             StmtKind::Unpack { slot, value } => {
                 let from = self.value(value);
                 self.bind(slot, Got::One(from));
@@ -88,14 +89,22 @@ impl Writer {
     pub fn bind_parts(&mut self, names: &[Names], got: Got) {
         let from = match got {
             Got::One(from) => from,
-            Got::Several(parts) => {
+            Got::Several(parts) if parts.len() == names.len() => {
                 return names.iter().zip(parts).for_each(|(one, got)| self.bind(one, got));
             }
+            Got::Several(_) => {
+                self.misses("these names for an item");
+                return;
+            }
         };
+
         let Type::Tuple(types) = self.slots[from].ty.clone() else {
             self.misses("the parts of this");
             return;
         };
+        if types.len() != names.len() {
+            self.misses("these names for the parts");
+        }
 
         for (at, (one, ty)) in names.iter().zip(types).enumerate() {
             let part = self.part(from, Link::Part(at), ty);

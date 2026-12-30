@@ -9,6 +9,10 @@ use crate::types::Type;
 impl Lowerer<'_> {
     /// The lines of a function.
     pub fn body(&mut self, function: &program::Function) -> Vec<Stmt> {
+        if program::by_steps() {
+            return self.stepped(function);
+        }
+
         let lines = &function.body;
         let mut body = self.block(lines);
 

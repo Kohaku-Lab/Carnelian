@@ -1,0 +1,144 @@
+bump
+make t1 = Int(0)
+name t2 = rows[t1]
+make t3 = Int(1)
+call Part(Append)(t2, t3)
+make t4 = Int(1)
+name t5 = rows[t4]
+call t6 = Builtin(Len)(t5)
+call Builtin(Print)(t6)
+
+grow
+call Part(Append)(names, name)
+call t2 = Builtin(Len)(names)
+leave to the caller with t2
+
+main
+make t13 = Int(0)
+make t14 = [t13]
+name row = t14
+make t15 = [row, row]
+name rows = t15
+call bump(rows)
+call Builtin(Print)(row, rows)
+make t16 = Int(1)
+name t17 = rows[t16]
+name a = t17
+make t18 = Int(7)
+call Part(Append)(a, t18)
+make t19 = Int(0)
+name t20 = rows[t19]
+call t21 = Compare(Equal)(t20, a)
+call Builtin(Print)(row, t21)
+make t22 = [row]
+name team = t22
+make t23 = [row]
+name injured = t23
+make t24 = Int(5)
+make t25 = Int(0)
+put row[t25] = t24
+call Builtin(Print)(team, injured)
+make t26 = Int(0)
+name turn = t26
+name t27 = turn
+name t28 = rows[t27]
+name one = t28
+make t29 = Int(1)
+put turn = t29
+make t30 = Int(9)
+call Part(Append)(one, t30)
+make t31 = Int(0)
+name t32 = rows[t31]
+call Builtin(Print)(t32, turn)
+make t33 = Int(3)
+make t34 = Int(1)
+make t35 = Int(2)
+make t36 = [t33, t34, t35]
+name xs = t36
+call t37 = Items(Items)(xs)
+make t38 = []
+call t39 = Count(t37)
+make t40 = Int(0)
+make t41 = Int(1)
+call walk42 = Range { is_back: false }(t40, t39, t41)
+loop 1:
+  call t43 = Next(walk42)
+  open t43 as Some(t44), or
+    leave behind 1
+  name x#8 = t37[t44]
+  make t45 = Int(0)
+  name t46 = xs[t45]
+  call t47 = Compute(Subtract)(x#8, t46)
+  call t48 = Builtin(Abs)(t47)
+  call Part(Append)(t38, t48)
+call Order { by_keys: true, has_reverse: false }(t37, t38)
+put xs = t37
+call Builtin(Print)(xs)
+make t49 = Int(2)
+name t50 = xs[t49]
+make t51 = Int(0)
+name t52 = xs[t51]
+make t53 = Int(0)
+put xs[t53] = t50
+make t54 = Int(2)
+put xs[t54] = t52
+make t55 = []
+make t56 = Int(0)
+name t57 = t56
+call t58 = Count(xs)
+name t59 = t58
+loop 2:
+  make t60 = Int(0)
+  call t61 = Compare(Greater)(t59, t60)
+  if not t61:
+    leave behind 2
+  make t62 = Int(1)
+  call t63 = Compute(Subtract)(t59, t62)
+  put t59 = t63
+  call t64 = Count(xs)
+  call t65 = Compare(Less)(t59, t64)
+  if not t65:
+    leave behind 2
+  name t66 = xs[t59]
+  name x#9 = t66
+  make t67 = Int(2)
+  call t68 = Compute(Multiply)(x#9, t67)
+  call Part(Append)(t55, t68)
+call Builtin(Print)(xs, t55)
+make t69 = Int(0)
+name t70 = t69
+make t71 = Text("abc")
+call t72 = Items(Items)(t71)
+make t73 = Int(0)
+name t74 = t73
+make t75 = Int(0)
+name t76 = t75
+loop 3:
+  call t77 = Count(xs)
+  call t78 = Compare(Less)(t70, t77)
+  if not t78:
+    leave behind 3
+  name t79 = xs[t70]
+  make t80 = Int(1)
+  call t81 = Compute(Add)(t70, t80)
+  put t70 = t81
+  call t82 = Count(t72)
+  call t83 = Compare(Less)(t74, t82)
+  if not t83:
+    leave behind 3
+  name t84 = t72[t74]
+  make t85 = Int(1)
+  call t86 = Compute(Add)(t74, t85)
+  put t74 = t86
+  name t87 = t76
+  make t88 = Int(1)
+  call t89 = Compute(Add)(t76, t88)
+  put t76 = t89
+  name i = t87
+  name x#11 = t79
+  name y = t84
+  make t90 = Int(1)
+  call t91 = Compare(Equal)(i, t90)
+  if t91:
+    leave again 3
+  call Builtin(Print)(i, x#11, y)

@@ -32,6 +32,7 @@ impl Writer {
         into: Option<Slot>,
         (does, args): (Does, Vec<Slot>),
         raises: &[String],
+
         how: &Rescue,
         exit: Exit,
     ) {

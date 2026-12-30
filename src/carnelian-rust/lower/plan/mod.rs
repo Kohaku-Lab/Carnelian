@@ -40,6 +40,9 @@ pub struct Plan {
     pub cursors: HashSet<VarId>,
     /// In-place linked-list relinking loops lowered via `.take()`.
     pub relinks: Vec<Relink>,
+    /// Those that are pointers to what others may have, too, and those of them that the line at hand changes.
+    pub shared: HashSet<VarId>,
+    pub changing: HashSet<VarId>,
 }
 
 impl Plan {
@@ -57,10 +60,12 @@ impl Plan {
             ignored: ignored.collect(),
             uses,
             ints: Ints::new(function),
+
             told: Told::new(function),
             lent: function.vars.iter().map(|var| var.is_lent).collect(),
             cursors: function.cursors.clone(),
             relinks: function.relinks.clone(),
+            ..Plan::default()
         }
     }
 

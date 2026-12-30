@@ -5,7 +5,7 @@ use crate::lower::forms::{Expr, Helper, Sign};
 use crate::lower::names::name;
 use crate::lower::plan::place;
 use crate::lower::values::{Hold, Lowered, Rep};
-use crate::program::{self, ExprKind, VarId};
+use crate::program::{self, ExprKind};
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -133,15 +133,6 @@ impl Lowerer<'_> {
         }
     }
 
-    /// A variable, or what it refers to where that is small.
-    fn variable(&self, var: VarId) -> Expr {
-        let name = Expr::Name(self.plan.rust(var));
-        match self.derefs.contains(&var) {
-            true => name.deref(),
-            false => name,
-        }
-    }
-
     /// Something that is called.
     fn called(&mut self, value: &program::Expr) -> (Expr, Rep) {
         match &value.kind {
@@ -253,6 +244,9 @@ impl Lowerer<'_> {
 
     /// A value that can be kept.
     pub fn owned(&mut self, value: &program::Expr) -> Expr {
+        if let Some(pointer) = self.pointer(value) {
+            return pointer;
+        }
         if let ExprKind::Closure(one) = &value.kind {
             return self.stored(one, Some(&value.ty));
         }

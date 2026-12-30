@@ -23,15 +23,16 @@ call t14 = Compute(Add)(t12, t13)
 put first.hp = t14
 name t15 = ann.hp
 make t16 = Int(0)
-name t17 = injured[t16].hp
-call Builtin(Print)(t15, t17)
-make t18 = Int(100)
-call t19 = new Account(t18)
-name a = t19
-make t20 = Int(10)
-call Account.transfer(a, a, t20)
-name t21 = a.balance
-call Builtin(Print)(t21)
+name t17 = injured[t16]
+name t18 = t17.hp
+call Builtin(Print)(t15, t18)
+make t19 = Int(100)
+call t20 = new Account(t19)
+name a = t20
+make t21 = Int(10)
+call Account.transfer(a, a, t21)
+name t22 = a.balance
+call Builtin(Print)(t22)
 
 Account.transfer
 name t3 = self.balance

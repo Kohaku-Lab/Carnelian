@@ -120,6 +120,7 @@ impl Text<'_> {
             Make::Some(one) => format!("Some({})", self.slot(*one)),
             Make::Tuple(all) => format!("({})", self.slots(all)),
             Make::List(all) => format!("[{}]", self.slots(all)),
+
             Make::Set(all) => format!("set({})", self.slots(all)),
             Make::Dict(entries) => {
                 let entry = |(key, value): &(Slot, Slot)| {
@@ -187,6 +188,7 @@ impl Text<'_> {
     /// A slot, and the way into it.
     fn place(&self, place: &Place) -> String {
         let mut text = self.slot(place.root);
+
         for link in &place.path {
             match link {
                 Link::Field(name) => text.push_str(&format!(".{name}")),

@@ -1,6 +1,7 @@
 //! Names that get a value.
 
 use crate::check::checker::Checker;
+use crate::check::declarations::is_entered;
 use crate::check::flow::Binding;
 use crate::check::values::fitted;
 use crate::diagnostics::Kind;
@@ -24,8 +25,10 @@ impl Checker {
             return StmtKind::Set { var, value, is_first: true };
         }
 
-        let before = self.names.get(&name.text).cloned();
-        let known = self.type_of_name(&name.text);
+        // The name of a `with` is a new one each time.
+        let is_new = self.by_steps && is_entered(value);
+        let before = self.names.get(&name.text).filter(|_| !is_new).cloned();
+        let known = self.type_of_name(&name.text).filter(|_| !is_new);
 
         if let (Some(known), Some(said)) = (&known, &said) {
             if !known.takes(said) {

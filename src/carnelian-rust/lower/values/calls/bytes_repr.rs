@@ -136,6 +136,10 @@ impl Lowerer<'_> {
 
     /// Notes which `crn::Repr` helpers and type `Repr` impls a value of `ty` needs.
     pub fn is_shown(&mut self, ty: &Type) {
+        if crate::program::by_steps() && crate::lower::stepped::is_shared(ty) {
+            self.needs(Helper::ReprShared);
+        }
+
         match ty {
             Type::None => self.needs(Helper::ReprNone),
             Type::Int => self.needs(Helper::ReprInt),

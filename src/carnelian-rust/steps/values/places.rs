@@ -13,7 +13,7 @@ impl Writer {
             ExprKind::Lend(inner) | ExprKind::Give(inner) => return self.place(inner),
 
             ExprKind::Known(of) => (self.place(of), Link::Known),
-            ExprKind::Field { of, name } => (self.place(of), Link::Field(name.clone())),
+            ExprKind::Field { of, name } => (self.place_near(of), Link::Field(name.clone())),
             ExprKind::Part { of, at } => (self.place(of), Link::Part(*at)),
 
             ExprKind::Index { of, at } => {
@@ -32,10 +32,20 @@ impl Writer {
         Place { root, path }
     }
 
-    /// The place of `of`, where `inside` is worked out next. What that may change is looked up before.
+    /// The place of `of`. An object gets a slot of its own, so that no step looks into two of them.
+    fn place_near(&mut self, of: &Expr) -> Place {
+        self.place_unless(of, !of.ty.can_change())
+    }
+
+    /// The same where `inside` is worked out next. What that may change is looked up before.
     fn place_before(&mut self, of: &Expr, inside: &Expr) -> Place {
+        self.place_unless(of, !of.ty.can_change() && !inside.may_act_or_stop())
+    }
+
+    /// The place of `of`, with a slot of its own unless it `stays` as it is.
+    fn place_unless(&mut self, of: &Expr, stays: bool) -> Place {
         let place = self.place(of);
-        if place.path.is_empty() || !inside.may_act_or_stop() {
+        if place.path.is_empty() || stays {
             return place;
         }
 

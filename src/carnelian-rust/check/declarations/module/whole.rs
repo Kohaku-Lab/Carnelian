@@ -159,6 +159,5 @@ impl Checker {
 /// A checker that knows nothing yet. With `CARNELIAN_STEPS` it leaves to the steps what lives where, so
 /// that each name is a variable of its own and nobody asks who else has an object.
 fn started() -> Checker {
-    let by_steps = std::env::var_os("CARNELIAN_STEPS").is_some();
-    Checker { by_steps, ..Checker::default() }
+    Checker { by_steps: crate::program::by_steps(), ..Checker::default() }
 }

@@ -1,0 +1,124 @@
+//! What a call does, written as the value of the program that it stands for.
+
+mod crates;
+mod items;
+mod kinds;
+
+use crate::lower::forms::{Expr, Helper, StmtKind};
+use crate::lower::names::{name, path};
+use crate::lower::stepped::calls::crates::is_file;
+use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
+use crate::lower::stepped::{is_shared, no_rust, shared, slots, Stepped};
+use crate::program::{self, FileCall};
+use crate::steps::{Does, Line, Slot, Step};
+use crate::types::Type;
+
+/// What makes the value that is kept from what a call gives.
+pub type Keeps = Box<dyn FnOnce(Expr) -> Expr>;
+
+impl Stepped<'_, '_> {
+    /// A call that cannot fail.
+    pub fn call(&mut self, into: Option<Slot>, does: &Does, args: &[Slot]) -> Vec<StmtKind> {
+        match (does, into) {
+            // A file is gone through by asking it for the next line each time.
+            (Does::Crate(one), Some(into)) if is_file(one, FileCall::Lines) => {
+                self.files.insert(into, args[0]);
+                return Vec::new();
+            }
+
+            (Does::Crate(one), _) if is_file(one, FileCall::Drop) => {
+                let value = Expr::Name(self.name(args[0]));
+                return vec![StmtKind::Value(Expr::call("std::mem::drop", value))];
+            }
+
+            (Does::Range { is_back: false }, Some(into)) => {
+                let mut ends: Vec<Expr> =
+                    args.iter().map(|arg| Expr::Name(self.name(*arg))).collect();
+                ends.push(self.low.line(self.span));
+                let value = Some(self.low.help(Helper::Range, ends));
+                let name = self.name(into);
+                return vec![StmtKind::Let { mutable: true, name, ty: None, value }];
+            }
+
+            (Does::Order { by_keys, has_reverse }, _) => {
+                return vec![self.order(args, *by_keys, *has_reverse)];
+            }
+            _ => {}
+        }
+
+        match self.result(into, does, args) {
+            Some((made, keeps)) => self.takes(into, keeps(made)),
+            None => vec![StmtKind::Value(no_rust(&format!("{does:?}")))],
+        }
+    }
+
+    /// The line that keeps what a call gives.
+    pub fn takes(&mut self, into: Option<Slot>, value: Expr) -> Vec<StmtKind> {
+        vec![match into {
+            Some(into) => self.first(into, value, false),
+            None => StmtKind::Value(value),
+        }]
+    }
+
+    /// The Rust of a call, and what makes the value that is kept. `None` stands for one without any yet.
+    pub fn result(
+        &mut self,
+        into: Option<Slot>,
+        does: &Does,
+        args: &[Slot],
+    ) -> Option<(Expr, Keeps)> {
+        let ty = into.map_or(Type::None, |into| self.body.slots[into].ty.clone());
+        let as_it_is: Keeps = Box::new(|value| value);
+
+        match does {
+            Does::Next => return Some((self.next(args[0]), as_it_is)),
+            Does::Items(seen) => return Some((self.items(args[0], *seen)?, Box::new(shared))),
+            Does::Because => {
+                let [error, cause] = [args[0], args[1]].map(|slot| Expr::Name(self.name(slot)));
+                return Some((error.method("because", vec![cause]), as_it_is));
+            }
+
+            Does::Function { name: function, types } if types.is_empty() => {
+                let args = args.iter().map(|arg| self.passed(*arg)).collect();
+                let function = path(function, name);
+                return Some((Expr::Call { function, args }, as_it_is));
+            }
+            Does::Crate(call) => return self.of_crate(call, args, &ty),
+            _ => {}
+        }
+
+        let kind = self.kind(does, args, &ty)?;
+        let value = program::Expr { kind, ty: ty.clone(), span: self.span };
+        self.low.plan.changing.extend(value.changed().and_then(program::Expr::root));
+        let fails =
+            matches!(does, Does::Builtin(_)) && into.is_some() && is_fallible(does, args, self);
+        let made = if fails { self.low.plain(&value) } else { self.low.owned(&value) };
+        self.low.plan.changing.clear();
+
+        let is_new = is_shared(&ty) && !gives_an_item(does);
+        Some((made, if is_new { Box::new(shared) } else { as_it_is }))
+    }
+
+    /// An argument for a function of the program.
+    fn passed(&self, slot: Slot) -> Expr {
+        match self.body.slots[slot].ty.is_plain() {
+            true => Expr::Name(self.name(slot)),
+            false => self.looked_at(slot),
+        }
+    }
+}
+
+/// The functions of the program that these lines call.
+pub fn functions(lines: &[Line]) -> Vec<&str> {
+    let mut all = Vec::new();
+
+    for line in lines {
+        if let Step::Call { does: Does::Function { name, .. }, .. }
+        | Step::Try { does: Does::Function { name, .. }, .. } = &line.step
+        {
+            all.push(name.as_str());
+        }
+        all.extend(slots::below(&line.step).into_iter().flat_map(|(lines, _)| functions(lines)));
+    }
+    all
+}

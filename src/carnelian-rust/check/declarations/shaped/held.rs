@@ -254,3 +254,13 @@ fn called(name: &str, args: Vec<Expr>, span: Span) -> Expr {
     let args = args.into_iter().map(|value| Arg { name: None, value }).collect();
     Expr { kind: ExprKind::Call { callee, args }, span }
 }
+
+/// Whether this is what the name behind `as` means.
+pub fn is_entered(value: &Expr) -> bool {
+    match &value.kind {
+        ExprKind::Call { callee, .. } => {
+            matches!(&callee.kind, ExprKind::Name(name) if name == ENTERED)
+        }
+        _ => false,
+    }
+}
