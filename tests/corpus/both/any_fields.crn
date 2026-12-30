@@ -1,0 +1,69 @@
+"""What an object of any kind of a class has, looked at and kept."""
+
+
+class Tag:
+    word: str
+
+
+class Special(Tag):
+    size: int
+
+
+class Card:
+    name: str
+    items: list[int]
+    words: list[str]
+    raw: bytes
+    note: str | None
+    tag: any Tag
+    marks: dict[str, int]
+
+
+class Gold(Card):
+    bonus: int = 1
+
+
+def shown(card: any Card) -> str:
+    first = card.name[0] if card.name else "-"
+    return f"{card.name.upper()} {first} {len(card.items)} {card.note or 'none'} {card.tag.word}"
+
+
+def total(xs: list[int]) -> int:
+    return sum(xs)
+
+
+def kept(card: any Card) -> tuple[str, list[int], bytes]:
+    return card.name, card.items, card.raw
+
+
+def names(cards: list[any Card]) -> list[str]:
+    return sorted([card.name for card in cards])
+
+
+def main():
+    cards: list[any Card] = [
+        Card("tea", [3, 1], ["x", "y"], b"ab", None, Tag("t"), {"a": 1}),
+        Gold("milk", [], [], b"", "cold", Special("s", 2), {}, 5),
+    ]
+    for card in cards:
+        print(shown(card), total(card.items), card.items, card.words, card.raw, card.tag.word)
+        print(
+            kept(card), 1 in card.items, "e" in card.name, card.name == "tea", card.items == [3, 1]
+        )
+        own = clone(card.items)
+        own.append(7)
+        print(
+            sorted(card.items),
+            own,
+            "-".join(card.words),
+            card.items[:1],
+            [n + 1 for n in card.items],
+        )
+        counts = {card.name: len(card.words)}
+        counts[card.name] += 1
+        print(counts, card.marks, card.name + "!", card.name.replace("t", "T"), card.name < "n")
+    print(
+        names(cards),
+        max(cards, key=lambda card: len(card.items)).name,
+        {card.name for card in cards if card.items},
+    )

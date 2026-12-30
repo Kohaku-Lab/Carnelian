@@ -100,7 +100,7 @@ impl Lowerer<'_> {
     fn part_of(&mut self, value: &program::Expr) -> (Expr, Rep) {
         match &value.kind {
             ExprKind::Field { of, name: field } if matches!(of.ty.bare(), Type::Any(..)) => {
-                (self.plain(of).method(&name(field), vec![]), Rep::Ref)
+                (self.plain(of).method(&name(field), vec![]), Rep::lent(&value.ty))
             }
             ExprKind::Field { of, name: field } => {
                 let name = self.field_of(of, field);

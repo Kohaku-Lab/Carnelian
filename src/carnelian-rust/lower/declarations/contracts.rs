@@ -8,7 +8,7 @@ use crate::lower::forms::{
     Abilities, Added, Contract, Expr, Function, Helper, Kinds, Stmt, StmtKind,
 };
 use crate::lower::names::{method_name, name, path, type_name};
-use crate::lower::types::{any_name, owned};
+use crate::lower::types::{any_name, is_part, owned, read};
 use crate::program::{self, is_public, Class, Program, Says};
 use crate::source::Span;
 use crate::types::{short, TypeParam};
@@ -183,13 +183,14 @@ impl Lowerer<'_> {
             .filter(|field| !public || is_public(&field.name) || type_is_public(&field.ty))
             .map(|field| {
                 let is_plain = field.ty.is_plain();
-                let sign = if is_plain { "" } else { "&" };
                 let ty = match field.boxed {
-                    true => format!("Option<Box<{}>>", owned(field.ty.bare())),
-                    false => owned(&field.ty),
+                    true => format!("&Option<Box<{}>>", owned(field.ty.bare())),
+                    false if is_plain => owned(&field.ty),
+                    false if is_part(&field.ty) => read(&field.ty),
+                    false => format!("&{}", owned(&field.ty)),
                 };
 
-                (name(&field.name), format!("{sign}{ty}"), is_plain)
+                (name(&field.name), ty, is_plain)
             })
             .collect();
 

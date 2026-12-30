@@ -2,7 +2,7 @@
 
 use crate::lower::forms::Expr;
 use crate::lower::names::copy_name;
-use crate::lower::types::any_name;
+use crate::lower::types::{any_name, is_part};
 use crate::types::Type;
 
 /// What the Rust of a value gives.
@@ -22,6 +22,17 @@ pub enum Rep {
     MutRef,
     /// `Option<&T>`, where `T` is what a parameter that is only read would have.
     Inside,
+}
+
+impl Rep {
+    /// How the field of an object that may be of any kind is held, which a method lends.
+    pub fn lent(ty: &Type) -> Self {
+        if is_part(ty) {
+            Rep::Slice
+        } else {
+            Rep::Ref
+        }
+    }
 }
 
 /// The Rust of a value, and how it is held.

@@ -76,6 +76,11 @@ pub fn any_name(of: &str, is_class: bool) -> String {
     }
 }
 
+/// Whether an object lends a field of this type as a part of a text or a list.
+pub fn is_part(ty: &Type) -> bool {
+    matches!(ty, Type::Str | Type::Bytes | Type::List(_))
+}
+
 /// The Rust type of a parameter that is only read.
 pub fn read(ty: &Type) -> String {
     match ty {
