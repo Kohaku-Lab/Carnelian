@@ -200,6 +200,9 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         if one.is_shown {
             shown(out, one, false, module.needs.goes_round);
         }
+        if module.needs.owns_objects && one.is_shared {
+            super::classes::alone(out, one);
+        }
         cross_shown(out, one);
         records(out, one);
         if module.needs.copies_deeply && !one.is_error {

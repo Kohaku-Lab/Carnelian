@@ -2,6 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::Expr;
+use crate::lower::names::handle_name;
 use crate::program::{self, by_steps, ExprKind, VarId};
 use crate::types::Type;
 
@@ -20,11 +21,22 @@ pub fn shared(value: Expr) -> Expr {
 }
 
 /// The same for a value of the type `ty`, which may have things right inside of it.
-pub fn shared_as(ty: &Type) -> fn(Expr) -> Expr {
-    match ty.has_own_parts() {
-        true => |value| Expr::call("carnelian_std::own::Root::new", value),
-        false => shared,
+pub fn shared_as(ty: &Type) -> Box<dyn FnOnce(Expr) -> Expr> {
+    match ty {
+        Type::Class(name, _) => {
+            let from = format!("{}::from", handle_name(name));
+            Box::new(move |value| Expr::call(&from, value))
+        }
+        ty if ty.has_own_parts() => {
+            Box::new(|value| Expr::call("carnelian_std::own::Root::new", value))
+        }
+        _ => Box::new(shared),
     }
+}
+
+/// Whether a value of this type is behind a pointer that `own` takes away.
+pub fn is_pointed(ty: &Type) -> bool {
+    is_shared(ty) || matches!(ty, Type::Class(name, _) if !name.is_error)
 }
 
 impl Lowerer<'_> {

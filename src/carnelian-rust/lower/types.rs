@@ -79,7 +79,7 @@ fn inside(ty: &Type) -> String {
 }
 
 /// The Rust type of what stands right inside of something else.
-fn itself(ty: &Type) -> String {
+pub fn itself(ty: &Type) -> String {
     match ty {
         Type::Class(name, args) if args.is_empty() => data_name(name),
         Type::Class(name, args) => {

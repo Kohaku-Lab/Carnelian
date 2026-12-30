@@ -3,7 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::lower::stepped::flow::repeats::repeated;
-use crate::steps::{Body, Line, Link, Make, Place, Slot, Step};
+use crate::lower::stepped::{is_pointed, is_pointer};
+use crate::steps::{Body, Does, Kept, Line, Link, Make, Place, Slot, Step};
 
 /// A block, by the place of its lines in memory. The steps do not move while they are written.
 pub type Block = usize;
@@ -70,10 +71,16 @@ impl Slots {
 
         for (slot, seen) in joined.into_iter().enumerate() {
             let kept = &body.slots[slot];
+<<<<<<< HEAD
             let moves = matches!(seen.as_slice(), [first, reads @ .., last]
                 if first.how == How::First && last.how == How::Assigned
                 && first.around == last.around && reads.iter().all(|one| one.how == How::Used));
-            if moves && kept.name.is_none() && crate::lower::stepped::is_pointer(kept) {
+            if moves && kept.name.is_none() && is_pointer(kept) {
+=======
+            let once = matches!(seen.as_slice(), [first, last] if first.how == How::First
+                && last.how == How::Used && first.around == last.around);
+            if once && kept.name.is_none() && is_pointer(kept) {
+>>>>>>> 36c0092f (wip(own): objects right inside of a list)
                 slots.movable.insert(slot);
             }
             slots.settle(slot, &seen, kept.given.is_some());
@@ -168,6 +175,13 @@ fn same(body: &Body, all: &[(Slot, Seen)]) -> Vec<Slot> {
         }
     }
 
+    // An object that is handed over has to have no other name, so each of them counts there.
+    let gives_away = hands_over(&body.lines);
+    let is_pointer = |kept: &Kept| match gives_away {
+        true => is_pointed(&kept.ty) && !kept.is_view && !kept.is_own,
+        false => is_pointer(kept),
+    };
+
     let mut same: Vec<Slot> = (0..body.slots.len()).collect();
     names(&body.lines, &mut |into, from| {
         let from = same[from];
@@ -178,8 +192,7 @@ fn same(body: &Body, all: &[(Slot, Seen)]) -> Vec<Slot> {
         // Two distinct names for a shared object keep two pointers.
         let has_name =
             |slot: Slot| body.slots[slot].name.as_ref().is_some_and(|name| !name.contains('.'));
-        if has_name(from) && has_name(into) && crate::lower::stepped::is_pointer(&body.slots[from])
-        {
+        if has_name(from) && has_name(into) && is_pointer(&body.slots[from]) {
             return;
         }
 
@@ -190,6 +203,14 @@ fn same(body: &Body, all: &[(Slot, Seen)]) -> Vec<Slot> {
         same.iter_mut().filter(|one| **one == gone).for_each(|one| *one = kept);
     });
     same
+}
+
+/// Whether something leaves its pointer in these lines.
+fn hands_over(lines: &[Line]) -> bool {
+    lines.iter().any(|line| match &line.step {
+        Step::Call { does: Does::HandsOver, .. } => true,
+        step => step.below().into_iter().any(hands_over),
+    })
 }
 
 /// Every line that names all of a slot, from the first on.

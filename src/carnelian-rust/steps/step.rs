@@ -34,6 +34,8 @@ pub struct Kept {
     pub is_own: bool,
     /// Whether it is a name for what stands right inside of something else.
     pub is_part: bool,
+    /// Whether it is something lent to be changed, whose parts can have names here.
+    pub is_lent: bool,
 }
 
 /// What a slot can hold.
@@ -248,6 +250,8 @@ pub enum Does {
     HandsOver,
     /// A thing that came by itself, for everybody here to share.
     Holds,
+    /// A thing that is lent to be changed, so that what stands in it can have names here.
+    HoldsLent,
     /// An error with the one that came before it as its cause.
     Because,
     /// What an error says.

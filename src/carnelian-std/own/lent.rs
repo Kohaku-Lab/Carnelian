@@ -26,6 +26,14 @@ impl<'a, T: ?Sized> Lent<'a, T> {
     }
 }
 
+/// Two names for the same thing, which neither of them changes.
+impl<T: ?Sized> Clone for Lent<'_, T> {
+    #[inline]
+    fn clone(&self) -> Self {
+        Self::new(*self.inside.borrow())
+    }
+}
+
 impl<'a, T: ?Sized> LentMut<'a, T> {
     /// The place of a thing that is lent. Whoever lends it asked `moving` before.
     #[inline]

@@ -6,7 +6,7 @@ mod order;
 mod places;
 mod walks;
 
-use crate::program::{Comparison, Expr, ExprKind, Logic};
+use crate::program::{Comparison, Expr, ExprKind, Logic, Mode};
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Make, Slot, Step};
 use crate::types::Type;
@@ -23,8 +23,9 @@ impl Writer {
             ExprKind::Local(var) if self.late.contains_key(var) => {
                 self.misses("passing a local function with rebound captures")
             }
-            ExprKind::Local(var) if self.slots[*var].is_own => {
+            ExprKind::Local(var) if self.slots[*var].is_own || self.has_lent_parts(*var) => {
                 let into = self.slot(value.ty.clone());
+                self.slots[into].is_lent = !self.slots[*var].is_own;
                 self.holds(*var, into);
                 into
             }
@@ -63,6 +64,12 @@ impl Writer {
 
         self.span = around;
         slot
+    }
+
+    /// Whether a parameter is lent to be changed, and has things right inside of it that can have names.
+    fn has_lent_parts(&self, var: Slot) -> bool {
+        let kept = &self.slots[var];
+        kept.is_view && kept.given == Some(Mode::Mutable) && kept.ty.has_own_parts()
     }
 
     /// Several values, one after the other.

@@ -32,6 +32,7 @@ impl Type {
     /// Whether `own` hands over the thing itself, where others share a pointer to it or only look at it.
     pub fn can_be_own(&self) -> bool {
         let is_held = matches!(self, Type::List(_) | Type::Dict(..) | Type::Set(_) | Type::Rust(_));
-        !self.is_plain() && (is_held || matches!(self, Type::Str | Type::Bytes))
+        let is_object = matches!(self, Type::Class(name, _) if !name.is_error);
+        !self.is_plain() && (is_held || is_object || matches!(self, Type::Str | Type::Bytes))
     }
 }

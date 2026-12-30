@@ -265,9 +265,10 @@ impl Checker {
             let (name, mode) = (&written.name, param.mode);
             let var = self.parameter(name, param.ty.clone(), Role::Param(mode), mode);
             self.vars[var].is_view = param.is_view;
-            let is_own = is_shared && mode == Mode::Take && param.ty.can_be_own();
+            let is_own = mode == Mode::Take && param.ty.can_be_own();
+            let is_lent = param.is_view && mode == Mode::Mutable && param.ty.has_own_parts();
 
-            if is_own || self.apart.contains(&name.span.start) {
+            if is_shared && (is_own || is_lent) || self.apart.contains(&name.span.start) {
                 let kind = self.own_copy(name, var);
                 lines.push(Stmt { kind, span: name.span });
             }

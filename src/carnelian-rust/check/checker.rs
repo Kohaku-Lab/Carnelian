@@ -156,6 +156,7 @@ pub struct Checker {
     pub storing: HashSet<(Option<String>, String)>,
     /// Each function that changes what it was lent, with a type of object that it changes there.
     pub changing: HashSet<((Option<String>, String), Type)>,
+    pub owns_objects: bool,
     pub copied_types: HashMap<(Option<String>, String), BTreeSet<String>>,
     /// The class and the name of the function that is being checked.
     pub at: (Option<String>, String),

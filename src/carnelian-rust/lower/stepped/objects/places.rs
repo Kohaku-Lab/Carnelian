@@ -137,7 +137,19 @@ impl<'s> Stepped<'s, '_> {
 
     /// A name for what stands right inside of a list or a dict.
     fn part(&mut self, place: &Place) -> Expr {
-        let of = Expr::Name(self.name(place.root)).method("clone", vec![]);
+        let root = &self.body.slots[self.slots.of(place.root)];
+        if root.is_view {
+            let ty = self.body.slots[place.root].ty.clone();
+            let ty = inside(&ty, &place.path[0]);
+            let seen = self.at(place, ty.held());
+            let seen = self.low.plain(&seen);
+            return Expr::call("carnelian_std::own::Lent::new", seen);
+        }
+
+        let of = match root.is_lent {
+            true => Expr::Name(self.name(place.root)).borrow(),
+            false => Expr::Name(self.name(place.root)).method("clone", vec![]),
+        };
         let line = self.low.stop_at(self.span).trim_end_matches(": ").to_owned();
         let (name, at) = match place.path.as_slice() {
             [Link::Item(at)] => ("Item", Expr::Name(self.name(*at))),

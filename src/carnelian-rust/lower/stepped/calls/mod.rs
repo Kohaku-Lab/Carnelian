@@ -9,7 +9,7 @@ use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::{copy_name, method_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
-use crate::lower::stepped::{flow, is_shared, shared, shared_as, Stepped};
+use crate::lower::stepped::{flow, is_pointed, is_shared, shared, shared_as, Stepped};
 use crate::lower::types::any_name;
 use crate::lower::values::calls::in_brackets;
 use crate::program::{self, FileCall};
@@ -149,11 +149,15 @@ impl Stepped<'_, '_> {
             }
 
             Does::HandsOver => return Some((self.taken_out(args[0]), as_it_is)),
+            Does::HoldsLent => {
+                let lent = Expr::Name(self.name(args[0]));
+                return Some((Expr::call("carnelian_std::own::LentMut::new", lent), as_it_is));
+            }
             Does::Holds if matches!(ty, Type::Tuple(_)) => {
                 return Some((self.held_parts(args[0]), as_it_is));
             }
             Does::Holds => {
-                let keeps: Keeps = if is_shared(&ty) { Box::new(shared_as(&ty)) } else { as_it_is };
+                let keeps: Keeps = if is_pointed(&ty) { shared_as(&ty) } else { as_it_is };
                 return Some((Expr::Name(self.name(args[0])), keeps));
             }
             Does::Because | Does::Says => return Some((self.of_error(does, args), as_it_is)),
@@ -250,7 +254,7 @@ impl Stepped<'_, '_> {
 
         let as_it_is: Keeps = Box::new(|value| value);
         let is_new = is_shared(&ty) && !gives_an_item(does);
-        Some((made, if is_new { Box::new(shared_as(&ty)) } else { as_it_is }))
+        Some((made, if is_new { shared_as(&ty) } else { as_it_is }))
     }
 
     /// Arguments for a function that borrows even the small values of its open types.

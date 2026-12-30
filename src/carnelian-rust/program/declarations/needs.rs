@@ -10,6 +10,8 @@ pub struct Needs {
     pub copies_deeply: bool,
     /// An object may be in itself.
     pub goes_round: bool,
+    /// Some object is handed over, or stands somewhere, without a pointer to it.
+    pub owns_objects: bool,
 }
 
 impl Needs {
@@ -18,6 +20,7 @@ impl Needs {
         self.tests_types |= program.needs.tests_types;
         self.copies_deeply |= program.needs.copies_deeply;
         self.goes_round |= program.needs.goes_round;
+        self.owns_objects |= program.needs.owns_objects;
         program.library.values().for_each(|one| self.note(&one.0));
     }
 }

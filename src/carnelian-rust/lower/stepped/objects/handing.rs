@@ -1,7 +1,8 @@
 //! Things that go from one to another, and what is in them while they change.
 
 use crate::lower::forms::{Expr, Helper};
-use crate::lower::stepped::{is_shared, shared_as, Stepped};
+use crate::lower::stepped::{is_pointed, shared_as, Stepped};
+use crate::lower::types::itself;
 use crate::steps::Slot;
 use crate::types::Type;
 
@@ -13,7 +14,7 @@ impl Stepped<'_, '_> {
         let parts = types.iter().enumerate().map(|(at, ty)| {
             let part = Expr::Name(format!("{}.{at}", self.name(own)));
             match ty {
-                Type::Own(inner) if is_shared(inner) => shared_as(inner)(part),
+                Type::Own(inner) if is_pointed(inner) => shared_as(inner)(part),
                 _ => part,
             }
         });
@@ -22,13 +23,19 @@ impl Stepped<'_, '_> {
 
     /// The thing in a slot, for somebody who has it alone from now on.
     pub fn taken_out(&mut self, slot: Slot) -> Expr {
-        if !is_shared(&self.body.slots[slot].ty) {
+        let ty = &self.body.slots[slot].ty;
+        if !is_pointed(ty) {
             return self.kept(slot);
         }
         let line = self.low.line(self.span);
         let name = Expr::Name(self.name(slot));
 
-        if self.body.slots[slot].ty.has_own_parts() {
+        if let Type::Class(..) = ty {
+            let pointed = format!("std::rc::Rc::<std::cell::RefCell<{}>>::from", itself(ty));
+            let pointer = Expr::call(&pointed, name);
+            return self.low.help(Helper::TakeShared, vec![pointer, line]);
+        }
+        if ty.has_own_parts() {
             let line = self.low.stop_at(self.span).trim_end_matches(": ").to_owned();
             let function = "carnelian_std::own::Given::given".to_owned();
             return Expr::Call { function, args: vec![name, Expr::Text(line)] };

@@ -22,7 +22,7 @@ use crate::source::Span;
 use crate::steps::{Body, Kind, Slot};
 use crate::types::Type;
 
-pub use objects::{is_shared, shared, shared_as};
+pub use objects::{is_pointed, is_shared, shared, shared_as};
 
 /// The steps of a function while they become Rust.
 pub struct Stepped<'s, 'l> {

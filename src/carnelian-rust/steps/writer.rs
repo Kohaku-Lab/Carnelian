@@ -72,6 +72,7 @@ impl Writer {
             is_view: var.is_view,
             is_own: var.role == Role::Param(Mode::Take) && var.ty.can_be_own(),
             is_part: false,
+            is_lent: false,
         });
 
         Self {
@@ -100,9 +101,19 @@ impl Writer {
     /// A slot for something of this kind.
     pub fn slot_of(&mut self, ty: Type, kind: Kind, changes: bool) -> Slot {
         let ty = ty.held().clone();
-        let (is_view, is_own, is_part) = (false, false, false);
+        let (is_view, is_own, is_part, is_lent) = (false, false, false, false);
         let given = None;
-        self.slots.push(Kept { name: None, ty, kind, given, changes, is_view, is_own, is_part });
+        self.slots.push(Kept {
+            name: None,
+            ty,
+            kind,
+            given,
+            changes,
+            is_view,
+            is_own,
+            is_part,
+            is_lent,
+        });
         self.slots.len() - 1
     }
 
@@ -115,10 +126,6 @@ impl Writer {
 
     /// The thing in a slot, for somebody who has it alone from now on.
     pub fn hands_over(&mut self, from: Slot) -> Slot {
-        if self.slots[from].is_part {
-            return self.misses("taking this from where it stands into another place");
-        }
-
         let into = self.own_slot(self.slots[from].ty.clone());
         self.push(Step::Call { into: Some(into), does: Does::HandsOver, args: vec![from] });
         into
@@ -126,7 +133,8 @@ impl Writer {
 
     /// The same thing for everybody here to share.
     pub fn holds(&mut self, own: Slot, into: Slot) {
-        self.push(Step::Call { into: Some(into), does: Does::Holds, args: vec![own] });
+        let does = if self.slots[into].is_lent { Does::HoldsLent } else { Does::Holds };
+        self.push(Step::Call { into: Some(into), does, args: vec![own] });
     }
 
     /// A number for a loop or a scope.
@@ -143,6 +151,15 @@ impl Writer {
 
     /// Whether a call would have the things of a list in two places, where each stands in one alone.
     fn doubles(&self, does: &Does, args: &[Slot]) -> bool {
+        // A function of the program gets a pointer so far, and a method has one as its `self`.
+        let calls = matches!(
+            does.itself(),
+            Does::Function { .. } | Does::Method { .. } | Does::Static { .. } | Does::Value
+        );
+        if calls && args.iter().any(|arg| self.slots[*arg].is_part) {
+            return true;
+        }
+
         let has_own = args.iter().any(|arg| self.slots[*arg].ty.has_own_parts());
         has_own && does.doubles_parts()
     }
@@ -167,6 +184,7 @@ impl Writer {
 
             Step::Name { into, place } => {
                 self.slots[into].is_part |= self.is_part(&place);
+                self.slots[into].is_lent |= place.path.is_empty() && self.slots[place.root].is_lent;
                 Step::Name { into, place }
             }
             Step::Call { does, args, into } if self.doubles(&does, &args) => {

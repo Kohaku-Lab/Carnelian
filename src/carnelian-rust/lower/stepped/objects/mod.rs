@@ -12,4 +12,4 @@ mod places;
 mod pointers;
 mod questions;
 
-pub use pointers::{is_shared, shared, shared_as};
+pub use pointers::{is_pointed, is_shared, shared, shared_as};

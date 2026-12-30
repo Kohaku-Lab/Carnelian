@@ -1,5 +1,6 @@
 //! A class's Rust data and the handle shared by its callers.
 
+use crate::backend::rust::declarations::classes::shown::shown;
 use crate::backend::rust::declarations::classes::written::{default_new, has_lower_type_param};
 use crate::backend::rust::declarations::functions::head;
 use crate::backend::rust::text::Rust;
@@ -105,6 +106,26 @@ pub fn forward(out: &mut Rust, one: &Struct) {
             "clap::Parser" => parser(out, one),
             _ => (),
         }
+    }
+}
+
+/// What an object needs to leave its pointer, and to be shown without one.
+pub fn alone(out: &mut Rust, one: &Struct) {
+    let (name, data) = (&one.name, &one.data);
+    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
+    let text = format!(
+        "\nimpl{holds} From<{name}{args}> for std::rc::Rc<std::cell::RefCell<{data}{args}>> {{
+    fn from(object: {name}{args}) -> Self {{
+        object.0
+    }}
+}}\n"
+    );
+    out.line(0, &text, Some(one.span));
+
+    // A class that writes itself does so with a method, which needs a pointer.
+    if one.is_shown && !one.abilities.says_repr {
+        let data = Struct { name: data.clone(), is_shared: false, ..one.clone() };
+        shown(out, &data, false, false);
     }
 }
 
