@@ -9,8 +9,11 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterator
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from textwrap import indent
+from threading import Thread
 from types import SimpleNamespace
 
 import pytest
@@ -262,9 +265,11 @@ def test_every_example_is_listed():
     assert all((program / "README.md").is_file() for program in folders)
 
 
-def readme_blocks(language: str, path: str = "README.md") -> list[str]:
-    """The blocks of a document in a language."""
+def readme_blocks(language: str, path: str | Path = "README.md", *, section: str = "") -> list[str]:
+    """The blocks of a document or one of its sections in a language."""
     text = (ROOT / path).read_text(encoding="utf-8")
+    if section:
+        text = text.split(f"### {section}\n", 1)[1].split("\n### ", 1)[0]
     return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
 
@@ -402,6 +407,43 @@ fn main() {
 """
 
 
+def rust_demos() -> list[str]:
+    """The complete programs that run outside the guide's Cargo project."""
+    return readme_blocks("python", "docs/language/rust.md", section="Five standalone examples")
+
+
+def test_standalone_rust_guide(folder: Path, monkeypatch: pytest.MonkeyPatch):
+    """Run each demo as written, with a local endpoint for the HTTP client."""
+    catalog, client, lines, dates, orders = rust_demos()
+
+    def demo(program: str, *args: str) -> str:
+        """The output of a fresh demo.crn in the current folder."""
+        (folder / "demo.crn").write_text(program, encoding="utf-8")
+        ran = carnelian("run", "demo.crn", *args, folder=folder)
+        assert ran.returncode == 0, ran.stderr
+        return ran.stdout
+
+    assert demo(catalog) == "tea\nmilk\n"
+    assert demo(lines) == (
+        "from rust.tokio.fs import File\nfrom rust.tokio.io import AsyncBufReadExt, BufReader\n"
+    )
+    assert demo(dates) == "2027-01-04\n"
+    assert demo(orders) == "5\n"
+
+    monkeypatch.setenv("NO_PROXY", "*")
+    monkeypatch.setenv("no_proxy", "*")
+    (folder / "ip.json").write_text('{"origin":"127.0.0.1"}', encoding="utf-8")
+    handler = partial(SimpleHTTPRequestHandler, directory=folder)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as http:
+        thread = Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        try:
+            assert demo(client, f"http://127.0.0.1:{http.server_port}/ip.json") == "127.0.0.1\n"
+        finally:
+            http.shutdown()
+            thread.join()
+
+
 def guide_programs() -> dict[str, str]:
     """Group dependent snippets in document order, with separate files for each main."""
     docs = ROOT / "docs/language"
@@ -442,6 +484,8 @@ def guide_programs() -> dict[str, str]:
     }
     # test_new.py runs these two examples in a new Cargo program and library.
     *rust, shop, freight = pages.pop("rust")
+    for demo in rust_demos():
+        rust.remove(demo)
     assert shop.startswith("from rust.crate.catalog") and freight.startswith(
         "from rust.crate.model"
     )
