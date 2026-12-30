@@ -33,7 +33,7 @@ impl Interface<'_> {
                 layout::name(&one.name)
             },
             method_kind: one.method_kind,
-            local: false,
+            on_handle: false,
             changes: one.receiver == Some(Mode::Mutable),
             meets_itself: false,
             releases: detached.is_some(),

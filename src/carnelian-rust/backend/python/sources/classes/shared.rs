@@ -1,21 +1,16 @@
 //! A Python wrapper around one of a class's handles.
 
 impl {TYPE} {
-    /// The object that this Python instance refers to.
-    fn handle(&self) -> pyo3::PyResult<&super::{TYPE}> {
-        {GET}
-    }
-
     /// A Python instance holding this object.
     fn wrap(value: super::{TYPE}) -> Self {
-        Self { {VALUE} }
+        Self { value }
     }
 }
 
 impl crn::FromPython for super::{TYPE} {
     fn from_python(given: &pyo3::Bound<'_, pyo3::PyAny>) -> pyo3::PyResult<Self> {
         let object = given.cast::<{TYPE}>()?.try_borrow().map_err(|_| crn::is_twice())?;
-        object.handle().cloned()
+        Ok(object.value.clone())
     }
 }
 
@@ -33,6 +28,6 @@ impl crn::ToPython for super::{TYPE} {
         py: pyo3::Python<'_>,
         _: crn::Owns,
     ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
-{MAKE}
+        Ok(pyo3::Py::new(py, {TYPE}::wrap(self.clone()))?.into_any())
     }
 }

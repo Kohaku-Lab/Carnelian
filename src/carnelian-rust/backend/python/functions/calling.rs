@@ -140,7 +140,7 @@ fn head(one: &PyFunction, is_method: bool) -> String {
             Some(format!("_{}: &pyo3::Bound<'_, pyo3::types::PyType>", free(one, "cls")))
         }
 
-        (true, MethodKind::Instance) if one.local => Some("&self".to_owned()),
+        (true, MethodKind::Instance) if one.on_handle => Some("&self".to_owned()),
         (true, MethodKind::Instance) => Some(match (one.changes, one.meets_itself) {
             (_, true) => format!("mut {}: pyo3::PyRefMut<'_, Self>", free(one, "self_")),
             (true, _) => "&mut self".to_owned(),
@@ -183,7 +183,7 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
 
     // What can be changed.
     match (one.changes, one.meets_itself) {
-        _ if one.local => before.push(format!("let {me} = self.handle()?;")),
+        _ if one.on_handle => before.push(format!("let {me} = &self.value;")),
         (_, true) => before.push(format!("let {me} = {itself}.changed()?;")),
         (true, _) => before.push(format!("let {me} = self.changed()?;")),
         _ => {}
@@ -271,7 +271,7 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
     let of = match (class, one.method_kind, one.changes) {
         (None, _, _) => "super::".to_owned(),
         (Some(class), MethodKind::Static | MethodKind::Class, _) => format!("super::{class}::"),
-        (Some(_), MethodKind::Instance, _) if one.local || one.changes => {
+        (Some(_), MethodKind::Instance, _) if one.on_handle || one.changes => {
             format!("{}.", free(one, "me"))
         }
         (Some(_), MethodKind::Instance, _) => "self.value.".to_owned(),

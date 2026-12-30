@@ -1,12 +1,11 @@
 //! A class's Rust data and the handle shared by its callers.
 
-use crate::backend::rust::declarations::classes::shown::shown;
 use crate::backend::rust::declarations::classes::written::{
     default_new, has_lower_type_param, pointer,
 };
 use crate::backend::rust::declarations::functions::{function, head};
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{Function, Param, Pointers, Struct};
+use crate::form::rust::{Function, Param, Struct};
 use crate::layout::has_upper;
 
 /// The default value of a class or a shared handle.
@@ -98,12 +97,10 @@ fn maker_of_data(out: &mut Rust, one: &Struct, maker: &Function) {
     signature.body.clear();
     out.line(1, &format!("{} {{", head(&signature)), origin);
 
-    let is_spelled = out.pointers == Pointers::Spelled;
     let take = |object: &str| {
         let last = "expect(\"the new object is shared\")";
-        match (is_spelled, one.owns_parts) {
-            (true, _) => format!("std::rc::Rc::into_inner({object}.0).{last}.into_inner()"),
-            (_, true) => format!("crn::own::alone({object}.0).{last}"),
+        match one.owns_parts {
+            true => format!("crn::own::alone({object}.0).{last}"),
             _ => format!("crn::alone({object}.0).{last}"),
         }
     };
@@ -134,11 +131,9 @@ pub fn new(out: &mut Rust, one: &Struct) {
 
 /// Wrapping data shares its fields. Formatting it shows the data, not the wrapper.
 pub fn forward(out: &mut Rust, one: &Struct) {
-    let made = match (out.pointers, one.owns_parts) {
-        (Pointers::Spelled, true) => "Self(carnelian_std::own::Root::new(data))",
-        (Pointers::Spelled, false) => "Self(std::rc::Rc::new(std::cell::RefCell::new(data)))",
-        (_, true) => "Self(crn::own::shared(data))",
-        (_, false) => "Self(crn::shared(data))",
+    let made = match one.owns_parts {
+        true => "Self(crn::own::shared(data))",
+        false => "Self(crn::shared(data))",
     };
 
     let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
@@ -173,7 +168,7 @@ pub fn forward(out: &mut Rust, one: &Struct) {
 
 /// What an object needs to leave its pointer, and to be shown without one.
 pub fn alone(out: &mut Rust, one: &Struct) {
-    let (name, data, pointer) = (&one.name, &one.data, pointer(one, out.pointers));
+    let (name, pointer) = (&one.name, pointer(one));
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
     let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
 
@@ -182,29 +177,19 @@ pub fn alone(out: &mut Rust, one: &Struct) {
     line(2, "object.0");
     line(1, "}");
     line(0, "}\n");
-
-    // A class that writes itself does so with a method, which needs a pointer.
-    if out.pointers == Pointers::Spelled && one.is_shown && !one.abilities.says_repr {
-        let data = Struct { name: data.clone(), is_shared: false, ..one.clone() };
-        shown(out, &data, false, false, false);
-    }
 }
 
 /// The pointer to an object as a place, where what stands in the object can have names.
 pub fn place(out: &mut Rust, one: &Struct) {
     let (name, data) = (&one.name, &one.data);
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
-    let is_spelled = out.pointers == Pointers::Spelled;
     let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
     line(0, &format!("\nimpl{holds} carnelian_std::own::At<{data}{args}> for {name}{args} {{"));
 
-    let (guards, inside) = match is_spelled {
-        true => (["std::cell::Ref", "std::cell::RefMut"], "&*self.0"),
-        false => (["carnelian_std::own::Looking", "carnelian_std::own::Changing"], "&self.0"),
-    };
+    let guards = ["carnelian_std::own::Looking", "carnelian_std::own::Changing"];
     for (way, guard) in ["borrow", "borrow_mut"].into_iter().zip(guards) {
         line(1, &format!("fn {way}(&self) -> {guard}<'_, {data}{args}> {{"));
-        line(2, &format!("carnelian_std::own::At::{way}({inside})"));
+        line(2, &format!("carnelian_std::own::At::{way}(&self.0)"));
         line(1, "}\n");
     }
 

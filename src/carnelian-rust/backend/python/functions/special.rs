@@ -43,16 +43,13 @@ pub fn as_asked(name: &str, ran: String, py: &str) -> String {
 
 /// An `__enter__` that gives the object itself, which has to be that of Python.
 pub fn entered(one: &PyFunction) -> [String; 3] {
-    let (me, ty, get) = match one.local {
-        true => ("me", "pyo3::PyRef<'_, Self>", "handle"),
-        false => ("mut me", "pyo3::PyRefMut<'_, Self>", "changed"),
+    let (me, ty, get) = match one.on_handle {
+        true => ("me", "pyo3::PyRef<'_, Self>", "&me.value"),
+        false => ("mut me", "pyo3::PyRefMut<'_, Self>", "me.changed()?"),
     };
     [
         format!("fn {}({me}: {ty}) -> pyo3::PyResult<{ty}> {{", one.name),
-        format!(
-            "    let object = me.{get}()?;\n    crn::run(|| object.{}())?;\n    Ok(me)",
-            one.rust
-        ),
+        format!("    let object = {get};\n    crn::run(|| object.{}())?;\n    Ok(me)", one.rust),
         "}".to_owned(),
     ]
 }

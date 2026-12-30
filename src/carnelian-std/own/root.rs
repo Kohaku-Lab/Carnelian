@@ -45,6 +45,27 @@ impl<T: PartialEq> PartialEq for Root<T> {
 
 impl<T: Eq> Eq for Root<T> {}
 
+impl<T: crate::ToJson> crate::ToJson for Rc<Root<T>> {
+    /// Tracks the whole object while writing its fields, including any references back to it.
+    fn to_json(&self, out: &mut crate::JsonWriter) {
+        if Rc::strong_count(self) == 1 {
+            return self.borrow().to_json(out);
+        }
+        out.shared(Rc::as_ptr(self).addr(), &*self.borrow());
+    }
+}
+
+impl<T: crate::FromJson> crate::FromJson for Rc<Root<T>> {
+    /// Reads the data before giving it a list of names for its parts.
+    fn from_json(
+        input: &mut crate::JsonReader<'_>,
+        start: usize,
+        token: crate::JsonToken<'_>,
+    ) -> Result<Self, crate::FieldError> {
+        T::from_json(input, start, token).map(Root::new)
+    }
+}
+
 impl<T> At<T> for Root<T> {
     #[inline]
     fn borrow(&self) -> Looking<'_, T> {

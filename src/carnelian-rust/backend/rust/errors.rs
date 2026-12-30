@@ -2,37 +2,8 @@
 
 use crate::backend::rust::declarations::public;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{ErrorSet, Pointers, Struct};
+use crate::form::rust::{ErrorSet, Struct};
 use crate::layout::{has_upper, is_lower_type};
-
-/// How an error and its cause are held in this module.
-struct Cause {
-    traits: &'static str,
-    ty: &'static str,
-    input: &'static str,
-    store: &'static str,
-}
-
-impl Cause {
-    /// A copy of an error keeps the same cause.
-    fn for_module(out: &Rust) -> Self {
-        if out.pointers == Pointers::Spelled {
-            return Self {
-                traits: "Debug",
-                ty: "Box<dyn std::error::Error + Send + Sync>",
-                input: "impl Into<Box<dyn std::error::Error + Send + Sync>>",
-                store: "cause.into()",
-            };
-        }
-
-        Self {
-            traits: "Clone, Debug",
-            ty: "std::rc::Rc<dyn std::error::Error>",
-            input: "impl std::error::Error + 'static",
-            store: "std::rc::Rc::new(cause)",
-        }
-    }
-}
 
 /// Writes an error: what it holds, how it is made, and how it is shown.
 pub fn error(out: &mut Rust, one: &Struct) {
@@ -56,9 +27,7 @@ pub fn error(out: &mut Rust, one: &Struct) {
         allow.push_str("#[allow(non_camel_case_types)]\n");
     }
 
-    let cause = Cause::for_module(out);
-    let traits = cause.traits;
-    out.line(0, &format!("#[derive({traits})]\n{allow}{public}struct {name} {{"), origin);
+    out.line(0, &format!("#[derive(Clone, Debug)]\n{allow}{public}struct {name} {{"), origin);
     for field in &one.fields {
         out.line(1, &format!("pub {}: {},", field.name, field.ty), Some(field.span));
     }
@@ -67,21 +36,13 @@ pub fn error(out: &mut Rust, one: &Struct) {
     while one.fields.iter().any(|one| one.name == field) {
         field.push('_');
     }
-    out.line(1, &format!("{field}: Option<{}>,", cause.ty), origin);
-    out.line(0, &error_impls(one, &params, &names, upper_local, cause, &field), origin);
+    out.line(1, &format!("{field}: Option<std::rc::Rc<dyn std::error::Error>>,"), origin);
+    out.line(0, &error_impls(one, &params, &names, upper_local, &field), origin);
 }
 
 /// The `new`, `because`, `Display`, and `Error` implementations for an error struct.
-fn error_impls(
-    one: &Struct,
-    params: &str,
-    names: &str,
-    upper: bool,
-    cause: Cause,
-    field: &str,
-) -> String {
+fn error_impls(one: &Struct, params: &str, names: &str, upper: bool, field: &str) -> String {
     let name = &one.name;
-    let Cause { input, store, .. } = cause;
     let allow = if upper { "    #[allow(non_snake_case)]\n" } else { "" };
     format!(
         "\
@@ -94,8 +55,8 @@ impl {name} {{
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: {input}) -> Self {{
-        self.{field} = Some({store});
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {{
+        self.{field} = Some(std::rc::Rc::new(cause));
         self
     }}
 }}

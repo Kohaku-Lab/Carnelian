@@ -5,9 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::backend::python::exports::names::{constants, imported, scalars, traits};
 use crate::form::declarations::Errors;
 use crate::form::rust::{
-    Binding, Expr, Helper, Module, Pointers, PyClass, PyEnum, PyFunction, PyVariant, Way,
+    Binding, Expr, Helper, Module, PyClass, PyEnum, PyFunction, PyVariant, Way,
 };
-use crate::homes::Home;
 use crate::layout;
 use crate::program::{is_public, Class, Enum, Function, MethodKind, Program};
 use crate::source::SourceFile;
@@ -38,8 +37,7 @@ pub fn exports(
         return None;
     }
 
-    let shared = module.pointers == Pointers::Python;
-    let file = Interface { program, errors: Errors::new(program), defaults, detached, shared };
+    let file = Interface { program, errors: Errors::new(program), defaults, detached };
     let library_errors = program
         .others
         .iter()
@@ -49,7 +47,6 @@ pub fn exports(
     let classes = classes.filter(|c| !c.is_error).map(|c| file.class(c));
 
     let mut binding = Binding {
-        shared,
         classes: classes.collect(),
         errors: errors.collect(),
         library_errors: library_errors.collect(),
@@ -70,7 +67,6 @@ pub fn exports(
 /// The declarations needed by all the exports of a module.
 pub(super) struct Interface<'a> {
     program: &'a Program,
-    shared: bool,
     pub errors: Errors,
     pub defaults: &'a BTreeMap<usize, Expr>,
     pub detached: &'a BTreeMap<String, bool>,
@@ -99,7 +95,7 @@ impl Interface<'_> {
             methods.extend(given.map(|f| self.function(f, Some(&contract.name))));
         }
         for method in &mut methods {
-            method.local = handles && method.method_kind == MethodKind::Instance;
+            method.on_handle = handles && method.method_kind == MethodKind::Instance;
         }
         methods
     }
@@ -143,7 +139,6 @@ impl Interface<'_> {
     /// An enum and the Python subclasses for its variants.
     fn enumeration(&self, one: &Enum) -> PyEnum {
         let name = layout::type_name(&one.name);
-        let local = !self.shared && !layout::abilities(self.program, &one.ty, Home::Shared).send;
         let variants = one.variants.iter().map(|v| PyVariant {
             name: layout::variant_name(&v.name),
             python: v.name.clone(),
@@ -153,14 +148,13 @@ impl Interface<'_> {
         });
 
         PyEnum {
-            local,
             consts: constants(&name, &one.consts),
             name,
             python: one.name.clone(),
             doc: one.doc.clone(),
             is_key: one.ty.is_key(),
             variants: variants.collect(),
-            methods: self.methods(&one.name, &one.methods, &one.kept, local),
+            methods: self.methods(&one.name, &one.methods, &one.kept, false),
             span: one.span,
         }
     }

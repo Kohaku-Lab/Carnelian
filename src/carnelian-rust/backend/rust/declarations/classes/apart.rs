@@ -1,7 +1,7 @@
 //! Copies of objects that have nothing in common with them.
 
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{Enum, Pointers, Struct};
+use crate::form::rust::{Enum, Struct};
 use crate::layout::copy_name;
 use crate::source::Span;
 
@@ -100,15 +100,13 @@ impl carnelian_std::Apart for Box<dyn {name}> {{
     out.line(0, "", None);
     out.line(0, &text, Some(span));
 
-    if out.pointers != Pointers::Spelled {
-        let text = format!(
-            "\nimpl carnelian_std::ApartRc for dyn {name} {{
+    let text = format!(
+        "\nimpl carnelian_std::ApartRc for dyn {name} {{
     /// A separate object of the same kind.
     fn apart_rc(&self) -> std::rc::Rc<Self> {{
         std::rc::Rc::from(self.{method}())
     }}
 }}"
-        );
-        out.line(0, &text, Some(span));
-    }
+    );
+    out.line(0, &text, Some(span));
 }

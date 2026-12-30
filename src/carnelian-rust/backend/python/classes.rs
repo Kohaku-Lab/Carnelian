@@ -1,12 +1,12 @@
 //! Classes: the object of Rust in one of Python.
 
 use crate::backend::python::functions::{self, function, given, many, signature};
-use crate::backend::python::template::{deeper, filled};
+use crate::backend::python::template::filled;
 use crate::backend::rust::{doc, Rust};
-use crate::form::rust::{Pointers, PyClass, PyConst, PyParam};
+use crate::form::rust::{PyClass, PyConst, PyParam};
 use crate::layout::is_lower_type;
 
-/// How an object is carried between Python and Rust on one thread.
+/// How an object is shared between Python and Rust.
 const SHARED: &str = include_str!("sources/classes/shared.rs");
 /// An independent copy of the outer data for handwritten Rust functions.
 const DATA: &str = include_str!("sources/classes/data.rs");
@@ -18,15 +18,8 @@ pub fn class(out: &mut Rust, one: &PyClass) {
 
     // The object.
     let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
-    let frozen = if out.pointers == Pointers::Python { ", frozen" } else { "" };
-    let fields = if out.pointers == Pointers::Python {
-        format!("value: super::{name},")
-    } else {
-        format!("value: owner::Local<super::{name}>,")
-    };
-
     let holder = format!(
-        "#[pyo3::pyclass(name = {:?}{frozen})]\n{allow}pub struct {name} {{\n    {fields}\n}}",
+        "#[pyo3::pyclass(name = {:?}, frozen)]\n{allow}pub struct {name} {{\n    value: super::{name},\n}}",
         one.python
     );
 
@@ -117,10 +110,7 @@ fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
         ""
     };
 
-    let (read, change) = ("self.handle()?.borrow()", "self.handle()?.borrow_mut()");
-
-    let receiver = if out.pointers == Pointers::Python { "&self" } else { "&mut self" };
-    let get = functions::property(field, &format!("{read}.{name}"));
+    let get = functions::property(field, &format!("self.value.borrow().{name}"));
     let text = format!(
         "\
 #[getter]
@@ -129,8 +119,8 @@ fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
 }}
 
 #[setter]
-{allow}fn set_{python}({receiver}, value: {ty}) -> pyo3::PyResult<()> {{
-    {change}.{name} = {value};
+{allow}fn set_{python}(&self, value: {ty}) -> pyo3::PyResult<()> {{
+    self.value.borrow_mut().{name} = {value};
     Ok(())
 }}"
     );
@@ -143,7 +133,7 @@ fn every_class(out: &mut Rust, one: &PyClass) {
     let says = |name: &str| one.methods.iter().any(|method| method.name == name);
 
     if one.is_equal && !says("__eq__") {
-        let text = "fn __eq__(&self, other: &Self) -> pyo3::PyResult<bool> {\n    Ok(self.handle()? == other.handle()?)\n}\n";
+        let text = "fn __eq__(&self, other: &Self) -> bool {\n    self.value == other.value\n}\n";
         out.line(2, text, origin);
     }
 
@@ -154,12 +144,11 @@ fn every_class(out: &mut Rust, one: &PyClass) {
             format!("({name:?}, self.get_{name}(py)?)")
         });
         let shown: Vec<String> = shown.collect();
-        let check = "self.handle()?;\n    ";
 
         let text = format!(
             "\
 fn __repr__(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<String> {{
-    {check}crn::shown(py, {:?}, [{}])
+    crn::shown(py, {:?}, [{}])
 }}
 ",
             one.python,
@@ -174,35 +163,19 @@ fn __repr__(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<String> {{
 /// How an explicit Python copy becomes independent of its source.
 fn copies(out: &mut Rust, one: &PyClass) {
     let text = "\
-fn __copy__(&self) -> pyo3::PyResult<Self> {
-    Ok(Self::wrap(carnelian_std::Apart::apart(self.handle()?)))
+fn __copy__(&self) -> Self {
+    Self::wrap(carnelian_std::Apart::apart(&self.value))
 }
 
-fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> pyo3::PyResult<Self> {
+fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {
     self.__copy__()
 }";
     out.line(2, text, Some(one.span));
 }
 
-/// How a class or enum with a handle goes over on its creating thread.
-pub fn shared(name: &str, python: &str, make: &str) -> String {
-    let get = format!("self.value.get({python:?})");
-    let wrap = "value: owner::Local::new(value)";
-    filled(SHARED, &[("MAKE", &deeper(make, 2)), ("TYPE", name), ("GET", &get), ("VALUE", wrap)])
-}
-
 /// Writes conversions for the shared handle and its data.
 fn handles(out: &mut Rust, one: &PyClass) {
-    let make = "Ok(pyo3::Py::new(py, {TYPE}::wrap(self.clone()))?.into_any())";
-    let text = if out.pointers == Pointers::Python {
-        let make = deeper(make, 2);
-        let places: &[(&str, &str)] =
-            &[("MAKE", &make), ("TYPE", &one.name), ("GET", "Ok(&self.value)"), ("VALUE", "value")];
-
-        filled(SHARED, places)
-    } else {
-        shared(&one.name, &one.python, make)
-    };
+    let text = filled(SHARED, &[("TYPE", &one.name)]);
 
     let data = filled(DATA, &[("HANDLE", &one.name), ("DATA", &one.data)]);
     out.line(0, "", None);

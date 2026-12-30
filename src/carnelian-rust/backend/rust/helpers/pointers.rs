@@ -39,10 +39,6 @@ fn own_source(helper: Helper) -> Option<&'static str> {
 
 /// The definitions of the names that a file uses, or its helpers. `text` is the file up to them.
 pub fn definitions(pointers: Pointers, text: &str, helpers: &BTreeSet<Helper>) -> Vec<String> {
-    if pointers == Pointers::Spelled {
-        return Vec::new();
-    }
-
     // Others have functions of their own with such names. A local variable may have one, too, so only a
     // call or a type counts.
     let for_wholes = helpers.iter().filter_map(|one| own_source(*one)).map(without_head);

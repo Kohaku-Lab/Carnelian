@@ -4,7 +4,7 @@ use crate::backend::rust::helpers::pointers;
 use crate::backend::rust::helpers::table::source;
 use crate::backend::rust::helpers::used::used;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{Helper, Module, Pointers};
+use crate::form::rust::{Helper, Module};
 
 /// How a file calls a helper.
 pub fn path(helper: Helper) -> String {
@@ -26,11 +26,7 @@ impl std::fmt::Display for At {
 /// Writes the helpers that a file calls, and those that others have `asked` for. `name` is the `.crn` file that a stop names. Without one it names the
 /// line of the Rust that called the helper.
 pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bool) {
-    let pointers = out.pointers;
-    let source = |helper: Helper| {
-        let of_pointers = pointers::source(helper).filter(|_| pointers != Pointers::Spelled);
-        of_pointers.unwrap_or_else(|| source(helper))
-    };
+    let source = |helper: Helper| pointers::source(helper).unwrap_or_else(|| source(helper));
     let needed = &used(&module.helpers, &module.asked, &out.text, source);
 
     // The name stands inside a text that has braces of its own.

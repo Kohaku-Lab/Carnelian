@@ -33,6 +33,28 @@ class Unused:
 """
 
 
+def test_owned_fields_read_and_write_the_same_json(folder: Path):
+    """Ownership controls storage, not the names or values in the document."""
+    source = """from std.json import parse_json, to_json
+
+class Item:
+    key: str
+
+class Group:
+    tags: own list[str]
+    items: own list[own Item]
+
+def main():
+    group = Group(["tea"], [Item("fruit")])
+    print(to_json(group))
+    read = parse_json[Group]('{"items":[{"key":"book"}],"tags":["pen"]}') or stop
+    print(read.items[0].key, read.tags[0])
+"""
+    written, read = lines(folder, source)
+    assert json.loads(written) == {"tags": ["tea"], "items": [{"key": "fruit"}]}
+    assert read == "book pen"
+
+
 def test_computed_field_defaults(folder: Path):
     """Each missing field evaluates its default in the class's file, once per row."""
     model = """

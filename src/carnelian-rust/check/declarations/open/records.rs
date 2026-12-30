@@ -83,7 +83,9 @@ impl Checker {
         match ty {
             Type::Enum(one) if one.name == "__crn_std::json::Json" => (),
 
-            Type::Maybe(item) | Type::List(item) => self.record_type(item, direction, span, seen),
+            Type::Own(item) | Type::Maybe(item) | Type::List(item) => {
+                self.record_type(item, direction, span, seen)
+            }
             Type::Dict(key, item) if **key == Type::Str => {
                 self.record_type(item, direction, span, seen)
             }

@@ -3,14 +3,11 @@
 use crate::backend::rust::declarations::classes::written::has_lower_type_param;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::form::rust::{Pointers, Struct};
+use crate::form::rust::Struct;
 
 /// Writes how an object is written as text, which is how the program makes it.
 pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, open_text: bool) {
-    let delegate = out.pointers != Pointers::Spelled
-        && one.is_shared
-        && !is_foreign
-        && !one.abilities.says_repr;
+    let delegate = one.is_shared && !is_foreign && !one.abilities.says_repr;
     if delegate {
         let data = Struct { name: one.data.clone(), is_shared: false, ..one.clone() };
         write_repr(out, &data, false, false, false);
@@ -24,10 +21,9 @@ pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, o
 
 /// The handle guards circular references and delegates to its data.
 fn write_repr(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, delegate: bool) {
-    let once = match (out.pointers, one.owns_parts) {
-        (Pointers::Spelled, _) => "write(&**self",
-        (_, true) => "write_at(crn::own::place(self)",
-        (_, false) => "write_at(crn::place(self)",
+    let once = match one.owns_parts {
+        true => "write_at(crn::own::place(self)",
+        false => "write_at(crn::place(self)",
     };
 
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));

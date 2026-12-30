@@ -1,7 +1,6 @@
-"""Python can keep handles to the objects made on its own thread."""
+"""Threads in one Python interpreter can share exported objects."""
 
 import copy
-import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -109,24 +108,16 @@ pub mod python {
 }
 """
 
-ERROR = "this Player belongs to the thread that made it; make it in this thread, or pass its values"
-
 
 @pytest.fixture(scope="module")
 def players(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
-    """Build the module and check that only a protected handle is stored in each wrapper."""
+    """Build the extension and verify that object access keeps the interpreter lock."""
     path = tmp_path_factory.mktemp("players") / "main.crn"
     path.write_text(PLAYERS, encoding="utf-8")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("CARNELIAN_STEPS", "1")
-        rust = to_rust(path)
-    assert "pub(crate) value: super::Kind," in rust
+    rust = to_rust(path)
     for name in ("opaque", "score", "explicit"):
         body = rust.split(f"fn call_{name}(")[1].split("\n    }")[0]
         assert ".detach(" not in body
-    for name in ("PlayerRef", "TeamRef", "Pick", "Ticket"):
-        fields = rust.split(f"pub struct {name} {{")[1].split("}")[0].strip()
-        assert fields == f"value: owner::Local<super::{name}>,"
     return build_extension("players", rust, handwritten=HANDWRITTEN)
 
 
@@ -144,52 +135,51 @@ def test_handles_in_fields_and_containers(players: ModuleType):
     assert ann.hp == 13
 
 
-def test_handwritten_function_copies_data_only_on_the_creating_thread(players: ModuleType):
+def test_handwritten_function_gets_a_copy_on_each_thread(players: ModuleType):
     ann = players.Player("Ann", 10)
     assert players.copied_hit([ann]) == 9
     assert ann.hp == 10
-    with ThreadPoolExecutor(max_workers=1) as pool, pytest.raises(RuntimeError, match=ERROR):
-        pool.submit(players.copied_hit, [ann]).result()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        assert pool.submit(players.copied_hit, [ann]).result() == 9
     assert ann.hp == 10
 
 
-def test_handwritten_function_extracts_the_checked_handle(players: ModuleType):
+def test_handwritten_function_extracts_the_same_handle(players: ModuleType):
     ann = players.Player("Ann", 10)
     players.first_hit([ann])
     assert ann.hp == 9
-    with ThreadPoolExecutor(max_workers=1) as pool, pytest.raises(RuntimeError, match=ERROR):
-        pool.submit(players.first_hit, [ann]).result()
-    assert ann.hp == 9
-
-
-def test_foreign_access_fails_without_changing_the_object(players: ModuleType):
-    ann = players.Player("Ann", 20)
-    operations = [
-        lambda: ann.hp,
-        lambda: setattr(ann, "hp", 4),
-        lambda: ann.hit(1),
-        lambda: players.heal(ann),
-        lambda: players.Team(ann),
-        lambda: players.first_hp([ann]),
-        lambda: players.best([ann]),
-        lambda: players.lookup({"ann": ann}),
-        lambda: repr(ann),
-        lambda: hash(ann),
-        lambda: ann == ann,
-        lambda: copy.copy(ann),
-        lambda: copy.deepcopy(ann),
-    ]
     with ThreadPoolExecutor(max_workers=1) as pool:
-        for operation in operations:
-            with pytest.raises(RuntimeError) as caught:
-                pool.submit(operation).result()
-            assert str(caught.value) == ERROR
+        pool.submit(players.first_hit, [ann]).result()
+    assert ann.hp == 8
+
+
+def test_changes_on_another_thread_reach_the_original(players: ModuleType):
+    ann = players.Player("Ann", 20)
+
+    def update():
+        assert ann.hp == 20
+        ann.hp = 4
+        ann.hit(1)
+        players.heal(ann)
+        assert players.first_hp([ann]) == 4
+        players.best([ann]).hit(1)
+        players.lookup({"ann": ann}).hit(1)
+        assert ann == players.Player("Ann", 2)
+        copied = copy.deepcopy(ann)
+        copied.hit(1)
+        assert copied.hp == 1
+        return players.Team(ann), copy.copy(ann), repr(ann), hash(ann)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        team, copied, text, number = pool.submit(update).result()
         assert pool.submit(players.add, 41).result() == 42
         assert pool.submit(lambda: players.Player("Bob", 30).hp).result() == 30
-    assert ann.hp == 20
+    assert ann.hp == 2 and text == repr(ann) and number == hash(ann)
+    team.lead.hit(1)
+    assert ann.hp == 1 and copied.hp == 2
 
 
-def test_variants_keep_their_fields_on_the_creating_thread(players: ModuleType):
+def test_variants_and_their_fields_work_on_each_thread(players: ModuleType):
     ann = players.Player("Ann", 4)
     pick = players.Pick.One(ann)
     ticket = players.Ticket.Picked(pick)
@@ -197,17 +187,14 @@ def test_variants_keep_their_fields_on_the_creating_thread(players: ModuleType):
     assert ticket.item.p == ann and ann.hp == 3
     assert players.explicit() == players.score() == 2
     with ThreadPoolExecutor(max_workers=1) as pool:
-        for operation in (
-            lambda: pick.p,
-            lambda: repr(pick),
-            lambda: pick == pick,
-            lambda: copy.copy(pick),
-            lambda: players.Choice(pick),
-            lambda: ticket.item,
-        ):
-            with pytest.raises(RuntimeError, match="belongs to the thread"):
-                pool.submit(operation).result()
         assert pool.submit(repr, players.Kind.Normal).result() == "Kind.Normal"
+        assert pool.submit(repr, players.Pick.Nobody).result() == "Pick.Nobody"
+        assert pool.submit(copy.copy, players.Pick.Nobody).result() == players.Pick.Nobody
+        assert pool.submit(repr, pick).result() == repr(pick)
+        assert pool.submit(lambda: ticket.item == pick).result()
+        assert pool.submit(copy.copy, pick).result() == pick
+        pool.submit(lambda: players.Choice(pick).choice.p.hit(1)).result()
+    assert ann.hp == ticket.item.p.hp == 2
 
 
 def test_last_reference_can_be_released_elsewhere(players: ModuleType):
@@ -230,7 +217,6 @@ def test_release_is_refused_through_a_helper(tmp_path: Path):
         [sys.executable, "-m", "carnelian", "check", path],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         check=False,
     )
     assert checked.returncode != 0

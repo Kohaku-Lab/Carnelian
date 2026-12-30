@@ -85,6 +85,25 @@ impl<T> Given<T> for Shared<T> {
     }
 }
 
+impl<T: crate::ToJson> crate::ToJson for Shared<T> {
+    /// Writes this object while its interpreter protects the pointer.
+    fn to_json(&self, out: &mut crate::JsonWriter) {
+        require();
+        self.rc().to_json(out);
+    }
+}
+
+impl<T: crate::FromJson> crate::FromJson for Shared<T> {
+    /// An object newly read from JSON gets a new pointer.
+    fn from_json(
+        input: &mut crate::JsonReader<'_>,
+        start: usize,
+        token: crate::JsonToken<'_>,
+    ) -> std::result::Result<Self, crate::FieldError> {
+        T::from_json(input, start, token).map(shared)
+    }
+}
+
 impl<T: Default> Default for Shared<T> {
     fn default() -> Self {
         shared(T::default())

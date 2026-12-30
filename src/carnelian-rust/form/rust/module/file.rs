@@ -19,10 +19,8 @@ pub enum Standard {
 /// What the pointers are that several names share.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Pointers {
-    /// Each is spelled out where it stands.
-    #[default]
-    Spelled,
     /// `crn::Shared`, for one thread.
+    #[default]
     Plain,
     /// `crn::Shared`, for all threads of Python when the crate is built for it.
     Python,

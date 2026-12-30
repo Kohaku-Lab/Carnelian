@@ -28,7 +28,9 @@ impl Names {
         body: &Body,
         unread: &[bool],
     ) -> Self {
-        let taken = program.consts.iter().map(|one| const_name(&one.name)).collect();
+        let mut taken: HashSet<_> =
+            program.consts.iter().map(|one| const_name(&one.name)).collect();
+        taken.insert("drop".to_owned());
 
         let mut names =
             Self { slots: vec![String::new(); body.slots.len()], taken, open: HashMap::new() };

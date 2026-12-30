@@ -192,7 +192,7 @@ def main():
 """,
         encoding="utf-8",
     )
-    code, said, why = run(program, CARNELIAN_STEPS="1")
+    code, said, why = run(program)
     assert code != 0 and said == "[[],[]]\n", why
     assert "JSON cannot contain a value inside itself" in why, why
 
@@ -216,7 +216,7 @@ def main():
 """,
         encoding="utf-8",
     )
-    code, said, why = run(program, CARNELIAN_STEPS="1")
+    code, said, why = run(program)
     assert code != 0 and said == '[{"next":null},{"next":null}]\n', why
     assert "JSON cannot contain a value inside itself" in why, why
 

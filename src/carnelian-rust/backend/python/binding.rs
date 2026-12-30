@@ -9,12 +9,6 @@ use crate::backend::rust::Rust;
 use crate::form::rust::{Binding, PyNear};
 use crate::types::Type;
 
-/// A Python class's thread-local handle.
-const OWNER: &str = include_str!("sources/classes/owner.rs");
-
-/// Conversions for containers behind a shared handle.
-const COLLECTIONS: &str = include_str!("sources/containers/collections.rs");
-
 /// The table and the paths to each potentially repeated container.
 const OBJECTS: [&str; 3] = [
     include_str!("sources/containers/objects.rs"),
@@ -60,11 +54,6 @@ pub mod python {
     out.line(0, "", None);
     add_to(out, one);
 
-    if !one.shared && (!one.classes.is_empty() || one.enums.iter().any(|e| e.local)) {
-        out.line(0, "", None);
-        out.line(1, body(OWNER), None);
-    }
-
     // What it adds.
     for one in &one.classes {
         class(out, one);
@@ -92,12 +81,11 @@ fn support(out: &mut Rust, one: &Binding) {
     out.line(2, body(SUPPORT), None);
     out.line(0, "", None);
     out.line(2, body(COPIES), None);
+    out.line(2, body(include_str!("sources/containers/python.rs")), None);
 
     let numbered = one.all_functions().any(|one| one.detached == Some(true));
     let more = [
         (include_str!("sources/containers/returned.rs"), numbered),
-        (COLLECTIONS, !one.shared),
-        (include_str!("sources/containers/python.rs"), one.shared),
         (BIGINT, one.has(&|ty| *ty == Type::BigInt)),
         (DICTS, one.has(&|ty| matches!(ty, Type::Dict(..)))),
         (SETS, one.has(&|ty| matches!(ty, Type::Set(_)))),
@@ -124,9 +112,7 @@ fn add_to(out: &mut Rust, one: &Binding) {
     let head =
         "pub fn add_to(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {";
     out.line(1, head, None);
-    if one.shared {
-        out.line(2, "carnelian_std::shared::python::own(module.py())?;", None);
-    }
+    out.line(2, "carnelian_std::shared::python::own(module.py())?;", None);
     if let Some(capture) = &one.traceback {
         out.line(2, &format!("crn::set_traceback({capture});"), None);
     }

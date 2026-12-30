@@ -6,14 +6,13 @@ use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::form::rust::{Const, Pointers, Struct};
+use crate::form::rust::{Const, Struct};
 use crate::layout::{has_upper, is_lower_type};
 
 /// Writes a struct and its `new`.
 pub fn class(out: &mut Rust, one: &Struct) {
     holds(out, one);
-    let has_constructor =
-        !one.is_shared || one.public || one.maker.is_some() || out.pointers == Pointers::Spelled;
+    let has_constructor = !one.is_shared || one.public || one.maker.is_some();
     if has_constructor || !one.methods.is_empty() || !one.consts.is_empty() {
         implementation(out, one, has_constructor);
     }
@@ -109,11 +108,7 @@ fn handle(out: &mut Rust, one: &Struct) {
     let (word, name) = (public(one.public), &one.name);
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     let holds = &one.abilities.holds;
-    let pointer = pointer(one, out.pointers);
-    let inside = match out.pointers {
-        Pointers::Spelled => format!("{}<{}{args}>", cell(one), one.data),
-        _ => pointer.clone(),
-    };
+    let pointer = pointer(one);
 
     let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
     let text = format!(
@@ -122,7 +117,7 @@ fn handle(out: &mut Rust, one: &Struct) {
 {word}struct {name}{holds}({pointer});
 
 {allow}impl{generics} std::ops::Deref for {name}{args} {{
-    type Target = {inside};
+    type Target = {pointer};
 
     fn deref(&self) -> &Self::Target {{
         &self.0
@@ -134,20 +129,11 @@ fn handle(out: &mut Rust, one: &Struct) {
 }
 
 /// The pointer in a handle.
-pub fn pointer(one: &Struct, pointers: Pointers) -> String {
+pub fn pointer(one: &Struct) -> String {
     let inside = format!("{}{}", one.data, one.abilities.args);
-    match (pointers, one.owns_parts) {
-        (Pointers::Spelled, _) => format!("std::rc::Rc<{}<{inside}>>", cell(one)),
-        (_, true) => format!("crn::own::Shared<{inside}>"),
-        (_, false) => format!("crn::Shared<{inside}>"),
-    }
-}
-
-/// What the pointer to an object points to, which holds the data.
-fn cell(one: &Struct) -> &'static str {
     match one.owns_parts {
-        true => "carnelian_std::own::Root",
-        false => "std::cell::RefCell",
+        true => format!("crn::own::Shared<{inside}>"),
+        false => format!("crn::Shared<{inside}>"),
     }
 }
 
