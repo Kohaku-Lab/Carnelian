@@ -12,3 +12,10 @@ def replace_other(mutable prices: dict[str, int]):
 def remove(mutable prices: dict[str, int]):
     for key, price in prices.items():
         del prices[key]
+
+
+def reinsert(mutable prices: dict[str, int]):
+    for key, price in prices.items():
+        del prices[key]
+        prices[key] = price
+        break

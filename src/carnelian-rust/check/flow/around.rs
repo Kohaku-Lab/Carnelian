@@ -1,7 +1,7 @@
 //! Loops around a line that changes what they go through.
 
 use crate::check::checker::Checker;
-use crate::check::flow::{Gone, Loop};
+use crate::check::flow::Loop;
 use crate::check::sharing::{Change, Nodes, Step};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::VarId;
@@ -9,8 +9,7 @@ use crate::source::Span;
 use crate::types::Type;
 
 impl Checker {
-    /// What is wrong when a loop around goes through something that changes. A loop over a list that is over
-    /// behind this line does not see it.
+    /// Whether another turn of a loop could see a change to its source.
     pub fn gone_through(
         &mut self,
         root: VarId,
@@ -22,9 +21,9 @@ impl Checker {
         for at in 0..self.loops.len() {
             let around = &self.loops[at];
             let wrong = self.disturbed(around, root, changed, how, written, span);
-            let is_list = |gone: &Gone| matches!(gone.place.ty, Type::List(_));
+            let lists = around.places.iter().all(|gone| matches!(gone.place.ty, Type::List(_)));
 
-            if around.is_ending && around.places.iter().all(is_list) {
+            if around.is_ending && (lists || how == Change::Removal) {
                 self.loops[at].put_off.extend(wrong);
             } else if wrong.is_some() {
                 return wrong;

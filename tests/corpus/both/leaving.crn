@@ -1,4 +1,4 @@
-# Lists that change right before a loop is over, and things gone through from their end.
+# Collections that change just before a loop ends, and items read in reverse.
 
 
 class Event:
@@ -49,7 +49,27 @@ def taken(numbers: list[int]) -> int:
     return -1
 
 
+def claim(mutable tasks: dict[str, int]) -> int:
+    for name, priority in tasks.items():
+        if priority > 1:
+            return tasks.pop(name)
+    return 0
+
+
 def main():
+    tasks = {"tea": 3, "coffee": 5}
+    print(claim(tasks))
+    for name in tasks:
+        if name == "coffee":
+            del tasks[name]
+            break
+    print(tasks)
+    seen = {1, 2, 3}
+    for code in seen:
+        if code == 2:
+            seen.remove(code)
+            break
+    print(sorted(seen))
     line = Line([Event(1), Event(2), Event(3)])
     print(line.first(3), line.first(9), line.first(2), line.nos())
     print(without(["a", "b", "a"], "a"), without([], "a"))

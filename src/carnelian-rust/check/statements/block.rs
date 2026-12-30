@@ -7,6 +7,7 @@ use crate::diagnostics::Kind;
 use crate::program::{Stmt, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::types::Type;
 
 impl Checker {
     /// The lines of a block.
@@ -67,20 +68,20 @@ impl Checker {
             return;
         }
 
-        for line in lines {
-            match line.kind {
-                tree::StmtKind::Return(_) | tree::StmtKind::Raise { .. } => {
-                    self.loops.iter_mut().for_each(|one| one.is_ending = true);
-                    return;
-                }
-
-                tree::StmtKind::Break => {
-                    self.loops.iter_mut().rev().take(1).for_each(|one| one.is_ending = true);
-                    return;
-                }
+        for (at, line) in lines.iter().enumerate() {
+            let ends = match line.kind {
+                tree::StmtKind::Return(_) | tree::StmtKind::Raise { .. } => self.loops.len(),
+                tree::StmtKind::Break => 1,
                 _ if goes_on(line) => return,
-                _ => {}
+                _ => continue,
+            };
+
+            let immediate = at <= 1 && lines[0].blocks().is_empty();
+            for around in self.loops.iter_mut().rev().take(ends) {
+                let lists = around.places.iter().all(|one| matches!(one.place.ty, Type::List(_)));
+                around.is_ending = immediate || lists;
             }
+            return;
         }
     }
 

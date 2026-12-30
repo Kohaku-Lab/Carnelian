@@ -163,7 +163,7 @@ impl Checker {
         };
 
         let written = written_before(place);
-        self.change(&of.clone(), Change::Itself, &written, place.span);
+        self.change(&of.clone(), Change::Removal, &written, place.span);
         vec![StmtKind::Delete(target)]
     }
 

@@ -13,6 +13,8 @@ use crate::types::Type;
 pub enum Change {
     /// Something is added, taken out or put in another order, or a part gets another value.
     Itself,
+    /// A collection loses an item.
+    Removal,
     /// The key of a dict entry being written, and whether it must already exist.
     Entry { key: Option<VarId>, exists: bool },
 }

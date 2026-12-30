@@ -106,7 +106,11 @@ impl Checker {
         }
 
         if method.changes() && self.need_place(&of) {
-            self.change(&of, Change::Itself, written, of.span);
+            let change = match method {
+                Method::Remove | Method::Pop | Method::PopItem | Method::Discard => Change::Removal,
+                _ => Change::Itself,
+            };
+            self.change(&of, change, written, of.span);
             self.note_method_change(method, &of, &args, &form.gives, span);
         }
 
