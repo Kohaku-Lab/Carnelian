@@ -114,6 +114,7 @@ Each folder has its own instructions. Start with the first two for a terminal pi
 | [Five bugs](showcases/five_bugs/) | Compare five compiler messages with the small edits that fix the programs. |
 | [Galaxy](showcases/galaxy/) | Drag a black hole through two simulations in a pygame window. |
 | [Sand](showcases/sand/) | Paint materials in pygame and see how a new enum case affects motion and color. |
+| [Page check](showcases/page_check/) | Check a release against a CSV of expected text and write a JSON report by team. |
 
 ## Tests
 

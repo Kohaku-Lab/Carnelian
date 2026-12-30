@@ -1,0 +1,71 @@
+"""Check published pages against a CSV and group the results by team."""
+
+from rust.reqwest import Client, Error as HttpError
+from std.csv import CsvError, parse_csv
+from std.env import args
+from std.fs import exists, real_path
+from std.json import write_json
+
+
+class Page:
+    """A page and the text that should be live after a release."""
+
+    team: str
+    name: str
+    url: str
+    expected: str
+
+
+class Result:
+    """The outcome of one page check."""
+
+    name: str
+    status: str
+
+
+class CheckError(Exception):
+    """A bad input or a failed release check."""
+
+    pass
+
+
+async def check(client: Client, page: Page) -> Result:
+    """Report a failed request separately from missing content."""
+    try:
+        reply = await client.get(page.url).send()
+        checked = reply.error_for_status()
+        body = await checked.text()
+    except HttpError:
+        return Result(page.name, "request failed")
+
+    status = "ok" if page.expected in body else "missing text"
+    return Result(page.name, status)
+
+
+async def main() raises CsvError, IoError, CheckError:
+    """Visit pages in CSV order and save the report before reporting failures."""
+    files = args()
+    if len(files) != 2:
+        raise CheckError("usage: page_check pages.csv report.json")
+    source, target = files
+    if exists(target) and (real_path(source) or raise) == (real_path(target) or raise):
+        raise CheckError("choose a separate file for the report")
+
+    pages = parse_csv[Page](read_text(source) or raise, allow_extra=False) or raise
+    for page in pages:
+        if not page.team or not page.name or not page.url or not page.expected:
+            raise CheckError("each page needs a team, name, URL and expected text")
+
+    client = Client()
+    results: dict[str, list[Result]] = {}
+    failed = 0
+    for page in pages:
+        result = await check(client, page)
+        if result.status != "ok":
+            failed += 1
+        results.setdefault(page.team, []).append(result)
+
+    write_json(target, results, indent=2) or raise
+    print(f"{len(pages)} pages checked, {failed} failed")
+    if failed:
+        raise CheckError(f"see {target} for failed checks")
