@@ -1,0 +1,40 @@
+main.crn:16:15: type: this would have what stands right in `all` in another place, too
+   |
+16 |     print(len(all.copy()), len(all[1:]), len(all + team()))
+   |               ^^^^^^^^^^
+   = make copies first:    [clone(one) for one in all]
+   = let it have pointers: list[Player]
+
+main.crn:16:32: type: this would have what stands right in `all` in another place, too
+   |
+16 |     print(len(all.copy()), len(all[1:]), len(all + team()))
+   |                                ^^^^^^^
+   = make copies first:    [clone(one) for one in all]
+   = let it have pointers: list[Player]
+
+main.crn:16:46: type: this would have what stands right in `all` in another place, too
+   |
+16 |     print(len(all.copy()), len(all[1:]), len(all + team()))
+   |                                              ^^^^^^^^^^^^
+   = make copies first:    [clone(one) for one in all]
+   = let it have pointers: list[Player]
+
+main.crn:17:16: type: this would have what stands right in `all` in another place, too
+   |
+17 |     for one in sorted(all, key=lambda one: one.hp):
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = make copies first:    [clone(one) for one in all]
+   = let it have pointers: list[Player]
+
+main.crn:21:15: type: `one` stands right in a list or a dict, and cannot be elsewhere, too
+   |
+21 |     print(len(list(by_name.values())))
+   |               ^^^^^^^^^^^^^^^^^^^^^^
+   = put a copy there:           clone(one)
+   = let the list have pointers: list[Player]
+
+main.crn:25:11: type: `more` may already have been given away
+   |
+25 |     print(len(more))
+   |           ^^^^^^^^^
+   = give it a new value first: more = ...

@@ -134,7 +134,7 @@ fn item_of(ty: &Type) -> Type {
 }
 
 /// The types of the keys and the values of a dict.
-fn entry_of(ty: &Type) -> (Type, Type) {
+pub(super) fn entry_of(ty: &Type) -> (Type, Type) {
     match ty {
         Type::Dict(key, value) => ((**key).clone(), (**value).clone()),
         _ => (Type::None, Type::None),

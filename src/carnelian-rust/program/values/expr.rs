@@ -263,6 +263,8 @@ pub enum ExprKind {
     Sort(Box<Sort>),
     /// A new list in order.
     Sorted(Box<Sort>),
+    /// The item that would be the first in this order.
+    Best(Box<Sort>),
     /// Whether something holds for one item, or for all of them.
     Test(Box<Test>),
     /// A text with values in it.

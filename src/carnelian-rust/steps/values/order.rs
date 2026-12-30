@@ -33,6 +33,19 @@ impl Writer {
         place
     }
 
+    /// The best item of a list by its key, which stays where it is. Of several that are as good it is the first.
+    pub fn best(&mut self, sort: &Sort) -> Slot {
+        let list = self.value(&sort.list);
+        let keys = sort.key.as_ref().map(|key| self.keys(list, key));
+
+        let is_last = sort.reverse.is_some();
+        let at = self.call(Does::Best { is_last }, vec![keys.unwrap_or(list)], Type::Int);
+        let into = self.slot(sort.ty.clone());
+        let place = Place { root: list, path: vec![Link::Item(at)] };
+        self.push(Step::Name { into, place });
+        into
+    }
+
     /// Moves all items from one list to another.
     fn moves_all(&mut self, from: Slot, to: Slot) {
         self.push(Step::Call { into: None, does: Does::MovesAll, args: vec![from, to] });

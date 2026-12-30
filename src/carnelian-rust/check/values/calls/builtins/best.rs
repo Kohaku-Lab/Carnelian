@@ -70,10 +70,7 @@ impl Checker {
                 }
 
                 let item = sort.ty.clone();
-                let list = Type::List(Box::new(item.clone()));
-                let of = Box::new(made(ExprKind::Sorted(Box::new(sort)), list));
-                let at = Box::new(made(ExprKind::Int(0), Type::Int));
-                let yes = made(ExprKind::Index { of, at }, item);
+                let yes = made(ExprKind::Best(Box::new(sort)), item);
                 let yes = if no.ty != yes.ty {
                     made(ExprKind::Some(Box::new(yes)), no.ty.clone())
                 } else {

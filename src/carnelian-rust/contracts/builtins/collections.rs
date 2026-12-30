@@ -9,6 +9,11 @@ const PUT: &[Use] = &[Use::Change, Use::Keep];
 /// Finding a key may run the methods of the program for it.
 const FINDS: &[Runs] = &[Runs::Hashes, Runs::Equals];
 
+/// What `extend` does with things that stand right in a list: they go over to this one.
+pub fn moves_in() -> Contract {
+    Contract::change("{0}.extend({1})").uses(&[Use::Change, Use::Take])
+}
+
 /// A method of a list.
 pub fn of_list(method: Method) -> Option<Contract> {
     Some(match method {

@@ -48,6 +48,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::EntryMut, "entry_mut"),
     (Helper::Exact, "exact"),
     (Helper::First, "first"),
+    (Helper::FirstAt, "first_at"),
     (Helper::Hash, "hash"),
     (Helper::HashAll, "hash_all"),
     (Helper::HashOwn, "hash_own"),

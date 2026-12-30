@@ -33,6 +33,7 @@ impl Writer {
             ExprKind::Test(test) => self.tested(test),
             ExprKind::Sort(sort) => self.sorted(sort, false),
             ExprKind::Sorted(sort) => self.sorted(sort, true),
+            ExprKind::Best(sort) => self.best(sort),
             _ => return None,
         })
     }

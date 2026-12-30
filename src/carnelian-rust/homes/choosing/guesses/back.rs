@@ -46,6 +46,9 @@ impl Deciding<'_> {
             if kept.is_part && matches!(self.kinds[other], Kind::View(_)) && self.is_guess(other) {
                 self.kinds[other] = Kind::Item;
                 self.keeps_names(other);
+            } else if matches!(self.kinds[other], Kind::View(_)) && self.is_guess(other) {
+                // Another name for the whole thing has to know of the names for its parts, too.
+                self.goes_back(other);
             } else if self.kinds[other] == Kind::Own && self.is_guess(other) {
                 self.kinds[other] = Kind::Shared;
             }

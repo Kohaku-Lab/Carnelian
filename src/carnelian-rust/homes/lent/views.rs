@@ -1,18 +1,19 @@
 //! What a function only borrows stays with whoever lent it.
 
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::homes::lent::holding::held;
+use crate::homes::lent::holding::{doubled, held};
 use crate::homes::lent::saying::said;
 use crate::homes::lent::Lends;
 use crate::source::Span;
-use crate::steps::{Body, Does, Line, Slot, Step};
+use crate::steps::{Body, Does, Kept, Line, Slot, Step};
 use crate::types::Type;
 
 /// Everything that keeps a `view` for longer than the function runs, or lends it twice at once, and what
 /// would let something that stands in a list be somewhere else, too.
 pub fn kept(body: &Body, lends: &Lends) -> Vec<Diagnostic> {
     let mut found = Vec::new();
-    if body.slots.iter().any(|slot| slot.is_view || slot.is_part) {
+    let matters = |slot: &Kept| slot.is_view || slot.is_part || slot.ty.has_own_parts();
+    if body.slots.iter().any(matters) {
         lines(body, &body.lines, lends, &mut found);
     }
     found
@@ -37,6 +38,10 @@ fn lines(body: &Body, all: &[Line], lends: &Lends, found: &mut Vec<Diagnostic>) 
                 && (one.given.is_some() || !matches!(line.step, crate::steps::Step::Name { .. }))
         });
         found.extend(views.map(|slot| refused(body, slot, line.span)));
+
+        if let Step::Call { into, does, args } = &line.step {
+            found.extend(doubled(body, *into, does, args).map(|slot| twice(body, slot, line)));
+        }
 
         let parts = moved(body, &line.step, &stays);
         found.extend(parts.into_iter().map(|slot| taken(body, slot, line)));
@@ -79,6 +84,28 @@ fn taken(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
         _ => wrong.or("put a copy there", format!("clone({name})")),
     }
     .or("let the list have pointers", format!("list[{}]", body.slots[slot].ty))
+}
+
+/// Says that an operation would have the things of a list in a second one.
+fn twice(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
+    let ty = &body.slots[slot].ty;
+    let name = said(body, slot).map(|(name, _)| name);
+    let what = name.as_ref().map_or_else(|| "a list".to_owned(), |name| format!("`{name}`"));
+    let message = format!("this would have what stands right in {what} in another place, too");
+    let wrong = Diagnostic::new(Kind::Type, line.span, message);
+
+    let name = name.unwrap_or_else(|| "xs".to_owned());
+    let (copies, pointers) = match ty {
+        Type::Dict(key, item) => (
+            format!("{{key: clone(one) for key, one in {name}.items()}}"),
+            format!("dict[{key}, {}]", item.held()),
+        ),
+        Type::List(item) => {
+            (format!("[clone(one) for one in {name}]"), format!("list[{}]", item.held()))
+        }
+        _ => return wrong,
+    };
+    wrong.or("make copies first", copies).or("let it have pointers", pointers)
 }
 
 /// Says that a parameter is only lent.

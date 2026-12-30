@@ -2,7 +2,8 @@
 
 use crate::contracts::Use;
 use crate::homes::choosing::operation;
-use crate::steps::{Body, Does, Link, Slot, Step, Way};
+use crate::steps::{Body, Does, Link, Seen, Slot, Step, Way};
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 /// The slots whose objects somebody has after this step. `stays` says which arguments of a function of the
@@ -72,7 +73,19 @@ pub fn doubles(
         return true;
     }
 
-    let has_own = args.iter().any(|arg| body.slots[*arg].ty.has_own_parts());
-    let row = operation(body, does, args, into).filter(|_| has_own);
-    row.is_some_and(|row| row.shares || row.leaves_it())
+    doubled(body, into, does, args).is_some()
+}
+
+/// The list or the dict whose `own` things a builtin operation would have somewhere else, too.
+pub fn doubled(body: &Body, into: Option<Slot>, does: &Does, args: &[Slot]) -> Option<Slot> {
+    let of = args.iter().find(|arg| body.slots[**arg].ty.has_own_parts())?;
+    let does = does.itself();
+    let is_of_keys =
+        matches!(does, Does::Entry(Seen::Keys) | Does::Part(Method::Keys) | Does::Items);
+    if is_of_keys && matches!(body.slots[*of].ty.bare(), Type::Dict(..)) {
+        return None;
+    }
+
+    let row = operation(body, does, args, into)?;
+    (row.shares || row.leaves_it()).then_some(*of)
 }

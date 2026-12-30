@@ -76,7 +76,7 @@ impl Plain<'_> {
             (Type::List(item), 1) => item.as_ref(),
             _ => first,
         };
-        if matches!(does, Does::Builtin(Function::Max)) {
+        if matches!(does, Does::Builtin(Function::Max) | Does::Best { is_last: true }) {
             return self.words().reverse_order(item);
         }
         self.words().order(item)

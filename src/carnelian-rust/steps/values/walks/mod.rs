@@ -4,6 +4,7 @@ mod start;
 
 use crate::program::{Comparison, Each, Expr, Failing, Op};
 use crate::steps::below::goes_to;
+use crate::steps::values::walks::start::entry_of;
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Kind, Link, Place, Seen, Shape, Slot, Step, Way};
 use crate::types::Type;
@@ -164,6 +165,31 @@ impl Writer {
         self.push(Step::Loop { way, body });
     }
 
+    /// The next entry of a dict or a set. Behind the last one it goes `end`.
+    fn next_entry(&mut self, (of, walk): (Slot, Slot), seen: Seen, item: &Type, end: Way) -> Got {
+        // What stands right in a dict stays there, and gets a name by its key.
+        if seen != Seen::Keys && self.slots[of].ty.has_own_parts() {
+            let (key, value) = entry_of(&self.slots[of].ty);
+            let next = (Does::Entry(Seen::Keys), vec![walk, of]);
+            let key = self.next_of_walk(next, &key, None, end);
+
+            let into = self.slot(value.held().clone());
+            let place = Place { root: of, path: vec![Link::Key(key)] };
+            self.push(Step::Name { into, place });
+            return match seen {
+                Seen::Pairs => Got::Several(vec![Got::One(key), Got::One(into)]),
+                _ => Got::One(into),
+            };
+        }
+
+        let next = (Does::Entry(seen), vec![walk, of]);
+        let pair = self.next_of_walk(next, item, None, end);
+        let (Seen::Pairs, Type::Tuple(types)) = (seen, item) else { return Got::One(pair) };
+
+        let part = |(at, ty): (usize, &Type)| Got::One(self.part(pair, Link::Part(at), ty.clone()));
+        Got::Several(types.iter().enumerate().map(part).collect())
+    }
+
     /// The next item. Behind the last one it goes `end`.
     fn next(&mut self, walk: &Walk<'_>, end: Way) -> Got {
         match walk {
@@ -176,15 +202,7 @@ impl Writer {
             }
 
             Walk::Entries { of, walk, seen, item } => {
-                let next = (Does::Entry(*seen), vec![*walk, *of]);
-                let pair = self.next_of_walk(next, item, None, end);
-                let (Seen::Pairs, Type::Tuple(types)) = (seen, item) else {
-                    return Got::One(pair);
-                };
-                let part = |(at, ty): (usize, &Type)| {
-                    Got::One(self.part(pair, Link::Part(at), ty.clone()))
-                };
-                Got::Several(types.iter().enumerate().map(part).collect())
+                self.next_entry((*of, *walk), *seen, item, end)
             }
             Walk::Beside(all) => Got::Several(all.iter().map(|one| self.next(one, end)).collect()),
 

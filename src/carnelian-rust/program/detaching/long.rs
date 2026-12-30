@@ -18,7 +18,7 @@ pub fn is_slow(value: &Expr) -> bool {
         }
         ExprKind::Comprehension(_) | ExprKind::DictComprehension(_) => true,
         ExprKind::SetComprehension(_) | ExprKind::Test(_) => true,
-        ExprKind::Sort(_) | ExprKind::Sorted(_) | ExprKind::Rust(_) => true,
+        ExprKind::Sort(_) | ExprKind::Sorted(_) | ExprKind::Best(_) | ExprKind::Rust(_) => true,
         _ => false,
     }
 }

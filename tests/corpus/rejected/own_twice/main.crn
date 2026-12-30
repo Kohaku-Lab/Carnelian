@@ -1,0 +1,25 @@
+"""What stands right in a list or a dict is there and nowhere else."""
+
+
+class Player:
+    name: str
+    hp: int
+
+
+def team() -> list[own Player]:
+    result: list[own Player] = [Player("ann", 1), Player("bo", 2)]
+    return result
+
+
+def main():
+    all = team()
+    print(len(all.copy()), len(all[1:]), len(all + team()))
+    for one in sorted(all, key=lambda one: one.hp):
+        print(one.name)
+
+    by_name: dict[str, own Player] = {}
+    print(len(list(by_name.values())))
+
+    more = team()
+    all.extend(more)
+    print(len(more))

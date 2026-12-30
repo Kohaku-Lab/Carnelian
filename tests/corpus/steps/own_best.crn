@@ -1,0 +1,50 @@
+"""The best of several things, those of a dict, and all of a list that go over to another one."""
+
+
+class Player:
+    name: str
+    hp: int
+
+
+def named(names: list[str]) -> list[own Player]:
+    result: list[own Player] = []
+    for name in names:
+        result.append(Player(name, len(name) * 3 % 7))
+    return result
+
+
+def main():
+    team = named(["ann", "bo", "cyra", "dora"])
+    print([one.hp for one in team])
+
+    low = min(team, key=lambda one: one.hp)
+    low.hp += 10
+    print(low.name, max(team, key=lambda one: one.hp).name, [one.hp for one in team])
+    print(max(team, key=lambda one: one.hp // 100).name, min(team, key=lambda one: one.name).name)
+
+    team.extend(named(["eve"]))
+    more = named(["fay", "gus"])
+    team.extend(more)
+    team.insert(0, Player("di", 9))
+    print([one.name for one in team])
+    print(team.pop().name, len(team))
+
+    by_name: dict[str, own Player] = {}
+    for one in team:
+        by_name[one.name] = clone(one)
+    for name, one in by_name.items():
+        if name < "c":
+            one.hp += 1
+    for one in by_name.values():
+        one.hp *= 2
+    print([f"{name}={one.hp}" for name, one in by_name.items()])
+    print(list(by_name), sum(one.hp for one in by_name.values()))
+
+    team.sort(key=lambda one: one.hp, reverse=True)
+    print([one.name for one in team])
+
+    pairs = [("b", 2), ("a", 2), ("c", 1)]
+    print(max(pairs, key=lambda one: one[1]), min(pairs, key=lambda one: one[0]))
+    print(max([3.5, 1.0], default=0.0), max("ab", "b", key=lambda one: len(one)))
+    empty: list[Player] = []
+    print(max(empty, key=lambda one: one.hp, default=None) is None)

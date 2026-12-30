@@ -149,18 +149,13 @@ impl Checker {
         sort.reverse = (function == Function::Max).then(|| made(ExprKind::Bool(true), Type::Bool));
 
         let ty = sort.ty.clone();
-        let make_index = |sort: Sort| {
-            let sorted = made(ExprKind::Sorted(Box::new(sort)), Type::List(Box::new(ty.clone())));
-            let at = made(ExprKind::Int(0), Type::Int);
-            made(ExprKind::Index { of: Box::new(sorted), at: Box::new(at) }, ty.clone())
-        };
+        let best = |sort: Sort| made(ExprKind::Best(Box::new(sort)), ty.clone());
 
         if held.is_some() && sort.list.may_act_or_stop() {
-            return self.once("items", sort.list, |_, list| {
-                wrap_held(make_index(Sort { list, ..sort }), held)
-            });
+            return self
+                .once("items", sort.list, |_, list| wrap_held(best(Sort { list, ..sort }), held));
         }
-        let result = wrap_held(make_index(sort), held);
+        let result = wrap_held(best(sort), held);
         (result.kind, result.ty)
     }
 

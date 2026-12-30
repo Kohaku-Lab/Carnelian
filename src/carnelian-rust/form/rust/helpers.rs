@@ -80,6 +80,7 @@ pub enum Helper {
     Exact,
     /// Gives the first of several values, in some order.
     First,
+    FirstAt,
     /// Checks a byte slice against the length required by a Rust array.
     ByteArray,
     /// Gives an int as one of another size.

@@ -93,7 +93,7 @@ impl Expr {
             ExprKind::Format(pieces) => pieces.iter().filter_map(Piece::value).collect(),
             ExprKind::Repeat { of, times } => vec![of, times],
 
-            ExprKind::Sort(one) | ExprKind::Sorted(one) => {
+            ExprKind::Sort(one) | ExprKind::Sorted(one) | ExprKind::Best(one) => {
                 let key = one.key.iter().map(|key| &key.value);
                 std::iter::once(&one.list).chain(key).chain(&one.reverse).collect()
             }
@@ -140,7 +140,7 @@ impl Expr {
                 vars.extend(one.each.levels().flat_map(|each| &each.items))
             }
             ExprKind::Test(one) => vars.extend(one.each.levels().flat_map(|each| &each.items)),
-            ExprKind::Sort(one) | ExprKind::Sorted(one) => {
+            ExprKind::Sort(one) | ExprKind::Sorted(one) | ExprKind::Best(one) => {
                 vars.extend(one.key.as_ref().map(|key| key.item))
             }
             _ => {}

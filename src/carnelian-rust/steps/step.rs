@@ -265,6 +265,10 @@ pub enum Does {
         by_keys: bool,
         has_reverse: bool,
     },
+    /// The number of the item that comes before all others in a list, or behind them.
+    Best {
+        is_last: bool,
+    },
     /// Moves all items of a list into another one, which has to be empty.
     MovesAll,
     /// What is in something now, as a new list.

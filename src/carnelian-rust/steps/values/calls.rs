@@ -135,6 +135,13 @@ impl Writer {
     /// An update reads the other collection before changing what may be the same one.
     fn method_call(&mut self, method: Method, of: &Expr, args: &[Expr]) -> (Does, Vec<Slot>) {
         let mut slots = self.with(of, args);
+
+        // Things that stand right in a list go over to the other one.
+        if method == Method::Extend && of.ty.has_own_parts() {
+            slots[1] = self.hands_over(slots[1]);
+            return (Does::Part(method), slots);
+        }
+
         let updates = matches!(
             method,
             Method::Extend

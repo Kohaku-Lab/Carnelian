@@ -20,6 +20,9 @@ pub fn changes(method: Method, of: &Type) -> bool {
 /// A method of a type of the language, with so many arguments besides what it belongs to.
 pub fn of_method(method: Method, of: &Type, count: usize) -> Option<Contract> {
     match of {
+        Type::List(_) if method == Method::Extend && of.has_own_parts() => {
+            Some(collections::moves_in())
+        }
         Type::List(_) => collections::of_list(method),
         Type::Dict(..) => collections::of_dict(method, count),
         Type::Set(_) => collections::of_set(method),

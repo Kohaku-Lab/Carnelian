@@ -1,21 +1,19 @@
 weakest
-call t2 = Items(players)
-make t3 = []
-call t4 = Count(t2)
-make t5 = Int(0)
-make t6 = Int(1)
-call walk7 = Range { is_back: false }(t5, t4, t6)
+make t2 = []
+call t3 = Count(players)
+make t4 = Int(0)
+make t5 = Int(1)
+call walk6 = Range { is_back: false }(t4, t3, t5)
 loop 1:
-  call t8 = Next(walk7)
-  open t8 as Some(t9), or
+  call t7 = Next(walk6)
+  open t7 as Some(t8), or
     leave behind 1
-  name one = t2[t9]
-  name t10 = one.hp
-  call Part(Append)(t3, t10)
-call Order { by_keys: true, has_reverse: false }(t2, t3)
-make t11 = Int(0)
-name t12 = t2[t11]
-leave to the caller with t12
+  name one = players[t8]
+  name t9 = one.hp
+  call Part(Append)(t2, t9)
+call t10 = Best { is_last: false }(t2)
+name t11 = players[t10]
+leave to the caller with t11
 
 main
 make t6 = Text("ann")

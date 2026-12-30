@@ -60,7 +60,7 @@ fn row(
         PutSlice { .. } => Contract::change("{slice}").shares().moves(Moves::All),
         Swap => Contract::change("crn::swap({0}, {1}, {2}, {line})").moves(Moves::All),
 
-        Order { .. } => Contract::change("{sort}").moves(Moves::All).runs(&[Runs::Orders]),
+        Best { .. } | Order { .. } => ordered(does),
         MovesAll => moved(),
         Count => Contract::of("({0}.len() as i64)"),
         HasCount(_) => Contract::of("{has_count}").gives(Gives::Nothing),
@@ -114,6 +114,15 @@ fn deleted(first: &Type) -> Contract {
             .runs(&[Runs::Hashes, Runs::Equals]),
         _ => Contract::change("let _ = crn::pop({0}, {1}, {line})").moves(Moves::Behind(1)),
     }
+}
+
+/// A list that is brought into order, or the number of the item that would be the first then.
+fn ordered(does: &Does) -> Contract {
+    let made = match does {
+        Does::Best { .. } => Contract::of("crn::first_at({candidates}, {line}, {order})"),
+        _ => Contract::change("{sort}").moves(Moves::All),
+    };
+    made.runs(&[Runs::Orders])
 }
 
 /// Each source as a fresh list.

@@ -95,6 +95,8 @@ impl Plain<'_> {
         let is_borrowed = matches!(self.homes.kinds[slot], Home::View(_) | Home::Change(_));
         match &self.body.slots[slot].ty {
             ty if ty.is_plain() => name,
+            // One more reference is as good as this one.
+            _ if self.anywhere[slot] => name,
             Type::Str if is_borrowed => name.method("to_owned", vec![]),
             Type::Bytes if is_borrowed => name.method("to_vec", vec![]),
             _ => name.method("clone", vec![]),
@@ -116,6 +118,12 @@ impl Plain<'_> {
         let name = self.name(slot);
         if held != Held::TakeOut {
             return if held == Held::Copy { self.another(slot) } else { name };
+        }
+
+        if ty.has_own_parts() {
+            let at = Expr::Text(self.places.said(self.span).trim_end_matches(": ").to_owned());
+            let args = vec![name, at];
+            return Expr::Call { function: "carnelian_std::own::Given::given".into(), args };
         }
 
         let line = self.places.line(self.span);
