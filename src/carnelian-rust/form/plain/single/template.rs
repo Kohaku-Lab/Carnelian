@@ -73,7 +73,7 @@ impl Plain<'_> {
         }
 
         vec![Err(match (sign, contract.use_of(at)) {
-            (Some('&'), _) => self.compared(slot),
+            (Some('&'), _) => self.key(slot),
             (Some(_), _) => self.maybe(slot),
             (None, Use::Change) if self.has_names(slot) => {
                 let of = self.asked(slot, contract.moves, args);
@@ -104,15 +104,6 @@ impl Plain<'_> {
             ty if ty.is_plain() => name,
             Type::Str | Type::Bytes => name.method("as_deref", vec![]),
             _ => name.method("as_ref", vec![]),
-        }
-    }
-
-    /// A reference to a thing as others keep it, to find the same one among them.
-    fn compared(&mut self, slot: Slot) -> Expr {
-        let ty = &self.body.slots[slot].ty;
-        match ty.is_plain() {
-            true => self.name(slot).borrow(),
-            false => self.lent(slot),
         }
     }
 

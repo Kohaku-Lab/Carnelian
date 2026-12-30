@@ -65,6 +65,9 @@ impl Plain<'_> {
             does => match crate::homes::operation(self.body, does, args, into) {
                 Some(contract) if !contract.rust.is_empty() => {
                     self.note_operation(&contract, does, args, into);
+                    if let Some(found) = self.looked_for(does, args) {
+                        return found;
+                    }
                     self.filled(&contract, line, (does, args), into)
                 }
                 _ => self.no_rust(&format!("{does:?}")),
@@ -93,7 +96,7 @@ impl Plain<'_> {
     }
 
     /// Whether a slot has a class's object that may stand right in something else.
-    fn stands(&self, slot: Slot) -> bool {
+    pub(super) fn stands(&self, slot: Slot) -> bool {
         let is_part = self.homes.kinds[slot] == Home::Item || self.homes.guests[slot];
         (is_part || self.anywhere[slot]) && matches!(self.body.slots[slot].ty, Type::Class(..))
     }

@@ -265,8 +265,8 @@ pub struct Function {
     pub doc: Option<String>,
     /// The `&self` or `&mut self` of a method.
     pub receiver: Option<&'static str>,
-    /// The type of the object, where a method takes it wherever it stands.
-    pub anywhere: Option<String>,
+    /// The object as a parameter, where a method takes it wherever it stands.
+    pub anywhere: Option<Param>,
     pub params: Vec<Param>,
     pub gives: Option<String>,
     /// Whether what it gives is a `Result`.

@@ -114,15 +114,16 @@ fn parameters(
         .collect()
 }
 
-/// The type of the object of a method that takes it wherever it stands.
+/// The object of a method that takes it wherever it stands. Its name comes with the lines.
 fn anywhere(
     program: &program::Program,
     one: &program::Function,
     class: Option<&str>,
-) -> Option<String> {
+) -> Option<rust::Param> {
     let me = one.receiver.and(one.vars.first()).filter(|me| !me.is_view && one.name != INIT)?;
     let is_it = program.takes_anywhere(&name_of(&one.name, class), 0, &me.ty);
-    is_it.then(|| layout::anywhere(&me.ty))
+    let ty = layout::anywhere(&me.ty);
+    is_it.then(|| rust::Param { mutable: false, name: String::new(), ty })
 }
 
 /// The type of what a function gives.

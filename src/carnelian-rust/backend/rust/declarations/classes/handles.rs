@@ -5,7 +5,7 @@ use crate::backend::rust::declarations::classes::written::{
 };
 use crate::backend::rust::declarations::functions::{function, head};
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{Function, Param, Struct};
+use crate::form::rust::{Function, Struct};
 use crate::layout::has_upper;
 
 /// The data constructor uses a handle when the initializer calls methods on `self`.
@@ -29,8 +29,7 @@ pub fn data(out: &mut Rust, one: &Struct) {
 
     // What a method does is with the data, for an object that stands anywhere.
     for method in &one.methods {
-        let Some(ty) = &method.anywhere else { continue };
-        let this = Param { mutable: false, name: "this".to_owned(), ty: ty.clone() };
+        let Some(this) = method.anywhere.clone() else { continue };
         let params = std::iter::once(this).chain(method.params.iter().cloned()).collect();
         out.line(0, "", None);
         function(out, 1, &Function { receiver: None, params, ..method.clone() });

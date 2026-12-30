@@ -46,7 +46,13 @@ impl Names {
                     || body.slots[slot].ty.is_plain() =>
                 {
                     names.taken.insert(THIS.to_owned());
-                    THIS.to_owned()
+
+                    let is_unread = is_anywhere && unread[slot];
+                    if is_unread {
+                        format!("_{THIS}")
+                    } else {
+                        THIS.to_owned()
+                    }
                 }
 
                 true => "self".to_owned(),

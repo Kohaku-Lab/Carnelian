@@ -161,6 +161,9 @@ impl<'a> Plain<'a> {
         }
 
         let me = given.first().filter(|_| made.receiver.is_some()).copied();
+        if let (Some(param), Some(slot)) = (&mut made.anywhere, me) {
+            param.name = self.names.of(slot).to_owned();
+        }
         made.body = me.and_then(|slot| self.me(slot)).into_iter().collect();
         let lines = self.lines(&self.body.lines);
         made.body.extend(lines);

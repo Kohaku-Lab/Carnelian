@@ -77,6 +77,7 @@ const TABLE: &[Row] = &[
     (Helper::ItemMut, include_str!("sources/lists/parts/item_mut.rs")),
     (Helper::Join, include_str!("sources/lists/whole/join.rs")),
     (Helper::Lines, include_str!("sources/files/open/lines.rs")),
+    (Helper::Among, include_str!("sources/pointers/lent/among.rs")),
     (Helper::ListCount, include_str!("sources/lists/search/list_count.rs")),
     (Helper::ListIndex, include_str!("sources/lists/search/list_index.rs")),
     (Helper::ListRemove, include_str!("sources/lists/search/list_remove.rs")),
@@ -163,6 +164,8 @@ const TABLE: &[Row] = &[
     (Helper::WriteText, include_str!("sources/files/write_text.rs")),
     (Helper::Zfill, include_str!("sources/texts/pad/zfill.rs")),
     (Helper::Zeros, include_str!("sources/texts/writing/zeros.rs")),
+    (Helper::Seen, include_str!("sources/pointers/lent/seen.rs")),
+    (Helper::SeenKey, include_str!("sources/pointers/lent/seen_key.rs")),
     (Helper::Unchanged, include_str!("sources/stops/unchanged.rs")),
     (Helper::Words, include_str!("sources/texts/parts/words.rs")),
 ];

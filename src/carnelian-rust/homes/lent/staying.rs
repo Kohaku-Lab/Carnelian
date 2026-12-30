@@ -26,10 +26,6 @@ pub fn lends(program: &Program, bodies: &[(String, Body)], above: &Above) -> Len
         if one.is_async || !one.decorators.is_empty() {
             all.clear();
         }
-        // Rust calls the methods behind its operators with a pointer.
-        if class.is_some() && one.name.starts_with("__") {
-            all.remove(&0);
-        }
     }
 
     // One that hands it on keeps it if the other one does, until nothing new is found.

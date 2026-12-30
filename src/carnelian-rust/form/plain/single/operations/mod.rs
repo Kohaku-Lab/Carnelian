@@ -1,6 +1,7 @@
 //! The words in a template that depend on the types or the operation's other arguments.
 
 mod edits;
+mod lent;
 mod questions;
 
 use crate::contracts::Use;

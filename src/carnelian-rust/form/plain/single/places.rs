@@ -160,6 +160,7 @@ impl Plain<'_> {
     pub(crate) fn key(&mut self, key: Slot) -> Expr {
         match self.body.slots[key].ty.is_plain() {
             true => self.name(key).borrow(),
+            false if self.stands(key) => self.seen_key(key),
             false => self.lent(key),
         }
     }

@@ -122,11 +122,9 @@ pub enum Helper {
     Join,
     /// Goes through a file line by line.
     Lines,
-    /// Counts occurrences of an item in a list.
+    /// Counts an item in a list, finds its index, or removes the first one.
     ListCount,
-    /// Finds the index of an item in a list.
     ListIndex,
-    /// Removes the first matching item from a list.
     ListRemove,
     /// Stops because a value is empty.
     Nothing,
@@ -254,14 +252,17 @@ pub enum Helper {
     Whole,
     /// Gives the pieces of a text between its space.
     Words,
-    /// Writes a text to an open file.
+    /// Writes a text to an open file, or a whole file.
     Write,
-    /// Writes a file.
     WriteText,
     /// Fills up a number with zeros.
     Zeros,
     /// Goes on through a dict or a set, or stops because entries came or went.
     Unchanged,
+    /// An object that is only lent: among the items of a list, to compare it, or as a key.
+    Among,
+    Seen,
+    SeenKey,
 }
 
 impl Helper {

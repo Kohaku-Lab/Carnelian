@@ -21,6 +21,10 @@ impl Plain<'_> {
                 return asked;
             }
         }
+        if let Some(compared) = self.compared_by_data(op, a, b) {
+            return compared;
+        }
+
         let zero = Expr::Float(0.0);
         let result = match (left, right) {
             (Type::Int, Type::Float) => self.help(Helper::Exact, vec![x, y]),
@@ -85,7 +89,7 @@ impl Plain<'_> {
     }
 
     /// Whether a type is a class with an `__eq__` of its own.
-    fn has_equals(&self, ty: &Type) -> bool {
+    pub(super) fn has_equals(&self, ty: &Type) -> bool {
         let Type::Class(name, _) = ty else { return false };
         let mut all = self.program.classes.iter().chain(&self.program.others);
         !name.is_error && all.any(|one| one.name == *name && one.says.equal)
@@ -157,7 +161,14 @@ impl Plain<'_> {
             }
         }
 
-        let key = if ty.is_plain() { self.name(item).borrow() } else { self.lent(item) };
+        if self.stands(item) && matches!(wanted, Type::List(_)) {
+            let name = self.names.fresh("entry");
+            let is_it = self.seen_object(item).method("is", vec![Expr::name(&name)]);
+            let test = Expr::Closure { params: vec![name], value: Box::new(is_it) };
+            return list.method("iter", vec![]).method("any", vec![test]);
+        }
+
+        let key = self.key(item);
         if let Type::List(inner) = wanted {
             // A number is what it says. A float may be none at all, and still be the one that is there.
             if matches!(inner.as_ref(), Type::Int | Type::Bool) && inner.as_ref() == ty {

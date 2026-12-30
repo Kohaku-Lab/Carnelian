@@ -1,0 +1,91 @@
+"""An object that is only lent can be compared and looked for, as any other."""
+
+
+class Card:
+    suit: str
+    number: int
+
+    def __eq__(self, other: Card) -> bool:
+        print("equal", self.number, other.number)
+        return self.number == other.number
+
+    def __hash__(self) -> int:
+        print("hash", self.number)
+        return self.number
+
+    def __lt__(self, other: Card) -> bool:
+        return self.number < other.number
+
+    def __str__(self) -> str:
+        return f"{self.suit}{self.number}"
+
+
+class Point:
+    x: float
+    names: list[str]
+
+
+class Never:
+    n: int
+
+    def __eq__(self, other: Never) -> bool:
+        return False
+
+
+def in_list(cards: view list[Card], one: view Card):
+    print(one in cards, one not in cards)
+    print(cards.count(one), cards.index(one), cards.index(one, 1))
+
+
+def in_places(places: view dict[Card, str], one: view Card):
+    print(one in places)
+    print(places[one], places.get(one), places.get(one, "none"))
+
+
+def in_set(cards: view set[Card], one: view Card):
+    print(one in cards)
+
+
+def changed(
+    mutable cards: list[Card],
+    mutable places: dict[Card, int],
+    mutable some: set[Card],
+    one: view Card,
+):
+    cards.remove(one)
+    print(places[one] + 5)
+    print(len(cards), places.pop(one), len(places))
+    some.discard(one)
+    print(len(some))
+
+
+def two(one: view Card, other: view Card):
+    print(one == other, one != other)
+    print(one < other, one > other, str(one), other)
+
+
+def by_fields(points: view list[Point], one: view Point):
+    print(one in points, points.count(one), points.index(one))
+    print(one == points[1], one != points[0], points[1] == one)
+
+
+def same(all: view list[Never], one: view Never):
+    print(one in all, all.count(one), one == one, one == all[1])
+
+
+def main():
+    two(Card("a", 1), Card("b", 2))
+    one = Card("c", 3)
+    two(one, one)
+    in_list([Card("d", 4), one, Card("e", 3)], one)
+    in_places({Card("f", 3): "three", Card("g", 5): "five"}, one)
+    in_set({Card("h", 6)}, one)
+    cards = [Card("i", 3), one]
+    places = {one: 1, Card("j", 7): 2}
+    some = {Card("k", 3)}
+    changed(cards, places, some, one)
+
+    point = Point(1.5, ["a"])
+    by_fields([Point(2.0, []), point, Point(1.5, ["a"])], point)
+    never = Never(1)
+    same([Never(1), never], never)

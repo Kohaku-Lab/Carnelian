@@ -73,6 +73,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::ItemMut, "item_mut"),
     (Helper::Join, "join"),
     (Helper::Lines, "lines"),
+    (Helper::Among, "among"),
     (Helper::ListCount, "list_count"),
     (Helper::ListIndex, "list_index"),
     (Helper::ListRemove, "list_remove"),
@@ -160,6 +161,8 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::Zfill, "zfill"),
     (Helper::Zeros, "zeros"),
     (Helper::Unchanged, "unchanged"),
+    (Helper::Seen, "Seen"),
+    (Helper::SeenKey, "SeenKey"),
     (Helper::Words, "words"),
 ];
 
