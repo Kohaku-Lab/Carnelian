@@ -1,6 +1,7 @@
 //! How many values a call has to give.
 
 use crate::check::checker::{Checker, Head};
+use crate::check::values::fitted;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
@@ -97,7 +98,8 @@ impl Checker {
                 if let ExprKind::Call { function, .. } = &value.kind {
                     self.call_effects(&(None, function.clone()), &[], &value.ty, span);
                 }
-                value
+                let value = fitted(value, &param.ty);
+                self.passed_value(param, value)
             })
             .collect()
     }

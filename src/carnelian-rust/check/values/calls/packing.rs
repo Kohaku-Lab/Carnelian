@@ -6,7 +6,7 @@ use crate::check::checker::{Checker, Head};
 use crate::check::declarations::Choice;
 use crate::check::values::calls::Given;
 use crate::diagnostics::Kind;
-use crate::program::{self, ExprKind, Passing, Role, VarId};
+use crate::program::{self, ExprKind, Passing, VarId};
 use crate::source::Span;
 use crate::syntax::tree::{Arg, Expr, ExprKind as Written, Name};
 use crate::syntax::write_value;
@@ -94,20 +94,7 @@ impl Checker {
         let mut waiting = Vec::new();
         for (i, (_, name, part, reads)) in active.into_iter().enumerate() {
             let name = format!("{name}_{i}");
-            let (ty, span) = (part.ty.clone(), part.span);
-            let var = self.variable(&name, ty, Role::Waiting, span);
-            let value = std::mem::replace(part, self.local(var, span));
-
-            let value = match value.kind {
-                ExprKind::Give(inner) => {
-                    part.kind = ExprKind::Give(Box::new(self.local(var, span)));
-                    *inner
-                }
-                _ if reads => snapshot(value),
-                _ => value,
-            };
-            self.land(var, &value);
-            waiting.push((var, value));
+            waiting.push(self.save_argument(&name, part, reads));
         }
         waiting
     }

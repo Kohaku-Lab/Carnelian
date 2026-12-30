@@ -38,6 +38,40 @@ def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
     assert ran.stdout.splitlines() == said.getvalue().splitlines()
 
 
+def test_owned_defaults_are_fresh(tmp_path: Path, fixed_folder: Path):
+    """Each default value belongs to one object, including its nested lists."""
+    program = tmp_path / "owned.crn"
+    program.write_text(
+        """class Point:
+    x: int = 1
+
+
+class Box:
+    point: own Point = Point()
+    items: own list[list[int]] = [[1]]
+
+
+def main():
+    a = Box()
+    b = Box()
+    a.items[0].append(2)
+    a.point.x = 3
+    print(a.items, b.items, a.point.x, b.point.x)
+""",
+        encoding="utf-8",
+    )
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+        cwd=fixed_folder,
+        check=False,
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout.splitlines() == ["[[1, 2]] [[1]] 3 1"]
+
+
 def test_an_owner_cannot_take_a_shared_list(tmp_path: Path, fixed_folder: Path):
     """The two names stay separate even when neither is reassigned."""
     program = tmp_path / "aliases.crn"

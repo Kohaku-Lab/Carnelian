@@ -162,7 +162,7 @@ impl Lowerer<'_> {
                 .default
                 .as_ref()
                 .filter(|_| one.maker.is_none() && hidden.contains(&at))
-                .map(|default| self.first_value(&default.value, field.boxed));
+                .map(|default| self.first_value(&default.value, field));
 
             let rust = field_name(&field.name, one.is_error);
             let public = is_public(&field.name);

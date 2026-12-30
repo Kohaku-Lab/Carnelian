@@ -3,6 +3,7 @@
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::{with_types, Choice};
 use crate::check::values::calls::counts::missing;
+use crate::check::values::calls::packing::snapshot;
 use crate::check::values::{fitted, opened};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Param, Role, VarId};
@@ -176,21 +177,29 @@ impl Checker {
 
         arg: &tree::Expr,
     ) -> Expr {
+        if param.mode != Mode::Mutable {
+            return self.passed_value(param, value);
+        }
+
         // What is changed is the value itself, whichever of several types it has.
         let value = match value.kind {
-            ExprKind::AsAny(inner) if param.mode == Mode::Mutable => *inner,
+            ExprKind::AsAny(inner) => *inner,
             kind => Expr { kind, ..value },
         };
+        if !self.need_place(&value) {
+            return self.broken_at(value.span);
+        }
+        self.change_by_call(key, &value, &write_value(arg), value.span);
 
         let (ty, span) = (value.ty.clone(), value.span);
-        let looked_at = |value| {
-            let value = opened(value, param.is_open, matches!(param.ty, Type::Maybe(_)));
-            ExprKind::View(Box::new(value))
-        };
+        let value = self.passed_value(param, value);
+        Expr { kind: ExprKind::Lend(Box::new(value)), ty, span }
+    }
 
+    /// How a parameter receives a value, whether written or supplied by its default.
+    pub(super) fn passed_value(&mut self, param: &Param, value: Expr) -> Expr {
+        let (ty, span) = (value.ty.clone(), value.span);
         let kind = match param.mode {
-            Mode::Read if param.is_view && self.by_steps => looked_at(value),
-            Mode::Read => return opened(value, param.is_open, matches!(param.ty, Type::Maybe(_))),
             Mode::Take => {
                 self.hands_on(&value, span.end);
                 match self.by_steps && param.ty.can_be_own() {
@@ -199,18 +208,12 @@ impl Checker {
                 }
             }
 
-            Mode::Mutable => {
-                if !self.need_place(&value) {
-                    return self.broken_at(span);
-                }
-                self.change_by_call(key, &value, &write_value(arg), span);
-
-                let value = match param.is_view && self.by_steps {
-                    true => Expr { kind: looked_at(value), ty: ty.clone(), span },
-                    false => value,
-                };
-                ExprKind::Lend(Box::new(value))
+            _ if param.is_view && self.by_steps => {
+                let optional = matches!(param.ty, Type::Maybe(_));
+                ExprKind::View(Box::new(opened(value, param.is_open, optional)))
             }
+            Mode::Mutable => return value,
+            Mode::Read => return opened(value, param.is_open, matches!(param.ty, Type::Maybe(_))),
         };
         Expr { kind, ty, span }
     }
@@ -225,27 +228,28 @@ impl Checker {
             return Vec::new();
         }
 
-        let mut waiting = Vec::new();
-        for at in active {
-            let is_given = matches!(args[at].kind, ExprKind::Give(_));
-            let (ty, span) = (args[at].ty.clone(), args[at].span);
-            let value = match std::mem::replace(&mut args[at].kind, ExprKind::Broken) {
-                ExprKind::Give(inner) => *inner,
-                kind => Expr { kind, ty: ty.clone(), span },
-            };
+        active
+            .into_iter()
+            .map(|at| self.save_argument(&head.params[at].name, &mut args[at], false))
+            .collect()
+    }
 
-            let name = &head.params[at].name;
-            let var = self.variable(name, ty.clone(), Role::Waiting, span);
-            self.land(var, &value);
-            waiting.push((var, value));
-
-            let local = self.local(var, span);
-            args[at] = match is_given {
-                true => Expr { kind: ExprKind::Give(Box::new(local)), ty, span },
-                false => local,
-            };
-        }
-        waiting
+    /// Saves the argument's value in source order, leaving the loan or transfer at the call.
+    pub(super) fn save_argument(
+        &mut self,
+        name: &str,
+        arg: &mut Expr,
+        reads: bool,
+    ) -> (VarId, Expr) {
+        let value = match &mut arg.kind {
+            ExprKind::Give(inner) | ExprKind::Own(inner) | ExprKind::View(inner) => inner.as_mut(),
+            _ => arg,
+        };
+        let var = self.variable(name, value.ty.clone(), Role::Waiting, value.span);
+        let value = std::mem::replace(value, self.local(var, value.span));
+        let value = if reads { snapshot(value) } else { value };
+        self.land(var, &value);
+        (var, value)
     }
 
     /// The place of the parameter that an argument is for.

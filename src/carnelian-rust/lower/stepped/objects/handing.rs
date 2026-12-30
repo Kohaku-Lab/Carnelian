@@ -1,10 +1,12 @@
 //! Things that go from one to another, and what is in them while they change.
 
+use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
 use crate::lower::stepped::calls::Keeps;
 use crate::lower::stepped::{is_pointed, shared_as, Stepped};
 use crate::lower::types::itself;
 use crate::program::Mode;
+use crate::source::Span;
 use crate::steps::{Does, Slot};
 use crate::types::Type;
 
@@ -53,32 +55,40 @@ impl Stepped<'_, '_> {
         if !is_pointed(ty) {
             return self.kept(slot);
         }
-        let line = self.low.line(self.span);
-        let name = Expr::Name(self.name(slot));
+        self.low.handed_over(Expr::Name(self.name(slot)), ty, self.span)
+    }
+}
+
+impl Lowerer<'_> {
+    /// The contents of a pointer passed to an owner, including a field's initial value.
+    pub fn handed_over(&mut self, name: Expr, ty: &Type, span: Span) -> Expr {
+        let line = self.line(span);
 
         if let Type::Class(..) = ty {
-            if self.low.has_own_fields(ty) {
+            if self.has_own_fields(ty) {
                 let root = format!("std::rc::Rc::<carnelian_std::own::Root<{}>>::from", itself(ty));
-                return self.given(Expr::call(&root, name));
+                return self.take_root(Expr::call(&root, name), span);
             }
             let pointed = format!("std::rc::Rc::<std::cell::RefCell<{}>>::from", itself(ty));
             let pointer = Expr::call(&pointed, name);
-            return self.low.help(Helper::TakeShared, vec![pointer, line]);
+            return self.help(Helper::TakeShared, vec![pointer, line]);
         }
 
         if ty.has_own_parts() {
-            return self.given(name);
+            return self.take_root(name, span);
         }
-        self.low.help(Helper::TakeShared, vec![name, line])
+        self.help(Helper::TakeShared, vec![name, line])
     }
 
     /// What a pointer to something with things right inside of it points to, for one alone.
-    fn given(&self, pointer: Expr) -> Expr {
-        let line = self.low.stop_at(self.span).trim_end_matches(": ").to_owned();
+    fn take_root(&self, pointer: Expr, span: Span) -> Expr {
+        let line = self.stop_at(span).trim_end_matches(": ").to_owned();
         let function = "carnelian_std::own::Given::given".to_owned();
         Expr::Call { function, args: vec![pointer, Expr::Text(line)] }
     }
+}
 
+impl Stepped<'_, '_> {
     /// What is in the object of a slot, to call something that changes it.
     pub fn changed(&self, slot: Slot) -> Expr {
         let name = Expr::Name(self.name(slot));

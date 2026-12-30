@@ -16,7 +16,8 @@ impl Checker {
         let mut add = |owner: &str, params: &[Param], open: &[Generic]| {
             for param in params {
                 let Some(value) = &param.default else { continue };
-                if written(value) || self.defaults.contains_key(&value.span.start) {
+                let direct = if self.by_steps { simple(value, &param.ty) } else { written(value) };
+                if direct || self.defaults.contains_key(&value.span.start) {
                     continue;
                 }
                 self.check_default(value, params);
@@ -96,6 +97,25 @@ impl Checker {
     }
 }
 
+/// Only scalar literals and empty outer containers need no steps to build their contents.
+fn simple(value: &Expr, ty: &TypeName) -> bool {
+    match &value.kind {
+        ExprKind::Int(_)
+        | ExprKind::Float(_)
+        | ExprKind::Text(_)
+        | ExprKind::Bytes(_)
+        | ExprKind::Bool(_)
+        | ExprKind::None => true,
+        ExprKind::Negate(one) => matches!(one.kind, ExprKind::Int(_) | ExprKind::Float(_)),
+
+        _ if ty.or_none => false,
+        ExprKind::List(items) | ExprKind::Set(items) => items.is_empty(),
+        ExprKind::Dict(entries) => entries.is_empty(),
+        ExprKind::Call { .. } => written(value),
+        _ => false,
+    }
+}
+
 /// A literal, a named value or a collection of them needs no function.
 fn written(value: &Expr) -> bool {
     match &value.kind {
@@ -133,7 +153,7 @@ fn factory(name: Name, param: &Param, value: &Expr, open: &[Generic]) -> Functio
     Function {
         name,
         body: vec![Stmt { kind, span: value.span }],
-        gives: Some(param.ty.clone()),
+        gives: Some(TypeName { is_view: false, is_own: false, ..param.ty.clone() }),
         params: Vec::new(),
         generics,
         raises: Vec::new(),
