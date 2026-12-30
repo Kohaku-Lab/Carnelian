@@ -1,0 +1,33 @@
+"""A loop through a dict that changes what is there already, or leaves at once."""
+
+
+def replace_other(mutable prices: dict[str, int]):
+    for key, price in prices.items():
+        key = "default"
+        prices[key] = price
+
+
+def reinsert(mutable prices: dict[str, int]):
+    for key, price in prices.items():
+        del prices[key]
+        prices[key] = price
+        break
+
+
+def double(mutable prices: dict[str, int]):
+    for key in prices:
+        prices[key] *= 2
+
+
+def main():
+    prices = {"tea": 3, "default": 0, "milk": 2}
+    replace_other(prices)
+    print(prices)
+    reinsert(prices)
+    print(prices)
+    double(prices)
+    print(prices)
+    for key in list(prices):
+        del prices[key]
+        print(len(prices))
+    print(prices)

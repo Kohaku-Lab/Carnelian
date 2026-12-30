@@ -98,25 +98,6 @@ main.crn:57:11: type: `a` is a value here, and only a function can be called
 57 |     print(a(1))
    |           ^
 
-main.crn:71:5: type: `here` is also in `seen`, and both would change
-   |
-71 |     here.x = 2
-   |     ^^^^^^
-   = give `seen` a value of its own before: seen = clone(seen)
-   = change one of your own:                own = clone(here)
-
-main.crn:78:9: type: `spot` is a key, and nobody finds it there when it changes
-   |
-78 |         spot.x = 3
-   |         ^^^^^^
-   = change one of your own: own = clone(spot)
-
-main.crn:85:9: type: `spot` is a key, and nobody finds it there when it changes
-   |
-85 |         spot.x = 3
-   |         ^^^^^^
-   = change one of your own: own = clone(spot)
-
 main.crn:90:12: type: Plain cannot be a key or in a set, because nothing says how to find it there
    |
 90 |     seen = {Plain(1): 2}

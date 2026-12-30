@@ -1,0 +1,31 @@
+"""An object that is lent as a `view` stays with whoever lent it."""
+
+
+class Key:
+    name: str
+
+    def __hash__(self) -> int:
+        return hash(self.name)
+
+    def __eq__(self, other: Key) -> bool:
+        return self.name == other.name
+
+
+class Team:
+    best: Key
+
+
+def join(mutable team: list[Key], one: view Key):
+    team.append(one)
+
+
+def choose(mutable team: Team, one: view Key):
+    team.best = one
+
+
+def note(mutable seen: dict[Key, int], key: view Key) -> int:
+    return seen.setdefault(key, 1)
+
+
+def group(one: view Key) -> list[Key]:
+    return [one]

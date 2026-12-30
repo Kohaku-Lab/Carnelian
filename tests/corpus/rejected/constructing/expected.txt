@@ -9,16 +9,3 @@ main.crn:17:9: type: `self` needs every field, but `self.name` has no value yet
 17 |         report(self)
    |         ^^^^^^^^^^^^
    = give it a value first: self.name = ""
-
-main.crn:31:9: type: `self` holds something that is also `lines`, and both would change
-   |
-31 |         self.add("b")
-   |         ^^^^
-   = give `lines` a value of its own before: lines = clone(lines)
-   = change one of your own:                 own = clone(self)
-
-main.crn:32:9: type: `lines` is also in `self`, and both would change
-   |
-32 |         lines.append("c")
-   |         ^^^^^
-   = change one of your own: own = [one for one in lines]

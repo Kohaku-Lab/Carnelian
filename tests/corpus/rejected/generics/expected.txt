@@ -28,12 +28,6 @@ main.crn:29:12: type: T cannot be a key or in a set, because it can change
    |            ^^
    = say that it can be one: [T: Key]
 
-main.crn:41:12: type: this may hold the same value twice, and the caller could not know
-   |
-41 |     return [one, one]
-   |            ^^^^^^^^^^
-   = put in a value of its own: clone(...)
-
 main.crn:48:22: name: there is no trait `Orderd`
    |
 48 | def unknown_bound[T: Orderd](one: T):

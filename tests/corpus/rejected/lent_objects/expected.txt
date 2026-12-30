@@ -1,0 +1,27 @@
+main.crn:19:5: type: `one` is a `view`, which is only lent here, and this would keep it
+   |
+19 |     team.append(one)
+   |     ^^^^^^^^^^^^^^^^
+   = keep one of your own:   own = clone(one)
+   = take the object itself: one: Key
+
+main.crn:23:5: type: `one` is a `view`, which is only lent here, and this would keep it
+   |
+23 |     team.best = one
+   |     ^^^^^^^^^^^^^^^
+   = keep one of your own:   own = clone(one)
+   = take the object itself: one: Key
+
+main.crn:27:12: type: `key` is a `view`, which is only lent here, and this would keep it
+   |
+27 |     return seen.setdefault(key, 1)
+   |            ^^^^^^^^^^^^^^^^^^^^^^^
+   = keep one of your own:   own = clone(key)
+   = take the object itself: key: Key
+
+main.crn:31:12: type: `one` is a `view`, which is only lent here, and this would keep it
+   |
+31 |     return [one]
+   |            ^^^^^
+   = keep one of your own:   own = clone(one)
+   = take the object itself: one: Key

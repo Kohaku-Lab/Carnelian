@@ -1,3 +1,6 @@
+"""What a call changes may be what another argument of it is."""
+
+
 class Bin:
     count: int
 
@@ -33,3 +36,10 @@ def sort(mutable bins: list[Bin], first: Bin):
 def borrowed():
     bins = [Bin(2), Bin(1)]
     sort(bins, bins[0])
+    print([one.count for one in bins])
+
+
+def main():
+    sold()
+    shared()
+    borrowed()

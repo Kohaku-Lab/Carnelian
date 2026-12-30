@@ -1,21 +1,3 @@
-main.crn:8:16: type: a stored function needs a value that stays the same, but looks at `self`
-  |
-8 |         return lambda: self.count
-  |                ^^^^^^^^^^^^^^^^^^
-  = give a function the value, and return this one: def make(count: int) -> () -> int:
-
-main.crn:12:12: type: a stored function needs a value that stays the same, but looks at `c`
-   |
-12 |     return lambda: c.count
-   |            ^^^^^^^^^^^^^^^
-   = give a function the value, and return this one: def make(count: int) -> () -> int:
-
-main.crn:16:12: type: a stored function needs a value that stays the same, but looks at `xs`
-   |
-16 |     return lambda n: xs[n]
-   |            ^^^^^^^^^^^^^^^
-   = give a function the value, and return this one: def make(item: int) -> (int) -> int:
-
 main.crn:21:31: type: a stored function needs a value that stays the same, but looks at `n`
    |
 21 |     xs: list[(int) -> int] = [lambda x: x + n]

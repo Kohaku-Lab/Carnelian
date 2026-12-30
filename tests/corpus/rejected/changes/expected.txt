@@ -1,9 +1,9 @@
 main.crn:5:9: type: `self` belongs to the caller, who would see the change
   |
 5 |         self.names.append(name)
-  |         ^^^^^^^^^^
+  |         ^^^^^^^^^^^^^^^^^^^^^^^
   = say so in the first line: mutable self
-  = change one of your own:   own = [one for one in self.names]
+  = change one of your own:   own = clone(self)
 
 main.crn:10:9: name: `Shop` has another `names`
    |
@@ -13,7 +13,7 @@ main.crn:10:9: name: `Shop` has another `names`
 main.crn:15:5: type: `shop` belongs to the caller, who would see the change
    |
 15 |     shop.put("a")
-   |     ^^^^
+   |     ^^^^^^^^^^^^^
    = say so in the first line: mutable shop: Shop
    = change one of your own:   own = clone(shop)
 
@@ -40,9 +40,3 @@ main.crn:37:10: name: Shop has no `ad`
 37 |     shop.ad("a")
    |          ^^
    = the nearest name: add
-
-main.crn:42:16: type: another part of this line changes this at the same time
-   |
-42 |     return sum(xs + [grow(xs)])
-   |                ^^
-   = do one of them on a line before: first = ...

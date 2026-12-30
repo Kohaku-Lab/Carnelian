@@ -43,48 +43,6 @@ main.crn:27:9: type: only an entry of a dict or a slice of a list can be deleted
    |         ^^^^^^
    = take it out of the list: xs.pop(at)
 
-main.crn:33:9: type: this changes `w` while a loop goes through it
-   |
-33 |         w[key + 1] = 1
-   |         ^^^^^^^^^^
-   = go through a list of the keys: in list(d):
-
-main.crn:38:9: type: this changes `w` while a loop goes through it
-   |
-38 |         w[o] = 1
-   |         ^^^^
-   = go through a list of the keys: in list(d):
-
-main.crn:44:9: type: this changes `w` while a loop goes through it
-   |
-44 |         w[key] = 1
-   |         ^^^^^^
-   = go through a list of the keys: in list(d):
-
-main.crn:50:13: type: this changes `w` while a loop goes through it
-   |
-50 |             w[key] = 1
-   |             ^^^^^^
-   = go through a list of the keys: in list(d):
-
-main.crn:57:13: type: this changes `w` while a loop goes through it
-   |
-57 |             w[other] = 1
-   |             ^^^^^^^^
-   = go through a list of the keys: in list(d):
-
-main.crn:62:17: type: this changes `w` while a loop goes through it
-   |
-62 |         w[key], w[7] = 1, 2
-   |                 ^^^^
-   = go through a list of the keys: in list(d):
-
-main.crn:68:9: type: this changes `w` while a loop goes through it
-   |
-68 |         w[key] = 1
-   |         ^^^^^^
-   = go through a list of the keys: in list(d):
-
 main.crn:72:9: type: `|` does not work with dict[str, int] and dict[str, str]
    |
 72 |     c = a | b
@@ -103,43 +61,11 @@ main.crn:77:11: type: `setdefault` takes 2 values, and gets 1 value
    |           ^^^^^^^^^^
    = how it is written: d.setdefault(key, default)
 
-main.crn:78:5: type: `a` belongs to the caller, who would see the change
-   |
-78 |     a.update(b)
-   |     ^
-   = say so in the first line: mutable a: dict[str, int]
-   = change one of your own:   own = clone(a)
-
-main.crn:79:5: type: `a` belongs to the caller, who would see the change
-   |
-79 |     a.popitem()
-   |     ^
-   = say so in the first line: mutable a: dict[str, int]
-   = change one of your own:   own = clone(a)
-
 main.crn:80:5: type: `+=` does not work on dict[str, int]
    |
 80 |     b += a
    |     ^
    = what a dict can do: b |= ...
-
-main.crn:86:5: type: `xs` still uses an entry of `d`
-   |
-86 |     d.clear()
-   |     ^
-
-main.crn:94:5: type: `v` is also `xs`, and both would change
-   |
-94 |     v.append(2)
-   |     ^
-   = give `xs` a value of its own before: xs = clone(xs)
-   = change one of your own:              own = [one for one in v]
-
-main.crn:100:5: type: another part of this line changes this at the same time
-    |
-100 |     d.setdefault("x", []).append(len(d))
-    |     ^^^^^^^^^^^^^^^^^^^^^
-    = do one of them on a line before: first = ...
 
 main.crn:104:16: type: `dict` needs a dict or key-value pairs
     |

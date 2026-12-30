@@ -58,43 +58,35 @@ main.crn:59:12: type: this belongs to the function, and is gone when it ends
    |            ^^^
    = give a value of its own: -> str
 
-main.crn:64:5: type: `first` is also in `box`, and both would change
+main.crn:64:5: type: `first` gives a `view`, which is only there to look at
    |
 64 |     first.append(3)
-   |     ^^^^^
-   = give `box` a value of its own before: box = clone(box)
-   = change one of your own:               own = [one for one in first]
+   |     ^^^^^^^^^^^^^^^
+   = change one of your own: own = clone(first)
 
-main.crn:69:5: type: this has no name, so nobody would see the change
+main.crn:69:5: type: `first` gives a `view`, which is only there to look at
    |
 69 |     box.first().append(3)
-   |     ^^^^^^^^^^^
-   = give it one first: own = ...
+   |     ^^^^^^^^^^^^^^^^^^^^^
+   = change one of your own: own = clone(...)
 
-main.crn:74:5: type: `box` holds something that is also `first`, and both would change
-   |
-74 |     box.items[0].append(3)
-   |     ^^^^^^^^^^^^
-   = give `first` a value of its own before: first = clone(first)
-   = change one of your own:                 own = [one for one in box.items[0]]
-
-main.crn:84:5: type: `both` holds the same value twice, and both would change
+main.crn:84:5: type: `repeated` gives a `view`, which is only there to look at
    |
 84 |     both[0].append(2)
-   |     ^^^^^^^
-   = change one of your own: own = [one for one in both[0]]
+   |     ^^^^^^^^^^^^^^^^^
+   = change one of your own: own = clone(...)
 
-main.crn:90:5: type: `own` holds the same value twice, and both would change
+main.crn:90:5: type: `repeated` gives a `view`, which is only there to look at
    |
 90 |     own[0].append(2)
-   |     ^^^^^^
-   = change one of your own: own = [one for one in own[0]]
+   |     ^^^^^^^^^^^^^^^^
+   = change one of your own: own = clone(...)
 
-main.crn:97:5: type: `own` holds the same value twice, and both would change
+main.crn:97:5: type: `repeated` gives a `view`, which is only there to look at
    |
 97 |     own[0].append(2)
-   |     ^^^^^^
-   = change one of your own: own = [one for one in own[0]]
+   |     ^^^^^^^^^^^^^^^^
+   = change one of your own: own = clone(...)
 
 main.crn:102:15: type: only what a function gives is a `view`: `-> view T` or `-> list[view T]`
     |

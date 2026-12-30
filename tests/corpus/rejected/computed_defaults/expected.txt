@@ -3,7 +3,7 @@ main.crn:1:28: type: a default cannot use `a`
 1 | def wrong(a: int, b: int = a + 1):
   |                            ^
 
-main.crn:7:14: name: there is no `self` here
+main.crn:7:14: type: a default cannot use `self`
   |
 7 |     y: int = self.x
   |              ^^^^

@@ -1,0 +1,16 @@
+"""A function in another one looks at the names around it, and gives them no new value."""
+
+
+def main():
+    total = 0
+    said = "a"
+
+    def add(x: int) -> int:
+        total += x
+        return total
+
+    def more(text: str) -> str:
+        said += text
+        return said
+
+    print(add(2), more("b"))

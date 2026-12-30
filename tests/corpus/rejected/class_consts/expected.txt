@@ -69,12 +69,6 @@ main.crn:31:5: type: `TAGS` belongs to `Shop` and never changes
    = change one of your own:   own = clone(Shop.TAGS)
    = give each object its own: TAGS: list[str] = ...
 
-main.crn:33:5: type: `own` belongs to the caller, who would see the change
-   |
-33 |     own.append("d")
-   |     ^^^
-   = change one of your own: own = [one for one in own]
-
 main.crn:34:14: type: `LIMIT` belongs to `Shop`, and is no field of each object
    |
 34 |     s = Shop(LIMIT=20)

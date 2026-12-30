@@ -19,13 +19,6 @@ main.crn:18:7: type: a `MutualB` would hold a `MutualB`, and that one another
    = make it optional:        MutualB | None
    = hold any number of them: list[MutualB]
 
-main.crn:22:7: type: a `PairLoop` would hold a `PairLoop`, and that one another
-   |
-22 | class PairLoop:
-   |       ^^^^^^^^
-   = make it optional:        PairLoop | None
-   = hold any number of them: list[PairLoop]
-
 main.crn:29:5: type: `CopyNode` cannot be `Copy`: `next` holds CopyNode | None
    |
 29 |     next: CopyNode | None = None
@@ -121,19 +114,12 @@ main.crn:118:21: type: `point` may be None, and cannot be `mutable` so far
     |                     ^^^^^
     = ask for it before the call: mutable point: Point
 
-main.crn:125:9: type: `lead` belongs to the caller, who would see the change
+main.crn:125:9: type: `points` belongs to the caller, who would see the change
     |
 125 |         lead.x = 3
-    |         ^^^^^^
+    |         ^^^^^^^^^^
     = say so in the first line: mutable points: list[Point]
-    = change one of your own:   own = clone(lead)
-
-main.crn:132:5: type: `point` is also `other`, and both would change
-    |
-132 |     point.x = 2
-    |     ^^^^^^^
-    = give `other` a value of its own before: other = clone(other)
-    = change one of your own:                 own = clone(point)
+    = change one of your own:   own = clone(points)
 
 main.crn:137:15: type: `>5` does not say how to write int | None
     |

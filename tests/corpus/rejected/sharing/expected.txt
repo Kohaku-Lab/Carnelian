@@ -1,46 +1,18 @@
 main.crn:6:5: type: `numbers` belongs to the caller, who would see the change
   |
 6 |     numbers.sort()
-  |     ^^^^^^^
+  |     ^^^^^^^^^^^^^^
   = say so in the first line: mutable numbers: list[int]
-  = change one of your own:   own = [one for one in numbers]
+  = change one of your own:   own = clone(numbers)
 
-main.crn:12:5: type: `bag` belongs to the caller, who would see the change
+main.crn:12:5: type: `items` may be in `bag`, which belongs to the caller, who would see the change
    |
 12 |     items.sort()
-   |     ^^^^^
+   |     ^^^^^^^^^^^^
    = say so in the first line: mutable bag: Bag
-   = change one of your own:   own = [one for one in items]
-
-main.crn:24:5: type: `row` is also in `rows`, and both would change
-   |
-24 |     row.sort()
-   |     ^^^
-   = change the item in `rows`:      rows[0].sort()
-   = change a separate copy instead: row = clone(row)
-
-main.crn:36:5: type: `back` is also `given`, and both would change
-   |
-36 |     back.sort()
-   |     ^^^^
-   = give `given` a value of its own before: given = clone(given)
-   = change one of your own:                 own = [one for one in back]
-
-main.crn:41:13: type: `rows` belongs to the caller, who would see the change
-   |
-41 |     return [row.sort() for row in rows]
-   |             ^^^
-   = say so in the first line:       mutable rows: list[list[int]]
-   = change a separate copy instead: row = clone(row)
+   = change one of your own:   own = clone(items)
 
 main.crn:41:13: type: this gives nothing, and a list holds values
    |
 41 |     return [row.sort() for row in rows]
    |             ^^^^^^^^^^
-
-main.crn:52:13: type: `rows` holds something that is also `row`, and both would change
-   |
-52 |     by_rust(rows)
-   |             ^^^^
-   = give `row` a value of its own before: row = clone(row)
-   = change one of your own:               own = clone(rows)

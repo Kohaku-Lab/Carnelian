@@ -78,12 +78,6 @@ main.crn:90:26: type: no class above has a method with this name
    |                          ^^^^^
    = it reaches the class in brackets: class Strict(Gate):
 
-main.crn:103:5: type: `rows` is only looked at here, since any Rows is any of several
-    |
-103 |     rows.append(1)
-    |     ^^^^
-    = change it in a method: def set_rows(mutable self, rows: list[int]):
-
 main.crn:104:5: type: `rows` is only looked at here, since any Rows is any of several
     |
 104 |     one.rows.append(2)

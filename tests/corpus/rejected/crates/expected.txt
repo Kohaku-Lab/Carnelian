@@ -129,12 +129,6 @@ main.crn:102:12: type: a `Match` is not made like this; the crate gives one
 102 |     return Match("a").end()
     |            ^^^^^^^^^^
 
-main.crn:107:13: type: a `Captures` cannot be copied, and this would be a second
-    |
-107 |     parts = found or raise Missing()
-    |             ^^^^^
-    = use the name that it has: if x is not None:
-
 main.crn:107:28: error: `Missing` goes to the caller, and the function does not say so
     |
 107 |     parts = found or raise Missing()
@@ -180,8 +174,9 @@ main.crn:135:5: type: this has no name, so nobody would see the change
 main.crn:139:5: type: `tool` belongs to the caller, who would see the change
     |
 139 |     tool.arg("-V")
-    |     ^^^^
+    |     ^^^^^^^^^^^^^^
     = say so in the first line: mutable tool: Command
+    = change one of your own:   own = clone(tool)
 
 main.crn:143:24: type: another part of this line changes this at the same time
     |

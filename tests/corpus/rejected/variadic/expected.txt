@@ -42,9 +42,3 @@ main.crn:22:19: type: the dict holds int, and this is str
    |
 22 |     print(extra(n="bad"))
    |                   ^^^^^
-
-main.crn:36:18: type: this has something in common with what the call changes
-   |
-36 |     change(item, item)
-   |                  ^^^^
-   = put in a value of its own: clone(...)

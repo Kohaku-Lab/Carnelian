@@ -62,13 +62,6 @@ main.crn:31:17: type: a tuple says what each of its values is
    |                 ^^^^^
    = types: tuple[int, str]
 
-main.crn:39:5: type: `ys` is also in `both`, and both would change
-   |
-39 |     ys.append(2)
-   |     ^^
-   = change the item in `both`:      both[0].append(2)
-   = change a separate copy instead: ys = clone(ys)
-
 main.crn:44:16: type: a tuple is always true
    |
 44 |     return not x
@@ -91,13 +84,12 @@ main.crn:55:8: name: there are two names `a`
 55 |     a, a = 1, 2
    |        ^
 
-main.crn:65:5: type: `first` belongs to the caller, who would see the change
+main.crn:65:5: type: `first` may be in `points`, which belongs to the caller, who would see the change
    |
 65 |     first.x += 10
-   |     ^^^^^^^
-   = say so in the first line:       mutable points: list[Point]
-   = change the item in `points`:    points[0].x += 10
-   = change a separate copy instead: first = clone(first)
+   |     ^^^^^^^^^^^^^
+   = say so in the first line: mutable points: list[Point]
+   = change one of your own:   own = clone(first)
 
 main.crn:70:19: type: there is 1 item for 2 names
    |

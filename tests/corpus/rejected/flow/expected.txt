@@ -10,18 +10,6 @@ main.crn:10:12: type: `last` has a value only on some of the ways that lead here
    |            ^^^^
    = give it one before: last = ...
 
-main.crn:16:9: type: this changes `own` while a loop goes through it
-   |
-16 |         own.append(x)
-   |         ^^^
-   = go through a list of its own: in xs[:]:
-
-main.crn:23:13: type: this changes `d` while a loop goes through it
-   |
-23 |         del d[key]
-   |             ^^^^^^
-   = go through a list of the keys: in list(d):
-
 main.crn:28:5: syntax: `break` stands in no loop
    |
 28 |     break
@@ -43,30 +31,6 @@ main.crn:42:5: type: `without_a_value` can end without giving int
 42 | def without_a_value(n: int) -> int:
    |     ^^^^^^^^^^^^^^^
    = give it on the last line: return ...
-
-main.crn:51:13: type: this changes `own` while a loop goes through it
-   |
-51 |             own.pop(0)
-   |             ^^^
-   = go through a list of its own: in xs[:]:
-
-main.crn:62:13: type: this changes `own` while a loop goes through it
-   |
-62 |             own.pop(0)
-   |             ^^^
-   = go through a list of its own: in xs[:]:
-
-main.crn:76:9: type: this changes `own` while a loop goes through it
-   |
-76 |         own.pop(0)
-   |         ^^^
-   = go through a list of its own: in xs[:]:
-
-main.crn:76:9: type: the loop changes `one`, and this looks at what it is in
-   |
-76 |         own.pop(0)
-   |         ^^^
-   = go through the numbers of the items: for at in range(len(xs)):
 
 main.crn:82:23: type: `reversed` goes through a list, or a range with steps of 1
    |

@@ -13,11 +13,26 @@ main.crn:12:5: name: `FIRST` and `first` in `Port` would both be `FIRST` in Rust
 12 |     FIRST = 2
    |     ^^^^^
 
+main.crn:16:18: type: a default cannot use `limit`
+   |
+16 |     limit: int = limit
+   |                  ^^^^^
+
 main.crn:17:18: type: `limit` could be the one of the file or the field
    |
 17 |     other: int = limit
    |                  ^^^^^
    = give one of them another name: LIMIT = ...
+
+main.crn:17:18: type: a default cannot use `limit`
+   |
+17 |     other: int = limit
+   |                  ^^^^^
+
+main.crn:19:31: type: a default cannot use `size`
+   |
+19 |     def add(self, size: int = size) -> int:
+   |                               ^^^^
 
 main.crn:24:18: type: `limit` could be the one of the file or the field
    |

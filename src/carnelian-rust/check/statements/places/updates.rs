@@ -46,6 +46,13 @@ impl Checker {
         }
         if let tree::ExprKind::Name(text) = &place.kind {
             let name = tree::Name { text: text.clone(), span: place.span };
+            if self.is_of_outer(&target) {
+                let message = format!("a function in another one gives `{text}` no new value");
+                let write = format!("return {}", write_value(&sum));
+                self.wrong_type(span, message, "give it back", write);
+                return vec![];
+            }
+
             let sum = match target.ty {
                 Type::Sized(size) => in_size(size, sum),
                 _ => sum,
@@ -56,12 +63,19 @@ impl Checker {
         self.update_place(target, place, op, value, span)
     }
 
+    /// Whether a variable belongs to the function around the one at hand.
+    fn is_of_outer(&self, target: &Expr) -> bool {
+        let var = target.root();
+        self.sealed.zip(var).is_some_and(|(first, var)| var < first)
+    }
+
     /// Updates a field, index, or dict entry in place with `op=`.
     fn update_place(
         &mut self,
         target: Expr,
         place: &tree::Expr,
         op: Op,
+
         value: &tree::Expr,
         span: Span,
     ) -> Vec<StmtKind> {
@@ -88,6 +102,7 @@ impl Checker {
         target: Expr,
         place: &tree::Expr,
         (op, value): (Op, &tree::Expr),
+
         span: Span,
     ) -> Vec<StmtKind> {
         let old = match target.kind {
@@ -134,6 +149,7 @@ impl Checker {
         span: Span,
     ) -> Expr {
         let (kind, ty) = self.calculated(op, widened(target.clone()), right, span);
+
         if target.ty.widened() == &ty && target.ty != ty {
             let inner = Box::new(Expr { kind, ty, span });
             Expr { kind: ExprKind::Narrowed(inner), ty: target.ty.clone(), span }
@@ -143,6 +159,7 @@ impl Checker {
                     format!("`{}` is {}, and this gives {ty}", write_value(place), target.ty);
                 self.wrong(Kind::Type, span, message);
             }
+
             Expr { kind, ty, span }
         }
     }

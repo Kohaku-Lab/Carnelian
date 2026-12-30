@@ -1,0 +1,30 @@
+"""One object in two lists of another one."""
+
+
+class Card:
+    name: str
+    done: bool = False
+
+
+class Board:
+    cards: list[Card]
+    finished: list[Card]
+
+    def finish(mutable self, at: int):
+        card = self.cards[at]
+        card.done = True
+        self.finished.append(card)
+
+
+def main():
+    board = Board([Card("a"), Card("b")], [])
+    board.finish(0)
+    print(board.cards[0].done, board.cards[1].done)
+
+    board.finished[0].name = "z"
+    print(board.cards[0].name, len(board.cards), len(board.finished))
+    board.cards.pop(0)
+    print([card.name for card in board.cards], [card.name for card in board.finished])
+    board.finish(0)
+    print([card.done for card in board.finished])
+    print(board.cards[0].name)

@@ -25,17 +25,11 @@ main.crn:39:9: type: nothing says what this `lambda` takes
    |         ^^^^^^^^^^^
    = make it a function: def f(x: int) -> int:
 
-main.crn:42:38: type: a function that is given to others gives something new each time
-   |
-42 |     print(tagged(users, lambda user: user.tags))
-   |                                      ^^^^^^^^^
-   = put in a value of its own: clone(...)
-
-main.crn:47:9: type: a function in another one only looks at `total`, which is not its own
+main.crn:47:9: type: a function in another one gives `total` no new value
    |
 47 |         total += x
-   |         ^^^^^
-   = put it beside this one, and say so: def f(mutable total: ...):
+   |         ^^^^^^^^^^
+   = give it back: return total + x
 
 main.crn:50:15: type: nothing says what `x` is
    |
@@ -48,13 +42,6 @@ main.crn:55:9: type: a stored function needs a value that stays the same, but lo
 55 |     def below(x: int) -> bool:
    |         ^^^^^
    = give a function the value, and return this one: def make(limit: int) -> (int) -> bool:
-
-main.crn:58:5: type: `below` looks at this, and would see the change
-   |
-58 |     limit = 4
-   |     ^^^^^
-   = give the new value a name of its own: other = ...
-   = change a copy:                        own = clone(...)
 
 main.crn:62:11: type: `below` takes 1 value, and gets 2 values
    |

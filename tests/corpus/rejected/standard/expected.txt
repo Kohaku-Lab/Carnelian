@@ -7,8 +7,9 @@ main.crn:3:47: type: this error is called `IoError` in the language
 main.crn:9:5: type: `out` belongs to the caller, who would see the change
   |
 9 |     out.write_all(text.encode()) or raise
-  |     ^^^
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   = say so in the first line: mutable out: File
+  = change one of your own:   own = clone(out)
 
 main.crn:14:23: type: this uses up the `File`, and `file` is used later
    |
@@ -56,8 +57,8 @@ main.crn:47:30: type: `k` is str, and this is int
 main.crn:54:9: type: the loop still looks into `own`
    |
 54 |         own.insert("more", age)
-   |         ^^^
-   = keep what you need of that before: kept = ...
+   |         ^^^^^^^^^^^^^^^^^^^^^^^
+   = change it after the loop: own = ...
 
 main.crn:62:15: type: the loop goes on in `own`, which nobody else can use now
    |

@@ -167,7 +167,7 @@ impl Checker {
         }
 
         for part in self.parts_of_type(of) {
-            if part.boxed || part.ty.key() == Some(of) || !self.has_copy(&part.ty) {
+            if part.boxed || !self.has_copy(&part.ty) {
                 let field = &part.name;
                 let message = format!("`{of}` cannot be `Copy`: `{field}` holds {}", part.ty);
                 let span = part.span.unwrap_or(name.span);
@@ -179,9 +179,8 @@ impl Checker {
     /// Whether a value can be copied in Rust, possibly after choosing Copy type arguments.
     pub fn has_copy(&self, ty: &Type) -> bool {
         match ty {
-            Type::Class(name, args) => {
-                self.copied.contains(&name.path) && args.iter().all(|arg| self.has_copy(arg))
-            }
+            // Whoever holds an object has a pointer to it.
+            Type::Class(..) => false,
             Type::Enum(one) => one.is_plain || self.copied.contains(&one.name),
             Type::Tuple(parts) => parts.iter().all(|part| self.has_copy(part)),
             Type::Maybe(inner) => self.has_copy(inner),

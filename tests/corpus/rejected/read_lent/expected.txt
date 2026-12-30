@@ -1,27 +1,27 @@
-main.crn:12:16: type: `self` is read-only, and this call needs mutable access
+main.crn:12:9: type: `self` belongs to the caller, who would see the change
    |
 12 |         rename(self.label)
-   |                ^^^^^^^^^^
+   |         ^^^^^^^^^^^^^^^^^^
    = say so in the first line: mutable self
-   = or pass `own` instead:    own = clone(self.label)
+   = change one of your own:   own = clone(self)
 
-main.crn:30:12: type: `day` is read-only, and this call needs mutable access
+main.crn:30:5: type: `day` belongs to the caller, who would see the change
    |
 30 |     change(day)
-   |            ^^^
+   |     ^^^^^^^^^^^
    = say so in the first line: mutable day: DateTime
-   = or pass `own` instead:    own = clone(day)
+   = change one of your own:   own = clone(day)
 
-main.crn:31:12: type: `label` is read-only, and this call needs mutable access
+main.crn:31:5: type: `label` belongs to the caller, who would see the change
    |
 31 |     rename(label)
-   |            ^^^^^
+   |     ^^^^^^^^^^^^^
    = say so in the first line: mutable label: Label
-   = or pass `own` instead:    own = clone(label)
+   = change one of your own:   own = clone(label)
 
-main.crn:32:10: type: `words` is read-only, and this call needs mutable access
+main.crn:32:5: type: `words` belongs to the caller, who would see the change
    |
 32 |     show(words)
-   |          ^^^^^
+   |     ^^^^^^^^^^^
    = say so in the first line: mutable words: list[str]
-   = or pass `own` instead:    own = clone(words)
+   = change one of your own:   own = clone(words)

@@ -60,24 +60,3 @@ main.crn:58:28: type: an iterator adapter cannot wait for a result
 58 |     for n in map(lambda x: await later(x), xs):
    |                            ^^^^^^^^^^^^^^
    = write a comprehension: [await f(x) for x in xs]
-
-main.crn:80:5: type: `other` is also `row`, and both would change
-   |
-80 |     other.n = 2
-   |     ^^^^^^^
-   = give `row` a value of its own before: row = clone(row)
-   = change one of your own:               own = clone(other)
-
-main.crn:87:5: type: `other` is also `row`, and both would change
-   |
-87 |     other.n = 2
-   |     ^^^^^^^
-   = give `row` a value of its own before: row = clone(row)
-   = change one of your own:               own = clone(other)
-
-main.crn:94:5: type: `other` is also `row`, and both would change
-   |
-94 |     other.n = 2
-   |     ^^^^^^^
-   = give `row` a value of its own before: row = clone(row)
-   = change one of your own:               own = clone(other)

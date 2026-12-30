@@ -44,12 +44,6 @@ main.crn:45:14: error: this may raise `IoError`, and nothing says what happens t
    = raise an error of your own: (file or raise SomeError(...))
    = end the program there:      (file or stop)
 
-main.crn:45:14: type: the `with` closes the `File`, and `file` is used later
-   |
-45 |         with file as one:
-   |              ^^^^
-   = make another one for that: other = ...
-
 main.crn:50:10: error: this may raise `IoError`, and nothing says what happens then
    |
 50 |     with file:
@@ -57,12 +51,6 @@ main.crn:50:10: error: this may raise `IoError`, and nothing says what happens t
    = pass it on to the caller:   (file or raise)
    = raise an error of your own: (file or raise SomeError(...))
    = end the program there:      (file or stop)
-
-main.crn:50:10: type: this uses up the `File`, which belongs to somebody else
-   |
-50 |     with file:
-   |          ^^^^
-   = ask the caller for the thing itself: it: own File
 
 main.crn:56:25: type: this uses up the `File`, and the `with` around it still has to end it
    |
@@ -110,12 +98,6 @@ main.crn:78:15: type: BufReader[File] is not written as text
    |
 78 |         print(file)
    |               ^^^^
-
-main.crn:84:15: type: the `with` closes the `File`, and `file` is used later
-   |
-84 |         with (file or raise) as one:
-   |               ^^^^
-   = make another one for that: other = ...
 
 main.crn:90:10: error: this may raise `IoError`, and nothing says what happens then
    |

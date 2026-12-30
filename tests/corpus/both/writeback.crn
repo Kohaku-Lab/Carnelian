@@ -1,3 +1,6 @@
+"""A list out of a dict, or a new one, which comes back into it."""
+
+
 def observe(values: list[int]):
     print(values)
 
@@ -34,3 +37,25 @@ def used_again(mutable d: dict[str, list[int]], k: str):
     nos.append(1)
     d[k] = nos
     print(nos)
+
+
+def main():
+    d = {"a": [5]}
+    seen(d, "a")
+    seen(d, "b")
+    held(d, "a")
+    different(d, "a")
+    print(d)
+    d["other"].append(7)
+    print(d["a"], d["other"])
+
+    used_again(d, "b")
+    try:
+        early(d, "c", "no")
+    except ParseError:
+        print("no number", "c" in d)
+    try:
+        early(d, "a", "3")
+    except ParseError:
+        print("never")
+    print(d)
