@@ -108,6 +108,10 @@ data goes in and comes out (`carnelian_std::shared::crossing`), and only that ca
 argument that comes twice takes the way with the lock. When a list of the result may be one that went in, or come twice, both
 sides number their lists in the same order, and `Returned` finds the one that each number means.
 
+On Linux, a process of Python 3.12 that ends while a daemon thread runs may say `Inconsistency detected by ld.so`, in about one
+of a thousand runs. A module of PyO3 without Carnelian does so, too, and nothing here works around it. The exit code stays as
+it is, but for one run of ours that ended with 127.
+
 ## Errors and stops
 
 `raised` finds out which error it has and makes its exception, with its fields, and does the same for the
