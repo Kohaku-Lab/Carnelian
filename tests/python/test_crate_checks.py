@@ -51,6 +51,20 @@ def test_a_missing_dependency_is_not_a_standalone_import(tmp_path: Path):
     assert "cargo add regex" in check(tmp_path, "script.crn").stderr
 
 
+def test_path_dependency_without_build_script(tmp_path: Path):
+    """A standalone file uses the local library even with an empty Cargo registry."""
+    manifest = shop(tmp_path)
+    (tmp_path / "build.rs").unlink()
+    manifest.write_text(PACKAGE + '[dependencies]\nmy_tools = { path = "tools" }\n')
+    tools = tmp_path / "tools"
+    (tools / "src").mkdir(parents=True)
+    (tools / "Cargo.toml").write_text(PACKAGE.replace('"shop"', '"my_tools"'))
+    (tools / "src/lib.rs").write_text("pub fn size() -> i64 { 5 }")
+
+    checked = check(tmp_path, "app/shop.crn", CARGO_HOME=str(tmp_path / "empty"))
+    assert checked.returncode == 0, checked.stderr
+
+
 def test_workspace_alias_and_target_dependency(tmp_path: Path):
     """A renamed dependency uses its Rust name and the chosen local version."""
     manifest = shop(tmp_path / "shop")
