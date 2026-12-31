@@ -41,7 +41,9 @@ impl File<'_> {
             _ => "&self",
         });
 
+        let params = parameters(self.program, one, class);
         rust::Function {
+            wrapped: (!one.decorators.is_empty()).then(|| callback(&params, gives.as_deref())),
             is_async: one.is_async,
             decorators: one.decorators.clone(),
             public: maker || (class.is_none() && is_public(&one.name)),
@@ -57,7 +59,7 @@ impl File<'_> {
             doc: one.doc.clone(),
 
             receiver,
-            params: parameters(self.program, one, class),
+            params,
             anywhere: anywhere(self.program, one, class),
             gives,
             raises: !one.raises.is_empty(),
@@ -88,6 +90,13 @@ impl File<'_> {
         });
         brackets(params)
     }
+}
+
+/// The type held by the wrapper of a decorated function.
+fn callback(params: &[rust::Param], gives: Option<&str>) -> String {
+    let args = params.iter().map(|p| p.ty.as_str()).collect::<Vec<_>>().join(", ");
+    let result = gives.map_or(String::new(), |ty| format!(" -> {ty}"));
+    format!("std::rc::Rc<dyn Fn({args}){result}>")
 }
 
 /// Fresh Rust names in the same order as the public parameters.

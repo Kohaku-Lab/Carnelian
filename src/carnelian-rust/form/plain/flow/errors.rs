@@ -48,6 +48,15 @@ impl Plain<'_> {
             return self.sends(one, value, exit);
         }
 
+        if matches!(exit, Exit::Caller) && crate::form::nicer::Nicer::chosen().questions {
+            if let (Some(from), Some(to)) = (self.raised_by.get(&error), &self.raises.several) {
+                if let Some(convert) = self.errors.conversion(from, to) {
+                    let converted = Expr::call(&convert, value);
+                    return StmtKind::Return(Some(Expr::call("Err", converted)));
+                }
+            }
+        }
+
         // Each of several goes there as what it is.
         let cases = match self.raised_by.get(&error) {
             Some(function) => self.cases_of(function),
@@ -106,8 +115,10 @@ impl Plain<'_> {
 
     /// The cases of the error type of this function, if it raises several.
     pub fn cases(&self) -> Vec<String> {
-        let cases = self.raises.several.as_ref().map(|function| self.cases_of(function));
-        cases.into_iter().flatten().map(|(_, case)| case).collect()
+        let Some(function) = &self.raises.several else { return Vec::new() };
+        let cases = self.cases_of(function).into_iter().map(|(_, case)| case);
+        let from = self.errors.lookup(function).map(|ty| format!("{ty}::from"));
+        cases.chain(from).collect()
     }
 
     /// The errors of a function that raises several, each with the path to its case.

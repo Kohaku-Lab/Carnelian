@@ -844,3 +844,23 @@ def test_optional_values_go_straight_to_their_destination():
     assert "Vec<SpotRef>" in functions and "Vec<Option<SpotRef>>" in functions
     assert "Option<Spot>" not in functions
     assert ".map(" not in functions
+
+
+@pytest.mark.parametrize("plain", ["", "all"])
+def test_extensions_error_sets_and_callback_names(plain: str, monkeypatch):
+    """Only read-only text extensions use str; shared error sets and callbacks get names."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    language = STEPS.parent / "language"
+    text = to_rust(language / "added/main.crn")
+    assert ("impl StrMethods for str {" in text) == (not plain)
+    assert "impl Shape for String" in text
+
+    errors = to_rust(language / "errors/main.crn")
+    assert ("impl From<LoadPortError> for EverythingError" in errors) == (not plain)
+    assert ("load_port(path)?" in errors) == (not plain)
+
+    callbacks = to_rust(language / "callbacks/main.crn")
+    assert ("pub run: Callback" in callbacks) == (not plain)
+    assert ("Vec<Callback" in callbacks) == (not plain)
+    decorated = to_rust(language / "decorators/main.crn")
+    assert ("static WRAPPED: Callback" in decorated) == (not plain)

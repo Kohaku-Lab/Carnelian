@@ -7,6 +7,18 @@ use crate::program::{Op, Spec};
 use crate::types::builtins::Function;
 use crate::types::Type;
 
+/// A formatted hole that already owns its String.
+fn already_text(value: &Expr) -> bool {
+    match value {
+        Expr::Format { prints: false, .. } => true,
+        Expr::Method { name, .. } => name == "to_string",
+        Expr::Help { helper, .. } => {
+            matches!(helper, Helper::Repr | Helper::FloatText | Helper::Zeros | Helper::Grouped)
+        }
+        _ => false,
+    }
+}
+
 impl Words<'_> {
     /// A print operation. The last two arguments of `PrintWith` are in their written order.
     pub fn print(&mut self, function: Function, mut args: Vec<(&Type, Expr)>) -> Option<Expr> {
@@ -49,7 +61,11 @@ impl Words<'_> {
             return None;
         }
         if template == "{}" && args.len() == 1 {
-            return Some(args.remove(0).method("to_string", vec![]));
+            let value = args.remove(0);
+            if already_text(&value) && crate::form::nicer::Nicer::chosen().texts {
+                return Some(value);
+            }
+            return Some(value.method("to_string", vec![]));
         }
         Some(Expr::Format { prints: false, template, args })
     }
@@ -59,6 +75,12 @@ impl Words<'_> {
         match ty {
             Type::Str | Type::Int | Type::BigInt | Type::Distinct(..) => value,
             Type::Bool => self.help(Helper::BoolText, vec![value]),
+            Type::Sized(size)
+                if *size != crate::types::Size::F32
+                    && crate::form::nicer::Nicer::chosen().texts =>
+            {
+                value
+            }
             Type::Maybe(inner) if **inner == Type::Str => or_none(value),
             _ => self.shown(ty, value),
         }

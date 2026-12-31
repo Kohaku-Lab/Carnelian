@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::form::inline::{does, Does};
-use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::form::tidy::going::{each_block, each_value, times};
 
 /// Writes the templates of these lines with the texts that are known, and what stops as an `assert!`.
@@ -23,12 +23,44 @@ pub fn texts(lines: &mut Vec<Stmt>) {
         (1..lines.len()).rev().for_each(|at| said_there(lines, at));
         lines.iter_mut().for_each(|line| asserts(&mut line.kind));
     });
+
     each_value(lines, &mut |value| {
+        if let Some(short) = unchanged(value) {
+            *value = short;
+        }
         if let Expr::Format { template, args, .. } | Expr::Assert { template, args, .. } = value {
             args.iter_mut().for_each(|arg| as_it_is(arg, &owned));
             fills(template, args);
         }
     });
+}
+
+/// A text lent by an expression that already gives a fresh String.
+fn unchanged(value: &Expr) -> Option<Expr> {
+    let text = asked(asked(value, "to_string")?, "as_str")?;
+    let gives_text = matches!(text, Expr::Format { prints: false, .. })
+        || asked(text, "to_string").is_some()
+        || asked(text, "to_owned").is_some_and(|one| asked(one, "as_str").is_some());
+    gives_text.then(|| text.clone())
+}
+
+/// A call without arguments.
+fn asked<'a>(value: &'a Expr, method: &str) -> Option<&'a Expr> {
+    match value {
+        Expr::Method { on, name, args } if name == method && args.is_empty() => Some(on),
+        _ => None,
+    }
+}
+
+/// A scalar can be displayed directly in an unadorned hole.
+fn scalar(value: &Expr) -> Option<Expr> {
+    let part = asked(asked(value, "as_str")?, "to_string")?;
+    match part {
+        Expr::Int(_) | Expr::Help { helper: Helper::BoolText | Helper::Count, .. } => {
+            Some(part.clone())
+        }
+        _ => None,
+    }
 }
 
 /// `let said = format!(...); panic!("...", &said)` in one line.
@@ -98,6 +130,12 @@ fn fills(template: &mut String, args: &mut Vec<Expr>) {
     while at < args.len() {
         let found = said_by(&args[at], &args[at + 1..]);
         let is_whole = parts[at * 2 + 1] == "{}";
+        if is_whole {
+            if let Some(value) = scalar(&args[at]) {
+                args[at] = value;
+            }
+        }
+
         let fits = |(said, inner): &(String, Vec<Expr>)| holes(said).len() == inner.len() * 2 + 1;
         let Some((said, inner)) = found.filter(|found| is_whole && fits(found)) else {
             at += 1;

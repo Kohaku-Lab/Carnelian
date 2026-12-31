@@ -12,6 +12,14 @@ use crate::program::{self, is_public, Says};
 use crate::source::Span;
 use crate::types::TypeParam;
 
+/// A read-only text extension can be called on a slice as well as a String.
+pub fn on_str(one: &program::Added) -> bool {
+    one.ty == crate::types::Type::Str
+        && one.contract.is_none()
+        && one.methods.iter().all(|f| f.receiver == Some(program::Mode::Read))
+        && crate::form::nicer::Nicer::chosen().texts
+}
+
 impl File<'_> {
     /// Required and provided methods of a trait.
     pub fn contract(&mut self, one: &program::Trait) -> rust::Contract {
@@ -34,7 +42,7 @@ impl File<'_> {
         rust::Added {
             name: name.unwrap_or_else(|| methods_name(&one.key)),
             is_own: one.contract.is_none(),
-            of: layout::rust(&one.ty, Home::Own),
+            of: if on_str(one) { "str".into() } else { layout::rust(&one.ty, Home::Own) },
             methods: methods.collect(),
             span: one.span,
         }

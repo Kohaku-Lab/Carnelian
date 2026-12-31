@@ -56,9 +56,7 @@ fn is_entry(one: &Function) -> bool {
 /// Writes the original body and a wrapper that is shared across calls.
 fn decorated(out: &mut Rust, one: &Function) {
     let origin = Some(one.span);
-    let params = one.params.iter().map(|p| p.ty.as_str()).collect::<Vec<_>>().join(", ");
-    let result = one.gives.as_ref().map_or(String::new(), |ty| format!(" -> {ty}"));
-    let signature = format!("dyn Fn({params}){result}");
+    let ty = one.wrapped.as_deref().expect("a decorated function has a callback type");
     let names = one.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ");
 
     let mut body = Rust::default();
@@ -66,9 +64,7 @@ fn decorated(out: &mut Rust, one: &Function) {
     let original = free(one, &body.text, "original");
     let wrapped = free(one, &body.text, "WRAPPED");
 
-    let pointer = "std::rc::Rc";
-    let ty = format!("{pointer}<{signature}>");
-    let start = format!("{pointer}::new({original})");
+    let start = format!("std::rc::Rc::new({original})");
     let start = format!("({start} as {ty})");
 
     let applied = one.decorators.iter().rev().fold(start, |f, mark| {

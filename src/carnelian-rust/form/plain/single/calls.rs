@@ -82,11 +82,26 @@ impl Plain<'_> {
             return self.no_rust("this method");
         };
 
+        let borrowed = self.body.slots[args[0]].ty == Type::Str
+            && self.program.added.iter().any(|one| {
+                one.key == *class
+                    && one.methods.iter().any(|method| method.name == *name)
+                    && crate::form::declarations::on_str(one)
+            });
+
         let name = layout::method_name(name);
         if self.stands(args[0]) {
             let me = self.lent(args[0]);
             let args = self.arguments(line, args, open, 1);
             let function = format!("{}::{name}", layout::data_of(self.program, class));
+            return Expr::Call { function, args: std::iter::once(me).chain(args).collect() };
+        }
+
+        if borrowed {
+            let me = self.looked_at(args[0]);
+            let args = self.arguments(line, args, open, 1);
+            let extension = crate::check::methods_name(class);
+            let function = format!("<str as {extension}>::{name}{}", in_brackets(types));
             return Expr::Call { function, args: std::iter::once(me).chain(args).collect() };
         }
 

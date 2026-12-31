@@ -1,6 +1,7 @@
 //! Error types and conversions for a file's fallible functions.
 
-use std::collections::{BTreeMap, HashSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::check::moved;
 use crate::form::rust::ErrorSet;
@@ -14,12 +15,13 @@ use crate::types::short;
 pub struct Errors {
     pub entries: BTreeMap<String, Raised>,
     pub sets: Vec<ErrorSet>,
+    needed: RefCell<BTreeSet<(String, String)>>,
 }
 
 impl Errors {
     /// The type names of every fallible operation in a file.
     pub fn new(program: &Program) -> Self {
-        let mut errors = Self { entries: program.raised.clone(), sets: Vec::new() };
+        let mut errors = Self { entries: program.raised.clone(), ..Self::default() };
         let mut taken: HashSet<String> =
             program.classes.iter().map(|c| c.name.rust.clone()).collect();
         taken.extend(program.enums.iter().map(|e| type_name(&e.name)));
@@ -67,6 +69,34 @@ impl Errors {
             }
         }
         errors
+    }
+
+    /// A whole error set handed unchanged to another function of this file.
+    pub fn conversion(&self, source: &str, target: &str) -> Option<String> {
+        let from = self.entries.get(source)?;
+        let to = self.entries.get(target)?;
+        if from.ty == to.ty || from.cases.is_empty() || from.ty.contains("::") {
+            return None;
+        }
+        if !self.sets.iter().any(|set| set.name == to.ty)
+            || !from.cases.iter().all(|case| to.cases.contains(case))
+        {
+            return None;
+        }
+
+        self.needed.borrow_mut().insert((to.ty.clone(), from.ty.clone()));
+        Some(format!("{}::from", to.ty))
+    }
+
+    /// Conversions used by the bodies, once each in source variant order.
+    pub fn conversions(&self, sets: &mut [ErrorSet]) {
+        for (to, from) in self.needed.borrow().iter() {
+            let Some(source) = self.sets.iter().find(|set| set.name == *from) else { continue };
+            if let Some(target) = sets.iter_mut().find(|set| set.name == *to) {
+                let variants = source.errors.iter().map(|(case, _)| case.clone()).collect();
+                target.from.push((from.clone(), variants));
+            }
+        }
     }
 
     /// The error in a function's `Result`, if any.

@@ -253,6 +253,8 @@ impl Field {
 pub struct Function {
     pub is_async: bool,
     pub decorators: Vec<String>,
+    /// The stored callback of a decorated function.
+    pub wrapped: Option<String>,
     pub public: bool,
     pub name: String,
     pub written: String,

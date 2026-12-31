@@ -67,6 +67,7 @@ pub fn module_with_defaults(
 
     module.missing = whole.missing.take();
     module.parses = whole.parses.take().into_iter().collect();
+    whole.errors.conversions(&mut module.error_sets);
     (module.copies, module.scans) = (whole.copies.take(), whole.scans.take());
     module.copies.sort_by_key(|one| one.span.start);
     module.clones = whole.clones.get();

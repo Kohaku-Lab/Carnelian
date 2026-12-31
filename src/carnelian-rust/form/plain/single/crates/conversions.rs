@@ -11,6 +11,12 @@ impl Plain<'_> {
         if rust == "{0}" {
             return value;
         }
+        if matches!(rust, "{0}.to_owned()" | "{0}.to_vec()" | "{0}.as_str()" | "{0}.as_slice()")
+            && crate::form::nicer::Nicer::chosen().texts
+        {
+            return value.method(&rust[4..rust.len() - 2], vec![]);
+        }
+
         if let Some(function) = rust.strip_suffix("({0})") {
             return Expr::call(function, value);
         }

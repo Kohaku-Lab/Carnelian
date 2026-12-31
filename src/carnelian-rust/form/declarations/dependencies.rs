@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::declarations::file::File;
-use crate::form::rust::{Helper, Module, Standard};
+use crate::form::rust::{Helper, Module, Standard, StmtKind};
 use crate::layout;
 use crate::program::{is_public, ExprKind, Program, Stmt};
 use crate::source::SourceFile;
@@ -125,35 +125,67 @@ impl File<'_> {
 
 /// Short local aliases for repeated, closed callable types. References keep their indirection.
 fn aliases(module: &mut Module, source: &str) -> Vec<(String, String)> {
-    let mut repeated = BTreeMap::<String, Vec<&mut String>>::new();
-    let mut slots = Vec::new();
+    let locals = crate::form::nicer::Nicer::chosen().names;
+    let mut counts = BTreeMap::<String, usize>::new();
+    signatures(module, locals, |ty| {
+        *counts.entry(ty.to_owned()).or_default() += 1;
+        None
+    });
+    let names = (1..).map(|n| format!("Callback{n}")).filter(|name| !source.contains(name));
+    let repeated = counts.into_iter().filter(|(_, count)| *count > 1).map(|(ty, _)| ty);
+    let aliases: BTreeMap<_, _> = repeated.zip(names).collect();
+    if aliases.is_empty() {
+        return Vec::new();
+    }
+
+    signatures(module, locals, |ty| aliases.get(ty).map(String::as_str));
+    aliases.into_iter().map(|(ty, name)| (name, ty)).collect()
+}
+
+/// Closed signatures occurring in fields, function heads and local bindings.
+fn signatures<'a>(
+    module: &mut Module,
+    locals: bool,
+    mut visit: impl FnMut(&str) -> Option<&'a str>,
+) {
+    let mut check = |slot: &mut String| {
+        let mut ty = slot.strip_prefix('&').unwrap_or(slot);
+        if locals {
+            while let Some(inner) = ty.strip_prefix("Vec<").and_then(|t| t.strip_suffix('>')) {
+                ty = inner;
+            }
+        }
+
+        if ty.starts_with("std::rc::Rc<dyn Fn(") {
+            if let Some(name) = visit(ty) {
+                *slot = slot.replacen(ty, name, 1);
+            }
+        }
+    };
+
     let mut functions = module.functions.iter_mut().collect::<Vec<_>>();
     for class in module.structs.iter_mut().filter(|c| c.abilities.args.is_empty()) {
-        slots.extend(class.fields.iter_mut().map(|f| &mut f.ty));
+        class.fields.iter_mut().for_each(|f| check(&mut f.ty));
         functions.extend(class.methods.iter_mut());
-    }
-
-    for function in functions {
-        if function.generics.is_empty() && !function.is_test {
-            slots.extend(function.params.iter_mut().map(|p| &mut p.ty));
-            slots.extend(function.gives.iter_mut());
-        }
-    }
-    for slot in slots {
-        let stored = slot.strip_prefix('&').unwrap_or(slot);
-        if stored.starts_with("std::rc::Rc<dyn Fn(") {
-            repeated.entry(stored.to_owned()).or_default().push(slot);
+        if locals {
+            functions.extend(class.maker.iter_mut());
         }
     }
 
-    let mut names = (1..).map(|n| format!("Callback{n}")).filter(|name| !source.contains(name));
-    let mut aliases = Vec::new();
-    for (signature, slots) in repeated.into_iter().filter(|(_, slots)| slots.len() > 1) {
-        let Some(name) = names.next() else { break };
-        for slot in slots {
-            *slot = if slot.starts_with('&') { format!("&{name}") } else { name.clone() };
+    for f in functions.into_iter().filter(|f| f.generics.is_empty() && !f.is_test) {
+        f.params.iter_mut().for_each(|p| check(&mut p.ty));
+        f.gives.iter_mut().for_each(&mut check);
+        if !locals {
+            continue;
         }
-        aliases.push((name, signature));
+
+        f.wrapped.iter_mut().for_each(&mut check);
+        crate::form::tidy::each_block(&mut f.body, &mut |lines| {
+            for line in lines {
+                if let StmtKind::Let { ty: Some(ty), .. } = &mut line.kind {
+                    check(ty);
+                }
+            }
+        });
     }
-    aliases
 }
