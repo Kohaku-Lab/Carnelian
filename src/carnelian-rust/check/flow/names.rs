@@ -24,6 +24,37 @@ impl Checker {
         self.vars.len() - 1
     }
 
+    /// A value that is worked out once and then used by `body`. A variable is there already.
+    pub fn once(
+        &mut self,
+        name: &str,
+        value: Expr,
+        body: impl FnOnce(&mut Self, Expr) -> Expr,
+    ) -> (ExprKind, Type) {
+        if matches!(value.kind, ExprKind::Local(_) | ExprKind::Int(_)) {
+            let body = body(self, value);
+            return (body.kind, body.ty);
+        }
+
+        self.held_once(name, value, body)
+    }
+
+    /// One fresh binding, even when the expression is a name that can be rebound.
+    pub fn held_once(
+        &mut self,
+        name: &str,
+        value: Expr,
+        body: impl FnOnce(&mut Self, Expr) -> Expr,
+    ) -> (ExprKind, Type) {
+        let (ty, span) = (value.ty.clone(), value.span);
+        let var = self.variable(name, ty, Role::Waiting, span);
+
+        let local = self.local(var, span);
+        let body = body(self, local);
+        let ty = body.ty.clone();
+        (ExprKind::Hold { var, value: Box::new(value), body: Box::new(body) }, ty)
+    }
+
     /// Forgets the variables of lines that are read again, except the first `count`.
     pub fn forget_vars(&mut self, count: usize) {
         self.vars.truncate(count);

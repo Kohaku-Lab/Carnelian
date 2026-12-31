@@ -14,9 +14,7 @@ use crate::check::values::{Frame, Recursive};
 use crate::check::views::View;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
-use crate::program::{
-    Const, CopiedSpan, Expr, ExprKind, MethodKind, Mode, Param, Role, VarId, Variable,
-};
+use crate::program::{Const, CopiedSpan, MethodKind, Mode, Param, VarId, Variable};
 use crate::source::{SourceFile, Span};
 use crate::stdlib::Direction;
 use crate::syntax::tree;
@@ -266,36 +264,5 @@ impl Checker {
             Some(near) => wrong.or("the nearest name", near),
             None => wrong,
         });
-    }
-
-    /// A value that is worked out once and then used by `body`. A variable is there already.
-    pub fn once(
-        &mut self,
-        name: &str,
-        value: Expr,
-        body: impl FnOnce(&mut Self, Expr) -> Expr,
-    ) -> (ExprKind, Type) {
-        if matches!(value.kind, ExprKind::Local(_) | ExprKind::Int(_)) {
-            let body = body(self, value);
-            return (body.kind, body.ty);
-        }
-
-        self.held_once(name, value, body)
-    }
-
-    /// One fresh binding, even when the expression is a name that can be rebound.
-    pub fn held_once(
-        &mut self,
-        name: &str,
-        value: Expr,
-        body: impl FnOnce(&mut Self, Expr) -> Expr,
-    ) -> (ExprKind, Type) {
-        let (ty, span) = (value.ty.clone(), value.span);
-        let var = self.variable(name, ty, Role::Waiting, span);
-
-        let local = self.local(var, span);
-        let body = body(self, local);
-        let ty = body.ty.clone();
-        (ExprKind::Hold { var, value: Box::new(value), body: Box::new(body) }, ty)
     }
 }

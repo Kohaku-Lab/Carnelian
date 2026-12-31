@@ -16,21 +16,7 @@ impl Checker {
     /// `of.name(args)`, which is `call`.
     pub fn method(&mut self, of: &tree::Expr, name: &tree::Name, how: Written) -> (ExprKind, Type) {
         let written = write_value(of);
-        if name.text == "count" {
-            self.is_source = true;
-        }
-        let mut of = self.value(of);
-
-        if name.text == "count" && self.count_would_hide_errors(&of) {
-            self.wrong(
-                Kind::Type,
-                name.span,
-                "count would skip errors; use a loop and handle each error",
-            );
-            return self.broken();
-        }
-
-        self.inner_shape(&mut of);
+        let Some(of) = self.checked_receiver_value(of, name) else { return self.broken() };
         if matches!(&of.ty, Type::Iterator(_)) {
             return self.iterator_method(of, name, how);
         }
@@ -67,6 +53,25 @@ impl Checker {
             return call;
         }
         self.language_method(of, &written, name, how)
+    }
+
+    /// The checked receiver, including an iterator consumed by `count`.
+    fn checked_receiver_value(&mut self, of: &tree::Expr, name: &tree::Name) -> Option<Expr> {
+        if name.text == "count" {
+            self.is_source = true;
+        }
+        let mut of = self.value(of);
+
+        if name.text == "count" && self.count_would_hide_errors(&of) {
+            self.wrong(
+                Kind::Type,
+                name.span,
+                "count would skip errors; use a loop and handle each error",
+            );
+            return None;
+        }
+        self.inner_shape(&mut of);
+        Some(of)
     }
 
     /// Methods from a crate or the language after looking up the program's own definitions.
