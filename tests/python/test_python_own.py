@@ -40,6 +40,23 @@ def test_python_sees_what_it_would_see_without_carnelian():
     assert ours == output("team_use.py", plain)
 
 
+def test_with_opens_and_closes_an_object_where_it_stands():
+    module = build_extension("own_scopes", to_rust(HERE / "scopes.crn"))
+    expected = (HERE / "scopes_expected.txt").read_text(encoding="utf-8")
+    assert output("scopes_use.py", module) == expected.splitlines()
+
+
+def test_with_stops_where_the_object_is_not_there_any_more():
+    module = build_extension("own_scopes", to_rust(HERE / "scopes.crn"))
+    box = module.Box(module.Tx("lead"), module.Old(), [module.Tx("a")], module.Kept(1))
+    with pytest.raises(RuntimeError, match="moved what this stood for"), box.all[0]:
+        box.all.clear()
+
+    # It would keep itself, and what stands inside of another object has no pointer for that.
+    with pytest.raises(TypeError, match="an object of its own is needed here"), box.kept:
+        pass
+
+
 def test_what_cannot_be_done_stops_and_changes_nothing():
     module = build_extension("own_stops", to_rust(HERE / "stops.crn"))
     lines = output("stops_use.py", module)

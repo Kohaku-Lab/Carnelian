@@ -1,0 +1,13 @@
+a field                          lead
+a field, and it fails            ValueError: no
+  its log                        ['lead False fine', 'lead True no']
+an item                          a
+  its log                        ['a False fine']
+an item that cannot close        Refused: Refused(why='close')
+  and the body fails too         Refused: Refused(why='close')
+  its log                        ['bad False fine', 'bad True no']
+one that stands alone            alone
+  its log                        ['alone False fine']
+the same object                  ('changed', 'changed False fine')
+the short __exit__               6
+kept, alone                      (3, 3)

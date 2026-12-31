@@ -1,5 +1,6 @@
 //! Methods such as `__add__`, which Python calls by itself and asks for something of its own.
 
+use crate::backend::python::handed;
 use crate::form::rust::{OnPlace, PyFunction};
 
 /// Whether Python calls a method by itself. PyO3 knows it by its name then.
@@ -38,7 +39,16 @@ pub fn exit(one: &PyFunction) -> Vec<String> {
     lines.push("    use pyo3::types::PyAnyMethods;".into());
     lines.push("    let raised_here = Raised(_error);".into());
     lines.push("    let exception = (!_error.is_none()).then_some(&raised_here as &dyn std::error::Error);".into());
-    let call = format!("crn::run(|| self.value.{}(!_kind.is_none(), exception))", one.rust);
+
+    let given = "!_kind.is_none(), exception";
+    let call = match &one.on_place {
+        Some(how) => {
+            lines.push(format!("    {}", handed::receiver(how, "object", "self.value")));
+            format!("crn::run(|| {})", placed(one, how, given))
+        }
+        None => format!("crn::run(|| self.value.{}({given}))", one.rust),
+    };
+
     if one.raises.is_empty() {
         lines[0] = lines[0].replace(", py: pyo3::Python<'_>", "");
         lines.push(format!("    {call}"));
@@ -72,18 +82,31 @@ pub fn as_asked(name: &str, ran: String, py: &str) -> String {
 
 /// An `__enter__` that gives the object itself, which has to be that of Python.
 pub fn entered(one: &PyFunction) -> [String; 3] {
-    let (me, ty, get) = match (&one.on_place, one.on_handle) {
-        (Some(OnPlace::Handle(handle)), _) => {
-            let get = format!("super::crn::{handle}(crn::pointer(&me.value)?)");
-            ("me", "pyo3::PyRef<'_, Self>", get)
-        }
-        (_, true) => ("me", "pyo3::PyRef<'_, Self>", "&me.value".to_owned()),
-        (_, false) => ("mut me", "pyo3::PyRefMut<'_, Self>", "me.changed()?".to_owned()),
+    let (me, ty) = match one.on_handle {
+        true => ("me", "pyo3::PyRef<'_, Self>"),
+        false => ("mut me", "pyo3::PyRefMut<'_, Self>"),
+    };
+    let plain = || format!("object.{}()", one.rust);
+    let (get, call) = match (&one.on_place, one.on_handle) {
+        (Some(how), _) => (handed::receiver(how, "object", "me.value"), placed(one, how, "")),
+        (None, true) => ("let object = &me.value;".to_owned(), plain()),
+        (None, false) => ("let object = me.changed()?;".to_owned(), plain()),
     };
 
     [
         format!("fn {}({me}: {ty}) -> pyo3::PyResult<{ty}> {{", one.name),
-        format!("    let object = {get};\n    crn::run(|| object.{}())?;\n    Ok(me)", one.rust),
+        format!("    {get}\n    crn::run(|| {call})?;\n    Ok(me)"),
         "}".to_owned(),
     ]
+}
+
+/// The call of a method for an `object` that can stand right inside of another one.
+fn placed(one: &PyFunction, how: &OnPlace, given: &str) -> String {
+    match how {
+        OnPlace::Anywhere(data) if given.is_empty() => {
+            format!("super::{data}::{}(&*object)", one.rust)
+        }
+        OnPlace::Anywhere(data) => format!("super::{data}::{}(&*object, {given})", one.rust),
+        OnPlace::Handle(_) => format!("object.{}({given})", one.rust),
+    }
 }

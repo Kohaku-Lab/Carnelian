@@ -93,12 +93,12 @@ pub fn needs_py(one: &PyFunction) -> bool {
     one.params.iter().any(takes) || one.gives.holds_own_parts()
 }
 
-/// The object of a method, before the call.
-pub fn receiver(how: &OnPlace, me: &str) -> String {
+/// The object of a method, before the call. `of` is what the object of Python has.
+pub fn receiver(how: &OnPlace, me: &str, of: &str) -> String {
     match how {
-        OnPlace::Anywhere(_) => format!("let {me} = crn::live(&self.value)?.pinned();"),
+        OnPlace::Anywhere(_) => format!("let {me} = crn::live(&{of})?.pinned();"),
         OnPlace::Handle(handle) => {
-            format!("let {me} = super::crn::{handle}(crn::pointer(&self.value)?);")
+            format!("let {me} = super::crn::{handle}(crn::pointer(&{of})?);")
         }
     }
 }

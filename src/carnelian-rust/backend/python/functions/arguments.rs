@@ -20,7 +20,7 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     // What can be changed.
     if one.on_handle {
         before.push(match &one.on_place {
-            Some(how) => handed::receiver(how, &me),
+            Some(how) => handed::receiver(how, &me, "self.value"),
             None => format!("let {me} = &self.value;"),
         });
     } else if one.changes {

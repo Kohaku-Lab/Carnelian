@@ -122,7 +122,7 @@ impl Interface<'_> {
         for method in methods.iter_mut().filter(|method| method.on_handle) {
             let called = format!("{}.{}", one.name, method.name);
             let is_anywhere = self.program.takes_anywhere(&called, 0, &ty);
-            method.on_place = Some(match is_anywhere && !method.gives_itself {
+            method.on_place = Some(match is_anywhere {
                 true => OnPlace::Anywhere(layout::data_name(&one.name)),
                 false => OnPlace::Handle(handed::kind(one.owns_parts()).0),
             });

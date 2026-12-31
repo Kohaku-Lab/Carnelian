@@ -1,0 +1,49 @@
+"""Objects for `with` that stand right inside of another one."""
+
+export Refused, Tx, Kept, Old, Box to python
+
+
+class Refused(Exception):
+    why: str
+
+
+class Tx:
+    name: str
+    log: list[str] = []
+
+    def __enter__(self) -> Tx:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None) raise Refused:
+        why = str(error) if error is not None else "fine"
+        self.log.append(f"{self.name} {failed} {why}")
+        if self.name == "bad":
+            raise Refused("close")
+
+
+class Kept:
+    n: int
+    seen: list[Kept] = []
+
+    def __enter__(self) -> int:
+        return self.n
+
+    def __exit__(mutable self, failed: bool, error: Exception | None):
+        self.seen.append(self)
+
+
+class Old:
+    n: int = 0
+
+    def __enter__(self) -> Old:
+        return self
+
+    def __exit__(mutable self):
+        self.n += 1
+
+
+class Box:
+    tx: own Tx
+    old: own Old
+    all: own list[own Tx] = []
+    kept: own Kept | None = None
