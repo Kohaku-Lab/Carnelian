@@ -151,19 +151,28 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
             let is_over = serve(io::stdin(), &mut to.out)?;
             return Ok(if is_over { DONE } else { WRONG });
         }
-        ["run", "--release", file, args @ ..] => {
-            return start(file, Action::Run(args), Makes::Release, &mut to)
-        }
-        ["run", file, args @ ..] => return start(file, Action::Run(args), Makes::Program, &mut to),
-        ["wasm", args @ ..] => return wasm(args, &mut to),
-        ["build", file] => return build(file, None, &mut to),
-        ["build", file, "-o", made] => return build(file, Some(made), &mut to),
 
-        _ => {
-            writeln!(to.err, "carnelian: cannot do `{}`\n{USAGE}", args.join(" "))?;
-            return Ok(FAILED);
-        }
+        _ => return compile(&args, &mut to),
     }
 
     Ok(DONE)
+}
+
+/// Runs one of the commands that compile a file, or says that there is no such command.
+fn compile(args: &[&str], to: &mut Streams) -> io::Result<i32> {
+    match args {
+        ["run", "--release", file, args @ ..] => {
+            start(file, Action::Run(args), Makes::Release, to)
+        }
+        ["run", file, args @ ..] => start(file, Action::Run(args), Makes::Program, to),
+        ["wasm", args @ ..] => wasm(args, to),
+
+        ["build", file] => build(file, None, to),
+        ["build", file, "-o", made] => build(file, Some(made), to),
+
+        _ => {
+            writeln!(to.err, "carnelian: cannot do `{}`\n{USAGE}", args.join(" "))?;
+            Ok(FAILED)
+        }
+    }
 }
