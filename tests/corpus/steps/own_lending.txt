@@ -25,9 +25,9 @@ leave to the caller with t11
 
 moved
 call t3 = Holds(server#0)
-name server#1 = t3
-put server#1.port = port
-name t4 = server#1.tags
+name server#2 = t3
+put server#2.port = port
+name t4 = server#2.tags
 call t5 = Builtin(Str)(port)
 call Part(Append)(t4, t5)
 
