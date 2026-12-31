@@ -59,6 +59,11 @@ pub fn methods(out: &mut Rust, one: &Struct) {
         return;
     }
 
+    connection(out, name, Some(one.span));
+}
+
+/// Implements the cleanup protocol of the caller for an error with shared history.
+pub fn connection(out: &mut Rust, name: &str, origin: Option<crate::source::Span>) {
     let traits = format!(
         "\
 impl crn::Pending for {name} {{
@@ -69,7 +74,7 @@ impl crn::Cleanup for {name} {{
     fn earlier(self, history: Vec<crn::Prior>) -> Self {{ self.__during(history, false) }}
 }}"
     );
-    out.line(0, &traits, Some(one.span));
+    out.line(0, &traits, origin);
 }
 
 /// Writes the same for a type that is one of several errors.
@@ -77,7 +82,7 @@ pub fn set(out: &mut Rust, one: &ErrorSet, module: &Module) {
     let (name, origin) = (&one.name, Some(one.span));
     let each = |f: fn(&str) -> String| one.errors.iter().map(|(e, _)| f(e)).collect::<String>();
     let is_kept = |ty: &str| {
-        ty == "std::io::Error"
+        matches!(ty, "std::io::Error" | "__crn_std::sqlite::SqliteError")
             || module.structs.iter().any(|s| s.is_error && !s.local_cause && s.name == ty)
     };
 

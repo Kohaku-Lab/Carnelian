@@ -120,6 +120,7 @@ impl Importers {
                     let name = &n.name.text;
                     crate::stdlib::conversion(module, name).is_some()
                         || module == "http" && matches!(name.as_str(), "get" | "Response")
+                        || module == "sqlite"
                 });
 
                 if converts {

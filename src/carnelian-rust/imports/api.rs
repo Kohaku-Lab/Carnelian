@@ -245,6 +245,27 @@ impl Api {
         API.get_or_init(|| summary::read(summary::STANDARD))
     }
 
+    /// Opaque runtime handles for the embedded SQLite module alone.
+    pub fn sqlite() -> Apis {
+        let mut api = Self::default();
+        for ty in ["Handle", "Guard", "Error"] {
+            let path = format!("carnelian_std::sqlite::{ty}");
+            let kind = RustType { path: path.clone(), ..RustType::default() };
+            api.items.insert(path.clone(), Item::Type(kind));
+
+            for of in ["std::clone::Clone", "std::fmt::Debug"] {
+                api.impls.push(Impl {
+                    of: of.to_owned(),
+                    target: Shape::Type(path.clone(), Vec::new()),
+                    open: Vec::new(),
+                    item: None,
+                    associated: BTreeMap::new(),
+                });
+            }
+        }
+        [("carnelian_std".to_owned(), Ok(api))].into()
+    }
+
     /// The same as text, for `summary/standard.txt`.
     pub fn summary(&self) -> String {
         summary::write(self)

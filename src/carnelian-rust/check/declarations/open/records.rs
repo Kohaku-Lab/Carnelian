@@ -36,11 +36,13 @@ impl Checker {
     }
 
     /// Checks single fields and requests the named conversions in their defining files.
-    fn record_scalar(&mut self, ty: &Type, direction: Direction) -> bool {
+    pub(crate) fn record_scalar(&mut self, ty: &Type, direction: Direction) -> bool {
         let name = match ty {
             Type::Int | Type::BigInt | Type::Float | Type::Str | Type::Bool | Type::Broken => {
                 return true
             }
+            Type::Bytes => return matches!(direction, Direction::FromSqlite | Direction::ToSqlite),
+
             Type::Class(name, _) => {
                 let Some((module, class)) = name.rsplit_once("::") else { return false };
                 let Some(module) = module.strip_prefix("__crn_std::") else { return false };
@@ -76,8 +78,14 @@ impl Checker {
             return self.wrong(Kind::Type, span, format!("a CSV row needs a class, not {ty}"));
         }
 
-        if !csv && self.record_scalar(ty, direction) {
+        let sqlite = direction == Direction::FromSqlite;
+        let scalar = if sqlite { ty.bare() } else { ty };
+        if !csv && self.record_scalar(scalar, direction) {
             return;
+        }
+        if sqlite && !matches!(ty, Type::Class(..)) {
+            let why = format!("SQLite needs a scalar or a row class, not {ty}");
+            return self.wrong(Kind::Type, span, why);
         }
 
         match ty {
@@ -102,7 +110,7 @@ impl Checker {
             }
 
             _ => {
-                let format = if csv { "CSV" } else { "JSON" };
+                let format = direction.format();
                 self.wrong(Kind::Type, span, format!("{ty} cannot be represented in {format}"))
             }
         }
@@ -120,32 +128,39 @@ impl Checker {
         let required_private =
             head.params.iter().any(|p| !is_public(&p.name) && p.default.is_none());
 
-        let csv = matches!(direction, Direction::FromCsv | Direction::ToCsv);
-        let reads = matches!(direction, Direction::FromJson | Direction::FromCsv);
+        let format = direction.format();
+        let reads =
+            matches!(direction, Direction::FromJson | Direction::FromCsv | Direction::FromSqlite);
 
         if reads && (head.makes.is_some() || required_private) {
             let reason =
                 if head.makes.is_some() { "has its own __init__" } else { "needs a private field" };
             let message = format!("{} {reason}", head.gives);
-            return self.wrong_type(
-                span,
-                message,
-                "read a class with public fields first",
-                if csv { "parse_csv[Data](text)" } else { "parse_json[Data](text)" }.into(),
-            );
+            let write = match direction {
+                Direction::FromSqlite => "db.rows[Data](statement)",
+                Direction::FromCsv => "parse_csv[Data](text)",
+                _ => "parse_json[Data](text)",
+            };
+            let repair = "read a class with public fields first";
+            return self.wrong_type(span, message, repair, write.into());
         }
 
         let fields: Vec<_> = head.params.iter().filter(|p| is_public(&p.name)).cloned().collect();
-        if csv && fields.is_empty() {
-            return self.wrong(Kind::Type, span, "a CSV row needs at least one public field");
+        let flat = !matches!(direction, Direction::FromJson | Direction::ToJson);
+        if flat && fields.is_empty() {
+            return self.wrong(
+                Kind::Type,
+                span,
+                format!("a {format} row needs at least one public field"),
+            );
         }
         self.records.insert((name.to_owned(), direction));
 
         for field in fields {
-            if !csv {
+            if !flat {
                 self.record_type(&field.ty, direction, span, seen);
             } else if !self.record_scalar(field.ty.bare(), direction) {
-                let message = format!("CSV field `{}` has type {}", field.name, field.ty);
+                let message = format!("{format} field `{}` has type {}", field.name, field.ty);
                 let hint = "use str, int, float, bool or their optional types";
                 self.wrong(Kind::Type, span, format!("{message}; {hint}"));
             }

@@ -1,0 +1,191 @@
+"""Queries, values and transaction boundaries on an in-memory database."""
+
+from std.datetime import Date, parse_datetime
+from std.decimal import Decimal
+from std.math import nan
+from std.sqlite import Database, SqliteError, SqlValue, connect
+from std.uuid import Uuid
+
+
+class Item:
+    id: int
+    name: str
+    note: str | None
+    weight: int = 9
+
+
+enum Color:
+    Red
+    Green
+
+
+def _bad(db: Database, sql: Template[any SqlValue | None]):
+    """An invalid statement never returns a change count."""
+    try:
+        db.execute(sql)
+        assert False, "expected SqliteError"
+    except SqliteError as error:
+        assert error.message != ""
+
+
+def _bad_row(db: Database, sql: Template[any SqlValue | None]):
+    """These queries do not give one integer per row."""
+    try:
+        db.rows[int](sql)
+        assert False, "expected bad query or conversion"
+    except SqliteError as error:
+        assert error.message != ""
+
+
+def _values(db: Database) raise SqliteError:
+    """A value is bound, never quoted, rendered or interpreted as SQL."""
+    word = "O'Neil ? 雪\x00end"
+    data = b"\x00\xff"
+    stored: Template[any SqlValue | None] = t"select {word}"
+    assert (db.rows[str](clone(stored)) or raise) == [word]
+    narrow = t"select {word}"
+    assert (db.rows[str](narrow) or raise) == [word]
+    assert (db.rows[bytes](t"select {data}") or raise) == [data]
+    assert (db.rows[bool](t"select {True}") or raise) == [True]
+    assert (db.rows[float](t"select {1.5}") or raise) == [1.5]
+    missing = db.rows[int | None](t"select {None}") or raise
+    assert len(missing) == 1 and missing[0] is None
+    assert (db.rows[int](t"select {7} /* ?1 */ where '?01' = '?01'") or raise) == [7]
+    assert (db.rows[Color](t"select {Color.Green}") or raise) == [Color.Green]
+    day = Date(2024, 2, 29)
+    assert (db.rows[Date](t"select {day}") or raise) == [day]
+    time = parse_datetime("2024-02-29T12:30:45+05:30") or stop
+    assert (db.rows[str](t"select {time}") or raise) == [time.isoformat()]
+    identifier = Uuid("12345678-1234-5678-9abc-123456789abc")
+    assert (db.rows[Uuid](t"select {identifier}") or raise) == [identifier]
+    amount = Decimal("123456789012345678901234567890.1200")
+    big = -(bigint(2) ** 200)
+    assert (db.rows[Decimal](t"select {amount}") or raise) == [amount]
+    assert (db.rows[bigint](t"select {big}") or raise) == [big]
+    assert (db.rows[Decimal](t"select 3") or raise) == [Decimal(3)]
+
+
+def _rows(db: Database) raise SqliteError:
+    """Check column names and the number of direct changes, including a trigger."""
+    db.execute(t"CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT UNIQUE)") or raise
+    db.execute(t"CREATE TABLE log (x INT)") or raise
+    db.execute(t"CREATE TRIGGER tr AFTER INSERT ON t BEGIN INSERT INTO log VALUES (new.id); END") or raise
+    assert (db.rows[int](t"INSERT INTO t(v) VALUES ('a') RETURNING id") or raise) == [1]
+    assert (db.execute(t"insert into t(v) values ('b;')") or raise) == 1
+    assert (db.execute(t"create table z(x)") or raise) == 0
+    assert (db.rows[int](t"select x from log order by x") or raise) == [1, 2]
+    result = db.rows[Item](t"select v as name, id from t order by id") or raise
+    assert result == [Item(1, "a", None), Item(2, "b;", None)]
+    try:
+        db.rows[Item](t"select id, v as Name from t where 0")
+        assert False
+    except SqliteError as error:
+        assert "name" in error.message
+
+
+def _invalid(db: Database) raise SqliteError:
+    """Reject mismatched operations, misplaced parameters and transaction control before stepping."""
+    _bad(db, t"insert into t values (3, 'c') returning id")
+    _bad(db, t"insert into t values (3, 'c'); select 1")
+    _bad(db, t"insert into t values (3, 'c')\x00; select 1")
+    _bad_row(db, t"insert into t values (3, 'c')")
+    _bad_row(db, t"select {7} + ?01")
+    _bad_row(db, t"select {7} + ?1")
+    _bad_row(db, t"select :crn_1")
+    _bad_row(db, t"select ?")
+    _bad_row(db, t"select :name")
+    _bad_row(db, t"select $name")
+    _bad_row(db, t"select @name")
+    _bad_row(db, t"select 7 /* {7} */")
+    _bad_row(db, t"select '{7}'")
+    _bad_row(db, t"select {nan}")
+    _bad_row(db, t"select 1.5")
+    _bad_row(db, t"select NULL")
+    _bad(db, t"begin")
+    _bad(db, t"end")
+    _bad(db, t"rollback")
+    _bad(db, t"pragma count_changes=on")
+    _bad(db, t"pragma journal_mode=off")
+    db.execute(t"pragma user_version = 2") or raise
+    assert (db.rows[int](t"pragma user_version") or raise) == [2]
+    _bad(db, t"savepoint x")
+    _bad(db, t"PRAGMA foreign_keys=OFF; SELECT 1")
+    assert (db.rows[int](t"PRAGMA foreign_keys") or raise) == [1]
+    assert (db.rows[int](t"select count(*) from t") or raise) == [2]
+
+
+def _aborted(db: Database) raise SqliteError:
+    """An automatic rollback does not let later statements escape the block."""
+    alias = db
+    with (db.transaction() or raise):
+        db.execute(t"insert into t values (3, 'c')") or raise
+        _bad(db, t"insert or rollback into t values (4, 'a')")
+        _bad_row(alias, t"insert into t values (5, 'e') returning id")
+        _bad(alias, t"insert into t values (6, 'f')")
+        try:
+            alias.transaction()
+            assert False
+        except SqliteError:
+            pass
+
+
+def _deferred(db: Database) -> int raise SqliteError:
+    """An unsuccessful commit cancels a pending return."""
+    db.execute(t"create table p(id integer primary key)") or raise
+    db.execute(t"create table c(id references p(id) deferrable initially deferred)") or raise
+    with (db.transaction() or raise):
+        db.execute(t"insert into c values (19)") or raise
+        return 9
+
+
+def _again(db: Database) raise SqliteError:
+    """The connection can start a new transaction after a failed commit."""
+    with (db.transaction() or raise):
+        assert (db.rows[int](t"select count(*) from c") or raise) == [0]
+        assert (db.rows[int](t"select count(*) from t") or raise) == [2]
+
+
+def _suspended(db: Database) -> yield int raise SqliteError:
+    """Closing this iterator while suspended cancels its transaction."""
+    with (db.transaction() or raise):
+        db.execute(t"insert into t values (3, 'c')") or raise
+        yield 3
+
+
+def _returning(db: Database) raise SqliteError:
+    """An escaping conversion failure rolls back the statement that returned the row."""
+    with (db.transaction() or raise):
+        db.rows[int](t"insert into t values (3, 'c') returning v") or raise
+
+
+def _cancel(db: Database) raise SqliteError:
+    """Rollback on cancellation and on a failed result conversion."""
+    pending = _suspended(db)
+    assert (next(pending) or raise) == 3
+    pending.close() or raise
+    try:
+        _returning(db)
+        assert False
+    except SqliteError as error:
+        assert "row 1" in error.message
+    assert (db.rows[int](t"select count(*) from t") or raise) == [2]
+
+
+def main():
+    """A failed transaction leaves the database ready for the next one."""
+    db = connect(":memory:") or stop
+    _values(db) or stop
+    _rows(db) or stop
+    _invalid(db) or stop
+    try:
+        _aborted(db)
+        assert False
+    except SqliteError as error:
+        assert "aborted" in error.message
+    try:
+        _deferred(db)
+        assert False
+    except SqliteError as error:
+        assert error.is_constraint and error.code == 787
+    _again(db) or stop
+    _cancel(db) or stop

@@ -34,6 +34,10 @@ pub use serde;
 pub mod shared;
 #[cfg(feature = "signal")]
 pub mod signal;
+#[cfg(feature = "sqlite")]
+pub mod sqlite;
+#[cfg(feature = "sqlite")]
+pub use sqlite::FromSqlite;
 #[cfg(feature = "term")]
 pub mod term;
 

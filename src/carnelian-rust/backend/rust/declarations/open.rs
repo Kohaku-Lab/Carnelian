@@ -14,6 +14,10 @@ pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool, is_apart: boo
     let origin = Some(one.span);
     doc(out, 0, "///", &one.doc, origin);
     let (word, name) = (public(one.public), &one.name);
+    if let Some(path) = one.runtime {
+        out.line(0, &format!("{word}use {path};"), origin);
+        return;
+    }
     let apart = if is_apart { format!(" + {name}Apart") } else { String::new() };
     let above = match one.has_any {
         true => format!("std::fmt::Debug{apart} + 'static"),

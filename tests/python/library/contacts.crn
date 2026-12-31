@@ -1,0 +1,35 @@
+"""Load a batch of contacts, save it together and read the names in order."""
+
+from std.env import args
+from std.http import get_json
+from std.sqlite import Database, SqliteError, connect
+
+
+class User:
+    name: str
+    age: int
+    note: str | None
+
+
+def save(db: Database, users: list[User], stop_early: bool) raise SqliteError:
+    """A rejected contact or a forced stop leaves the previous contacts untouched."""
+    with (db.transaction() or raise):
+        for u in users:
+            db.execute(t"insert into users values ({u.name}, {u.age}, {u.note})") or raise
+            if stop_early:
+                db.execute(t"insert into users values ({u.name}, {u.age}, {u.note})") or stop
+
+
+def main():
+    """Read a JSON array from a URL and print the contacts in a local file."""
+    options = args()
+    batch = get_json[list[User]](options[0]) or stop
+    db = connect(options[1]) or stop
+    db.execute(t"create table if not exists users(name text unique, age integer, note text)") or stop
+    try:
+        save(db, batch, len(options) > 2)
+    except SqliteError as error:
+        print("rejected", error.code, error.is_constraint)
+    contacts = db.rows[User](t"select age, name, note from users order by name") or stop
+    for contact in contacts:
+        print(contact.name, contact.age, contact.note)

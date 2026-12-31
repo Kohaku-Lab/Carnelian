@@ -183,15 +183,24 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
         return Read { found: vec![wrong], ..Read::default() };
     }
 
+    analyze_imports(file, module, crates)
+}
+
+/// Collects the declarations and effects from each of the imports.
+fn analyze_imports(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates) -> Read {
     let mut library = Library::new();
     let (mut near, mut lends) = (Near::new(), Lends::new());
     let mut views = program::Views::new();
     let mut summaries = Summaries::new();
     let mut raised = BTreeMap::new();
     let mut causes = program::Causes::default();
+    let sqlite = (crates.files.standard() == Some("sqlite")).then(imports::Api::sqlite);
+
     for import in &module.imports {
         let Some(path) = near_path(import) else {
-            import.path.first().into_iter().for_each(|name| crates.look_into(&name.text));
+            if let Some(name) = import.path.first().filter(|_| sqlite.is_none()) {
+                crates.look_into(&name.text);
+            }
             continue;
         };
 
@@ -216,19 +225,29 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
         near.insert(path, offered);
     }
 
-    let (mut program, mut found, exports) = check::check(module, file, crates.apis(), &near);
+    let apis = sqlite.as_ref().unwrap_or_else(|| crates.apis());
+    let (mut program, found, exports) = check::check(module, file, apis, &near);
     program.raised = raised;
     program.causes.include(&causes, str::to_owned);
     program.lends = lends;
     program.views = views;
     program.library = library;
 
-    let wrong: Vec<_> = found.iter().map(|one| one.span).collect();
-    let more;
-    (more, program.lends, summaries) = homes::check(&mut program, file, &wrong, &summaries);
-    found.extend(more);
-    found.sort_by_key(|one| one.span.start);
-    Read { program, found, exports, summaries }
+    let mut read = Read { program, found, exports, summaries };
+    read.homes(file);
+    read
+}
+
+impl Read {
+    /// Checks ownership and records the effects of the functions in this file.
+    fn homes(&mut self, file: &SourceFile) {
+        let wrong: Vec<_> = self.found.iter().map(|one| one.span).collect();
+        let more;
+        (more, self.program.lends, self.summaries) =
+            homes::check(&mut self.program, file, &wrong, &self.summaries);
+        self.found.extend(more);
+        self.found.sort_by_key(|one| one.span.start);
+    }
 }
 
 /// What the file offers that an import in `file` is about, or why it cannot be used.

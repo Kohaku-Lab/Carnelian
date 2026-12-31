@@ -32,6 +32,8 @@ impl File<'_> {
             needed,
             methods: one.methods.iter().map(|func| self.function(func, Some(&one.name))).collect(),
             has_any: !one.has_self,
+            runtime: (self.path == "std/sqlite.crn" && one.name == "SqlValue")
+                .then_some("carnelian_std::sqlite::SqlValue"),
             span: one.span,
         }
     }

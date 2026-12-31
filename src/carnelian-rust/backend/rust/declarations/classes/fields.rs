@@ -7,7 +7,13 @@ use crate::source::Span;
 /// Reads and writes a variant under its name in the source.
 pub fn enum_fields(out: &mut Rust, one: &Enum) {
     let record = &one.record;
-    if record.from_json || record.to_json || record.from_csv || record.to_csv {
+    if record.from_json
+        || record.to_json
+        || record.from_csv
+        || record.to_csv
+        || record.from_sqlite
+        || record.to_sqlite
+    {
         scalar(out, &one.name, &one.name, record, &one.variants, one.span);
     }
 }
@@ -27,6 +33,10 @@ pub(super) fn scalar(
     } else {
         variants.iter().map(|v| v.written.as_str()).collect::<Vec<_>>().join(" or ")
     };
+
+    if record.from_sqlite || record.to_sqlite {
+        sqlite(&mut line, name, record, variants, &expected);
+    }
 
     if record.from_json {
         line(0, &format!("\nimpl carnelian_std::FromJson for {name} {{"));
@@ -65,6 +75,59 @@ pub(super) fn scalar(
     }
 }
 
+/// Reads or binds a library scalar or an enum by its exact text.
+fn sqlite(
+    line: &mut impl FnMut(usize, &str),
+    name: &str,
+    record: &Record,
+    variants: &[Variant],
+    expected: &str,
+) {
+    if record.from_sqlite {
+        line(0, &format!("\nimpl carnelian_std::sqlite::Field for {name} {{"));
+        line(
+            1,
+            "fn read(value: carnelian_std::sqlite::ValueRef<'_>) -> Result<Self, &'static str> {",
+        );
+
+        if record.parser == Some("parse_decimal") {
+            line(2, "if let carnelian_std::sqlite::ValueRef::Integer(n) = value {");
+            line(3, "return parse_decimal(&n.to_string()).map_err(|_| \"Decimal\");");
+            line(2, "}");
+        }
+        line(2, &format!("let text = value.as_str().map_err(|_| {expected:?})?;"));
+        parse(line, record, variants, &format!("{expected:?}"));
+    }
+
+    if record.to_sqlite {
+        line(0, &format!("\nimpl carnelian_std::sqlite::SqlValue for {name} {{"));
+        line(1, "fn bind(&self) -> carnelian_std::sqlite::Value {");
+
+        if record.parser.is_some() {
+            let expr = as_text(record);
+            line(2, &format!("carnelian_std::sqlite::Value::Text({expr})"));
+        } else {
+            line(2, "carnelian_std::sqlite::Value::Text(match self {");
+            for v in variants {
+                line(3, &format!("Self::{} => {:?},", v.name, v.written));
+            }
+            line(2, "}.to_owned())");
+        }
+
+        line(1, "}");
+        line(0, "}");
+    }
+}
+
+/// The canonical text of a standard library value.
+fn as_text(record: &Record) -> &'static str {
+    match record.parser {
+        Some("parse_date") => "self.isoformat()",
+        Some("parse_datetime") => "self.isoformat(\"T\")",
+        _ => "self.to_string()",
+    }
+}
+
 /// Converts one field using a standard parser or an exact match on the variant name.
 fn parse(line: &mut impl FnMut(usize, &str), record: &Record, variants: &[Variant], error: &str) {
     if let Some(parser) = record.parser {
@@ -83,12 +146,8 @@ fn parse(line: &mut impl FnMut(usize, &str), record: &Record, variants: &[Varian
 
 /// Appends formatted text to the output without adding another field separator.
 fn write(line: &mut impl FnMut(usize, &str), record: &Record, variants: &[Variant], method: &str) {
-    if let Some(parser) = record.parser {
-        let value = match parser {
-            "parse_date" => "self.isoformat()",
-            "parse_datetime" => "self.isoformat(\"T\")",
-            _ => "self.to_string()",
-        };
+    if record.parser.is_some() {
+        let value = as_text(record);
         line(2, &format!("{method}(&{value});"));
     } else {
         line(2, &format!("{method}(match self {{"));
