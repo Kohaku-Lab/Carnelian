@@ -37,6 +37,23 @@ def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
     assert ran.stdout.splitlines() == said.getvalue().splitlines()
 
 
+@pytest.mark.parametrize("plain", ["", "cases", "all"])
+def test_a_case_opens_what_it_checked_only_while_it_cannot_change(plain, monkeypatch):
+    """A local cursor can keep the item, but a field borrow cannot cross a change to self."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    language = STEPS.parent / "language"
+    fields = to_rust(language / "field_narrowing/main.crn")
+    labels, change = fields.split("pub fn add_tag(", 1)
+    assert ("crn::nothing(" in labels) == bool(plain)
+    assert "crn::nothing(32)" in change
+
+    unions = to_rust(language / "unions/main.crn")
+    assert ("unreachable!()" in unions) == bool(plain)
+    cursors = to_rust(language / "cursors/main.crn")
+    local = cursors.split("pub fn turn_local(", 1)[1].split("pub fn turn_field(", 1)[0]
+    assert ("while let Some(" in local) == (not plain)
+
+
 @pytest.mark.parametrize("plain", ["", "loops", "all"])
 def test_only_exclusive_items_can_share_a_mutable_list_borrow(plain, monkeypatch):
     """A second name may access the same list while one item changes."""

@@ -140,6 +140,7 @@ impl<'a> Whole<'a> {
 
         plain.sources = self.nicer.sources(&body, &homes);
         plain.sorts = self.nicer.sorts;
+        plain.cases = self.nicer.cases;
         if self.nicer.updates {
             plain.updates = Updates::new(&body, &homes);
         }
@@ -157,7 +158,8 @@ impl<'a> Whole<'a> {
         let slots = body.slots.iter().enumerate().filter(|(_, kept)| kept.name.is_none());
         let temporary = slots.map(|(slot, _)| plain.names.of(slot).to_owned());
         let temporary = temporary.chain(plain.temporary.iter().cloned()).collect();
-        self.nicer.lines(&mut made.body, &temporary, &Known::new(&plain), self.places);
+        let known = Known::new(&plain);
+        self.nicer.lines(&mut made.body, &temporary, &known, self.places, &mut plain);
 
         let copies = std::mem::take(&mut plain.copies);
         self.copies.borrow_mut().extend(still_there(copies, &mut made.body, self.places));

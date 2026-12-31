@@ -57,6 +57,8 @@ pub struct Plain<'a> {
     pub(crate) updates: Updates,
     /// Whether a list may be sorted where it is.
     pub(crate) sorts: bool,
+    /// Whether a test and a read of a variant can share its pattern.
+    pub(crate) cases: bool,
     /// The things that are open at the line at hand, with the names of what is in them.
     pub(super) open: Vec<(Slot, String)>,
     /// How the value at hand came to be.
@@ -135,6 +137,7 @@ impl<'a> Plain<'a> {
             sources: Sources::default(),
             updates: Updates::default(),
             sorts: false,
+            cases: false,
             open: Vec::new(),
             comes: From::New,
 

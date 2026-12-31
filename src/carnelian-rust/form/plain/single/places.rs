@@ -125,11 +125,16 @@ impl Plain<'_> {
             let tag = layout::variant_name(&self.body.slots[into].ty.tag());
             let subject = self.name(root);
 
-            let found = Expr::Written(vec![
-                Ok("(match &".to_owned()),
-                Err(subject),
-                Ok(format!(" {{ {name}::{tag}(part) => part, _ => unreachable!() }})")),
-            ]);
+            let variant = format!("{name}::{tag}");
+            let found = if self.cases {
+                Expr::Payload { value: Box::new(subject.borrow()), variant }
+            } else {
+                Expr::Written(vec![
+                    Ok("(match &".to_owned()),
+                    Err(subject),
+                    Ok(format!(" {{ {variant}(part) => part, _ => unreachable!() }})")),
+                ])
+            };
             return self.part(into, found);
         }
 

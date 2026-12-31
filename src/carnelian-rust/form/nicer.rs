@@ -2,12 +2,12 @@
 
 use std::collections::HashSet;
 
-use crate::form::cases::{cases, choices};
+use crate::form::cases::{cases, choices, narrow};
 use crate::form::inline::{inline, leftover, naming};
 use crate::form::labels::labels;
 use crate::form::last::last;
 use crate::form::loops::{gathering, heads, walking, Sources};
-use crate::form::plain::Places;
+use crate::form::plain::{Places, Plain};
 use crate::form::questions::{asking, closing, handing, Known};
 use crate::form::rust::Stmt;
 use crate::form::tidy::{names, owned, same_names, sorting, texts, values};
@@ -82,6 +82,7 @@ impl Nicer {
         temporary: &HashSet<String>,
         known: &Known,
         places: Places,
+        plain: &mut Plain,
     ) {
         if self.questions {
             closing(lines, known);
@@ -95,7 +96,7 @@ impl Nicer {
         if self.values {
             owned(lines, temporary);
         }
-        self.in_cases(lines, temporary, places);
+        self.in_cases(lines, temporary, places, plain);
         self.through(lines, temporary, places, known);
         if self.inline {
             leftover(lines, temporary);
@@ -126,13 +127,21 @@ impl Nicer {
     }
 
     /// What a case asks stands in one line now, and what it does may still become shorter.
-    fn in_cases(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>, places: Places) {
+    fn in_cases(
+        self,
+        lines: &mut Vec<Stmt>,
+        temporary: &HashSet<String>,
+        places: Places,
+        plain: &mut Plain,
+    ) {
         if !self.cases {
             return;
         }
 
         choices(lines);
         cases(lines);
+        let once = crate::form::inline::said_once(lines, temporary);
+        narrow(lines, &once, plain);
         if self.inline {
             naming(lines, temporary);
             inline(lines, temporary, places);

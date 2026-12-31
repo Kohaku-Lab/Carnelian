@@ -15,6 +15,7 @@ struct Case {
 
 /// Writes the cases in these lines with `if` and `match`.
 pub fn cases(lines: &mut Vec<Stmt>) {
+    terminal(lines);
     let mut at = 0;
     while at < lines.len() {
         lines[at].kind.values_mut().into_iter().for_each(inside);
@@ -43,6 +44,30 @@ pub fn cases(lines: &mut Vec<Stmt>) {
             lines[at].kind = StmtKind::Value(Expr::Block { body: chain, value });
         }
         at += 1;
+    }
+}
+
+/// An exhaustive case where every arm returns has no outer label.
+fn terminal(lines: &mut Vec<Stmt>) {
+    let Some((end, before)) = lines.split_last() else { return };
+    if !matches!(&end.kind, StmtKind::Value(Expr::Name(name)) if name == "unreachable!()") {
+        return;
+    }
+    let labelled =
+        |line: &&Stmt| matches!(line.kind, StmtKind::Value(Expr::Labelled { end: None, .. }));
+    let count = before.iter().rev().take_while(labelled).count();
+    let from = before.len() - count;
+    if count < 2 {
+        return;
+    }
+
+    let Some(whole) = chain("", &lines[from..]) else { return };
+    let [Stmt { kind: StmtKind::Match { arms, .. }, .. }] = whole.as_slice() else { return };
+    let returns = |arm: &crate::form::rust::Arm| {
+        matches!(arm.body.last().map(|one| &one.kind), Some(StmtKind::Return(_)))
+    };
+    if arms.iter().all(returns) {
+        lines.splice(from.., whole);
     }
 }
 

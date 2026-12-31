@@ -5,6 +5,9 @@ use crate::form::rust::{Arm, Expr, Stmt, StmtKind};
 
 /// Writes such a chain as a `match`, if there are at least two questions.
 pub fn arms(line: &mut Stmt) {
+    if either(line).is_some() {
+        return;
+    }
     let mut all = Vec::new();
     let mut subject = None;
     let mut rest = std::slice::from_ref(&*line);
@@ -33,6 +36,30 @@ pub fn arms(line: &mut Stmt) {
     let Some((_, about)) = pattern(condition) else { return };
     let subject = about.clone();
     line.kind = StmtKind::Match { takes: None, subject, arms: all, at: None };
+}
+
+/// The other arm of `None` must be `Some`, with no case left over.
+fn either(line: &mut Stmt) -> Option<()> {
+    let StmtKind::If { condition, body, otherwise } = &mut line.kind else { return None };
+    let (false, Expr::Name(name)) = super::narrow::tested(condition)? else { return None };
+    let [other] = otherwise.as_mut_slice() else { return None };
+    let StmtKind::If { condition: next, body: some, otherwise: end } = &mut other.kind else {
+        return None;
+    };
+    let Expr::IsSome { value, .. } = next else { return None };
+    let of = if let Expr::Borrow(of) = &**value { &**of } else { &**value };
+    if !matches!(of, Expr::Name(of) if of == name) {
+        return None;
+    }
+
+    if !matches!(end.as_slice(), [Stmt { kind: StmtKind::Value(Expr::Name(n)), .. }] if n == "unreachable!()")
+    {
+        return None;
+    }
+    *condition = next.clone();
+    std::mem::swap(body, some);
+    *otherwise = std::mem::take(some);
+    Some(())
 }
 
 /// The pattern that a question has, and what it is about.

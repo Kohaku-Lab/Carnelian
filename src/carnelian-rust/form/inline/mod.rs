@@ -22,4 +22,4 @@ pub use keeping::stays_changing;
 pub use leftover::leftover;
 pub use moving::{inline, put_in};
 pub use naming::naming;
-pub use said::said_in;
+pub use said::{said_in, said_once};
