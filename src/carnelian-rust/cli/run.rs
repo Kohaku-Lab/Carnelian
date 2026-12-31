@@ -161,9 +161,7 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
 /// Runs one of the commands that compile a file, or says that there is no such command.
 fn compile(args: &[&str], to: &mut Streams) -> io::Result<i32> {
     match args {
-        ["run", "--release", file, args @ ..] => {
-            start(file, Action::Run(args), Makes::Release, to)
-        }
+        ["run", "--release", file, args @ ..] => start(file, Action::Run(args), Makes::Release, to),
         ["run", file, args @ ..] => start(file, Action::Run(args), Makes::Program, to),
         ["wasm", args @ ..] => wasm(args, to),
 
