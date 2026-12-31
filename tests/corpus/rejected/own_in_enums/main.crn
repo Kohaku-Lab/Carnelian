@@ -23,6 +23,10 @@ enum Turn:
     End
 
 
+enum Seat:
+    Taken(who: own Player)
+
+
 def heal(mutable who: Player):
     who.hp += 1
 
@@ -176,3 +180,37 @@ def before_and_after() -> Turn:
     turn = Turn.Move(who)
     who.hp = 5
     return turn
+
+
+def the_only_case(seat: Seat):
+    match seat:
+        case Seat.Taken(who):
+            one = who
+            one.hp = 4
+
+
+def the_only_case_in_a_call(seat: Seat):
+    match seat:
+        case Seat.Taken(who):
+            one = who
+            other = one
+            heal(other)
+
+
+def named_in_branches(seat: Seat, other: Seat, is_first: bool):
+    match seat:
+        case Seat.Taken(who):
+            if is_first:
+                one = who
+            else:
+                last = who
+                one = last
+    one.spots.append(Spot(1))
+
+
+def its_own_before(seat: Seat):
+    one = Player(1, Spot(1), [])
+    match seat:
+        case Seat.Taken(who):
+            one = who
+    one.hp = 4

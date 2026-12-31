@@ -231,20 +231,21 @@ impl Writer {
     }
 
     /// The next step. Behind one that goes away there is none.
-    pub fn push(&mut self, step: Step) {
-        let step = match step {
-            Step::Put { place, from } if !place.path.is_empty() && self.is_part(&place) => {
-                let from = self.hands_over(from);
-                Step::Put { place, from }
+    pub fn push(&mut self, mut step: Step) {
+        // A variable gets its first value further in where each branch of an `if` has one for it.
+        match &step {
+            Step::Name { into, place } => self.note_part(*into, place),
+            Step::Put { place, from } if place.path.is_empty() => {
+                self.note_part(place.root, &Place::of(*from));
             }
+            _ => {}
+        }
 
-            Step::Name { into, place } => {
-                self.note_part(into, &place);
-                Step::Name { into, place }
+        if let Step::Put { place, from } = &mut step {
+            if !place.path.is_empty() && self.is_part(place) {
+                *from = self.hands_over(*from);
             }
-
-            step => step,
-        };
+        }
 
         // Nobody gets to what stands behind a line that always leaves.
         let is_left = self.lines.last().is_some_and(|line| ends(std::slice::from_ref(line)));

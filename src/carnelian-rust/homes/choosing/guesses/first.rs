@@ -51,7 +51,8 @@ impl Deciding<'_> {
             if kept.is_part && self.changes_it(slot, &mut Vec::new()) {
                 return Kind::Change(Layer::Data);
             }
-            let is_data = kept.is_part || kept.is_view || !is_object;
+            let is_there = kept.is_part || self.in_enums[slot];
+            let is_data = is_there || kept.is_view || !is_object;
             return Kind::View(if is_data { Layer::Data } else { Layer::Pointer });
         }
 

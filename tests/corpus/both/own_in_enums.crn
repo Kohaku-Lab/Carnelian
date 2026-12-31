@@ -24,6 +24,10 @@ enum Turn:
     End
 
 
+enum Seat:
+    Taken(who: own Player)
+
+
 class Game:
     turn: Turn
 
@@ -99,6 +103,30 @@ def replaced_in_a_loop():
                 pass
 
 
+def named_twice():
+    seat = Seat.Taken(new(2))
+    match seat:
+        case Seat.Taken(who):
+            one = who
+            other = one
+            other.tags.append("named")
+            print(other.hp, seen(other), who.tags)
+
+
+def named_until_later(is_first: bool):
+    turn = Turn.Fight(new(1), new(2))
+    match turn:
+        case Turn.Fight(one, other):
+            if is_first:
+                who = one
+            else:
+                who = other
+            turn = Turn.End
+            print(who.hp, seen(who), who.at.x, one.hp)
+        case _:
+            pass
+
+
 def next_turn(hp: int) -> Turn | None:
     return Turn.Move(new(hp)) if hp > 0 else None
 
@@ -120,6 +148,9 @@ def main():
     shares_what_it_points_to()
     stays_when_it_is_replaced()
     replaced_in_a_loop()
+    named_twice()
+    named_until_later(True)
+    named_until_later(False)
 
     for hp in [3, 0]:
         turn = next_turn(hp)

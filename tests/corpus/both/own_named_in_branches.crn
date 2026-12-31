@@ -1,0 +1,49 @@
+"""A name that first gets its item in a branch stands for that item, and not for a copy."""
+
+
+class Player:
+    hp: int
+
+
+class Team:
+    all: own list[own Player]
+
+
+def new(hp: int) -> own Player:
+    return Player(hp)
+
+
+def heal(mutable who: view Player):
+    who.hp += 10
+
+
+def changed(mutable team: Team, is_first: bool) -> int:
+    if is_first:
+        who = team.all[0]
+    else:
+        last = team.all[-1]
+        who = last
+    who.hp += 1
+    heal(who)
+    team.all.append(new(9))
+    return who.hp
+
+
+def by_case(number: int) -> int:
+    players: list[own Player] = [new(1), new(2), new(3)]
+    match number:
+        case 0:
+            who = players[0]
+        case 1:
+            who = players[1]
+        case _:
+            who = players[2]
+    who.hp *= 2
+    return sum(one.hp for one in players)
+
+
+def main():
+    team = Team([new(1), new(2)])
+    print(changed(team, True), changed(team, False))
+    print([one.hp for one in team.all])
+    print([by_case(number) for number in range(3)])

@@ -10,6 +10,12 @@ impl Writer {
     pub fn matches(&mut self, subject: &Expr, arms: &[Arm]) {
         let on = self.value(subject);
 
+        // The only case is for every value, and there is no other one to go on to.
+        if let [Arm { case, guard: None, body, .. }] = arms {
+            self.case(case, on, Way::Never);
+            return self.lines(body);
+        }
+
         self.first_of(arms, Way::Never, |writer, arm, other| {
             writer.case(&arm.case, on, other);
             if let Some(guard) = &arm.guard {

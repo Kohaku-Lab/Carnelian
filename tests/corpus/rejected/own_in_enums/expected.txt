@@ -1,124 +1,159 @@
-main.crn:42:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
+main.crn:46:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
    |
-42 |             who.hp = 5
+46 |             who.hp = 5
    |             ^^^^^^^^^^
    = let the enum have a pointer: Move(who: Player)
    = change one of your own:      own = clone(who)
 
-main.crn:50:13: type: `who.at` stands right in a `Turn`, and what an enum holds never changes
+main.crn:54:13: type: `who.at` stands right in a `Turn`, and what an enum holds never changes
    |
-50 |             who.at.x += 1
+54 |             who.at.x += 1
    |             ^^^^^^^^^^^^^
    = let the enum have a pointer: Move(who: Player)
    = change one of your own:      own = clone(who.at)
 
-main.crn:58:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
+main.crn:62:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
    |
-58 |             who.at = Spot(1)
+62 |             who.at = Spot(1)
    |             ^^^^^^^^^^^^^^^^
    = let the enum have a pointer: Move(who: Player)
    = change one of your own:      own = clone(who)
 
-main.crn:66:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
+main.crn:70:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
    |
-66 |             who.friend = None
+70 |             who.friend = None
    |             ^^^^^^^^^^^^^^^^^
    = let the enum have a pointer: Move(who: Player)
    = change one of your own:      own = clone(who)
 
-main.crn:76:13: type: `spot` stands right in a `Turn`, and what an enum holds never changes
+main.crn:80:13: type: `spot` stands right in a `Turn`, and what an enum holds never changes
    |
-76 |             spot.x += 1
+80 |             spot.x += 1
    |             ^^^^^^^^^^^
    = let the enum have a pointer: Move(who: Player)
    = change one of your own:      own = clone(spot)
 
-main.crn:84:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
+main.crn:88:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
    |
-84 |             who.hurt()
+88 |             who.hurt()
    |             ^^^^^^^^^^
    = let the enum have a pointer: Move(who: Player)
    = change one of your own:      own = clone(who)
 
-main.crn:92:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
+main.crn:96:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
    |
-92 |             heal(who)
+96 |             heal(who)
    |             ^^^^^^^^^
    = let the enum have a pointer: Move(who: Player)
    = change one of your own:      own = clone(who)
 
-main.crn:100:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
+main.crn:104:13: type: `who` stands right in a `Turn`, and what an enum holds never changes
     |
-100 |             heal_lent(who)
+104 |             heal_lent(who)
     |             ^^^^^^^^^^^^^^
     = let the enum have a pointer: Move(who: Player)
     = change one of your own:      own = clone(who)
 
-main.crn:109:17: type: `spot` stands right in a `Turn`, and what an enum holds never changes
+main.crn:113:17: type: `spot` stands right in a `Turn`, and what an enum holds never changes
     |
-109 |                 spot.x += 1
+113 |                 spot.x += 1
     |                 ^^^^^^^^^^^
     = let the enum have a pointer: Move(who: Player)
     = change one of your own:      own = clone(spot)
 
-main.crn:117:13: type: `who.spots` stands right in a `Turn`, and what an enum holds never changes
+main.crn:121:13: type: `who.spots` stands right in a `Turn`, and what an enum holds never changes
     |
-117 |             who.spots.append(Spot(1))
+121 |             who.spots.append(Spot(1))
     |             ^^^^^^^^^^^^^^^^^^^^^^^^^
     = let the enum have a pointer: Move(who: Player)
     = change one of your own:      own = clone(who.spots)
 
-main.crn:125:13: type: `all[0]` stands right in a `Turn`, and what an enum holds never changes
+main.crn:129:13: type: `all[0]` stands right in a `Turn`, and what an enum holds never changes
     |
-125 |             all[0].hp += 1
+129 |             all[0].hp += 1
     |             ^^^^^^^^^^^^^^
     = let the enum have a pointer: Wait(all: list[Player])
     = change one of your own:      own = clone(all[0])
 
-main.crn:134:17: type: `one` stands right in a `Turn`, and what an enum holds never changes
+main.crn:138:17: type: `one` stands right in a `Turn`, and what an enum holds never changes
     |
-134 |                 one.hp += i
+138 |                 one.hp += i
     |                 ^^^^^^^^^^^
     = let the enum have a pointer: Wait(all: list[Player])
     = change one of your own:      own = clone(one)
 
-main.crn:142:13: type: `points` stands right in a `Turn`, and what an enum holds never changes
+main.crn:146:13: type: `points` stands right in a `Turn`, and what an enum holds never changes
     |
-142 |             points.append(1)
+146 |             points.append(1)
     |             ^^^^^^^^^^^^^^^^
     = let the enum have a pointer: Score(points: list[int])
     = change one of your own:      own = clone(points)
 
-main.crn:151:17: type: `who` stands right in a `Turn`, and what an enum holds never changes
+main.crn:155:17: type: `who` stands right in a `Turn`, and what an enum holds never changes
     |
-151 |                 who.hp += 1
+155 |                 who.hp += 1
     |                 ^^^^^^^^^^^
     = let the enum have a pointer: Maybe(who: Player | None)
     = change one of your own:      own = clone(who)
 
-main.crn:159:22: type: `who` stands right in a `Turn`, and cannot be elsewhere, too
+main.crn:163:22: type: `who` stands right in a `Turn`, and cannot be elsewhere, too
     |
-159 |             change = lambda n: hurt_by(who, n)
+163 |             change = lambda n: hurt_by(who, n)
     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^
     = put a copy there:            clone(who)
     = let the enum have a pointer: Move(who: Player)
 
-main.crn:159:32: type: `who` stands right in a `Turn`, and what an enum holds never changes
+main.crn:163:32: type: `who` stands right in a `Turn`, and what an enum holds never changes
     |
-159 |             change = lambda n: hurt_by(who, n)
+163 |             change = lambda n: hurt_by(who, n)
     |                                ^^^^^^^^^^^^^^^
     = let the enum have a pointer: Move(who: Player)
     = change one of your own:      own = clone(who)
 
-main.crn:168:37: type: `who` stands right in a `Turn`, and cannot be elsewhere, too
+main.crn:172:37: type: `who` stands right in a `Turn`, and cannot be elsewhere, too
     |
-168 |             players: list[Player] = [who]
+172 |             players: list[Player] = [who]
     |                                     ^^^^^
     = put a copy there:            clone(who)
     = let the enum have a pointer: Move(who: Player)
 
-main.crn:177:5: type: `who` may already have been given away
+main.crn:181:5: type: `who` may already have been given away
     |
-177 |     who.hp = 5
+181 |     who.hp = 5
     |     ^^^^^^^^^^
     = give it a new value first: who = ...
+
+main.crn:189:13: type: `one` stands right in a `Seat`, and what an enum holds never changes
+    |
+189 |             one.hp = 4
+    |             ^^^^^^^^^^
+    = let the enum have a pointer: Taken(who: Player)
+    = change one of your own:      own = clone(one)
+
+main.crn:197:13: type: `other` stands right in a `Seat`, and what an enum holds never changes
+    |
+197 |             heal(other)
+    |             ^^^^^^^^^^^
+    = let the enum have a pointer: Taken(who: Player)
+    = change one of your own:      own = clone(other)
+
+main.crn:208:5: type: `one.spots` stands right in a `Seat`, and what an enum holds never changes
+    |
+208 |     one.spots.append(Spot(1))
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+    = let the enum have a pointer: Taken(who: Player)
+    = change one of your own:      own = clone(one.spots)
+
+main.crn:212:5: type: `one` is a name for what stands right in a `Seat`, and this stands by itself
+    |
+212 |     one = Player(1, Spot(1), [])
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = give each a name of its own: other_one = ...
+    = let the enum have a pointer: Taken(who: Player)
+
+main.crn:216:5: type: `one` stands right in a `Seat`, and what an enum holds never changes
+    |
+216 |     one.hp = 4
+    |     ^^^^^^^^^^
+    = let the enum have a pointer: Taken(who: Player)
+    = change one of your own:      own = clone(one)
