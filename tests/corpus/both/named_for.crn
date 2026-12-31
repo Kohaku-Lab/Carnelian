@@ -1,0 +1,115 @@
+"""Values without a name, where the best one for them already stands for something else."""
+
+SIZES = [4, 5]
+
+
+class Point:
+    x: int
+    y: int
+
+
+class Gate:
+    move: int
+    match_: int
+    width: int
+    at: Point
+    names: list[str]
+
+    def size(self) -> int:
+        return self.width * 2
+
+    def widen(mutable self) -> int:
+        self.width += 1
+        return self.width
+
+
+class Node:
+    value: int
+    next: Node | None
+
+
+def size(items: list[int]) -> int:
+    return len(items)
+
+
+def width(gate: Gate) -> int:
+    return gate.width
+
+
+def count(gate: Gate, mutable names: list[str]) -> Gate:
+    names.append(f"{gate.width}")
+    return Gate(gate.move, gate.match_, len(names), Point(1, 2), names)
+
+
+def same_as_functions(mutable gate: Gate):
+    """A value may not hide a function that is called after it."""
+    print(gate.size(), gate.widen(), size([1]), gate.size(), size([1, 2]), width(gate))
+    print(gate.width, gate.widen(), width(gate), gate.width)
+
+
+def same_as_variables(mutable gate: Gate, mutable other: Gate):
+    """The variables of the program keep their names, also in texts."""
+    total = gate.width + other.width
+    width = 20
+    width += 1
+    print(f"{width} {gate.width} {other.width} {gate.widen()} {width} {total}")
+    print(gate.at.x, other.at.x, gate.widen(), gate.at.y, gate.move, gate.match_)
+    names = count(gate, other.names).names
+    print(names, other.names, len(names), other.widen(), len(other.names), names)
+
+
+def in_loops(mutable gates: list[Gate]):
+    """What a value hides is there again in the next round."""
+    width = 0
+    for gate in gates:
+        print(width, gate.width, gate.widen(), gate.width, width)
+        width += gate.width
+    print(width, SIZES, size(SIZES))
+
+
+def through(mutable first: Node):
+    current: Node | None = first
+    before: Node | None = None
+    while current is not None:
+        next = current.next
+        current.next = before
+        before = current
+        current = next
+    print(before.value if before is not None else 0)
+    if before is not None and before.next is not None:
+        before.next.value += before.value
+        print(before.next.value, first.value)
+
+
+def checks(gate: Gate, left: int):
+    """A side of an `assert` may meet a variable with its name."""
+    right = 6
+    assert gate.size() == gate.width * 2
+    assert gate.width + 1 == size([left, right]) + gate.width - 1
+    assert gate.names == gate.names
+    print(left, right)
+
+
+def reads(texts: list[str]):
+    for text in texts:
+        try:
+            print(int(text), text, int(text) + int(text))
+        except ParseError as error:
+            print("no number", text)
+            try:
+                print(int(text + "0"), text)
+            except ParseError:
+                print("still none", text)
+
+
+def main():
+    gate = Gate(1, 2, 3, Point(4, 5), ["a"])
+    other = Gate(6, 7, 8, Point(9, 10), ["b", "c"])
+    same_as_functions(gate)
+    same_as_variables(gate, other)
+    gates = [gate, other]
+    in_loops(gates)
+    first = Node(1, Node(2, Node(3, None)))
+    through(first)
+    checks(gate, 5)
+    reads(["1", "x", ""])

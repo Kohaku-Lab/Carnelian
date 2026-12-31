@@ -87,8 +87,17 @@ pub fn rename(lines: &mut [Stmt], from: &str, to: &str) {
             StmtKind::Let { name, .. } | StmtKind::LetSome { name, .. } if name == from => {
                 *name = to.to_owned();
             }
-            StmtKind::LetList { list, .. } => *list = with_word(list, from, to),
-            StmtKind::Match { takes: Some(takes), .. } => *takes = with_word(takes, from, to),
+            StmtKind::Collect { name, .. } if name == from => *name = to.to_owned(),
+
+            StmtKind::For { pattern, .. } => *pattern = with_word(pattern, from, to),
+            StmtKind::LetList { parts, list, .. } => {
+                parts.iter_mut().chain([list]).for_each(|text| *text = with_word(text, from, to));
+            }
+
+            StmtKind::Match { takes, arms, .. } => {
+                let patterns = arms.iter_mut().map(|arm| &mut arm.pattern);
+                takes.iter_mut().chain(patterns).for_each(|text| *text = with_word(text, from, to));
+            }
             _ => {}
         }
 
@@ -96,7 +105,16 @@ pub fn rename(lines: &mut [Stmt], from: &str, to: &str) {
     }
 
     each_value(lines, &mut |value| match value {
-        Expr::Name(name) => *name = with_word(name, from, to),
+        Expr::Name(name) | Expr::IsSome { name, .. } | Expr::IsLet { pattern: name, .. } => {
+            *name = with_word(name, from, to)
+        }
+
+        Expr::Closure { params, .. } | Expr::Function { params, .. } => {
+            params.iter_mut().for_each(|text| *text = with_word(text, from, to));
+        }
+        Expr::OrLeave { ways, .. } => {
+            ways.iter_mut().for_each(|(text, _)| *text = with_word(text, from, to));
+        }
 
         Expr::Format { template, .. } | Expr::Assert { template, .. } => {
             *template = template.replace(&format!("{{{from}}}"), &format!("{{{to}}}"));

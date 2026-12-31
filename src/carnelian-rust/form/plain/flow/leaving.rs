@@ -101,8 +101,8 @@ impl<'a> Plain<'a> {
 
     /// A conditional transfer of only the failure case.
     pub(super) fn error_only(&mut self, error: Slot, made: Expr, failed: &'a [Line]) -> StmtKind {
-        let bind = format!("let Err({}) = ", self.names.of(error));
-        let condition = Expr::Written(vec![Ok(bind), Err(made)]);
+        let pattern = format!("Err({})", self.names.of(error));
+        let condition = Expr::IsLet { pattern, value: Box::new(made) };
         let body = self.lines(failed);
         StmtKind::If { condition, body, otherwise: vec![] }
     }

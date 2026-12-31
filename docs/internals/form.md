@@ -118,6 +118,7 @@ commas between several.
 | `updates` | one lookup for `d[k] += 1`, `push_str` | `homes.edits` |
 | `inline` | a value where it is used, if it is used once | the Rust |
 | `names` | no name that is there only for a while, `if let` for a `None` that is asked first | the Rust |
+| `called` | a name that says what a value is, where the program gives it none | the Rust, and names of the program |
 | `borrows` | one borrow for lines that read the same object | the Rust |
 | `values` | no copy, block or conversion that says nothing | the Rust, and the types of names |
 | `texts` | texts inside of the template that says them | the Rust |
@@ -132,9 +133,30 @@ change the finished lines. Some do both: `questions`, `sorts`, `cases`, `names` 
 `words` write in the first place. `questions` is off in a `__crn_wait_` function, where `?` would mean something else.
 
 A nicer way may not change the order of what can be seen, how often it happens, or what stops first. `print` borrows
-nothing and still cannot change places with another `print`. `inline/does.rs` answers that for a value: it does nothing,
+nothing and still cannot change places with another `print`. `inline/values/does.rs` answers that for a value: it does nothing,
 only names things, looks, or acts. Whether Rust that a row wrote changes anything is known from the rows
 (`contracts/builtins/quiet.rs`). For what `form` writes itself there is a short list, and every other call acts.
+
+Values move twice. The steps in between know lines by their shape, so at first only what they can still read moves
+(`When::Early`). Once every line has its shape, the rest follows (`When::Late`): pointers, texts of numbers, functions
+that are kept. A value whose type nobody says goes only to a place that says it (`inline/places.rs`).
+
+### Names for what has none
+
+`plain` calls such a value `t17`, after its slot. `called` (`form/tidy/names/called/`) takes the first of these that nothing
+behind it says:
+
+| Name | Example |
+|---|---|
+| its role | `left` and `right` of an `assert`, the `keys` of a sort, `error` |
+| what it is | `name` for `user.name`, `names` for a list of those, `size` for `size(items)`, `user` for `User(...)` |
+| where it goes | the field or the parameter of the program |
+| what it is a part of | `gate_width` for `gate.width` |
+| one of these with `other_` | `other_width` |
+
+A value of which none of this is known is called by its type: `text`, `items`, `holds`, `value`. No name is made with a
+number, and a variable of the program never loses its own. Only names change here, so `CARNELIAN_PLAIN=called` gives the
+same lines with `t17`.
 
 ## Where to change something
 
@@ -142,7 +164,7 @@ only names things, looks, or acts. Whether Rust that a row wrote changes anythin
 |---|---|
 | change the Rust of one operation | the `rust` of its row; no code in `form` |
 | add a word for a row | `plain/single/operations/` |
-| write a form of Rust that is not there yet | `rust/`, `rust/values/parts.rs`, `inline/does.rs`, `backend/rust/` |
+| write a form of Rust that is not there yet | `rust/`, `rust/values/parts.rs`, `inline/values/does.rs`, `backend/rust/` |
 | add a helper | `rust/helpers/`, `backend/rust/helpers/table.rs` and its Rust in `sources/` |
 | change how a scope is closed | `plain/flow/closing/`, with a program for each way out of it |
 | add a nicer way | a folder in `form/`, a name in `nicer.rs`; [an example](README.md#a-nicer-way-to-write-something) |

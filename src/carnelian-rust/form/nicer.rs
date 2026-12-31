@@ -11,7 +11,7 @@ use crate::form::plain::{Places, Plain};
 use crate::form::questions::{asking, closing, handing, Known};
 use crate::form::rust::Stmt;
 use crate::form::tidy::{
-    borrows, last_blocks, names, nothing, owned, same_names, sorting, texts, values,
+    borrows, called, last_blocks, names, nothing, owned, same_names, sorting, texts, values,
 };
 use crate::homes::Homes;
 use crate::steps::Body;
@@ -29,6 +29,8 @@ pub struct Nicer {
     pub sorts: bool,
     /// Nothing has a name that is there for a while only.
     pub names: bool,
+    /// What the program gives no name has one that says what it is.
+    pub called: bool,
     /// An object that several lines read is opened once.
     pub borrows: bool,
     /// No value says something twice.
@@ -59,6 +61,7 @@ impl Nicer {
             inline: has("inline"),
             sorts: has("sorts"),
             names: has("names"),
+            called: has("called"),
             borrows: has("borrows"),
             values: has("values"),
             texts: has("texts"),
@@ -118,6 +121,10 @@ impl Nicer {
         }
         if self.labels {
             labels(lines);
+        }
+
+        if self.called {
+            called(lines, plain);
         }
         if self.names {
             same_names(lines);

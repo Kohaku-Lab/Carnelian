@@ -24,6 +24,6 @@ pub use leftover::leftover;
 pub use moving::inline;
 pub use naming::naming;
 pub use putting::put_in;
-pub use values::does::{does, holds, itself, may_stop, only_names, Does, When};
+pub use values::does::{does, holds, itself, may_stop, only_names, wrapped, Does, When};
 pub use values::said::{said_in, said_once};
 pub use values::taking::takes_any;
