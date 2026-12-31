@@ -53,6 +53,8 @@ impl Checker {
                 name: name.to_owned(),
                 doc: None,
                 is_test: false,
+                is_local: false,
+
                 is_python: false,
                 releases: None,
                 detaches: false,
