@@ -190,6 +190,8 @@ impl Checker {
         let is_held = signature.receiver == Some(Receiver::Changes) && signature.lends_itself;
         if !is_held
             || snapshot(signature, gives)
+            || matches!(signature.gives, Shape::Type(..))
+                && gives.foreign().is_some_and(|one| one.borrows && !one.is_clone)
             || signature.gives.is_part()
             || matches!(signature.gives, Shape::Iterator(_))
             || self.item_shape(gives).is_some()

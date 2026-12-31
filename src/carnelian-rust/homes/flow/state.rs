@@ -12,6 +12,7 @@ impl Flow<'_> {
     /// Every input needs a value, but replacing a name does not need the old one.
     pub fn check_reads(&mut self, step: &Step) {
         let mut read = |slot: Slot| {
+            self.check_guards(slot, step);
             if self.state.as_ref().is_some_and(|state| state[slot].gone) {
                 if let Some(name) = &self.body.slots[slot].name {
                     self.found.push(refused::gone(name, self.span));
@@ -138,6 +139,9 @@ impl Flow<'_> {
         }
         let roots = self.of(slot).endpoints;
         if let Some(all) = &mut self.state {
+            for &root in &roots {
+                all[root].outstanding = false;
+            }
             for value in all {
                 value.gone |= value.endpoints.iter().any(|i| roots.contains(i));
             }

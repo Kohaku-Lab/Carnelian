@@ -62,6 +62,13 @@ impl Foreign {
         self.path.rsplit("::").next().unwrap_or(&self.path)
     }
 
+    /// A single owner keeps both a loan and a callback until the adapter is released.
+    pub fn holds_callback(&self) -> bool {
+        self.borrows
+            && !self.is_clone
+            && self.args.iter().any(|arg| matches!(arg, Type::Function(_)))
+    }
+
     /// Whether a value stays where it was made, because nothing else could keep it.
     pub fn stays(&self) -> bool {
         self.borrows || !self.is_clone

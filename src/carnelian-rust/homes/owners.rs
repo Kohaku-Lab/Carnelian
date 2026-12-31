@@ -75,6 +75,8 @@ pub struct Owned {
     pub last: Option<Box<Owned>>,
     /// Whether the name has handed over its value on any path here.
     pub gone: bool,
+    /// A borrowing result created here has not been consumed on every path.
+    pub outstanding: bool,
     /// Local foreign values that this name may still reach.
     pub endpoints: Vec<Slot>,
 }
@@ -138,12 +140,14 @@ impl Owned {
             last: self.last,
             endpoints: self.endpoints,
             gone: false,
+            outstanding: false,
         }
     }
 
     /// Either this or the other.
     pub fn joins(&mut self, other: &Owned) {
         self.gone |= other.gone;
+        self.outstanding |= other.outstanding;
         self.also(other);
         self.itself.joins(&other.itself);
         self.inside.joins(&other.inside);

@@ -33,7 +33,8 @@ fn lines((body, fixed): (&Body, &Fixed), all: &[Line], lends: &Lends, found: &mu
 
         let all = held(body, &line.step, &|does, at| {
             let ty = line.step.arg(at).map(|slot| &body.slots[slot].ty);
-            does.views().contains(&at) || matches!(ty, Some(Type::Class(..))) && stays(does, at)
+            does.views().contains(&at)
+                || matches!(ty, Some(Type::Class(..) | Type::Rust(_))) && stays(does, at)
         });
         let views = all
             .into_iter()

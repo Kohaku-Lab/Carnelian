@@ -61,6 +61,13 @@ impl Writer {
     /// A release for each iterator that a walk asks, from left to right.
     pub(super) fn releases(&mut self, walk: &Walk<'_>) -> Vec<(Slot, Vec<Line>)> {
         match walk {
+            Walk::Next { walk, .. }
+                if self.slots[*walk].ty.foreign().is_some_and(|one| one.holds_callback()) =>
+            {
+                let step = Step::Call { into: None, does: Does::HandsOver, args: vec![*walk] };
+                let closes = self.block(|writer| writer.push(step));
+                vec![(*walk, closes)]
+            }
             Walk::Next { walk, fails, .. } => {
                 let Type::Iterator(sig) = &self.slots[*walk].ty else { return Vec::new() };
                 let raises = sig.raises.clone();
@@ -102,8 +109,12 @@ impl Writer {
                 .lines
                 .iter()
                 .rposition(|line| matches!(line.step, Step::Name { into, .. } if into == slot));
-            let Some(at) = acquired else { continue };
-            let body = self.lines.split_off(at + 1);
+            let start = match acquired {
+                Some(at) => at + 1,
+                None if self.slots[slot].ty.foreign().is_some() => self.lines.len() - 1,
+                None => continue,
+            };
+            let body = self.lines.split_off(start);
             let way = self.way();
             self.push(Step::Scope { way, body, closes });
         }

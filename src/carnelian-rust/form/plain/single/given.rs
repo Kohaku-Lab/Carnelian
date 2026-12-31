@@ -85,7 +85,11 @@ impl Plain<'_> {
 
     /// A reference through which what a slot has can change.
     pub fn changed(&mut self, slot: Slot) -> Expr {
-        let of = self.inside_changed(slot);
+        let of = if self.open.iter().any(|(i, _)| *i == slot) {
+            self.inside(slot)
+        } else {
+            self.inside_changed(slot)
+        };
         let is_borrowed = matches!(self.homes.kinds[slot], Home::Change(_) | Home::View(_));
         let place = if self.is_behind(slot) || is_borrowed { of.deref() } else { of };
         Expr::BorrowMut(Box::new(place))
@@ -268,11 +272,12 @@ impl Plain<'_> {
     }
 
     /// Opens a thing for some lines, so that names can lead into it.
-    pub fn opens(&mut self, slot: Slot) -> StmtKind {
-        let value = self.name(slot).method(self.reading(slot), vec![]);
+    pub fn opens(&mut self, slot: Slot, mutable: bool) -> StmtKind {
+        let method = if mutable { "borrow_mut" } else { self.reading(slot) };
+        let value = self.name(slot).method(method, vec![]);
         let name = self.names.opened(slot);
         self.open.push((slot, name.clone()));
-        StmtKind::Let { mutable: false, name, ty: None, value: Some(value) }
+        StmtKind::Let { mutable, name, ty: None, value: Some(value) }
     }
 
     /// Closes it again. The end of a block does that by itself.

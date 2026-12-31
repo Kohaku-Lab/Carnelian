@@ -86,7 +86,7 @@ impl Flow<'_> {
             }
         }
         let mut owned = self.any_of(args);
-        if call.looks_into.is_empty() && !call.lends_items() {
+        if call.looks_into.is_empty() && !call.lends_items() || self.is_guard(into, call) {
             owned.endpoints.clear();
         }
         owned
@@ -136,7 +136,7 @@ impl Flow<'_> {
         if let Some(into) = into {
             gives.joins(&self.viewed(into));
             self.gets(into, gives);
-
+            self.guard(into, does, args);
             if let Does::Part(Method::Get | Method::SetDefault) = does {
                 self.parents.insert(into, args[0]);
             }

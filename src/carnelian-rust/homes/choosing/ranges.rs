@@ -136,6 +136,14 @@ pub(super) fn widest(of: &Deciding, quiet: &[(usize, Slot)], slot: Slot, range: 
     around.find(|one| one.first < range.first && range.end <= one.end).unwrap_or(range)
 }
 
+/// A moved guard keeps its source open through the call that takes it by value.
+fn through_call(of: &Deciding, range: Range, guard: Slot) -> Range {
+    let uses =
+        of.uses.iter().enumerate().filter(|(_, u)| u.wants.iter().any(|(slot, _)| *slot == guard));
+    let calls = of.blocks.around(uses.map(|(line, _)| line));
+    calls.map_or(range, |calls| of.blocks.both(range, calls))
+}
+
 /// A borrow lasts through its last use, including a destructor that can use the owner.
 pub(super) fn used(of: &Deciding, slot: Slot) -> Option<Range> {
     let uses = of.uses.iter().enumerate();
@@ -146,6 +154,21 @@ pub(super) fn used(of: &Deciding, slot: Slot) -> Option<Range> {
 
     let kept = &of.body.slots[slot];
     let owns_borrow = kept.ty.foreign().is_some_and(|one| one.borrows && !one.is_copy);
+    if owns_borrow {
+        if let Step::Call { does: Does::HandsOver, into, args } = &of.lines[range.last].step {
+            if args == &[slot] {
+                return Some(into.map_or(range, |i| through_call(of, range, i)));
+            }
+        }
+    }
+
+    let released = |line: &&Line| matches!(&line.step,Step::Call{does:Does::HandsOver,into:None,args} if args==&[slot]);
+    if kept.kind == crate::steps::Kind::Walk
+        && of.lines[range.first..range.end].iter().any(released)
+    {
+        return Some(range);
+    }
+
     if kept.kind == crate::steps::Kind::Walk
         || kept.name.is_some() && owns_borrow && of.kinds[slot] == Kind::Value
     {
