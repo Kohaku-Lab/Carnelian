@@ -798,29 +798,31 @@ so it does not take a `list[own Item]`.
 
 ## Speed
 
-Compiled with `--release`, all 40 everyday benchmarks ran faster than in CPython 3.13 on Windows, 37 of them at least
-1.2 times as fast
-([`daily.py`](../../tests/speed/daily.py) has most of them):
+Compiled with `--release`, all 39 everyday benchmarks ran faster than in CPython 3.13 on Windows, and 36 of them at least
+1.2 times as fast ([`daily.py`](../../tests/speed/daily.py) has most of them):
 
 | Work | Times as fast as Python |
 |---|---|
-| Joining texts with `+=` in a loop | 234 |
-| Float loops, recursion | 88, 39 |
-| Calling methods, changing fields | 26, 14 |
-| List comprehensions, `for ch in text:` | 16, 12 |
-| Integer dicts, counting in a dict | 5.9, 5.6 |
-| Sorting integers, sorting with a `key` | 3.5, 3.1 |
-| Making objects | 2.2 |
+| Joining texts with `+=` in a loop | 224 |
+| Float loops, recursion | 88, 40 |
+| Calling methods, changing fields | 25, 14 |
+| List comprehensions, `for ch in text:` | 15, 13 |
+| Integer dicts, counting in a dict | 5.8, 5.5 |
+| Sorting integers, sorting with a `key` | 3.8, 3.0 |
+| Making objects | 2.1 |
 | f-strings, `str.replace` | 1.5, 1.2 |
+| Reading a file line by line | 1.2 |
 | Grouping texts into lists, `&` and `-` on sets of texts | 1.1 |
 
 The last row is slow because each `str` that goes into a list or a set is copied. Group by integers where there are
 many repeated texts. `text[i]` counts characters from the start of the text, so walk a long text with
 `for ch in text:`.
 
-For a list of 1,000 players in which the weakest one is healed 2,000 times, `view` before the list was 1.2 times
-as fast as no word, and `list[own Player]` 3 times. An item from `yield` took about 2 ns more than the same loop
-without it.
+When all 1,000 players of a list are healed 2,000 times, `view` before the list was 1.2 times as fast as no word, and
+`list[own Player]` 3.0 times. An item from `yield` took about 2 ns more than the same loop without it.
+
+Python takes longer to get at a field of a Carnelian object than at one of its own: `team.lead.hp` took 131 ns, and 34 ns
+in Python alone. So let a function in Carnelian go through many objects, and give Python the result.
 
 ## Bytes, bits and small numbers
 
