@@ -18,7 +18,7 @@ pub enum Frame<'a> {
     /// The destinations that pass one cleanup.
     Joining(Exits),
     /// Only the caller's return value or its declared errors leave the body.
-    Result(String),
+    Result { label: String, through: bool },
     /// A cleanup that can still replace the pending transfer.
     Closing(Exits),
 }
@@ -52,10 +52,10 @@ impl<'a> Plain<'a> {
             let goes = self.final_exit(to, with, value, known);
             return vec![self.at_hand(goes)];
         };
-        if let Frame::Result(label) = &self.frames[at] {
+        if let Frame::Result { label, through } = &self.frames[at] {
             let value = value.unwrap_or(Expr::Unit);
             let result = if to == Way::Caller {
-                Expr::call("Ok", Expr::call("Some", value))
+                Expr::call("Ok", if *through { Expr::call("Some", value) } else { value })
             } else {
                 Expr::call("Err", value.method("into", vec![]))
             };
@@ -102,7 +102,7 @@ impl<'a> Plain<'a> {
             match (to, frame) {
                 (Way::Behind(way) | Way::Again(way), Frame::Way(one)) if way == *one => break,
                 (Way::Failed(Exit::Try(n)), Frame::Catch(one)) if n == *one => break,
-                (_, Frame::Joining(_) | Frame::Result(_)) => return Some(at),
+                (_, Frame::Joining(_) | Frame::Result { .. }) => return Some(at),
                 (_, Frame::Closes(lines)) if !lines.is_empty() => return Some(at),
                 (Way::Failed(_), Frame::Closing(_)) => return Some(at),
                 _ => {}

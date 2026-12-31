@@ -120,11 +120,11 @@ pub fn during<C: Cleanup>(closing: C, previous: impl Pending) -> C {
 }
 
 /// Closes a completed result before resuming the original transfer.
-pub fn closed<T, E, C>(left: Result<T, E>, close: impl FnOnce(bool, Option<&dyn std::error::Error>) -> Result<(), C>) -> Result<T, E>
+pub fn closed<T, E, U, C>(left: Result<T, E>, close: impl FnOnce(bool, Option<&dyn std::error::Error>) -> Result<U, C>) -> Result<T, E>
 where E: Pending + From<C>, C: Cleanup {
     let error = left.as_ref().err().map(Pending::error);
     match close(error.is_some(), error) {
-        Ok(()) => left,
+        Ok(_) => left,
         Err(closing) => Err(match left {
             Ok(_) => closing,
             Err(earlier) => during(closing, earlier),
