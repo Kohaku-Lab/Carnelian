@@ -10,6 +10,7 @@
 mod borrows;
 mod going;
 mod names;
+mod readers;
 mod sorting;
 mod texts;
 mod values;
@@ -17,6 +18,7 @@ mod values;
 pub use borrows::borrows;
 pub use going::{each_block, each_value, given};
 pub use names::{names, opens_own, same_names};
+pub use readers::Readers;
 pub use sorting::sorting;
 pub use texts::texts;
 pub use values::{last_blocks, nothing, owned, values};

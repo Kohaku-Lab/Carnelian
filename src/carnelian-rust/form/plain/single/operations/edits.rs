@@ -26,8 +26,16 @@ impl Plain<'_> {
         if matches!(does, Does::Slice { .. }) {
             let text = self.body.slots[slots[0]].ty == Type::Str;
             let of = self.looked_at(slots[0]);
-            return self.slice_read(of, text, ends);
+            let borrowed = self.sources.windows.contains(&line.number)
+                && (self.open.iter().any(|(root, _)| *root == slots[0])
+                    || self.homes.kinds[slots[0]]
+                        == crate::homes::Home::View(crate::homes::Layer::Data));
+            if !borrowed {
+                self.sources.windows.remove(&line.number);
+            }
+            return self.slice_read(of, text, ends, borrowed);
         }
+
         let mut args = vec![self.moved_list(line, slots)];
         args.extend(ends.map(optional));
         let location = self.places.line(self.span);
@@ -47,8 +55,14 @@ impl Plain<'_> {
         Expr::block(vec![self.at_hand(kind)], value)
     }
 
-    /// A slice is another container, not a reference to the first one.
-    fn slice_read(&mut self, of: Expr, text: bool, ends: [Option<Expr>; 3]) -> Expr {
+    /// A new container, or just a view during one quiet walk.
+    fn slice_read(
+        &mut self,
+        of: Expr,
+        text: bool,
+        ends: [Option<Expr>; 3],
+        borrowed: bool,
+    ) -> Expr {
         let [start, end, step] = ends;
         if let Some(step) = step {
             let helper = if text { Helper::TextSliceStep } else { Helper::SliceStep };
@@ -57,6 +71,9 @@ impl Plain<'_> {
         }
 
         let args = vec![of, start.unwrap_or(Expr::Int(0)), end.unwrap_or(Expr::name("i64::MAX"))];
+        if borrowed {
+            return self.help(Helper::Slice, args);
+        }
         self.note_whole(self.span, Type::None, Why::Together);
         if text {
             self.help(Helper::TextSlice, args).to_text()

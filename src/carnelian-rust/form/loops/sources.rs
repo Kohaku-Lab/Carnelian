@@ -6,7 +6,7 @@ use crate::form::loops::steps::{
     ends_at, entries, leaves_none, numbers, small_start, starts, uses,
 };
 use crate::form::rust::Copy;
-use crate::homes::{Home, Homes};
+use crate::homes::{Home, Homes, Layer, Reach};
 use crate::source::Span;
 use crate::steps::{Body, Does, Line, Make, Seen, Slot, Step};
 use crate::types::builtins::Method;
@@ -36,6 +36,10 @@ pub struct Sources {
     pub left_out: BTreeSet<usize>,
     /// The list a loop variable comes from if the whole slice is collected.
     pub slices: Vec<(Span, Copy)>,
+    /// Read-only methods on two already available records.
+    pub readers: crate::form::tidy::Readers,
+    /// The slice expressions walked once inside a read loan.
+    pub windows: BTreeSet<usize>,
 }
 
 /// A loop as it was found, before anything says that it can be written like this.
@@ -104,6 +108,93 @@ impl Sources {
                 self.left_out.extend(all.map(|line| line.number));
                 self.loops.insert(line.number, (found.source, found.gives));
             }
+        }
+    }
+
+    /// The direct walks over slices whose original list stays quiet inside a covering loan.
+    pub fn windows(&mut self, body: &Body, homes: &Homes, reach: &Reach) {
+        self.find_windows(body, &body.lines, homes, reach, None);
+    }
+
+    /// Marks slices followed immediately by the counter setup and one quiet loop.
+    fn find_windows(
+        &mut self,
+        body: &Body,
+        lines: &[Line],
+        homes: &Homes,
+        reach: &Reach,
+        outer: Option<usize>,
+    ) {
+        for (i, line) in lines.iter().enumerate() {
+            for part in line.step.below() {
+                self.find_windows(body, part, homes, reach, Some(line.number));
+            }
+
+            let Some((Source::Items(tmp), _)) = self.loops.get(&line.number) else { continue };
+            let [.., slice, _, _] = &lines[..i] else { continue };
+            let Step::Call { into: Some(slot), does: Does::Slice { has: [_, _, false] }, args } =
+                &slice.step
+            else {
+                continue;
+            };
+            if slot != tmp || body.slots[*tmp].name.is_some() || homes.kinds[*tmp] != Home::Own {
+                continue;
+            }
+
+            let of = args[0];
+            let Type::List(item) = body.slots[of].ty.bare() else { continue };
+            let simple = matches!(&**item, Type::Int | Type::Float | Type::Bool | Type::Class(..));
+            if !simple || reach.runs_at_its_end(item) || !homes.quiet.contains(&(line.number, of)) {
+                continue;
+            }
+
+            let Step::Loop { body: walk, way } = &line.step else { continue };
+            let Some((_, _, _, head)) = numbers(walk, *way) else { continue };
+            let lent = body.slots[of].given.is_some() && homes.kinds[of] == Home::View(Layer::Data);
+            let held = homes.opened.iter().any(|loan| {
+                loan.slot == of && Some(loan.first) == outer && Some(loan.last) == outer
+            });
+            if !lent && !held {
+                continue;
+            }
+
+            let rest = &walk[head.len()..];
+            if rest.iter().any(|s| uses(s, *tmp)) || lines[i + 1..].iter().any(|s| uses(s, *tmp)) {
+                continue;
+            }
+            if rest.iter().all(|s| self.passive(s, body, reach)) {
+                self.windows.insert(slice.number);
+            }
+        }
+    }
+
+    /// Operations with no foreign work, suspension or observable destruction.
+    fn passive(&self, line: &Line, body: &Body, reach: &Reach) -> bool {
+        let ty = |i: Slot| &body.slots[i].ty;
+        match &line.step {
+            Step::Name { into, .. } => !reach.runs_at_its_end(ty(*into)),
+            Step::Leave { with: None, .. } => true,
+            Step::Put { place, .. } => {
+                place.path.is_empty()
+                    && !reach.runs_at_its_end(ty(place.root))
+                    && !matches!(ty(place.root), Type::Class(..))
+            }
+
+            Step::Make { what: Make::Int(_) | Make::Float(_), .. } => true,
+            Step::Make { what: Make::Tuple(parts), .. } => parts
+                .iter()
+                .all(|i| matches!(ty(*i), Type::Str | Type::Int | Type::Float | Type::Bool)),
+            Step::Choose { yes, no, .. } => {
+                yes.iter().chain(no).all(|s| self.passive(s, body, reach))
+            }
+
+            Step::Call { does: Does::Compare(_) | Does::Compute(_), args, .. } => {
+                args.iter().all(|s| matches!(ty(*s), Type::Int | Type::Float | Type::Bool))
+            }
+            Step::Call { does: Does::Method { class, name, .. }, .. } => {
+                self.readers.knows(class, name)
+            }
+            _ => false,
         }
     }
 

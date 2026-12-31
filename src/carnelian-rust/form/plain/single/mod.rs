@@ -60,32 +60,39 @@ impl Plain<'_> {
                 vec![StmtKind::Value(self.no_rust("this with things that stand right in a list"))]
             }
 
-            Step::Call { into, .. } => {
-                let value = self.made(line);
-                let unit = |slot: &usize| {
-                    self.body.slots[*slot].ty == Type::None
-                        && self.body.slots[*slot].kind == crate::steps::Kind::Value
-                };
-
-                vec![match into {
-                    // Nothing comes of it, and somebody may still name that.
-                    Some(into) if unit(into) => {
-                        let call = StmtKind::Value(value);
-                        return match self.unread[*into] {
-                            true => vec![call],
-                            false => vec![call, self.fill(*into, Expr::Unit)],
-                        };
-                    }
-
-                    Some(into) => {
-                        let value = self.kept(*into, value);
-                        self.fill(*into, value)
-                    }
-                    None => StmtKind::Value(value),
-                }]
-            }
-
+            Step::Call { into, .. } => self.call_result(line, into),
             _ => vec![StmtKind::Value(self.no_rust("this step"))],
         }
+    }
+
+    /// The result of a call in the form used by its consumer.
+    fn call_result(&mut self, line: &Line, into: &Option<Slot>) -> Vec<StmtKind> {
+        let value = self.made(line);
+        if let Some(slot) = into.filter(|_| self.sources.windows.contains(&line.number)) {
+            let name = self.names.of(slot).to_owned();
+            return vec![StmtKind::Let { name, mutable: false, ty: None, value: Some(value) }];
+        }
+
+        let unit = |slot: &usize| {
+            self.body.slots[*slot].ty == Type::None
+                && self.body.slots[*slot].kind == crate::steps::Kind::Value
+        };
+
+        vec![match into {
+            // Nothing comes of it, and somebody may still name that.
+            Some(into) if unit(into) => {
+                let call = StmtKind::Value(value);
+                return match self.unread[*into] {
+                    true => vec![call],
+                    false => vec![call, self.fill(*into, Expr::Unit)],
+                };
+            }
+
+            Some(into) => {
+                let value = self.kept(*into, value);
+                self.fill(*into, value)
+            }
+            None => StmtKind::Value(value),
+        }]
     }
 }

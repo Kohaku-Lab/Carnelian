@@ -83,13 +83,15 @@ impl Plain<'_> {
         }
     }
 
-    /// A method of an object. What stands right in something else has no pointer that could have methods, so
-    /// that the function with the data is called.
+    /// A call through a handle or on the object's data.
     fn method(&mut self, line: &Line, does: &Does, args: &[Slot]) -> Expr {
         let Does::Method { class, name, types, open, .. } = does else {
             return self.no_rust("this method");
         };
 
+        if let Some(read) = self.read_pair(class, name, args) {
+            return read;
+        }
         let borrowed = self.body.slots[args[0]].ty == Type::Str
             && self.program.added.iter().any(|one| {
                 one.key == *class
@@ -116,6 +118,27 @@ impl Plain<'_> {
         let of = self.receiver(line, args[0]);
         let args = self.arguments(line, args, open, 1);
         of.method(&(name + &in_brackets(types)), args)
+    }
+
+    /// Uses a method on data where the receiver is already open and both objects are borrowed.
+    fn read_pair(&mut self, class: &str, name: &str, args: &[Slot]) -> Option<Expr> {
+        let [left, right] = *args else { return None };
+        self.open.iter().find(|(one, _)| *one == left)?;
+
+        let direct = |i: Slot| {
+            self.is_behind(i)
+                && !self.stands(i)
+                && !self.cells.contains_key(&i)
+                && matches!(self.homes.kinds[i], Home::View(_))
+                && matches!(&self.body.slots[i].ty, Type::Class(ty,_) if ty.path == class)
+        };
+        if !direct(left) || !direct(right) {
+            return None;
+        }
+
+        let function = self.sources.readers.use_pair(class, name)?;
+        let args = vec![self.inside(left).borrow(), self.inside(right).borrow()];
+        Some(Expr::Call { function, args })
     }
 
     /// Whether a slot has a class's object that may stand right in something else.

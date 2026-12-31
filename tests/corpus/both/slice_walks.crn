@@ -1,0 +1,42 @@
+"""A slice keeps its members, even when another name changes the original list."""
+
+
+class Point:
+    x: float
+
+    def gap(self, other: Point) -> float:
+        return self.x - other.x
+
+    def shift(mutable self, other: Point):
+        self.x += other.x
+
+
+def gaps(points: list[Point]) -> float:
+    total = 0.0
+    for i, a in enumerate(points):
+        for b in points[i + 1:]:
+            total += a.gap(b) + a.x
+    return total
+
+
+def tail(xs: view list[int]) -> int:
+    total = 0
+    for x in xs[-3:-1]:
+        total += x
+    return total
+
+
+def main():
+    p = Point(4.0)
+    items = [p, Point(2.0), p]
+    print(gaps(items), tail([1, 2, 3, 4]), tail([]))
+    p.shift(p)
+    print(gaps(items))
+    for point in items[:]:
+        items.clear()
+        print(point.x)
+    xs = [1, 2, 3]
+    for i, n in enumerate(xs[::-1]):
+        print(i, n)
+    for left, right in zip(xs[1:], xs[:-1]):
+        print(left, right)

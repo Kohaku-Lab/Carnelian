@@ -24,6 +24,7 @@ struct Whole<'a> {
     places: Places<'a>,
     reach: Reach,
     effects: AllEffects,
+    readers: crate::form::tidy::Readers,
     errors: Errors,
     nicer: Nicer,
     /// The errors of other files that become a `ParseError` of this one.
@@ -66,6 +67,7 @@ pub fn module_with_defaults(
         module.asked.insert(Helper::ParseError);
     }
 
+    whole.readers.install(&mut module);
     module.missing = whole.missing.take();
     module.parses = whole.parses.take().into_iter().collect();
     whole.errors.conversions(&mut module.error_sets);
@@ -96,6 +98,7 @@ impl<'a> Whole<'a> {
             places,
             reach,
             effects,
+            readers: Default::default(),
             errors: Errors::new(program),
             missing: RefCell::default(),
 
@@ -140,12 +143,14 @@ impl<'a> Whole<'a> {
         );
 
         plain.sources = self.nicer.sources(&body, &homes);
+        self.readers.prepare(&mut plain);
         plain.sorts = self.nicer.sorts;
         plain.cases = self.nicer.cases;
         plain.questions = self.nicer.questions;
         if self.nicer.updates {
             plain.updates = Updates::new(&body, &homes);
         }
+
         plain.write(made);
         if let Some(problem) = plain.missing.take() {
             self.missing.borrow_mut().push(problem);
@@ -157,9 +162,7 @@ impl<'a> Whole<'a> {
             self.names_parts.set(true);
         }
 
-        let temporary = temporary(&plain);
-        let known = Known::new(&plain);
-        self.nicer.lines(&mut made.body, &temporary, &known, self.places, &mut plain);
+        self.shorten(&mut plain, made, function, class);
 
         let copies = std::mem::take(&mut plain.copies);
         self.copies.borrow_mut().extend(still_there(copies, made, self.places));
@@ -167,6 +170,22 @@ impl<'a> Whole<'a> {
         self.clones.set(self.clones.get() + plain.clones);
 
         plain.shown_types
+    }
+
+    /// The shorter forms enabled for this body.
+    fn shorten(
+        &self,
+        plain: &mut Plain,
+        made: &mut rust::Function,
+        function: &Function,
+        class: Option<&str>,
+    ) {
+        let temporary = temporary(plain);
+        let known = Known::new(plain);
+        self.nicer.lines(&mut made.body, &temporary, &known, self.places, plain);
+        if self.nicer.borrows {
+            self.readers.keep(self.program, function, class, plain.body, made);
+        }
     }
 
     /// The value of a constant or of a parameter that is left out: that of a function which only gives it.
