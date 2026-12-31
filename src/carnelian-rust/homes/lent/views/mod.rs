@@ -44,7 +44,7 @@ fn lines((body, fixed): (&Body, &Fixed), all: &[Line], lends: &Lends, found: &mu
             found.extend(doubled(body, *into, does, args).map(|slot| twice(body, slot, line)));
         }
 
-        found.extend(both(body, line));
+        found.extend(both(body, line, fixed));
         let parts = moved(body, &line.step, &stays);
         found.extend(parts.into_iter().map(|slot| taken(body, slot, line, fixed.get(&slot))));
         line.step.below().into_iter().for_each(|below| lines((body, fixed), below, lends, found));
@@ -103,8 +103,8 @@ fn taken(body: &Body, slot: Slot, line: &Line, within: Option<&(String, String)>
     .or("let the list have pointers", format!("list[{}]", body.slots[slot].ty))
 }
 
-/// Says that a name for something that stands in a list would be one for something else, too.
-fn both(body: &Body, line: &Line) -> Option<Diagnostic> {
+/// Says that a name for something that stands in a list or an enum would be one for something else, too.
+fn both(body: &Body, line: &Line, fixed: &Fixed) -> Option<Diagnostic> {
     let (into, from) = match &line.step {
         Step::Name { into, place } if place.path.is_empty() => (*into, place.root),
         Step::Put { place, from } if place.path.is_empty() => (place.root, *from),
@@ -117,7 +117,9 @@ fn both(body: &Body, line: &Line) -> Option<Diagnostic> {
     }
 
     let ty = &body.slots[into].ty;
-    let place = "stands right in a list or a dict";
+    let within = fixed.get(&into);
+    let place = within.map_or_else(|| "a list or a dict".to_owned(), |(of, _)| format!("a `{of}`"));
+    let place = format!("stands right in {place}");
     let wrong = match &body.slots[into].name {
         Some(name) => {
             let message = format!("`{name}` is a name for what {place}, and this stands by itself");
@@ -130,7 +132,10 @@ fn both(body: &Body, line: &Line) -> Option<Diagnostic> {
             Diagnostic::new(Kind::Type, line.span, message)
         }
     };
-    Some(wrong.or("let the list have pointers", format!("list[{ty}]")))
+    Some(match within {
+        Some((_, variant)) => wrong.or("let the enum have a pointer", variant.clone()),
+        None => wrong.or("let the list have pointers", format!("list[{ty}]")),
+    })
 }
 
 /// Says that an operation would have the things of a list in a second one.

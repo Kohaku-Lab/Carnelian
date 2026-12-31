@@ -52,26 +52,35 @@ fn captured(body: &Body, lines: &[&Line]) -> Vec<bool> {
     captured
 }
 
-/// For each slot, whether it is what stands right in an enum, or in something there.
+/// For each slot, whether it can be what stands right in an enum, or in something there.
 fn in_enums(body: &Body, lines: &[&Line]) -> Vec<bool> {
     let mut found = vec![false; body.slots.len()];
-
-    for line in lines {
-        match &line.step {
-            Step::Open { on, shape, parts, .. } => {
-                let is_there = matches!(shape, Shape::Variant { .. }) || found[*on];
-                let parts = parts.iter().flatten().filter(|slot| body.slots[**slot].is_part);
-                parts.for_each(|slot| found[*slot] |= is_there);
-            }
-
-            Step::Name { into, place } => {
-                found[*into] |= found[place.root] && body.slots[*into].is_part;
-            }
-            _ => {}
+    loop {
+        let before = found.clone();
+        lines.iter().for_each(|line| finds_in_enums(body, &line.step, &mut found));
+        if found == before {
+            return found;
         }
     }
+}
 
-    found
+/// Adds what a step takes from there.
+fn finds_in_enums(body: &Body, step: &Step, found: &mut [bool]) {
+    match step {
+        Step::Open { on, shape, parts, .. } => {
+            let is_there = matches!(shape, Shape::Variant { .. }) || found[*on];
+            let parts = parts.iter().flatten().filter(|slot| body.slots[**slot].is_part);
+            parts.for_each(|slot| found[*slot] |= is_there);
+        }
+
+        // A variable that had something of its own before can be there from now on.
+        Step::Put { place, from } if place.path.is_empty() => found[place.root] |= found[*from],
+        Step::Name { into, place } => {
+            let is_there = place.path.is_empty() || body.slots[*into].is_part;
+            found[*into] |= found[place.root] && is_there;
+        }
+        _ => {}
+    }
 }
 
 /// Slots whose data goes to an owner on at least one path.

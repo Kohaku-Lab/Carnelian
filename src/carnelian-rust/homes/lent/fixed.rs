@@ -74,8 +74,13 @@ fn finds(program: &Program, body: &Body, step: &Step, fixed: &mut Fixed) {
         _ => return,
     };
 
+    // Another name for all of it is there as well, also one that had something of its own before.
+    let is_same = match step {
+        Step::Name { place, .. } | Step::Put { place, .. } => place.path.is_empty(),
+        _ => false,
+    };
     let kept = &body.slots[into];
-    let is_there = kept.is_part || kept.kind == Holds::Walk;
+    let is_there = is_same || kept.is_part || kept.kind == Holds::Walk;
     if let Some(from) = from.iter().find_map(|slot| fixed.get(slot)).filter(|_| is_there) {
         fixed.insert(into, from.clone());
     }

@@ -167,6 +167,9 @@ pub fn handed(program: &Program) -> BTreeSet<String> {
     for class in program.classes.iter().chain(&program.others) {
         class.fields.iter().for_each(|field| look(&field.ty));
     }
+    for one in program.enums.iter().chain(&program.other_enums) {
+        one.variants.iter().flat_map(|one| &one.parts).for_each(|part| look(&part.ty));
+    }
     program.consts.iter().for_each(|one| look(&one.value.ty));
     found.into_inner()
 }
