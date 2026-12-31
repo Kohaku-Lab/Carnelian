@@ -13,6 +13,11 @@ use crate::types::Type;
 impl Checker {
     /// What stands behind `in`, and what each item of it is.
     pub fn source(&mut self, source: &tree::Expr) -> (Source, Part) {
+        if let tree::ExprKind::Rescue { value, how } = &source.kind {
+            if let Some(known) = self.rescued_source(value, how) {
+                return known;
+            }
+        }
         if let Some(known) = self.known_source(source) {
             return known;
         }
@@ -32,6 +37,14 @@ impl Checker {
         let mut of = self.value_as(source, wanted);
         if self.is_reader(&of.ty) {
             of = self.lines_of(of, source);
+        }
+
+        if let Type::Iterator(one) = &of.ty {
+            let ty = one.gives.clone();
+            let part = Part::of(ty.clone(), &of);
+            let fails = self.iteration_errors(source, &one.raises);
+            self.change_by_call(&of, source.span);
+            return (Source::Iter { of, ty, fails }, part);
         }
         let is_wrong = self.found.len() > found;
 

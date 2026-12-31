@@ -37,6 +37,9 @@ impl Deciding<'_> {
             return Kind::Own;
         }
 
+        if matches!(kept.ty, Type::Iterator(_)) {
+            return Kind::Value;
+        }
         if self.guests[slot] {
             return self.guest(slot);
         }

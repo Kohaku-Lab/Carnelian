@@ -12,8 +12,10 @@ use crate::types::Type;
 impl Checker {
     /// A value as a list: a list itself, or a new one of the items of something else.
     pub fn as_list(&mut self, value: &tree::Expr) -> Expr {
-        if let tree::ExprKind::Generator(_) = value.kind {
-            return self.value(value);
+        if let tree::ExprKind::Generator(one) = &value.kind {
+            let span = value.span;
+            let (kind, ty) = self.comprehension(one, None, span);
+            return Expr { kind, ty, span };
         }
 
         let (source, part) = self.source(value);

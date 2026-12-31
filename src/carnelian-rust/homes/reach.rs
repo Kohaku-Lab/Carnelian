@@ -117,7 +117,11 @@ impl Reach {
     /// or a closure may be in it, or something that nobody can look into here.
     pub fn runs_at_its_end(&self, ty: &Type) -> bool {
         self.within(ty).iter().any(|one| match one {
-            Type::Any(..) | Type::Param(_) | Type::Function(_) | Type::Rust(_) => true,
+            Type::Iterator(_)
+            | Type::Any(..)
+            | Type::Param(_)
+            | Type::Function(_)
+            | Type::Rust(_) => true,
             Type::Broken => true,
             Type::Class(name, _) => !self.parts.contains_key(&name.path),
             Type::Enum(one) => !self.parts.contains_key(&one.name),

@@ -30,6 +30,8 @@ pub enum Type {
     /// Something that has a trait, or is of a class or a kind of it. It is known by that name.
     /// The other part says whether that is a class.
     Any(String, bool),
+    /// The item and errors of an iterator, not the result of calling its factory.
+    Iterator(Box<Signature>),
     /// A function that is a value.
     Function(Box<Signature>),
     /// A type of a Rust crate.
@@ -47,9 +49,10 @@ pub enum Type {
 
 impl Type {
     /// The names of all types that no program has to declare.
-    pub const NAMES: [&'static str; 21] = [
+    pub const NAMES: [&'static str; 22] = [
         "int", "bigint", "float", "bool", "str", "bytes", "list", "dict", "set", "tuple",
-        "Template", "None", "i8", "i16", "i32", "u8", "u16", "u32", "u64", "usize", "f32",
+        "Iterator", "Template", "None", "i8", "i16", "i32", "u8", "u16", "u32", "u64", "usize",
+        "f32",
     ];
 
     /// The type with this name, if it stands alone without brackets.
@@ -103,6 +106,7 @@ impl Type {
             Type::Tuple(parts) | Type::Class(_, parts) => parts.iter().any(|part| part.has(is_it)),
 
             Type::Rust(one) => one.args.iter().any(|arg| arg.has(is_it)),
+            Type::Iterator(one) => one.gives.has(is_it),
             Type::Function(one) => {
                 one.gives.has(is_it) || one.takes.iter().any(|taken| taken.ty.has(is_it))
             }
@@ -135,6 +139,11 @@ impl Type {
             Type::Dict(_, value) => value.foreign_in(is_it),
             _ => None,
         }
+    }
+
+    /// Whether advancing this iterator hands over the item itself.
+    pub fn yields_owned(&self) -> bool {
+        matches!(self, Type::Iterator(one) if matches!(one.gives, Type::Own(_)))
     }
 
     /// Whether a value of type `given` may stand where this type is wanted.
@@ -198,6 +207,7 @@ impl Type {
     pub fn can_change(&self) -> bool {
         match self.bare() {
             Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..) | Type::Any(..) => true,
+            Type::Iterator(_) => true,
             Type::Param(one) => !one.can.is_fixed(),
             Type::Tuple(parts) => parts.iter().any(Type::can_change),
             Type::Enum(one) => one.can_change,
@@ -239,6 +249,7 @@ impl Type {
             | Type::Bytes
             | Type::Rust(_)
             | Type::Param(_)
+            | Type::Iterator(_)
             | Type::Function(_) => false,
 
             Type::Tuple(parts) => parts.iter().all(Type::is_plain),

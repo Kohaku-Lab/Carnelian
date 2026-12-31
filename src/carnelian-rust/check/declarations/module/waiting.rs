@@ -21,6 +21,15 @@ impl Checker {
         wanted: Option<&Type>,
         span: Span,
     ) -> (ExprKind, Type) {
+        if self.yields.is_some() {
+            self.wrong(
+                Kind::Type,
+                span,
+                "a producing function cannot await; move await to the consumer",
+            );
+            return self.broken();
+        }
+
         if !self.in_async || self.sealed.is_some() {
             let message = "`await` belongs in an async function".to_owned();
             self.wrong_type(span, message, "use", "async def".to_owned());

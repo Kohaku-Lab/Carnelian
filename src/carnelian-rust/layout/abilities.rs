@@ -76,7 +76,7 @@ impl<'a> Check<'a> {
                 Abilities { send, ..POINTER }
             }
             Type::Class(..) | Type::Enum(_) => self.named(ty),
-            Type::Function(_) | Type::Any(..) => POINTER,
+            Type::Iterator(_) | Type::Function(_) | Type::Any(..) => POINTER,
 
             Type::List(item) | Type::Set(item) => Abilities { copy: false, ..self.entry(item) },
             Type::Dict(key, item) => {

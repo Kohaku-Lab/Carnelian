@@ -23,11 +23,9 @@ impl Checker {
                 }
             }
 
-            (Item::Class(class), Some(head)) => {
-                if self.pythons.contains(&class.name.text) {
-                    self.class_for_python(class, head);
-                    self.has_near_traits(&class.name);
-                }
+            (Item::Class(class), Some(head)) if self.pythons.contains(&class.name.text) => {
+                self.class_for_python(class, head);
+                self.has_near_traits(&class.name);
             }
 
             (Item::Enum(one), _) if self.pythons.contains(&one.name.text) => {
@@ -51,12 +49,9 @@ impl Checker {
         }
 
         self.consts_for_python(&one.name.text, &one.consts);
-
         for method in one.methods.iter().filter(|method| is_public(&method.name.text)) {
             let key = (one.name.text.clone(), method.name.text.clone());
-            let Some(head) = self.methods.get(&key).cloned() else {
-                continue;
-            };
+            let Some(head) = self.methods.get(&key).cloned() else { continue };
             if head.receiver == Some(Mode::Mutable) {
                 let message = format!("a `{}` of Python never changes", one.name.text);
                 let write = format!("-> {}:", one.name.text);
@@ -205,8 +200,7 @@ impl Checker {
         }
     }
 
-    /// Checks that Python sees everything that changes in a `mutable` parameter. The objects in a list
-    /// of Python stay what they are, and those in Rust are others.
+    /// Checks that Python sees the effects of a `mutable` parameter.
     fn change_is_seen(&mut self, param: &Param, span: Span) {
         let can_change_inside = match &param.ty {
             Type::List(item) => item.can_change(),
@@ -257,6 +251,7 @@ impl Checker {
             }
 
             Type::Function(sig) if !sig.raises.is_empty() => self.bad_python_callback(span),
+            Type::Iterator(_) => self.wrong(Kind::Type, span, "return list(...) to Python"),
             Type::Param(_) | Type::Any(..) | Type::Function(_) => {
                 let message = format!("Python does not give or take {ty} so far");
                 let write = "def for_ints(xs: list[int]) -> int:".to_owned();

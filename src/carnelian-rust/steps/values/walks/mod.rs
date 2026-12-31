@@ -1,5 +1,6 @@
 //! Going through something: what is kept for it, and how it comes to the next item.
 
+mod release;
 mod start;
 
 use crate::program::{Comparison, Each, Expr, Failing, Op};
@@ -105,6 +106,8 @@ impl Writer {
     /// The iterator and the loop that asks it for each item.
     fn go_through(&mut self, each: &Each, inner: &mut dyn FnMut(&mut Writer, usize)) {
         let walk = self.start(&each.source);
+        let cleanup = self.releases(&walk);
+        self.closing += cleanup.len();
         let way = self.way();
 
         let mut body = self.block(|writer| {
@@ -120,7 +123,8 @@ impl Writer {
                 |line| !matches!(&line.step, Step::Put { place, .. } if walk.for_next(place.root)),
             );
         }
-        self.push(Step::Loop { way, body });
+        self.closing -= cleanup.len();
+        self.walk_scope(Step::Loop { way, body }, cleanup);
     }
 
     /// Gives the names to the next item that the conditions let through. Behind the last it goes `end`.
@@ -271,20 +275,26 @@ impl Writer {
         fails: Option<&Failing>,
         end: Way,
     ) -> Slot {
+        let owned = matches!(ty, Type::Own(_));
+        let ty = ty.held();
         let maybe = self.slot(Type::Maybe(Box::new(ty.clone())));
+        self.slots[maybe].is_own = owned;
 
         let into = Some(maybe);
         match fails {
             None => self.push(Step::Call { into, does, args }),
             Some(one) => {
-                let errors = std::slice::from_ref(&one.error);
-                self.tries(into, (does, args), errors, &one.how, one.exit);
+                self.tries(into, (does, args), &one.errors, &one.how, one.exit);
             }
         }
 
         let item = self.slot(ty.clone());
+        let part = if owned { self.own_slot(ty.clone()) } else { item };
         let no = self.block(|writer| writer.leave(end, None));
-        self.push(Step::Open { on: maybe, shape: Shape::Some, parts: vec![Some(item)], no });
+        self.push(Step::Open { on: maybe, shape: Shape::Some, parts: vec![Some(part)], no });
+        if owned {
+            self.holds(part, item);
+        }
         item
     }
 }

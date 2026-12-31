@@ -4,10 +4,24 @@ use crate::contracts::Use;
 use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::ranges::Range;
 use crate::homes::choosing::touching::{reaches, with_slots};
-use crate::homes::choosing::uses::Want;
+use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Kind, Layer};
 use crate::steps::{Body, Does, Link, Slot, Step};
 use crate::types::Type;
+
+impl Uses {
+    /// A yielded `own` item leaves its option. Other parts can be borrowed in place.
+    pub(super) fn opened_item(&mut self, body: &Body, on: Slot, parts: &[Option<Slot>]) {
+        let items = parts.iter().flatten();
+        if body.slots[on].is_own && items.clone().any(|&p| body.slots[p].is_own) {
+            self.wants.push((on, Want::Use(Use::Take)));
+            self.fills.extend(items.map(|part| (*part, From::New)));
+        } else {
+            self.look(on);
+            self.fills.extend(items.map(|part| (*part, From::Inside(vec![on]))));
+        }
+    }
+}
 
 /// What was made for somebody to have alone goes to him as it is.
 pub(super) fn take_fresh(body: &Body, wants: &mut [(Slot, Want)]) {

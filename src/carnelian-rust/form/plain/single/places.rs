@@ -211,7 +211,7 @@ impl Plain<'_> {
     pub(super) fn puts(&mut self, line: &Line, place: &Place) -> Vec<StmtKind> {
         let value = self.given(line, 0);
         let (root, link) = match place.path.as_slice() {
-            [] => return vec![self.refill(place.root, value)],
+            [] => return vec![self.rebind(place.root, value)],
             [link] => (place.root, link),
             _ => return vec![StmtKind::Value(self.no_rust("a new value further in"))],
         };
@@ -268,14 +268,19 @@ impl Plain<'_> {
         }
         let name = self.names.fresh("old");
         let held = StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(old) };
-        vec![held, StmtKind::Value(Expr::call("drop", Expr::Name(name)))]
+        let release = self.release_old(self.stored_part(root, link), link, Expr::Name(name));
+        vec![held, StmtKind::Value(release)]
     }
 
-    /// Whether lines of a crate may run when what was at a place goes away.
+    /// Whether a destructor or a producer may run when a place is replaced.
     fn lets_go(&self, root: Slot, link: &Link) -> bool {
-        let ty = self.body.slots[root].ty.bare();
+        self.stored_part(root, link)
+            .is_none_or(|ty| ty.has_own_parts() || self.reach.runs_at_its_end(ty))
+    }
 
-        let there = match (ty, link) {
+    /// The type of a value at one position inside a slot.
+    fn stored_part(&self, root: Slot, link: &Link) -> Option<&Type> {
+        match (self.body.slots[root].ty.bare(), link) {
             (Type::List(item), Link::Item(_)) | (Type::Dict(_, item), Link::Key(_)) => {
                 Some(&**item)
             }
@@ -289,8 +294,6 @@ impl Plain<'_> {
                     .map(|one| &one.ty)
             }
             _ => None,
-        };
-
-        there.is_none_or(|ty| ty.has_own_parts() || self.reach.runs_at_its_end(ty))
+        }
     }
 }

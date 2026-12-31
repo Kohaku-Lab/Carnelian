@@ -42,7 +42,7 @@ promised  = [ "async" ] "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," p
 function  = { decorator } [ "async" ] "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
 decorator = "@" NAME NEWLINE ;
 head      = [ "->" result ] [ "raise" NAME { "," NAME } ] ;
-result    = [ "view" | "own" ] type | NAME "[" "view" type "]" ;
+result    = [ "view" | "own" ] type | NAME "[" "view" type "]" | "yield" [ "own" ] type ;
 parameters = parameter { "," parameter } [ "," starred-parameters ] | starred-parameters ;
 parameter = [ "mutable" ] NAME ":" [ "view" | "own" ] type [ "=" value ] ;
 starred-parameters = "**" NAME ":" type | "*" ( NAME ":" type | "," parameter ) { "," parameter } [ "," "**" NAME ":" type ] ;
@@ -50,8 +50,9 @@ variable  = NAME ":" type [ "=" value ] ;
 generics  = "[" generic { "," generic } "]" ;
 generic   = NAME [ ":" type { "and" type } ] ;
 type      = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] { "|" named-type } [ "|" "None" ]
-          | callback | "(" callback ")" ;
-callback  = "(" [ type { "," type } ] ")" [ "->" type ] [ "raise" NAME { "," NAME } ] ;
+          | callback | "(" callback ")" | iterator | "(" iterator ")" ;
+iterator  = "Iterator" "[" [ "own" ] type "]" [ "raise" NAME { "," NAME } ] ;
+callback  = "(" [ type { "," type } ] ")" [ "->" result ] [ "raise" NAME { "," NAME } ] ;
 named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
 body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
@@ -61,7 +62,7 @@ inner     = "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
 open      = NAME | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;
-line      = "pass" | "break" | "continue" | "return" [ values ] | "raise" [ value [ "from" value ] ]
+line      = "pass" | "break" | "continue" | "return" [ values ] | "yield" values | "raise" [ value [ "from" value ] ]
           | "del" value | "assert" value [ "," value ]
           | NAME [ ":" type ] "=" values | target "=" values | targets "=" values
           | ( starred | "(" starred ")" ) "=" values
@@ -129,6 +130,9 @@ entry     = value ":" value ;
 each      = clause { clause } ;
 clause    = "for" names "in" either { "if" either } ;
 ```
+
+In `-> yield T raise E`, advancing or closing may raise `E`. In `-> Iterator[T] raise E`, the call
+may raise `E`. Write `-> (Iterator[T] raise E)` to return an iterator whose steps can fail.
 
 A callback result with an error clause needs parentheses: `def make() -> (() -> str raise IoError):`.
 In a comma-separated list, group a callback with more than one error, as in

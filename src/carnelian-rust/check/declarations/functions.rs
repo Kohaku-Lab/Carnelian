@@ -29,6 +29,7 @@ impl Checker {
                 checker.can_leave(&gives, written.name.span);
                 (own, view)
             });
+
             let params = if function.name.text == "__exit__" {
                 checker.exit_parameters(function)
             } else {
@@ -37,6 +38,7 @@ impl Checker {
             (params, gives.unwrap_or_default())
         });
 
+        let (own, raises) = self.factory_result(function, own, &params);
         let gives = own.settled();
         let gives_own = (own != gives).then(|| Box::new(own.held().clone()));
         self.owned_parameters(function, &gives, &mut params);
@@ -55,7 +57,7 @@ impl Checker {
             gives,
             view,
             gives_own,
-            raises: self.raised(&function.raises),
+            raises,
             ..Head::default()
         }
     }
@@ -132,6 +134,7 @@ impl Checker {
         let is_spare = function.is_copy && !function.is_added
             || function.gives_itself && function.body.len() == 1;
         Function {
+            yields: self.yields.is_some(),
             is_async: function.is_async,
             name: function.name.text.clone(),
             decorators: self.wrappers(function),
@@ -157,7 +160,7 @@ impl Checker {
             lent,
             gives_own: head.gives_own,
 
-            raises: head.raises,
+            raises: self.raises.clone(),
             body,
             span: function.name.span,
         }
@@ -180,9 +183,11 @@ impl Checker {
         self.in_async = head.is_async;
         self.is_in_test = class.is_none() && head.is_test;
         self.gives = head.gives.clone();
+        self.yields = None;
         self.view = head.view;
 
         self.raises = head.raises.clone();
+        self.prepare_producer(function, &head.gives);
         self.mentions = mentions(&function.body);
         self.entered = entered(&function.body);
         self.empty.clear();

@@ -49,7 +49,7 @@ impl<'a> Plain<'a> {
         });
         let params = params.collect();
 
-        inside.extend(self.own_lines(signature, lines));
+        inside.extend(self.closure_body(line, signature, lines));
         let function = Expr::Function { params, gives: self.result_of(signature), body: inside };
         if is_lent {
             return self.fill(into, function);
@@ -67,6 +67,58 @@ impl<'a> Plain<'a> {
         self.fill(into, made)
     }
 
+    /// A producing closure constructs a fresh suspended body on each invocation.
+    fn closure_body(&mut self, line: &Line, sig: &Signature, lines: &'a [Line]) -> Vec<Stmt> {
+        let outer = self.output.take();
+        use crate::steps::{Make, Step};
+        let Step::Make { what: Make::Closure { yields, captures, params, .. }, .. } = &line.step
+        else {
+            unreachable!()
+        };
+        let iter = match &sig.gives {
+            Type::Iterator(item) if *yields => Some(item.as_ref()),
+            _ => None,
+        };
+
+        self.output = iter.map(|_| self.names.fresh(if suspends(lines) { "out" } else { "_out" }));
+        let mut body = self.own_lines(iter.unwrap_or(sig), lines);
+        let output = std::mem::replace(&mut self.output, outer);
+        let Some(output) = output else { return body };
+
+        let mut setup = Vec::new();
+        for &slot in captures.iter().chain(params) {
+            let value = self.name(slot);
+            if self.body.slots[slot].ty.is_plain() {
+                continue;
+            }
+
+            setup.push(self.names_again(slot, value.method("to_owned", Vec::new())));
+            if matches!(self.homes.kinds[slot], Home::View(_)) {
+                body.insert(0, self.names_again(slot, self.name(slot).borrow()));
+            }
+        }
+
+        let site = self.places.said(line.span);
+        let site = site.trim_end_matches(": ");
+        let head =
+            format!("carnelian_std::Iterating::new({site:?}, move |{output}| async move {{ ");
+
+        let result = match body.last().map(|line| &line.kind) {
+            Some(StmtKind::Return(Some(_))) => {
+                let Some(Stmt { kind: StmtKind::Return(Some(value)), .. }) = body.pop() else {
+                    unreachable!()
+                };
+                value
+            }
+            _ => Expr::Unit,
+        };
+
+        let block = Expr::block(body, result);
+        let code = Expr::Written(vec![Ok(head), Err(block), Ok(" })".into())]);
+        setup.push(self.at_hand(StmtKind::Return(Some(code))));
+        setup
+    }
+
     /// The lines of a closure. What leaves in them leaves only the closure.
     fn own_lines(&mut self, signature: &Signature, lines: &'a [Line]) -> Vec<Stmt> {
         let span = self.span;
@@ -77,7 +129,7 @@ impl<'a> Plain<'a> {
         let outer = std::mem::take(&mut self.jobs.cooperative);
         let mut all = self.lines(lines);
         self.jobs.cooperative = outer;
-        if !ends(lines) && self.raises.is_any() {
+        if !ends(lines) && (self.output.is_some() || self.raises.is_any()) {
             let kind = StmtKind::Return(Some(Expr::call("Ok", Expr::Unit)));
             all.push(self.at_hand(kind));
         }
@@ -132,4 +184,14 @@ impl<'a> Plain<'a> {
         let name = self.names.of(slot).to_owned();
         self.at_hand(StmtKind::Let { mutable: false, name, ty: None, value: Some(value) })
     }
+}
+
+/// Whether this body itself gives an item, excluding local functions.
+pub(in crate::form::plain) fn suspends(lines: &[Line]) -> bool {
+    use crate::steps::{Make, Step};
+    lines.iter().any(|line| match &line.step {
+        Step::Suspend(_) => true,
+        Step::Make { what: Make::Closure { .. }, .. } => false,
+        step => step.below().into_iter().any(suspends),
+    })
 }

@@ -21,7 +21,7 @@ impl Flow<'_> {
         match step {
             Step::Make { what, .. } => what.parts().into_iter().for_each(read),
             Step::Call { args, .. } | Step::Try { args, .. } => args.iter().copied().for_each(read),
-            Step::Choose { on, .. } | Step::Open { on, .. } => read(*on),
+            Step::Suspend(on) | Step::Choose { on, .. } | Step::Open { on, .. } => read(*on),
             Step::Leave { with, .. } => with.iter().copied().for_each(read),
             Step::Name { place, .. } | Step::Put { place, .. } => {
                 if let Step::Put { from, .. } = step {
@@ -65,6 +65,7 @@ impl Flow<'_> {
             );
             self.found.push(wrong.or("make a fresh value for each call", "clone(...)"));
         }
+
         if let Some(name) = &kept.name {
             if kept.given.is_some() && !kept.is_own && !matches!(kept.ty, Type::Str | Type::Bytes) {
                 self.found.push(refused::borrowed(name, &kept.ty, self.span));

@@ -21,6 +21,7 @@ carnelian run examples/language/functions/functions.crn
 | [Independent calls](language/together/together.crn) | `together` blocks and comprehensions |
 | [Texts](language/texts/texts.crn) | f-strings, taking texts apart and together |
 | [Templates](language/templates/templates.crn) | escape values in HTML without escaping the tags |
+| [Iterators](language/iterators/iterators.crn) | yield one song at a time from a playlist |
 | [Lists](language/lists/lists.crn) | comprehensions, slices, sorting, sums |
 | [Tuples](language/tuples/tuples.crn) | several values at once, and names for their parts |
 | [Dicts](language/dicts/dicts.crn) | looking up, counting, grouping |

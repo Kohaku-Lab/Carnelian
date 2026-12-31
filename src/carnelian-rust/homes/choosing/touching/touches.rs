@@ -70,7 +70,9 @@ fn runs(body: &Body, step: &Step, uses: &Uses, reach: &Reach) -> (Effects, Optio
         }
 
         // It is worked out where it is read first, by lines that stand somewhere else.
-        Step::Make { what: Make::Const { lazy: true, .. }, .. } | Step::Rust(_) => {
+        Step::Suspend(_)
+        | Step::Make { what: Make::Const { lazy: true, .. }, .. }
+        | Step::Rust(_) => {
             effects.unseen = true;
         }
         _ => {}

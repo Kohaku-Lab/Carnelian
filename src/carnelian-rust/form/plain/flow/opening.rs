@@ -74,6 +74,7 @@ impl<'a> Plain<'a> {
         // A small value is copied out, and a view leads into the option.
         let (slot, _) = self.homes.held[line.number][0];
         let value = match self.homes.kinds[part] {
+            _ if self.body.slots[slot].is_own && self.body.slots[part].is_own => self.name(slot),
             Home::View(_) => self.subject(line),
             Home::Value if self.body.slots[slot].ty.is_plain() => self.name(slot),
             _ => return None,

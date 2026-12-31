@@ -6,6 +6,7 @@ use crate::types::Type;
 /// A function that looks at the variables around it.
 #[derive(Clone, Debug)]
 pub struct Closure {
+    pub yields: bool,
     pub params: Vec<VarId>,
     /// Whether each of them has a type that was left open.
     pub opens: Vec<bool>,

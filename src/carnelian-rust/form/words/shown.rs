@@ -139,7 +139,11 @@ impl<'a> Words<'a> {
             }
 
             Type::Param(_) => self.need(Helper::Shown),
-            Type::Function(_) | Type::Any(..) | Type::Rust(_) | Type::Broken => (),
+            Type::Iterator(_)
+            | Type::Function(_)
+            | Type::Any(..)
+            | Type::Rust(_)
+            | Type::Broken => (),
         }
     }
 

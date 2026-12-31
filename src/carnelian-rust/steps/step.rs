@@ -29,7 +29,6 @@ pub struct Kept {
     pub site: usize,
     /// Whether the caller gave it, and what the first line says about that.
     pub given: Option<Mode>,
-    /// Whether it gets another value after its first one.
     pub changes: bool,
     /// Whether it is only what is in an object that somebody lent for now, and not the object.
     pub is_view: bool,
@@ -66,6 +65,8 @@ pub struct Line {
 /// One step. Everything that it looks at is in a slot already.
 #[derive(Clone, Debug)]
 pub enum Step {
+    /// Gives an item and waits to continue or close.
+    Suspend(Slot),
     /// Makes something new.
     Make { into: Slot, what: Make },
     /// Lets a slot be what is at a place. That is the same object, not another one.
@@ -82,8 +83,7 @@ pub enum Step {
     Batch { input: Slot, params: Vec<Slot>, work: Vec<Line>, into: Slot, waits: bool },
     /// Goes one of two ways.
     Choose { on: Slot, yes: Vec<Line>, no: Vec<Line> },
-    /// Goes on when a value is made like `shape`, whose parts are in the slots `parts` then, and through
-    /// `no` when it is not.
+    /// Opens a matching value into `parts`, otherwise runs `no`.
     Open { on: Slot, shape: Shape, parts: Vec<Option<Slot>>, no: Vec<Line> },
     /// Goes on until something leaves it.
     Loop { way: usize, body: Vec<Line> },
@@ -156,6 +156,7 @@ pub enum Make {
     },
     /// A function that looks at the slots around it.
     Closure {
+        yields: bool,
         params: Vec<Slot>,
         captures: Vec<Slot>,
         body: Vec<Line>,
@@ -207,6 +208,7 @@ pub enum Does {
     Value,
     /// Something of a crate. The object comes first, if there is one.
     Crate(Box<RustCall>),
+    Iterate(crate::program::Iteration),
     Builtin(Function),
     /// The number returned by `__hash__`, with the reserved value -1 replaced.
     HashOwn,
@@ -259,7 +261,6 @@ pub enum Does {
     Holds,
     /// An error with the one that came before it as its cause.
     Because,
-    /// What an error says.
     Says,
     /// Brings a list into order, by a list of keys if there is one, and backwards if the last value says so.
     Order {
@@ -280,7 +281,6 @@ pub enum Does {
     MovesAll,
     /// What is in something now, as a new list.
     Items,
-    /// How many items a list has.
     Count,
     /// Stops the program unless a list has so many.
     HasCount(usize),

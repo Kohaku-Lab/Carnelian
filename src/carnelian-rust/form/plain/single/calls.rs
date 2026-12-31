@@ -60,6 +60,7 @@ impl Plain<'_> {
             }
             Does::Crate(call) => self.of_crate(line, call, args),
             Does::Next { item, fails } => self.next(line, args, item.as_deref(), *fails),
+            Does::Iterate(action) => self.iteration(line, args, *action, into),
 
             Does::HandsOver | Does::Holds | Does::LetGo | Does::Looks(_) => {
                 self.handed(line, does.itself(), args[0], into)

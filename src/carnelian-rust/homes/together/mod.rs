@@ -23,7 +23,9 @@ fn local(reach: &Reach, ty: &Type, direct: bool) -> Option<Type> {
     let mut seen = Vec::new();
     while let Some((ty, direct)) = todo.pop() {
         let value = direct || matches!(ty, Type::Own(_));
-        if (!value && is_object(&ty)) || matches!(ty, Type::Function(_) | Type::Any(..)) {
+        if (!value && is_object(&ty))
+            || matches!(ty, Type::Iterator(_) | Type::Function(_) | Type::Any(..))
+        {
             return Some(ty);
         }
 

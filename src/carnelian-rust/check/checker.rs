@@ -194,6 +194,8 @@ pub struct Checker {
     /// Whether the function has to be checked again, because of what was found out on the way.
     pub again: bool,
 
+    /// The item of the producing function being checked.
+    pub yields: Option<Type>,
     /// What the function has to give.
     pub gives: Type,
     /// Whether the function at hand gives a `view`.

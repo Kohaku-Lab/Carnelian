@@ -98,6 +98,7 @@ impl<'a> Plain<'a> {
         if matches!(to, Way::Stop | Way::Never) {
             return None;
         }
+
         for (at, frame) in self.frames.iter().enumerate().rev() {
             match (to, frame) {
                 (Way::Behind(way) | Way::Again(way), Frame::Way(one)) if way == *one => break,
@@ -120,6 +121,14 @@ impl<'a> Plain<'a> {
         known: Option<&str>,
     ) -> StmtKind {
         match (to, known, value) {
+            (Way::Cancelled | Way::Caller, _, None) if self.output.is_some() => {
+                StmtKind::Return(Some(Expr::call("Ok", Expr::Unit)))
+            }
+            (Way::Cancelled, _, Some(value)) if self.output.is_some() => match known {
+                Some(error) => self.sends(error, value, Exit::Caller),
+                None => self.fails(with.expect("a closing error"), value, Exit::Caller),
+            },
+
             (Way::Cancelled, None, Some(value)) if with.is_some() => {
                 let slot = with.unwrap_or_default();
                 let boxed = self.by_error(slot, "closing", |_, name| {
@@ -154,6 +163,7 @@ impl<'a> Plain<'a> {
                 ]);
                 StmtKind::Return(Some(store))
             }
+
             (Way::Cancelled, ..) => StmtKind::Return(Some(Expr::name("None"))),
             (Way::Caller, _, value) => self.returned(match self.raises.is_any() {
                 true => Some(Expr::call("Ok", value.unwrap_or(Expr::Unit))),

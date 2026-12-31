@@ -122,13 +122,10 @@ impl Uses {
                 self.fills.extend(params.iter().map(|&i| (i, From::New)));
                 self.fills.push((*into, From::New));
             }
+            Step::Suspend(item) => self.wants.push((*item, Want::Use(Use::Keep))),
             Step::Choose { on, .. } => self.look(*on),
-            Step::Open { on, parts, .. } => {
-                self.look(*on);
-                let parts = parts.iter().flatten();
-                self.fills.extend(parts.map(|part| (*part, From::Inside(vec![*on]))));
-            }
 
+            Step::Open { on, parts, .. } => self.opened_item(body, *on, parts),
             Step::Catch { handlers, .. } => {
                 self.fills.extend(handlers.iter().map(|one| (one.into, From::New)));
             }
@@ -218,14 +215,8 @@ impl Uses {
                 self.wants.extend(args.iter().map(|arg| (*arg, Want::Use(how))));
                 From::New
             }
-            Does::Value => {
-                if let crate::types::Type::Function(signature) = &body.slots[args[0]].ty {
-                    self.runs.extend(Contract::callback(signature).runs);
-                }
-                self.look(args[0]);
-                self.wants.extend(args[1..].iter().map(|arg| (*arg, Want::Pointer)));
-                From::Anyone
-            }
+
+            Does::Value => self.callback(body, args),
 
             Does::Crate(call) => {
                 if matches!(call.gives, crate::imports::Shape::TypeMut(..)) {
@@ -249,6 +240,16 @@ impl Uses {
             },
         };
         self.fills.extend(into.map(|into| (into, from)));
+    }
+
+    /// A function value, followed by the arguments it receives.
+    fn callback(&mut self, body: &Body, args: &[Slot]) -> From {
+        if let crate::types::Type::Function(signature) = &body.slots[args[0]].ty {
+            self.runs.extend(Contract::callback(signature).runs);
+        }
+        self.look(args[0]);
+        self.wants.extend(args[1..].iter().map(|arg| (*arg, Want::Pointer)));
+        From::Anyone
     }
 
     /// A call that the table has a row for.

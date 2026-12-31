@@ -53,6 +53,10 @@ impl Parser {
             return Ok(StmtKind::Continue);
         }
 
+        if self.eat_word("yield") {
+            return self.yielded();
+        }
+
         if self.eat_word("return") {
             if self.is_word("match") {
                 return self.case_values(|value| StmtKind::Return(Some(value)));
@@ -69,11 +73,9 @@ impl Parser {
                 let error = Expr { kind: ExprKind::None, span: self.behind() };
                 return Ok(StmtKind::Raise { error, cause: None });
             }
+
             let error = self.value()?;
-            let cause = match self.eat_word("from") {
-                true => Some(self.value()?),
-                false => None,
-            };
+            let cause = self.eat_word("from").then(|| self.value()).transpose()?;
             return Ok(StmtKind::Raise { error, cause });
         }
 
@@ -90,6 +92,14 @@ impl Parser {
         }
 
         self.assignment()
+    }
+
+    /// The item a producer gives at a pause.
+    fn yielded(&mut self) -> Parsed<StmtKind> {
+        if self.is_word("from") {
+            return self.fail_here("use `for x in xs: yield x` instead of `yield from xs`");
+        }
+        self.values().map(StmtKind::Yield)
     }
 
     /// Reads a value, or a place that gets one.

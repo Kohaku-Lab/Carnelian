@@ -99,7 +99,9 @@ fn ends_there(each: &Each, number: usize) -> bool {
     /// The same for what it goes through.
     fn ends(source: &Source, number: usize) -> bool {
         match source {
-            Source::Rust { fails: Some(one), .. } => one.exit == Exit::Try(number),
+            Source::Rust { fails: Some(one), .. } | Source::Iter { fails: Some(one), .. } => {
+                one.exit == Exit::Try(number)
+            }
             Source::Enumerate { of, .. } => ends(of, number),
             Source::Zip(all) => all.iter().any(|one| ends(one, number)),
             _ => false,

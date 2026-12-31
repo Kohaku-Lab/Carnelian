@@ -108,6 +108,7 @@ fn simple(line: &Stmt) -> String {
     match &line.kind {
         StmtKind::Break => "break".to_owned(),
         StmtKind::Continue => "continue".to_owned(),
+        StmtKind::Yield(item) => format!("yield {}", bare(item)),
         StmtKind::Return(None) => "return".to_owned(),
         StmtKind::Return(Some(given)) => format!("return {}", bare(given)),
         StmtKind::Raise { error: Expr { kind: ExprKind::None, .. }, .. } => "raise".to_owned(),

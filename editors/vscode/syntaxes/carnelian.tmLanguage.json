@@ -220,7 +220,7 @@
       "patterns": [
         {
           "comment": "A small name is a type where no call begins, and `int(text)` makes one of a text.",
-          "match": "\\b(?:int|bigint|float|bool|str|bytes|list|dict|set|tuple|Template|[iu](?:8|16|32|64)|f32)\\b",
+          "match": "\\b(?:int|bigint|float|bool|str|bytes|list|dict|set|tuple|Iterator|Template|[iu](?:8|16|32|64)|f32)\\b",
           "name": "support.type.carnelian"
         },
         { "match": "\\b_?[A-Z][A-Z0-9_]+\\b", "name": "constant.other.carnelian" },
@@ -230,7 +230,7 @@
     "calls": {
       "patterns": [
         {
-          "match": "(?<!\\.)\\b(abs|all|any|clone|enumerate|hash|len|max|min|open|print|range|read_bytes|read_text|reversed|round|sorted|sum|write_bytes|write_text|zip)(?=\\()",
+          "match": "(?<!\\.)\\b(abs|all|any|clone|enumerate|hash|len|max|min|next|open|print|range|read_bytes|read_text|reversed|round|sorted|sum|write_bytes|write_text|zip)(?=\\()",
           "name": "support.function.builtin.carnelian"
         },
         { "match": "\\b[a-z_]\\w*(?=\\()", "name": "entity.name.function.call.carnelian" },

@@ -1,5 +1,7 @@
 //! What happens when a value cannot be had: `or raise`, `or stop`, and calls that say neither.
 
+mod sources;
+
 use crate::check::checker::Checker;
 use crate::check::declarations::{GIVEN, LEFT};
 use crate::check::values::fitting::known;
@@ -43,14 +45,7 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let (is_given, is_left) = (is_word(value, GIVEN), is_word(value, LEFT));
         let found = self.found.len();
-        let (how, exit) = match how {
-            tree::Rescue::Pass => (Rescue::Pass, Exit::Caller),
-            tree::Rescue::Other(error) => {
-                let (error, exit) = self.other_error(error);
-                (Rescue::Other(Box::new(error)), exit)
-            }
-            tree::Rescue::Stop => (Rescue::Stop, Exit::Caller),
-        };
+        let (how, exit) = self.rescue_action(how);
 
         self.rescues.push(Frame { how: how.clone(), exit, is_used: false });
         self.is_source = is_source;
@@ -60,8 +55,11 @@ impl Checker {
         // Something else may fail later: an item, or the end of what a `with` holds.
         let has_failing_items = is_source
             && (matches!(self.iteration(&value), Some((Shape::Fallible(..), ..)))
+                || matches!(&value.ty, Type::Iterator(one) if !one.raises.is_empty())
                 || self.is_reader(&value.ty));
-        let ends_later = is_given && self.ends_with_writing(&value.ty);
+        let ends_later = is_given
+            && (self.ends_with_writing(&value.ty)
+                || matches!(&value.ty, Type::Iterator(one) if !one.raises.is_empty()));
         if is_left {
             self.only_new(found);
         }
@@ -92,30 +90,47 @@ impl Checker {
         })
     }
 
+    /// Iteration errors come from the next item or the release of the last handle.
+    pub fn iteration_errors(&mut self, source: &tree::Expr, raises: &[String]) -> Option<Failing> {
+        raises.first()?;
+        if let Some(frame) = self.rescues.last_mut() {
+            frame.is_used = true;
+            let (how, mut exit) = (frame.how.clone(), frame.exit);
+            if matches!(how, Rescue::Pass) {
+                exit = self.pass_call(raises, source.span, &write_value(source));
+            }
+            return Some(Failing { errors: raises.to_vec(), how, exit });
+        }
+        self.item_errors(source, raises)
+    }
+
     /// What happens when one of the items that `source` gives cannot be had. `or raise` behind it is for each
     /// of them, too.
     pub fn each_may_fail(&mut self, source: &tree::Expr, error: &str) -> Option<Failing> {
-        let raises = [self.name_of(error)];
+        self.item_errors(source, &[self.name_of(error)])
+    }
+
+    /// The handler at an iteration site covers the full set of item and close errors.
+    fn item_errors(&mut self, source: &tree::Expr, raises: &[String]) -> Option<Failing> {
         let how = match &source.kind {
             tree::ExprKind::Rescue { how, .. } => how,
-            _ if self.is_caught(&raises) => &tree::Rescue::Pass,
+            _ if self.is_caught(raises) => &tree::Rescue::Pass,
             _ => {
                 let of = self.broken_at(source.span);
-                self.not_handled(&of, &raises, &write_value(source));
+                self.not_handled(&of, raises, &write_value(source));
                 return None;
             }
         };
 
         let (how, exit) = match how {
-            tree::Rescue::Pass => (Rescue::Pass, self.exit_for(&raises, source.span)),
+            tree::Rescue::Pass => (Rescue::Pass, self.exit_for(raises, source.span)),
             tree::Rescue::Stop => (Rescue::Stop, Exit::Caller),
             tree::Rescue::Other(error) => {
                 let (error, exit) = self.other_error(error);
                 (Rescue::Other(Box::new(error)), exit)
             }
         };
-        let [error] = raises;
-        Some(Failing { error, how, exit })
+        Some(Failing { errors: raises.to_vec(), how, exit })
     }
 
     /// A call that may raise `raises`, with what the program says about that. `written` is how the

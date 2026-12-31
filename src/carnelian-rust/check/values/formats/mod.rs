@@ -118,7 +118,7 @@ impl Checker {
             }
 
             Type::Param(one) => one.can.text,
-            Type::Any(..) | Type::Function(_) => false,
+            Type::Any(..) | Type::Iterator(_) | Type::Function(_) => false,
             ty => ty.has_text(),
         }
     }

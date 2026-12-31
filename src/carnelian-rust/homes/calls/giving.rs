@@ -153,7 +153,8 @@ impl Flow<'_> {
     fn of_row(&mut self, into: Option<Slot>, does: &Does, args: &[Slot]) -> Owned {
         let owned = self.any_of(args);
         let Some(row) = operation(self.body, does, args, into) else { return owned };
-        if row.changes() {
+        use crate::contracts::Iteration::{Close, Default, Next, Optional};
+        if row.changes() || matches!(does, Does::Iterate(Close | Default | Next | Optional)) {
             self.changes(args[0]);
         }
 
@@ -170,6 +171,9 @@ impl Flow<'_> {
 
     /// The next item of a walk, whose sources stay as they are.
     fn steps_on(&mut self, args: &[Slot]) -> Owned {
+        if matches!(self.body.slots[args[0]].ty, crate::types::Type::Iterator(_)) {
+            self.changes(args[0]);
+        }
         if let Some(sources) = self.sources.get(&args[0]) {
             self.walking.extend(sources);
         }

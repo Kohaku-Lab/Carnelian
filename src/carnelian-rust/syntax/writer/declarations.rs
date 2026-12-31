@@ -245,10 +245,7 @@ fn mode(mode: Mode) -> &'static str {
 
 /// `name: type = default`, with the word before it.
 pub fn param(one: &Param) -> String {
-    let default = match &one.default {
-        Some(default) => format!(" = {}", value(default, 0)),
-        None => String::new(),
-    };
+    let default = one.default.as_ref().map_or(String::new(), |v| format!(" = {}", value(v, 0)));
 
     let ty = match one.ty.form {
         TypeForm::LeftOut => String::new(),
@@ -259,7 +256,8 @@ pub fn param(one: &Param) -> String {
 
 /// A type with the types in its brackets.
 pub fn type_name(one: &TypeName) -> String {
-    let args: Vec<String> = one.args.iter().map(type_name).collect();
+    let sep = if matches!(one.form, TypeForm::Union) { " | " } else { ", " };
+    let args = one.args.iter().map(type_name).collect::<Vec<_>>().join(sep);
     let or_none = if one.or_none { " | None" } else { "" };
     let held = match (one.is_view, one.is_own) {
         (true, _) => "view ",
@@ -268,25 +266,35 @@ pub fn type_name(one: &TypeName) -> String {
     };
 
     let word = match &one.form {
-        TypeForm::Function { gives, raises, grouped } => {
-            let mut text = format!("({})", args.join(", "));
-            if let Some(result) = gives {
-                text.push_str(&format!(" -> {}", type_name(result)));
-            }
+        TypeForm::Iteration { yields: true, .. } => return format!("yield {args}"),
+        TypeForm::Function { raises, grouped, .. }
+        | TypeForm::Iteration { raises, grouped, .. } => {
+            let mut text = match &one.form {
+                TypeForm::Function { gives, .. } => {
+                    let result =
+                        gives.as_ref().map_or(String::new(), |r| format!(" -> {}", type_name(r)));
+                    format!("({args}){result}")
+                }
+                _ => format!("{held}Iterator[{args}]"),
+            };
 
             if !raises.is_empty() {
                 let errors: Vec<_> = raises.iter().map(|name| name.text.as_str()).collect();
                 text.push_str(&format!(" raise {}", errors.join(", ")));
             }
-            return if *grouped { format!("({text}){or_none}") } else { text };
+            if *grouped {
+                text = format!("({text})");
+            }
+            return format!("{text}{or_none}");
         }
-        TypeForm::Union => return format!("{held}{}{or_none}", args.join(" | ")),
+
+        TypeForm::Union => return format!("{held}{args}{or_none}"),
         TypeForm::Any => "any ",
         _ => "",
     };
 
     match args.is_empty() {
         true => format!("{held}{word}{}{or_none}", one.name.text),
-        false => format!("{held}{word}{}[{}]{or_none}", one.name.text, args.join(", ")),
+        false => format!("{held}{word}{}[{args}]{or_none}", one.name.text),
     }
 }

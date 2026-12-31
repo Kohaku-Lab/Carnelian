@@ -238,6 +238,7 @@ impl Writer {
                 }
 
                 Make::Closure {
+                    yields: one.yields,
                     params: one.params.clone(),
                     captures,
                     body,
@@ -246,6 +247,16 @@ impl Writer {
             }
             _ => return None,
         })
+    }
+
+    /// The implicit arguments of a context manager that observes the way out.
+    fn exit_arguments(&mut self, name: String, slots: &mut Vec<Slot>) -> String {
+        if name != crate::program::ON_EXIT {
+            return name;
+        }
+        slots.push(self.make(Make::Failed, Type::Bool));
+        slots.push(self.make(Make::Exception, Type::exception().or_none()));
+        "__exit__".to_owned()
     }
 
     /// A bool in a slot.

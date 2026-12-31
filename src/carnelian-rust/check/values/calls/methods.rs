@@ -18,6 +18,9 @@ impl Checker {
         let written = write_value(of);
         let mut of = self.value(of);
         self.inner_shape(&mut of);
+        if matches!(&of.ty, Type::Iterator(_)) {
+            return self.iterator_method(of, name, how);
+        }
         if self.unwrap_hint(&of, &written, &name.text, how) {
             return self.broken();
         }

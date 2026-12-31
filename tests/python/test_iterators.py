@@ -1,0 +1,252 @@
+"""Calling, advancing and closing functions that give one item at a time."""
+
+from pathlib import Path
+
+import pytest
+from test_run import run
+
+
+def test_arguments_are_eager_but_the_body_waits(tmp_path: Path):
+    """Two calls have independent positions. Another name shares the position."""
+    program = """def mark(i: int) -> int:
+    print("arg", i)
+    return i
+
+
+def values(first: int, last: int = mark(2)) -> yield int | None:
+    print("start", first)
+    yield first
+    yield None
+    yield last
+
+
+def main():
+    g = values(mark(1))
+    alias = g
+    h = values(3, 4)
+    print("made")
+    print(next(g, mark(9)))
+    print(next(h))
+    print(list(alias), list(h), next(g, 0))
+    values(7, 8).close()
+"""
+    expected = "arg 1\narg 2\nmade\narg 9\nstart 1\n1\nstart 3\n3\n[None, 2] [None, 4] 0\n"
+    assert run(tmp_path, program) == (0, expected, "")
+
+
+def test_live_source_and_item_identity(tmp_path: Path):
+    """A retained item stays the same even when the list is changed during a pause."""
+    program = """class Player:
+    hp: int
+
+
+def twice(team: list[Player]) -> yield Player:
+    for player in team:
+        yield player
+        yield player
+
+
+def main():
+    team = [Player(1)]
+    g = twice(team)
+    member = next(g)
+    member.hp += 10
+    team[0] = Player(0)
+    team.append(Player(2))
+    print([p.hp for p in g])
+"""
+    assert run(tmp_path, program) == (0, "[11, 2, 2]\n", "")
+
+
+def test_close_at_last_release_or_end_of_with(tmp_path: Path):
+    """Walks pin their source and close in reverse order, unless somebody kept a handle."""
+    program = """def logged(label: str) -> yield int:
+    try:
+        yield 1
+        yield 2
+        print("end", label)
+    finally:
+        print("close", label)
+
+
+def main():
+    g = logged("A")
+    for x, y in zip(g, logged("B")):
+        print(x, y)
+        break
+    with g as it:
+        print(next(it))
+    g.close()
+    print(next(g, 0))
+    for i, j in zip(logged("L"), logged("R")):
+        print(i, j)
+        break
+    print(next(logged("T")))
+"""
+    expected = "1 1\nclose B\n2\nclose A\n0\n1 1\nclose R\nclose L\nclose T\n1\n"
+    assert run(tmp_path, program) == (0, expected, "")
+
+
+def test_across_files_and_bare_raise(tmp_path: Path):
+    """An iterator hands over a caught error only once, through a different error set."""
+    source = """class Bad(Exception):
+    n: int
+
+
+def items(n: int) -> yield int raise Bad, IoError:
+    if n < 0:
+        print(read_text("missing") or raise)
+    try:
+        raise Bad(n)
+    except Bad as e:
+        yield e.n
+        raise
+"""
+    (tmp_path / "items.crn").write_text(source, encoding="utf-8")
+    program = """from .items import Bad, items
+
+
+def saved() -> (Iterator[int] raise IoError, Bad):
+    return items(7)
+
+
+def main():
+    g = saved()
+    print(next(g) or stop)
+    try:
+        print(list(g))
+    except Bad as e:
+        print("caught", e.n)
+    except IoError:
+        print("missing")
+    print(next(g, None) or stop)
+"""
+    assert run(tmp_path, program) == (0, "7\ncaught 7\nNone\n", "")
+
+
+def test_close_failure_replaces_pending_value(tmp_path: Path):
+    """An active release reports to the consumer. Passive release only writes to stderr."""
+    program = """class Bad(Exception):
+    n: int
+
+
+def fail() raise Bad:
+    raise Bad(4)
+
+
+def items() -> yield int raise Bad:
+    try:
+        yield 1
+    finally:
+        fail() or raise
+
+
+def main():
+    try:
+        print(next(items()))
+    except Bad as e:
+        print("caught", e.n)
+    g = items()
+    print(next(g) or stop)
+    print("done")
+"""
+    code, output, error = run(tmp_path, program)
+    assert (code, output) == (0, "caught 4\n1\ndone\n")
+    assert "main.crn:" in error
+    assert error.count("closing an iterator: Bad(n=4)") == 1
+
+
+def test_cancel_skips_the_producers_handler(tmp_path: Path):
+    """A cancelled producer closes its manager, but does not resume in an except block."""
+    program = """class Bad(Exception):
+    n: int
+
+
+class Work:
+    n: int
+
+    def __enter__(self) -> Work:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None) raise Bad:
+        print(failed, error is None)
+        raise Bad(self.n)
+
+
+def values() -> yield int raise Bad:
+    try:
+        with Work(3):
+            yield 1
+            yield 2
+    except Bad:
+        print("inside")
+
+
+def main():
+    try:
+        for value in values():
+            print(value)
+            break
+    except Bad as e:
+        print("outside", e.n)
+    print(list(values()) or stop)
+"""
+    expected = "1\nTrue True\noutside 3\nFalse True\ninside\n[1, 2]\n"
+    assert run(tmp_path, program) == (0, expected, "")
+
+
+def test_close_may_fail_even_if_the_body_catches_the_error(tmp_path: Path):
+    """A producer must declare failures on the cancellation path too."""
+    program = """class Bad(Exception):
+    n: int
+
+
+def fail() raise Bad:
+    raise Bad(1)
+
+
+def values() -> yield int:
+    try:
+        try:
+            yield 1
+        finally:
+            fail() or raise
+    except Bad:
+        pass
+
+
+def main():
+    print(next(values()))
+"""
+    code, output, error = run(tmp_path, program)
+    assert (code, output) == (1, "")
+    assert "`Bad` goes to the caller" in error
+    assert "raise Bad" in error
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("return", "the iterator is exhausted"),
+        ("yield next(gs[0])", "this iterator is already running"),
+    ],
+)
+def test_invalid_request_stops(tmp_path: Path, body: str, message: str):
+    """Neither exhaustion nor reentry is an item error."""
+    program = f"""def items(mutable gs: list[Iterator[int]]) -> yield int:
+    yield 5
+    {body}
+
+
+def main():
+    gs: list[Iterator[int]] = []
+    g = items(gs)
+    gs.append(g)
+    print(next(g))
+    print(next(g))
+"""
+    code, output, error = run(tmp_path, program)
+    assert (code, output) == (101, "5\n")
+    assert message in error
+    if body.startswith("yield"):
+        assert "main.crn:3" in error

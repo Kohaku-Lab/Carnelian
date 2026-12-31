@@ -1,5 +1,16 @@
 //! What one operation does with what it gets, and how Rust writes it.
 
+/// What the caller does with a producer handle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Iteration {
+    Next,
+    Default,
+    Optional,
+    Close,
+    Release,
+    Widen,
+}
+
 /// What an operation does with one argument.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Use {
@@ -98,6 +109,24 @@ impl Contract {
         let (shares, fails) = (false, false);
         let (uses, borrows) = (vec![Use::Look], Vec::new());
         Self { uses, moves, gives, shares, borrows, runs: &[], fails, rust }
+    }
+
+    /// A manual request consumes its private handle, not other names for that iterator.
+    pub fn iteration(action: Iteration, first: &crate::types::Type) -> Self {
+        use Iteration::*;
+        let gives = match action {
+            Close | Release => Gives::Nothing,
+            Next | Optional | Default if first.yields_owned() => Gives::New,
+            _ => Gives::Pointer,
+        };
+
+        let row = Self::of("{iterate}").uses(&[Use::Keep]).gives(gives).runs(&[Runs::Calls]);
+        match first {
+            crate::types::Type::Iterator(one) if !one.raises.is_empty() && action != Widen => {
+                row.fails()
+            }
+            _ => row,
+        }
     }
 
     /// The two fresh lists in a template literal. Each list already keeps its items.

@@ -51,20 +51,30 @@ pub fn moved_type(path: &str, ty: &Type) -> Type {
         }
         Type::Enum(one) => Type::Enum(Box::new(Named { name: moved(path, &one.name), ..*one })),
 
+        Type::Iterator(mut one) => {
+            move_errors(path, &mut one);
+            Type::Iterator(one)
+        }
         Type::Function(mut one) => {
-            one.raises.iter_mut().for_each(|name| *name = moved(path, name));
-            one.failure = one.failure.map(|name| match name.as_str() {
-                "crn::ParseError" => format!("{path}::ParseError"),
-                _ => moved(path, &name),
-            });
+            move_errors(path, &mut one);
             Type::Function(one)
         }
+
         Type::Param(mut one) => {
             one.traits.iter_mut().for_each(|name| *name = moved(path, name));
             Type::Param(one)
         }
         ty => ty,
     })
+}
+
+/// The errors of a callback or an iterator, including the defining module's parse error.
+fn move_errors(path: &str, one: &mut crate::types::Signature) {
+    one.raises.iter_mut().for_each(|name| *name = moved(path, name));
+    one.failure = one.failure.take().map(|name| match name.as_str() {
+        "crn::ParseError" => format!("{path}::ParseError"),
+        _ => moved(path, &name),
+    });
 }
 
 /// What the same function takes and gives.

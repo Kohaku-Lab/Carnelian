@@ -113,12 +113,13 @@ impl Qualify<'_> {
 
             StmtKind::Return(value) => self.values(value),
             StmtKind::Delete(value) | StmtKind::Value(value) => self.values([value]),
+            StmtKind::Yield(value) => self.values([value]),
             StmtKind::Raise { error: one, cause: other }
             | StmtKind::Assert { condition: one, message: other } => {
                 self.values([one].into_iter().chain(other));
             }
-            StmtKind::Put { place, value } | StmtKind::Update { place, op: _, value } => {
-                self.values([place, value]);
+            StmtKind::Put { place, value } | StmtKind::Update { place, value, .. } => {
+                self.values([place, value])
             }
 
             StmtKind::Assign { name, ty, value } => {
@@ -126,12 +127,7 @@ impl Qualify<'_> {
                 self.values([value]);
                 self.new_name(name);
             }
-            StmtKind::Unpack { target, rest: _, value } => {
-                self.values([value]);
-                self.locals
-                    .extend(target.leaves().into_iter().filter_map(Expr::name).map(str::to_owned));
-                self.values([target]);
-            }
+            StmtKind::Unpack { target, value, .. } => self.unpacked(target, value),
 
             StmtKind::Function(inner) => {
                 self.new_name(&mut inner.name);
@@ -157,6 +153,13 @@ impl Qualify<'_> {
                 self.block(finally);
             }
         }
+    }
+
+    /// The right-hand side still sees the old names.
+    fn unpacked(&mut self, target: &mut Expr, value: &mut Expr) {
+        self.values([value]);
+        self.locals.extend(target.leaves().into_iter().filter_map(Expr::name).map(str::to_owned));
+        self.values([target]);
     }
 
     /// `with`, and the lines in it.

@@ -167,6 +167,14 @@ fn fixed(ty: &Type) -> String {
 
         Type::Any(name, class) => format!("std::rc::Rc<dyn {}>", any_name(name, *class)),
         Type::Function(one) => format!("std::rc::Rc<{}>", callback(one)),
+        Type::Iterator(one) => {
+            let item = stored(&one.gives);
+            match &one.failure {
+                Some(error) => format!("carnelian_std::Iterating<{item}, {error}>"),
+                None => format!("carnelian_std::PlainIter<{item}>"),
+            }
+        }
+
         Type::Maybe(inner) => format!("Option<{}>", stored(inner)),
         Type::Tuple(parts) => {
             let items = parts.iter().map(stored).collect::<Vec<_>>().join(", ");

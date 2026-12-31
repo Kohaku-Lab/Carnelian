@@ -42,7 +42,8 @@ impl Names {
             let is_me = matches!(function.vars.get(slot).map(|var| var.role), Some(Role::Me(_)));
             names.slots[slot] = match is_me {
                 // A small value is there itself, and no reference to it.
-                true if is_anywhere
+                true if function.yields
+                    || is_anywhere
                     || is_kept(&body.lines, slot)
                     || body.slots[slot].ty.is_plain() =>
                 {

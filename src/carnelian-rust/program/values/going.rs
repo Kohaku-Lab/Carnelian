@@ -95,6 +95,12 @@ pub enum Source {
     Values(Expr),
     /// The keys of a dict with their values.
     Items(Expr),
+    /// An iterator of the language, with errors on advancing or closing.
+    Iter {
+        of: Expr,
+        ty: Type,
+        fails: Option<Failing>,
+    },
     /// What an iterator of a crate gives, which is an `item` in Rust.
     Rust {
         of: Expr,
@@ -107,7 +113,7 @@ pub enum Source {
 /// What happens when an item of an iterator cannot be had.
 #[derive(Clone, Debug)]
 pub struct Failing {
-    pub error: String,
+    pub errors: Vec<String>,
     pub how: Rescue,
     pub exit: Exit,
 }

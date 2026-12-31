@@ -1,5 +1,7 @@
 //! Types as they are written.
 
+mod iteration;
+
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::source::Span;
@@ -65,6 +67,7 @@ impl Checker {
             tree::TypeForm::Named => self.named_type(written),
             tree::TypeForm::Union => self.union_type(written),
             tree::TypeForm::Any => self.any_type(written),
+            tree::TypeForm::Iteration { raises, .. } => self.iterator_type(written, raises),
             tree::TypeForm::Function { gives, raises, .. } => {
                 let errors = self.raised(raises);
                 self.function_type(written, gives.as_deref(), errors)

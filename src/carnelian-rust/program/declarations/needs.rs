@@ -65,6 +65,9 @@ pub struct Needs {
     pub cancellable: BTreeSet<String>,
     /// Waits reached through each function, including imported functions.
     pub waits: BTreeMap<String, BTreeSet<String>>,
+    /// Generic callers whose arguments may outlive their calls in an iterator.
+    pub retained: BTreeSet<String>,
+    pub iterator_callers: BTreeMap<String, BTreeSet<String>>,
     pub copies_deeply: bool,
     /// An object may be in itself.
     pub goes_round: bool,
@@ -93,6 +96,18 @@ impl Needs {
         }
     }
 
+    /// Propagate the lifetime of a producer's captured inputs to generic callers.
+    pub fn follow_iterators(&mut self) {
+        let mut open: Vec<_> = self.retained.iter().cloned().collect();
+        while let Some(name) = open.pop() {
+            for caller in self.iterator_callers.get(&name).into_iter().flatten() {
+                if self.retained.insert(caller.clone()) {
+                    open.push(caller.clone());
+                }
+            }
+        }
+    }
+
     /// Adds what a file needs, and the standard modules with it.
     pub fn note(&mut self, program: &Program) {
         self.tests_types |= program.needs.tests_types;
@@ -102,6 +117,12 @@ impl Needs {
             self.waits.entry(name.clone()).or_default().extend(callees.iter().cloned());
         }
         self.follow_waits();
+
+        self.retained.extend(program.needs.retained.iter().cloned());
+        for (name, callers) in &program.needs.iterator_callers {
+            self.iterator_callers.entry(name.clone()).or_default().extend(callers.iter().cloned());
+        }
+        self.follow_iterators();
 
         self.copies_deeply |= program.needs.copies_deeply;
         self.goes_round |= program.needs.goes_round;

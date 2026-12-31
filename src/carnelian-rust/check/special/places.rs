@@ -57,7 +57,9 @@ impl Checker {
             return self.broken();
         }
 
-        if ends_by_itself(&of.ty) && self.method_of(&of.ty, "__exit__").is_none() {
+        if matches!(of.ty, Type::Iterator(_))
+            || ends_by_itself(&of.ty) && self.method_of(&of.ty, "__exit__").is_none()
+        {
             return match word {
                 ENTERED => (of.kind, of.ty),
                 _ => (ExprKind::Unit, Type::None),
@@ -116,10 +118,12 @@ impl Checker {
         false
     }
 
-    /// What `with` does behind its lines: `__exit__`, or the end of something from Rust, which nobody can use
-    /// any more. `said` is how the program writes the value.
+    /// Closing the original manager, iterator or Rust resource on leaving `with`.
     fn left(&mut self, held: &tree::Expr, said: &tree::Expr, span: Span) -> (ExprKind, Type) {
         let of = self.value(held);
+        if matches!(of.ty, Type::Iterator(_)) {
+            return self.iterating(crate::program::Iteration::Close, vec![of], Type::None, span);
+        }
         if let Some(head) = self.method_of(&of.ty, "__exit__") {
             return self.exit_call(of, head, span);
         }

@@ -17,6 +17,7 @@ pub enum StmtKind {
     Break,
     Continue,
     Return(Option<Expr>),
+    Yield(Expr),
     /// `raise error from cause`
     Raise {
         error: Expr,

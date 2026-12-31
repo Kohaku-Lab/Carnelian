@@ -129,6 +129,11 @@ impl Type {
                 Type::Rust(Box::new(Foreign { args, ..(**of).clone() }))
             }
 
+            Type::Iterator(signature) => Type::Iterator(Box::new(Signature {
+                gives: *one(&signature.gives),
+                ..(**signature).clone()
+            })),
+
             Type::Function(signature) => {
                 let takes = signature.takes.iter();
                 let takes = takes.map(|taken| Taken { ty: *one(&taken.ty), ..taken.clone() });
@@ -193,6 +198,9 @@ impl Type {
                 args.for_each(|(arg, given)| arg.learn(given, names, chosen));
             }
 
+            (Type::Iterator(one), Type::Iterator(given)) => {
+                one.gives.learn(&given.gives, names, chosen);
+            }
             (Type::Function(one), Type::Function(given)) => {
                 for (taken, given) in one.takes.iter().zip(&given.takes) {
                     taken.ty.learn(&given.ty, names, chosen);

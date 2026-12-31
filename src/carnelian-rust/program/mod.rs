@@ -32,6 +32,8 @@ pub use values::{
 };
 pub use variables::{Role, VarId, Variable};
 
+pub use crate::contracts::Iteration;
+
 /// The implicit `__exit__` call that observes the way out of a scope.
 pub const ON_EXIT: &str = "with.exit";
 

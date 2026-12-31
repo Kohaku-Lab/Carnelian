@@ -37,7 +37,10 @@ pub fn function(out: &mut Rust, deep: usize, one: &Function) {
 
     out.in_scope(&one.written, |out| {
         out.line(deep, &format!("{head} {{"), origin);
-        if is_entry(one) {
+
+        if let Some((output, site)) = &one.producer {
+            producer(out, deep + 1, one, output, site);
+        } else if is_entry(one) {
             out.line(1, "crn::block_on(async {", origin);
             block(out, 2, &one.body);
             out.line(1, "})", origin);
@@ -46,6 +49,32 @@ pub fn function(out: &mut Rust, deep: usize, one: &Function) {
         }
         out.line(deep, "}", origin);
     });
+}
+
+/// The inputs live in the suspended body until iteration finishes.
+fn producer(out: &mut Rust, deep: usize, one: &Function, output: &str, site: &str) {
+    let origin = Some(one.span);
+    let mut borrowed = Vec::new();
+    if one.receiver.is_some() {
+        out.line(deep, "let this = self.clone();", origin);
+    }
+    for param in &one.params {
+        if param.ty.starts_with('&') {
+            let name = &param.name;
+            out.line(deep, &format!("let {name} = {name}.to_owned();"), origin);
+            borrowed.push(name);
+        }
+    }
+
+    let comment = "// Each await pauses after one item. No executor or background work.";
+    out.line(deep, comment, origin);
+    let head = format!("carnelian_std::Iterating::new({site:?}, move |{output}| async move {{");
+    out.line(deep, &head, origin);
+    for name in borrowed {
+        out.line(deep + 1, &format!("let {name} = &{name};"), origin);
+    }
+    block(out, deep + 1, &one.body);
+    out.line(deep, "})", origin);
 }
 
 /// The async entry point, called from synchronous Rust.

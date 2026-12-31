@@ -53,6 +53,14 @@ impl fmt::Display for Type {
             Type::Param(one) => out.write_str(&one.name),
             Type::Any(name, _) => write!(out, "any {}", short(name)),
             Type::Function(one) => write!(out, "{one}"),
+            Type::Iterator(one) => {
+                write!(out, "Iterator[{}]", one.gives)?;
+                if !one.raises.is_empty() {
+                    let names = one.raises.iter().map(|s| short(s)).collect::<Vec<_>>();
+                    write!(out, " raise {}", names.join(", "))?;
+                }
+                Ok(())
+            }
 
             Type::Enum(one) if !one.members.is_empty() => {
                 let names: Vec<_> = one.members.iter().map(Type::to_string).collect();

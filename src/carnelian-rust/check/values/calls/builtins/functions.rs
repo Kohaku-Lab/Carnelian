@@ -158,9 +158,9 @@ impl Checker {
         };
 
         let first = args.first().map_or(Type::None, |arg| arg.ty.clone());
-
         let gives = self.what_it_gives(function, &first);
         if function == Function::Clone {
+            self.check_iterator_copy(&first, call.span);
             self.copies_deeply(&gives);
         }
 

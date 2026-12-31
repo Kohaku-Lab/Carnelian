@@ -6,6 +6,7 @@
 mod apart;
 mod csv;
 mod dict;
+pub mod iteration;
 
 mod once;
 mod records;
@@ -42,6 +43,7 @@ pub use dict::{
     Changed, Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut, Walk,
 };
 pub use hashbrown::Equivalent;
+pub use iteration::{Iter as Iterating, PlainIter};
 pub use once::Once;
 pub use records::{FieldError, FromJson, JsonReader, JsonToken, JsonWriter, ToJson};
 pub use set::{IntoMembers, Members, Set};

@@ -8,7 +8,18 @@ use crate::syntax::tree::{Generic, Name, TypeForm, TypeName};
 impl Parser {
     /// Reads a type, with the types in its brackets.
     pub fn type_name(&mut self) -> Parsed<TypeName> {
+        self.read_type(true)
+    }
+
+    /// The outermost `raise` of a function result belongs to the function itself.
+    fn read_type(&mut self, nested: bool) -> Parsed<TypeName> {
         let mut first = self.single_type()?;
+        if let TypeForm::Iteration { raises, grouped: false, .. } = &mut first.form {
+            if nested && self.eat_raise() {
+                raises.push(self.name("the error")?);
+            }
+        }
+
         if !self.eat_mark("|") {
             return Ok(first);
         }
@@ -72,6 +83,11 @@ impl Parser {
             self.need("]", "after the type in brackets")?;
         }
 
+        let form = if name.text == "Iterator" && matches!(form, TypeForm::Named) {
+            TypeForm::Iteration { yields: false, raises: Vec::new(), grouped: false }
+        } else {
+            form
+        };
         Ok(TypeName { form, name, args, or_none: false, is_view, is_own })
     }
 
@@ -89,7 +105,7 @@ impl Parser {
 
     /// A result whose own errors cannot be confused with the function's errors.
     pub fn result_type(&mut self) -> Parsed<TypeName> {
-        let ty = self.whole_type()?;
+        let ty = self.given_type()?;
         if let TypeForm::Function { raises, grouped: false, .. } = &ty.form {
             if !raises.is_empty() {
                 let why = "`raise` could belong to this function or the one it returns";
@@ -101,10 +117,25 @@ impl Parser {
         Ok(ty)
     }
 
+    /// The result of a function or the item of a producer.
+    fn given_type(&mut self) -> Parsed<TypeName> {
+        if !self.eat_word("yield") {
+            return self.read_type(false);
+        }
+        let name = Name { text: "Iterator".to_owned(), span: self.behind() };
+        let args = vec![self.read_type(false)?];
+        let form = TypeForm::Iteration { yields: true, raises: Vec::new(), grouped: false };
+        Ok(TypeName { form, name, args, or_none: false, is_view: false, is_own: false })
+    }
+
     /// A parameter type, with a repair for an ungrouped list of errors.
     pub fn parameter_type(&mut self) -> Parsed<TypeName> {
         let ty = self.type_name()?;
-        let TypeForm::Function { raises, grouped: false, .. } = &ty.form else { return Ok(ty) };
+        let (TypeForm::Function { raises, grouped: false, .. }
+        | TypeForm::Iteration { raises, grouped: false, .. }) = &ty.form
+        else {
+            return Ok(ty);
+        };
         if raises.is_empty() || !self.is_mark(",") {
             return Ok(ty);
         }
@@ -127,7 +158,10 @@ impl Parser {
 
         if !self.is_mark("->") && !args.is_empty() {
             let mut one = args.remove(0);
-            if let TypeForm::Function { raises, grouped, .. } = &mut one.form {
+
+            if let TypeForm::Function { raises, grouped, .. }
+            | TypeForm::Iteration { raises, grouped, .. } = &mut one.form
+            {
                 if !raises.is_empty() && args.iter().all(|arg| arg.args.is_empty() && !arg.or_none)
                 {
                     raises.extend(args.into_iter().map(|arg| arg.name));
@@ -136,11 +170,12 @@ impl Parser {
                     return Ok(one);
                 }
             }
+
             args.insert(0, one);
         }
 
         let gives = match self.eat_mark("->") {
-            true => Some(Box::new(self.type_name()?)),
+            true => Some(Box::new(self.given_type()?)),
             false => None,
         };
         let mut raises = Vec::new();

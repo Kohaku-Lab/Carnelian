@@ -227,14 +227,12 @@ pub struct Class {
 /// A function and its body.
 #[derive(Clone, Debug, std::default::Default)]
 pub struct Function {
+    pub yields: bool,
     pub is_async: bool,
     pub name: String,
     pub decorators: Vec<(String, Option<String>)>,
-    /// The text that says what it does.
     pub doc: Option<String>,
-    /// Whether it is a test, which is only there when tests run.
     pub is_test: bool,
-    /// Whether Python may call it.
     pub is_python: bool,
     /// Whether others of Python run meanwhile, if the program says that.
     pub releases: Option<bool>,
@@ -267,7 +265,6 @@ pub struct Function {
     /// The names of the errors it may raise.
     pub raises: Vec<String>,
     pub body: Vec<Stmt>,
-    /// Where its name stands.
     pub span: Span,
 }
 

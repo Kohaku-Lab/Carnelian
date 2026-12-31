@@ -262,8 +262,12 @@ impl Checker {
             tree::ExprKind::SetComprehension(one) => self.set_comprehension(one, inside, span),
 
             tree::ExprKind::Dict(entries) => self.dict(entries, inside, span),
-            tree::ExprKind::Comprehension(one) | tree::ExprKind::Generator(one) => {
-                self.comprehension(one, inside, span)
+            tree::ExprKind::Comprehension(one) => self.comprehension(one, inside, span),
+
+            tree::ExprKind::Generator(_) => {
+                let message = "for a lazy sequence use an inner `def` with `-> yield T`";
+                self.wrong(crate::diagnostics::Kind::Type, span, message);
+                self.broken()
             }
             tree::ExprKind::DictComprehension(one) => {
                 self.dict_comprehension(&one.key, &one.value, &one.each, inside, span)

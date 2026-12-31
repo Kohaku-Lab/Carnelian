@@ -18,6 +18,7 @@ pub enum StmtKind {
     Break,
     Continue,
     Return(Option<Expr>),
+    Yield(Expr),
     /// The error goes away from here. In an `except` it may have the one that came as its cause.
     Raise {
         error: Expr,
@@ -141,7 +142,9 @@ impl Stmt {
     /// The values right in this line, without those in its blocks.
     pub fn values(&self) -> Vec<&Expr> {
         match &self.kind {
-            StmtKind::Return(Some(value)) | StmtKind::Unpack { value, .. } => vec![value],
+            StmtKind::Yield(value)
+            | StmtKind::Return(Some(value))
+            | StmtKind::Unpack { value, .. } => vec![value],
             StmtKind::Raise { error, .. } => vec![error],
             StmtKind::Assert { condition, message, .. } => {
                 std::iter::once(condition).chain(message).collect()

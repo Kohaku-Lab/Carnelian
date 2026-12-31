@@ -75,11 +75,7 @@ fn row(
         IsInstance(_) => Contract::of("{0:is}"),
         As => Contract::of("{as}").uses(&[Use::Keep]).gives(Gives::Pointer),
 
-        HashOwn => Contract::of("crn::hash_own({0})"),
-        Format(_) => Contract::of("{format}").runs(&[Runs::Shows]),
-        Because => Contract::of("{0}.because({1})").uses(&[Use::Keep]),
-        Says => Contract::of("{0}.to_string()").runs(&[Runs::Shows]),
-        Options(_) => Contract::of("{options}").gives(Gives::Shared),
+        HashOwn | Format(_) | Because | Says | Options(_) => display(does)?,
         Slice { .. } => Contract::of("{slice}").gives(Gives::Shared),
         Delete => deleted(first),
         DeleteSlice { .. } => Contract::change("{slice}", Moves::All),
@@ -93,13 +89,27 @@ fn row(
         HasCount(_) => Contract::of("{has_count}").gives(Gives::Nothing),
         Items => items(first),
         Range { is_back } => range(*is_back, arity),
-        Next { fails, item } => next(*fails, item.as_deref(), gives),
+
+        Iterate(action) => Contract::iteration(*action, first),
+        Next { fails, item } => next(*fails, item.as_deref(), first, gives),
         Walk => walk(first),
         Entry(seen) => entry(*seen, second?),
 
         LetGo => Contract::of("drop({0})").gives(Gives::Nothing),
         HandsOver | Holds => Contract::of("{0}").uses(&[Use::Take]).gives(Gives::New),
         Looks(changes) => looked_at(*changes),
+    })
+}
+
+/// Text, errors and hashing.
+fn display(does: &Does) -> Option<Contract> {
+    Some(match does {
+        Does::HashOwn => Contract::of("crn::hash_own({0})"),
+        Does::Format(_) => Contract::of("{format}").runs(&[Runs::Shows]),
+        Does::Because => Contract::of("{0}.because({1})").uses(&[Use::Keep]),
+        Does::Says => Contract::of("{0}.to_string()").runs(&[Runs::Shows]),
+        Does::Options(_) => Contract::of("{options}").gives(Gives::Shared),
+        _ => return None,
     })
 }
 
@@ -188,10 +198,15 @@ fn walk(first: &Type) -> Contract {
 }
 
 /// One step of a Rust iterator, including a possible error in its item.
-fn next(fails: bool, item: Option<&crate::imports::Shape>, gives: &Type) -> Contract {
+fn next(fails: bool, item: Option<&crate::imports::Shape>, first: &Type, gives: &Type) -> Contract {
     let lends = matches!(item, Some(crate::imports::Shape::TypeRef(..)))
         && gives.bare().foreign().is_some_and(|ty| !ty.is_clone);
-    let from = if lends { Gives::Part(0) } else { Gives::Pointer };
+    let from = match (lends, first.yields_owned()) {
+        (true, _) => Gives::Part(0),
+        (_, true) => Gives::New,
+        _ => Gives::Pointer,
+    };
+
     let next = Contract::change("{next}", Moves::Nothing).gives(from);
     if fails {
         next.fails()

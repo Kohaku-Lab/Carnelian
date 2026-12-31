@@ -47,6 +47,7 @@ impl Checker {
         found
             .into_iter()
             .map(|(name, head)| Function {
+                yields: false,
                 is_async: head.is_async,
                 decorators: Vec::new(),
                 name: name.to_owned(),

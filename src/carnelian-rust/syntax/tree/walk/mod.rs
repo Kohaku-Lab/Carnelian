@@ -135,6 +135,7 @@ impl Stmt {
         match &self.kind {
             StmtKind::Pass | StmtKind::Break | StmtKind::Continue | StmtKind::Rust(_) => vec![],
             StmtKind::Return(value) => value.iter().collect(),
+            StmtKind::Yield(value) => vec![value],
             StmtKind::Raise { error, cause } => std::iter::once(error).chain(cause).collect(),
             StmtKind::Assign { value, .. } | StmtKind::Value(value) | StmtKind::Delete(value) => {
                 vec![value]
@@ -185,7 +186,11 @@ impl Stmt {
                     .collect()
             }
 
-            StmtKind::Pass | StmtKind::Break | StmtKind::Continue | StmtKind::Return(_) => vec![],
+            StmtKind::Pass
+            | StmtKind::Break
+            | StmtKind::Continue
+            | StmtKind::Return(_)
+            | StmtKind::Yield(_) => vec![],
             StmtKind::Raise { .. } | StmtKind::Assign { .. } | StmtKind::Put { .. } => vec![],
             StmtKind::Unpack { .. } | StmtKind::Update { .. } | StmtKind::Delete(_) => vec![],
             StmtKind::Assert { .. }
@@ -213,7 +218,11 @@ impl Stmt {
                 std::iter::once(body).chain(caught).chain([otherwise, finally]).collect()
             }
 
-            StmtKind::Pass | StmtKind::Break | StmtKind::Continue | StmtKind::Return(_) => vec![],
+            StmtKind::Pass
+            | StmtKind::Break
+            | StmtKind::Continue
+            | StmtKind::Return(_)
+            | StmtKind::Yield(_) => vec![],
             StmtKind::Raise { .. } | StmtKind::Assign { .. } | StmtKind::Put { .. } => vec![],
             StmtKind::Unpack { .. } | StmtKind::Update { .. } | StmtKind::Delete(_) => vec![],
             StmtKind::Assert { .. }

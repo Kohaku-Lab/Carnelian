@@ -60,6 +60,7 @@ impl Checker {
 
             tree::StmtKind::Break => self.exit(StmtKind::Break, "break", line.span),
             tree::StmtKind::Continue => self.exit(StmtKind::Continue, "continue", line.span),
+            tree::StmtKind::Yield(value) => vec![self.yield_item(value, line.span)],
             tree::StmtKind::Return(value) => {
                 let line = self.returned(value.as_ref(), line.span);
                 self.leaves(0);

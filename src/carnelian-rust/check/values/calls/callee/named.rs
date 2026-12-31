@@ -99,6 +99,9 @@ impl Checker {
         wanted: Option<&Type>,
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
+        if name == "next" {
+            return self.next_item(args, call.span);
+        }
         if let Some(size) = Size::named(name) {
             return self.of_size(size, args, call);
         }

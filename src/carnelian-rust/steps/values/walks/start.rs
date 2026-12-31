@@ -23,7 +23,6 @@ impl Writer {
             }
 
             Source::Range { .. } => self.start_range(source, false),
-
             Source::Reversed(of) => self.start_back(of),
             Source::Enumerate { of, from } => {
                 let of = Box::new(self.start(of));
@@ -40,6 +39,14 @@ impl Writer {
             Source::Applied(made) => {
                 let of = Box::new(self.start(&made.each.source));
                 Walk::Applied { each: &made.each, of, element: &made.element }
+            }
+
+            Source::Iter { of, ty, fails } => {
+                let from = self.value(of);
+                let walk = self.slot(of.ty.clone());
+                self.name(walk, from);
+                self.slots[walk].kind = Kind::Walk;
+                Walk::Next { walk, item: ty.clone(), shape: None, fails: fails.as_ref() }
             }
 
             Source::Rust { of, ty, fails, item } => {

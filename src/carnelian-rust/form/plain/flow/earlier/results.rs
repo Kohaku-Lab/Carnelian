@@ -17,6 +17,7 @@ impl<'a> Plain<'a> {
         if !self.begins.before(self.number).is_empty()
             || crate::steps::ends(body)
             || self.jobs.cooperative
+            || self.output.is_some()
             || self.frames.iter().any(|f| !matches!(f, Frame::Way(_) | Frame::Result(_)))
         {
             return None;

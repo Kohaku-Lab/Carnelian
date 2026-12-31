@@ -78,7 +78,7 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
     let span = if held { Span::new(given.site, given.site + name.len()) } else { span };
     let wrong = Diagnostic::new(Kind::Type, span, message);
     let wrong = wrong.or("say so in the first line", says).edit(site, "mutable ");
-    if held {
+    if held || given.ty.has(&|one| matches!(one, crate::types::Type::Iterator(_))) {
         wrong
     } else {
         wrong.or(means, write)

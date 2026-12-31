@@ -105,6 +105,7 @@ pub fn visit_type(ty: &mut TypeName, visit: &mut impl VisitMut) {
     ty.args.iter_mut().for_each(|arg| visit_type(arg, visit));
     match &mut ty.form {
         TypeForm::Named | TypeForm::Any | TypeForm::Union | TypeForm::LeftOut => {}
+        TypeForm::Iteration { raises, .. } => raises.iter_mut().for_each(|e| visit.error_name(e)),
         TypeForm::Function { gives, raises, .. } => {
             gives.iter_mut().for_each(|g| visit_type(g, visit));
             raises.iter_mut().for_each(|error| visit.error_name(error));
@@ -117,6 +118,7 @@ pub fn visit_stmt(line: &mut Stmt, visit: &mut impl VisitMut) {
     visit.stmt(line);
     match &mut line.kind {
         StmtKind::Pass | StmtKind::Break | StmtKind::Continue => {}
+        StmtKind::Yield(value) => visit_expr(value, visit),
         StmtKind::Return(value) => value.iter_mut().for_each(|one| visit_expr(one, visit)),
         StmtKind::Raise { error, cause } => {
             visit_expr(error, visit);

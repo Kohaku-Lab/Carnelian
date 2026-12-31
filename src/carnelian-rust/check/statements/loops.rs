@@ -49,6 +49,7 @@ impl Checker {
 
         let Items { vars: items, slots } = items;
         self.source_stays(&items, &body, LOOP);
+        self.producer_walk(&source, &body);
         StmtKind::For {
             each: Box::new(Each { items, slots, source, conditions: Vec::new(), next: None }),
             body,

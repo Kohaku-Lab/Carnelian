@@ -76,6 +76,15 @@ impl<'a> Plain<'a> {
         }
 
         let kinds = match &line.step {
+            Step::Suspend(_) => {
+                let out = Expr::name(self.output.as_deref().expect("a producer"));
+                let value = self.given(line, 0);
+                let given = out.method("give", vec![value]).awaited();
+                let condition = Expr::Not(Box::new(given));
+                let body = self.leave_with(Way::Cancelled, None, None);
+                vec![StmtKind::If { condition, body, otherwise: Vec::new() }]
+            }
+
             Step::Leave { to, with } => return self.leave(line, *to, *with),
             Step::Batch { .. } => self.batch(line),
             Step::Loop { way, body } => return self.repeats(line.number, *way, body),

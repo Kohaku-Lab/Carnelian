@@ -57,7 +57,7 @@ impl Errors {
     /// Each function and its error type, including trait implementations.
     fn functions(&mut self, program: &Program, taken: &mut HashSet<String>) {
         let mut implementations = Vec::new();
-        for (function, class) in program.all_functions() {
+        for (function, class) in program.all_functions().filter(|(one, _)| !one.yields) {
             if let Some(trait_name) = &function.contract {
                 if Some(trait_name.as_str()) != class && !trait_name.starts_with("::") {
                     implementations.push((full(function, class), full(function, Some(trait_name))));

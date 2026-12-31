@@ -16,5 +16,6 @@ mod lines;
 mod opening;
 mod sources;
 
+pub(super) use closures::suspends;
 pub use errors::Raises;
 pub use leaving::Frame;

@@ -87,7 +87,16 @@ impl Checker {
         });
         let takes: Vec<Taken> = takes.collect();
 
-        let gives = gives.map_or(Type::None, |one| self.type_of(one));
+        let yields = gives.is_some_and(|one| {
+            matches!(one.form, crate::syntax::tree::TypeForm::Iteration { yields: true, .. })
+        });
+        let mut gives = gives.map_or(Type::None, |one| self.type_of(one));
+        let mut raises = raises;
+        if let (true, Type::Iterator(iter)) = (yields, &mut gives) {
+            iter.failure = self.callback_failure(&raises, written.name.span);
+            iter.raises = std::mem::take(&mut raises);
+        }
+
         if takes.iter().any(|one| one.is_open && matches!(one.ty, Type::Maybe(_))) {
             let message = "such a function takes nothing that may be None so far";
             self.wrong(Kind::Type, written.name.span, message);

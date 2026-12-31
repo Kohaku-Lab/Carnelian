@@ -66,6 +66,7 @@ impl Text<'_> {
                 let line = self.call(*into, does, args);
                 self.says(&line);
             }
+            Step::Suspend(item) => self.says(&format!("yield {}", self.slot(*item))),
             Step::Leave { to, with } => {
                 let with = with.map(|with| format!(" with {}", self.slot(with)));
                 self.says(&format!("leave {}{}", way(*to), with.unwrap_or_default()));

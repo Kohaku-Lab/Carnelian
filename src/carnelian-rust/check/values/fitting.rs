@@ -16,6 +16,10 @@ impl Checker {
         if let Type::Own(inner) = wanted {
             return owning(self.fit(value, inner));
         }
+        if matches!((&value.ty, wanted), (Type::Iterator(_), Type::Iterator(_))) {
+            return self.widen_iterator(value, wanted);
+        }
+
         if let (Some(from), Some(to)) = (value.ty.template_item(), wanted.template_item()) {
             let from = from.clone();
             return self.convert_template(value, from, to);

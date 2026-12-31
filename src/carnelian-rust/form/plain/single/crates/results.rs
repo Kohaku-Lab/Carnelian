@@ -11,6 +11,88 @@ use crate::steps::{Line, Slot};
 use crate::types::Type;
 
 impl Plain<'_> {
+    /// One operation on a handle to a producing function.
+    pub(in crate::form::plain::single) fn iteration(
+        &mut self,
+        line: &Line,
+        args: &[Slot],
+        action: crate::program::Iteration,
+        into: Option<Slot>,
+    ) -> Expr {
+        use crate::program::Iteration::*;
+        let site = Expr::Text(self.places.said(line.span).trim_end_matches(": ").to_owned());
+        let Type::Iterator(one) = &self.body.slots[args[0]].ty else { unreachable!() };
+        let source = self.given(line, 0);
+        let result = match action {
+            Next => source.method("required", vec![site]),
+            Default => source.method("or_default", vec![site, self.given(line, 1)]),
+            Optional => source.method("advance", vec![site]),
+            Close => source.method("close", vec![]),
+            Release => source.method("release", vec![]),
+            Widen => {
+                let Some(into) = into else { return source };
+                let Type::Iterator(to) = &self.body.slots[into].ty else { return source };
+                if one.failure == to.failure {
+                    return source;
+                }
+                let convert = self.map_iterator_error(one, to);
+                return source.method("map_error", vec![Expr::name(&convert)]);
+            }
+        };
+
+        let mut result =
+            if one.raises.is_empty() { result.method("unwrap", vec![]) } else { result };
+        if action == Optional && matches!(one.gives, Type::Maybe(_)) {
+            result = if one.raises.is_empty() {
+                result.method("flatten", vec![])
+            } else {
+                result.method("map", vec![Expr::name("Option::flatten")])
+            };
+        }
+        result
+    }
+
+    /// Convert only an error, leaving the shared position and successful values untouched.
+    fn map_iterator_error(
+        &self,
+        from: &crate::types::Signature,
+        to: &crate::types::Signature,
+    ) -> String {
+        let Some(first) = &from.failure else { return "|never| match never {}".to_owned() };
+        let target = to.failure.as_deref().expect("a wider set");
+        let variant = |set: &str, error: &str| {
+            let case = self.errors.cases(set).iter().find(|(one, _)| one == error);
+            match case {
+                Some((_, name)) => format!("{set}::{name}"),
+                None => String::new(),
+            }
+        };
+
+        let arm = |error: &String| {
+            let source = variant(first, error);
+            let dest = variant(target, error);
+            let value = if error == "ParseError" {
+                let module = target.rsplit_once("::").map_or("crn", |(path, _)| path);
+                format!("{module}::ParseError::from(value)")
+            } else {
+                "value".to_owned()
+            };
+
+            let result = if dest.is_empty() { value } else { format!("{dest}({value})") };
+            if source.is_empty() {
+                result
+            } else {
+                format!("{source}(value) => {result}")
+            }
+        };
+
+        if let [error] = from.raises.as_slice() {
+            return format!("|value| {}", arm(error));
+        }
+        let arms = from.raises.iter().map(arm).collect::<Vec<_>>().join(", ");
+        format!("|error| match error {{ {arms} }}")
+    }
+
     /// The next item, keeping an exhausted iterator distinct from one that yielded an error.
     pub(in crate::form::plain::single) fn next(
         &mut self,
@@ -74,6 +156,7 @@ impl Plain<'_> {
             if fails {
                 return self.no_rust("a fallible Rust value containing a loan");
             }
+
             if let (Shape::Maybe(item), Type::Maybe(element)) = (shape, ty) {
                 if self.body.slots[slot].is_view {
                     return self.lent_option(item, value);

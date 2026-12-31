@@ -127,6 +127,7 @@ impl Checker {
         let opens = params.iter().map(|(_, taken)| taken.is_open).collect();
 
         let made = Closure {
+            yields: false,
             params: vars,
             opens,
             looks,

@@ -4,7 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::flow::Binding;
 use crate::check::values::functions::names::given_in;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, Role, StmtKind};
+use crate::program::{Expr, ExprKind, Role, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree::{self, TypeForm};
 use crate::types::{Taken, Type};
@@ -15,16 +15,7 @@ impl Checker {
         let span = one.name.span;
         self.is_simple(one);
 
-        let params = one.params.iter().map(|param| {
-            let ty = match param.ty.form {
-                TypeForm::LeftOut => self.told.get(&param.name.span.start).cloned(),
-                _ => Some(self.type_of(&param.ty)),
-            };
-            let ty = ty.unwrap_or(Type::Broken);
-            let is_open = false;
-            (param.name.clone(), Taken { ty, is_open, is_own: false })
-        });
-        let params: Vec<(tree::Name, Taken)> = params.collect();
+        let params = self.inner_parameters(one);
 
         // Without `->` it gives what its first `return` gives.
         let said = one.gives.as_ref().map(|written| self.type_of(written));
@@ -34,8 +25,14 @@ impl Checker {
 
         let gives = std::mem::take(&mut self.gives);
         self.inside.push(one.name.text.clone());
-        let raises = self.raised(&one.raises);
-        let (kind, ty) = self.closure(&params, &raises, span, |checker| {
+        let (result, raises) = self.factory_result(one, said.clone().unwrap_or_default(), &[]);
+        let outer = self.yields.take();
+        let (mut kind, ty) = self.closure(&params, &raises, span, |checker| {
+            checker.prepare_producer(one, &result);
+            if checker.yields.is_some() {
+                return (checker.block(&one.body), None, result);
+            }
+
             checker.gives = said.clone().unwrap_or_else(|| checker.first_given(&one.body));
             let lines = checker.block(&one.body);
             checker.gives_something(one, &lines);
@@ -47,7 +44,12 @@ impl Checker {
                 issue.inner = Some(one.name.text.clone());
             }
         }
+
         self.inside.pop();
+        if let ExprKind::Closure(inner) = &mut kind {
+            inner.yields = self.yields.is_some();
+        }
+        self.yields = outer;
         self.gives = gives;
         self.names = names;
 
@@ -59,6 +61,19 @@ impl Checker {
             self.left_out.insert(var, (params.collect(), None));
         }
         vec![StmtKind::Set { var, value, is_first: true }]
+    }
+
+    /// Parameters as declared or inferred at the first call.
+    fn inner_parameters(&mut self, one: &tree::Function) -> Vec<(tree::Name, Taken)> {
+        let params = one.params.iter().map(|param| {
+            let ty = match param.ty.form {
+                TypeForm::LeftOut => self.told.get(&param.name.span.start).cloned(),
+                _ => Some(self.type_of(&param.ty)),
+            };
+            let ty = ty.unwrap_or(Type::Broken);
+            (param.name.clone(), Taken { ty, is_open: false, is_own: false })
+        });
+        params.collect()
     }
 
     /// `name = lambda ...: ...` without a known type; its parameters are learned from its first use.

@@ -255,6 +255,7 @@ impl Field {
 /// `fn name(params) -> gives { body }`.
 #[derive(Clone, Debug, Default)]
 pub struct Function {
+    pub producer: Option<(String, String)>,
     pub is_async: bool,
     pub decorators: Vec<String>,
     /// The stored callback of a decorated function.

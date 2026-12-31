@@ -17,7 +17,8 @@ impl Step {
 
     /// The way a pending wait leaves its scopes without entering an error handler.
     pub fn cancelled(&self) -> Option<Step> {
-        self.waits().then_some(Step::Leave { to: Way::Cancelled, with: None })
+        let pauses = matches!(self, Step::Suspend(_)) || self.waits();
+        pauses.then_some(Step::Leave { to: Way::Cancelled, with: None })
     }
 
     /// The argument of a call at a place.
@@ -90,7 +91,7 @@ impl Step {
             Step::Batch { input, params, into, .. } => {
                 [vec![*input, *into], params.clone()].concat()
             }
-            Step::Choose { on, .. } => vec![*on],
+            Step::Choose { on, .. } | Step::Suspend(on) => vec![*on],
             Step::Open { on, parts, .. } => parts.iter().flatten().chain([on]).copied().collect(),
             Step::Catch { handlers, .. } => handlers.iter().map(|one| one.into).collect(),
             Step::Leave { with, .. } => with.iter().copied().collect(),

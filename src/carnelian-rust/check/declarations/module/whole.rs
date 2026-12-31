@@ -154,19 +154,24 @@ impl Checker {
                 (Item::Enum(one), _) => program.enums.push(self.enumeration(one)),
                 (Item::Implement(one), _) => program.added.extend(self.added(one)),
                 (Item::Trait(one), _) => program.traits.push(self.trait_with_lines(one)),
-                (Item::Const(one), _) => {
-                    program.consts.extend(self.consts.get(&one.name.text).cloned());
+                (Item::Const(c), _) => {
+                    program.consts.extend(self.consts.get(&c.name.text).cloned())
                 }
                 _ => {}
             }
         }
 
+        self.complete_program(&mut program);
+        program
+    }
+
+    /// What all the declarations in this file require.
+    fn complete_program(&self, program: &mut Program) {
         program.callback_errors.clone_from(&self.callback_errors);
         program.any_classes.clone_from(&self.any_classes);
         program.enums.extend(self.union_enums());
-        program.needs = self.brings(&program);
-        self.note_portable_errors(&mut program);
-        program
+        program.needs = self.brings(program);
+        self.note_portable_errors(program);
     }
 
     /// What the other files of the project have to bring along for this one.
@@ -176,15 +181,14 @@ impl Checker {
             contexts: program
                 .all_functions()
                 .any(|(f, _)| f.name == "__exit__" && !f.raises.is_empty()),
-            cancellable: Default::default(),
-            waits: Default::default(),
+
             copies_deeply: !self.copied_types.is_empty(),
             goes_round: program.has_rounds(),
             owns_objects: self.owns_objects,
             goes_to_python: program.needs.goes_to_python,
             placed: placed(program),
             handed: handed(program),
-            cells: Default::default(),
+            ..Needs::default()
         }
     }
 }

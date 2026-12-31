@@ -27,6 +27,11 @@ impl Deciding<'_> {
         borrowing: &Borrowing,
     ) -> Option<Held> {
         let kind = self.kinds[slot];
+        let kept = &self.body.slots[slot];
+        let named_iter = kept.name.is_some() && matches!(kept.ty, Type::Iterator(_));
+        if named_iter && matches!(want, Want::Name(_) | Want::Use(crate::contracts::Use::Keep)) {
+            return Some(Held::Copy);
+        }
         let is_last = self.is_last(line, at, slot, borrowing);
         let is_fixed = !is_object(&self.body.slots[slot].ty);
 

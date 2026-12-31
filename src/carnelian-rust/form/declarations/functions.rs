@@ -68,6 +68,7 @@ impl File<'_> {
                 mutable: false,
             });
         }
+
         made.params.push(rust::Param {
             name: "__crn_cancel".into(),
             ty: "&dyn Fn() -> bool".into(),
@@ -99,6 +100,7 @@ impl File<'_> {
 
         let params = parameters(self.program, one, class);
         rust::Function {
+            producer: None,
             wrapped: (!one.decorators.is_empty()).then(|| callback(&params, gives.as_deref())),
             is_async: one.is_async,
             decorators: self.decorators(one, &params, error),
@@ -118,7 +120,7 @@ impl File<'_> {
             params,
             anywhere: anywhere(self.program, one, class),
             gives,
-            raises: !one.raises.is_empty(),
+            raises: !one.yields && !one.raises.is_empty(),
             is_replaced: false,
 
             is_test: one.is_test,
@@ -138,12 +140,18 @@ impl File<'_> {
             return record;
         }
 
+        let name = name_of(&one.name, class);
+        let retains = one.yields || self.program.needs.retained.contains(&name);
         let params = one.generics.iter().map(|arg| {
             if arg.can.text {
                 words::Words::new(self.program, &mut self.helpers).need(Helper::ShownShared);
             }
+
             let mut ty = bound(arg, one.copied_types.contains(&arg.name));
-            if self.program.thread_bounds.contains(&name_of(&one.name, class)) {
+            if retains {
+                ty.push_str(if ty.contains(':') { " + 'static" } else { ": 'static" });
+            }
+            if self.program.thread_bounds.contains(&name) {
                 ty.push_str(if ty.contains(':') { " + " } else { ": " });
                 ty.push_str("std::marker::Send + std::marker::Sync");
             }
@@ -216,6 +224,7 @@ fn result(one: &program::Function, error: Option<&str>) -> Option<String> {
     let value = if one.name == INIT { "Self".to_owned() } else { given(one) };
 
     match error {
+        _ if one.yields => Some(value),
         Some(error) => Some(format!("Result<{value}, {error}>")),
         None if one.gives == Type::None && one.name != INIT => None,
         None => Some(value),

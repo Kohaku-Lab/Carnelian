@@ -23,6 +23,9 @@ pub struct Raises {
 impl Raises {
     /// A function, or a method of `class`.
     pub fn of(function: &Function, class: Option<&str>) -> Self {
+        if let (true, crate::types::Type::Iterator(sig)) = (function.yields, &function.gives) {
+            return Self::closure(sig);
+        }
         let name = match class {
             Some(class) => format!("{class}.{}", function.name),
             None => function.name.clone(),
@@ -54,10 +57,14 @@ impl Plain<'_> {
     pub fn raised(&self, line: &Line, does: &Does) -> Option<String> {
         match does.itself() {
             Does::New { class, .. } => Some(format!("{class}.{}", crate::check::INIT)),
-            Does::Value => match &self.body.slots[line.step.arg(0)?].ty {
-                crate::types::Type::Function(sig) => sig.failure.clone(),
-                _ => None,
-            },
+            Does::Iterate(_) | Does::Next { .. } | Does::Value => {
+                match &self.body.slots[line.step.arg(0)?].ty {
+                    crate::types::Type::Iterator(sig) | crate::types::Type::Function(sig) => {
+                        sig.failure.clone()
+                    }
+                    _ => None,
+                }
+            }
 
             does => {
                 let name = does.name()?;
@@ -131,6 +138,7 @@ impl Plain<'_> {
                 let value = Some(Box::new(Expr::call(&case, value)));
                 StmtKind::Value(Expr::Leave { label: format!("tried{number}"), value })
             }
+
             Exit::Caller => {
                 let value = match &self.raises.parse_in {
                     Some(path) if error == PARSE => Expr::Written(vec![

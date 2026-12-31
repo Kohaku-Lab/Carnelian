@@ -49,6 +49,7 @@ pub struct Plain<'a> {
     pub(super) labels: BTreeSet<String>,
     /// What the function or the closure at hand gives where it fails.
     pub(super) raises: Raises,
+    pub(super) output: Option<String>,
     /// For each slot with an error of a function that raises several, that function.
     pub(super) raised_by: HashMap<Slot, String>,
     /// The errors that come to each `try`, by its number.
@@ -128,7 +129,6 @@ impl<'a> Plain<'a> {
         let begins = Begins::new(body);
         let (unread, replaced) = unread(body, homes);
         let (anywhere, cells, fresh) = anywhere(program, (function, class), body);
-
         Self {
             program,
             jobs: super::together::Jobs::new(program, &function.name, class),
@@ -154,6 +154,7 @@ impl<'a> Plain<'a> {
 
             frames: Vec::new(),
             labels: BTreeSet::new(),
+            output: function.yields.then(String::new),
             raises: Raises::of(function, class),
             raised_by: HashMap::new(),
             caught: HashMap::new(),
@@ -180,6 +181,14 @@ impl<'a> Plain<'a> {
     /// Writes the lines of the function, and what its head says about the parameters.
     pub fn write(&mut self, made: &mut rust::Function) {
         self.jobs.cooperative = made.is_async && made.name.starts_with("__crn_wait_");
+        if self.output.is_some() {
+            let pauses = super::flow::suspends(&self.body.lines);
+            let out = self.names.fresh(if pauses { "out" } else { "_out" });
+            self.output = Some(out.clone());
+            made.producer =
+                Some((out, self.places.said(self.span).trim_end_matches(": ").to_owned()));
+        }
+
         self.questions &= !self.jobs.cooperative;
         made.is_replaced = self.replaced;
         let given = self.body.slots.iter().enumerate().filter(|(_, kept)| kept.given.is_some());
@@ -194,13 +203,15 @@ impl<'a> Plain<'a> {
         if let (Some(param), Some(slot)) = (&mut made.anywhere, me) {
             param.name = self.names.of(slot).to_owned();
         }
-        made.body = me.and_then(|slot| self.me(slot)).into_iter().collect();
+        if self.output.is_none() {
+            made.body = me.and_then(|slot| self.me(slot)).into_iter().collect();
+        }
         let lines = self.lines(&self.body.lines);
         made.body.extend(lines);
 
-        if !ends(&self.body.lines) && (self.raises.is_any() || self.jobs.cooperative) {
-            let value =
-                if self.raises.is_any() { Expr::call("Ok", Expr::Unit) } else { Expr::Unit };
+        let result = self.raises.is_any() || self.output.is_some();
+        if !ends(&self.body.lines) && (result || self.jobs.cooperative) {
+            let value = if result { Expr::call("Ok", Expr::Unit) } else { Expr::Unit };
             let kind = self.returned(Some(value));
             made.body.push(self.at_hand(kind));
         }

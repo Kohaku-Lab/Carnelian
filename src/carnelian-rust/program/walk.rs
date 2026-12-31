@@ -33,6 +33,7 @@ impl Expr {
 
             ExprKind::AsAny(inner) | ExprKind::Open { value: inner, optional: _ } => vec![inner],
             ExprKind::Closure(one) => one.looks.iter().collect(),
+            ExprKind::Iterate(_, args) => args.iter().collect(),
             ExprKind::CallValue { of, args } => std::iter::once(&**of).chain(args).collect(),
             ExprKind::IsNone { of, .. } | ExprKind::Field { of, .. } => vec![of],
             ExprKind::Part { of, .. } | ExprKind::IsVariant { of, .. } => vec![of],
@@ -211,7 +212,7 @@ impl Source {
     /// Whether one of its items may be an error.
     pub fn may_fail(&self) -> bool {
         match self {
-            Source::Rust { fails, .. } => fails.is_some(),
+            Source::Rust { fails, .. } | Source::Iter { fails, .. } => fails.is_some(),
             Source::Enumerate { of, .. } | Source::Reversed(of) => of.may_fail(),
             Source::Zip(parts) => parts.iter().any(Source::may_fail),
             _ => false,
@@ -223,7 +224,7 @@ impl Source {
         match self {
             Source::List(of) | Source::Chars(of) => vec![of],
             Source::Applied(one) => one.each.values().into_iter().chain([&one.element]).collect(),
-            Source::Rust { of, fails, .. } => {
+            Source::Rust { of, fails, .. } | Source::Iter { of, fails, .. } => {
                 let error = fails.as_ref().and_then(|one| match &one.how {
                     Rescue::Other(error) => Some(error.as_ref()),
                     _ => None,

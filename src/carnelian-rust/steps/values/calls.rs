@@ -35,7 +35,12 @@ fn lent(args: &[Expr], from: usize) -> Vec<usize> {
 
 /// What a call gives itself, with no pointer to it, if it does.
 pub fn gives_own(value: &Expr) -> Option<Type> {
+    use crate::program::Iteration::{Default, Next, Optional};
+
     let own = match &value.kind {
+        ExprKind::Iterate(Default | Next | Optional, args) if args[0].ty.yields_owned() => {
+            return Some(value.ty.clone());
+        }
         ExprKind::Method { method: Method::Pop, of, .. } if of.ty.has_own_parts() => {
             return Some(value.ty.clone());
         }
@@ -75,11 +80,10 @@ impl Writer {
                 slots[first + at] = self.hands_over(slots[first + at]);
             }
         }
-        let args = slots;
 
         match waits(value) {
-            true => Some((Does::Await(Box::new(does)), args)),
-            false => Some((does, args)),
+            true => Some((Does::Await(Box::new(does)), slots)),
+            false => Some((does, slots)),
         }
     }
 
@@ -104,15 +108,7 @@ impl Writer {
                 }
 
                 let mut slots = self.with(of, args);
-                let name = if name == crate::program::ON_EXIT {
-                    slots.push(self.make(crate::steps::Make::Failed, Type::Bool));
-                    slots.push(
-                        self.make(crate::steps::Make::Exception, Type::exception().or_none()),
-                    );
-                    "__exit__".to_owned()
-                } else {
-                    name
-                };
+                let name = self.exit_arguments(name, &mut slots);
                 let does = Does::Method { class, name, types, open, changes, views };
                 (does, slots)
             }
@@ -130,6 +126,7 @@ impl Writer {
                 let does = Does::New { class: class.clone(), left_out: left_out.clone() };
                 (does, self.values(args))
             }
+            ExprKind::Iterate(action, args) => (Does::Iterate(*action), self.values(args)),
             ExprKind::CallValue { of, args } => (Does::Value, self.invoke(of, args)),
             ExprKind::Rust(one) => (Does::Crate(one.clone()), self.crate_inputs(one, &value.ty)),
 

@@ -280,6 +280,8 @@ pub enum TypeForm {
     Union,
     /// `(int, str) -> bool`, whose parameters are the types in the brackets
     Function { gives: Option<Box<TypeName>>, raises: Vec<Name>, grouped: bool },
+    /// An iterator type or the items a producing function gives.
+    Iteration { yields: bool, raises: Vec<Name>, grouped: bool },
     /// Nothing at all, where it can be found out.
     LeftOut,
 }
@@ -293,8 +295,6 @@ pub struct TypeName {
     pub args: Vec<TypeName>,
     /// Whether `| None` stands behind it.
     pub or_none: bool,
-    /// Whether `view` stands before it.
     pub is_view: bool,
-    /// Whether `own` stands before it.
     pub is_own: bool,
 }

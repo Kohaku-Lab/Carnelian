@@ -114,6 +114,8 @@ pub enum ExprKind {
     },
     /// A function that is a value.
     Closure(Box<Closure>),
+    /// A manual step or explicit close of a producer.
+    Iterate(crate::program::Iteration, Vec<Expr>),
     /// A call of such a function.
     CallValue {
         of: Box<Expr>,

@@ -98,6 +98,13 @@ test("a value in a text is a value", () => {
   assert.equal(pieces(line)[0].at(-1).scopes.length, 1);
 });
 
+test("one item from an iterator", () => {
+  assert.equal(scope("def songs() -> yield str:", "yield"), "keyword.control");
+  assert.equal(scope("yield title", "yield"), "keyword.control");
+  assert.equal(scope("queue: Iterator[str]", "Iterator"), "support.type");
+  assert.equal(scope("next(queue)", "next"), "support.function.builtin");
+});
+
 test("a template keeps its values separate", () => {
   assert.equal(scope('page: Template[int] = t"{count()}"', "Template"), "support.type");
   assert.equal(scope('t"""one\n{count()}\ntwo"""', "count"), "entity.name.function.call");

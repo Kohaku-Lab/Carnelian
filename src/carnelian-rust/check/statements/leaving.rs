@@ -39,6 +39,11 @@ impl Checker {
 
     /// A `return`, which gives what the function promises.
     pub fn returned(&mut self, value: Option<&tree::Expr>, line: Span) -> StmtKind {
+        if self.yields.is_some() && value.is_some() {
+            let message = "a producing function can only return without a value".to_owned();
+            self.wrong_type(line, message, "give one item", "yield ...".to_owned());
+            return StmtKind::Return(None);
+        }
         let gives = self.gives.clone();
         let differs = |given: &Type| format!("the function gives {gives}, and this is {given}");
 

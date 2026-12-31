@@ -10,6 +10,7 @@ use crate::types::Type;
 /// program are only lent to it.
 pub fn held(body: &Body, step: &Step, stays: &dyn Fn(&Does, usize) -> bool) -> Vec<Slot> {
     match step {
+        Step::Name { into, .. } if body.slots[*into].kind == crate::steps::Kind::Walk => vec![],
         Step::Name { place, .. } if place.path.is_empty() => vec![place.root],
         Step::Put { place, from } => {
             let key = place.path.last().and_then(|link| match link {
@@ -19,6 +20,7 @@ pub fn held(body: &Body, step: &Step, stays: &dyn Fn(&Does, usize) -> bool) -> V
             std::iter::once(*from).chain(key).collect()
         }
 
+        Step::Suspend(item) => vec![*item],
         Step::Leave { to: Way::Caller, with } => with.iter().copied().collect(),
         Step::Make { what, .. } => what.parts(),
         Step::Call { into, does, args } | Step::Try { into, does, args, .. } => {
@@ -40,6 +42,7 @@ fn keeps<'a>(
     move |at| match (does, &row) {
         (Does::Function { .. } | Does::Method { .. } | Does::Static { .. }, _) => !stays(does, at),
         (Does::New { .. }, _) | (Does::Value, None) => true,
+        (Does::Iterate(action), _) if at == 0 => *action == crate::contracts::Iteration::Widen,
         (_, Some(row)) => matches!(row.use_of(at), Use::Keep | Use::Take),
         // What a crate does with it stands in the call.
         (_, None) => false,

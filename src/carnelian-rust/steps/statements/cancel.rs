@@ -7,6 +7,11 @@ use crate::steps::{Body, Does, Line, Step};
 /// The functions that a waiting group may call directly or through another function.
 pub fn cancellable(bodies: &[(String, Body)], needs: &mut crate::program::Needs) {
     for (name, body) in bodies {
+        let generic = |ty: &crate::types::Type| matches!(ty, crate::types::Type::Param(_));
+        if body.slots.iter().any(|slot| slot.ty.has(&generic)) {
+            retained(name, body, needs);
+        }
+
         waits(&body.lines, false, &mut needs.cancellable);
         let mut calls = BTreeSet::new();
         waits(&body.lines, true, &mut calls);
@@ -15,6 +20,26 @@ pub fn cancellable(bodies: &[(String, Body)], needs: &mut crate::program::Needs)
         }
     }
     needs.follow_waits();
+    needs.follow_iterators();
+}
+
+/// A generic function that builds a producer, or forwards values to one.
+fn retained(name: &str, body: &Body, needs: &mut crate::program::Needs) {
+    let iter = |ty: &crate::types::Type| matches!(ty, crate::types::Type::Iterator(_));
+    if body.slots.iter().any(|slot| slot.ty.has(&iter)) {
+        needs.retained.insert(name.to_owned());
+        return;
+    }
+
+    let mut open: Vec<_> = body.lines.iter().collect();
+    while let Some(line) = open.pop() {
+        open.extend(line.step.below().into_iter().flatten());
+        let (Step::Call { does, .. } | Step::Try { does, .. }) = &line.step else { continue };
+        if let Some(callee) = does.name() {
+            let key = callee.rsplit("::").next().unwrap_or(&callee);
+            needs.iterator_callers.entry(key.to_owned()).or_default().insert(name.to_owned());
+        }
+    }
 }
 
 /// Each grouped call that can itself wait for another call.

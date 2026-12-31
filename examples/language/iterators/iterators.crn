@@ -1,0 +1,14 @@
+"""Read a playlist a song at a time, skipping comments and empty lines."""
+
+
+def songs(lines: list[str]) -> yield str:
+    for line in lines:
+        title = line.strip()
+        if title and not title.startswith("#"):
+            yield title
+
+
+def main():
+    queue = songs(["# Morning", " Sunlight ", "", "Rain", "Pines"])
+    print("Now playing:", next(queue))
+    print("Up next:", list(queue))

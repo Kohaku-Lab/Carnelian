@@ -466,6 +466,7 @@ The language, one topic in each file, in reading order:
 | [Independent calls](examples/language/together/together.crn) | `together` blocks and comprehensions |
 | [Texts](examples/language/texts/texts.crn) | f-strings, taking texts apart and together |
 | [Templates](examples/language/templates/templates.crn) | escape values in HTML without escaping the tags |
+| [Iterators](examples/language/iterators/iterators.crn) | yield one song at a time from a playlist |
 | [Lists](examples/language/lists/lists.crn) | comprehensions, slices, sorting, sums |
 | [Tuples](examples/language/tuples/tuples.crn) | several values at once, and names for their parts |
 | [Dicts](examples/language/dicts/dicts.crn) | looking up, counting, grouping |

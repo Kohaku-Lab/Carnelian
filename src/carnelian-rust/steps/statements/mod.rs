@@ -44,6 +44,10 @@ impl Writer {
 
             StmtKind::Break => self.leaves_loop(Way::Behind),
             StmtKind::Continue => self.leaves_loop(Way::Again),
+            StmtKind::Yield(value) => {
+                let item = self.value(value);
+                self.push(Step::Suspend(item));
+            }
             StmtKind::Return(Some(value)) => self.gives(value),
             StmtKind::Return(None) => self.leave(Way::Caller, None),
 
