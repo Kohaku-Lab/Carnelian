@@ -1,8 +1,11 @@
 //! One worker computation for each prepared input row.
 
+use crate::form::plain::together::errors::sources;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, StmtKind};
+use crate::layout;
 use crate::steps::{Line, Step};
+use crate::types::Type;
 
 impl<'a> Plain<'a> {
     /// A bounded or asynchronous collection of results, in the order of the inputs.
@@ -11,31 +14,54 @@ impl<'a> Plain<'a> {
         let Some((emit, work)) = work.split_last() else { return vec![] };
         let input = self.given(line, 0);
         let names = params.iter().map(|&slot| self.names.of(slot)).collect::<Vec<_>>();
-        let pattern = format!("({},)", names.join(", "));
-        let fallible = work.iter().find(|one| matches!(one.step, Step::Try { .. }));
-        let item = self.row(work, emit, *waits, fallible.is_some());
+        let pattern = match names.as_slice() {
+            [one] => (*one).to_owned(),
+            _ => format!("({})", names.join(", ")),
+        };
 
-        (self.span, self.number) = (line.span, line.number);
         let mut lines = Vec::new();
+        let mut sites = Vec::new();
+        sources(work, &mut sites);
+        let error = self.row_errors(&sites, &mut lines);
+        let item = self.row(work, emit, *waits, &error);
+        (self.span, self.number) = (line.span, line.number);
+
         let all = if *waits {
             self.async_batch(line, input, pattern, item, &mut lines)
         } else {
-            let worker = Expr::Closure { params: vec![pattern], value: Box::new(item) };
+            let worker = self.worker(pattern, item, *into, &error);
             let where_at = Expr::Text(self.places.said(line.span));
             self.help(Helper::Workers, vec![input, worker, where_at])
         };
 
-        if let Some(job) = fallible {
-            lines.extend(self.batch_result(job, *into, all));
-        } else {
-            let value = self.kept(*into, all.method("unwrap", vec![]));
-            lines.push(self.fill(*into, value));
+        match sites.as_slice() {
+            [] => {
+                let value = self.kept(*into, all.method("unwrap", vec![]));
+                lines.push(self.fill(*into, value));
+            }
+            [one] => lines.extend(self.batch_result(one, *into, all)),
+            _ => lines.push(self.several_rows(&sites, *into, all)),
         }
         lines
     }
 
+    /// A synchronous worker declares its own error type, independently of its caller's result.
+    fn worker(&self, pattern: String, item: Expr, into: usize, error: &str) -> Expr {
+        let params = vec![pattern];
+        let Type::List(ty) = &self.body.slots[into].ty else {
+            return Expr::Closure { params, value: Box::new(item) };
+        };
+        let gives = Some(format!("Result<{}, {error}>", layout::stored(ty)));
+        let (mut body, last) = match item {
+            Expr::Block { body, value, .. } => (body, *value),
+            value => (vec![], value),
+        };
+        body.push(self.at_hand(StmtKind::Last(last)));
+        Expr::Function { params, gives, body }
+    }
+
     /// The whole row, including argument waits and failures, belongs to the job.
-    fn row(&mut self, work: &'a [Line], emit: &Line, waits: bool, fails: bool) -> Expr {
+    fn row(&mut self, work: &'a [Line], emit: &Line, waits: bool, error: &str) -> Expr {
         let outer = std::mem::replace(&mut self.jobs.cooperative, waits);
         let shield = std::mem::take(&mut self.jobs.shielded);
         let frames = std::mem::take(&mut self.frames);
@@ -47,8 +73,8 @@ impl<'a> Plain<'a> {
         self.jobs.cooperative = outer;
 
         (self.span, self.number) = (emit.span, emit.number);
-        let ok = if fails { "Ok" } else { "Ok::<_, std::convert::Infallible>" };
-        let result = Expr::call(ok, self.given(emit, 1));
+        let ok = if waits { format!("Ok::<_, {error}>") } else { "Ok".into() };
+        let result = Expr::call(&ok, self.given(emit, 1));
         Expr::block(body, if waits { Expr::call("Some", result) } else { result })
     }
 
@@ -79,6 +105,11 @@ impl<'a> Plain<'a> {
 
     /// A row reports an error to the scheduler, not the surrounding handler.
     pub fn row_result(&mut self, into: Option<usize>, call: Expr) -> Vec<StmtKind> {
+        let call = match self.jobs.tags.get(&self.number) {
+            Some(tag) => call.method("map_err", vec![Expr::name(tag)]),
+            None => call,
+        };
+
         let value = if self.jobs.cooperative {
             Expr::Written(vec![
                 Ok("match ".into()),

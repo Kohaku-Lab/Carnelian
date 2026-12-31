@@ -2,6 +2,7 @@
 
 mod batch;
 mod cancel;
+mod errors;
 mod group;
 mod threads;
 
@@ -20,6 +21,8 @@ pub(super) struct Jobs {
     pub cooperative: bool,
     pub shielded: bool,
     pub row: bool,
+    pub tags: HashMap<usize, String>,
+    pub scope: Option<(String, String, String)>,
     pub joined: HashMap<usize, String>,
 }
 
@@ -36,46 +39,44 @@ type Parts = Vec<Result<String, Expr>>;
 
 impl<'a> Plain<'a> {
     /// The values returned by all the jobs, followed by normal handling in source order.
-    pub fn together(&mut self, jobs: &'a [Line]) -> Vec<Stmt> {
+    pub fn together(&mut self, jobs: &'a [Line], before: &mut Vec<Stmt>) -> Vec<Stmt> {
         let (span, number) = (self.span, self.number);
         let mut names = Vec::new();
         let mut calls = Vec::new();
         let mut prepared = Vec::new();
-        let mut parts = Vec::new();
+        let waits = jobs.first().is_some_and(|first| first.step.waits());
 
         for job in jobs {
             (self.span, self.number) = (job.span, job.number);
-            let name = self.names.fresh("joined");
+            let name = self.names.fresh(&format!("result_{}", job.number));
             let mut call = self.made(job);
-            self.prepare(&mut call, &mut prepared);
+            if !waits {
+                self.literals(job, &mut call, before);
+            }
+            self.prepare(&mut call, &mut prepared, waits);
             calls.push(call);
             self.jobs.joined.insert(job.number, name.clone());
             names.push(name);
         }
 
         (self.span, self.number) = (span, number);
-        let waits = jobs.first().is_some_and(|first| first.step.waits());
-        if waits {
-            self.waiting_group(jobs, calls, &mut parts);
-        } else {
-            self.threads(jobs, calls, &mut parts);
+        if !waits {
+            return self.threads(jobs, calls, prepared, names);
         }
+        let mut parts = Vec::new();
+        self.waiting_group(jobs, calls, &mut parts);
 
         let name = format!("({},)", names.join(", "));
         let value = Some(Expr::block(prepared, Expr::Written(parts)));
         let mut out = vec![self.at_hand(StmtKind::Let { mutable: false, name, ty: None, value })];
-        if waits {
-            out.extend(self.completed(jobs, &names));
-        } else {
-            out.extend(self.lines(jobs));
-        }
+        out.extend(self.completed(jobs, &names));
         out
     }
 
     /// The receiver and argument values held by the caller until all jobs finish.
-    fn prepare(&mut self, call: &mut Expr, parts: &mut Vec<Stmt>) {
+    fn prepare(&mut self, call: &mut Expr, parts: &mut Vec<Stmt>, waits: bool) {
         let args = match call {
-            Expr::Await(inner) => return self.prepare(inner, parts),
+            Expr::Await(inner) => return self.prepare(inner, parts, waits),
             Expr::Call { args, .. } | Expr::Help { args, .. } | Expr::Format { args, .. } => args,
             Expr::Method { on, args, .. } | Expr::Invoke { function: on, args } => {
                 if matches!(**on, Expr::Name(_)) {
@@ -88,14 +89,30 @@ impl<'a> Plain<'a> {
         };
 
         for arg in args {
-            self.prepared(arg, parts);
+            if waits || !direct(arg) {
+                self.prepared(arg, parts);
+            }
         }
     }
 
     /// A prepared argument, including any guard that a temporary borrow keeps alive.
     fn prepared(&mut self, arg: &mut Expr, parts: &mut Vec<Stmt>) {
-        let name = self.names.fresh("input");
+        let name = self.names.fresh(&format!("input_{}", parts.len() + 1));
         let value = Some(std::mem::replace(arg, Expr::Name(name.clone())));
         parts.push(self.at_hand(StmtKind::Let { name, mutable: false, ty: None, value }));
+    }
+}
+
+/// A literal, name, or plain loan needs no work before starting the group.
+fn direct(arg: &Expr) -> bool {
+    match arg {
+        Expr::Int(_)
+        | Expr::Bool(_)
+        | Expr::Float(_)
+        | Expr::Text(_)
+        | Expr::Bytes(_)
+        | Expr::Name(_) => true,
+        Expr::Borrow(of) | Expr::BorrowMut(of) => matches!(**of, Expr::Name(_)),
+        _ => false,
     }
 }

@@ -9,6 +9,7 @@ type Row = (Helper, &'static str);
 /// All of them.
 const TABLE: &[Row] = &[
     (Helper::BlockOn, include_str!("sources/block_on.rs")),
+    (Helper::Gate, include_str!("sources/groups/gate.rs")),
     (Helper::Workers, include_str!("sources/groups/workers.rs")),
     (Helper::Leaf, include_str!("sources/groups/leaf.rs")),
     (Helper::Waiting, include_str!("sources/groups/waiting.rs")),

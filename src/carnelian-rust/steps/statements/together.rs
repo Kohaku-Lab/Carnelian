@@ -3,7 +3,7 @@
 use crate::program::{Comprehension, Stmt};
 use crate::steps::closures::rename;
 use crate::steps::writer::Writer;
-use crate::steps::{Does, Make, Slot, Step};
+use crate::steps::{Does, Line, Make, Slot, Step};
 use crate::types::builtins::Method;
 use crate::types::Type;
 
@@ -18,11 +18,19 @@ impl Writer {
         }
 
         let types: Vec<_> = items.iter().map(|&i| self.slots[i].ty.clone()).collect();
-        let tuple = Type::Tuple(types.clone());
-        let input = self.make(Make::List(vec![]), Type::List(Box::new(tuple.clone())));
+        let row = match types.as_slice() {
+            [one] => one.clone(),
+            _ => Type::Tuple(types.clone()),
+        };
+        let input = self.own_slot(Type::List(Box::new(row.clone())));
+        self.push(Step::Make { into: input, what: Make::List(vec![]) });
+
         let add = Does::Part(Method::Append);
         self.each(&made.each, &mut |writer, _| {
-            let row = writer.make(Make::Tuple(items.clone()), tuple.clone());
+            let row = match items.as_slice() {
+                [one] => *one,
+                _ => writer.make(Make::Tuple(items.clone()), row.clone()),
+            };
             writer.push(Step::Call { into: None, does: add.clone(), args: vec![input, row] });
         });
 
@@ -37,13 +45,52 @@ impl Writer {
             .zip(types)
             .map(|(old, ty)| {
                 let new = self.slot(ty);
+                self.slots[new].name = self.slots[old].name.clone();
                 rename(&mut work, old, new);
                 new
             })
             .collect();
+
         let waits = made.element.waits();
         self.push(Step::Batch { input, params, work, into, waits });
         into
+    }
+
+    /// A job may give its result directly to a new variable of the same representation.
+    fn result_name(&mut self, call: &mut Line, after: &mut Vec<Line>) {
+        if call.step.waits() {
+            return;
+        }
+        let into = match &mut call.step {
+            Step::Call { into: Some(slot), .. } | Step::Try { into: Some(slot), .. } => slot,
+            _ => return,
+        };
+
+        let Some(Line { step: Step::Name { into: dest, place }, .. }) = after.first() else {
+            return;
+        };
+        let value = &self.slots[*into];
+        if place.root != *into || value.is_own || value.lent_by.is_some() {
+            return;
+        }
+
+        if !place.path.is_empty() && matches!(value.ty, Type::Tuple(_)) {
+            let first = after.iter().find_map(|line| match &line.step {
+                Step::Name { into, .. } => self.slots[*into].name.as_ref(),
+                _ => None,
+            });
+            self.slots[*into].name = first.map(|first| format!("pair_{first}"));
+            return;
+        }
+
+        if place.path.is_empty()
+            && after.len() == 1
+            && self.slots[*dest].ty == value.ty
+            && (value.ty.is_plain() || matches!(value.ty, Type::Str | Type::Bytes))
+        {
+            *into = *dest;
+            after.clear();
+        }
     }
 
     /// Independent jobs in source order, with the outer calls separated from their arguments.
@@ -57,8 +104,11 @@ impl Writer {
                 return;
             };
 
-            publish.extend(parts.drain(at + 1..));
-            jobs.push(parts.remove(at));
+            let mut after = parts.split_off(at + 1);
+            let mut call = parts.remove(at);
+            self.result_name(&mut call, &mut after);
+            publish.extend(after);
+            jobs.push(call);
             self.lines.extend(parts);
         }
         self.push(Step::Together(jobs));
