@@ -1,6 +1,6 @@
 //! The files of a program in one file of Rust, each as a module where its folder says.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::{fs, io};
@@ -28,6 +28,8 @@ pub struct Shared {
     context_owner: Option<PathBuf>,
     unions: Owners,
     any: ClassRequests,
+    /// The classes that others are a kind of.
+    parents: ClassRequests,
     records: Records,
     shown: ClassRequests,
     needs: Needs,
@@ -48,9 +50,35 @@ impl Shared {
         self.note_traits(program, here);
     }
 
+    /// Notes which classes others are a kind of, as far as a file knows. An error is a value of its own.
+    pub fn note_kinds(&mut self, program: &Program, here: &Path) {
+        for class in program.classes.iter().chain(&program.others).filter(|one| !one.is_error) {
+            if let Some(parent) = &class.parent {
+                self.parents.note_named(here, parent);
+            }
+        }
+    }
+
+    /// Tells a program which of the classes that it knows have others below them somewhere in the project.
+    fn share_kinds(&self, program: &mut Program, here: &Path) {
+        let all = program.classes.iter().chain(&program.others).map(|one| &one.name.path);
+        let found = all.filter(|name| self.parents.has(here, name)).cloned().collect();
+        program.parents = found;
+
+        for (key, entry) in &mut program.library {
+            let all = entry.0.classes.iter().map(|one| &one.name.path);
+            let found: BTreeSet<String> =
+                all.filter(|name| self.parents.has_std(key, name)).cloned().collect();
+            if found != entry.0.parents {
+                Arc::make_mut(entry).0.parents = found;
+            }
+        }
+    }
+
     /// Records the traits a file needs from its neighbours.
     pub fn note_traits(&mut self, program: &Program, here: &Path) {
         self.needs.note(program);
+        self.note_kinds(program, here);
         causes::note(&mut self.causes, program, here);
 
         self.records.note(program, here);
@@ -76,6 +104,8 @@ impl Shared {
         self.note_program(program, here);
         program.needs = self.needs.clone();
         causes::share(&mut self.causes, program, here);
+
+        self.share_kinds(program, here);
         self.any.share(&mut program.any_classes, here);
         for class in program.classes.iter().chain(&program.others) {
             if let Some(name) =

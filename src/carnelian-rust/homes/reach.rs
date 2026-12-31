@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::homes::kinds::Kinds;
 use crate::program::Program;
 use crate::types::Type;
 
@@ -34,6 +35,7 @@ pub struct Reach {
     own_ways: HashSet<String>,
     /// Constructors that give a fresh object with no other names.
     pub(super) makers: HashSet<String>,
+    kinds: Kinds,
 }
 
 /// Standard types that run nothing at their end. What is in them is another question.
@@ -91,7 +93,8 @@ impl Reach {
             .filter(|one| one.made_directly().is_some())
             .map(|one| format!("{}::new", one.name.path))
             .collect();
-        Self { parts: classes.chain(enums).collect(), own_fields, own_ways, makers }
+        let kinds = Kinds::new(program);
+        Self { parts: classes.chain(enums).collect(), own_fields, own_ways, makers, kinds }
     }
 
     /// Whether something of the type `wanted` can be a value of the type `from`, or be in one.
@@ -113,6 +116,11 @@ impl Reach {
             if ty == *wanted || is_kind(&ty, wanted) || is_kind(wanted, &ty) {
                 return true;
             }
+
+            // An object below a class may have fields that nobody sees here.
+            if self.kinds.are_related(&ty, wanted) || self.hides(&ty) && wanted.can_change() {
+                return true;
+            }
             open.extend(self.inside(&ty));
             seen.push(ty);
         }
@@ -123,7 +131,10 @@ impl Reach {
     pub fn has_methods(&self, ty: &Type) -> bool {
         self.within(ty).iter().any(|one| match one {
             Type::Any(..) | Type::Param(_) => true,
-            one => one.key().is_some_and(|name| self.own_ways.contains(name)),
+            one if self.hides(one) => true,
+            one => std::iter::once(one)
+                .chain(self.kinds.below(one))
+                .any(|one| one.key().is_some_and(|name| self.own_ways.contains(name))),
         })
     }
 
@@ -133,7 +144,7 @@ impl Reach {
             Type::Iterator(_) | Type::Any(..) | Type::Param(_) | Type::Function(_) => true,
             Type::Rust(value) => !PASSIVE.contains(&value.path.as_str()),
             Type::Broken => true,
-            Type::Class(name, _) => !self.parts.contains_key(&name.path),
+            Type::Class(name, _) => self.hides(one) || !self.parts.contains_key(&name.path),
             Type::Enum(one) => !self.parts.contains_key(&one.name),
             _ => false,
         })
@@ -145,7 +156,9 @@ impl Reach {
         let mut at = 0;
 
         while at < all.len() {
-            for inner in self.written(&all[at]) {
+            // What stands right in it is of the very class that is written there.
+            let parts = if at == 0 { self.written(&all[at]) } else { self.exactly(&all[at]) };
+            for inner in parts {
                 if let Type::Own(inner) = inner {
                     let inner = inner.bare().clone();
                     if !all.contains(&inner) {
@@ -179,7 +192,18 @@ impl Reach {
     /// Whether values of these two types may be the same object.
     pub fn may_be(&self, one: &Type, other: &Type) -> bool {
         let is_open = |ty: &Type| matches!(ty, Type::Any(..) | Type::Param(_));
-        one.can_change() && other.can_change() && (one == other || is_open(one) || is_open(other))
+        let is_same = one == other || self.kinds.are_related(one, other);
+        one.can_change() && other.can_change() && (is_same || is_open(one) || is_open(other))
+    }
+
+    /// Whether a value may be of a type that nobody sees here, so that anything may happen in its methods.
+    pub fn is_open(&self, ty: &Type) -> bool {
+        self.kinds.is_open(ty)
+    }
+
+    /// Whether an object of a class may be of one below it, which has fields that nobody sees here.
+    pub fn hides(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Class(..)) && self.kinds.is_open(ty)
     }
 
     /// Whether something that can change may be in values of both types.
@@ -227,8 +251,21 @@ impl Reach {
         self.written(ty).iter().map(|one| one.held().clone()).collect()
     }
 
-    /// The same as the program writes them, with `own`.
+    /// The same as the program writes them, with `own`, in this class and in those that may stand for it.
     pub(super) fn written(&self, ty: &Type) -> Vec<Type> {
+        let ty = ty.held();
+        let mut all = match ty {
+            Type::Any(name, true) => self.parts.get(name).cloned().unwrap_or_default(),
+            ty => self.exactly(ty),
+        };
+
+        // Two of the same type count twice, as they are two places.
+        all.extend(self.kinds.below(ty).iter().flat_map(|one| self.exactly(one)));
+        all
+    }
+
+    /// The same in a value that is of this very type.
+    pub(super) fn exactly(&self, ty: &Type) -> Vec<Type> {
         match ty.held() {
             Type::List(item) | Type::Set(item) => vec![(**item).clone()],
             Type::Maybe(inner) => vec![(**inner).clone()],

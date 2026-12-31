@@ -1,0 +1,86 @@
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use crate::cargo::{Crates, Shared};
+use crate::program::Program;
+use crate::source::SourceFile;
+use crate::types::Type;
+
+/// Checks these files, which know of each other, and tells each what the others make of its classes.
+fn project(files: &[(&str, &str)]) -> Vec<Program> {
+    let mut crates = Crates::of(Path::new(""));
+    for (name, text) in files {
+        crates.files.opened.insert(name.into(), text.to_string());
+    }
+
+    let mut shared = Shared::default();
+    let mut all = Vec::new();
+    for (name, text) in files {
+        let file = SourceFile::new(name.to_string(), text);
+        let Ok(program) = crate::program(&file, &mut crates) else { panic!("{name} is wrong") };
+        shared.note_program(&program, Path::new(name));
+        all.push((file, program));
+    }
+
+    let told = |(file, mut program): (SourceFile, Program)| {
+        assert!(shared.lower_module(&mut program, &file, false).is_ok(), "{}", file.name);
+        program
+    };
+    all.into_iter().map(told).collect()
+}
+
+/// The classes that have others below them, as a file calls them.
+fn parents(program: &Program) -> Vec<&str> {
+    program.parents.iter().map(String::as_str).collect()
+}
+
+/// A class that others may be a kind of, and one that nobody is.
+const ANIMALS: &str = "class Animal:\n    hp: int\n\nclass Stone:\n    kg: int\n";
+/// A class below that of another file.
+const DOGS: &str = "from .animals import Animal\n\nclass Dog(Animal):\n    tricks: int\n";
+/// A function in a folder further in, which knows nothing of dogs.
+const FEED: &str = "from ..animals import Animal\n\ndef feed(a: Animal) -> int:\n    return a.hp\n";
+
+#[test]
+fn every_file_knows_which_classes_have_others_below_them() {
+    let all = [("animals.crn", ANIMALS), ("dogs.crn", DOGS), ("far/feed.crn", FEED)];
+    let found = project(&all);
+
+    assert_eq!(parents(&found[0]), ["Animal"]);
+    assert_eq!(parents(&found[1]), ["super::animals::Animal"]);
+    // From a folder further in, the path begins one step further out.
+    let [far] = parents(&found[2])[..] else { panic!("{:?}", found[2].parents) };
+    assert_eq!(far.strip_prefix("super::"), Some("super::animals::Animal"));
+}
+
+#[test]
+fn only_classes_between_others_and_their_kinds_count() {
+    let puppies = "from .dogs import Dog\n\nclass Puppy(Dog):\n    age: int\n";
+    let found = project(&[("animals.crn", ANIMALS), ("dogs.crn", DOGS), ("puppies.crn", puppies)]);
+    assert_eq!(parents(&found[1]), ["Dog", "super::animals::Animal"]);
+
+    let one = "class _Base:\n    hp: int\n\nclass Leaf(_Base):\n    size: int\n";
+    assert_eq!(parents(&project(&[("one.crn", one)])[0]), ["_Base"]);
+}
+
+#[test]
+fn nothing_is_below_a_class_that_nobody_is_a_kind_of() {
+    let found = project(&[("animals.crn", ANIMALS), ("far/feed.crn", FEED)]);
+    assert!(found.iter().all(|one| one.parents.is_empty()));
+
+    let wrong = "class Late(Exception):\n    by: int\n";
+    assert!(project(&[("wrong.crn", wrong)])[0].parents.is_empty());
+}
+
+#[test]
+fn what_stands_right_in_a_place_is_of_that_very_class() {
+    let family = "class Animal:\n    hp: int\n\nclass Dog(Animal):\n    tricks: int\n\n\
+                  class Home:\n    pet: Animal\n    last: Animal | None\n    own_pet: own Animal\n    dog: Dog\n";
+    let program = project(&[("family.crn", family)]).remove(0);
+    let home = program.classes.iter().find(|one| one.name.path == "Home").unwrap();
+
+    let open = home.fields.iter().filter(|one| program.has_kinds(&one.ty));
+    let open: BTreeSet<&str> = open.map(|one| one.name.as_str()).collect();
+    assert_eq!(open, ["last", "pet"].into());
+    assert!(!program.has_kinds(&Type::Int));
+}

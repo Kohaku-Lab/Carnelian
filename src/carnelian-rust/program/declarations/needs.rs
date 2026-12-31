@@ -4,7 +4,10 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::program::Program;
-use crate::types::Type;
+use crate::types::{short, Type};
+
+/// How a program writes that something may be missing.
+const NONE: &str = " | None";
 
 /// A parameter of a function, including its defining file.
 pub type CellId = (String, String, usize);
@@ -184,7 +187,24 @@ pub fn placed(program: &Program) -> BTreeSet<String> {
 
     let mut placed = handed(program);
     placed.extend(lent);
+    let above: Vec<_> = placed.iter().flat_map(|one| above(program, one)).collect();
+    placed.extend(above);
     placed
+}
+
+/// The types as which a function may get such a thing, too: those of the classes above, as a program writes them.
+fn above(program: &Program, placed: &str) -> Vec<String> {
+    let (name, tail) = match placed.strip_suffix(NONE) {
+        Some(name) => (name, NONE),
+        None => (placed, ""),
+    };
+    let all = || program.classes.iter().chain(&program.others);
+    let parent = |of: &str| all().find(|one| one.name.path == of)?.parent.as_deref();
+
+    let of_name = all().filter(|one| short(&one.name.path) == name);
+    let lines =
+        of_name.flat_map(|one| std::iter::successors(one.parent.as_deref(), |of| parent(of)));
+    lines.map(|of| format!("{}{tail}", short(of))).collect()
 }
 
 /// Adds to `reached` everything that the `edges` lead to from there.

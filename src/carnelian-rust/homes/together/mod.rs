@@ -36,7 +36,7 @@ fn local(reach: &Reach, ty: &Type, direct: bool) -> Option<Type> {
         }
 
         if !seen.contains(&ty) {
-            let items = reach.written(&ty);
+            let items = reach.exactly(&ty);
             let inside = value && matches!(ty, Type::Maybe(_));
             todo.extend(items.into_iter().map(|part| (part, inside)));
             seen.push(ty);

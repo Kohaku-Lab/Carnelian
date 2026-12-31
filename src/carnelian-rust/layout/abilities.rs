@@ -53,8 +53,10 @@ impl<'a> Check<'a> {
 
     /// A pointer to an object.
     fn pointer(&mut self, ty: &Type) -> Abilities {
-        Abilities { send: self.for_python && self.data(ty).send, ..POINTER }
+        let is_known = self.for_python && !self.program.has_kinds(ty);
+        Abilities { send: is_known && self.data(ty).send, ..POINTER }
     }
+
     /// What a container, tuple or class holds in a particular position.
     fn entry(&mut self, ty: &Type) -> Abilities {
         match ty {

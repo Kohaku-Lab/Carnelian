@@ -1,9 +1,11 @@
 //! `carnelian explain`: what a program copies, where, and why.
 
 use std::io;
+use std::path::Path;
 
 use crate::cargo::{Crates, Shared};
 use crate::cli::files::{read, say};
+use crate::cli::nearby::note_nearby;
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic, Kind};
 use crate::form::rust::{Copy, Module, Scan, Why};
@@ -11,6 +13,14 @@ use crate::source::SourceFile;
 
 /// The longest value that a message repeats.
 const LONGEST: usize = 40;
+
+/// A file as `build` turns it into Rust, among the files around it.
+fn lowered(file: &SourceFile) -> Result<Module, Vec<Diagnostic>> {
+    let (mut crates, mut shared) = (Crates::near(&file.name), Shared::default());
+    let mut program = crate::program(file, &mut crates)?;
+    note_nearby(&program, Path::new(&file.name), &mut crates, &mut shared);
+    shared.lower_module(&mut program, file, false)
+}
 
 /// Tells of every copy and linear text scan in the files, and how many there are.
 pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
@@ -22,7 +32,7 @@ pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
             continue;
         };
 
-        let module = match Shared::default().forms(&file, &mut Crates::near(&file.name), false) {
+        let module = match lowered(&file) {
             Ok(module) => module,
             Err(found) => {
                 say(&found, &file, to)?;

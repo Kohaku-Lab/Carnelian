@@ -117,6 +117,8 @@ fn is_data(program: &Program, ty: &Type, seen: &mut HashSet<String>) -> bool {
 
         Type::Distinct(_, base) => is_data(program, base, seen),
 
+        // Nobody sees here what one below it has.
+        Type::Class(..) if program.has_kinds(ty) => false,
         Type::Class(id, args) => {
             if !seen.insert(id.path.clone()) {
                 return true;

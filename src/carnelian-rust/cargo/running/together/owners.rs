@@ -33,6 +33,36 @@ impl ClassRequests {
         }
     }
 
+    /// Notes a class by the name that the file at `here` has for it, which may be one of its own.
+    pub fn note_named(&mut self, here: &Path, name: &str) {
+        if name.contains("::") {
+            return self.note_one(here, name);
+        }
+        self.local.entry(norm_path(here)).or_default().insert(name.to_owned());
+    }
+
+    /// Whether a class was noted, by the name that the file at `here` has for it.
+    pub fn has(&self, here: &Path, name: &str) -> bool {
+        if let Some(rest) = name.strip_prefix(&format!("{ROOT}::")) {
+            let Some((module, class)) = rest.rsplit_once("::") else { return false };
+            return self.has_std(&module.replace("::", "/"), class);
+        }
+
+        let (path, class) = match name.contains("::") {
+            true => match resolve_near(here, name) {
+                Some(found) => found,
+                None => return false,
+            },
+            false => (norm_path(here), name.to_owned()),
+        };
+        self.local.get(&path).is_some_and(|all| all.contains(&class))
+    }
+
+    /// Whether a class of the standard module `key` was noted.
+    pub fn has_std(&self, key: &str, class: &str) -> bool {
+        self.std.get(key).is_some_and(|all| all.contains(class))
+    }
+
     /// Notes every qualified class in `names`.
     pub fn note_all(&mut self, here: &Path, names: &BTreeSet<String>) {
         names.iter().for_each(|name| self.note_one(here, name));

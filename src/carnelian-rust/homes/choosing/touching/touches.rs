@@ -60,7 +60,7 @@ fn runs(body: &Body, step: &Step, uses: &Uses, reach: &Reach) -> (Effects, Optio
     match step {
         Step::Call { does, args, .. } | Step::Try { does, args, .. } => {
             // Which method runs is only known by the object that comes.
-            let is_open = |slot: &Slot| matches!(ty(*slot), Type::Any(..) | Type::Param(_));
+            let is_open = |slot: &Slot| reach.is_open(&ty(*slot));
             let is_method = matches!(does.itself(), Does::Method { .. });
             effects.unseen |= is_method && args.first().is_some_and(is_open);
             // Fields that are left out get what their class says, which may be the value of any call.
@@ -96,10 +96,14 @@ pub fn reaches(effects: &Effects, borrowed: &[Type], alone: bool, reach: &Reach)
         all.iter().any(|ty| {
             let parts = reach.directly(ty);
             borrowed.iter().any(|one| {
-                parts.iter().any(|part| reach.may_be(one, part))
+                // It may stand right in an object, in a field that nobody sees here.
+                let is_hidden = [one, ty].into_iter().any(|of| reach.hides(of.bare().held()));
+                is_hidden && one.can_change() && ty.can_change()
+                    || parts.iter().any(|part| reach.may_be(one, part))
                     || reach.directly(one).iter().any(|part| reach.may_be(part, ty))
             })
         })
     };
+
     effects.unseen || meets(&effects.changes) || alone && meets(&effects.looks)
 }
