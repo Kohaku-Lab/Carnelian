@@ -140,13 +140,17 @@ impl Needs {
     }
 }
 
-/// The types of the things that a program puts right into something else.
+/// The types of the things that a program puts right into something else. What a crate has is not one of them: a
+/// function takes that as Rust does.
 pub fn handed(program: &Program) -> BTreeSet<String> {
     let found = RefCell::new(BTreeSet::new());
     let look = |ty: &Type| {
         ty.has(&|one| {
-            if let Type::Own(inner) = one {
-                found.borrow_mut().insert(inner.to_string());
+            match one {
+                Type::Own(inner) if !matches!(**inner, Type::Rust(_)) => {
+                    found.borrow_mut().insert(inner.to_string());
+                }
+                _ => {}
             }
             false
         });
