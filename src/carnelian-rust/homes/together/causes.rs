@@ -49,7 +49,7 @@ fn field_types(causes: &mut Causes, reach: &Reach, name: &str, field: &Type, pat
             }
 
             _ if !seen.contains(&ty) => {
-                todo.extend(reach.written(&ty));
+                todo.extend(reach.exactly(&ty));
                 seen.push(ty);
             }
             _ => {}

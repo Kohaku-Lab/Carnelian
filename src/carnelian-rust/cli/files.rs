@@ -6,10 +6,9 @@ use std::{env, fs, io};
 
 use crate::backend::rust::Rust;
 use crate::cargo::{self, Crates, Makes, NoStart, Shared};
-use crate::cli::nearby::note_nearby_subclasses;
+use crate::cli::nearby::note_nearby;
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic};
-use crate::program::is_public;
 use crate::source::SourceFile;
 use crate::syntax::{self, NoLayout};
 
@@ -107,9 +106,7 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
 
     let mut shared = Shared::default();
     shared.note_program(&program, Path::new(&source.name));
-    if program.classes.iter().any(|class| is_public(&class.name)) {
-        note_nearby_subclasses(Path::new(&source.name), &mut crates, &mut shared);
-    }
+    note_nearby(&program, Path::new(&source.name), &mut crates, &mut shared);
 
     let rust = match shared.lower_compile(&mut program, &source, false) {
         Ok(rust) => rust.text,

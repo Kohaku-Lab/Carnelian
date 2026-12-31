@@ -5,28 +5,43 @@ use std::fs;
 use std::path::{self, Path, PathBuf};
 
 use crate::cargo::{path_from, Crates, Shared};
+use crate::program::{is_public, Program};
 use crate::source::SourceFile;
 use crate::syntax::imports;
 use crate::syntax::tree::Origin;
 
-/// Check direct importers and record conversions that reach the module through a factory.
-pub fn note_nearby_subclasses(target: &Path, crates: &mut Crates, shared: &mut Shared) {
+/// Notes what the files around a checked one ask of its classes, and which of those that it knows have others below
+/// them.
+pub fn note_nearby(program: &Program, target: &Path, crates: &mut Crates, shared: &mut Shared) {
     let Ok(target) = path::absolute(target) else { return };
-    for path in importers(&target) {
-        let Ok(text) = fs::read_to_string(&path) else { continue };
+    let is_asked = program.classes.iter().any(|class| is_public(&class.name));
+    let is_near = |name: &str| name.starts_with("super::");
+    if !is_asked && !program.others.iter().any(|class| is_near(&class.name.path)) {
+        return;
+    }
+
+    // A class below may stand in a file that has nothing to do with the target.
+    let used = crates.files.used.iter().filter_map(|(path, _)| path::absolute(path).ok());
+    let used: Vec<PathBuf> = used.collect();
+    let graph = Importers::around(&target);
+    let below = graph.direct(&used);
+    let users = if is_asked { graph.users(&target) } else { BTreeSet::new() };
+
+    for path in users.union(&below).filter(|path| **path != target) {
+        let Ok(text) = fs::read_to_string(path) else { continue };
         let other = SourceFile::new(path.to_string_lossy().replace('\\', "/"), &text);
-        if let Ok(program) = crate::program(&other, crates) {
-            shared.note_traits(&program, &path);
+        let Ok(program) = crate::program(&other, crates) else { continue };
+        match users.contains(path) {
+            true => shared.note_traits(&program, path),
+            false => shared.note_kinds(&program, path),
         }
     }
 }
 
 /// Files that use the target directly or need one of its records through an import chain.
+#[cfg(test)]
 pub(super) fn importers(target: &Path) -> BTreeSet<PathBuf> {
-    let mut graph = Importers::default();
-    let (root, recursive) = search_root(target);
-    graph.collect(&root, recursive);
-    graph.users(target)
+    Importers::around(target).users(target)
 }
 
 /// The nearest project, or the file's own directory without its subdirectories.
@@ -49,6 +64,19 @@ struct Importers {
 }
 
 impl Importers {
+    /// What the files of the project around a file take from each other.
+    fn around(target: &Path) -> Self {
+        let mut graph = Self::default();
+        let (root, recursive) = search_root(target);
+        graph.collect(&root, recursive);
+        graph
+    }
+
+    /// The files that take something from one of these themselves.
+    fn direct(&self, files: &[PathBuf]) -> BTreeSet<PathBuf> {
+        files.iter().filter_map(|path| self.by_file.get(path)).flatten().cloned().collect()
+    }
+
     /// Gather only paths named by imports, without following directory links.
     fn collect(&mut self, folder: &Path, recursive: bool) {
         let Ok(entries) = fs::read_dir(folder) else { return };

@@ -7,6 +7,7 @@
 //! - `calls`: what a call gives, keeps and changes
 //! - `choosing`: how each thing is had, by its words or by what its steps show
 //! - `reach`: which types a value of a type can hold
+//! - `kinds`: what may stand where a program names a class above others, or a trait
 //! - `held`: how each thing is had, and how it goes to a step that uses it
 //! - `lent`: what a function only borrows from its caller
 //! - `moves`: which things that stand right in others get another place
@@ -18,11 +19,14 @@ mod calls;
 mod choosing;
 mod flow;
 mod held;
+mod kinds;
 mod lent;
 mod moves;
 mod owners;
 mod reach;
 mod refused;
+#[cfg(test)]
+mod tests;
 mod together;
 
 pub use choosing::{

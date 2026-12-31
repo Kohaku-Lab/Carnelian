@@ -1,8 +1,10 @@
 use std::fs;
 use std::path::PathBuf;
 
-use super::nearby::importers;
+use super::nearby::{importers, note_nearby};
 use super::run;
+use crate::cargo::{Crates, Shared};
+use crate::source::SourceFile;
 
 /// The exit code, and what went to stdout and to stderr.
 fn ran(args: &[&str]) -> (i32, String, String) {
@@ -45,6 +47,30 @@ fn only_imports_of_the_right_file_count() {
     fs::write(child.join("download.crn"), download).unwrap();
     fs::write(root.join("pyproject.toml"), "").unwrap();
     assert_eq!(importers(&target), [factory, reader, report].into());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_file_is_built_with_the_classes_below_those_that_it_only_uses() {
+    let root = temp_dir("below");
+    let feed = "from .animals import Animal\n\ndef feed(a: Animal) -> int:\n    return a.hp\n";
+    fs::write(root.join("animals.crn"), "class Animal:\n    hp: int\n").unwrap();
+    fs::write(root.join("feed.crn"), feed).unwrap();
+
+    let target = root.join("feed.crn");
+    let known = || {
+        let file = SourceFile::new(target.to_string_lossy().replace('\\', "/"), feed);
+        let (mut crates, mut shared) = (Crates::near(&file.name), Shared::default());
+        let Ok(mut program) = crate::program(&file, &mut crates) else { panic!("it is wrong") };
+        note_nearby(&program, &target, &mut crates, &mut shared);
+        assert!(shared.lower_module(&mut program, &file, false).is_ok());
+        program.parents.into_iter().collect::<Vec<_>>()
+    };
+    assert!(known().is_empty());
+
+    let dogs = "from .animals import Animal\n\nclass Dog(Animal):\n    tricks: int\n";
+    fs::write(root.join("dogs.crn"), dogs).unwrap();
+    assert_eq!(known(), ["super::animals::Animal"]);
     fs::remove_dir_all(root).unwrap();
 }
 

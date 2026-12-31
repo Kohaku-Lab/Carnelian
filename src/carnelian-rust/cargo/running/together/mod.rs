@@ -9,5 +9,7 @@ mod causes;
 mod files;
 mod owners;
 mod paths;
+#[cfg(test)]
+mod tests;
 
 pub use files::{together, Shared, Together};

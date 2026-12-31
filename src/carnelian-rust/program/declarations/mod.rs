@@ -59,6 +59,9 @@ pub struct Program {
     pub callback_errors: BTreeMap<Vec<String>, (String, Span)>,
     /// Classes needing `any`, record conversions, or cross-file `Repr`.
     pub any_classes: BTreeSet<String>,
+    /// Those of the classes known here that others in the project are a kind of. Nobody knows it before every file
+    /// was checked.
+    pub parents: BTreeSet<String>,
     pub records: BTreeSet<(String, Direction)>,
     pub shown: BTreeSet<String>,
     /// The types used for `T: Shown` at call sites.
@@ -82,6 +85,11 @@ impl Program {
     pub fn takes_anywhere(&self, function: &str, at: usize, ty: &Type) -> bool {
         self.needs.placed.contains(&ty.to_string())
             && self.lends.get(function).is_some_and(|all| all.contains(&at))
+    }
+
+    /// Whether an object of this type may be of a class below the one that the type names.
+    pub fn has_kinds(&self, ty: &Type) -> bool {
+        matches!(ty.bare(), Type::Class(name, _) if self.parents.contains(&name.path))
     }
 
     /// Every function and method, each with the class it belongs to.
