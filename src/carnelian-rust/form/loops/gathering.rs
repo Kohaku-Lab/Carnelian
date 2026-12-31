@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use crate::form::loops::consuming::{consume, extending, testing};
 use crate::form::loops::heads::by_number;
 use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::source::Span;
 
 /// Writes such loops in these lines with `map` and `collect`.
 pub fn gathering(lines: &mut Vec<Stmt>, copyable: &HashSet<String>) {
@@ -40,7 +41,9 @@ fn collects(lines: &mut Vec<Stmt>, at: usize) -> bool {
 
     let (source, before) = filtered(source, pattern, label.as_deref(), before, value);
     let source = if gives_items(&source) { source } else { source.method("into_iter", vec![]) };
-    let Some((items, asks)) = mapped(source, pattern, before, value) else { return false };
+    let Some((items, asks)) = mapped(source, pattern, before, (value, last.span)) else {
+        return false;
+    };
     let Some(mutable) = changes(&lines[at + 1..], list) else { return false };
     let slice = if *is_slice { copied_slice(&items, ty) } else { None };
     let (list, ty) = (list.clone(), ty.clone());
@@ -113,7 +116,8 @@ fn filtered<'a>(
                 return unchanged;
             }
         }
-        keep = Expr::Block { body: locals.to_vec(), value: Box::new(keep) };
+        let (body, at) = (locals.to_vec(), Some(first.span));
+        keep = Expr::Block { body, value: Box::new(keep), at };
     }
 
     if matches!(keep, Expr::Bool(true)) {
@@ -138,7 +142,12 @@ fn can_filter(source: &Expr) -> bool {
 }
 
 /// A map and whether its final operation can return an error to the caller.
-fn mapped(source: Expr, pattern: &str, before: &[Stmt], value: &Expr) -> Option<(Expr, bool)> {
+fn mapped(
+    source: Expr,
+    pattern: &str,
+    before: &[Stmt],
+    (value, at): (&Expr, Span),
+) -> Option<(Expr, bool)> {
     let local =
         |line: &Stmt| matches!(&line.kind, StmtKind::Let { value: Some(expr), .. } if stays(expr));
     let asks = matches!(value, Expr::Try(_));
@@ -165,7 +174,10 @@ fn mapped(source: Expr, pattern: &str, before: &[Stmt], value: &Expr) -> Option<
 
     let value = match before {
         [] => item.clone(),
-        _ => Expr::Block { body: before.to_vec(), value: Box::new(item.clone()) },
+        _ => {
+            let (body, at) = (before.to_vec(), Some(at));
+            Expr::Block { body, value: Box::new(item.clone()), at }
+        }
     };
     let used = mentions(&value, pattern) || pattern.contains(',');
     let param = if used { pattern } else { "_" };

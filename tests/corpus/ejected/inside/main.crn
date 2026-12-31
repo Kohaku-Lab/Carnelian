@@ -1,0 +1,13 @@
+def grown(rows: list[int]) -> list[str]:
+    made: list[str] = []
+    for row in rows:
+        # twice as many
+        both = row * 2
+        # as a text
+        made.append(f"{both}!")
+    # all of them
+    return made
+
+
+def main():
+    print(grown([1, 2]))

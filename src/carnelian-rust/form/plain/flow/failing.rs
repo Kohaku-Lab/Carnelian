@@ -205,7 +205,7 @@ impl<'a> Plain<'a> {
             return Some(vec![kind]);
         }
         before.push(self.at_hand(kind));
-        Some(vec![StmtKind::Value(Expr::Block { body: before, value: Box::new(Expr::Unit) })])
+        Some(vec![StmtKind::Value(Expr::block(before, Expr::Unit))])
     }
 
     /// The lines of an `except`, once for each error that it is for: there it is known which one it is.

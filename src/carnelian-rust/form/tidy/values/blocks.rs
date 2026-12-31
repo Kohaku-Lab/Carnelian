@@ -9,7 +9,7 @@ pub fn last_blocks(lines: &mut Vec<Stmt>) {
         (1..lines.len()).rev().for_each(|at| right_there(lines, at));
 
         // A block at the end of another one ends together with it.
-        while let Some(StmtKind::Value(Expr::Block { body, value })) =
+        while let Some(StmtKind::Value(Expr::Block { body, value, .. })) =
             lines.last_mut().map(|line| &mut line.kind)
         {
             if !matches!(**value, Expr::Unit) {

@@ -1,13 +1,20 @@
 //! Short ways to make a value of others.
 
-use crate::form::rust::{Expr, Sign};
+use crate::form::rust::{Expr, Sign, Stmt};
 use crate::program::Comparison;
 
 impl Expr {
+    /// Lines, and the value that they are for.
+    pub fn block(body: Vec<Stmt>, value: Expr) -> Expr {
+        Expr::Block { body, value: Box::new(value), at: None }
+    }
+
     /// Awaits the call while all temporary arguments are still in scope.
     pub fn awaited(self) -> Expr {
         match self {
-            Expr::Block { body, value } => Expr::Block { body, value: Box::new(value.awaited()) },
+            Expr::Block { body, value, at } => {
+                Expr::Block { body, value: Box::new(value.awaited()), at }
+            }
             value => Expr::Await(Box::new(value)),
         }
     }

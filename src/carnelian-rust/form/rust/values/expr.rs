@@ -1,6 +1,7 @@
 //! What a value can be.
 
 use crate::form::rust::{Helper, Sign, Stmt};
+use crate::source::Span;
 
 /// Where a runtime stop points: a line in the current file, or a file and line from another.
 #[derive(Clone, Debug)]
@@ -202,5 +203,7 @@ pub enum Expr {
     Block {
         body: Vec<Stmt>,
         value: Box<Expr>,
+        /// Where the value comes from, when it was a line of its own.
+        at: Option<Span>,
     },
 }

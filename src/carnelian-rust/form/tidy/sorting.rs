@@ -164,7 +164,7 @@ fn looks_only_at(value: &Expr, items: &[String]) -> bool {
         Expr::Field { of, .. } => each(&[of]),
         Expr::Borrow(inner) | Expr::Deref(inner) | Expr::Not(inner) => each(&[inner]),
         Expr::Tuple(parts) => parts.iter().all(|part| looks_only_at(part, items)),
-        Expr::Block { body, value } => body.is_empty() && each(&[value]),
+        Expr::Block { body, value, .. } => body.is_empty() && each(&[value]),
 
         Expr::Method { on, name, args } if args.is_empty() => match name.as_str() {
             "borrow" => is_name(on, |name| items.contains(name)),

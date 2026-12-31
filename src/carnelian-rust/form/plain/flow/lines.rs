@@ -175,15 +175,15 @@ pub fn labelled(label: String, body: Vec<Stmt>) -> StmtKind {
 fn block(mut body: Vec<Stmt>) -> Expr {
     match body.pop() {
         // What a value keeps open there would last longer than the lines before it.
-        Some(Stmt { kind: StmtKind::Value(value) | StmtKind::Last(value), .. })
+        Some(Stmt { kind: StmtKind::Value(value) | StmtKind::Last(value), span })
             if !holds(&value) =>
         {
-            Expr::Block { body, value: Box::new(value) }
+            Expr::Block { body, value: Box::new(value), at: Some(span) }
         }
 
         last => {
             body.extend(last);
-            Expr::Block { body, value: Box::new(Expr::Unit) }
+            Expr::block(body, Expr::Unit)
         }
     }
 }

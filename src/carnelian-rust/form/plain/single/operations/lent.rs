@@ -62,7 +62,7 @@ impl Plain<'_> {
         let found = Some(found.cast("usize"));
         let at = StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: found };
         let value = Expr::call("drop", of.method("remove", vec![Expr::Name(name)]));
-        Some(Expr::Block { body: vec![self.at_hand(at)], value: Box::new(value) })
+        Some(Expr::block(vec![self.at_hand(at)], value))
     }
 
     /// Such an object with what says that another one is equal to it.

@@ -70,7 +70,7 @@ impl Words<'_> {
 
         let value = self.help(Helper::HashAll, vec![Expr::Array(hashes).borrow()]);
         let body = vec![Stmt { kind, span: Default::default() }];
-        Expr::Block { body, value: Box::new(value) }
+        Expr::block(body, value)
     }
 
     /// A comparator for references to the elements, with the operation's line on an unordered pair.

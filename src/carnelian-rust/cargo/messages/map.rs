@@ -75,7 +75,8 @@ impl Map {
                 let Some(frame) = frame else { continue };
                 let file_id = intern(&mut files, &mut file_ids, &frame.file);
                 let name_id = intern(&mut names, &mut name_ids, &frame.name);
-                body += &format!("{} {file_id} {} {name_id}\n", at + 1, frame.line);
+                let (line, statement) = (at + 1, at + 1 - frame.above);
+                body += &format!("{line} {file_id} {} {name_id} {statement}\n", frame.line);
             }
         }
 

@@ -69,7 +69,7 @@ fn shorter(value: &mut Expr, lists: &HashSet<String>) {
     match value {
         Expr::Method { on, name, .. } if BY_ITSELF.contains(&name.as_str()) => by_itself(on),
         Expr::Written(parts) => in_rust(parts),
-        Expr::Block { body, value: inner } => body.retain(|line| !is_itself(line, inner)),
+        Expr::Block { body, value: inner, .. } => body.retain(|line| !is_itself(line, inner)),
         _ => {}
     }
 
@@ -84,7 +84,7 @@ fn shorter(value: &mut Expr, lists: &HashSet<String>) {
 
         Expr::Method { .. } => once(value, lists),
         // `{ name }` is a value of its own, which can be changed where the name cannot.
-        Expr::Block { body, value: inner } if body.is_empty() && !is_place(inner) => {
+        Expr::Block { body, value: inner, .. } if body.is_empty() && !is_place(inner) => {
             Some((**inner).clone())
         }
         _ => None,

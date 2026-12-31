@@ -59,7 +59,7 @@ impl<'a> Plain<'a> {
         let made = if is_retained { stored } else { Expr::call("std::rc::Rc::new", stored) };
         let made = match outside.is_empty() {
             true => made,
-            false => Expr::Block { body: outside, value: Box::new(made) },
+            false => Expr::block(outside, made),
         };
         self.fill(into, made)
     }

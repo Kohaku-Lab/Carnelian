@@ -33,9 +33,10 @@ fn at_end(lines: &mut Vec<Stmt>, own: &HashSet<String>) {
         }
 
         // A block at the end of another one is the same as its lines.
-        StmtKind::Last(Expr::Block { body, value }) => {
+        StmtKind::Last(Expr::Block { body, value, at }) => {
             let mut inner = std::mem::take(body);
-            inner.push(Stmt { kind: StmtKind::Last((**value).clone()), span: end.span });
+            let span = at.unwrap_or(end.span);
+            inner.push(Stmt { kind: StmtKind::Last((**value).clone()), span });
             lines.pop();
             lines.append(&mut inner);
             at_end(lines, own);

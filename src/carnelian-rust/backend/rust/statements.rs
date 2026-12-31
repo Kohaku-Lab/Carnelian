@@ -107,7 +107,7 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
             return ending(out, deep, (&head, body, end.as_deref()), line.span);
         }
 
-        StmtKind::Value(Block { body, value }) if matches!(**value, Unit) => ("{".into(), body),
+        StmtKind::Value(Block { body, value, .. }) if matches!(**value, Unit) => ("{".into(), body),
         StmtKind::Value(Expr::Labelled { label, body, end: None }) => {
             (format!("'{label}: {{"), body)
         }

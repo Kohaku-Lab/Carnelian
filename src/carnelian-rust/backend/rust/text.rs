@@ -9,6 +9,8 @@ pub struct Frame {
     pub file: String,
     pub line: usize,
     pub name: String,
+    /// How many lines of Rust above this one its statement begins.
+    pub above: usize,
 }
 
 /// The text of a file, and the origin of each line.
@@ -23,12 +25,21 @@ pub struct Rust {
     pub pointers: Pointers,
     scope: Option<String>,
     scopes: Vec<Option<String>>,
+    /// For each line, how many lines above it its statement begins.
+    above: Vec<usize>,
 }
 
+/// Stands on both sides of the origin behind a line of a value. A text of the program has it escaped.
+const MARK: char = '\u{1}';
+
 impl Rust {
-    /// Adds a text that stands `deep` steps from the left edge. It may have several lines.
+    /// Adds a text that stands `deep` steps from the left edge. It may have several lines, and one that says itself
+    /// where it comes from keeps that.
     pub fn line(&mut self, deep: usize, text: &str, origin: Option<Span>) {
-        for line in text.split('\n') {
+        for (above, line) in text.split('\n').enumerate() {
+            let (line, own) = parted(line);
+            let origin = own.or(origin);
+
             if !line.is_empty() {
                 self.text += &"    ".repeat(deep);
                 self.text += line;
@@ -36,11 +47,24 @@ impl Rust {
 
             self.text.push('\n');
             self.origins.push(origin);
+            self.above.push(above);
             self.scopes.push(origin.and_then(|_| self.scope.clone()));
             if !self.frames.is_empty() {
                 self.frames.push(None);
             }
         }
+    }
+
+    /// The text for a place inside a value, where each line says behind it where it comes from.
+    pub fn marked(&self) -> String {
+        let lines = self.text.lines().zip(&self.origins);
+        let lines = lines.map(|(line, origin)| match origin {
+            Some(at) if !line.is_empty() && *at != Span::default() => {
+                format!("{line}{MARK}{}:{}{MARK}\n", at.start, at.end)
+            }
+            _ => format!("{line}\n"),
+        });
+        lines.collect()
     }
 
     /// Runs `write` while attributing mapped lines to `name`.
@@ -58,6 +82,7 @@ impl Rust {
         self.text.push_str(&other.text);
         self.origins.extend(other.origins);
         self.scopes.extend(other.scopes);
+        self.above.extend(other.above);
     }
 
     /// Resolves every scoped line to its `(file, line, name)` traceback frame.
@@ -66,11 +91,25 @@ impl Rust {
             .origins
             .iter()
             .zip(&self.scopes)
-            .map(|(origin, scope)| {
+            .zip(&self.above)
+            .map(|((origin, scope), above)| {
                 let (span, name) = ((*origin)?, scope.as_ref()?);
                 let (file, line) = resolve(span);
-                Some(Frame { file, line, name: name.clone() })
+                Some(Frame { file, line, name: name.clone(), above: *above })
             })
             .collect();
     }
+}
+
+/// A line without the origin behind it, and that origin.
+fn parted(line: &str) -> (&str, Option<Span>) {
+    let parts = line.strip_suffix(MARK).and_then(|line| line.rsplit_once(MARK));
+    let Some((line, at)) = parts else {
+        return (line, None);
+    };
+
+    let at = at
+        .split_once(':')
+        .and_then(|(start, end)| Some(Span::new(start.parse().ok()?, end.parse().ok()?)));
+    (line, at)
 }

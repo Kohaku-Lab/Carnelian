@@ -40,8 +40,7 @@ pub fn cases(lines: &mut Vec<Stmt>) {
             let label = label.clone();
             lines[at].kind = StmtKind::Value(Expr::Labelled { label, body: chain, end: None });
         } else {
-            let value = Box::new(Expr::Unit);
-            lines[at].kind = StmtKind::Value(Expr::Block { body: chain, value });
+            lines[at].kind = StmtKind::Value(Expr::block(chain, Expr::Unit));
         }
         at += 1;
     }

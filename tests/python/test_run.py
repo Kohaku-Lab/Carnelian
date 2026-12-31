@@ -1373,6 +1373,49 @@ def main():
     )
 
 
+def test_a_traceback_has_the_line_inside_a_value(folder: Path):
+    """The line that calls, once for each call, and also where a function in a name is called."""
+    program = """def half(size: int, parts: int) -> int:
+    return size // parts
+
+def chosen(size: int, is_whole: bool) -> int:
+    if is_whole:
+        found = size
+    else:
+        parts = size - 3
+        found = half(size, parts)
+    return found
+
+def shares(sizes: list[int]) -> list[int]:
+    made: list[int] = []
+    for size in sizes:
+        parts = size - 3
+        made.append(half(size, parts) + 1)
+    return made
+
+def later(size: int) -> int:
+    each = lambda parts: half(size, parts)
+    size_again = size + 1
+    return each(0) + size_again
+
+def main():
+    print(CALL)
+"""
+    for call, between in [
+        ("chosen(3, False)", ["9, in chosen"]),
+        ("shares([5, 3])", ["16, in shares"]),
+        ("later(3)", ["22, in later", "20, in later"]),
+    ]:
+        code, _, err = run(folder, program.replace("CALL", call))
+        frames = ["25, in main", *between, "2, in half"]
+        assert code == 101
+        assert err == (
+            "Traceback (most recent call last):\n"
+            + "".join(f"  main.crn:{frame}\n" for frame in frames)
+            + "main.crn:2: division by zero\n"
+        )
+
+
 def test_an_error_that_comes_out_is_said_with_its_cause(folder: Path):
     program = """
 class NoNumber(Exception):

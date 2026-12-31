@@ -115,7 +115,7 @@ impl Plain<'_> {
         self.note_together(right);
         let add = result.clone().method("extend_from_slice", vec![self.looked_at(right)]);
         let body = vec![self.at_hand(start), self.at_hand(StmtKind::Value(add))];
-        Expr::Block { body, value: Box::new(result) }
+        Expr::block(body, result)
     }
 
     /// A single input to a template, already evaluated by the steps.

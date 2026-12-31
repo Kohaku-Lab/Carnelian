@@ -122,7 +122,7 @@ fn longer(one: &Expr, around: u8) -> String {
         }
 
         Expr::Function { params, gives, body } => {
-            let inside = indented(body);
+            let inside = indented(body).marked();
             let head = closure_head(params, gives.as_deref());
             bracketed(format!("{head} {{\n{inside}}}"), 0, around)
         }
@@ -138,7 +138,7 @@ fn longer(one: &Expr, around: u8) -> String {
             let (condition, yes) = (head(condition), branch(yes));
             bracketed(format!("if {condition} {yes} else {no}"), 0, around)
         }
-        Expr::Block { body, value: last } => braced(body, last, around),
+        Expr::Block { body, value: last, at } => braced(body, (last, *at), around),
         _ => of_items(one),
     }
 }
@@ -169,10 +169,10 @@ fn assertion(condition: &Expr, template: &str, args: &[Expr]) -> String {
 }
 
 /// Lines one step further in.
-fn indented(body: &[Stmt]) -> String {
+fn indented(body: &[Stmt]) -> Rust {
     let mut inside = Rust::default();
     block(&mut inside, 1, body);
-    inside.text
+    inside
 }
 
 /// `|params| -> gives`, before the lines of such a function.
@@ -241,18 +241,18 @@ fn receiver(on: &Expr) -> String {
 }
 
 /// Lines and the value behind them, in braces. A list that is collected in one line needs none.
-fn braced(body: &[Stmt], last: &Expr, around: u8) -> String {
+fn braced(body: &[Stmt], (last, at): (&Expr, Option<Span>), around: u8) -> String {
     if matches!(last, Expr::Unit) && !body.is_empty() {
-        return bracketed(format!("{{\n{}}}", indented(body)), 0, around);
+        return bracketed(format!("{{\n{}}}", indented(body).marked()), 0, around);
     }
-    let span = body.last().map_or_else(Span::default, |line| line.span);
+    let span = at.unwrap_or_default();
     let last = Stmt { kind: StmtKind::Last(last.clone()), span };
     let inside = indented(&[body, &[last]].concat());
 
     let is_list = matches!(body, [Stmt { kind: StmtKind::Collect { .. }, .. }]);
-    match is_list && inside.lines().count() == 1 {
-        true => inside.trim().to_owned(),
-        false => bracketed(format!("{{\n{inside}}}"), 0, around),
+    match is_list && inside.origins.len() == 1 {
+        true => inside.text.trim().to_owned(),
+        false => bracketed(format!("{{\n{}}}", inside.marked()), 0, around),
     }
 }
 

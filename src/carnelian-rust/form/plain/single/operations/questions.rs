@@ -122,7 +122,7 @@ impl Plain<'_> {
         let name = self.names.fresh("snapshot");
         let kind =
             StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(copy) };
-        Expr::Block { body: vec![self.at_hand(kind)], value: Box::new(Expr::Name(name)) }.borrow()
+        Expr::block(vec![self.at_hand(kind)], Expr::Name(name)).borrow()
     }
 
     /// What becomes text. A pointer says which one it is, so that what holds itself is written once.

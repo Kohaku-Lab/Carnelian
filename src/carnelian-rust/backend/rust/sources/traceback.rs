@@ -4,8 +4,9 @@ use std::backtrace::Backtrace;
 
 /// A Carnelian frame from a mapped Rust line.
 type Entry<'a> = (&'a str, usize, &'a str);
-/// One mapped line: `(rust_line, file_idx, crn_line, name_idx)`.
-type Row = (usize, usize, usize, usize);
+/// One mapped line: `(rust_line, file_idx, crn_line, name_idx, statement)`, where the last is the line of Rust
+/// that its statement begins with.
+type Row = (usize, usize, usize, usize, usize);
 /// One generated Rust file suffix and its sorted mapped rows.
 type Section<'a> = (&'a str, Vec<Row>);
 
@@ -123,7 +124,7 @@ pub fn collect<'a>(trace: &str, map: &'a str) -> Vec<Entry<'a>> {
             continue;
         };
         let norm = path.replace('\\', "/");
-        let Some(entry) = lookup(&norm, rust_line, &sections, &files, &names) else {
+        let Some((entry, statement)) = lookup(&norm, rust_line, &sections, &files, &names) else {
             is_next = false;
             continue;
         };
@@ -138,11 +139,14 @@ pub fn collect<'a>(trace: &str, map: &'a str) -> Vec<Entry<'a>> {
             continue;
         }
 
-        // The function around a closure is the same frame of the program.
-        if inside.take() != Some(entry) {
+        // The function around a closure is the same frame of the program, which is at the line in the closure.
+        let is_around = inside.is_some_and(|(last, begins): (Entry<'_>, usize)| {
+            last == entry || ((last.0, last.2) == (entry.0, entry.2) && begins == statement)
+        });
+        if !is_around {
             found.push(entry);
-            inside = is_closure(symbol).then_some(entry);
         }
+        inside = is_closure(symbol).then_some((entry, statement));
     }
 
     found.reverse();
@@ -176,10 +180,10 @@ fn parse_map<'a>(map: &'a str) -> (Vec<&'a str>, Vec<&'a str>, Vec<Section<'a>>)
     (files, names, sections)
 }
 
-/// Parses `<rust_line> <file_idx> <crn_line> <name_idx>`.
+/// Parses `<rust_line> <file_idx> <crn_line> <name_idx> <statement>`.
 fn parse_row(line: &str) -> Option<Row> {
     let mut parts = line.split(' ').map(|one| one.parse().ok());
-    Some((parts.next()??, parts.next()??, parts.next()??, parts.next()??))
+    Some((parts.next()??, parts.next()??, parts.next()??, parts.next()??, parts.next()??))
 }
 
 /// Extracts `(path, line)` from a Rust backtrace `at <path>:<line>[:<col>]` line.
@@ -196,21 +200,21 @@ fn at_line(line: &str) -> Option<(&str, usize)> {
     Some((path, num))
 }
 
-/// Looks up `(path, rust_line)` in the parsed traceback map.
+/// Looks up `(path, rust_line)` in the parsed traceback map, and the line that its statement begins with.
 fn lookup<'a>(
     path: &str,
     rust_line: usize,
     sections: &[Section<'a>],
     files: &[&'a str],
     names: &[&'a str],
-) -> Option<Entry<'a>> {
+) -> Option<(Entry<'a>, usize)> {
     let (_, rows) = sections.iter().find(|(suffix, _)| {
         path == *suffix
             || (path.ends_with(suffix) && path.as_bytes()[path.len() - suffix.len() - 1] == b'/')
     })?;
     let at = rows.binary_search_by_key(&rust_line, |row| row.0).ok()?;
-    let (_, file_idx, crn_line, name_idx) = rows[at];
-    Some((*files.get(file_idx)?, crn_line, *names.get(name_idx)?))
+    let (_, file_idx, crn_line, name_idx, statement) = rows[at];
+    Some(((*files.get(file_idx)?, crn_line, *names.get(name_idx)?), statement))
 }
 
 /// Formats frames outermost-first, folding runs of more than three identical frames.

@@ -10,9 +10,9 @@ n Account.put
 n Credit.put
 n pay
 @ src/program.rs
-10 0 4 0
-20 0 4 1
-30 0 9 2
+10 0 4 0 10
+20 0 4 1 20
+30 0 9 2 30
 ";
 
 /// The names of the frames of a backtrace with these lines, outermost first. `-` is one of others.

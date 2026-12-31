@@ -136,7 +136,7 @@ impl Expr {
     /// Lets something change the lines right inside of this one, with the value at their end as the last of them.
     pub fn change_lines(&mut self, change: impl FnOnce(&mut Vec<Stmt>)) {
         let (body, end) = match self {
-            Expr::Block { body, value } => (body, Some(value)),
+            Expr::Block { body, value, .. } => (body, Some(value)),
             Expr::Labelled { body, end, .. } => (body, end.as_mut()),
             Expr::Function { body, .. } => (body, None),
             _ => return,

@@ -77,7 +77,7 @@ impl Plain<'_> {
             result
         } else {
             let body = body.into_iter().map(|kind| Stmt { kind, span: self.span }).collect();
-            Expr::Block { body, value: Box::new(result) }
+            Expr::block(body, result)
         };
         vec![StmtKind::Value(value)]
     }

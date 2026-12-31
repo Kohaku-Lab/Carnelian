@@ -182,7 +182,7 @@ impl Plain<'_> {
 
         // A moved handle becomes a temporary that can be borrowed mutably.
         let value = match self.homes.held[line.number][at].1 {
-            crate::homes::Held::Move => Expr::Block { body: vec![], value: Box::new(value) },
+            crate::homes::Held::Move => Expr::block(vec![], value),
             _ => value,
         };
         Expr::BorrowMut(Box::new(value))

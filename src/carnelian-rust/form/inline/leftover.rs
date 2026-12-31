@@ -44,7 +44,7 @@ fn inside(value: &mut Expr, temporary: &HashSet<String>) {
 
 /// The lines of a block that gives nothing and has no names, so that it ends nothing.
 fn flat(line: &Stmt) -> Option<Vec<Stmt>> {
-    let StmtKind::Value(Expr::Block { body, value }) = &line.kind else { return None };
+    let StmtKind::Value(Expr::Block { body, value, .. }) = &line.kind else { return None };
     let is_name = |line: &Stmt| {
         let is_let = matches!(line.kind, StmtKind::Let { .. } | StmtKind::LetSome { .. });
         is_let

@@ -75,6 +75,9 @@ fn given(name: &str, lines: &[Stmt]) -> Option<Expr> {
         [] => Some(value.clone()),
         // What is still open at the end of a block would last longer than what it leads to.
         _ if holds(value) => None,
-        _ => Some(Expr::Block { body: before.to_vec(), value: Box::new(value.clone()) }),
+        _ => {
+            let (body, at) = (before.to_vec(), Some(last.span));
+            Some(Expr::Block { body, value: Box::new(value.clone()), at })
+        }
     }
 }

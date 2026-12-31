@@ -44,7 +44,7 @@ impl Plain<'_> {
             StmtKind::Let { name: name.clone(), mutable: false, ty: None, value: Some(items) };
         args.extend([Expr::Name(name), location]);
         let value = self.help(Helper::SliceSet, args);
-        Expr::Block { body: vec![self.at_hand(kind)], value: Box::new(value) }
+        Expr::block(vec![self.at_hand(kind)], value)
     }
 
     /// A slice is another container, not a reference to the first one.
@@ -86,7 +86,7 @@ impl Plain<'_> {
             no: Box::new(stop),
         };
         let kind = StmtKind::Let { mutable: false, name: "n".into(), ty: None, value: Some(len) };
-        Expr::Block { body: vec![self.at_hand(kind)], value: Box::new(check) }
+        Expr::block(vec![self.at_hand(kind)], check)
     }
 
     /// Named arguments are merged in evaluation order, without removing entries from the sources.
@@ -174,7 +174,7 @@ impl Plain<'_> {
         let body = vec![self.at_hand(kind), self.at_hand(StmtKind::Value(sort))];
         let restore = vec![list, self.moved_list(line, slots), self.places.line(self.span)];
         let value = self.help(Helper::MoveAll, restore);
-        Expr::Block { body, value: Box::new(value) }
+        Expr::block(body, value)
     }
 
     /// The same where no line of the program runs meanwhile, so that nobody can see the list.

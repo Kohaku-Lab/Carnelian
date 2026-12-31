@@ -24,7 +24,7 @@ impl Words<'_> {
         let mut body = vec![binding("__value", value, false)];
         body.push(binding("__out", Expr::Text(String::new()).to_text(), true));
         write(&mut body, ty, Expr::name("__value"), false, self.program.needs.goes_round);
-        Expr::Block { body, value: Box::new(Expr::name("__out")) }
+        Expr::block(body, Expr::name("__out"))
     }
 
     /// A field needs an adapter only where Rust's type has lost the bytes distinction.
@@ -179,7 +179,7 @@ fn sequence(
 fn once(value: Expr, again: &str, body: Vec<Stmt>) -> Stmt {
     let place = Expr::call("std::ptr::from_ref", value).method("cast", vec![]);
     let out = Expr::BorrowMut(Box::new(Expr::name("__out")));
-    let block = Expr::Block { body, value: Box::new(Expr::Unit) };
+    let block = Expr::block(body, Expr::Unit);
     let write = Expr::Closure { params: vec!["mut __out".into()], value: Box::new(block) };
     let args = vec![place, Expr::Text(again.into()), out, write];
     statement(StmtKind::Value(Expr::Call {
