@@ -1,0 +1,71 @@
+"""Names for what an optional object is, and what is done through them."""
+
+
+class Node:
+    value: int
+    next: Node | None
+
+    def grow(mutable self, by: int) -> int:
+        self.value += by
+        return self.value
+
+    def joined(mutable self, other: Node | None) -> int:
+        self.next = other
+        return self.value if other is None else self.value + other.value
+
+    def map(mutable self, by: int) -> Node:
+        self.value *= by
+        return self
+
+
+def turned(mutable head: Node) -> list[int]:
+    before: Node | None = None
+    at: Node | None = head
+    while at is not None:
+        after = at.next
+        at.next = before
+        before = at
+        at = after
+
+    all: list[int] = []
+    while before is not None:
+        all.append(before.value)
+        before = before.next
+    return all
+
+
+def last_of(mutable head: Node) -> int:
+    at: Node | None = head
+    last = 0
+    while at is not None:
+        last = at.grow(10)
+        at = at.next
+    return last
+
+
+def with_itself(mutable one: Node) -> int:
+    node: Node | None = one
+    if node is None:
+        return 0
+    print(node.map(3).value, node.map(2).grow(1), node.value)
+    return node.joined(node)
+
+
+def main():
+    end = Node(3, None)
+    middle = Node(2, end)
+    start = Node(1, middle)
+    print(last_of(start), start.value, middle.value, end.value)
+    print(turned(start), start.next is None, end.next is None)
+
+    alone = Node(4, None)
+    print(with_itself(alone))
+    if alone.next is not None:
+        print(alone.next.grow(1), alone.value)
+
+    other: Node | None = middle
+    if other is not None:
+        print(other.joined(other), other.grow(1), middle.value)
+        other = other.next
+    if other is not None:
+        print(other.grow(5), middle.value)

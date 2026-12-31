@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::form::loops::consuming::{consume, extending, testing};
-use crate::form::loops::heads::by_number;
+use crate::form::loops::heads::{by_number, gives_items};
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::source::Span;
 
@@ -28,9 +28,11 @@ fn collects(lines: &mut Vec<Stmt>, at: usize) -> bool {
     else {
         return false;
     };
-    let StmtKind::For { label, pattern, source, body, is_slice } = &lines[at].kind else {
+    let walk = &lines[at].kind;
+    let StmtKind::For { label, pattern, source, body, is_slice, is_iterator } = walk else {
         return false;
     };
+
     let Some((last, before)) = body.split_last() else { return false };
     let Some(value) = pushed(&last.kind, list) else { return false };
 
@@ -40,7 +42,11 @@ fn collects(lines: &mut Vec<Stmt>, at: usize) -> bool {
     }
 
     let (source, before) = filtered(source, pattern, label.as_deref(), before, value);
-    let source = if gives_items(&source) { source } else { source.method("into_iter", vec![]) };
+    let source = match *is_iterator || gives_items(&source) {
+        true => source,
+        false => source.method("into_iter", vec![]),
+    };
+
     let Some((items, asks)) = mapped(source, pattern, before, (value, last.span)) else {
         return false;
     };
@@ -246,26 +252,6 @@ pub(super) fn stays(value: &Expr) -> bool {
     let ways = ["Return(", "Break", "Continue", "Leave {", "OrLeave", "Try(", "Await(", "Rust"];
     let text = format!("{value:?}");
     !ways.iter().any(|way| text.contains(way))
-}
-
-/// Whether a value gives one item after the other by itself.
-pub(super) fn gives_items(source: &Expr) -> bool {
-    match source {
-        Expr::Method { name, .. } => {
-            matches!(
-                name.as_str(),
-                "iter" | "keys" | "copied" | "cloned" | "map" | "chars" | "zip" | "filter"
-            )
-        }
-        Expr::Range { to, .. } => to.is_some(),
-        Expr::Written(parts) => {
-            matches!(parts.first(), Some(Ok(text)) if text.starts_with("crn::range("))
-                || matches!(parts.as_slice(), [Err(_), Ok(dots), Err(_)] if dots == "..")
-                || matches!(parts.as_slice(), [Ok(a), Err(_), Ok(dots), Err(_), Ok(b)]
-                    if a == "(" && dots == ".." && b == ")")
-        }
-        _ => false,
-    }
 }
 
 /// Whether lines change a list that they name, or `None` where that is not clear.

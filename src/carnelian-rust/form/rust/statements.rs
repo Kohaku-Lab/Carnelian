@@ -56,6 +56,8 @@ pub enum StmtKind {
         source: Expr,
         /// Whether the items come from a slice rather than a set or dictionary.
         is_slice: bool,
+        /// Whether the source gives its items by itself, as far as that is known.
+        is_iterator: bool,
         body: Vec<Stmt>,
     },
     /// `'label: while condition { body }`, or `loop { body }`

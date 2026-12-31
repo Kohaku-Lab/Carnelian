@@ -3,9 +3,12 @@
 use std::collections::HashSet;
 
 use crate::form::inline::holds;
+use crate::form::questions::Known;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::form::tidy::going::{each_block, each_value};
+use crate::form::tidy::values::blocks::{copied_once, one_case};
 use crate::form::tidy::values::chains::{looks_there, once};
+use crate::form::tidy::values::handles::handles;
 
 /// Methods that a value gives by itself where a reference to it would.
 const BY_ITSELF: [&str; 20] = [
@@ -31,9 +34,15 @@ const BY_ITSELF: [&str; 20] = [
     "values",
 ];
 
-/// Leaves out what changes nothing in all values of these lines. `lists` are the names of lists.
-pub fn values(lines: &mut Vec<Stmt>, lists: &HashSet<String>) {
-    each_value(lines, &mut |value| shorter(value, lists));
+/// Leaves out what changes nothing in all values of these lines.
+pub fn values(lines: &mut Vec<Stmt>, known: &Known) {
+    each_block(lines, &mut |lines| {
+        copied_once(lines);
+        lines.iter_mut().for_each(one_case);
+    });
+    handles(lines, known);
+
+    each_value(lines, &mut |value| shorter(value, &known.lists));
     each_block(lines, &mut |lines| {
         // Another name for the very same thing under the same name.
         lines.retain(|line| {

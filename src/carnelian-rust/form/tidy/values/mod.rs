@@ -3,11 +3,13 @@
 //! - `twice`: borrows, copies and brackets that change nothing
 //! - `blocks`: braces at the end of others, and a name for a place that is used at once
 //! - `chains`: methods one after the other
+//! - `handles`: another handle only to look through it
 //! - `nothing`: `None` right where it is given
 //! - `owned`: what is in a copy that nobody else has, without another copy
 
 mod blocks;
 mod chains;
+mod handles;
 mod nothing;
 mod owned;
 mod twice;

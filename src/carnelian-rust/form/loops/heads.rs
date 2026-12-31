@@ -62,6 +62,7 @@ pub(super) fn by_number(lines: &mut Vec<Stmt>, at: usize) -> bool {
         pattern: one.clone(),
         source: if copied { source.method("copied", vec![]) } else { source },
         is_slice: true,
+        is_iterator: true,
         body: rest.to_vec(),
     };
     if remove {
@@ -174,6 +175,7 @@ fn gives(lines: &mut Vec<Stmt>, at: usize) {
         pattern: one.clone(),
         source: all.clone(),
         is_slice: false,
+        is_iterator: true,
         body: body.clone(),
     };
     lines[at].kind = kind;
@@ -216,4 +218,24 @@ fn is_opening(line: &StmtKind) -> bool {
         return false;
     };
     name == "borrow" && args.is_empty() && matches!(&**on, Expr::Name(_))
+}
+
+/// Whether a value gives one item after the other by itself.
+pub(super) fn gives_items(source: &Expr) -> bool {
+    match source {
+        Expr::Method { name, .. } => {
+            matches!(
+                name.as_str(),
+                "iter" | "keys" | "copied" | "cloned" | "map" | "chars" | "zip" | "filter"
+            )
+        }
+        Expr::Range { to, .. } => to.is_some(),
+        Expr::Written(parts) => {
+            matches!(parts.first(), Some(Ok(text)) if text.starts_with("crn::range("))
+                || matches!(parts.as_slice(), [Err(_), Ok(dots), Err(_)] if dots == "..")
+                || matches!(parts.as_slice(), [Ok(a), Err(_), Ok(dots), Err(_), Ok(b)]
+                    if a == "(" && dots == ".." && b == ")")
+        }
+        _ => false,
+    }
 }

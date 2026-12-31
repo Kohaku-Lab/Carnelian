@@ -154,6 +154,7 @@ fn sequence(
         pattern: pattern.into(),
         source,
         is_slice: false,
+        is_iterator: true,
         body,
     });
     let (left, right) = if set || key.is_some() { ("{", "}") } else { ("[", "]") };

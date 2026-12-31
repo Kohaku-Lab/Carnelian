@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::form::plain::Plain;
-use crate::homes::Home;
+use crate::homes::{Home, Layer};
 use crate::layout::{data_name, handle_name};
 use crate::program::Program;
 use crate::steps::Kind;
@@ -20,6 +20,10 @@ pub struct Known {
     pub lists: HashSet<String>,
     /// Lists whose elements can be copied without running user code.
     pub copyable_lists: HashSet<String>,
+    /// The names of handles to objects.
+    pub handles: HashSet<String>,
+    /// The names of optional ones.
+    pub optional_handles: HashSet<String>,
     /// The classes in Rust that have no type parameters, by their data and by their handles.
     pub typed: HashSet<String>,
     /// The names that stay when their value is used, because it is copied.
@@ -45,6 +49,18 @@ impl Known {
                 if simple_copy(item, plain.program) {
                     known.copyable_lists.insert(name.clone());
                 }
+            }
+
+            let is_shared = matches!(
+                home,
+                Home::Shared | Home::View(Layer::Pointer) | Home::Change(Layer::Pointer)
+            );
+            let is_object = |ty: &Type| matches!(ty, Type::Class(name, _) if !name.is_error);
+            if is_shared && is_object(kept.ty.bare()) {
+                let is_optional = matches!(kept.ty, Type::Maybe(_));
+                let all =
+                    if is_optional { &mut known.optional_handles } else { &mut known.handles };
+                all.insert(name.clone());
             }
 
             let is_value = kept.kind == Kind::Value;

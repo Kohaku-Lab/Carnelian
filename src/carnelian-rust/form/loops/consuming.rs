@@ -3,7 +3,8 @@
 use std::collections::HashSet;
 
 use crate::form::inline::said_in;
-use crate::form::loops::gathering::{gives_items, mentions, method, named, opposite, stays};
+use crate::form::loops::gathering::{mentions, method, named, opposite, stays};
+use crate::form::loops::heads::gives_items;
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 
 /// An immediately extended local vector can borrow an independent slice directly.

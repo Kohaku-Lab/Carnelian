@@ -120,7 +120,8 @@ impl<'a> Plain<'a> {
                 [one] => (*one).to_owned(),
                 all => format!("({})", all.join(", ")),
             };
-            let kind = StmtKind::For { label, pattern, source, is_slice, body: lines };
+            let kind =
+                StmtKind::For { label, pattern, source, is_slice, is_iterator: false, body: lines };
             return vec![Stmt { kind, span }];
         }
 

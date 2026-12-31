@@ -205,11 +205,11 @@ impl Nicer {
         }
 
         if self.values {
-            values(lines, &known.lists);
+            values(lines, known);
         }
         self.in_heads(lines);
         if self.values {
-            values(lines, &known.lists);
+            values(lines, known);
         }
 
         if self.texts {
