@@ -73,8 +73,9 @@ use shop::{best_customers, read_log, Event};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let events = read_log("shop.log")?;
-    let logins = events.iter().filter(|event| matches!(event, Event::Login { .. })).count();
-    println!("{logins} logins, {:?}", best_customers(&events, 2));
+    let is_login = |event: &&Event| matches!(event, Event::Login { .. });
+    let logins = events.borrow().iter().filter(is_login).count();
+    println!("{logins} logins, {:?}", best_customers(&events, 2).borrow());
     Ok(())
 }
 ```
@@ -158,32 +159,45 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
 `carnelian build` makes Rust that a person can read, too:
 
 ```rust
-#[derive(Clone, Debug, PartialEq)]
-pub struct User {
-    pub name: String,
-    pub score: f64,
-    pub active: bool,
-}
-
-impl User {
-    pub fn new(name: String, score: f64, active: bool) -> Self {
-        Self { name, score, active }
-    }
-}
-
-pub fn top_names(users: &[User], limit: i64) -> Vec<String> {
-    let mut active = users.iter().filter(|&u| u.active).collect::<Vec<_>>();
-    active.sort_by(|&a, &b| crn::order(b.score, a.score, 9));
-    crn::slice(&active, 0, limit).iter().map(|&u| u.name.clone()).collect()
+pub fn top_names(users: &crn::Shared<Vec<UserRef>>, limit: i64) -> crn::Shared<Vec<String>> {
+    let mut active: Vec<UserRef> = users
+        .borrow()
+        .iter()
+        .filter(|&u| u.borrow().active)
+        .map(|u| u.clone())
+        .collect();
+    crn::sort_by_key(
+        &mut active,
+        |u| u.borrow().score,
+        |a, b| crn::order(*b, *a, 9),
+    );
+    let t25: Vec<String> = crn::slice(&active, 0, limit)
+        .iter()
+        .map(|u| u.borrow().name.clone())
+        .collect();
+    crn::shared(t25)
 }
 ```
 
-There is no runtime to depend on. `crn` is a small module at the end of the same file, with only the helpers that
-this file needs: here `slice`, which counts as Python does, and `order`, which stops at a NaN and names the
-line, the `9`.
+Without another word it works as in Python: whoever has the list has the same one. `UserRef` is a handle to a `User`,
+which is a plain `struct`.
 
-Nobody has to think about who owns what. A list that is only looked at is borrowed, as `users` is above, and a
-copy is made only where something has to be kept.
+Where it has to be fast, or Rust calls it, say so in the first line. The lines below it stay as they are:
+
+```python
+def top_names(users: view list[User], limit: int = 10) -> own list[str]:
+```
+
+```rust
+pub fn top_names(users: &[UserRef], limit: i64) -> Vec<String> {
+```
+
+There is no runtime to depend on. `crn` is a small module at the end of the same file, with only the helpers that
+this file needs: here `Shared`, which several names can hold, `sort_by_key`, which asks for each key once, `slice`,
+which counts as Python does, and `order`, which stops at a NaN and names the line, the `9`.
+
+Nobody has to think about who owns what. Without a word a list or an object is shared. `view` only lends it, `own` hands
+it over, and the compiler checks that the function keeps to it.
 
 ## What is refused
 
@@ -228,9 +242,9 @@ def best(scores: list[float], count: int) -> list[float]:
 refused.crn:3:5: type: `scores` belongs to the caller, who would see the change
   |
 3 |     scores.sort(reverse=True)
-  |     ^^^^^^
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^
   = say so in the first line: mutable scores: list[float]
-  = change one of your own:   own = [one for one in scores]
+  = change one of your own:   own = clone(scores)
 ```
 
 And so is a call that can fail, when nothing says what happens then:
@@ -290,8 +304,8 @@ In Rust, `load_port` gives a `Result<i64, LoadPortError>`, and `LoadPortError` i
 | Word | Meaning |
 |---|---|
 | [`mutable`](docs/language/README.md#what-a-function-changes) | The caller sees the changes. |
-| [`own`](docs/language/README.md#what-is-copied) | Hand over the thing itself, as an argument or a result. |
-| [`view`](docs/language/README.md#results-to-look-at) | Return a reference to part of an input. |
+| [`own`](docs/language/README.md#to-hand-over) | Hand over the thing itself, as an argument or a result, or keep it in a field or a list. |
+| [`view`](docs/language/README.md#only-lent) | Only lend an argument, or return a reference to part of one. |
 | [`any`](docs/language/abstractions.md#traits) | Accept any implementation or subclass. |
 | [`raise`](docs/language/README.md#errors) | List the errors a caller may receive. |
 | [`or raise`](docs/language/README.md#errors) | Pass the error on. |
@@ -343,9 +357,13 @@ def top[T](items: list[T], count: int, score: (T) -> float) -> list[T]:
 In Rust these are what a Rust programmer would write, and Rust can use and implement them, too:
 
 ```rust
-pub trait Discount: std::fmt::Debug + DiscountCopy + 'static {
-pub fn best_price(price: f64, discounts: &[Box<dyn Discount>]) -> f64 {
-pub fn top<T: Clone>(items: &[T], count: i64, score: impl Fn(&T) -> f64) -> Vec<T> {
+pub trait Discount: std::fmt::Debug + 'static {
+pub fn best_price(price: f64, discounts: &crn::Shared<Vec<std::rc::Rc<dyn Discount>>>) -> f64 {
+pub fn top<T: Clone>(
+    items: &crn::Shared<Vec<T>>,
+    count: i64,
+    score: &std::rc::Rc<dyn Fn(&T) -> f64>,
+) -> crn::Shared<Vec<T>> {
 ```
 
 [Functions, types and what they share](docs/language/abstractions.md) has all of it.
