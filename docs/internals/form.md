@@ -175,15 +175,20 @@ Python ([the binding](python.md#the-lock-of-python)).
 
 ## Classes with others below them
 
-The data of `Dog` has that of `Animal` as a field, and `layout::field_path` is the way to each inherited one. An
-`Animal` with others below it has two handles:
+The data of `Dog` has that of `Animal` as a field, and `layout::field_path` is the way to each inherited one. That is all
+if no file has a dog where an animal is named. Otherwise `Animal` is in `Program.parents`, and has two handles:
 
 - `AnimalSelf`, a `crn::Ref<Animal>`, is for an object of this very class. The bodies of the methods stand on it.
 - `AnimalRef`, a `crn::Kin<dyn AnyAnimalKind, Animal>`, points to the same cell, whatever is in it. Its methods ask the
   object, and `borrow` gives the part that is an `Animal`. `self` becomes such a handle in a method that hands it on.
 
-The cell of each class has the trait of every class above it (`family/member.rs`). Names that begin with `__crn_` are for
-what the compiler asks: another handle, `==`, a copy, the text. A leaf has only its exact handle.
+What every family does alike is in `carnelian-std` (`own/kin`), and a file only lists what is its own:
+
+- `family!` stands behind a class with others below it. It has the methods that every kind of the class does.
+- `kind!` stands behind each class of a family. It names those above, the field that leads to each of them, and what
+  the program asks of the objects: to be shown, compared, copied or written. A leaf has only its exact handle.
+- `crn::kin::is`, `of`, `equal` and the like ask any handle. A constant or a method of the class itself is listed
+  only if some file reads it through an object.
 
 If one class of a family has parts of its own, all of them have cells that know the names for parts (`Program.rooted`), so
 that one kind of pointer fits all. A function that takes an `Animal` wherever it stands is given `&dyn At<Animal>`.

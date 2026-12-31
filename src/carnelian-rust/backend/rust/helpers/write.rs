@@ -53,6 +53,9 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
     if module.needs.contexts {
         all.push(contexts(module));
     }
+    if out.text.contains("crn::kin::") && !handles.iter().any(|one| one.contains("handles!")) {
+        all.push("pub use carnelian_std::own::kin;\n".to_owned());
+    }
     all.extend(handles);
     all.append(&mut sources);
 

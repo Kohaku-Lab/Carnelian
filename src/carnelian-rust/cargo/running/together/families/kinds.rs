@@ -15,6 +15,10 @@ use crate::types::Type;
 pub struct Families {
     /// The classes that others are a kind of.
     parents: ClassRequests,
+    /// The classes in whose place some file has an object of one below.
+    used: ClassRequests,
+    /// The names of what some file asks an object for that belongs to its class.
+    of_class: BTreeSet<String>,
     /// For each trait that Rust derives the classes whose part in others needs it.
     derived: BTreeMap<String, ClassRequests>,
     /// The classes above one with parts, whose pointers all know the names for these.
@@ -26,6 +30,13 @@ pub struct Families {
 impl Families {
     /// Notes what a file knows of them.
     pub fn note(&mut self, program: &Program, here: &Path) {
+        program.asks.used.iter().for_each(|name| self.used.note_named(here, name));
+        self.of_class.extend(program.asks.of_class.iter().cloned());
+        for class in &program.classes {
+            let taken = compared(class);
+            taken.for_each(|name| self.used.note_named(here, name));
+        }
+
         for class in program.classes.iter().chain(&program.others).filter(|one| !one.is_error) {
             if let Some(parent) = &class.parent {
                 self.parents.note_named(here, parent);
@@ -45,9 +56,14 @@ impl Families {
         }
     }
 
-    /// Whether any class is a kind of another one.
+    /// Whether any object stands in the place of one of a class above.
     pub fn is_there(&self) -> bool {
-        self.parents.is_there()
+        self.parents.meets(&self.used)
+    }
+
+    /// Whether an object of a class below one stands in its place somewhere, by the name that a file has for it.
+    fn is_open(&self, here: &Path, name: &str) -> bool {
+        self.parents.has(here, name) && self.used.has(here, name)
     }
 
     /// Whether another file has a kind of a class at `path`.
@@ -62,7 +78,7 @@ impl Families {
         let traits = program.traits.iter().map(|one| (one.name.as_str(), one.span));
         let all: Vec<_> = classes.chain(enums).chain(traits).collect();
 
-        let parents = program.classes.iter().filter(|one| self.parents.has(here, &one.name.path));
+        let parents = program.classes.iter().filter(|one| self.is_open(here, &one.name.path));
         let found = parents.flat_map(|class| {
             let names = [exact_name(&class.name), kind_name(&class.name)];
             let used = all.iter().filter(move |(name, _)| names.contains(&type_name(name)));
@@ -77,7 +93,9 @@ impl Families {
 
     /// Tells a program what holds for the classes that it knows.
     pub fn share(&self, program: &mut Program, here: &Path) {
-        program.parents = named(program, |name| self.parents.has(here, name));
+        program.asks.of_class.clone_from(&self.of_class);
+        program.extended = named(program, |name| self.parents.has(here, name));
+        program.parents = named(program, |name| self.is_open(here, name));
         if !program.parents.is_empty() {
             let parents = Arc::new(program.parents.clone());
             program.functions_mut().for_each(|one| one.parents = parents.clone());
@@ -85,12 +103,13 @@ impl Families {
 
         let is_rooted = |class: &&Class| {
             let mut line = std::iter::once(class.name.path.as_str()).chain(program.above(class));
-            line.any(|of| self.rooted.has(here, of))
+            line.any(|of| self.rooted.has(here, of) && program.parents.contains(of))
         };
         let all = program.classes.iter().chain(&program.others).filter(is_rooted);
         program.rooted = all.map(|one| one.name.path.clone()).collect();
 
-        program.staying = named(program, |name| self.staying.has(here, name));
+        let stays = |name: &str| self.staying.has(here, name) && program.parents.contains(name);
+        program.staying = named(program, stays);
 
         for (name, wanted) in &self.derived {
             for class in program.classes.iter_mut().chain(&mut program.others) {
@@ -101,12 +120,24 @@ impl Families {
         }
 
         for (key, entry) in &mut program.library {
-            let found = named(&entry.0, |name| self.parents.has_std(key, name));
+            let is_open =
+                |name: &str| self.parents.has_std(key, name) && self.used.has_std(key, name);
+            let found = named(&entry.0, is_open);
             if found != entry.0.parents {
-                Arc::make_mut(entry).0.parents = found;
+                let extended = named(&entry.0, |name| self.parents.has_std(key, name));
+                let one = &mut Arc::make_mut(entry).0;
+                (one.parents, one.extended) = (found, extended);
             }
         }
     }
+}
+
+/// The classes above that the methods take with which a class compares itself.
+fn compared(class: &Class) -> impl Iterator<Item = &str> {
+    let methods = class.methods.iter().filter(|one| one.above_of.is_none());
+    let methods = methods.filter(|one| ["__eq__", "__lt__", "__le__"].contains(&one.name.as_str()));
+    let taken = methods.filter_map(|one| one.params.first()?.ty.key());
+    taken.filter(|name| *name != class.name.path)
 }
 
 /// The classes of a program for which this holds.

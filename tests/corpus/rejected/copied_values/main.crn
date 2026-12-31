@@ -1,0 +1,10 @@
+# A function by itself is not copied either.
+def twice[T](one: T) -> list[T]:
+    return [clone(one), clone(one)]
+
+
+def main():
+    f = lambda: "x"
+    g = clone(f)
+    all = clone([f])
+    print(g(), len(all), len(twice(f)))

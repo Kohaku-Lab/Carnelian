@@ -31,7 +31,9 @@ impl File<'_> {
             doc: one.doc.clone(),
             needed,
             methods: one.methods.iter().map(|func| self.function(func, Some(&one.name))).collect(),
+
             has_any: !one.has_self,
+            is_copied: !self.program.uncopied.contains(&one.name),
             runtime: (self.path == "std/sqlite.crn" && one.name == "SqlValue")
                 .then_some("carnelian_std::sqlite::SqlValue"),
             span: one.span,
@@ -168,6 +170,7 @@ pub(super) fn abilities(
         says_at_most: says.at_most,
         says_text: says.text,
         says_repr: says.repr,
+        is_kin: false,
         span,
     }
 }

@@ -13,7 +13,8 @@ impl Checker {
     pub fn asks(&mut self, ty: &Type, ask: Ask, span: Span) {
         let mut seen = BTreeSet::new();
         self.asked_in(ty, ask, &mut seen);
-        let classes = seen.into_iter().filter(|name| self.heads.contains_key(name));
+        let classes =
+            seen.into_iter().filter(|name| ask == Ask::Copied || self.heads.contains_key(name));
         let classes: Vec<_> = classes.collect();
         if classes.is_empty() {
             return;
@@ -46,6 +47,10 @@ impl Checker {
                     self.asked_in(&self.inside(ty, &field.ty), ask, seen);
                 }
             }
+
+            Type::Any(name) if ask == Ask::Copied => {
+                seen.insert(name.clone());
+            }
             _ => {}
         }
     }
@@ -56,7 +61,7 @@ impl Checker {
         match ask {
             Ask::Shown => says.repr,
             Ask::Compared => says.equal,
-            Ask::Written => false,
+            Ask::Written | Ask::Copied => false,
         }
     }
 
@@ -77,8 +82,10 @@ impl Checker {
             for field in &class.fields {
                 self.asks(&field.ty, Ask::Shown, class.span);
                 self.asks(&field.ty, Ask::Compared, class.span);
+                self.asks(&field.ty, Ask::Copied, class.span);
             }
         }
+        self.note_copies(program);
 
         for class in program.classes.iter().filter(|one| one.parent.is_some() && !one.is_error) {
             let ty = Type::Class(class.name.clone(), Vec::new());
@@ -90,7 +97,7 @@ impl Checker {
                 .flat_map(|head| &head.params)
                 .map(|one| one.name.clone())
                 .collect();
-            for ask in Ask::ALL {
+            for ask in Ask::BELOW {
                 if self.answers(name, ask) {
                     continue;
                 }
@@ -116,12 +123,47 @@ impl Checker {
         }
     }
 
+    /// Notes the same for a copy of anything in this file, as Rust has it only for what can be copied.
+    fn note_copies(&mut self, program: &Program) {
+        let classes = program.classes.iter().filter(|one| !one.is_error);
+        let classes = classes.map(|one| (Type::Class(one.name.clone(), Vec::new()), one.span));
+        let enums = program.enums.iter().map(|one| (one.ty.clone(), one.span));
+
+        for (ty, span) in classes.chain(enums) {
+            let name = ty.key().unwrap_or_default().to_owned();
+            let above = program.classes.iter().find(|one| one.name.path == name);
+            let above = above.and_then(|one| self.heads.get(one.parent.as_ref()?));
+            let above: HashSet<String> = above
+                .into_iter()
+                .flat_map(|head| &head.params)
+                .map(|one| one.name.clone())
+                .collect();
+
+            for field in self.asked_parts(&ty, Ask::Copied) {
+                if !above.contains(&field.name) && !self.can_do(&field.ty, Ask::Copied) {
+                    self.kinds.asked.lacking.push(Lacking {
+                        class: name.clone(),
+                        field: field.name.clone(),
+                        ask: Ask::Copied,
+                        span: field.span.unwrap_or(span),
+                    });
+                }
+            }
+
+            let mut seen = BTreeSet::new();
+            self.asked_in(&ty, Ask::Copied, &mut seen);
+            seen.remove(&name);
+            self.kinds.asked.leads.insert((name, Ask::Copied), seen);
+        }
+    }
+
     /// Whether a value of this type can do it.
     fn can_do(&mut self, ty: &Type, ask: Ask) -> bool {
         match ask {
             Ask::Shown => self.can_show(ty),
             Ask::Compared => self.has_equal(ty),
             Ask::Written => self.can_record(ty, Direction::ToJson),
+            Ask::Copied => !ty.has(&|part| matches!(part, Type::Function(_) | Type::Iterator(_))),
         }
     }
 }

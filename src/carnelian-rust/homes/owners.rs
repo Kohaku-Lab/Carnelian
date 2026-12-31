@@ -128,6 +128,13 @@ impl Owned {
         Self { itself: self.inside.clone(), ..self.fresh() }
     }
 
+    /// The same where the object may be of a class below its own, which has fields that nobody sees here.
+    pub fn part_of_any(&self, reach: &Reach) -> Self {
+        let mut part = self.part();
+        part.itself.joins(&self.itself.clone().only(|ty| reach.hides(ty)));
+        part
+    }
+
     /// The same for a value of the type `ty`: only what that type can be, and can hold.
     pub fn of_type(self, ty: &Type, reach: &Reach) -> Self {
         let mut itself = Shares::default();

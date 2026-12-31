@@ -4,6 +4,9 @@ use std::collections::BTreeSet;
 
 use crate::syntax::Texts;
 
+/// The macros at the top of the crate that belong to its module `own`.
+const OWN: [&str; 3] = ["family", "handles", "kind"];
+
 /// The crate and its optional modules, for all files of one project.
 #[derive(Default)]
 pub struct Library {
@@ -29,9 +32,7 @@ impl Library {
                     self.runtime |= part == "block_on";
                 } else if prefix == 3 {
                     self.needed = true;
-                    if part.starts_with(|c: char| c.is_ascii_lowercase()) && part != "shared" {
-                        self.features.insert(part.to_owned());
-                    }
+                    self.features.extend(feature(part).map(str::to_owned));
                 } else if prefix == 6 && part == "python" {
                     self.features.insert(part.to_owned());
                 }
@@ -58,4 +59,13 @@ impl Library {
         };
         format!("carnelian-std = {{ {source}{features} }}")
     }
+}
+
+/// The optional module that a name at the top of the crate belongs to.
+fn feature(part: &str) -> Option<&str> {
+    if OWN.contains(&part) {
+        return Some("own");
+    }
+    let is_module = part.starts_with(|c: char| c.is_ascii_lowercase()) && part != "shared";
+    is_module.then_some(part)
 }

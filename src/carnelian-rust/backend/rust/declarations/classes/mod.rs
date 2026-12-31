@@ -11,5 +11,5 @@ mod written;
 
 pub use fields::enum_fields;
 pub use records::records;
-pub use shown::{cross_shown, shown};
+pub use shown::{cross_shown, debug, shown};
 pub use written::{class, class_consts, error_methods};

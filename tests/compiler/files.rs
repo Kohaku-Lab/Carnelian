@@ -78,12 +78,13 @@ fn a_class_can_be_a_kind_of_one_in_another_file_and_survives_eject() {
     cli(&["eject"]);
     assert!(!read(&folder.join("Cargo.toml")).contains("build-dependencies"));
     let src = folder.join("src");
-    assert!(read(&src.join("animals.rs")).contains("pub trait AnyAnimalKind"));
-    for (file, cell) in [("dogs", "Slot<Dog>"), ("puppies", "Slot<Puppy>")] {
+    assert!(read(&src.join("animals.rs")).contains("pub AnimalRef = AnyAnimalKind of Animal"));
+    for (file, class) in [("dogs", "DogSelf of Dog"), ("puppies", "PuppyRef of Puppy")] {
         let rust = read(&src.join(format!("pets/{file}.rs")));
-        assert!(!rust.contains("trait AnyAnimalKind"), "{rust}");
-        let is_kind = format!("impl super::super::animals::AnyAnimalKind for crn::{cell} {{");
-        assert!(rust.contains(&is_kind), "{rust}");
+        assert!(!rust.contains("AnyAnimalKind of Animal"), "{rust}");
+        assert!(rust.contains(&format!("kind! {{\n    {class}")), "{rust}");
+        let above = "in super::super::animals::AnimalRef = super::super::animals::AnyAnimalKind";
+        assert!(rust.contains(above), "{rust}");
     }
 
     for rel in ["animals.crn", "pets/dogs.crn", "pets/puppies.crn", "app.crn"] {
@@ -101,11 +102,12 @@ fn a_file_built_alone_has_the_trait_for_a_class_below_in_another_file() {
     fs::write(folder.join("Cargo.toml"), manifest).unwrap();
 
     fs::write(folder.join("animals.crn"), "class Animal:\n    name: str\n").unwrap();
-    let dogs = "from .animals import Animal\n\nclass Dog(Animal):\n    pass\n";
+    let dogs = "from .animals import Animal\n\nclass Dog(Animal):\n    pass\n\n\
+                def one(dog: Dog) -> Animal:\n    return dog\n";
     fs::write(folder.join("dogs.crn"), dogs).unwrap();
 
     let rust = output(&folder, env!("CARGO_BIN_EXE_carnelian"), &["build", "animals.crn"]);
-    assert!(rust.contains("pub trait AnyAnimalKind"), "no trait in:\n{rust}");
+    assert!(rust.contains("pub AnimalRef = AnyAnimalKind of Animal"), "no trait in:\n{rust}");
 
     let sibling = Path::new(env!("CARGO_TARGET_TMPDIR")).join("build_sibling_any_trait");
     let _ = fs::remove_dir_all(&sibling);
@@ -113,11 +115,15 @@ fn a_file_built_alone_has_the_trait_for_a_class_below_in_another_file() {
     fs::create_dir_all(sibling.join("pets")).unwrap();
     fs::write(sibling.join("Cargo.toml"), manifest).unwrap();
     fs::write(sibling.join("lib/animals.crn"), "class Animal:\n    name: str\n").unwrap();
-    let far_dogs = "from ..lib.animals import Animal\n\nclass Dog(Animal):\n    pass\n";
+    let far_dogs = "from ..lib.animals import Animal\n\nclass Dog(Animal):\n    pass\n\n\
+                    def one(dog: Dog) -> Animal:\n    return dog\n";
     fs::write(sibling.join("pets/dogs.crn"), far_dogs).unwrap();
 
     let far_rust = output(&sibling, env!("CARGO_BIN_EXE_carnelian"), &["build", "lib/animals.crn"]);
-    assert!(far_rust.contains("pub trait AnyAnimalKind"), "no trait in:\n{far_rust}");
+    assert!(
+        far_rust.contains("pub AnimalRef = AnyAnimalKind of Animal"),
+        "no trait in:\n{far_rust}"
+    );
 }
 
 #[test]
@@ -142,7 +148,8 @@ fn stand_in_pass_compiles_ancestor_of_trait_bearing_subclass() {
                impl Tag { pub fn make(id: i64) -> Self { Self { id } } }\n\
                include!(concat!(env!(\"OUT_DIR\"), \"/carnelian.rs\"));\n";
     fs::write(src.join("lib.rs"), lib).unwrap();
-    // The program is a crate of its own, which reads what a dog has from the class above.
+    // The program is a crate of its own, which reads what a dog has from the class above. What puts a dog in
+    // the place of an animal is only there, so a file says `any`.
 
     let main = [
         "use stand_in_inherit::{animals::AnimalRef, dogs::DogRef};\n\nfn main() {",
@@ -157,7 +164,8 @@ fn stand_in_pass_compiles_ancestor_of_trait_bearing_subclass() {
 
     fs::write(src.join("animals.crn"), "class Animal:\n    name: str\n").unwrap();
     let dogs = "from .animals import Animal\n\ntrait Bark:\n    def bark(self) -> str\n\n\
-                class Dog(Animal, Bark):\n    def bark(self) -> str:\n        return self.name\n";
+                class Dog(Animal, Bark):\n    def bark(self) -> str:\n        return self.name\n\n\
+                def named(pet: any Animal) -> str:\n    return pet.name\n";
     fs::write(src.join("dogs.crn"), dogs).unwrap();
     let app = "from rust.crate import Tag\nfrom .dogs import Dog\n\n\
                def main():\n    t = Tag.make(7)\n    print(Dog(\"Rex\").bark(), t.id)\n";

@@ -1,0 +1,23 @@
+# A class below gives what it has, and the one above gives something new.
+class Animal:
+    hp: int
+
+    def tags(self) -> list[str]:
+        return []
+
+
+class Dog(Animal):
+    tricks: list[str]
+
+    def tags(self) -> list[str]:
+        return self.tricks
+
+
+def use(a: Animal) -> int:
+    xs = a.tags()
+    xs.append("q")
+    return len(xs)
+
+
+def main():
+    print(use(Dog(1, ["a"])))

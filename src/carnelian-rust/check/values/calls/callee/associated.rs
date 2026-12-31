@@ -81,7 +81,9 @@ impl Checker {
         self.is_of_this_file(&of.ty, name);
         let span = how.call.span;
         let (mut kind, ty) = self.call_associated(&owner, None, class_types, name, head, how);
+
         let is_class = matches!(of.ty, Type::Class(..));
+        self.kinds.asked.of_class.insert(name.text.clone());
         if !of.may_act_or_stop() {
             called_by(&mut kind, is_class.then_some(of));
             return (kind, ty);
@@ -155,7 +157,7 @@ impl Checker {
         };
 
         if has_explicit {
-            self.copies_receiver(&key, &class_types);
+            self.copies_receiver(&key, &class_types, name.span);
         }
 
         let kind = ExprKind::CallStatic(Box::new(StaticCall {

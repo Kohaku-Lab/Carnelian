@@ -1,6 +1,7 @@
 //! A file with its values, its types and its functions.
 
 mod classes;
+mod consts;
 mod detached;
 mod enums;
 mod file;

@@ -68,9 +68,15 @@ impl ClassRequests {
         names.iter().for_each(|name| self.note_one(here, name));
     }
 
-    /// Whether any class was noted.
-    pub fn is_there(&self) -> bool {
-        !self.local.is_empty() || !self.std.is_empty()
+    /// Whether some class was noted here and there.
+    pub fn meets(&self, other: &Self) -> bool {
+        let local = |(path, all): (&PathBuf, &BTreeSet<String>)| {
+            other.local.get(path).is_some_and(|more| !all.is_disjoint(more))
+        };
+        let std = |(key, all): (&String, &BTreeSet<String>)| {
+            other.std.get(key).is_some_and(|more| !all.is_disjoint(more))
+        };
+        self.local.iter().any(local) || self.std.iter().any(std)
     }
 
     /// Whether another file needs generated items for a class at `path`.

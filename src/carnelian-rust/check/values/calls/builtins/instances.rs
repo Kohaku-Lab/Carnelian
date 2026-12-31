@@ -112,6 +112,8 @@ impl Checker {
         if !same && of.is_some_and(may_be) {
             if matches!(target, Type::Class(..)) {
                 self.kinds.tests.insert(span.start, target.clone());
+                let both = [subject, &target].into_iter().filter_map(Type::key);
+                self.kinds.asked.used.extend(both.map(str::to_owned));
             }
             return self.dynamic_test(value, target, span);
         }

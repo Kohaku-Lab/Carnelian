@@ -160,7 +160,7 @@ impl Checker {
         let gives = self.what_it_gives(function, &first);
         if function == Function::Clone {
             self.check_iterator_copy(&first, call.span);
-            self.copies_deeply(&gives);
+            self.copies_deeply(&gives, call.span);
         }
 
         if args.iter().any(|arg| arg.ty == Type::Broken) {

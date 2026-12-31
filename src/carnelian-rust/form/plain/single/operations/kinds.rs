@@ -74,17 +74,15 @@ impl Plain<'_> {
         }
         if matches!(of.bare(), Type::Class(..)) {
             let is_maybe = matches!(of, Type::Maybe(_));
-            let value = self.name(slot);
-
-            let is = |one: Expr| one.method(&format!("__crn_is::<{ty}>"), vec![]);
+            let is = |one: Expr| Expr::call(&format!("crn::kin::is::<{ty}>"), one);
             if !is_maybe {
-                return is(value);
+                return is(self.lent(slot));
             }
             let test = Expr::Closure {
                 params: vec!["one".into()],
                 value: Box::new(is(Expr::name("one"))),
             };
-            return value.method("as_ref", vec![]).method("is_some_and", vec![test]);
+            return self.name(slot).method("as_ref", vec![]).method("is_some_and", vec![test]);
         }
         let of = self.looked_at(slot);
         let id = Expr::Call { function: format!("std::any::TypeId::of::<{ty}>"), args: vec![] };
@@ -111,7 +109,7 @@ impl Plain<'_> {
         };
 
         let line = self.places.line(self.span);
-        let found = value.method(&format!("__crn_kind::<{ty}>"), vec![]);
+        let found = Expr::call(&format!("crn::kin::of::<{ty}>"), value);
         self.help(Helper::Surely, vec![found, Expr::Text(kind.to_string()), line])
     }
 }

@@ -1,7 +1,7 @@
 //! Classes and errors.
 
 use crate::backend::rust::declarations::classes::recursive;
-use crate::backend::rust::declarations::file::{lazy_static, local_static};
+use crate::backend::rust::declarations::consts::{lazy_static, local_static};
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
@@ -57,23 +57,33 @@ fn implementation(out: &mut Rust, one: &Struct, has_constructor: bool) {
     let others: Vec<_> = one.methods.iter().filter(is_there).collect();
 
     if !itself.is_empty() {
-        bodies(out, one, &others);
+        bodies(out, one, &others, false);
         out.line(0, "}\n", origin);
         out.line(0, &format!("impl {} {{", one.exact), origin);
-        bodies(out, one, &itself);
+        bodies(out, one, &itself, true);
         return out.line(0, "}", origin);
     }
 
-    bodies(out, one, &others);
+    bodies(out, one, &others, false);
     out.line(0, "}", origin);
 }
 
-/// The methods of a handle, with a line between them.
-fn bodies(out: &mut Rust, one: &Struct, methods: &[&Function]) {
-    for method in methods.iter().copied() {
-        out.line(0, "", None);
+/// The methods of a handle, with a line between them. `starts` says that nothing is before them.
+fn bodies(out: &mut Rust, one: &Struct, methods: &[&Function], starts: bool) {
+    let asked: Vec<_> = one.families.iter().flat_map(|family| &family.methods).collect();
+    let asked = |of: &Function| asked.iter().any(|one| one.function.name == of.name);
+
+    for (at, method) in methods.iter().copied().enumerate() {
+        if at > 0 || !starts {
+            out.line(0, "", None);
+        }
+
         match method.anywhere {
             Some(_) => super::handles::passes_on(out, one, method),
+            // What the family asks for is used by that.
+            None if asked(method) => {
+                function(out, 1, &Function { is_spare: false, ..method.clone() })
+            }
             None => function(out, 1, method),
         }
     }
@@ -129,7 +139,7 @@ fn members(out: &mut Rust, one: &Struct) {
     for field in one.own_fields() {
         // A class below in another file makes this part, too.
         let word = match public(field.public) {
-            "" if one.is_open => "pub(crate) ",
+            "" if one.is_extended => "pub(crate) ",
             word => word,
         };
         let text = format!("{word}{}: {},", field.name, field.ty);

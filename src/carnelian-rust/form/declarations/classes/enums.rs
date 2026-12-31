@@ -1,6 +1,6 @@
 //! The alternatives of each enum.
 
-use crate::form::declarations::classes::objects::derives;
+use crate::form::declarations::classes::objects::{derives, without_debug};
 use crate::form::declarations::file::File;
 use crate::form::declarations::traits::abilities;
 use crate::form::rust;
@@ -32,6 +32,8 @@ impl File<'_> {
         let equal =
             one.is_equal && !one.says.equal && !union.as_ref().is_some_and(|u| u.compare_numbers);
         let mut can = derives(&one.derives, equal, abilities.is_plain);
+
+        one.variants.iter().for_each(|case| without_debug(&mut can, &case.parts));
         if one.ty.is_key() && !one.says.hash && equal {
             for name in ["Eq", "Hash"] {
                 if !can.iter().any(|item| item == name) {
@@ -48,11 +50,12 @@ impl File<'_> {
             can,
             abilities,
             variants,
+
             goes_round: self.program.holds_itself(&one.name),
+            is_copied: !self.program.uncopied.contains(&one.name),
             methods,
             is_shown: false,
             consts: self.constants(&one.consts),
-
             union,
             record: words::record(self.program, &one.name),
             span: one.span,

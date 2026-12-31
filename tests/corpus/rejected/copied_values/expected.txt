@@ -1,0 +1,14 @@
+main.crn:8:9: type: a function cannot be copied
+  |
+8 |     g = clone(f)
+  |         ^^^^^^^^
+
+main.crn:9:11: type: a function cannot be copied
+  |
+9 |     all = clone([f])
+  |           ^^^^^^^^^^
+
+main.crn:10:30: type: a function cannot be copied
+   |
+10 |     print(g(), len(all), len(twice(f)))
+   |                              ^^^^^^^^

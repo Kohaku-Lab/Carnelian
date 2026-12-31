@@ -73,9 +73,12 @@ pub fn exact_name(class: &ClassName) -> String {
     format!("{}Self", super::type_name(class))
 }
 
-/// The method by which an object gives a constant of its class, or does what a method of the class does.
-pub fn by_object(name: &str) -> String {
-    format!("__crn_of_{}", name.trim_matches('_'))
+/// The function that asks an object for a constant or a method of its class, by its name in Rust.
+pub fn by_object(program: &Program, class: &str, name: &str) -> String {
+    let mut all = program.classes.iter().chain(&program.others);
+    let class = all.find(|one| one.name.path == class);
+    let kind = class.map_or_else(|| super::type_name(name), |one| kind_name(&one.name));
+    format!("{kind}::{name}")
 }
 
 /// The trait of every kind of a class.

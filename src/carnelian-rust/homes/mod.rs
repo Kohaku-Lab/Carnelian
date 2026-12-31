@@ -37,7 +37,7 @@ pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::diagnostics::{self, Diagnostic, Kind};
-use crate::homes::calls::{stands_for, stands_in, unknown, Above};
+use crate::homes::calls::{giving_more, stands_for, stands_in, unknown, Above};
 use crate::homes::flow::Flow;
 use crate::program::{Function, Program};
 use crate::source::{SourceFile, Span};
@@ -89,11 +89,14 @@ pub fn check(
         .collect();
 
     let summaries = settled(far, &bodies, &above, below, &reach);
-    let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
+    let mut found = changed(&bodies, &reach, &summaries);
+    if !found.is_empty() {
+        because(&mut found, far, &bodies, &above, &reach);
+    }
 
     // No word in the first line would let an enum change.
     let (in_enums, fixed) = lent::fixed(program, &bodies);
-    let found = found.filter(|one| fixed.iter().all(|other| other.span != one.span));
+    let found = found.into_iter().filter(|one| fixed.iter().all(|other| other.span != one.span));
     let found: Vec<Diagnostic> = found.chain(fixed.iter().cloned()).collect();
 
     let lends = lent::lends(program, &bodies, &above, &below.lends);
@@ -103,6 +106,36 @@ pub fn check(
     let found = found.into_iter().chain(lent).chain(cells).chain(unsupported);
     program.more = unknown(program, (&summaries, far), &lends);
     (found.collect(), lends, summaries)
+}
+
+/// What the functions change without saying so, by what is known of those that they call.
+fn changed(bodies: &[(String, Body)], reach: &Reach, summaries: &Summaries) -> Vec<Diagnostic> {
+    bodies.iter().flat_map(|(_, body)| Flow::new(body, reach, summaries).go().1).collect()
+}
+
+/// Adds to each of these the method because of which it is wrong, where that runs in place of the one that is called.
+fn because(
+    found: &mut [Diagnostic],
+    far: &Summaries,
+    bodies: &[(String, Body)],
+    above: &Above,
+    reach: &Reach,
+) {
+    let with = |above: &Above| settled(far, bodies, above, &Below::default(), reach);
+    let alone = with(&Vec::new());
+    let more = giving_more(&alone, above);
+    if more.is_empty() {
+        return;
+    }
+
+    let before = changed(bodies, reach, &alone);
+    for one in more {
+        let name = one.0.clone();
+        let now = changed(bodies, reach, &with(&vec![one]));
+        for wrong in found.iter_mut().filter(|one| now.contains(one) && !before.contains(one)) {
+            wrong.message += &format!(". `{name}` gives it, and may run here");
+        }
+    }
 }
 
 /// The steps of each function by its name, and what has none yet.

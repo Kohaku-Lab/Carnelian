@@ -70,6 +70,10 @@ fn a_file_is_built_with_the_classes_below_those_that_it_only_uses() {
 
     let dogs = "from .animals import Animal\n\nclass Dog(Animal):\n    tricks: int\n";
     fs::write(root.join("dogs.crn"), dogs).unwrap();
+    assert!(known().is_empty());
+
+    let home = "from .dogs import Dog\nfrom .feed import feed\n\ndef main():\n    print(feed(Dog(1, 2)))\n";
+    fs::write(root.join("home.crn"), home).unwrap();
     assert_eq!(known(), ["super::animals::Animal"]);
     fs::remove_dir_all(root).unwrap();
 }

@@ -26,7 +26,7 @@ impl Plain<'_> {
 
         let handle = layout::stored(ty);
         let args = vec![self.at_hand_or_lent(a), self.at_hand_or_lent(b)];
-        let same = Expr::Call { function: format!("{handle}::__crn_same_at"), args };
+        let same = Expr::Call { function: format!("crn::kin::same_at::<{handle}>"), args };
         Some(if op == Comparison::Differs { Expr::Not(Box::new(same)) } else { same })
     }
 
@@ -96,7 +96,7 @@ impl Plain<'_> {
     fn equality(&mut self, slot: Slot) -> Expr {
         let ty = &self.body.slots[slot].ty;
         if self.program.has_kinds(ty) {
-            return Expr::Name(format!("{}::__crn_same_at", layout::stored(ty.bare())));
+            return Expr::Name(format!("crn::kin::same_at::<{}>", layout::stored(ty.bare())));
         }
         if !self.has_equals(&self.body.slots[slot].ty) {
             return Expr::name("|one, other| *one.borrow() == *other.borrow()");
