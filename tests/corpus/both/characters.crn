@@ -11,6 +11,8 @@ def main():
     """Prints Unicode characters and values with custom separators."""
     for letter in ["a", "é", "字", "😀"]:
         print(letter, ord(letter), chr(ord(letter)), sep=" | ")
+    print(["\u0377\u0378\u0379\u037a", "\u2065", "\uffff", chr(0x10ffff)])
+    print(["\x00\x7f\xa0", "\u0301", "\u200d", "\ue000", "字", "😀"])
     print(ord(b"\xff"), end="!")
     print(end="\n")
     print(1, True, [2], "x", end=option("."), sep=option("/"))
