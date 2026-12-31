@@ -1,0 +1,31 @@
+"""Printing an error on the way out leaves it for the caller."""
+
+
+class Refused(Exception):
+    amount: int
+
+
+class Transfer:
+    def __enter__(self) -> Transfer:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None):
+        if error is not None:
+            print(error)
+            print("because of", error)
+            print("first", error, sep=": ", end="; ")
+            print("again", error, end="!\n", sep="=")
+
+
+def move(amount: int) raise Refused:
+    with Transfer():
+        if amount > 100:
+            raise Refused(amount)
+
+
+def main():
+    move(5) or stop
+    try:
+        move(500)
+    except Refused as error:
+        print("caught", error.amount)

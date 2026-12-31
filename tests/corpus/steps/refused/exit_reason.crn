@@ -16,3 +16,4 @@ class Borrowed:
         if error is not None:
             saved = clone(error)  # wrong
             print(str(saved))
+            print([error])  # wrong
