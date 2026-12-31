@@ -68,9 +68,17 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
     out.line(0, "}", None);
 
     if module.needs.contexts {
-        out.line(0, "#[doc(hidden)]\n#[allow(unused_imports)]\npub mod __crn_contexts { pub use super::crn::{Prior, LocalPrior, Recorded, Contexts, io_previous, io_failed, Pending, Cleanup, during, closed}; }", None);
-        out.line(0, "#[allow(unused_imports)]\npub use crn::Contexts;", None);
+        export_contexts(out, module);
     }
+}
+
+/// One shared Rust type per kind of history used by the project.
+fn export_contexts(out: &mut Rust, module: &Module) {
+    let local = if module.needs.local_history { "LocalPrior, " } else { "" };
+    let recorded = if module.needs.recorded { "Recorded, " } else { "" };
+    let exports = format!("Prior, {local}{recorded}Contexts, io_previous, io_failed, Pending, Cleanup, during, closed");
+    out.line(0, &format!("#[doc(hidden)]\n#[allow(unused_imports)]\npub mod __crn_contexts {{ pub use super::crn::{{{exports}}}; }}"), None);
+    out.line(0, "#[allow(unused_imports)]\npub use crn::Contexts;", None);
 }
 
 /// The definition and constructors of the parse error used throughout this project.
@@ -102,7 +110,16 @@ fn contexts(module: &Module) -> String {
         Some(path) => {
             format!("#[allow(unused_imports)]\npub use super::{path}::__crn_contexts::*;\n")
         }
-        None => without_head(include_str!("sources/contexts.rs")),
+        None => {
+            let mut source = without_head(include_str!("sources/contexts.rs"));
+            if module.needs.local_history {
+                source.push_str(&without_head(include_str!("sources/local_prior.rs")));
+            }
+            if module.needs.recorded {
+                source.push_str(&without_head(include_str!("sources/recorded.rs")));
+            }
+            source
+        }
     }
 }
 

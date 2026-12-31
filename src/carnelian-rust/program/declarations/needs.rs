@@ -65,6 +65,10 @@ pub struct Needs {
     pub parse_history: bool,
     /// A parse error retains a value that belongs to its original thread.
     pub local_parse: bool,
+    /// At least one module has a class that keeps earlier failures on this thread.
+    pub local_history: bool,
+    /// A portable error may record a local error by its name and message.
+    pub recorded: bool,
     /// Async calls that can run inside a group with cooperative cancellation.
     pub cancellable: BTreeSet<String>,
     /// Waits reached through each function, including imported functions.
@@ -104,6 +108,8 @@ impl Needs {
         self.contexts |= program.needs.contexts;
         self.parse_history |= program.needs.parse_history;
         self.local_parse |= program.needs.local_parse;
+        self.local_history |= program.needs.local_history;
+        self.recorded |= program.needs.recorded;
         self.cancellable.extend(program.needs.cancellable.iter().cloned());
         for (name, callees) in &program.needs.waits {
             self.waits.entry(name.clone()).or_default().extend(callees.iter().cloned());

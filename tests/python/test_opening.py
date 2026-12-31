@@ -106,7 +106,7 @@ fn main() {
     for plain in ("", "questions"):
         monkeypatch.setenv("CARNELIAN_PLAIN", plain)
         generated = to_rust(case)
-        assert (generated.count("crn::close(") == 1) == (not plain)
+        assert generated.count("crn::close(") == 1
         rust = f"pub mod made {{\n{generated}\n}}\n{host}"
         binary = build("closing", {"closing": rust})["closing"]
         subprocess.run([binary], check=True, cwd=tmp_path)

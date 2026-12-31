@@ -15,6 +15,9 @@ pub fn contexts(program: &mut Program, bodies: &[(String, Body)], found: &mut Ve
     program.needs.parse_history |= program.causes.edges.contains_key("ParseError");
     program.causes.settle();
     program.needs.local_parse |= program.causes.local.contains_key("ParseError");
+    let local = program.causes.edges.keys().any(|name| program.causes.local.contains_key(name));
+    program.needs.local_history |= local;
+    program.needs.recorded |= program.causes.records();
 }
 
 /// The error at one exit, after handling all catches inside these lines.
@@ -89,10 +92,12 @@ fn concurrent(program: &mut Program, body: &Body, jobs: &[Line], rows: bool) {
         let mut previous = if peer { earlier.clone() } else { BTreeSet::new() };
         previous.extend(others.map(|(_, other)| other.clone()));
 
-        if previous.is_empty() || error == "IoError" {
+        if previous.is_empty() {
             continue;
         }
-        if error == "ParseError" || program.causes.edges.contains_key(error) {
+        if error == "IoError" {
+            program.causes.before_io.extend(previous);
+        } else if error == "ParseError" || program.causes.edges.contains_key(error) {
             program.causes.edges.entry(error.clone()).or_default().extend(previous);
         }
     }
@@ -129,6 +134,7 @@ fn visit(program: &mut Program, body: &Body, lines: &[Line], found: &mut Vec<Dia
 
         for (name, span) in later {
             if name == "IoError" {
+                program.causes.before_io.extend(earlier.iter().cloned());
                 continue;
             }
             if name == "ParseError" || program.causes.edges.contains_key(&name) {
