@@ -47,6 +47,8 @@ impl Words<'_> {
             }
 
             Type::Class(..) | Type::Enum(_) => self.hash_own(value.method("hashed", vec![])),
+            Type::Sized(Size::U64) => self.help(Helper::Hash, vec![value.borrow()]),
+            Type::Sized(Size::Usize) => self.help(Helper::Hash, vec![value.cast("u64").borrow()]),
             Type::Sized(_) => self.help(Helper::Hash, vec![value.cast("i64").borrow()]),
             _ => self.help(Helper::Hash, vec![reference(ty, value)]),
         }

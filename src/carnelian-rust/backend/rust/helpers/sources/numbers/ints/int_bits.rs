@@ -5,12 +5,7 @@ fn left(a: i64, b: i64) -> Result<i64, &'static str> {
     if b < 0 {
         return Err("a negative number of steps");
     }
-    let factor = u32::try_from(b).ok().and_then(|b| 1i64.checked_shl(b)).filter(|one| *one > 0);
-    match (a, factor) {
-        (0, _) => Ok(0),
-        (_, Some(factor)) => a.checked_mul(factor).ok_or(TOO_LARGE),
-        (_, None) => Err(TOO_LARGE),
-    }
+    i64::try_from(i128::from(a) << b.min(64)).map_err(|_| TOO_LARGE)
 }
 
 /// `a >> b`.

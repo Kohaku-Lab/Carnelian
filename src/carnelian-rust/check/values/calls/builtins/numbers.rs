@@ -1,17 +1,29 @@
 //! Arithmetic functions and conversions that a class can define.
 
 use crate::check::checker::Checker;
+use crate::check::values::as_it_is;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Op};
 use crate::source::Span;
 use crate::types::builtins::Function;
 use crate::types::Type;
 
+/// The value to hash, retaining integer widths even inside a tuple.
+pub(super) fn hash_value(value: Expr) -> Expr {
+    let mut value = as_it_is(value);
+    if let ExprKind::Tuple(parts) = value.kind {
+        let parts: Vec<_> = parts.into_iter().map(hash_value).collect();
+        value.ty = Type::Tuple(parts.iter().map(|part| part.ty.clone()).collect());
+        value.kind = ExprKind::Tuple(parts);
+    }
+    value
+}
+
 /// Whether `hash` knows a number for a value or each part of its tuple.
 pub(super) fn has_number(value: &Expr) -> bool {
     match &value.kind {
         ExprKind::Tuple(parts) => parts.iter().all(has_number),
-        _ if matches!(value.ty, Type::Distinct(..)) => value.ty.is_key(),
+        _ if matches!(value.ty, Type::Distinct(..) | Type::Sized(_)) => value.ty.is_key(),
         _ => matches!(value.ty, Type::Int | Type::BigInt | Type::Bool | Type::Str | Type::Bytes),
     }
 }

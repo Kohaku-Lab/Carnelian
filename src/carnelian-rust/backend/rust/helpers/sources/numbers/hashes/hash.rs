@@ -6,9 +6,18 @@ pub trait Hashed {
     fn hashed(&self) -> i64;
 }
 
+/// The modulus of Python integer hashes on a 64-bit machine.
+const MODULUS: i64 = (1 << 61) - 1;
+
+impl Hashed for u64 {
+    fn hashed(&self) -> i64 {
+        (*self % MODULUS as u64) as i64
+    }
+}
+
 impl Hashed for i64 {
     fn hashed(&self) -> i64 {
-        match *self % ((1 << 61) - 1) {
+        match *self % MODULUS {
             -1 => -2,
             number => number,
         }

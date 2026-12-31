@@ -54,6 +54,44 @@ def main():
 """
 
 
+def test_integer_hash_keeps_unsigned_bits(tmp_path: Path):
+    """The same integer hashes alike in a machine word, a distinct type and a bigint."""
+    code, out, why = run(
+        tmp_path,
+        """type EventNo = distinct u64
+
+
+def high() -> u64:
+    rust:
+        u64::MAX
+
+
+def index() -> usize:
+    rust:
+        usize::MAX
+
+
+def wide(value: u64) -> EventNo:
+    rust:
+        EventNo(value)
+
+
+def main():
+    for n in [0, 1, 2305843009213693951, 9223372036854775807]:
+        print(hash(n), hash(bigint(n)), hash(EventNo(n)))
+    print(hash(high()), hash(wide(high())), hash(bigint(18446744073709551615)))
+    print(hash(index()))
+    print(hash((high(), 1)) == hash((wide(high()), 1)))
+    print(hash(-1), hash(bigint(-1)))
+""",
+    )
+    assert code == 0, why
+    expected = [" ".join([str(hash(n))] * 3) for n in (0, 1, 2**61 - 1, 2**63 - 1)]
+    expected.append(" ".join([str(hash(2**64 - 1))] * 3))
+    expected.extend([str(hash(2 * sys.maxsize + 1)), "True", f"{hash(-1)} {hash(-1)}"])
+    assert out.splitlines() == expected
+
+
 def test_bigint_matches_unbounded_integers(tmp_path: Path):
     """Checks both operand orders, mixed numbers, collections, parsing and cross-file calls."""
     (tmp_path / "numbers.crn").write_text("def twice(n: bigint) -> bigint:\n    return n + n\n")
@@ -97,6 +135,10 @@ def test_bigint_matches_unbounded_integers(tmp_path: Path):
         ("(-9223372036854775807 - 1) // -1", "does not fit into int"),
         ("(-9223372036854775807 - 1) // -len([1])", "does not fit into int"),
         ("bigint(2) << -1", "shift cannot be negative"),
+        ("1 << 63", "does not fit into int"),
+        ("-1 << 64", "does not fit into int"),
+        ("-2 << 63", "does not fit into int"),
+        ("0 << -1", "a negative number of steps"),
     ],
 )
 def test_checked_integer_boundaries(tmp_path: Path, expression: str, message: str):

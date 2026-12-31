@@ -74,10 +74,8 @@ pub fn of_ints(op: Op, left: i64, right: i64) -> Option<i64> {
         Op::Either => Some(left | right),
         Op::Both => Some(left & right),
         Op::Differ => Some(left ^ right),
-        Op::Left => {
-            let factor = u32::try_from(right).ok().filter(|by| *by < 63).map(|by| 1i64 << by)?;
-            left.checked_mul(factor)
-        }
+        Op::Left if right < 0 => None,
+        Op::Left => i64::try_from(i128::from(left) << right.min(64)).ok(),
         Op::Right => (right >= 0).then(|| left >> right.min(63)),
     }
 }

@@ -84,22 +84,21 @@ impl Checker {
 
     /// The values that a function gets, of which one that is gone through is a list.
     fn given_to(&mut self, function: Function, args: &[tree::Arg]) -> Vec<Expr> {
-        let takes_list = match function {
-            Function::Bytes | Function::Sum => true,
-            Function::Min | Function::Max => args.len() == 1,
-            _ => false,
-        };
+        let takes_list = function == Function::Bytes
+            || (matches!(function, Function::Min | Function::Max) && args.len() == 1);
 
-        let args = args.iter().map(|arg| match takes_list {
-            true if function == Function::Sum => {
-                let list = self.as_list(&arg.value);
+        let args = args.iter().map(|arg| &arg.value);
+        let given = args.map(|value| match function {
+            Function::Sum => {
+                let list = self.as_list(value);
                 self.all_widened(list)
             }
-            true => self.as_list(&arg.value),
-            false if function == Function::BigInt => self.value_as(&arg.value, Some(&Type::BigInt)),
-            false => self.value(&arg.value),
+            _ if takes_list => self.as_list(value),
+            Function::BigInt => self.value_as(value, Some(&Type::BigInt)),
+            Function::Hash => super::numbers::hash_value(self.value(value)),
+            _ => self.value(value),
         });
-        args.collect()
+        given.collect()
     }
 
     /// `list(value)`, which is always a new list.
