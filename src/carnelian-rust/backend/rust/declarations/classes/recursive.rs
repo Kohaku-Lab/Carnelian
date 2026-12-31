@@ -23,8 +23,13 @@ fn drop_data(out: &mut Rust, one: &Struct) {
     line(0, &format!("\nimpl{holds} Drop for {}{args} {{", one.data));
     line(1, "fn drop(&mut self) {");
 
-    if let ([field], false) = (one.links.as_slice(), one.is_open) {
+    if one.is_open {
+        let links = one.links.iter().map(|field| format!("self.{field}.take()"));
+        let links = links.collect::<Vec<_>>().join(", ");
+        line(2, &format!("crn::kin::release([{links}]);"));
+    } else if let [field] = one.links.as_slice() {
         line(2, &format!("let mut next = self.{field}.take();"));
+
         line(2, "while let Some(child) = next {");
         line(3, &format!("next = {take}(child.0).and_then(|mut data| data.{field}.take());"));
         line(2, "}");
@@ -34,28 +39,16 @@ fn drop_data(out: &mut Rust, one: &Struct) {
             line(2, &format!("work.extend(self.{field}.take());"));
         }
 
-        release(out, one, take);
-    }
-    out.line(0, "    }\n}", Some(one.span));
-}
-
-/// Goes on with what each of them leads to, unless somebody else still has it.
-fn release(out: &mut Rust, one: &Struct, take: &str) {
-    let mut line = |deep, text: &str| out.line(deep, text, Some(one.span));
-    line(2, "while let Some(child) = work.pop() {");
-
-    if one.is_open {
-        let counted = "carnelian_std::own::kin::Handle::into_counted(child.0)";
-        let level = one.families.len();
-        line(3, &format!("{counted}.__crn_links_{level}(&mut work);"));
-    } else {
+        line(2, "while let Some(child) = work.pop() {");
         line(3, &format!("if let Some(mut data) = {take}(child.0) {{"));
+
         for field in &one.links {
             line(4, &format!("work.extend(data.{field}.take());"));
         }
         line(3, "}");
+        line(2, "}");
     }
-    line(2, "}");
+    out.line(0, "    }\n}", Some(one.span));
 }
 
 /// Compares corresponding nodes, visiting each pair once even in a graph with a cycle.
@@ -63,7 +56,7 @@ fn compare(out: &mut Rust, one: &Struct) {
     let generics = one.abilities.generics.replace(": Clone", ": PartialEq");
     let args = &one.abilities.args;
     let place = match (one.is_open, one.owns_parts) {
-        (true, _) => "carnelian_std::own::kin::Handle::place",
+        (true, _) => "crn::kin::place",
         (_, true) => "crn::own::place",
         (_, false) => "crn::place",
     };
@@ -80,7 +73,9 @@ fn compare(out: &mut Rust, one: &Struct) {
         if one.links.contains(f) {
             line(3, &format!("match (&x.{f}, &y.{f}) {{"));
             line(4, "(Some(a), Some(b)) => {");
-            line(5, &format!("if seen.insert(({place}(&a.0), {place}(&b.0))) {{"));
+            let inner = if one.is_open { "" } else { ".0" };
+            let by = if one.is_open { "" } else { "&" };
+            line(5, &format!("if seen.insert(({place}({by}a{inner}), {place}({by}b{inner}))) {{"));
             match one.is_open {
                 true => line(6, "work.push((a.clone(), b.clone()));"),
                 false => line(6, "work.push((a.0.clone(), b.0.clone()));"),
@@ -108,7 +103,7 @@ fn walk(out: &mut Rust, one: &Struct) {
 
     if one.is_open {
         let exact = &one.exact;
-        line(3, &format!("match (a.__crn_kind::<{exact}>(), b.__crn_kind::<{exact}>()) {{"));
+        line(3, &format!("match (crn::kin::of::<{exact}>(&a), crn::kin::of::<{exact}>(&b)) {{"));
         line(4, "(Some(a), Some(b)) => {");
         line(5, "if !compare(&a.borrow(), &b.borrow(), &mut work) { return false; }");
         line(4, "}");

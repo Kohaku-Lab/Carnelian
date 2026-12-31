@@ -101,7 +101,7 @@ Three things are gone before a body is read. `check/declarations/shaped/` rewrit
 ## Classes below in other files
 
 A file does not know which classes of others are below its own. `cargo/running/together/families` puts together what all
-files say, before the first of them becomes Rust: which classes have others below them (`Program.parents`), which keep
+files say, before the first of them becomes Rust: which classes have an object of another one in their place (`Program.parents`), which keep
 names for their parts, which stay on one thread, and which fields cannot do what some line asks.
 
 A method below may keep, move or give more than the one above says. Then `together/settling.rs` runs `homes::check` for

@@ -1,6 +1,6 @@
 //! Objects that a program shows, compares or writes by a class above their own.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::cargo::running::together::families::records::{place, Place};
@@ -17,13 +17,20 @@ pub struct Asks {
     wanted: BTreeMap<(Place, Ask), Line>,
     /// The class above each one that has one.
     above: BTreeMap<Place, Place>,
+    /// The classes in whose place some file has an object of one below.
+    used: BTreeSet<Place>,
     /// The classes of which an object of a class below also has to do it.
     leads: BTreeMap<(Place, Ask), Vec<Place>>,
+    /// The traits with what has each of them.
+    kept: BTreeSet<(Place, Place)>,
+    /// The classes and enums with a field that cannot be copied.
+    uncopied: BTreeSet<Place>,
 }
 
 impl Asks {
     /// Notes what a file knows of them.
     pub fn note(&mut self, program: &Program, here: &Path) {
+        self.used.extend(program.asks.used.iter().map(|name| place(here, name)));
         for ((name, ask), line) in &program.asks.wanted {
             let key = (place(here, name), *ask);
             self.wanted.entry(key).or_insert_with(|| (here.to_owned(), *line));
@@ -34,10 +41,56 @@ impl Asks {
                 self.above.insert(place(here, &class.name.path), place(here, parent));
             }
         }
+        self.note_traits(program, here);
+
+        let lacking = program.asks.lacking.iter().filter(|one| one.ask == Ask::Copied);
+        self.uncopied.extend(lacking.map(|one| place(here, &one.class)));
         for ((name, ask), others) in &program.asks.leads {
             let others = others.iter().map(|one| place(here, one)).collect();
             self.leads.insert((place(here, name), *ask), others);
         }
+    }
+
+    /// Notes what has the traits of the program.
+    fn note_traits(&mut self, program: &Program, here: &Path) {
+        let classes = program.classes.iter().map(|one| (one.name.path.as_str(), &one.kept));
+        let enums = program.enums.iter().map(|one| (one.name.as_str(), &one.kept));
+        for (name, kept) in classes.chain(enums) {
+            self.kept.extend(kept.iter().map(|of| (place(here, of), place(here, name))));
+        }
+        for one in &program.added {
+            if let (Some(of), Some(name)) = (&one.contract, one.ty.key()) {
+                self.kept.insert((place(here, of), place(here, name)));
+            }
+        }
+    }
+
+    /// Tells a program which of its types have an object that cannot be copied.
+    pub fn share(&self, program: &mut Program, here: &Path) {
+        let mut all = self.uncopied.clone();
+        loop {
+            let before = all.len();
+            let inside = self.leads.iter().filter(|((_, ask), others)| {
+                *ask == Ask::Copied && others.iter().any(|one| all.contains(one))
+            });
+            let inside = inside.map(|((name, _), _)| name.clone());
+            let below = self.above.iter().filter(|(_, above)| all.contains(above));
+            let below = below.map(|(name, _)| name.clone());
+            let kept = self.kept.iter().filter(|(_, name)| all.contains(name));
+            let kept = kept.map(|(of, _)| of.clone());
+
+            let more: Vec<_> = inside.chain(below).chain(kept).collect();
+            all.extend(more);
+            if all.len() == before {
+                break;
+            }
+        }
+
+        let classes = program.classes.iter().map(|one| &one.name.path);
+        let enums = program.enums.iter().map(|one| &one.name);
+        let names = classes.chain(enums).chain(program.traits.iter().map(|one| &one.name));
+        let found = names.filter(|name| all.contains(&place(here, name))).cloned().collect();
+        program.uncopied = found;
     }
 
     /// The fields of a file that cannot do what some file asks of a class above.
@@ -51,14 +104,16 @@ impl Asks {
         let found = lacking.filter_map(|one| {
             let of = place(here, &one.class);
             let (file, line) = all.get(&(of.clone(), one.ask))?;
-            let above = &self.above.get(&of)?.1;
+            let is_named = self.wanted.contains_key(&(of.clone(), one.ask));
+            let above = self.above.get(&of).map_or(&of.1, |above| &above.1);
             let file = file.file_name().unwrap_or_default().to_string_lossy();
 
             let (cannot, does) = one.ask.words();
-            let message = format!(
-                "`{}` {cannot}, and {file}:{line} {does} any {above}, which a {} may be",
-                one.field, of.1
-            );
+            let what = match is_named || *above == of.1 {
+                true => format!("`{}`", of.1),
+                false => format!("any {above}, which a {} may be", of.1),
+            };
+            let message = format!("`{}` {cannot}, and {file}:{line} {does} {what}", one.field);
 
             let wrong = Diagnostic::new(Kind::Type, one.span, message);
             Some(match one.ask {
@@ -68,6 +123,7 @@ impl Asks {
                     wrong.or("say how in its class", write)
                 }
                 Ask::Written => wrong.or("keep it out of the text", format!("_{}", one.field)),
+                Ask::Copied => wrong.or("make a new one there", format!("{}(...)", of.1)),
             })
         });
         found.collect()
@@ -81,11 +137,14 @@ impl Asks {
 
         while let Some((one, ask)) = open.pop() {
             let line = all[&(one.clone(), ask)];
-            let below = self.above.iter().filter(|(_, above)| **above == one);
+            let is_used = self.used.contains(&one);
+            let below = self.above.iter().filter(|(_, above)| is_used && **above == one);
             let below = below.map(|(name, _)| name.clone());
             let inside = self.leads.get(&(one.clone(), ask)).into_iter().flatten().cloned();
 
-            for name in below.chain(inside) {
+            let kept = self.kept.iter().filter(|(of, _)| *of == one).map(|(_, name)| name.clone());
+
+            for name in below.chain(inside).chain(kept) {
                 let key = (name, ask);
                 if !all.contains_key(&key) {
                     all.insert(key.clone(), line);

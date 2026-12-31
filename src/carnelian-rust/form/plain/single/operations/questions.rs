@@ -100,8 +100,12 @@ impl Plain<'_> {
     /// Asks two of a class whether they are equal. `y` is a reference.
     fn equals(&self, ty: &Type, x: Expr, y: Expr) -> Expr {
         if self.program.has_kinds(ty) {
-            return x.method("__crn_equal", vec![y]);
+            return Expr::Call {
+                function: "crn::kin::equal".to_owned(),
+                args: vec![x.borrow(), y],
+            };
         }
+
         let above = ty.key().and_then(|name| layout::compared_as(self.program, name, "__eq__"));
         let y = match above {
             Some(handle) => {

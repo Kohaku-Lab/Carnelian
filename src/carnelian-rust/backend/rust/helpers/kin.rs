@@ -1,6 +1,6 @@
 //! The handle that may lead to an object of any kind of a class.
 
-use crate::form::rust::{Module, Pointers};
+use crate::form::rust::{Helper, Module, Pointers};
 
 /// The handles that may lead to any kind of a class, and the cells of their objects.
 pub fn kin(module: &Module) -> String {
@@ -14,17 +14,26 @@ pub fn kin(module: &Module) -> String {
         text += "pub type SlotOwn<T> = carnelian_std::own::Root<T>;\n\n";
     }
 
-    if module.structs.iter().any(|one| one.is_open) {
+    if members().next().is_some() {
         text += match module.pointers {
-            Pointers::Plain => {
-                "/// A pointer to an object.\npub type Counted<K> = std::rc::Rc<K>;\n\n"
-            }
+            Pointers::Plain => PLAIN,
             _ => COUNTED,
         };
-        text += KIN;
+
+        let kinds = [("Ref of Slot", false), ("OwnRef of SlotOwn", true)];
+        let kinds = kinds.iter().filter(|(_, own)| members().any(|one| one.owns_parts == *own));
+        let kinds: Vec<_> = kinds.map(|(text, _)| *text).collect();
+        text += &format!("carnelian_std::handles!({});\n", kinds.join(", "));
+
+        if module.helpers.contains(&Helper::Repr) {
+            text += SHOWN;
+        }
     }
     text
 }
+
+/// The pointer of one thread.
+const PLAIN: &str = "/// A pointer to an object.\npub type Counted<K> = std::rc::Rc<K>;\n\n";
 
 /// The pointer that Python has, too, in a crate that is built for it.
 const COUNTED: &str = "\
@@ -38,10 +47,14 @@ pub type Counted<K> = std::rc::Rc<K>;
 #[cfg(feature = \"python\")]
 pub use carnelian_std::shared::python::{Content, Crosses};
 /// A cell of any thing, as no pointer goes to another thread.
+///
+/// # Safety
+///
+/// There is nothing to keep.
 #[cfg(not(feature = \"python\"))]
-pub trait Crosses {}
+pub unsafe trait Crosses {}
 #[cfg(not(feature = \"python\"))]
-impl<C: ?Sized> Crosses for C {}
+unsafe impl<C: ?Sized> Crosses for C {}
 /// What is in a cell, which nobody asks for here.
 ///
 /// # Safety
@@ -52,64 +65,9 @@ pub unsafe trait Content { type Inner: ?Sized; }
 
 ";
 
-/// A handle that knows its object only by what every kind of a class can do.
-const KIN: &str = "\
-/// A handle to an object of a class or of one below it.
-pub struct Kin<K: ?Sized, T>(pub(super) Counted<K>, std::marker::PhantomData<fn() -> T>);
-
-#[allow(dead_code)]
-impl<K: ?Sized, T> Kin<K, T> {
-    /// The handle for a pointer.
-    pub fn __crn_of(counted: std::rc::Rc<K>) -> Self {
-        Self(carnelian_std::own::kin::Handle::wrap(counted), std::marker::PhantomData)
-    }
-
-    /// Another pointer to the object, to ask it.
-    pub fn __crn_counted(&self) -> std::rc::Rc<K> {
-        carnelian_std::own::kin::Handle::counted(&self.0)
-    }
-}
-
-#[allow(dead_code)]
-impl<K: ?Sized + carnelian_std::own::kin::Within<T>, T> Kin<K, T> {
-    /// What the object has as one of this class, to look at it.
-    pub fn borrow(&self) -> carnelian_std::own::Looking<'_, T> {
-        carnelian_std::own::kin::Handle::looking(&self.0)
-    }
-
-    /// The same, to change it.
-    pub fn borrow_mut(&self) -> carnelian_std::own::Changing<'_, T> {
-        carnelian_std::own::kin::Handle::changing(&self.0)
-    }
-}
-
-impl<K: ?Sized, T> Clone for Kin<K, T> {
-    /// Another handle to the same object.
-    fn clone(&self) -> Self { Self(self.0.clone(), std::marker::PhantomData) }
-}
-
-impl<K: ?Sized + carnelian_std::own::kin::Within<T>, T: std::fmt::Debug> std::fmt::Debug for Kin<K, T> {
-    /// Show what the object has as one of this class.
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Debug::fmt(&*self.borrow(), out)
-    }
-}
-
-impl<K: ?Sized + carnelian_std::own::kin::Within<T> + 'static, T: 'static> carnelian_std::own::At<T>
-    for Kin<K, T>
-{
-    /// The data to read.
-    fn borrow(&self) -> carnelian_std::own::Looking<'_, T> { self.borrow() }
-
-    /// The data to change.
-    fn borrow_mut(&self) -> carnelian_std::own::Changing<'_, T> { self.borrow_mut() }
-
-    /// The position of this object.
-    fn trail(&self) -> Option<carnelian_std::own::Trail<'_>> {
-        carnelian_std::own::kin::Handle::way::<T>(&self.0)
-    }
-
-    /// This handle, as the object may be of a class below.
-    fn whole(&self) -> Option<&dyn std::any::Any> { Some(self) }
+/// How the object behind any handle is written as text.
+const SHOWN: &str = "
+impl<K: ?Sized + kin::Member, T: 'static> Repr for Kin<K, T> {
+    fn write(&self, out: &mut String) { kin::Handled::member(self).write(out); }
 }
 ";

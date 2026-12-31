@@ -56,25 +56,22 @@ impl File<'_> {
             let names = at.map_or(&[][..], |at| &parts[..=at]).iter();
             names.map(|(name, ..)| name.as_str()).collect::<Vec<_>>().join(".")
         };
-        line.into_iter()
-            .map(|of| rust::Family {
-                kind: layout::kind_name(&of.name),
-                handle: layout::handle_name(&of.name),
-                data: layout::data_name(&of.name),
-                path: above(of),
-                to_json: words::record(program, &of.name).to_json,
-                to_csv: words::record(program, &of.name).to_csv,
-                crosses: program.needs.goes_to_python
-                    && layout::goes_between_threads(
-                        program,
-                        &Type::Class(of.name.clone(), Vec::new()),
-                    ),
-                compares_anywhere: compares_anywhere(program, of),
-                links: recursive_fields(of),
-                methods: self.asked(of),
-                is_top: of.parent.is_none(),
-            })
-            .collect()
+        let open = line.into_iter().filter(|of| program.parents.contains(&of.name.path));
+        open.map(|of| rust::Family {
+            kind: layout::kind_name(&of.name),
+            handle: layout::handle_name(&of.name),
+            data: layout::data_name(&of.name),
+            path: above(of),
+            to_json: words::record(program, &of.name).to_json,
+            to_csv: words::record(program, &of.name).to_csv,
+            crosses: program.needs.goes_to_python
+                && layout::goes_between_threads(program, &Type::Class(of.name.clone(), Vec::new())),
+            compares_anywhere: compares_anywhere(program, of),
+            links: recursive_fields(of),
+            methods: self.asked(of),
+            is_top: of.parent.is_none(),
+        })
+        .collect()
     }
 
     /// Shows every class that somebody may show as one of a class above it, if it can be shown.
@@ -88,7 +85,8 @@ impl File<'_> {
             }
 
             let ty = Type::Class(class.name.clone(), Vec::new());
-            let is_member = is_open(class) || class.parent.is_some();
+            let is_member =
+                is_open(class) || program.above(class).any(|of| program.parents.contains(of));
             if is_member && is_text(program, &ty, &mut Vec::new()) {
                 words.describe(&ty);
             }
@@ -129,16 +127,19 @@ impl File<'_> {
         };
         let above: Vec<&Class> = program.above(of).filter_map(find).collect();
 
+        let is_used = |name: &str| program.asks.of_class.contains(name);
         let is_new =
             |name: &str| above.iter().all(|one| one.consts.iter().all(|it| it.name != name));
-        let consts: Vec<_> = of.consts.iter().filter(|one| is_new(&one.name)).cloned().collect();
-        let consts = self.constants(&consts).into_iter().zip(&consts);
+        let consts = of.consts.iter().filter(|one| is_used(&one.name) && is_new(&one.name));
+        let consts: Vec<_> = consts.cloned().collect();
 
+        let consts = self.constants(&consts).into_iter().zip(&consts);
         let consts: Vec<_> = consts
             .map(|(made, one)| {
                 let call = if made.is_made { "()" } else { "" };
-                let name = layout::by_object(&one.name);
+                let name = layout::const_name(&one.name);
                 let by = if made.is_made && !made.thread_local { "&" } else { "" };
+
                 let function = rust::Function::asks(name, format!("{by}{}", made.ty), one.span);
                 rust::Asked { function, of: None, in_class: Some(format!("{}{call}", made.name)) }
             })
@@ -150,12 +151,11 @@ impl File<'_> {
             one.receiver.is_none() && one.generics.is_empty() && one.name != INIT
         };
 
-        let methods = of.methods.iter().filter(|one| is_static(one) && is_new(&one.name));
-        let methods = methods.map(|method| {
+        let methods = of.methods.iter().filter(|one| is_static(one) && is_used(&one.name));
+        let methods = methods.filter(|one| is_new(&one.name)).map(|method| {
             let mut function = self.head(method, Some(&of.name));
             let names = function.params.iter().map(|one| one.name.as_str()).collect::<Vec<_>>();
             let in_class = Some(format!("{}({})", function.name, names.join(", ")));
-            function.name = layout::by_object(&method.name);
             function.public = true;
             function.receiver = Some("&self");
             function.has_upper |= layout::has_upper(&function.name);

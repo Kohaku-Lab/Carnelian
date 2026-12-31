@@ -131,7 +131,10 @@ impl Plain<'_> {
         (is_lazy, by): (bool, Option<Expr>),
     ) -> Expr {
         let ty = &self.body.slots[into].ty;
-        let asked = by.map(|by| by.method(&layout::by_object(name), vec![]));
+        let asked = by.zip(of).map(|(by, of)| {
+            let by = Expr::call("crn::kin::ask", by.borrow());
+            Expr::call(&layout::by_object(self.program, of, &layout::const_name(name)), by)
+        });
         let name = layout::const_name(name);
         let name = match of {
             Some(of) => format!("{}::{name}", layout::owner_name(self.program, of)),

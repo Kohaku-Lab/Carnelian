@@ -2,8 +2,9 @@
 
 use crate::backend::rust::declarations::classes::family::{member, open};
 use crate::backend::rust::declarations::classes::{
-    class, cross_shown, enum_fields, error_methods, records, shown,
+    class, cross_shown, debug, enum_fields, error_methods, records, shown,
 };
+use crate::backend::rust::declarations::consts::constant;
 use crate::backend::rust::declarations::detached::paths::deeper;
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
@@ -12,8 +13,7 @@ use crate::backend::rust::docs::doc;
 use crate::backend::rust::errors::{error, error_set, parse_error};
 use crate::backend::rust::helpers;
 use crate::backend::rust::text::Rust;
-use crate::backend::rust::values::value;
-use crate::form::rust::{Const, Expr, Helper, Module, Struct};
+use crate::form::rust::{Helper, Module, Struct};
 use crate::layout::is_lower_type;
 use crate::source::SourceFile;
 
@@ -147,7 +147,7 @@ fn types(out: &mut Rust, module: &Module) {
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for one in &module.contracts {
         out.line(0, "", None);
-        contract(out, one, module.parents.is_some(), module.needs.copies_deeply);
+        contract(out, one, module.parents.is_some(), module.needs.copies_deeply && one.is_copied);
     }
 
     for one in &module.enums {
@@ -158,11 +158,12 @@ fn types(out: &mut Rust, module: &Module) {
             enumeration(out, one);
 
             enum_fields(out, one);
-            if module.needs.copies_deeply {
+            if module.needs.copies_deeply && one.is_copied {
                 super::classes::apart::of_enum(out, one);
             }
             abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
         }
+        debug(out, &one.can, ("", one.name.clone()), one.span);
     }
 
     structures(out, module, has_open_text);
@@ -202,99 +203,43 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
     for one in &module.structs {
         out.line(0, "", None);
         doc(out, 0, "///", &one.doc, Some(one.span));
-        match one.is_error {
-            true => {
-                error(out, one, module.needs.contexts);
-                error_methods(out, one);
-            }
-            false => class(out, one),
-        }
 
-        // What is written for a handle is for the one that knows the class.
-        let exact = Struct { name: one.exact.clone(), ..one.clone() };
-        if one.is_shown {
-            shown(out, &exact, false, module.needs.goes_round, has_open_text);
+        if one.is_error {
+            error(out, one, module.needs.contexts);
+            error_methods(out, one);
+        } else {
+            class(out, one);
+            let (generics, args) = (&one.abilities.generics, &one.abilities.args);
+            debug(out, &one.can, (generics, format!("{}{args}", one.data)), one.span);
         }
-
-        cross_shown(out, one);
-        records(out, one);
-        if module.needs.copies_deeply && !one.is_error {
-            super::classes::apart::of_class(out, one);
-        }
-
-        let mut asked = one.abilities.clone();
-        if one.is_open {
-            abilities(out, &asked.only_contracts(&one.exact), false, module.parents.as_ref());
-            (asked.contracts, asked.says_equal) = (Vec::new(), false);
-        }
-        abilities(out, &asked, has_open_text && one.is_shown, module.parents.as_ref());
-
-        open(out, one, module.needs.copies_deeply);
-        member(out, one, module.needs.copies_deeply);
+        answers(out, module, one, has_open_text);
     }
 
     module.added.iter().for_each(|one| added(out, one));
 }
 
-/// Writes a value that has a name in the whole file.
-fn constant(out: &mut Rust, one: &Const) {
-    let (vis, name, ty) = (public(one.public), &one.name, &one.ty);
-    if one.is_made {
-        let line = if one.thread_local {
-            local_static(one, vis, name)
-        } else {
-            format!("{vis}{}", lazy_static(one, name))
-        };
-        out.in_scope(name.trim_start_matches("r#"), |out| out.line(0, &line, Some(one.span)));
-    } else {
-        let given = value(&one.value, 0);
-        out.line(0, &format!("{vis}const {name}: {ty} = {given};"), Some(one.span));
+/// Writes what the objects of a class do because somebody asks for it.
+fn answers(out: &mut Rust, module: &Module, one: &Struct, has_open_text: bool) {
+    // What is written for a handle is for the one that knows the class.
+    let exact = Struct { name: one.exact.clone(), ..one.clone() };
+    if one.is_shown {
+        shown(out, &exact, false, module.needs.goes_round, has_open_text);
     }
-}
+    cross_shown(out, one);
+    records(out, one);
 
-/// A constant with pointers in it: one for each thread, or one for all of them where Python has it.
-pub(super) fn local_static(one: &Const, vis: &str, name: &str) -> String {
-    if !one.for_python {
-        return thread_static(one, vis, name);
+    let is_copied = module.needs.copies_deeply && one.is_copied;
+    if is_copied && !one.is_error {
+        super::classes::apart::of_class(out, one);
     }
-    let (ty, init) = (&one.ty, value(&one.value, 0));
-    let constant = "carnelian_std::shared::python::Constant";
-    let of_thread = thread_static(one, vis, name);
-    format!(
-        "#[cfg(feature = \"python\")]
-{vis}static {name}: {constant}<{ty}> = {constant}::new(|| {init});
-#[cfg(not(feature = \"python\"))]
-{of_thread}"
-    )
-}
 
-/// A pointer constant lives past thread teardown, which can run without Python's GIL.
-fn thread_static(one: &Const, vis: &str, name: &str) -> String {
-    let ty = &one.ty;
-    let init = value(&one.value, 0).replace('\n', "\n        ");
-    format!(
-        r#"std::thread_local! {{
-    {vis}static {name}: std::mem::ManuallyDrop<{ty}> = {{
-        {{
-            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+    let mut asked = one.abilities.clone();
+    if one.is_open {
+        abilities(out, &asked.only_contracts(&one.exact), false, module.parents.as_ref());
+        (asked.contracts, asked.says_equal, asked.is_kin) = (Vec::new(), false, true);
+    }
+    abilities(out, &asked, has_open_text && one.is_shown, module.parents.as_ref());
 
-            let here = std::thread::current().id();
-            if *OWNER.get_or_init(|| here) != here {{
-                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
-            }}
-        }}
-        std::mem::ManuallyDrop::new({init})
-    }};
-}}"#
-    )
-}
-
-/// A shared initializer, using the function directly for a call with no arguments.
-pub(super) fn lazy_static(one: &Const, name: &str) -> String {
-    let init = match &one.value {
-        Expr::Call { function, args } if args.is_empty() => function.clone(),
-        other => format!("|| {}", value(other, 0)),
-    };
-    let lock = "std::sync::LazyLock";
-    format!("static {name}: {lock}<{}> = {lock}::new({init});", one.ty)
+    open(out, one);
+    member(out, one, is_copied);
 }

@@ -153,6 +153,7 @@ impl Checker {
 
         let (mut kind, ty) = self.class_const(&owner, name)?;
         let is_class = matches!(of.ty, Type::Class(..));
+        self.kinds.asked.of_class.insert(name.text.clone());
         if !of.may_act_or_stop() {
             if let ExprKind::ClassConst { by, .. } = &mut kind {
                 *by = is_class.then(|| Box::new(of.clone()));

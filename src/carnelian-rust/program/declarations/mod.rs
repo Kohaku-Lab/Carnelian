@@ -73,9 +73,12 @@ pub struct Program {
     pub callback_errors: BTreeMap<Vec<String>, (String, Span)>,
     /// The methods that do more with what they get than the one above says, which is in another file.
     pub more: Vec<More>,
-    /// Those of the classes known here that others in the project are a kind of. Nobody knows it before every file
-    /// was checked.
+    /// The classes in whose place the project has objects of others. Nobody knows it before every file was checked.
     pub parents: BTreeSet<String>,
+    /// The classes that others have as the one above them, whether or not an object of these ever stands for one.
+    pub extended: BTreeSet<String>,
+    /// The classes, enums and traits of which some object cannot be copied, as it has a function in it.
+    pub uncopied: BTreeSet<String>,
     /// Those that have a class with parts in their family, so that all pointers to it know names for parts.
     pub rooted: BTreeSet<String>,
     /// The classes with one below them whose objects stay on one thread.
@@ -100,8 +103,7 @@ pub struct Program {
 }
 
 impl Program {
-    /// Whether a function takes the argument at a place wherever that stands: it only uses the thing while it
-    /// runs, and somewhere in the project one stands right in something else.
+    /// Whether a function takes an argument wherever that stands. It only uses it, and one has such a place.
     pub fn takes_anywhere(&self, function: &str, at: usize, ty: &Type) -> bool {
         self.needs.placed.contains(&ty.to_string())
             && self.lends.get(function).is_some_and(|all| all.contains(&at))

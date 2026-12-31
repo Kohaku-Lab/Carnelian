@@ -245,7 +245,7 @@ impl Flow<'_> {
                 let owned = args.get(*at).map(|arg| self.of(*arg)).unwrap_or_default();
                 match summary.takes.get(*at) == Some(ty) {
                     true => owned,
-                    false => owned.part(),
+                    false => owned.part_of_any(self.reach),
                 }
             }
             Owner::File(_) | Owner::View(_) => Owned::by(owner, ty, self.reach),

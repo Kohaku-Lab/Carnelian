@@ -276,6 +276,55 @@ def test_what_a_class_below_gives_is_not_changed_behind_its_back(tmp_path: Path)
     assert (code, out.strip(), wrong) == (0, "['x']", "")
 
 
+def test_a_class_below_gives_what_the_one_above_has_no_field_for(tmp_path: Path):
+    """Nothing in the class above says that an object may have such a list in it."""
+    above = "class Animal:\n    hp: int\n\n    def tags(self) -> list[str]:\n        return []\n"
+    below = (
+        "from .animals import Animal\n\n\nclass Dog(Animal):\n    tricks: list[str]\n\n"
+        "    def tags(self) -> list[str]:\n        return self.tricks\n"
+    )
+    use = "from .animals import Animal\n\n\ndef use(a: Animal) -> int:\n    xs = a.tags()\n"
+    main = (
+        "from .dogs import Dog\nfrom .uses import use\n\n\n"
+        "def main():\n    print(use(Dog(1, [])))\n"
+    )
+
+    only_read = use + "    return len(xs)\n"
+    write(tmp_path, {"animals": above, "dogs": below, "uses": only_read})
+    assert run(tmp_path, main) == (0, "0\n", "")
+
+    changed = use + '    xs.append("x")\n    return len(xs)\n'
+    write(tmp_path, {"animals": above, "dogs": below, "uses": changed})
+    code, out, wrong = run(tmp_path, main)
+    assert (code, out) == (1, "")
+    assert wrong.startswith("dogs.crn:7:9: type: `tags` gives something that others have")
+    assert "uses.crn:6 calls that one" in wrong
+
+
+def test_a_function_in_another_file_is_told_where_somebody_copies_it(tmp_path: Path):
+    """Whoever only has such an object, and copies others, is not asked for more."""
+    rules = (
+        "trait Rule:\n    def allows(self, n: int) -> bool\n\n\n"
+        "class Less(Rule):\n    most: int\n\n"
+        "    def allows(self, n: int) -> bool:\n        return n < self.most\n"
+    )
+    by = (
+        "from .rules import Rule\n\n\nclass By(Rule):\n    test: (int) -> bool\n\n"
+        "    def allows(self, n: int) -> bool:\n        return self.test(n)\n"
+    )
+    main = (
+        "from .by import By\nfrom .rules import Less, Rule\n\n\ndef main():\n"
+        "    all: list[any Rule] = [Less(3), By(lambda n: n > 5)]\n    more = clone({what})\n"
+        "    print([one.allows(9) for one in all])\n"
+    )
+    write(tmp_path, {"rules": rules, "by": by})
+    assert run(tmp_path, main.format(what="Less(3)")) == (0, "[False, True]\n", "")
+
+    code, out, wrong = run(tmp_path, main.format(what="all"))
+    assert (code, out) == (1, "")
+    assert wrong.startswith("by.crn:5:5: type: `test` cannot be copied, and main.crn:7 copies `By`")
+
+
 def test_a_thing_in_another_one_is_not_kept_by_a_class_below(tmp_path: Path):
     """The caller has no pointer to give, and only the class below wants one."""
     above = (
@@ -293,7 +342,7 @@ def test_a_thing_in_another_one_is_not_kept_by_a_class_below(tmp_path: Path):
     write(tmp_path, {"animals": ANIMAL + above, "dogs": DOG + below, "uses": use})
     code, _, wrong = run(tmp_path, MAIN + '    d = Dog("d")\n    print(d.name)\n')
     assert code == 1
-    assert wrong.startswith("uses.crn:5:19: type: `f.first` stands right in a list or a dict")
+    assert wrong.startswith("uses.crn:5:19: type: `f.first` stands right in another object")
 
 
 @pytest.mark.parametrize(

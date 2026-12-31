@@ -61,13 +61,15 @@ impl Plain<'_> {
 
     /// Data transferred out of its only pointer.
     pub(super) fn taken(&mut self, ty: &Type, name: Expr) -> Expr {
-        let name = match self.program.has_kinds(ty) {
-            true => {
+        let name = match ty.bare() {
+            Type::Class(of, _) if self.program.has_kinds(ty) => {
                 let line = self.places.line(self.span);
                 let class = Expr::Text(ty.bare().to_string());
-                self.help(Helper::Exactly, vec![name.method("__crn_exact", vec![]), class, line])
+                let exact = format!("crn::kin::exact::<{}>", layout::exact_name(of));
+                let exact = Expr::call(&exact, name);
+                self.help(Helper::Exactly, vec![exact, class, line])
             }
-            false => name,
+            _ => name,
         };
         let of_class = |pointer: &dyn Fn(&str) -> String| {
             let from = format!("{}::from", pointer(&layout::rust(ty, Home::Own)));

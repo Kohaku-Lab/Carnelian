@@ -41,9 +41,17 @@ const DOGS: &str = "from .animals import Animal\n\nclass Dog(Animal):\n    trick
 /// A function in a folder further in, which knows nothing of dogs.
 const FEED: &str = "from ..animals import Animal\n\ndef feed(a: Animal) -> int:\n    return a.hp\n";
 
+/// A file that gives a dog to it.
+const HOME: &str = "from .dogs import Dog\nfrom .far.feed import feed\n\n\
+                    def main():\n    print(feed(Dog(1, 2)))\n";
+
 #[test]
 fn every_file_knows_which_classes_have_others_below_them() {
-    let all = [("animals.crn", ANIMALS), ("dogs.crn", DOGS), ("far/feed.crn", FEED)];
+    let mut all = vec![("animals.crn", ANIMALS), ("dogs.crn", DOGS), ("far/feed.crn", FEED)];
+    // Nobody has a dog where an animal is named.
+    assert!(project(&all).iter().all(|one| one.parents.is_empty()));
+
+    all.push(("home.crn", HOME));
     let found = project(&all);
 
     assert_eq!(parents(&found[0]), ["Animal"]);
@@ -55,11 +63,16 @@ fn every_file_knows_which_classes_have_others_below_them() {
 
 #[test]
 fn only_classes_between_others_and_their_kinds_count() {
-    let puppies = "from .dogs import Dog\n\nclass Puppy(Dog):\n    age: int\n";
+    let puppies =
+        "from .animals import Animal\nfrom .dogs import Dog\n\nclass Puppy(Dog):\n    age: int\n\n\
+                   def name(one: Animal) -> int:\n    return one.hp\n\n\
+                   def play(one: Dog) -> int:\n    return name(one)\n\n\
+                   def both(one: Puppy) -> int:\n    return play(one)\n";
     let found = project(&[("animals.crn", ANIMALS), ("dogs.crn", DOGS), ("puppies.crn", puppies)]);
     assert_eq!(parents(&found[1]), ["Dog", "super::animals::Animal"]);
 
-    let one = "class _Base:\n    hp: int\n\nclass Leaf(_Base):\n    size: int\n";
+    let one = "class _Base:\n    hp: int\n\nclass Leaf(_Base):\n    size: int\n\n\
+               def add(one: Leaf) -> int:\n    all: list[_Base] = [one]\n    return len(all)\n";
     assert_eq!(parents(&project(&[("one.crn", one)])[0]), ["_Base"]);
 }
 
@@ -75,7 +88,8 @@ fn nothing_is_below_a_class_that_nobody_is_a_kind_of() {
 #[test]
 fn what_stands_right_in_a_place_is_of_that_very_class() {
     let family = "class Animal:\n    hp: int\n\nclass Dog(Animal):\n    tricks: int\n\n\
-                  class Home:\n    pet: Animal\n    last: Animal | None\n    own_pet: own Animal\n    dog: Dog\n";
+                  class Home:\n    pet: Animal\n    last: Animal | None\n    own_pet: own Animal\n    dog: Dog\n\n\
+                  def move(mutable home: Home):\n    home.pet = home.dog\n";
     let program = project(&[("family.crn", family)]).remove(0);
     let home = program.classes.iter().find(|one| one.name.path == "Home").unwrap();
 

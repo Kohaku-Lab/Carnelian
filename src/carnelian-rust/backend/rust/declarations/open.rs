@@ -194,8 +194,11 @@ pub fn abilities(
         let call = format!("{}{asks}", same.unwrap_or_default());
         has("PartialEq", ["fn eq(&self, other: &Self) -> bool {", &call]);
     }
+
     if one.says_hash {
-        out.line(0, &format!("\nimpl Eq for {} {{}}", one.name), origin);
+        if !one.is_kin {
+            out.line(0, &format!("\nimpl Eq for {} {{}}", one.name), origin);
+        }
         let head = "fn hash<H: std::hash::Hasher>(&self, state: &mut H) {";
         one_method(out, one, "std::hash::Hash", [head, "state.write_i64(self.hashed());"]);
     }

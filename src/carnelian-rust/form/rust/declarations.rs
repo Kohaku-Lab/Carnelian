@@ -20,6 +20,10 @@ pub struct Struct {
     pub above: Vec<Above>,
     /// Whether others in the project are a kind of it, which make its part themselves.
     pub is_open: bool,
+    /// Whether others have it as the one above them, which read its private fields.
+    pub is_extended: bool,
+    /// Whether all in it can be copied.
+    pub is_copied: bool,
     /// The handle to an object of exactly this class. Where it is not open there is no other.
     pub exact: String,
     /// What it is a kind of, the nearest first. An open class is one of itself.
@@ -126,6 +130,8 @@ pub struct Abilities {
     pub says_at_most: bool,
     pub says_text: bool,
     pub says_repr: bool,
+    /// Whether this is about the handle for any kind of a class.
+    pub is_kin: bool,
     pub span: Span,
 }
 
@@ -140,6 +146,8 @@ pub struct Contract {
     pub methods: Vec<Function>,
     /// Whether there may be a value of any type that has it.
     pub has_any: bool,
+    /// Whether every such value can be copied.
+    pub is_copied: bool,
     pub runtime: Option<&'static str>,
     pub span: Span,
 }
@@ -175,6 +183,8 @@ pub struct Enum {
     pub variants: Vec<Variant>,
     /// Whether something in one may lead back to it.
     pub goes_round: bool,
+    /// Whether all in it can be copied.
+    pub is_copied: bool,
     pub record: Record,
     /// Whether the program writes one as text.
     pub is_shown: bool,

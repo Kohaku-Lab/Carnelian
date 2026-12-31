@@ -550,10 +550,12 @@ that changes the same object: Rust stops a program that changes what is still bo
 `Player::new(...)` makes the data alone, and `PlayerRef::from(player)` or `player.into()` puts it behind a pointer.
 
 A subclass has its parent as a field with the name of that class. For `class Dog(Animal)` read `dog.borrow().animal.name`,
-and for a `Puppy` below it `puppy.borrow().dog.animal.name`. If a class has subclasses, `AnimalRef` can lead to an
-object of any of them: `AnimalRef::from(dog.clone())` is the same dog, and `pet.borrow().name` reads what it has as an
-animal. `AnimalSelf` is for an object that is an `Animal` and nothing below. Such a project needs the feature `own` of
-`carnelian-std`.
+and for a `Puppy` below it `puppy.borrow().dog.animal.name`.
+
+Where a program gives a dog to something that takes an `Animal`, `AnimalRef` can lead to an object of any subclass:
+`AnimalRef::from(dog.clone())` is the same dog, and `pet.borrow().name` reads what it has as an animal. `AnimalSelf` is
+for an object that is an `Animal` and nothing below. Such a project needs the feature `own` of `carnelian-std`. If only
+your Rust does this, write `any Animal` somewhere in the `.crn` files. Without either, both are ordinary classes.
 
 ### Shared, lent or handed over
 

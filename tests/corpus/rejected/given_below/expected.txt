@@ -1,0 +1,6 @@
+main.crn:18:5: type: `xs` may be in `a`, which belongs to the caller, who would see the change. `Dog.tags` gives it, and may run here
+   |
+18 |     xs.append("q")
+   |     ^^^^^^^^^^^^^^
+   = say so in the first line: mutable a: Animal
+   = change one of your own:   own = clone(xs)

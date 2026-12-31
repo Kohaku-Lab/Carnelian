@@ -87,6 +87,7 @@ impl Shared {
         causes::share(&mut self.causes, program, here);
 
         self.families.share(program, here);
+        self.asks.share(program, here);
         self.shown.share(&mut program.shown, here);
 
         let mut shared = BTreeMap::new();

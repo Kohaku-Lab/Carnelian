@@ -6,5 +6,5 @@
 mod above;
 mod giving;
 
-pub use above::{above, stands_for, stands_in, unknown, Above};
+pub use above::{above, giving_more, stands_for, stands_in, unknown, Above};
 pub use giving::Summary;

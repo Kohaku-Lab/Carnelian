@@ -1,0 +1,79 @@
+# Objects with a function in them, in a program that copies others.
+class Animal:
+    name: str
+
+
+class Dog(Animal):
+    tricks: list[str]
+
+
+class Widget:
+    label: str
+
+    def draw(self) -> str:
+        return self.label
+
+
+class Button(Widget):
+    on_click: () -> str
+
+    def draw(self) -> str:
+        return self.label + self.on_click()
+
+
+class Window:
+    root: Widget
+    last: Button
+
+
+class Holder[T]:
+    item: T
+
+
+class Many:
+    all: Holder[() -> int]
+
+
+enum Act:
+    Call(f: () -> str)
+    Nothing
+
+
+trait Rule:
+    def allows(self, n: int) -> bool
+
+
+class Less(Rule):
+    most: int
+
+    def allows(self, n: int) -> bool:
+        return n < self.most
+
+
+class By(Rule):
+    test: (int) -> bool
+
+    def allows(self, n: int) -> bool:
+        return self.test(n)
+
+
+def shown(act: Act) -> str:
+    match act:
+        case Act.Call(f):
+            return f()
+        case Act.Nothing:
+            return "nothing"
+
+
+def main():
+    pets: list[Animal] = [Dog("Rex", ["sit"]), Animal("Cow")]
+    copied = clone(pets)
+    pets[0].name = "Max"
+    print(copied, pets[0].name)
+
+    window = Window(Button("a", lambda: "!"), Button("b", lambda: "?"))
+    print(window.root.draw(), window.last.draw())
+
+    rules: list[any Rule] = [Less(3), By(lambda n: n > 5)]
+    print([one.allows(9) for one in rules], shown(Act.Call(lambda: "called")), shown(Act.Nothing))
+    print(Many(Holder(lambda: 4)).all.item(), clone(Holder(3)).item)

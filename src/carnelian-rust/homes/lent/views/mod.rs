@@ -81,7 +81,13 @@ fn taken(body: &Body, slot: Slot, line: &Line, within: Option<&(String, String)>
         _ => None,
     };
 
-    let place = within.map_or_else(|| "a list or a dict".to_owned(), |(of, _)| format!("a `{of}`"));
+    let field = name.rsplit_once('.').map(|(_, field)| field).filter(|one| !one.ends_with(']'));
+    let place = match (within, field) {
+        (Some((of, _)), _) => format!("a `{of}`"),
+        (None, Some(_)) => "another object".to_owned(),
+        (None, None) => "a list or a dict".to_owned(),
+    };
+
     let message = match who.as_deref().and_then(|who| who.rsplit(['.', ':']).next()) {
         Some(who) => {
             format!("{what} stands right in {place}, and `{who}` would keep it elsewhere, too")
@@ -96,12 +102,18 @@ fn taken(body: &Body, slot: Slot, line: &Line, within: Option<&(String, String)>
             .or("let the enum have a pointer", variant.clone());
     }
 
+    let ty = &body.slots[slot].ty;
+    let (means, write) = match field {
+        Some(field) => ("let it have a pointer", format!("{field}: {ty}")),
+        None => ("let the list have pointers", format!("list[{ty}]")),
+    };
+
     // Whoever gets a copy would change that, and not what stands in the list.
     match line.step {
         Step::Leave { .. } => wrong.or("give its number", "-> int".to_owned()),
         _ => wrong.or("put a copy there", format!("clone({name})")),
     }
-    .or("let the list have pointers", format!("list[{}]", body.slots[slot].ty))
+    .or(means, write)
 }
 
 /// Says that a name for something that stands in a list or an enum would be one for something else, too.

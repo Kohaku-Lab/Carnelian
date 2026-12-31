@@ -80,7 +80,7 @@ fn maker_of_data(out: &mut Rust, one: &Struct, maker: &Function) {
     let take = |object: &str| {
         let object = match one.is_open {
             true => format!(
-                "{object}.__crn_taken::<{}>().expect(\"a new object is of this class\")",
+                "crn::kin::of::<{}>({object}).expect(\"a new object is of this class\")",
                 one.exact
             ),
             false => object.to_owned(),

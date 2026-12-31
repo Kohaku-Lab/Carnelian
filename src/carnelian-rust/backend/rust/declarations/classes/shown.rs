@@ -4,6 +4,7 @@ use crate::backend::rust::declarations::classes::written::has_lower_type_param;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::form::rust::Struct;
+use crate::source::Span;
 
 /// Writes how an object is written as text, which is how the program makes it.
 pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, open_text: bool) {
@@ -16,7 +17,10 @@ pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, o
         }
     }
 
-    write_repr(out, one, is_foreign, goes_round, delegate);
+    // `kind!` writes that of the handle for the file of the class.
+    if is_foreign || !delegate || one.families.is_empty() {
+        write_repr(out, one, is_foreign, goes_round, delegate);
+    }
 }
 
 /// The handle guards circular references and delegates to its data.
@@ -136,5 +140,20 @@ fn readers(out: &mut Rust, one: &Struct) {
         }
         line(1, "}");
     }
+    line(0, "}");
+}
+
+/// Writes the `Debug` that Rust does not derive for something with a function in it, which is no more than its name.
+pub fn debug(out: &mut Rust, can: &[String], (generics, name): (&str, String), span: Span) {
+    if can.iter().any(|one| one == "Debug") {
+        return;
+    }
+    let mut line = |deep: usize, text: &str| out.line(deep, text, Some(span));
+    let short = name.split('<').next().unwrap_or_default();
+    line(0, "");
+    line(0, &format!("impl{generics} std::fmt::Debug for {name} {{"));
+    line(1, "fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {");
+    line(2, &format!("out.write_str({short:?})"));
+    line(1, "}");
     line(0, "}");
 }

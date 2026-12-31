@@ -47,7 +47,7 @@ impl Plain<'_> {
         self.settled.insert(slot);
         let inside = self.made(line);
         self.settled.remove(&slot);
-        let found = Expr::call(&format!("{handle}::__crn_at"), place);
+        let found = Expr::call(&format!("crn::kin::at::<{handle}>"), place);
         Expr::Choose {
             condition: Box::new(Expr::IsLet {
                 pattern: format!("Some({name})"),
@@ -72,12 +72,14 @@ impl Plain<'_> {
                 let by = (!self.settled.contains(&args[0])).then(|| self.name(args[0]));
                 self.constant(into, Some(class), name, (*lazy, by))
             }
-            Does::Static { name, open, by_object: true, .. }
+            Does::Static { class, name, open, by_object: true, .. }
                 if !self.settled.contains(args.last().expect("an object")) =>
             {
                 let (of, args) = args.split_last().expect("an object");
                 let args = self.arguments(line, args, open, 0);
-                self.name(*of).method(&layout::by_object(name), args)
+                let of = Expr::call("crn::kin::ask", self.lent(*of));
+                let function = layout::by_object(self.program, class, &layout::method_name(name));
+                Expr::Call { function, args: std::iter::once(of).chain(args).collect() }
             }
 
             Does::Static { class, class_types, name, types, open, by_object, .. } => {
@@ -118,7 +120,7 @@ impl Plain<'_> {
         let is_open = self.program.parents.contains(class);
         if name == "__eq__" && is_open && args.iter().any(|slot| self.stands(*slot)) {
             let args = args.iter().map(|slot| self.at_hand_or_lent(*slot)).collect();
-            let function = format!("{}::__crn_same_at", self.owner(class));
+            let function = format!("crn::kin::same_at::<{}>", self.owner(class));
             return Expr::Call { function, args };
         }
 
@@ -140,9 +142,12 @@ impl Plain<'_> {
 
         // Which of two is asked first depends on what they are.
         let is_equality = name == "equals" && self.program.parents.contains(class);
-        let name = if is_equality { "__crn_equal".to_owned() } else { name };
         let of = self.receiver(line, args[0]);
         let args = self.arguments(line, args, open, 1);
+        if is_equality {
+            let args = std::iter::once(of.borrow()).chain(args).collect();
+            return Expr::Call { function: "crn::kin::equal".to_owned(), args };
+        }
         of.method(&(name + &in_brackets(types)), args)
     }
 

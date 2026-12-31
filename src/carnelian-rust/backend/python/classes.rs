@@ -226,11 +226,11 @@ pub fn goes_over(one: &PyClass, held: &str) -> [String; 2] {
     };
 
     let wrapped =
-        format!("value.__crn_taken::<super::{exact}>().expect(\"a new object is of this class\")");
+        format!("carnelian_std::own::kin::of::<super::{exact}>(value).expect(\"a new object is of this class\")");
     let sent = format!(
         "\
-let Some(value) = self.__crn_kind::<super::{exact}>() else {{
-    let message = format!(\"cannot export {{}} as {}\", self.__crn_counted().__crn_name());
+let Some(value) = carnelian_std::own::kin::of::<super::{exact}>(self) else {{
+    let message = format!(\"cannot export {{}} as {}\", carnelian_std::own::kin::name(self));
     return Err(pyo3::exceptions::PyTypeError::new_err(message));
 }};
 Ok(pyo3::Py::new(py, {name} {{ value: {held} }})?.into_any())",

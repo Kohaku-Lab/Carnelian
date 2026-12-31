@@ -17,9 +17,7 @@ impl File<'_> {
         let name = layout::handle_name(&one.name);
         let mut abilities = abilities(name.clone(), one.says, &one.generics, one.span);
         abilities.place = place(self.program, one);
-        abilities.is_error = one.is_error;
-        abilities.compared_as = self.compared_as(one);
-
+        (abilities.is_error, abilities.compared_as) = (one.is_error, self.compared_as(one));
         let methods = self.methods(&one.name, &one.kept, &one.methods, &mut abilities);
 
         let mut fields = self.members(one);
@@ -41,6 +39,8 @@ impl File<'_> {
 
             above: self.parts_above(one),
             is_open: self.program.parents.contains(&one.name.path),
+            is_copied: !self.program.uncopied.contains(&one.name.path),
+            is_extended: self.program.extended.contains(&one.name.path),
             exact: self.exact(one),
             families: self.families(one),
             record,
@@ -198,13 +198,18 @@ impl File<'_> {
     }
 }
 
-/// The traits that Rust derives for the data of a class. A function in it cannot be shown.
+/// The traits that Rust derives for the data of a class.
 fn derived(one: &program::Class) -> Vec<String> {
     let mut can = derives(&one.derives, one.is_equal && !one.says.equal, false);
-    if one.fields.iter().any(|field| field.ty.has(&|ty| matches!(ty, Type::Function(_)))) {
+    without_debug(&mut can, &one.fields);
+    can
+}
+
+/// Rust does not derive `Debug` for what has a function in it.
+pub(super) fn without_debug(can: &mut Vec<String>, fields: &[program::Param]) {
+    if fields.iter().any(|field| field.ty.has(&|ty| matches!(ty, Type::Function(_)))) {
         can.retain(|name| name != "Debug");
     }
-    can
 }
 
 /// The traits derived directly on the data.

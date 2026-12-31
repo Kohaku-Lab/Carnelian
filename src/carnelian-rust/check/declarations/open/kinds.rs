@@ -40,6 +40,8 @@ impl Checker {
         if !self.can_be_any(&full, name) {
             return Type::Broken;
         }
+        // Rust may have one that no file here knows.
+        self.kinds.asked.used.insert(full.clone());
         self.own_type(&full)
     }
 
@@ -161,6 +163,9 @@ impl Checker {
             return value;
         }
 
+        if matches!(wanted.bare(), Type::Class(..)) {
+            self.kinds.asked.used.insert(of.to_owned());
+        }
         let span = value.span;
         Expr { kind: ExprKind::AsAny(Box::new(value)), ty: wanted.bare().clone(), span }
     }

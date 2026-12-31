@@ -42,11 +42,17 @@ unsafe impl<T> Content for Root<T> {
 }
 
 /// A cell with something that every thread may use. What every kind of a class can do asks for it.
-pub trait Crosses {}
+///
+/// # Safety
+///
+/// All that is in the cell is `Send` and `Sync`.
+pub unsafe trait Crosses {}
 
-impl<T: Send + Sync> Crosses for RefCell<T> {}
+// SAFETY: the bounds say so.
+unsafe impl<T: Send + Sync> Crosses for RefCell<T> {}
+// SAFETY: the same.
 #[cfg(feature = "own")]
-impl<T: Send + Sync> Crosses for Root<T> {}
+unsafe impl<T: Send + Sync> Crosses for Root<T> {}
 
 // SAFETY: the counts, the borrow flag and the names for parts change only on a thread that is attached to
 // the owner, so its GIL orders the changes. `Send` lets another thread change or drop the value; `Sync`

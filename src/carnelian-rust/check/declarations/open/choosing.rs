@@ -82,7 +82,7 @@ impl Checker {
             self.can_leave(&ty, span);
             self.can_all(name, head, imported, one, &ty, span);
             self.record_call(key, &ty, span);
-            self.copy_bound(key, &one.name, &ty);
+            self.copy_bound(key, &one.name, &ty, span);
         }
 
         // What a type of a crate can do depends on what it is made for.
@@ -93,8 +93,14 @@ impl Checker {
         Head { params: params.collect(), gives: self.renewed(&head.gives), gives_own, ..head }
     }
 
-    /// The open types inside a value that `clone` copies, directly or through a call.
-    pub fn copies_deeply(&mut self, ty: &Type) {
+    /// Notes what `clone` copies, directly or through a call, and the open types inside of it.
+    pub fn copies_deeply(&mut self, ty: &Type, span: Span) {
+        if ty.has(&|part| matches!(part, Type::Function(_))) {
+            let message = "a function cannot be copied";
+            self.wrong(Kind::Type, span, message);
+        }
+        self.asks(ty, Ask::Copied, span);
+
         let copied = self.copied_types.entry(self.at.clone()).or_default();
         for name in self.open.keys() {
             if ty.has(&|part| matches!(part, Type::Param(one) if &one.name == name)) {
@@ -104,21 +110,21 @@ impl Checker {
     }
 
     /// What the caller must copy for this type parameter of the callee.
-    fn copy_bound(&mut self, key: &(Option<String>, String), name: &str, ty: &Type) {
+    fn copy_bound(&mut self, key: &(Option<String>, String), name: &str, ty: &Type, span: Span) {
         if self.copied_types.get(key).is_some_and(|all| all.contains(name)) {
-            self.copies_deeply(ty);
+            self.copies_deeply(ty, span);
         }
     }
 
     /// Class parameters chosen on the receiver rather than by the method arguments.
-    pub fn copies_receiver(&mut self, key: &(Option<String>, String), args: &[Type]) {
+    pub fn copies_receiver(&mut self, key: &(Option<String>, String), args: &[Type], span: Span) {
         let Some(class) = &key.0 else { return };
         let Some(copied) = self.copied_types.get(key) else { return };
         let params = self.open_classes.get(class).into_iter().flatten();
         let actual: Vec<_> =
             params.zip(args).filter_map(|(p, ty)| copied.contains(&p.name).then_some(ty)).collect();
         for ty in actual {
-            self.copies_deeply(ty);
+            self.copies_deeply(ty, span);
         }
     }
 

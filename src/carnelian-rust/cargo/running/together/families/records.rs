@@ -21,6 +21,8 @@ pub struct Records {
     asked: BTreeSet<(Place, Direction)>,
     /// The class above each one that has one.
     above: BTreeMap<Place, Place>,
+    /// The classes in whose place some file has an object of one below.
+    used: BTreeSet<Place>,
     /// What stands in the public fields of these classes.
     held: BTreeMap<Place, BTreeSet<Place>>,
 }
@@ -28,6 +30,7 @@ pub struct Records {
 impl Records {
     /// Notes which classes need conversions.
     pub fn note(&mut self, program: &Program, here: &Path) {
+        self.used.extend(program.asks.used.iter().map(|name| place(here, name)));
         for (name, direction) in &program.records {
             self.ask(&place(here, name), *direction, name.contains("::"));
         }
@@ -65,7 +68,8 @@ impl Records {
     fn settle(&mut self) {
         let mut open: Vec<_> = self.asked.iter().cloned().collect();
         while let Some((one, direction)) = open.pop() {
-            let below = self.above.iter().filter(|(_, above)| **above == one).map(|(name, _)| name);
+            let below = self.above.iter().filter(|(_, above)| **above == one && self.is_open(&one));
+            let below = below.map(|(name, _)| name);
             let mut more: Vec<Place> = match direction {
                 Direction::ToJson => below.cloned().collect(),
                 // A row has the columns of the class that the table is for.
@@ -85,6 +89,11 @@ impl Records {
                 }
             }
         }
+    }
+
+    /// Whether an object of a class below may stand for one of this class, or of one above it.
+    fn is_open(&self, one: &Place) -> bool {
+        std::iter::successors(Some(one), |of| self.above.get(*of)).any(|of| self.used.contains(of))
     }
 
     /// Whether a class has another one above it.

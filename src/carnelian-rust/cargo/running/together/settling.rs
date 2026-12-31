@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::cargo::running::together::families::place;
+use crate::cargo::running::together::families::{place, Families};
 use crate::cargo::running::together::paths::{between, norm_path};
 use crate::cargo::Crates;
 use crate::check::moved;
@@ -53,6 +53,11 @@ pub fn settle(all: &mut [&mut Checked], is_open: bool) -> Vec<(usize, Vec<Diagno
     if !hidden.is_empty() {
         return hidden.iter().map(|(at, one)| (*at, vec![homes::more(one.span)])).collect();
     }
+
+    // A file that knows no class below one takes its objects for no more than they are there.
+    let mut families = Families::default();
+    all.iter().for_each(|one| families.note(&one.program, &one.path));
+    all.iter_mut().for_each(|one| families.share(&mut one.program, &one.path));
 
     let before: Vec<Checked> = all.iter().map(|one| (**one).clone()).collect();
     let found = again(all, &|_, _| true);

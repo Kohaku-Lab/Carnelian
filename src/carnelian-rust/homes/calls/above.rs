@@ -34,6 +34,18 @@ pub fn stands_for(summaries: &mut Summaries, name: &str, own: &Summary) {
     known.joins(&own);
 }
 
+/// The methods that give more of what they get than one above them, by what each function does by itself.
+pub fn giving_more(own: &Summaries, above: &Above) -> Above {
+    let gives_more = |name: &str, of: &String| {
+        let (Some(one), Some(known)) = (own.get(name), own.get(of)) else { return false };
+        let mut both = known.gives.clone();
+        both.joins(&one.taking(&known.takes).gives);
+        both != known.gives
+    };
+    let more = above.iter().filter(|(name, all)| all.iter().any(|of| gives_more(name, of)));
+    more.cloned().collect()
+}
+
 /// Methods that give, keep or move more than the one above says, where that is called in another file.
 pub fn unknown(
     program: &Program,

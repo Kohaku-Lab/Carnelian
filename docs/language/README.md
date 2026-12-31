@@ -732,7 +732,7 @@ def two_rows() -> list[list[str]]:
 ```
 
 The copy has everything once, as `copy.deepcopy` of Python does: an object that stands in two places of `a` is
-one object in both places of `clone(a)`.
+one object in both places of `clone(a)`. A function cannot be copied, nor an object that has one in a field.
 
 Two words make a place faster. Without them a program means the same, so add them where time matters.
 
