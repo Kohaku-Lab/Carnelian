@@ -14,7 +14,7 @@ pub use declarations::{
     Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Kinds, Record, RecordField, Struct,
     Union, Variant,
 };
-pub use functions::{Function, Param};
+pub use functions::{Function, Param, Producer};
 pub use helpers::Helper;
 pub use module::{
     Copy, Detached, Entry, EntryParam, Failure, Module, Pointers, Rounds, Scan, Standard, Why,

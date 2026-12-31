@@ -1,9 +1,57 @@
 """Calling, advancing and closing functions that give one item at a time."""
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from test_run import run
+
+
+def test_explain_names_copies_kept_by_the_producer(tmp_path: Path):
+    """Borrowed text and bytes are copied at the call, not shared lists or owned inputs."""
+    code = """def lengths(title: str, data: bytes, names: list[str], last: own str) -> yield int:
+    yield len(title)
+    yield len(data)
+    yield len(names)
+    yield len(last)
+"""
+    (tmp_path / "main.crn").write_text(code, encoding="utf-8")
+    said = subprocess.check_output(
+        [sys.executable, "-m", "carnelian", "explain", "main.crn"], cwd=tmp_path, encoding="utf-8"
+    )
+    assert "main.crn:1:13: copy: `title` is copied" in said
+    assert "main.crn:1:25: copy: `data` is copied" in said
+    assert said.endswith("2 values are copied\n")
+
+
+def test_producer_keeps_handles_after_the_call(tmp_path: Path):
+    """Even a class used in an owned field must outlive the call that makes a producer."""
+    program = """class Player:
+    hp: int
+
+
+class Team:
+    lead: own Player
+
+
+def scores(p: Player, mutable g: Iterator[int]) -> yield int:
+    yield p.hp
+    yield next(g)
+
+
+def values() -> yield int:
+    yield 3
+
+
+def main():
+    p = Player(1)
+    g = values()
+    stream = scores(p, g)
+    p.hp += 1
+    print(list(stream), next(g, 0))
+"""
+    assert run(tmp_path, program) == (0, "[2, 3] 0\n", "")
 
 
 def test_arguments_are_eager_but_the_body_waits(tmp_path: Path):

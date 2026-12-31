@@ -22,8 +22,8 @@ pub fn lends(program: &Program, bodies: &[(String, Body)], above: &Above) -> Len
 
     for (one, class) in program.all_functions() {
         let Some(all) = lends.get_mut(&name_of(&one.name, class)) else { continue };
-        // Others may run while it waits, and what a mark makes of it takes pointers.
-        if one.is_async || !one.decorators.is_empty() {
+        // A producer, pending call or decorator can retain its arguments.
+        if one.yields || one.is_async || !one.decorators.is_empty() {
             all.clear();
         }
     }
