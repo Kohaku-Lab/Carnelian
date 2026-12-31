@@ -52,93 +52,89 @@ call Part(Append)(team, t20)
 make t21 = Int(0)
 name t22 = team[t21]
 name weakest = t22
-name t23 = team
-make t24 = Int(0)
-name t25 = t24
+make t23 = Int(0)
+name t24 = t23
 loop 1:
-  call t26 = Count(t23)
-  call t27 = Compare(Less)(t25, t26)
-  if not t27:
+  call t25 = Count(team)
+  call t26 = Compare(Less)(t24, t25)
+  if not t26:
     leave behind 1
-  name t28 = t23[t25]
-  make t29 = Int(1)
-  call t30 = Compute(Add)(t25, t29)
-  put t25 = t30
-  name player#2 = t28
-  name t31 = player#2.hp
-  name t32 = weakest.hp
-  call t33 = Compare(Less)(t31, t32)
-  if t33:
+  name t27 = team[t24]
+  make t28 = Int(1)
+  call t29 = Compute(Add)(t24, t28)
+  put t24 = t29
+  name player#2 = t27
+  name t30 = player#2.hp
+  name t31 = weakest.hp
+  call t32 = Compare(Less)(t30, t31)
+  if t32:
     put weakest = player#2
   call LetGo(player#2)
 name old#3 = weakest.hp
-make t34 = Int(5)
-call t35 = Compute(Add)(old#3, t34)
-put weakest.hp = t35
-name t36 = weakest.name
-make t37 = Int(1)
-name t38 = team[t37]
-name t39 = t38.hp
-call LetGo(t38)
-call t40 = Builtin(Len)(team)
-call Builtin(Print)(t36, t39, t40)
-name t41 = team
-make t42 = Int(0)
-name t43 = t42
+make t33 = Int(5)
+call t34 = Compute(Add)(old#3, t33)
+put weakest.hp = t34
+name t35 = weakest.name
+make t36 = Int(1)
+name t37 = team[t36]
+name t38 = t37.hp
+call LetGo(t37)
+call t39 = Builtin(Len)(team)
+call Builtin(Print)(t35, t38, t39)
+make t40 = Int(0)
+name t41 = t40
 loop 2:
-  call t44 = Count(t41)
-  call t45 = Compare(Less)(t43, t44)
-  if not t45:
+  call t42 = Count(team)
+  call t43 = Compare(Less)(t41, t42)
+  if not t43:
     leave behind 2
-  name t46 = t41[t43]
-  make t47 = Int(1)
-  call t48 = Compute(Add)(t43, t47)
-  put t43 = t48
-  name player#4 = t46
+  name t44 = team[t41]
+  make t45 = Int(1)
+  call t46 = Compute(Add)(t41, t45)
+  put t41 = t46
+  name player#4 = t44
   name old#5 = player#4.hp
-  make t49 = Int(2)
-  call t50 = Compute(Multiply)(old#5, t49)
-  put player#4.hp = t50
+  make t47 = Int(2)
+  call t48 = Compute(Multiply)(old#5, t47)
+  put player#4.hp = t48
   call LetGo(player#4)
-make t51 = []
-name t52 = team
-make t53 = Int(0)
-name t54 = t53
+make t49 = []
+make t50 = Int(0)
+name t51 = t50
 loop 3:
-  call t55 = Count(t52)
-  call t56 = Compare(Less)(t54, t55)
-  if not t56:
+  call t52 = Count(team)
+  call t53 = Compare(Less)(t51, t52)
+  if not t53:
     leave behind 3
-  name t57 = t52[t54]
-  make t58 = Int(1)
-  call t59 = Compute(Add)(t54, t58)
-  put t54 = t59
-  name player#6 = t57
-  name t60 = player#6.hp
+  name t54 = team[t51]
+  make t55 = Int(1)
+  call t56 = Compute(Add)(t51, t55)
+  put t51 = t56
+  name player#6 = t54
+  name t57 = player#6.hp
   call LetGo(player#6)
-  call Part(Append)(t51, t60)
-call Builtin(Print)(t51)
+  call Part(Append)(t49, t57)
+call Builtin(Print)(t49)
 call Builtin(Print)(team)
 call heal(team)
-name t61 = weakest.hp
+name t58 = weakest.hp
 call LetGo(weakest)
-call Builtin(Print)(t61)
+call Builtin(Print)(t58)
 call catch_up(team, team)
-make t62 = []
-name t63 = team
-make t64 = Int(0)
-name t65 = t64
+make t59 = []
+make t60 = Int(0)
+name t61 = t60
 loop 4:
-  call t66 = Count(t63)
-  call t67 = Compare(Less)(t65, t66)
-  if not t67:
+  call t62 = Count(team)
+  call t63 = Compare(Less)(t61, t62)
+  if not t63:
     leave behind 4
-  name t68 = t63[t65]
-  make t69 = Int(1)
-  call t70 = Compute(Add)(t65, t69)
-  put t65 = t70
-  name p = t68
-  name t71 = p.hp
+  name t64 = team[t61]
+  make t65 = Int(1)
+  call t66 = Compute(Add)(t61, t65)
+  put t61 = t66
+  name p = t64
+  name t67 = p.hp
   call LetGo(p)
-  call Part(Append)(t62, t71)
-call Builtin(Print)(t62)
+  call Part(Append)(t59, t67)
+call Builtin(Print)(t59)

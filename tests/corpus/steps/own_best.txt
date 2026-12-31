@@ -32,384 +32,374 @@ make t37 = [t33, t34, t35, t36]
 call t38 = named(t37)
 name team = t38
 make t39 = []
-name t40 = team
-make t41 = Int(0)
-name t42 = t41
+make t40 = Int(0)
+name t41 = t40
 loop 1:
-  call t43 = Count(t40)
-  call t44 = Compare(Less)(t42, t43)
-  if not t44:
+  call t42 = Count(team)
+  call t43 = Compare(Less)(t41, t42)
+  if not t43:
     leave behind 1
-  name t45 = t40[t42]
-  make t46 = Int(1)
-  call t47 = Compute(Add)(t42, t46)
-  put t42 = t47
-  name one#1 = t45
-  name t48 = one#1.hp
+  name t44 = team[t41]
+  make t45 = Int(1)
+  call t46 = Compute(Add)(t41, t45)
+  put t41 = t46
+  name one#1 = t44
+  name t47 = one#1.hp
   call LetGo(one#1)
-  call Part(Append)(t39, t48)
+  call Part(Append)(t39, t47)
 call Builtin(Print)(t39)
-make t49 = Nothing
-call t50 = Count(team)
-make t51 = Int(0)
-make t52 = Int(1)
-call walk53 = Range { is_back: false }(t51, t50, t52)
+make t48 = Nothing
+call t49 = Count(team)
+make t50 = Int(0)
+make t51 = Int(1)
+call walk52 = Range { is_back: false }(t50, t49, t51)
 loop 2:
-  call t54 = Next(walk53)
-  open t54 as Some(t55), or
+  call t53 = Next(walk52)
+  open t53 as Some(t54), or
     leave behind 2
-  name one#2 = team[t55]
-  name t56 = one#2.hp
+  name one#2 = team[t54]
+  name t55 = one#2.hp
   call LetGo(one#2)
-  call t57 = Consider { is_last: false }(t49, t56, t55)
-  put t49 = t57
-call t58 = Winner(t49)
-name t59 = team[t58]
-name low = t59
+  call t56 = Consider { is_last: false }(t48, t55, t54)
+  put t48 = t56
+call t57 = Winner(t48)
+name t58 = team[t57]
+name low = t58
 name old#4 = low.hp
-make t60 = Int(10)
-call t61 = Compute(Add)(old#4, t60)
-put low.hp = t61
-name t62 = low.name
+make t59 = Int(10)
+call t60 = Compute(Add)(old#4, t59)
+put low.hp = t60
+name t61 = low.name
 call LetGo(low)
-make t63 = Nothing
-call t64 = Count(team)
-make t65 = Int(0)
-make t66 = Int(1)
-call walk67 = Range { is_back: false }(t65, t64, t66)
+make t62 = Nothing
+call t63 = Count(team)
+make t64 = Int(0)
+make t65 = Int(1)
+call walk66 = Range { is_back: false }(t64, t63, t65)
 loop 3:
-  call t68 = Next(walk67)
-  open t68 as Some(t69), or
+  call t67 = Next(walk66)
+  open t67 as Some(t68), or
     leave behind 3
-  name one#5 = team[t69]
-  name t70 = one#5.hp
+  name one#5 = team[t68]
+  name t69 = one#5.hp
   call LetGo(one#5)
-  call t71 = Consider { is_last: true }(t63, t70, t69)
-  put t63 = t71
-call t72 = Winner(t63)
-name t73 = team[t72]
-name t74 = t73.name
-call LetGo(t73)
-make t75 = []
-name t76 = team
-make t77 = Int(0)
-name t78 = t77
+  call t70 = Consider { is_last: true }(t62, t69, t68)
+  put t62 = t70
+call t71 = Winner(t62)
+name t72 = team[t71]
+name t73 = t72.name
+call LetGo(t72)
+make t74 = []
+make t75 = Int(0)
+name t76 = t75
 loop 4:
-  call t79 = Count(t76)
-  call t80 = Compare(Less)(t78, t79)
-  if not t80:
+  call t77 = Count(team)
+  call t78 = Compare(Less)(t76, t77)
+  if not t78:
     leave behind 4
-  name t81 = t76[t78]
-  make t82 = Int(1)
-  call t83 = Compute(Add)(t78, t82)
-  put t78 = t83
-  name one#6 = t81
-  name t84 = one#6.hp
+  name t79 = team[t76]
+  make t80 = Int(1)
+  call t81 = Compute(Add)(t76, t80)
+  put t76 = t81
+  name one#6 = t79
+  name t82 = one#6.hp
   call LetGo(one#6)
-  call Part(Append)(t75, t84)
-call Builtin(Print)(t62, t74, t75)
-make t85 = Nothing
-call t86 = Count(team)
-make t87 = Int(0)
-make t88 = Int(1)
-call walk89 = Range { is_back: false }(t87, t86, t88)
+  call Part(Append)(t74, t82)
+call Builtin(Print)(t61, t73, t74)
+make t83 = Nothing
+call t84 = Count(team)
+make t85 = Int(0)
+make t86 = Int(1)
+call walk87 = Range { is_back: false }(t85, t84, t86)
 loop 5:
-  call t90 = Next(walk89)
-  open t90 as Some(t91), or
+  call t88 = Next(walk87)
+  open t88 as Some(t89), or
     leave behind 5
-  name one#7 = team[t91]
-  name t92 = one#7.hp
+  name one#7 = team[t89]
+  name t90 = one#7.hp
   call LetGo(one#7)
-  make t93 = Int(100)
-  call t94 = Compute(FloorDivide)(t92, t93)
-  call t95 = Consider { is_last: true }(t85, t94, t91)
-  put t85 = t95
-call t96 = Winner(t85)
-name t97 = team[t96]
-name t98 = t97.name
-call LetGo(t97)
-make t99 = Nothing
-call t100 = Count(team)
-make t101 = Int(0)
-make t102 = Int(1)
-call walk103 = Range { is_back: false }(t101, t100, t102)
+  make t91 = Int(100)
+  call t92 = Compute(FloorDivide)(t90, t91)
+  call t93 = Consider { is_last: true }(t83, t92, t89)
+  put t83 = t93
+call t94 = Winner(t83)
+name t95 = team[t94]
+name t96 = t95.name
+call LetGo(t95)
+make t97 = Nothing
+call t98 = Count(team)
+make t99 = Int(0)
+make t100 = Int(1)
+call walk101 = Range { is_back: false }(t99, t98, t100)
 loop 6:
-  call t104 = Next(walk103)
-  open t104 as Some(t105), or
+  call t102 = Next(walk101)
+  open t102 as Some(t103), or
     leave behind 6
-  name one#8 = team[t105]
-  name t106 = one#8.name
+  name one#8 = team[t103]
+  name t104 = one#8.name
   call LetGo(one#8)
-  call t107 = Consider { is_last: false }(t99, t106, t105)
-  put t99 = t107
-call t108 = Winner(t99)
-name t109 = team[t108]
-name t110 = t109.name
-call LetGo(t109)
-call Builtin(Print)(t98, t110)
-make t111 = Text("eve")
-make t112 = [t111]
-call t113 = named(t112)
-call t114 = HandsOver(t113)
-call Part(Extend)(team, t114)
-make t115 = Text("fay")
-make t116 = Text("gus")
-make t117 = [t115, t116]
-call t118 = named(t117)
-name more = t118
-call t119 = HandsOver(more)
-call Part(Extend)(team, t119)
-make t120 = Int(0)
-make t121 = Text("di")
-make t122 = Int(9)
-call t123 = new Player(t121, t122)
-call t124 = HandsOver(t123)
-call Part(Insert)(team, t120, t124)
-make t125 = []
-name t126 = team
-make t127 = Int(0)
-name t128 = t127
+  call t105 = Consider { is_last: false }(t97, t104, t103)
+  put t97 = t105
+call t106 = Winner(t97)
+name t107 = team[t106]
+name t108 = t107.name
+call LetGo(t107)
+call Builtin(Print)(t96, t108)
+make t109 = Text("eve")
+make t110 = [t109]
+call t111 = named(t110)
+call t112 = HandsOver(t111)
+call Part(Extend)(team, t112)
+make t113 = Text("fay")
+make t114 = Text("gus")
+make t115 = [t113, t114]
+call t116 = named(t115)
+name more = t116
+call t117 = HandsOver(more)
+call Part(Extend)(team, t117)
+make t118 = Int(0)
+make t119 = Text("di")
+make t120 = Int(9)
+call t121 = new Player(t119, t120)
+call t122 = HandsOver(t121)
+call Part(Insert)(team, t118, t122)
+make t123 = []
+make t124 = Int(0)
+name t125 = t124
 loop 7:
-  call t129 = Count(t126)
-  call t130 = Compare(Less)(t128, t129)
-  if not t130:
+  call t126 = Count(team)
+  call t127 = Compare(Less)(t125, t126)
+  if not t127:
     leave behind 7
-  name t131 = t126[t128]
-  make t132 = Int(1)
-  call t133 = Compute(Add)(t128, t132)
-  put t128 = t133
-  name one#10 = t131
-  name t134 = one#10.name
+  name t128 = team[t125]
+  make t129 = Int(1)
+  call t130 = Compute(Add)(t125, t129)
+  put t125 = t130
+  name one#10 = t128
+  name t131 = one#10.name
   call LetGo(one#10)
-  call Part(Append)(t125, t134)
-call Builtin(Print)(t125)
-call t135 = Part(Pop)(team)
-call t136 = Holds(t135)
-name t137 = t136.name
-call t138 = Builtin(Len)(team)
-call Builtin(Print)(t137, t138)
-make t139 = {}
-name by_name = t139
-name t140 = team
-make t141 = Int(0)
-name t142 = t141
+  call Part(Append)(t123, t131)
+call Builtin(Print)(t123)
+call t132 = Part(Pop)(team)
+call t133 = Holds(t132)
+name t134 = t133.name
+call t135 = Builtin(Len)(team)
+call Builtin(Print)(t134, t135)
+make t136 = {}
+name by_name = t136
+make t137 = Int(0)
+name t138 = t137
 loop 8:
-  call t143 = Count(t140)
-  call t144 = Compare(Less)(t142, t143)
-  if not t144:
+  call t139 = Count(team)
+  call t140 = Compare(Less)(t138, t139)
+  if not t140:
     leave behind 8
-  name t145 = t140[t142]
-  make t146 = Int(1)
-  call t147 = Compute(Add)(t142, t146)
-  put t142 = t147
-  name one#12 = t145
-  call t148 = Builtin(Clone)(one#12)
-  name t149 = one#12.name
+  name t141 = team[t138]
+  make t142 = Int(1)
+  call t143 = Compute(Add)(t138, t142)
+  put t138 = t143
+  name one#12 = t141
+  call t144 = Builtin(Clone)(one#12)
+  name t145 = one#12.name
   call LetGo(one#12)
-  call t150 = HandsOver(t148)
-  put by_name[t149] = t150
-name t151 = by_name
-call walk152 = Walk(t151)
+  call t146 = HandsOver(t144)
+  put by_name[t145] = t146
+call walk147 = Walk(by_name)
 loop 9:
-  call t153 = Entry(Keys)(walk152, t151)
-  open t153 as Some(t154), or
+  call t148 = Entry(Keys)(walk147, by_name)
+  open t148 as Some(t149), or
     leave behind 9
-  name t155 = t151[t154]
-  name name#13 = t154
-  name one#14 = t155
-  make t156 = Text("c")
-  call t157 = Compare(Less)(name#13, t156)
-  if t157:
+  name t150 = by_name[t149]
+  name name#13 = t149
+  name one#14 = t150
+  make t151 = Text("c")
+  call t152 = Compare(Less)(name#13, t151)
+  if t152:
     name old#15 = one#14.hp
-    make t158 = Int(1)
-    call t159 = Compute(Add)(old#15, t158)
-    put one#14.hp = t159
+    make t153 = Int(1)
+    call t154 = Compute(Add)(old#15, t153)
+    put one#14.hp = t154
   call LetGo(one#14)
-name t160 = by_name
-call walk161 = Walk(t160)
+call walk155 = Walk(by_name)
 loop 10:
-  call t162 = Entry(Keys)(walk161, t160)
-  open t162 as Some(t163), or
+  call t156 = Entry(Keys)(walk155, by_name)
+  open t156 as Some(t157), or
     leave behind 10
-  name t164 = t160[t163]
-  name one#16 = t164
+  name t158 = by_name[t157]
+  name one#16 = t158
   name old#17 = one#16.hp
-  make t165 = Int(2)
-  call t166 = Compute(Multiply)(old#17, t165)
-  put one#16.hp = t166
+  make t159 = Int(2)
+  call t160 = Compute(Multiply)(old#17, t159)
+  put one#16.hp = t160
   call LetGo(one#16)
-make t167 = []
-name t168 = by_name
-call walk169 = Walk(t168)
+make t161 = []
+call walk162 = Walk(by_name)
 loop 11:
-  call t170 = Entry(Keys)(walk169, t168)
-  open t170 as Some(t171), or
+  call t163 = Entry(Keys)(walk162, by_name)
+  open t163 as Some(t164), or
     leave behind 11
-  name t172 = t168[t171]
-  name name#18 = t171
-  name one#19 = t172
-  name t173 = one#19.hp
+  name t165 = by_name[t164]
+  name name#18 = t164
+  name one#19 = t165
+  name t166 = one#19.hp
   call LetGo(one#19)
-  call t174 = format _ "=" _(name#18, t173)
-  call Part(Append)(t167, t174)
-call Builtin(Print)(t167)
-make t175 = []
-name t176 = by_name
-call walk177 = Walk(t176)
+  call t167 = format _ "=" _(name#18, t166)
+  call Part(Append)(t161, t167)
+call Builtin(Print)(t161)
+make t168 = []
+call walk169 = Walk(by_name)
 loop 12:
-  call t178 = Entry(Keys)(walk177, t176)
-  open t178 as Some(t179), or
+  call t170 = Entry(Keys)(walk169, by_name)
+  open t170 as Some(t171), or
     leave behind 12
-  name one#20 = t179
-  call Part(Append)(t175, one#20)
-make t180 = []
-name t181 = by_name
-call walk182 = Walk(t181)
+  name one#20 = t171
+  call Part(Append)(t168, one#20)
+make t172 = []
+call walk173 = Walk(by_name)
 loop 13:
-  call t183 = Entry(Keys)(walk182, t181)
-  open t183 as Some(t184), or
+  call t174 = Entry(Keys)(walk173, by_name)
+  open t174 as Some(t175), or
     leave behind 13
-  name t185 = t181[t184]
-  name one#21 = t185
-  name t186 = one#21.hp
+  name t176 = by_name[t175]
+  name one#21 = t176
+  name t177 = one#21.hp
   call LetGo(one#21)
-  call Part(Append)(t180, t186)
-call t187 = Builtin(Sum)(t180)
-call Builtin(Print)(t175, t187)
-make t188 = Bool(true)
-make t189 = []
-call MovesAll(team, t189)
-make t190 = []
-call t191 = Count(t189)
-make t192 = Int(0)
-make t193 = Int(1)
-call walk194 = Range { is_back: false }(t192, t191, t193)
+  call Part(Append)(t172, t177)
+call t178 = Builtin(Sum)(t172)
+call Builtin(Print)(t168, t178)
+make t179 = Bool(true)
+make t180 = []
+call MovesAll(team, t180)
+make t181 = []
+call t182 = Count(t180)
+make t183 = Int(0)
+make t184 = Int(1)
+call walk185 = Range { is_back: false }(t183, t182, t184)
 loop 14:
-  call t195 = Next(walk194)
-  open t195 as Some(t196), or
+  call t186 = Next(walk185)
+  open t186 as Some(t187), or
     leave behind 14
-  name one#22 = t189[t196]
-  name t197 = one#22.hp
+  name one#22 = t180[t187]
+  name t188 = one#22.hp
   call LetGo(one#22)
-  call Part(Append)(t190, t197)
-call Order { by_keys: true, has_reverse: true }(t189, t190, t188)
-call MovesAll(t189, team)
-make t198 = []
-name t199 = team
-make t200 = Int(0)
-name t201 = t200
+  call Part(Append)(t181, t188)
+call Order { by_keys: true, has_reverse: true }(t180, t181, t179)
+call MovesAll(t180, team)
+make t189 = []
+make t190 = Int(0)
+name t191 = t190
 loop 15:
-  call t202 = Count(t199)
-  call t203 = Compare(Less)(t201, t202)
-  if not t203:
+  call t192 = Count(team)
+  call t193 = Compare(Less)(t191, t192)
+  if not t193:
     leave behind 15
-  name t204 = t199[t201]
-  make t205 = Int(1)
-  call t206 = Compute(Add)(t201, t205)
-  put t201 = t206
-  name one#23 = t204
-  name t207 = one#23.name
+  name t194 = team[t191]
+  make t195 = Int(1)
+  call t196 = Compute(Add)(t191, t195)
+  put t191 = t196
+  name one#23 = t194
+  name t197 = one#23.name
   call LetGo(one#23)
-  call Part(Append)(t198, t207)
-call Builtin(Print)(t198)
-make t208 = Text("b")
-make t209 = Int(2)
-make t210 = (t208, t209)
-make t211 = Text("a")
-make t212 = Int(2)
-make t213 = (t211, t212)
-make t214 = Text("c")
-make t215 = Int(1)
-make t216 = (t214, t215)
-make t217 = [t210, t213, t216]
-name pairs = t217
-make t218 = Nothing
-call t219 = Count(pairs)
-make t220 = Int(0)
-make t221 = Int(1)
-call walk222 = Range { is_back: false }(t220, t219, t221)
+  call Part(Append)(t189, t197)
+call Builtin(Print)(t189)
+make t198 = Text("b")
+make t199 = Int(2)
+make t200 = (t198, t199)
+make t201 = Text("a")
+make t202 = Int(2)
+make t203 = (t201, t202)
+make t204 = Text("c")
+make t205 = Int(1)
+make t206 = (t204, t205)
+make t207 = [t200, t203, t206]
+name pairs = t207
+make t208 = Nothing
+call t209 = Count(pairs)
+make t210 = Int(0)
+make t211 = Int(1)
+call walk212 = Range { is_back: false }(t210, t209, t211)
 loop 16:
-  call t223 = Next(walk222)
-  open t223 as Some(t224), or
+  call t213 = Next(walk212)
+  open t213 as Some(t214), or
     leave behind 16
-  name one#25 = pairs[t224]
-  name t225 = one#25.1
-  call t226 = Consider { is_last: true }(t218, t225, t224)
-  put t218 = t226
-call t227 = Winner(t218)
-name t228 = pairs[t227]
-make t229 = Nothing
-call t230 = Count(pairs)
-make t231 = Int(0)
-make t232 = Int(1)
-call walk233 = Range { is_back: false }(t231, t230, t232)
+  name one#25 = pairs[t214]
+  name t215 = one#25.1
+  call t216 = Consider { is_last: true }(t208, t215, t214)
+  put t208 = t216
+call t217 = Winner(t208)
+name t218 = pairs[t217]
+make t219 = Nothing
+call t220 = Count(pairs)
+make t221 = Int(0)
+make t222 = Int(1)
+call walk223 = Range { is_back: false }(t221, t220, t222)
 loop 17:
-  call t234 = Next(walk233)
-  open t234 as Some(t235), or
+  call t224 = Next(walk223)
+  open t224 as Some(t225), or
     leave behind 17
-  name one#26 = pairs[t235]
-  name t236 = one#26.0
-  call t237 = Consider { is_last: false }(t229, t236, t235)
-  put t229 = t237
-call t238 = Winner(t229)
-name t239 = pairs[t238]
-call Builtin(Print)(t228, t239)
-make t240 = Float(3.5)
-make t241 = Float(1.0)
-make t242 = [t240, t241]
-name items = t242
-make t243 = Float(0.0)
-name otherwise#28 = t243
-call t245 = Truth(items)
-if t245:
-  call t246 = Best { is_last: true }(items)
-  name t247 = items[t246]
-  name t244 = t247
-if not t245:
-  name t244 = otherwise#28
-make t248 = Text("ab")
-make t249 = Text("b")
-make t250 = [t248, t249]
-make t251 = Nothing
-call t252 = Count(t250)
-make t253 = Int(0)
-make t254 = Int(1)
-call walk255 = Range { is_back: false }(t253, t252, t254)
+  name one#26 = pairs[t225]
+  name t226 = one#26.0
+  call t227 = Consider { is_last: false }(t219, t226, t225)
+  put t219 = t227
+call t228 = Winner(t219)
+name t229 = pairs[t228]
+call Builtin(Print)(t218, t229)
+make t230 = Float(3.5)
+make t231 = Float(1.0)
+make t232 = [t230, t231]
+name items = t232
+make t233 = Float(0.0)
+name otherwise#28 = t233
+call t235 = Truth(items)
+if t235:
+  call t236 = Best { is_last: true }(items)
+  name t237 = items[t236]
+  name t234 = t237
+if not t235:
+  name t234 = otherwise#28
+make t238 = Text("ab")
+make t239 = Text("b")
+make t240 = [t238, t239]
+make t241 = Nothing
+call t242 = Count(t240)
+make t243 = Int(0)
+make t244 = Int(1)
+call walk245 = Range { is_back: false }(t243, t242, t244)
 loop 18:
-  call t256 = Next(walk255)
-  open t256 as Some(t257), or
+  call t246 = Next(walk245)
+  open t246 as Some(t247), or
     leave behind 18
-  name one#29 = t250[t257]
-  call t258 = Builtin(Len)(one#29)
-  call t259 = Consider { is_last: true }(t251, t258, t257)
-  put t251 = t259
-call t260 = Winner(t251)
-name t261 = t250[t260]
-call Builtin(Print)(t244, t261)
-make t262 = []
-name empty = t262
-make t263 = Nothing
-name otherwise#31 = t263
-call t265 = Truth(empty)
-if t265:
-  make t266 = Nothing
-  call t267 = Count(empty)
-  make t268 = Int(0)
-  make t269 = Int(1)
-  call walk270 = Range { is_back: false }(t268, t267, t269)
+  name one#29 = t240[t247]
+  call t248 = Builtin(Len)(one#29)
+  call t249 = Consider { is_last: true }(t241, t248, t247)
+  put t241 = t249
+call t250 = Winner(t241)
+name t251 = t240[t250]
+call Builtin(Print)(t234, t251)
+make t252 = []
+name empty = t252
+make t253 = Nothing
+name otherwise#31 = t253
+call t255 = Truth(empty)
+if t255:
+  make t256 = Nothing
+  call t257 = Count(empty)
+  make t258 = Int(0)
+  make t259 = Int(1)
+  call walk260 = Range { is_back: false }(t258, t257, t259)
   loop 19:
-    call t271 = Next(walk270)
-    open t271 as Some(t272), or
+    call t261 = Next(walk260)
+    open t261 as Some(t262), or
       leave behind 19
-    name one#32 = empty[t272]
-    name t273 = one#32.hp
-    call t274 = Consider { is_last: true }(t266, t273, t272)
-    put t266 = t274
-  call t275 = Winner(t266)
-  name t276 = empty[t275]
-  make t277 = Some(t276)
-  name t264 = t277
-if not t265:
-  name t264 = otherwise#31
-call t278 = IsNone { is_not: false }(t264)
-call Builtin(Print)(t278)
+    name one#32 = empty[t262]
+    name t263 = one#32.hp
+    call t264 = Consider { is_last: true }(t256, t263, t262)
+    put t256 = t264
+  call t265 = Winner(t256)
+  name t266 = empty[t265]
+  make t267 = Some(t266)
+  name t254 = t267
+if not t255:
+  name t254 = otherwise#31
+call t268 = IsNone { is_not: false }(t254)
+call Builtin(Print)(t268)

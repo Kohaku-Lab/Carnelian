@@ -111,88 +111,87 @@ name t48 = team[t47]
 name t49 = t48.hp
 call LetGo(t48)
 call Builtin(Print)(t46, t49)
-name t50 = team
-make t51 = Int(0)
-name t52 = t51
+make t50 = Int(0)
+name t51 = t50
 loop 1:
-  call t53 = Count(t50)
-  call t54 = Compare(Less)(t52, t53)
-  if not t54:
+  call t52 = Count(team)
+  call t53 = Compare(Less)(t51, t52)
+  if not t53:
     leave behind 1
-  name t55 = t50[t52]
-  make t56 = Int(1)
-  call t57 = Compute(Add)(t52, t56)
-  put t52 = t57
-  name one = t55
-  make t58 = Int(3)
-  call Player.hurt(one, t58)
-  call t59 = said(one)
+  name t54 = team[t51]
+  make t55 = Int(1)
+  call t56 = Compute(Add)(t51, t55)
+  put t51 = t56
+  name one = t54
+  make t57 = Int(3)
+  call Player.hurt(one, t57)
+  call t58 = said(one)
   call LetGo(one)
-  call Builtin(Print)(t59)
-make t60 = Text("cy")
-make t61 = Int(9)
-call t62 = new Player(t60, t61)
-name alone = t62
+  call Builtin(Print)(t58)
+make t59 = Text("cy")
+make t60 = Int(9)
+call t61 = new Player(t59, t60)
+name alone = t61
+make t62 = Int(1)
+call Player.hurt(alone, t62)
 make t63 = Int(1)
-call Player.hurt(alone, t63)
-make t64 = Int(1)
-call heal(alone, t64)
-call t65 = said(alone)
-make t66 = Int(0)
-name t67 = team[t66]
-call t68 = Player.beats(alone, t67)
-call LetGo(t67)
-make t69 = Int(0)
-name t70 = team[t69]
-call t71 = Player.beats(t70, alone)
-call LetGo(t70)
-call Builtin(Print)(t65, t68, t71)
-make t72 = Int(1)
-make t73 = Int(2)
-make t74 = [t72, t73]
-call t75 = HandsOver(t74)
-make t76 = Int(3)
-make t77 = [t76]
-call t78 = HandsOver(t77)
-make t79 = [t75, t78]
-name grid = t79
-make t80 = Int(0)
-name t81 = grid[t80]
-make t82 = Int(7)
-call fill(t81, t82)
-call LetGo(t81)
-make t83 = Int(0)
-name t84 = grid[t83]
-call t85 = total(t84)
-call LetGo(t84)
-make t86 = Int(1)
-name t87 = grid[t86]
-call t88 = total(t87)
-call LetGo(t87)
-call Builtin(Print)(t85, t88, grid)
-make t89 = {}
-name by_name = t89
-make t90 = Text("di")
-make t91 = Int(2)
-call t92 = new Player(t90, t91)
-make t93 = Text("di")
-call t94 = HandsOver(t92)
-put by_name[t93] = t94
-make t95 = Text("di")
-name t96 = by_name[t95]
-make t97 = Int(1)
-call Player.hurt(t96, t97)
-call LetGo(t96)
-make t98 = Text("di")
-name t99 = by_name[t98]
-make t100 = Int(3)
-call heal(t99, t100)
-call LetGo(t99)
-make t101 = Text("di")
-name t102 = by_name[t101]
-call t103 = said(t102)
-call LetGo(t102)
-call Builtin(Print)(t103)
+call heal(alone, t63)
+call t64 = said(alone)
+make t65 = Int(0)
+name t66 = team[t65]
+call t67 = Player.beats(alone, t66)
+call LetGo(t66)
+make t68 = Int(0)
+name t69 = team[t68]
+call t70 = Player.beats(t69, alone)
+call LetGo(t69)
+call Builtin(Print)(t64, t67, t70)
+make t71 = Int(1)
+make t72 = Int(2)
+make t73 = [t71, t72]
+call t74 = HandsOver(t73)
+make t75 = Int(3)
+make t76 = [t75]
+call t77 = HandsOver(t76)
+make t78 = [t74, t77]
+name grid = t78
+make t79 = Int(0)
+name t80 = grid[t79]
+make t81 = Int(7)
+call fill(t80, t81)
+call LetGo(t80)
+make t82 = Int(0)
+name t83 = grid[t82]
+call t84 = total(t83)
+call LetGo(t83)
+make t85 = Int(1)
+name t86 = grid[t85]
+call t87 = total(t86)
+call LetGo(t86)
+call Builtin(Print)(t84, t87, grid)
+make t88 = {}
+name by_name = t88
+make t89 = Text("di")
+make t90 = Int(2)
+call t91 = new Player(t89, t90)
+make t92 = Text("di")
+call t93 = HandsOver(t91)
+put by_name[t92] = t93
+make t94 = Text("di")
+name t95 = by_name[t94]
+make t96 = Int(1)
+call Player.hurt(t95, t96)
+call LetGo(t95)
+make t97 = Text("di")
+name t98 = by_name[t97]
+make t99 = Int(3)
+call heal(t98, t99)
+call LetGo(t98)
+make t100 = Text("di")
+name t101 = by_name[t100]
+call t102 = said(t101)
+call LetGo(t101)
+call Builtin(Print)(t102)
 
 Player.hurt
 name old = self.hp
