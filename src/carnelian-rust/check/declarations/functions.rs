@@ -71,6 +71,7 @@ impl Checker {
         loop {
             self.found.truncate(found);
             self.left_out.clear();
+            self.missing_callbacks.clear();
             self.again = false;
 
             let lines = self.with_open(&head.generics, |checker| {

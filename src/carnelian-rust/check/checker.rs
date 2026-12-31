@@ -204,6 +204,9 @@ pub struct Checker {
     pub caught: Vec<Caught>,
     /// The first variable of the function in a function that is read. Those before it are not its own.
     pub sealed: Option<usize>,
+    /// The current callback and errors still waiting for a receiving signature.
+    pub callback_site: Option<usize>,
+    pub missing_callbacks: HashMap<usize, Vec<crate::check::failing::Missing>>,
     /// Where the first `return` of such a function stands, and what that gives.
     pub guessed: Option<(Span, Type)>,
     /// The variables that the loops at hand change while they go on, each with its name.

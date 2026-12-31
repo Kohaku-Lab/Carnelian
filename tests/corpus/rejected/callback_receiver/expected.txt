@@ -1,0 +1,6 @@
+main.crn:6:23: error: `use` takes `() -> str`, which raises nothing; this function may raise `IoError`
+  |
+6 |     print(use(lambda: read_text("x") or raise))
+  |                       ^^^^^^^^^^^^^^
+  = let it raise:              f: () -> str raise IoError
+  = handle it in the function: read_text("x") or stop

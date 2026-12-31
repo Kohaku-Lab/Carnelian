@@ -146,7 +146,7 @@ impl Checker {
         };
 
         match how {
-            Rescue::Pass => exit = self.exit_for(raises, call.span),
+            Rescue::Pass => exit = self.pass_call(raises, call.span, written),
             Rescue::Other(_) => {
                 raises.iter().for_each(|error| self.can_be_cause(error, call.span));
             }
@@ -154,6 +154,23 @@ impl Checker {
         }
 
         (ExprKind::Handled { call: Box::new(call), raises: raises.to_vec(), how, exit }, ty)
+    }
+
+    /// The caller of a callback may be a different function from the one around it.
+    fn pass_call(&mut self, raises: &[String], span: Span, written: &str) -> Exit {
+        let first = self.found.len();
+        let exit = self.exit_for(raises, span);
+
+        if let (Some(site), Exit::Caller) = (self.callback_site, exit) {
+            let missing = raises.iter().filter(|error| !self.raises.contains(error));
+            for (at, error) in (first..self.found.len()).zip(missing) {
+                let call = written.to_owned();
+                let errors = vec![error.clone()];
+                let issue = crate::check::failing::Missing { at, span, errors, call, inner: None };
+                self.missing_callbacks.entry(site).or_default().push(issue);
+            }
+        }
+        exit
     }
 
     /// Whether a `try` around has an `except` for one of these errors.

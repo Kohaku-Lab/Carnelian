@@ -41,6 +41,12 @@ impl Checker {
             checker.gives_something(one, &lines);
             (lines, None, checker.gives.clone())
         });
+
+        if let Some(missing) = self.missing_callbacks.get_mut(&span.start) {
+            for issue in missing {
+                issue.inner = Some(one.name.text.clone());
+            }
+        }
         self.inside.pop();
         self.gives = gives;
         self.names = names;

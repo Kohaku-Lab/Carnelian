@@ -77,6 +77,14 @@ impl<'a> Plain<'a> {
             all.push(self.at_hand(kind));
         }
 
+        if self.questions && self.raises.is_any() {
+            let known = crate::form::questions::Known {
+                cases: self.cases().into_iter().collect(),
+                ..Default::default()
+            };
+            crate::form::questions::asking(&mut all, &known);
+        }
+
         self.raises = raises;
         self.frames = frames;
         self.span = span;

@@ -33,6 +33,21 @@ impl Checker {
             format!("`{}` is {ty}, and this is {given}", write_value(place))
         });
 
+        if !self.missing_callbacks.is_empty() {
+            let written = write_value(place);
+
+            let receives = match &target.kind {
+                ExprKind::Index { .. } => crate::check::failing::Accepts::Item(true),
+                ExprKind::Field { of, name } => crate::check::failing::Accepts::Field(
+                    of.ty.key().unwrap_or(&written),
+                    name,
+                    !of.ty.key().is_some_and(|key| key.contains("::")),
+                ),
+                _ => crate::check::failing::Accepts::Name(&written),
+            };
+            self.callback_at(&value, ty, receives);
+        }
+
         match &target.kind {
             ExprKind::Entry { of, key } => self.infer_entry(of, key, &value.ty),
             ExprKind::Index { of, .. } => self.infer_member(of, &value),

@@ -156,6 +156,7 @@ impl Checker {
         }
 
         if let Some(error) = given.raises.iter().find(|e| !wanted.raises.contains(e)) {
+            self.named_callback_error(&value, given, wanted);
             let message = format!(
                 "this function may raise `{}`, which the expected function type does not allow",
                 short(error)

@@ -56,6 +56,7 @@ impl Checker {
         }
         if gives != Type::None {
             let value = self.expected(value, &gives, differs);
+            self.callback_at(&value, &gives, crate::check::failing::Accepts::Result);
             self.hands_back(&value);
             return StmtKind::Return(Some(value));
         }

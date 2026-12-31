@@ -1,0 +1,6 @@
+def use(f: () -> str) -> str:
+    return f()
+
+
+def main() raise IoError:
+    print(use(lambda: read_text("x") or raise))

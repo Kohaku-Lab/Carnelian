@@ -91,6 +91,7 @@ impl Checker {
         let first = self.vars.len();
         let before = self.state.clone();
         let around = self.leave_around(span);
+        let site = self.callback_site.replace(span.start);
         self.raises = raises.to_vec();
 
         let (vars, (lines, value, gives)) = self.nested(|checker| {
@@ -103,6 +104,7 @@ impl Checker {
         });
 
         self.come_back(around);
+        self.callback_site = site;
 
         // The objects around it that it may look at or give.
         let mut looks: BTreeSet<VarId> = BTreeSet::new();

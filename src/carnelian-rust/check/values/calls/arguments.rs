@@ -65,6 +65,7 @@ impl Checker {
 
             let param = &head.params[at];
             let value = self.argument(key, param, &mut choice, &arg.value);
+            self.callback_argument(key, param, &value);
             order.push((written, at));
             if given[at].replace(value).is_some() {
                 has_place = false;

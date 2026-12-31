@@ -88,6 +88,9 @@ impl Checker {
             _ => None,
         };
 
+        if let Some(errors) = self.missing_callbacks.remove(&inner.span.start) {
+            self.missing_callbacks.insert(name.span.start, errors);
+        }
         let line = self.bind_value(name, before, ty, value);
         self.gets(&name.text, has_value);
         if let Some(tag) = tag {
@@ -228,6 +231,9 @@ impl Checker {
         let Some(wanted) = wanted else {
             return self.assigned_untyped(name, value);
         };
-        self.expected(value, wanted, |given| format!("`{name}` is {wanted}, and this is {given}"))
+        let value = self
+            .expected(value, wanted, |given| format!("`{name}` is {wanted}, and this is {given}"));
+        self.callback_at(&value, wanted, crate::check::failing::Accepts::Name(name));
+        value
     }
 }
