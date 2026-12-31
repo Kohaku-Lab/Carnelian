@@ -1,11 +1,13 @@
 //! What the command does with its arguments.
 
 use std::io::{self, Write};
+use std::path::Path;
 
-use crate::cargo::{cargo, Makes};
+use crate::cargo::{self, cargo, Crates, Makes, NoStart, Shared};
 use crate::cli::explain::explain;
-use crate::cli::files::{build, check, eject, format, start, stubs};
+use crate::cli::files::{build, check, compile_with_used, eject, format, read, stubs};
 use crate::cli::new::{new, Kind};
+use crate::cli::wasm::{save, wasm};
 use crate::serve::serve;
 
 /// Every way to call the command.
@@ -15,6 +17,8 @@ usage: carnelian new NAME [--lib | --python]   start a new project
        carnelian run FILE [--] [ARGUMENTS...]  run its `def main():`
        carnelian run --release FILE ...        build it to be fast, then run it
        carnelian build FILE [-o OUT.rs]        write the Rust it becomes
+       carnelian wasm FILE [-o OUT.wasm] [--release] [--target TARGET]
+                                               build a WebAssembly module
        carnelian cargo ...                     run cargo, with errors at the lines of `.crn` files
        carnelian eject                         keep the Rust of a project, without Carnelian
        carnelian stubs FILE... [-o OUT.pyi]    write what Python can use of them
@@ -34,6 +38,81 @@ pub const FAILED: i32 = 2;
 pub struct Streams<'a> {
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
+}
+
+/// What to do with the program built from a `main` function.
+pub enum Action<'a> {
+    Run(&'a [&'a str]),
+    Wasm { target: &'a str, output: &'a Path },
+}
+
+/// Compiles the whole program, then runs it or writes its WebAssembly module.
+pub fn start(path: &str, action: Action, makes: Makes, to: &mut Streams) -> io::Result<i32> {
+    let Some(file) = read(path, to)? else {
+        return Ok(FAILED);
+    };
+
+    let mut crates = Crates::near(path);
+    let mut shared = Shared::default();
+    let target = match action {
+        Action::Run(_) => None,
+        Action::Wasm { target, .. } => Some(target),
+    };
+    let compiled = compile_with_used(&file, &mut crates, &mut shared, target, to)?;
+    let Some((module, others)) = compiled else {
+        return Ok(WRONG);
+    };
+
+    let rust = crate::rust(&module, &file);
+    let name = &file.name;
+    let why = match action {
+        Action::Run(args) => {
+            let args = args.strip_prefix(&["--"]).unwrap_or(args);
+            match cargo::start(name, &module, &rust, &others, &crates, args, makes) {
+                Ok(code) => return Ok(code),
+                Err(why) => why,
+            }
+        }
+
+        Action::Wasm { output, .. } => {
+            let paths = others.iter().map(|(path, _)| path.as_path());
+            let mut inputs = std::iter::once(Path::new(name)).chain(paths);
+            if let Ok(dest) = output.canonicalize() {
+                if inputs.any(|p| p.canonicalize().is_ok_and(|source| source == dest)) {
+                    let message = "is a source file; choose another output with `-o`";
+                    writeln!(to.err, "carnelian: {} {message}", output.display())?;
+                    return Ok(FAILED);
+                }
+            }
+
+            let built = cargo::executable(name, &module, &rust, &others, &crates, target, makes);
+            match built {
+                Ok(binary) => return save(&binary, output, to),
+                Err(why) => why,
+            }
+        }
+    };
+
+    failed(name, why, &crates, to)
+}
+
+/// The reason a program could not be built or run.
+fn failed(name: &str, why: NoStart, crates: &Crates, to: &mut Streams) -> io::Result<i32> {
+    match why {
+        NoStart::NoMain => writeln!(to.err, "carnelian: {name} has no `def main():` to run")?,
+        NoStart::OnlyThere => writeln!(to.err, "carnelian: {name}: {}", crates.run_hint())?,
+        NoStart::Failed(why) => writeln!(to.err, "carnelian: cannot run cargo: {why}")?,
+        NoStart::Broken { said, is_own: true } => {
+            write!(to.err, "{said}")?;
+            return Ok(WRONG);
+        }
+
+        NoStart::Broken { said, .. } => {
+            let whose = "which can be a mistake of Carnelian";
+            writeln!(to.err, "{said}carnelian: the Rust of {name} does not compile, {whose}")?;
+        }
+    }
+    Ok(FAILED)
 }
 
 /// Runs the command on `args`, without the program name, and gives its exit code.
@@ -72,8 +151,11 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
             let is_over = serve(io::stdin(), &mut to.out)?;
             return Ok(if is_over { DONE } else { WRONG });
         }
-        ["run", "--release", file, args @ ..] => return start(file, args, Makes::Release, &mut to),
-        ["run", file, args @ ..] => return start(file, args, Makes::Program, &mut to),
+        ["run", "--release", file, args @ ..] => {
+            return start(file, Action::Run(args), Makes::Release, &mut to)
+        }
+        ["run", file, args @ ..] => return start(file, Action::Run(args), Makes::Program, &mut to),
+        ["wasm", args @ ..] => return wasm(args, &mut to),
         ["build", file] => return build(file, None, &mut to),
         ["build", file, "-o", made] => return build(file, Some(made), &mut to),
 

@@ -88,6 +88,61 @@ fn an_unknown_command_fails_and_says_which() {
 }
 
 #[test]
+fn wasm_options_belong_to_wasm_only() {
+    for args in [
+        &["build", "x.crn", "--target", "wasm32-wasip1"][..],
+        &["wasm", "x.crn", "--target"],
+        &["wasm", "x.crn", "-o", "--release"],
+        &["wasm", "x.crn", "y.crn"],
+    ] {
+        let (code, out, err) = ran(args);
+        assert_eq!((code, out.as_str()), (2, ""));
+        assert!(err.contains("usage: carnelian"), "{err}");
+    }
+}
+
+#[test]
+fn wasm_checks_local_modules_before_cargo() {
+    let root = temp_dir("wasm-import");
+    let file = root.join("main.crn");
+    let work = "def plus(x: int) -> int:\n    return x + 1\n\n\ndef work():\n    together:\n        a = plus(1)\n        b = plus(2)\n    print(a, b)\n";
+    fs::write(root.join("worker.crn"), work).unwrap();
+    fs::write(&file, "from .worker import work\n\ndef main():\n    work()\n").unwrap();
+
+    let (code, _, err) = ran(&["wasm", file.to_str().unwrap(), "--target", "wasm32-wasip1"]);
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("worker.crn: synchronous `together` needs threads"), "{err}");
+    assert!(!file.with_extension("wasm").exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn wasm_preserves_the_input_and_reports_unavailable_file_operations() {
+    let root = temp_dir("wasm-files");
+    let path = root.join("main.crn");
+    let file = path.to_str().unwrap();
+    let source = "def main():\n    print(42)\n";
+    fs::write(&path, source).unwrap();
+    let (code, _, err) = ran(&["wasm", file, "-o", file]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("is a source file"), "{err}");
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+
+    fs::write(&path, "def main():\n    print(read_bytes(\"input\") or stop)\n").unwrap();
+    let (code, _, err) = ran(&["wasm", file]);
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("has no file system"), "{err}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn wasm_rejects_a_non_wasm_target() {
+    let (code, out, err) = ran(&["wasm", "missing.crn", "--target", "x86_64-unknown-linux-gnu"]);
+    assert_eq!((code, out.as_str()), (2, ""));
+    assert!(err.contains("is not a WebAssembly target"), "{err}");
+}
+
+#[test]
 fn new_creates_program_library_and_python_projects() {
     let root = temp_dir("new-kinds");
     let app = root.join("my-shop");

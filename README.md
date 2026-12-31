@@ -441,12 +441,19 @@ True
 | `carnelian run --release FILE.crn` | the same, built to be fast |
 | `carnelian check FILE.crn` | checks the file and its imports against the project's dependencies without running it |
 | `carnelian build FILE.crn` | shows the Rust of a file, or writes it with `-o`, laid out by `rustfmt` |
+| `carnelian wasm FILE.crn` | builds `FILE.wasm` beside the source; `-o` chooses the file, `--release` optimizes it, and `--target` chooses the WebAssembly target |
 | `carnelian cargo ...` | runs Cargo on the project and points errors in generated Rust back to the `.crn` lines |
 | `carnelian stubs FILE.crn` | writes the type stub for Python |
 | `carnelian eject` | lets a project go on without Carnelian |
 | `carnelian format FILE.crn` | lays a file out, as Black does it for Python; with `--check` it says which ones would change |
 | `carnelian explain FILE.crn` | says what a program copies, on which line, and why |
 | `carnelian serve` | tells an editor what is wrong, while you write |
+
+For a program that prints, run `rustup target add wasm32-wasip1` once, then `carnelian wasm hello.crn --target wasm32-wasip1`.
+A WASI host supplies the clock and grants access to directories. The default, `wasm32-unknown-unknown`, needs
+`rustup target add wasm32-unknown-unknown`; it has no console or files, and reading a clock can trap.
+Synchronous `together` needs threads and the async runtime needs networking; use `carnelian run` for these.
+Target checks cover whole files, including unused functions in local imports.
 
 ### From Python
 
