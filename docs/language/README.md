@@ -66,14 +66,14 @@ A `together:` block starts one call per line. Give the results new names and use
 block. Calls may also stand alone, or give a tuple to several new names.
 
 ```python
-def total(xs: view list[int]) -> int:
+def subtotal(xs: view list[int]) -> int:
     return sum(xs)
 
 
 def compare(left: list[int], right: list[int]) -> int:
     together:
-        a = total(left)
-        b = total(right)
+        a = subtotal(left)
+        b = subtotal(right)
     return a - b
 ```
 
@@ -82,7 +82,7 @@ If preparation fails, none starts. Otherwise each line runs on a separate thread
 runs on the caller's thread. All finish before the first error in source order is reported.
 Changes already made are not undone.
 
-A shared list cannot cross threads. `view list[int]` lets `total` read the numbers without
+A shared list cannot cross threads. `view list[int]` lets `subtotal` read the numbers without
 sending the list's handle or copying it. The caller keeps the guard until both calls finish.
 `view` and `own` describe one layer: items must also be safe to send. A line cannot change
 or take what another uses, even through a different name.
@@ -90,12 +90,17 @@ or take what another uses, even through a different name.
 For network or file waits, put `await` on **every** call instead. All waits share one task.
 If one fails, the others are cancelled. Entered `with` blocks and `finally` clauses finish
 from the inside out before an outer `except` gets the error. Do not block the task to wait
-for another line.
+for another line. This example reads two files. In a Cargo project, enable Tokio's `fs` feature.
 
 ```python
-together:
-    user = await load_user(id) or raise
-    orders = await load_orders(id) or raise
+from rust.tokio.fs import read_to_string
+
+
+async def read_pair(left: str, right: str) -> tuple[str, str] raise IoError:
+    together:
+        a = await read_to_string(left) or raise
+        b = await read_to_string(right) or raise
+    return a, b
 ```
 
 Use `[size(path) together for path in paths]` for a list, or

@@ -100,7 +100,7 @@ impl<'a> Plain<'a> {
             self.jobs.joined.insert(job.number, format!("{name}.unwrap()"));
         }
         let was = std::mem::replace(&mut self.jobs.shielded, true);
-        out.extend(self.lines(jobs));
+        out.extend(self.in_block(jobs, false));
         self.jobs.shielded = was;
         out
     }

@@ -492,7 +492,6 @@ REFUSED = {
     "print(chosen())": "it is for types that the call does not say",
     "print(Form().is_yes())": "it belongs to one form of a type that has several",
     "print(view('a').forever())": "it belongs to one form of a type that has several",
-    "print(risky(1) or raise Missing())": "a `shop::edges::Local` stays in one thread",
     LOOKS: "`one` still looks into `text`",
     "print(join_words(once(12)))": "does not have the required `std::iter::Iterator::Item`",
     "print(joined(once(12)))": "it requires `Borrow` of a specific type",
@@ -515,6 +514,54 @@ def test_what_rust_would_refuse_is_refused_before(folder: Path):
         checked = run(sys.executable, "-m", "carnelian", "check", "src/edges.crn", at=project)
         assert checked.returncode == 1, body
         assert why in checked.stderr, checked.stderr
+
+
+def test_a_local_cause_stays_on_the_callers_thread(folder: Path):
+    """Rust can recover the original local error, but a worker cannot send it back."""
+    project = copy("crate_user", folder)
+    source = project / "src/edges.crn"
+    local = """from rust.shop.edges import risky
+
+
+class Missing(Exception):
+    pass
+
+
+def f() raise Missing:
+    print(risky(1) or raise Missing())
+
+
+def load(n: int) -> int raise Missing:
+    return risky(n) or raise Missing()
+"""
+    source.write_text(local, encoding="utf-8")
+    rust = """use std::error::Error;
+
+#[test]
+fn local_cause() {
+    finder::edges::f().unwrap();
+    let error = finder::edges::load(-7).unwrap_err();
+    let local = error.source().unwrap().downcast_ref::<shop::edges::Local>().unwrap();
+    assert_eq!(*local.0, -7);
+}
+"""
+    (project / "tests/local.rs").write_text(rust, encoding="utf-8")
+    tested = run("cargo", "test", "--quiet", "--test", "local", at=project)
+    assert tested.returncode == 0, tested.stderr
+
+    worker = """
+
+def blocked() raise Missing:
+    together:
+        a = load(1) or raise
+        b = load(2) or raise
+    print(a, b)
+"""
+    source.write_text(local + worker, encoding="utf-8")
+    checked = run(sys.executable, "-m", "carnelian", "check", "src/edges.crn", at=project)
+    assert checked.returncode == 1, checked.stderr
+    assert "Missing.cause -> shop::edges::Local" in checked.stderr
+    assert "cannot cross threads" in checked.stderr
 
 
 def test_a_member_of_a_workspace_has_the_features_that_are_asked_for(folder: Path):

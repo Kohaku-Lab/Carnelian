@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::form::loops::steps::{
     ends_at, entries, leaves_none, numbers, small_start, starts, uses,
 };
+use crate::form::rust::Copy;
 use crate::homes::{Home, Homes};
+use crate::source::Span;
 use crate::steps::{Body, Does, Line, Make, Seen, Slot, Step};
 use crate::types::builtins::Method;
 use crate::types::Type;
@@ -32,6 +34,8 @@ pub struct Sources {
     pub loops: BTreeMap<usize, (Source, Vec<Slot>)>,
     /// The numbers of the lines that only find the next item.
     pub left_out: BTreeSet<usize>,
+    /// The list a loop variable comes from if the whole slice is collected.
+    pub slices: Vec<(Span, Copy)>,
 }
 
 /// A loop as it was found, before anything says that it can be written like this.

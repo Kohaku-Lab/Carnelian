@@ -12,6 +12,11 @@ use crate::steps::{ends, goes_to, Does, Line, Make, Slot, Step, Way};
 impl<'a> Plain<'a> {
     /// The lines of a block.
     pub fn lines(&mut self, lines: &'a [Line]) -> Vec<Stmt> {
+        self.in_block(lines, true)
+    }
+
+    /// The lines of a block or a part of it followed by more statements.
+    pub(in crate::form::plain) fn in_block(&mut self, lines: &'a [Line], whole: bool) -> Vec<Stmt> {
         let mut out = Vec::new();
 
         for (at, line) in lines.iter().enumerate() {
@@ -50,13 +55,17 @@ impl<'a> Plain<'a> {
                 break;
             }
 
-            let is_end = at + 1 == lines.len();
-            for slot in self.opened(|one| one.last == line.number).into_iter().rev() {
-                let kind = self.closes(slot, is_end);
-                out.extend(kind.map(|kind| self.at_hand(kind)));
-            }
+            self.finish_reads(&mut out, line.number, whole && at + 1 == lines.len());
         }
         out
+    }
+
+    /// Ends the borrows of a line before the next one, including a cleanup.
+    pub(super) fn finish_reads(&mut self, out: &mut Vec<Stmt>, number: usize, is_end: bool) {
+        for slot in self.opened(|one| one.last == number).into_iter().rev() {
+            let kind = self.closes(slot, is_end);
+            out.extend(kind.map(|kind| self.at_hand(kind)));
+        }
     }
 
     /// The slots that are open for some lines, of those that `is_it` says yes to.
@@ -178,7 +187,7 @@ impl<'a> Plain<'a> {
         if explicit {
             self.frames.push(Frame::Closes(closes));
         }
-        let mut lines = self.lines(body);
+        let mut lines = self.in_block(body, closes.is_empty());
         if explicit {
             self.frames.pop();
         }

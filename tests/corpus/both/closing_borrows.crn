@@ -1,0 +1,46 @@
+"""Cleanup can change the object that the last line of a block read."""
+
+
+class Transaction:
+    state: str
+    rows: list[int]
+    done: int
+
+    def __enter__(mutable self) -> Transaction:
+        self.state = "open"
+        return self
+
+    def __exit__(mutable self):
+        self.state = "closed"
+        self.rows.clear()
+        self.done += 1
+
+
+def read(mutable tx: Transaction) -> str:
+    with tx:
+        return tx.state
+
+
+def main():
+    tx = Transaction("new", [3, 4], 0)
+    with tx:
+        assert tx.state == "open"
+    print(tx.state)
+    with tx:
+        print(tx.state)
+    with tx:
+        with tx:
+            assert tx.state == "open"
+        assert tx.state == "closed"
+    print(read(tx), tx.state)
+    try:
+        print(tx.state)
+    finally:
+        tx.state = "changed"
+    print(tx.state, tx.done)
+
+    second = Transaction("new", [3, 4], 0)
+    with second:
+        for x in second.rows:
+            print(x)
+    print(second.rows)

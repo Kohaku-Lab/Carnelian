@@ -335,7 +335,7 @@ regex = "1"
 rusqlite = {{ version = "0.44", features = ["bundled"] }}
 serde = {{ version = "1", features = ["derive"] }}
 serde_json = "1"
-tokio = {{ version = "1", features = ["rt-multi-thread"] }}
+tokio = {{ version = "1", features = ["rt-multi-thread", "fs"] }}
 [profile.dev]
 debug = false
 """
@@ -345,6 +345,7 @@ LANGUAGE = """
 def run():
     main()
     assert cost(3, price=200) == 600
+    assert compare([7, 2], [4]) == 5
     assert total(1, 2, 3, scale=2, extra=4) == 20
     assert ordered() == ["tea"]
     assert SECONDS_PER_HOUR == 3600 and "o" in VOWELS
@@ -384,6 +385,10 @@ def main():
     assert "tea" in Basket(["tea"])
     assert pieces()[Tile(1, 4)] == "king"
     assert visit("front") == 5
+    tx = Transaction()
+    with tx:
+        assert tx.state == "open"
+    assert tx.state == "committed"
     assert largest([3, 8]) == 8 and largest(["a", "b"]) == "b"
     assert Square(2.0).about() == "square: 4.0"
     assert Circle(3.0).width() == 6.0
@@ -421,6 +426,8 @@ fn main() {
     let mut builder = tokio::runtime::Builder::new_multi_thread();
     workers::name_workers(&mut builder, "tea");
     let rt = builder.worker_threads(1).build().unwrap();
+    let (port, shout) = rt.block_on(pair::read_pair("port", "shout")).unwrap();
+    assert_eq!((port.as_str(), shout.as_str()), ("8080\n", "8080\n"));
     let name = rt.spawn(async { std::thread::current().name().unwrap().to_owned() });
     assert_eq!(rt.block_on(name).unwrap(), "tea-io");
     csv_writer::main();
@@ -483,6 +490,8 @@ def guide_programs() -> dict[str, str]:
     )
     imports = next(b for b in blocks if b.startswith("from .shapes"))
     blocks.remove(imports)
+    pair = next(b for b in blocks if b.startswith("from rust.tokio.fs import read_to_string"))
+    blocks.remove(pair)
     *classes, derive = pages.pop("abstractions")
     weather, digest, greeting = readme_blocks("python", "docs/library/README.md")
     # The shop and the three refused examples have their own tests below.
@@ -491,6 +500,7 @@ def guide_programs() -> dict[str, str]:
     ]
     programs = {
         "language": "\n\n".join([*blocks, LANGUAGE]),
+        "pair": pair,
         "abstractions": "\n\n".join([derive, *classes, ABSTRACTIONS]),
         "art/imports": imports
         + '\n\ndef main():\n    assert framed(str(sqrt(size_of(Circle(2.0))))) == "[2.0]"\n',

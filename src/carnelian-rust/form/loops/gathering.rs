@@ -8,13 +8,13 @@ use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::source::Span;
 
 /// Writes such loops in these lines with `map` and `collect`.
-pub fn gathering(lines: &mut Vec<Stmt>, copyable: &HashSet<String>) {
+pub fn gathering(lines: &mut Vec<Stmt>, copyable: &HashSet<String>, copied: &mut dyn FnMut(Span)) {
     crate::form::tidy::each_block(lines, &mut |lines| {
         let mut at = 1;
         while at < lines.len() {
             let smaller = by_number(lines, at)
                 || testing(lines, at)
-                || collects(lines, at)
+                || collects(lines, at, copied)
                 || extending(lines, at, copyable);
             at = if smaller { 1 } else { at + 1 };
         }
@@ -22,7 +22,7 @@ pub fn gathering(lines: &mut Vec<Stmt>, copyable: &HashSet<String>) {
 }
 
 /// `let mut list = Vec::new(); for one in all { list.push(value) }` as `all.map(|one| value).collect()`.
-fn collects(lines: &mut Vec<Stmt>, at: usize) -> bool {
+fn collects(lines: &mut Vec<Stmt>, at: usize, copied: &mut dyn FnMut(Span)) -> bool {
     let StmtKind::Let { mutable: true, name: list, ty: Some(ty), value: Some(Expr::NoItems) } =
         &lines[at - 1].kind
     else {
@@ -61,6 +61,7 @@ fn collects(lines: &mut Vec<Stmt>, at: usize) -> bool {
     let all = if asks {
         Expr::Try(Box::new(items.method("collect::<Result<_, _>>", vec![])))
     } else if let Some(slice) = slice {
+        copied(lines[at].span);
         slice.method("to_vec", vec![])
     } else {
         items.method("collect", vec![])

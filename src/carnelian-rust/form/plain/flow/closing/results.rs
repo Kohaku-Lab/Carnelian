@@ -143,7 +143,7 @@ impl<'a> Plain<'a> {
             ]
         );
         if !observes {
-            out.extend(self.lines(inputs));
+            out.extend(self.in_block(inputs, false));
         }
 
         (self.span, self.number) = (close.span, close.number);

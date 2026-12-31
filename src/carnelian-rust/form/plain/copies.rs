@@ -59,6 +59,21 @@ impl Plain<'_> {
         }
     }
 
+    /// The source of a possible bulk copy, with the loop containing the collection.
+    pub fn slice_source(&mut self, of: Slot) {
+        let span = self.said_at(of);
+        let ty = self.body.slots[of].ty.clone();
+        let copy = Copy { span, ty, why: Why::Together, is_repeated: self.turns > 0 };
+        self.sources.slices.push((self.span, copy));
+    }
+
+    /// Notes a whole-slice copy only when collection emits `to_vec`.
+    pub fn collected_slice(&mut self, span: Span) {
+        if let Some((_, copy)) = self.sources.slices.iter().find(|(at, _)| *at == span) {
+            self.record(copy.clone());
+        }
+    }
+
     /// Notes what the Rust of an operation copies.
     pub fn note_operation(
         &mut self,
@@ -109,8 +124,12 @@ impl Plain<'_> {
 
     /// Notes that there is another list, dict or set with the same things.
     pub fn note_whole(&mut self, span: Span, ty: Type, why: Why) {
-        let one = Copy { span, ty, why, is_repeated: self.turns > 0 };
-        if !self.copies.iter().any(|other| other.span == span) {
+        self.record(Copy { span, ty, why, is_repeated: self.turns > 0 });
+    }
+
+    /// Records at most one copy for each place in the source.
+    fn record(&mut self, one: Copy) {
+        if !self.copies.iter().any(|other| other.span == one.span) {
             self.copies.push(one);
         }
     }

@@ -47,7 +47,7 @@ impl<'a> Plain<'a> {
     ) -> Vec<Stmt> {
         let Some(last) = calls.pop() else { return vec![] };
         let position = (self.span, self.number);
-        let mut outputs = self.lines(jobs);
+        let mut outputs = self.in_block(jobs, false);
         (self.span, self.number) = position;
         let mut names = Vec::new();
         for (job, result) in jobs.iter().zip(raw) {

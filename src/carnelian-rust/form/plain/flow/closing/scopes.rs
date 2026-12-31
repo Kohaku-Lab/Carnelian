@@ -28,7 +28,7 @@ impl<'a> Plain<'a> {
         let left = self.names.fresh("left");
         self.frames.push(Frame::Way(way));
         self.frames.push(Frame::Joining(Exits::new(way, body, left.clone())));
-        let mut body = self.lines(body);
+        let mut body = self.in_block(body, false);
         let Some(Frame::Joining(mut exits)) = self.frames.pop() else { return None };
         self.frames.pop();
         self.span = span;
@@ -123,6 +123,7 @@ impl<'a> Plain<'a> {
             Expr::name(&name)
         });
 
+        self.finish_reads(&mut lines, self.number, false);
         let mut exits = Exits::new(0, &[], name);
         exits.direct = true;
         exits.through = false;
@@ -138,7 +139,7 @@ impl<'a> Plain<'a> {
     fn close(&mut self, exits: &Exits, closes: &'a [Line]) -> Vec<Stmt> {
         let was = std::mem::replace(&mut self.jobs.shielded, true);
         self.frames.push(Frame::Closing(exits.clone()));
-        let lines = self.lines(closes);
+        let lines = self.in_block(closes, false);
         self.frames.pop();
         self.jobs.shielded = was;
         lines

@@ -25,6 +25,7 @@ impl Plain<'_> {
         match source {
             Source::Changing(of) => self.inside_changed(*of).method("iter_mut", vec![]),
             Source::Items(of) => {
+                self.slice_source(*of);
                 let all = self.inside(*of).method("iter", vec![]);
                 self.each(all, one)
             }

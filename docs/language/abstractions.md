@@ -260,13 +260,20 @@ Errors continue to the caller or an `except`; `or stop` ends the program immedia
 To decide whether to commit or roll back, ask for both `failed` and `error`:
 
 ```python
+class Transaction:
+    state: str = "new"
+
+    def __enter__(mutable self) -> Transaction:
+        self.state = "open"
+        return self
+
     def __exit__(mutable self, failed: bool, error: Exception | None):
         if failed:
-            self.rollback()
+            self.state = "rolled back"
             if error is not None:
                 print(str(error))
         else:
-            self.commit()
+            self.state = "committed"
 ```
 
 | How the block ends | `failed` | `error` |

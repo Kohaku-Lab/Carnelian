@@ -102,7 +102,7 @@ impl Nicer {
             owned(lines, temporary);
         }
         self.in_cases(lines, temporary, plain);
-        self.through(lines, temporary, places, known);
+        self.through(lines, temporary, places, known, plain);
         if self.inline {
             leftover(lines, temporary);
             inline(lines, temporary, plain);
@@ -154,14 +154,16 @@ impl Nicer {
         temporary: &HashSet<String>,
         places: Places,
         known: &Known,
+        plain: &mut Plain,
     ) {
+        let mut copied = |span| plain.collected_slice(span);
         self.in_heads(lines);
         if self.inline {
             naming(lines, temporary);
         }
         if self.loops {
             walking(lines);
-            gathering(lines, &known.copyable_lists);
+            gathering(lines, &known.copyable_lists, &mut copied);
         }
 
         if self.names {
@@ -172,7 +174,7 @@ impl Nicer {
             sorting(lines);
         }
         if self.loops {
-            gathering(lines, &known.copyable_lists);
+            gathering(lines, &known.copyable_lists, &mut copied);
             crate::form::tidy::each_value(lines, &mut crate::form::loops::once);
         }
     }
