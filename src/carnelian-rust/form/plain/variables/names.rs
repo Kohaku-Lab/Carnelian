@@ -98,6 +98,18 @@ impl Names {
         self.slots[slot] == THIS
     }
 
+    /// The names of what the program gives none, also while that is open.
+    pub fn unnamed(&self, body: &Body) -> HashSet<String> {
+        let is_unnamed = |slot: &Slot| match &body.slots[*slot].name {
+            // What the compiler named has a number where it needs several.
+            Some(name) => name.contains('.') && name.ends_with(|one: char| one.is_numeric()),
+            None => true,
+        };
+        let slots = (0..self.slots.len()).filter(is_unnamed);
+        let names = slots.flat_map(|slot| [Some(&self.slots[slot]), self.open.get(&slot)]);
+        names.flatten().cloned().collect()
+    }
+
     /// Takes a name for good.
     fn choose(&mut self, like: &str, is_unread: bool) -> String {
         let like = if is_unread { format!("_{like}") } else { like.to_owned() };

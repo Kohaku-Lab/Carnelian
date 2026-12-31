@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::form::inline::{does, itself, Does};
+use crate::form::inline::{does, itself, Does, When};
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::form::tidy::going::each_block;
 
@@ -104,7 +104,7 @@ fn is_still(value: &Expr, plain: &HashSet<String>) -> bool {
                 && !text.contains("==")
                 && does(&Expr::Name(text)) <= Does::Looks
         }),
-        value => itself(value) <= Does::Looks,
+        value => itself(value, When::Early) <= Does::Looks,
     };
 
     is_alone && value.parts().is_some_and(|parts| parts.into_iter().all(|one| is_still(one, plain)))

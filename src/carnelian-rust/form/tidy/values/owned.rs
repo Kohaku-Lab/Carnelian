@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::form::inline::finding::find;
+use crate::form::inline::values::finding::find;
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::form::tidy::going::{each_block, times, values_in};
 

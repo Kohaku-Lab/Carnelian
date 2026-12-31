@@ -17,7 +17,7 @@ mod values;
 
 pub use borrows::borrows;
 pub use going::{each_block, each_value, given};
-pub use names::{names, opens_own, same_names};
+pub use names::{called, names, opens_own, same_names};
 pub use readers::Readers;
 pub use sorting::sorting;
 pub use texts::texts;

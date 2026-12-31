@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use crate::form::inline::does::{does, Does};
+use crate::form::inline::values::does::{does, Does};
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// Leaves both out in these lines. `temporary` are the names that no program says.

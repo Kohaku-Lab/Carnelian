@@ -112,7 +112,7 @@ The program does the same before and after, so `syntax` to `homes` stay as they 
 
 1. Look at the Rust with `CARNELIAN_PLAIN=all`. If that is wrong, a nicer way is not the repair.
 2. Decide what proves that the new Rust is the same. A borrow that lasts longer needs an answer of `homes`, such as `quiet`
-   for a loop. What only moves inside of finished lines can ask `form/inline/does.rs`.
+   for a loop. What only moves inside of finished lines can ask `form/inline/values/does.rs`.
 3. Write it in a folder of `form/`, and give it a name and a place in `form/nicer.rs`.
 4. Add a program where it applies, and one for each reason why it may not.
 5. Leave it out by its name in `CARNELIAN_PLAIN`: the program prints the same.

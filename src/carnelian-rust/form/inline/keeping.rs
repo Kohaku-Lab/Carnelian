@@ -1,10 +1,10 @@
 //! What a line may keep open until it is over.
 
-use crate::form::inline::does::{changes, itself, opens_to_change, Does};
+use crate::form::inline::values::does::{changes, itself, opens_to_change, Does, When};
 use crate::form::rust::{Expr, Helper, StmtKind};
 
 /// Whether a line may keep open what a value looks into until the line is over.
-pub fn lets_hold(line: &StmtKind, whole: &Expr, name: &str, value: &Expr) -> bool {
+pub fn lets_hold(line: &StmtKind, whole: &Expr, (name, value): (&str, &Expr), when: When) -> bool {
     // A name cannot get another value while its old one is open.
     if matches!(line, StmtKind::Assign { place: Expr::Name(_), .. }) {
         return matches!(whole, Expr::Name(_)) && is_apart(value) && opens_only_self(value);
@@ -31,7 +31,7 @@ pub fn lets_hold(line: &StmtKind, whole: &Expr, name: &str, value: &Expr) -> boo
         matches!(value, Expr::Borrow(_) | Expr::Help { helper: Helper::Item | Helper::Entry, .. });
     let limit = if changes(value) { Does::Names } else { Does::Looks };
     let others = line.values();
-    let quiet = others.iter().all(|one| without(one, name) <= limit);
+    let quiet = others.iter().all(|one| without(one, name, when) <= limit);
     is_short && !(is_reference && matches!(whole, Expr::Name(_))) && quiet
 }
 
@@ -62,15 +62,22 @@ fn opens_only_self(value: &Expr) -> bool {
 
 /// Whether a value would keep something open to change it while another part of the line may look at that.
 pub fn stays_changing(line: &StmtKind, name: &str, value: &Expr) -> bool {
-    opens_to_change(value) && line.values().iter().any(|one| without(one, name) > Does::Names)
+    opens_to_change(value)
+        && line.values().iter().any(|one| without(one, name, When::Early) > Does::Names)
 }
 
 /// What a value does besides the part with this name.
-fn without(value: &Expr, name: &str) -> Does {
+fn without(value: &Expr, name: &str, when: When) -> Does {
     if matches!(value, Expr::Name(one) if one == name) {
         return Does::Nothing;
     }
     let Some(parts) = value.parts() else { return Does::Acts };
-    let parts = parts.into_iter().map(|part| without(part, name)).max();
-    parts.unwrap_or(Does::Nothing).max(itself(value))
+    let parts = parts.into_iter().map(|part| without(part, name, when)).max();
+
+    // By the time that a line is printed, all of it is worked out.
+    let itself = match value {
+        Expr::Format { .. } if when == When::Late => Does::Names,
+        _ => itself(value, when),
+    };
+    parts.unwrap_or(Does::Nothing).max(itself)
 }

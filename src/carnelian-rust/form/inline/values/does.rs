@@ -1,9 +1,6 @@
 //! What a value does while it is worked out.
 
-use std::collections::HashMap;
-
 use crate::contracts::{called, is_quiet};
-use crate::form::inline::said::count_value;
 use crate::form::rust::{Expr, Helper};
 
 /// How much a value does while it is worked out.
@@ -19,14 +16,68 @@ pub enum Does {
     Acts,
 }
 
+/// When somebody asks what a value does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum When {
+    /// Other steps still look for lines that they know, so that what only makes something new counts as a call.
+    Early,
+    /// Every line has its shape.
+    Late,
+}
+
+/// What is worked out together with a value. A function that is kept takes what it needs along, and runs later.
+pub fn parts(value: &Expr) -> Option<Vec<&Expr>> {
+    match value {
+        Expr::Stored { .. } if is_function(value) => Some(Vec::new()),
+        _ => value.parts(),
+    }
+}
+
+/// Whether this makes a function that is kept.
+pub fn is_function(value: &Expr) -> bool {
+    match value {
+        Expr::Stored { function, .. } => {
+            matches!(**function, Expr::Function { .. } | Expr::Closure { .. })
+        }
+        Expr::Call { function, args } => {
+            function == "std::rc::Rc::new" && args.iter().all(is_function)
+        }
+        _ => false,
+    }
+}
+
+/// What a value only puts behind a new pointer, or into an option or a result.
+pub fn wrapped(value: &Expr) -> Option<&Expr> {
+    match value {
+        Expr::Call { function, args } if matches!(function.as_str(), "Some" | "Ok") => args.first(),
+        Expr::Written(parts) => match parts.as_slice() {
+            [Ok(before), Err(inside), Ok(after)] if after == ")" => {
+                matches!(before.as_str(), "crn::shared(" | "crn::own::shared(").then_some(inside)
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// What a value does, with all that is in it.
 pub fn does(value: &Expr) -> Does {
-    let Some(parts) = value.parts() else { return Does::Acts };
-    parts.into_iter().map(does).max().unwrap_or(Does::Nothing).max(itself(value))
+    does_when(value, When::Early)
+}
+
+/// The same at another time.
+pub fn does_when(value: &Expr, when: When) -> Does {
+    let parts = match when {
+        When::Early => value.parts(),
+        When::Late => parts(value),
+    };
+    let Some(parts) = parts else { return Does::Acts };
+    let inside = parts.into_iter().map(|part| does_when(part, when)).max();
+    inside.unwrap_or(Does::Nothing).max(itself(value, when))
 }
 
 /// What a value does besides its parts.
-pub fn itself(value: &Expr) -> Does {
+pub fn itself(value: &Expr, when: When) -> Does {
     match value {
         Expr::Int(_) | Expr::Float(_) | Expr::Bool(_) | Expr::Text(_) | Expr::Bytes(_) => {
             Does::Nothing
@@ -47,8 +98,10 @@ pub fn itself(value: &Expr) -> Does {
         },
         Expr::Call { function, .. } if function == "Some" => Does::Names,
         Expr::Call { function, .. } if function.ends_with("Ref::from") => Does::Names,
+        _ if when == When::Late && is_only_made(value) => Does::Names,
 
         Expr::Help { helper, .. } if is_quiet_helper(*helper) => Does::Names,
+        Expr::Help { helper: Helper::BoolText, .. } if when == When::Late => Does::Names,
         Expr::Help { .. } => Does::Acts,
         Expr::Name(text) if is_constant(text) => Does::Nothing,
         Expr::Name(text) => of_code(text),
@@ -59,6 +112,12 @@ pub fn itself(value: &Expr) -> Does {
         Expr::Format { prints: true, .. } => Does::Acts,
         _ => Does::Names,
     }
+}
+
+/// Whether this only makes something new of what is in it.
+fn is_only_made(value: &Expr) -> bool {
+    let is_handle = matches!(value, Expr::Call { function, .. } if function.ends_with("Ref::from"));
+    is_handle || wrapped(value).is_some() || is_function(value)
 }
 
 /// Whether this is the name of a constant, which is always the same.
@@ -145,6 +204,18 @@ fn of_code(text: &str) -> Does {
 
 /// Whether working out a value may stop the program.
 pub fn may_stop(value: &Expr) -> bool {
+    may_stop_when(value, When::Early)
+}
+
+/// The same at another time.
+pub fn may_stop_when(value: &Expr, when: When) -> bool {
+    let is_quiet = match (value, when) {
+        (Expr::Call { function, .. }, _) if function == "Some" => true,
+        (_, When::Early) => false,
+        (Expr::Help { helper, .. }, _) => matches!(helper, Helper::BoolText | Helper::FloatText),
+        _ => is_only_made(value),
+    };
+
     let itself = matches!(
         value,
         Expr::Help { .. }
@@ -156,12 +227,12 @@ pub fn may_stop(value: &Expr) -> bool {
             | Expr::Invoke { .. }
     );
 
-    let is_some = matches!(value, Expr::Call { function, .. } if function == "Some");
-    (itself && !is_some) || value.parts().is_none_or(|parts| parts.into_iter().any(may_stop))
+    let stops = |part: &Expr| may_stop_when(part, when);
+    (itself && !is_quiet) || parts(value).is_none_or(|parts| parts.into_iter().any(stops))
 }
 
 /// Whether a method opens a thing to change it.
-fn is_opening(name: &str) -> bool {
+pub fn is_opening(name: &str) -> bool {
     matches!(name, "borrow_mut" | "write_cell")
 }
 
@@ -184,63 +255,17 @@ pub fn holds(value: &Expr) -> bool {
     let is_look =
         matches!(value, Expr::Method { name, .. } if name == "borrow" || name == "read_cell");
     let is_open = is_changed(value) || is_look;
-    is_open || value.parts().is_none_or(|parts| parts.into_iter().any(holds))
+    is_open || parts(value).is_none_or(|parts| parts.into_iter().any(holds))
 }
 
 /// Whether a value changes something that is behind a pointer.
 pub fn changes(value: &Expr) -> bool {
     let is_open = is_changed(value);
-    is_open || value.parts().is_none_or(|parts| parts.into_iter().any(changes))
+    is_open || parts(value).is_none_or(|parts| parts.into_iter().any(changes))
 }
 
 /// The same, where what a closure opens is closed again when that returns.
 pub fn opens_to_change(value: &Expr) -> bool {
-    let opens = || value.parts().is_none_or(|parts| parts.into_iter().any(opens_to_change));
+    let opens = || parts(value).is_none_or(|parts| parts.into_iter().any(opens_to_change));
     is_changed(value) || !matches!(value, Expr::Closure { .. }) && opens()
-}
-
-/// Whether a value may change a variable that another one names.
-pub fn changes_any(value: &Expr, other: &Expr) -> bool {
-    let mut names = HashMap::new();
-    count_value(other, &mut names);
-    let changed = match value {
-        Expr::BorrowMut(inner) => Some(&**inner),
-        Expr::Method { on, name, .. } if itself(value) == Does::Acts && !is_opening(name) => {
-            Some(&**on)
-        }
-        _ => None,
-    };
-
-    let is_named = |one: &Expr| matches!(one, Expr::Name(name) if names.contains_key(name));
-    changed.is_some_and(is_named)
-        || value.parts().is_none_or(|parts| parts.into_iter().any(|part| changes_any(part, other)))
-}
-
-/// Whether a value may take away a variable that another one names. A small value is only copied, but
-/// nothing here says which ones are small.
-pub fn gives_away(value: &Expr, other: &Expr) -> bool {
-    let mut names = HashMap::new();
-    count_value(other, &mut names);
-    takes_any(value, &names)
-}
-
-/// Whether one of these names stands in a value by itself, and not only to be looked at.
-pub fn takes_any(value: &Expr, names: &HashMap<String, usize>) -> bool {
-    let takes = |one: &Expr| takes_any(one, names);
-    match value {
-        Expr::Name(name) => names.contains_key(name),
-        Expr::Borrow(_) | Expr::BorrowMut(_) | Expr::Deref(_) | Expr::Format { .. } => false,
-        Expr::Field { of, .. } => !matches!(&**of, Expr::Name(_)) && takes(of),
-
-        Expr::Method { on, args, .. } => {
-            (!matches!(&**on, Expr::Name(_)) && takes(on)) || args.iter().any(takes)
-        }
-        Expr::Written(parts) => parts.iter().enumerate().any(|(at, part)| {
-            let behind = parts.get(at + 1).and_then(|part| part.as_ref().ok());
-            let is_looked_at = behind.is_some_and(|text| text.starts_with('.'));
-            part.as_ref()
-                .is_err_and(|one| !(is_looked_at && matches!(one, Expr::Name(_))) && takes(one))
-        }),
-        _ => value.parts().is_none_or(|parts| parts.into_iter().any(takes)),
-    }
 }

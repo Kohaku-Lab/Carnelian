@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::form::cases::{cases, choices, narrow};
-use crate::form::inline::{inline, leftover, naming};
+use crate::form::inline::{inline, leftover, naming, When};
 use crate::form::labels::labels;
 use crate::form::last::last;
 use crate::form::loops::{gathering, heads, walking, Sources};
@@ -11,7 +11,7 @@ use crate::form::plain::{Places, Plain};
 use crate::form::questions::{asking, closing, handing, Known};
 use crate::form::rust::Stmt;
 use crate::form::tidy::{
-    borrows, last_blocks, names, nothing, owned, same_names, sorting, texts, values,
+    borrows, called, last_blocks, names, nothing, owned, same_names, sorting, texts, values,
 };
 use crate::homes::Homes;
 use crate::steps::Body;
@@ -29,6 +29,8 @@ pub struct Nicer {
     pub sorts: bool,
     /// Nothing has a name that is there for a while only.
     pub names: bool,
+    /// What the program gives no name has one that says what it is.
+    pub called: bool,
     /// An object that several lines read is opened once.
     pub borrows: bool,
     /// No value says something twice.
@@ -59,6 +61,7 @@ impl Nicer {
             inline: has("inline"),
             sorts: has("sorts"),
             names: has("names"),
+            called: has("called"),
             borrows: has("borrows"),
             values: has("values"),
             texts: has("texts"),
@@ -95,7 +98,7 @@ impl Nicer {
         }
         self.in_heads(lines);
         if self.inline {
-            inline(lines, temporary, plain);
+            inline(lines, temporary, plain, When::Early);
         }
 
         if self.values {
@@ -105,7 +108,7 @@ impl Nicer {
         self.through(lines, temporary, places, known, plain);
         if self.inline {
             leftover(lines, temporary);
-            inline(lines, temporary, plain);
+            inline(lines, temporary, plain, When::Early);
             naming(lines, temporary);
         }
         self.shorter(lines, temporary, known, plain);
@@ -119,8 +122,29 @@ impl Nicer {
         if self.labels {
             labels(lines);
         }
+
+        if self.called {
+            called(lines, plain);
+        }
         if self.names {
             same_names(lines);
+        }
+    }
+
+    /// Puts more where it is used, now that no step looks for it in a line of its own.
+    fn settled(
+        self,
+        lines: &mut Vec<Stmt>,
+        temporary: &HashSet<String>,
+        known: &Known,
+        plain: &Plain,
+    ) {
+        inline(lines, temporary, plain, When::Late);
+        if self.values {
+            values(lines, known);
+        }
+        if self.texts {
+            texts(lines);
         }
     }
 
@@ -143,7 +167,7 @@ impl Nicer {
         narrow(lines, &once, plain);
         if self.inline {
             naming(lines, temporary);
-            inline(lines, temporary, plain);
+            inline(lines, temporary, plain, When::Early);
         }
     }
 
@@ -197,7 +221,7 @@ impl Nicer {
             borrows(lines, temporary);
         }
         if self.names && self.inline {
-            inline(lines, temporary, plain);
+            inline(lines, temporary, plain, When::Early);
             names(lines, temporary, places);
         }
 
@@ -214,6 +238,9 @@ impl Nicer {
         }
         if self.values {
             last_blocks(lines);
+        }
+        if self.inline {
+            self.settled(lines, temporary, known, plain);
         }
     }
 }
