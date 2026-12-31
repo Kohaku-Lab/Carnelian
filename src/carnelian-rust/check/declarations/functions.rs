@@ -142,6 +142,8 @@ impl Checker {
             decorators: self.wrappers(function),
             doc: function.doc.clone(),
             is_test: self.is_in_test,
+            is_local: false,
+
             is_python: class.is_none() && function.exported.is_some(),
             releases: function.releases,
             detaches: false,

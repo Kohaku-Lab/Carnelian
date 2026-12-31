@@ -38,7 +38,7 @@ impl Errors {
         let Some(failure) = sig.failure.as_ref().filter(|_| sig.raises.len() > 1) else { return };
         let Some(set) = self.sets.iter_mut().find(|set| &set.name == failure) else { return };
         let base = error_name(&one.name, class);
-        if &base != failure {
+        if !one.is_local && &base != failure {
             let alias = choose(&base, RustKind::Type, taken);
             taken.insert(alias.clone());
             set.aliases.push(alias.clone());
@@ -274,7 +274,7 @@ fn error_set(
     let is_known = is_special && class.is_none_or(|name| is_public(short(name)));
 
     ErrorSet {
-        public: is_public(&one.name) || is_known,
+        public: !one.is_local && (is_public(&one.name) || is_known),
         aliases: Vec::new(),
         cleanup: false,
         name,

@@ -1,9 +1,42 @@
 """A function inside another can call itself without storing a reference to itself."""
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from test_run import run
+
+
+def test_lifted_names_are_private_and_survive_collisions(tmp_path: Path):
+    """Lifted functions keep their own names unless a module binding already uses them."""
+    program = """def walk(n: int) -> int:
+    return n + 20
+
+
+def longest(limit: int) -> int:
+    def walk(n: int) -> int:
+        return limit if n == 0 else 1 + walk(n - 1)
+
+    return walk(3)
+
+
+def main():
+    def fact(n: int) -> int:
+        return 1 if n < 2 else n * fact(n - 1)
+
+    print(walk(1), longest(2), fact(4))
+"""
+    assert run(tmp_path, program) == (0, "21 5 24\n", "")
+    (tmp_path / "names.crn").write_text(program, encoding="utf-8")
+    subprocess.run(
+        [sys.executable, "-m", "carnelian", "build", "names.crn", "-o", "names.rs"],
+        cwd=tmp_path,
+        check=True,
+    )
+    rust = (tmp_path / "names.rs").read_text(encoding="utf-8")
+    assert "\nfn longest_walk(n: i64, limit: i64) -> i64" in rust
+    assert "\nfn fact(n: i64) -> i64" in rust
 
 
 def test_calls_use_the_current_environment(tmp_path: Path):

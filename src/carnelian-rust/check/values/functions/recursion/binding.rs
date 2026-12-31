@@ -1,6 +1,6 @@
 //! The name of a local function while its body is being checked.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::check::checker::{Checker, Head};
 use crate::program::{Closure, Expr, ExprKind, Role, VarId};
@@ -11,6 +11,8 @@ use crate::types::{Signature, Taken, Type};
 /// Names being defined and the private functions needed once checking is complete.
 #[derive(Default)]
 pub struct Recursive {
+    pub(super) names: BTreeMap<usize, String>,
+    pub(super) taken: HashSet<String>,
     pub(super) active: Vec<Definition>,
     pub(super) probe: Option<(usize, Vec<Expr>)>,
     pub(super) helpers: BTreeMap<usize, (tree::Function, Head, Vec<Expr>)>,

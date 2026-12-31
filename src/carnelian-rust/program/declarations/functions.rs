@@ -17,6 +17,8 @@ pub struct Function {
     pub decorators: Vec<(String, Option<String>)>,
     pub doc: Option<String>,
     pub is_test: bool,
+    /// The private body of a local function.
+    pub is_local: bool,
     pub is_python: bool,
     /// Whether others of Python run meanwhile, if the program says that.
     pub releases: Option<bool>,

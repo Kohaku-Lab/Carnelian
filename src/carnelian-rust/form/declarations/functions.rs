@@ -101,7 +101,7 @@ impl File<'_> {
             wrapped: (!one.decorators.is_empty()).then(|| callback(&params, gives.as_deref())),
             is_async: one.is_async,
             decorators: self.decorators(one, &params, error),
-            public: maker || (class.is_none() && is_public(&one.name)),
+            public: !one.is_local && (maker || (class.is_none() && is_public(&one.name))),
             name,
             written: match class {
                 Some(class) => format!("{}.{}", short(class), one.name),
