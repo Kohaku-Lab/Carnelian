@@ -106,8 +106,9 @@ What stands right in an enum never changes, so a copy is as good as a borrow the
 
 ## Whether the words hold
 
-`flow.rs` walks through the steps and keeps, for each slot, whose its value may be (`owners.rs`): a parameter, a constant of
-the file, or somebody who only lent it. A change of something that the caller has needs `mutable` in the first line.
+`flow/walk.rs` walks through the steps and keeps, for each slot, whose its value may be (`owners.rs`): a parameter, a constant of
+the file, or somebody who only lent it. A change of something that the caller has needs `mutable` in the first line. What
+closes a scope is followed for every way out, also for a `yield` or an `await` that is cancelled (`flow/leaving.rs`).
 What stands right in a thing (`own`) is as much of its owner as what it points to: `Reach::inside` gives both alike.
 
 A name for such a thing knows its place, so whoever moves things asks for names first. A function that is only lent
@@ -153,6 +154,6 @@ itself goes over.
 |---|---|
 | say what an operation does | its row. `calls/giving.rs` reads from there whose the result may be |
 | allow a borrow in more places | `choosing/borrowing.rs`, with a program for each way in which it could go wrong |
-| change what a word means | `flow.rs` or `lent/`, with the message in `refused.rs` |
+| change what a word means | `flow/` or `lent/`, with the message in `refused.rs` |
 | say what may run at the same time | `together/`, with a program that is refused for each reason |
 | add a kind | `held.rs`, `choosing/guesses/`, `layout/types.rs`, `layout/abilities.rs`, `form/plain/single/given.rs` |

@@ -128,7 +128,7 @@ the part. A program in `tests/corpus/steps/` may have none.
 | a line | `statements/` |
 | something that a loop goes through | `values/walks/` |
 | an operation | `Does` in `step/does.rs`, and then [its row](homes.md#contracts) |
-| a new kind of step | `step/line.rs`, `below.rs` for the lines and slots in it and whether it can be cancelled, `text.rs`, `closures/renaming.rs`, `homes/flow.rs`, `homes/state.rs`, `homes/choosing/graph.rs`, `homes/choosing/uses/`, `homes/choosing/touching/`, `homes/lent/holding.rs`, `form/plain` |
+| a new kind of step | `step/line.rs`, `below.rs` for the lines and slots in it and whether it can be cancelled, `text.rs`, `closures/renaming.rs`, `homes/flow/`, `homes/choosing/graph.rs`, `homes/choosing/uses/`, `homes/choosing/touching/`, `homes/lent/holding.rs`, `form/plain` |
 
 `carnelian::steps_text` gives the steps as text. `tests/corpus/steps/NAME.txt` holds that of `NAME.crn`, so a change of the
 order shows up there.

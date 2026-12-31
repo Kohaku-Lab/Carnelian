@@ -330,3 +330,47 @@ def main():
     assert message in error
     if body.startswith("yield"):
         assert "main.crn:3" in error
+
+
+@pytest.mark.parametrize("plain", ["", "all"])
+def test_closing_runs_what_an_endless_loop_leaves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plain: str
+):
+    """The `finally` may change what the caller has, and what the loop went through."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    program = """class Log:
+    lines: list[str]
+
+
+def count(mutable log: Log) -> yield int:
+    n = 0
+    try:
+        while True:
+            yield n
+            n += 1
+    finally:
+        log.lines.append(f"left at {n}")
+
+
+def drain(mutable xs: list[int]) -> yield int:
+    try:
+        for x in xs:
+            yield x
+    finally:
+        xs.clear()
+
+
+def main():
+    log = Log([])
+    g = count(log)
+    print(next(g), next(g))
+    g.close()
+    print(log.lines)
+
+    xs = [1, 2, 3]
+    h = drain(xs)
+    print(next(h))
+    h.close()
+    print(xs)
+"""
+    assert run(tmp_path, program) == (0, "0 1\n['left at 1']\n1\n[]\n", "")
