@@ -43,7 +43,7 @@ impl Checker {
             false => (None, name.to_owned()),
         };
         let said = if is_made { (None, name.to_owned()) } else { key.clone() };
-        let (lent, gives_own) = (self.lent_by(head).map(Box::new), head.gives_own.clone());
+        let lent = self.lent_by(head).map(Box::new);
         let Given { args, left_out, waiting, head, types } =
             self.arguments(&said, head, choice, args, call.span);
         let (name, head) = (name.to_owned(), &head);
@@ -59,6 +59,7 @@ impl Checker {
             };
 
             let is_async = head.is_async;
+            let gives_own = head.gives_own.clone();
             ExprKind::Call { is_async, function, types, is_told, args, lent, gives_own }
         };
 
@@ -94,7 +95,6 @@ impl Checker {
         // What no argument tells has to be written in Rust, too.
         let is_said = !choice.is_written && says_all(head, &choice);
         let lent = self.lent_by(head).map(Box::new);
-        let gives_own = head.gives_own.clone();
         let Given { args, waiting, head, types, .. } =
             self.arguments(&key, head, choice, how.args, call.span);
         let types = if is_said { Vec::new() } else { types };
@@ -117,7 +117,7 @@ impl Checker {
             types,
             args,
             lent,
-            gives_own,
+            gives_own: head.gives_own.clone(),
         };
         self.called(kind, head, waiting, call)
     }

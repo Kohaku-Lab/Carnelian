@@ -41,20 +41,19 @@ pub struct Blueprint {
     pub blocked_defaults: BTreeMap<String, String>,
 }
 
-/// Reports fields, field defaults, or traits of foreign ancestors that cannot cross files.
-pub fn check_blocked_fields(checker: &mut Checker, class: &Class, line: &[&Class]) {
-    let errors: Vec<_> = line
-        .iter()
-        .filter_map(|one| Some((short(&one.name.text), checker.blueprints.get(&one.name.text)?)))
-        .flat_map(|(parent, bp)| bp.blocked_defaults.values().map(move |why| (parent, why.clone())))
-        .collect();
-
-    for (parent, why) in errors {
+/// Checks that inherited field types, defaults and base traits can come from the other file.
+pub fn check_blocked_fields(checker: &mut Checker, class: &Class, line: &[&Class]) -> Option<()> {
+    for one in line {
+        let Some(bp) = checker.blueprints.get(&one.name.text) else { continue };
+        let Some(why) = bp.blocked_defaults.values().next() else { continue };
+        let parent = short(&one.name.text);
         let message =
             format!("`{}` cannot inherit from `{parent}` because it {why}", class.name.text);
         let write = format!("{}: {parent}", parent.to_lowercase());
         checker.wrong_type(class.name.span, message, "have one, and call it", write);
+        return None;
     }
+    Some(())
 }
 
 impl Checker {

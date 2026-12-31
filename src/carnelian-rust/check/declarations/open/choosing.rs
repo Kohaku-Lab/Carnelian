@@ -87,7 +87,8 @@ impl Checker {
         let head = with_types(head, &choice.chosen);
         let params = head.params.iter();
         let params = params.map(|one| Param { ty: self.renewed(&one.ty), ..one.clone() });
-        Head { params: params.collect(), gives: self.renewed(&head.gives), ..head.clone() }
+        let gives_own = head.gives_own.as_ref().map(|ty| Box::new(self.renewed(ty)));
+        Head { params: params.collect(), gives: self.renewed(&head.gives), gives_own, ..head }
     }
 
     /// The open types inside a value that `clone` copies, directly or through a call.
@@ -242,7 +243,8 @@ pub fn with_types(head: &Head, chosen: &Chosen) -> Head {
         });
         Param { ty: one.ty.with(chosen), default, ..one.clone() }
     });
-    Head { params: params.collect(), gives: head.gives.with(chosen), ..head.clone() }
+    let gives_own = head.gives_own.as_ref().map(|ty| Box::new(ty.with(chosen)));
+    Head { params: params.collect(), gives: head.gives.with(chosen), gives_own, ..head.clone() }
 }
 
 /// A type that stands where a value could, such as `list[int]`.

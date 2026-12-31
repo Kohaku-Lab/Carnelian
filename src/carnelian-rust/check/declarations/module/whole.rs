@@ -34,7 +34,12 @@ pub fn check(
     }
     from_crates.into_iter().for_each(|import| checker.import(import));
 
-    let module = &tree::Module { items: checker.whole_items(module), ..module.clone() };
+    // A missing part of an imported class leaves the module without a complete set of declarations.
+    let Some(items) = checker.whole_items(module) else {
+        plainly(&mut checker.found, &checker.copied_spans, &file.name);
+        return (Program::default(), checker.found, Exports::default());
+    };
+    let module = &tree::Module { items, ..module.clone() };
     let heads = checker.all_heads(module);
 
     // Repeat until the result of every function is known.
@@ -81,7 +86,7 @@ impl Checker {
     }
 
     /// The declarations, each with what `implement` and the classes above add to it.
-    fn whole_items(&mut self, module: &tree::Module) -> Vec<Item> {
+    fn whole_items(&mut self, module: &tree::Module) -> Option<Vec<Item>> {
         let mut items = self.separate_constants(&module.items);
         shown(self, &mut items, &module.exports);
         let mut items = joined(self, items);
@@ -95,9 +100,9 @@ impl Checker {
         self.own_blueprints = classes.collect();
 
         self.defaults(&mut items);
-        kinds(self, &mut items);
+        kinds(self, &mut items)?;
         makers(self, &mut items);
-        items
+        Some(items)
     }
 
     /// The errors from crates that can cross thread boundaries as causes.

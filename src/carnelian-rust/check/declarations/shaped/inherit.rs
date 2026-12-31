@@ -15,7 +15,7 @@ use crate::syntax::tree::{Class, Expr, ExprKind, Function, Item, Name, TypeName}
 use crate::types::short;
 
 /// Adds to every class what it has from others. Notes which class is a kind of which.
-pub fn kinds(checker: &mut Checker, items: &mut [Item]) {
+pub fn kinds(checker: &mut Checker, items: &mut [Item]) -> Option<()> {
     let written = written_classes(checker, items);
     for item in items {
         let Item::Class(class) = item else {
@@ -26,7 +26,9 @@ pub fn kinds(checker: &mut Checker, items: &mut [Item]) {
             continue;
         };
 
+        check_blocked_fields(checker, class, &line)?;
         checker.parents.insert(class.name.text.clone(), parent.name.text.clone());
+
         let mut owned: Vec<Class> = line.into_iter().cloned().collect();
         for one in &mut owned {
             if let Some(bp) = checker.blueprints.get(&one.name.text) {
@@ -37,11 +39,11 @@ pub fn kinds(checker: &mut Checker, items: &mut [Item]) {
         let refs: Vec<&Class> = owned.iter().collect();
         inherit(checker, class, &refs);
     }
+    Some(())
 }
 
 /// Gives a class the constants, fields and methods of those above it.
 fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
-    check_blocked_fields(checker, class, line);
     let mut fields: Vec<_> = line.iter().rev().flat_map(|one| one.fields.clone()).collect();
     fields.append(&mut class.fields);
     class.fields = fields;
