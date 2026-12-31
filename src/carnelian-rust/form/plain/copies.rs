@@ -2,7 +2,9 @@
 
 use crate::contracts::{Contract, Gives};
 use crate::form::plain::{Places, Plain};
-use crate::form::rust::{Copy, Expr, Scan, Stmt, Why};
+use crate::form::rust::{
+    Copy, Expr, Function as RustFunction, Param, Producer, Scan, Stmt, StmtKind, Why,
+};
 use crate::homes::{is_object, Home};
 use crate::source::Span;
 use crate::steps::{Does, Slot};
@@ -25,6 +27,23 @@ const SIGNS: [&str; 11] = [
 ];
 
 impl Plain<'_> {
+    /// A producer keeps borrowed inputs beyond the call that created it.
+    pub(super) fn retain_input(&mut self, producer: &mut Producer, param: &Param, slot: Slot) {
+        if !param.ty.starts_with('&') {
+            return;
+        }
+        let kept = &self.body.slots[slot];
+        let len = kept.name.as_ref().map_or(0, String::len);
+        let span = Span::new(kept.site, kept.site + len);
+        let outer = std::mem::replace(&mut self.span, span);
+        let value = Some(self.another(slot));
+        self.span = outer;
+
+        let name = param.name.clone();
+        let kind = StmtKind::Let { name, mutable: false, ty: None, value };
+        producer.inputs.push(Stmt { kind, span });
+    }
+
     /// Notes that what a slot has is copied, since the slot keeps it.
     pub fn note_kept(&mut self, slot: Slot) {
         if self.is_written_there(slot) {
@@ -100,8 +119,8 @@ impl Plain<'_> {
 
     /// Notes that a value of this type is copied, unless that is only one more pointer.
     pub fn note(&mut self, span: Span, ty: Type, why: Why) {
-        let is_pointer =
-            is_object(ty.bare()) || matches!(ty.bare(), Type::Function(_) | Type::Any(..));
+        let is_pointer = is_object(ty.bare())
+            || matches!(ty.bare(), Type::Function(_) | Type::Iterator(_) | Type::Any(..));
         if !is_pointer && !ty.is_plain() {
             self.note_whole(span, ty, why);
         }
@@ -137,12 +156,15 @@ impl Plain<'_> {
 }
 
 /// The copies that the lines of a function still make, now that they are written as they stay.
-pub fn still_there(copies: Vec<Copy>, lines: &mut [Stmt], places: Places<'_>) -> Vec<Copy> {
+pub fn still_there(copies: Vec<Copy>, made: &mut RustFunction, places: Places<'_>) -> Vec<Copy> {
     if copies.is_empty() {
         return Vec::new();
     }
     let mut spans = Vec::new();
-    collect(lines, &mut spans);
+    if let Some(producer) = &mut made.producer {
+        collect(&mut producer.inputs, &mut spans);
+    }
+    collect(&mut made.body, &mut spans);
 
     // The value of a line may stand in another one now, as far as that is for the same line of the program.
     let is_there = |one: &Copy| spans.iter().any(|span| places.meet(one.span, *span));

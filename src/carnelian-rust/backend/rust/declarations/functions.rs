@@ -3,7 +3,7 @@
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::Function;
+use crate::form::rust::{Function, Producer, StmtKind};
 
 /// Writes a function that stands `deep` steps from the left edge.
 pub fn function(out: &mut Rust, deep: usize, one: &Function) {
@@ -38,8 +38,8 @@ pub fn function(out: &mut Rust, deep: usize, one: &Function) {
     out.in_scope(&one.written, |out| {
         out.line(deep, &format!("{head} {{"), origin);
 
-        if let Some((output, site)) = &one.producer {
-            producer(out, deep + 1, one, output, site);
+        if let Some(inputs) = &one.producer {
+            producer(out, deep + 1, one, inputs);
         } else if is_entry(one) {
             out.line(1, "crn::block_on(async {", origin);
             block(out, 2, &one.body);
@@ -52,26 +52,22 @@ pub fn function(out: &mut Rust, deep: usize, one: &Function) {
 }
 
 /// Writes the body of a function that gives an iterator, with its inputs moved into it.
-fn producer(out: &mut Rust, deep: usize, one: &Function, output: &str, site: &str) {
+fn producer(out: &mut Rust, deep: usize, one: &Function, producer: &Producer) {
+    let Producer { output, site, inputs } = producer;
     let origin = Some(one.span);
-    let mut borrowed = Vec::new();
     if one.receiver.is_some() {
         out.line(deep, "let this = self.clone();", origin);
     }
-    for param in &one.params {
-        if param.ty.starts_with('&') {
-            let name = &param.name;
-            out.line(deep, &format!("let {name} = {name}.to_owned();"), origin);
-            borrowed.push(name);
-        }
-    }
+    block(out, deep, inputs);
 
     let comment = "// Each await pauses after one item. No executor or background work.";
     out.line(deep, comment, origin);
     let head = format!("carnelian_std::Iterating::new({site:?}, move |{output}| async move {{");
     out.line(deep, &head, origin);
-    for name in borrowed {
-        out.line(deep + 1, &format!("let {name} = &{name};"), origin);
+    for input in inputs {
+        if let StmtKind::Let { name, .. } = &input.kind {
+            out.line(deep + 1, &format!("let {name} = &{name};"), Some(input.span));
+        }
     }
     block(out, deep + 1, &one.body);
     out.line(deep, "})", origin);

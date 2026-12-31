@@ -6,8 +6,7 @@ use crate::source::Span;
 /// `fn name(params) -> gives { body }`.
 #[derive(Clone, Debug, Default)]
 pub struct Function {
-    /// For one with a `yield`: the name that gives its items, and the place that says where it is.
-    pub producer: Option<(String, String)>,
+    pub producer: Option<Producer>,
     pub is_async: bool,
     pub decorators: Vec<String>,
     /// The stored callback of a decorated function.
@@ -40,6 +39,14 @@ pub struct Function {
     pub has_lower_type: bool,
     pub body: Vec<Stmt>,
     pub span: Span,
+}
+
+/// The inputs retained by a yielding function and the output that receives each item.
+#[derive(Clone, Debug)]
+pub struct Producer {
+    pub output: String,
+    pub site: String,
+    pub inputs: Vec<Stmt>,
 }
 
 /// `[mut ]name: ty`.

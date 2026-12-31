@@ -4,9 +4,7 @@
 pub trait Shown: Repr {
     /// The value as text.
     fn shown(&self) -> String {
-        let mut out = String::new();
-        self.write(&mut out);
-        out
+        repr(self)
     }
 }
 

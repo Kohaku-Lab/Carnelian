@@ -187,7 +187,8 @@ impl<'a> Plain<'a> {
             let pauses = super::flow::suspends(&self.body.lines);
             let out = self.names.fresh(if pauses { "out" } else { "_out" });
             self.output = Some(out.clone());
-            made.producer = Some((out, self.places.site(self.span)));
+            let site = self.places.site(self.span);
+            made.producer = Some(rust::Producer { output: out, site, inputs: Vec::new() });
         }
 
         self.questions &= !self.jobs.cooperative;
@@ -198,6 +199,9 @@ impl<'a> Plain<'a> {
         for (param, slot) in made.params.iter_mut().zip(given.iter().skip(is_me)) {
             param.name = self.names.of(*slot).to_owned();
             param.mutable = self.changing[*slot];
+            if let Some(producer) = &mut made.producer {
+                self.retain_input(producer, param, *slot);
+            }
         }
 
         let me = given.first().filter(|_| made.receiver.is_some()).copied();
@@ -207,8 +211,7 @@ impl<'a> Plain<'a> {
         if self.output.is_none() {
             made.body = me.and_then(|slot| self.me(slot)).into_iter().collect();
         }
-        let lines = self.lines(&self.body.lines);
-        made.body.extend(lines);
+        made.body.extend(self.lines(&self.body.lines));
 
         let result = self.raises.is_any() || self.output.is_some();
         if !ends(&self.body.lines) && (result || self.jobs.cooperative) {

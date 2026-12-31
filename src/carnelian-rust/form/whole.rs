@@ -162,7 +162,7 @@ impl<'a> Whole<'a> {
         self.nicer.lines(&mut made.body, &temporary, &known, self.places, &mut plain);
 
         let copies = std::mem::take(&mut plain.copies);
-        self.copies.borrow_mut().extend(still_there(copies, &mut made.body, self.places));
+        self.copies.borrow_mut().extend(still_there(copies, made, self.places));
         self.scans.borrow_mut().append(&mut plain.scans);
         self.clones.set(self.clones.get() + plain.clones);
 
