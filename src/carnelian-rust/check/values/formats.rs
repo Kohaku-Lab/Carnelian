@@ -1,5 +1,6 @@
 //! Texts with values in them.
 
+mod converting;
 mod templates;
 
 use std::collections::HashSet;

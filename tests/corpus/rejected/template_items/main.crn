@@ -1,0 +1,16 @@
+def text(page: Template[str]):
+    print(page.strings)
+
+
+def lend(p: Template[float]) -> view Template[float]:
+    return p
+
+
+def bad(rows: list[Template[int]]):
+    both = t"{1}{'tea'}"
+    text(both)
+    optional = t"{None}{'tea'}"
+    text(optional)
+    pages: list[Template[float]] = rows
+    one = t"{3}"
+    borrowed = lend(one)

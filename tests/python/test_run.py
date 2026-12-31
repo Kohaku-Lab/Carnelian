@@ -134,6 +134,50 @@ def main():
     assert run(folder, program) == (0, expected, "")
 
 
+def test_a_saved_template_fits_each_possible_value(folder: Path):
+    """Converting a union reads the source once and keeps the original objects."""
+    program = """trait Named:
+    def label(self) -> str
+
+
+class Player(Named):
+    hp: int
+
+    def label(self) -> str:
+        return str(self.hp)
+
+
+implement Named for str:
+    def label(self) -> str:
+        return self
+
+
+type Page = Template[any Named | None]
+
+
+def read(p: Player) -> Template[Player | str | None]:
+    print("read")
+    return t"{p} is {'ready'}{None}"
+
+
+def show(page: view Page):
+    for value in page.values:
+        print("-" if value is None else value.label())
+
+
+def main():
+    p = Player(1)
+    source = read(p)
+    saved: Page = source
+    p.hp = 4
+    show(saved)
+    show(read(p))
+    print(source.strings, len(source.values))
+"""
+    expected = "read\n4\nready\n-\nread\n4\nready\n-\n['', ' is ', '', ''] 3\n"
+    assert run(folder, program) == (0, expected, "")
+
+
 def test_template_holes_keep_the_original_objects(folder: Path):
     """Changing a slot leaves the old handle with the template; a deep copy shares nothing."""
     program = """class Player:

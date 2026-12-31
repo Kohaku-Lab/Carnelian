@@ -1,0 +1,20 @@
+main.crn:11:10: type: the template can hold int, which does not fit str
+   |
+11 |     text(both)
+   |          ^^^^
+
+main.crn:13:10: type: the template can hold None, which does not fit str
+   |
+13 |     text(optional)
+   |          ^^^^^^^^
+
+main.crn:14:36: type: `pages` is list[Template[float]], and this is list[Template[int]]
+   |
+14 |     pages: list[Template[float]] = rows
+   |                                    ^^^^
+
+main.crn:16:21: type: this view would outlive the new template
+   |
+16 |     borrowed = lend(one)
+   |                     ^^^
+   = name the new template first: page: Template[float] = ...

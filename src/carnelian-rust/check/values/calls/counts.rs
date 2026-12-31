@@ -85,7 +85,7 @@ impl Checker {
         span: Span,
     ) -> Vec<Expr> {
         let params = head.params.iter().zip(given);
-        params
+        let complete: Vec<_> = params
             .map(|(param, value)| {
                 if let Some(value) = value {
                     return value;
@@ -97,7 +97,9 @@ impl Checker {
                 let value = self.fit(value, &param.ty);
                 self.passed_value(param, value)
             })
-            .collect()
+            .collect();
+        self.check_template_loans(head, &complete);
+        complete
     }
 }
 

@@ -185,7 +185,7 @@ impl Checker {
         // What is changed is the value itself, whichever of several types it has.
         let place = match &value.kind {
             ExprKind::AsAny(inner) => inner.as_ref(),
-            _ => &value,
+            _ => Self::template_place(&value).unwrap_or(&value),
         };
         if !self.need_place(place) {
             return self.broken_at(value.span);

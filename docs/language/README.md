@@ -205,6 +205,12 @@ This example escapes text between tags, not URLs or attributes.
 - If every value is `None`, write the type too: `page: Template[int | None] = t"{None}"`.
 - Use `t"""..."""` across lines. Write `{{` and `}}` for literal braces.
 
+You can pass a saved template to a function if every possible value fits the type it accepts.
+For example, `Template[int | str]` fits `Template[any Named | None]` if `int` and `str` implement
+`Named`. A conversion makes a new template, keeps the same objects in it and leaves the original
+usable. A function may borrow the new template for the call. To borrow from it afterwards, name the
+converted template first. A writable list of templates still requires the same element type.
+
 The sequences borrow the template. Use `s = page.values` locally, or pass it to a `view list[V]`
 parameter. Keep the same template until the last use of `s`. To return a list, keep it across `await`,
 choose between two templates or change the list, use `list(page.values)`. This copies the outer list

@@ -111,6 +111,11 @@ impl Checker {
         let strings = list(strings, Type::Str, prefix);
         let values = list(values, ty.clone(), span);
 
+        Self::from_sequences(strings, values, ty)
+    }
+
+    /// A template from its two private sequences.
+    pub(super) fn from_sequences(strings: Expr, values: Expr, ty: Type) -> (ExprKind, Type) {
         let kind = ExprKind::Make {
             class: Type::TEMPLATE.to_owned(),
             args: vec![strings, values],

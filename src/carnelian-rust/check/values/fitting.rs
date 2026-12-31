@@ -12,6 +12,14 @@ impl Checker {
         if value.ty == *wanted {
             return value;
         }
+
+        if let Type::Own(inner) = wanted {
+            return owning(self.fit(value, inner));
+        }
+        if let (Some(from), Some(to)) = (value.ty.template_item(), wanted.template_item()) {
+            let from = from.clone();
+            return self.convert_template(value, from, to);
+        }
         let Type::Maybe(inner) = wanted else {
             let value = fitted(self.as_any(value, wanted), wanted);
             return self.as_function(value, wanted);
