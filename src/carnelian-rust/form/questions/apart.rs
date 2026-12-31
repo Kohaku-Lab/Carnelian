@@ -66,6 +66,7 @@ fn comes_from(fills: &Fills, slot: Slot, whole: Slot) -> bool {
         if !seen.insert(slot) {
             continue;
         }
+
         for step in fills.get(&slot).into_iter().flatten() {
             match step {
                 Step::Name { place, .. } => open.push(place.root),
@@ -73,6 +74,7 @@ fn comes_from(fills: &Fills, slot: Slot, whole: Slot) -> bool {
                 _ => {}
             }
         }
+
         if open.contains(&whole) {
             return true;
         }
