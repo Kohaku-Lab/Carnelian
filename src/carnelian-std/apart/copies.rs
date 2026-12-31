@@ -171,7 +171,7 @@ impl Copies {
         if P::Inside::GOES_ROUND {
             let (from, to) = (one.clone(), copy.clone());
             self.rest.push(Box::new(move |copies| {
-                from.look(|from| to.change(from.finish(copies)));
+                from.look(|from| copies.fill(from, &to));
             }));
         }
         copy
@@ -181,8 +181,18 @@ impl Copies {
     fn root<P: Pointer>(&mut self, inside: &P::Inside) -> P {
         self.is_outside = false;
         let copy = self.once(inside, |copies| P::begun(inside.begin(copies)));
-        copy.change(inside.finish(self));
+        self.fill(inside, &copy);
         copy
+    }
+
+    /// Does what is left for an object. Something that is found by objects is being changed all the while: one
+    /// of these that looks into it to say where it goes would see too little, and stops instead.
+    fn fill<P: Pointer>(&mut self, from: &P::Inside, to: &P) {
+        if P::Inside::LATE {
+            to.change(|to| from.finish(self)(to));
+        } else {
+            to.change(from.finish(self));
+        }
     }
 }
 

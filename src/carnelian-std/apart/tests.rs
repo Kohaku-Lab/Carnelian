@@ -141,6 +141,44 @@ fn a_key_is_whole_before_it_is_asked_where_it_goes() {
     assert!(sets[0].borrow().iter().all(|one| Rc::ptr_eq(&one.0, &first.0)));
 }
 
+/// A key that says by the number of keys in it where it goes.
+#[derive(Clone)]
+struct Full(Shared<crate::Set<Full>>, i64);
+
+impl PartialEq for Full {
+    fn eq(&self, other: &Self) -> bool {
+        self.1 == other.1
+    }
+}
+
+impl Eq for Full {}
+
+impl std::hash::Hash for Full {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (self.1, self.0.borrow().is_empty()).hash(state);
+    }
+}
+
+impl Apart for Full {
+    const GOES_ROUND: bool = true;
+
+    fn apart_in(&self, copies: &mut Copies) -> Self {
+        Self(self.0.apart_in(copies), self.1)
+    }
+}
+
+#[should_panic(expected = "already mutably borrowed")]
+#[test]
+fn a_key_that_looks_into_what_is_not_whole_stops() {
+    let [one, two] = [1, 2].map(|name| Full(Shared::default(), name));
+    for (key, name) in [(&one, 3), (&two, 4)] {
+        key.0.borrow_mut().insert(Full(Shared::default(), name));
+    }
+    one.0.borrow_mut().insert(two.clone());
+    two.0.borrow_mut().insert(one.clone());
+    one.apart();
+}
+
 #[test]
 fn a_long_chain_needs_no_deep_stack() {
     let mut chain = node(0, None);

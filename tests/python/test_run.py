@@ -1313,6 +1313,40 @@ def main():
     assert err.endswith("main.crn:5: something still looks at this, and it cannot change\n")
 
 
+def test_a_copied_key_is_whole_or_stops(folder: Path):
+    """A hash reads what leads back to the object. `copy.deepcopy` fails for both programs."""
+    program = """class Key:
+    name: str
+    next: Key | None = None
+    inside: set[Key] = set()
+
+    def __eq__(self, other: Key) -> bool:
+        return self.name == other.name
+
+    def __hash__(self) -> int:
+        next = self.next
+        return hash((self.name, "" if next is None else next.name, HOW))
+
+def main():
+    a = Key("a")
+    b = Key("b", a)
+    a.next = b
+    a.inside.add(Key("x"))
+    b.inside.add(Key("y"))
+    a.inside.add(b)
+    b.inside.add(a)
+    c = clone(a)
+    print([(one.name, one in c.inside, c in one.inside) for one in c.inside])
+"""
+    code, out, err = run(folder, program.replace("HOW", "0"))
+    assert (code, out) == (0, "[('x', True, False), ('b', True, True)]\n"), err
+
+    code, out, err = run(folder, program.replace("HOW", "len(self.inside) > 0"))
+    assert (code, out) == (101, "")
+    assert "  main.crn:21, in main\n" in err
+    assert err.endswith("main.crn:11: this is still changing, and cannot be looked at\n")
+
+
 def test_a_closure_is_the_same_frame_as_its_function(folder: Path):
     """What a list or a test is made with is no caller, and each call of a function is still one."""
     program = """def deep(n: int) -> list[int]:
