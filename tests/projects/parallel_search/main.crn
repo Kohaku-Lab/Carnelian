@@ -1,0 +1,39 @@
+"""Count non-overlapping matches across a directory of files in parallel."""
+
+from rust.clap import Parser
+from rust.rayon.iter import IntoParallelRefIterator, ParallelIterator
+from rust.regex.bytes import Regex
+from rust.std.fs import read
+from rust.std.path import PathBuf
+from rust.walkdir import WalkDir
+
+
+@derive(Parser)
+class Options:
+    """The expression and root directory to search."""
+    pattern: str
+    folder: str
+
+
+def files_under(folder: str) -> list[own PathBuf]:
+    """All regular files under the given directory."""
+    paths: list[own PathBuf] = []
+    for entry in WalkDir(folder) or stop:
+        if entry.file_type().is_file():
+            paths.append(entry.into_path())
+    return paths
+
+
+def matches(path: view PathBuf, pattern: view Regex) -> int:
+    """Count matches in one file without requiring UTF-8."""
+    data = read(path) or stop
+    return pattern.find_iter(data).count()
+
+
+def main():
+    """Read the expression once and let Rayon scan the files."""
+    options = Options.parse()
+    pattern = Regex(options.pattern) or stop
+    paths = files_under(options.folder)
+    total: int = paths.par_iter().map(lambda path: matches(path, pattern)).sum()
+    print("files", len(paths), "matches", total)

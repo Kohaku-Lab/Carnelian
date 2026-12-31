@@ -152,7 +152,10 @@ impl Checker {
                 return self.heads.get(&item.name().text).cloned();
             }
             Item::Class(class) => self.class_head(class),
-            Item::Function(function) => self.function_head(function),
+            Item::Function(function) => {
+                self.list_annotations(function);
+                self.function_head(function)
+            }
             _ => return None,
         };
 

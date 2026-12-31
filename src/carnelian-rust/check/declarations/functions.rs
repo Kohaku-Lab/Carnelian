@@ -209,6 +209,9 @@ impl Checker {
         class: Option<&str>,
     ) -> Vec<Stmt> {
         self.vars.clear();
+        self.lists.sources.clear();
+        self.lists.aliases.clear();
+        self.lists.borrowed = false;
 
         self.names.clear();
         self.gone.clear();

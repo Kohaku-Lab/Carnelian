@@ -31,8 +31,38 @@ impl<'a> Plain<'a> {
         let is_lent = kept.is_own && !is_retained;
         let (outside, mut inside) = if is_lent { Default::default() } else { self.captures(line) };
 
+        let params = self.closure_params(params, signature, is_lent, &mut inside);
+        inside.extend(self.closure_body(line, signature, lines));
+        let gives = self.result_of(signature, kept.is_own);
+        let function = Expr::Function { params, gives, body: inside };
+        if is_lent {
+            return self.fill(into, function);
+        }
+
+        let sent = self.jobs.threaded.contains(&into);
+        let ty = sent.then(|| layout::thread_callback(signature));
+        let stored = Expr::Stored { function: Box::new(function), ty };
+        let made =
+            if is_retained || sent { stored } else { Expr::call("std::rc::Rc::new", stored) };
+        let made = if outside.is_empty() { made } else { Expr::block(outside, made) };
+        self.fill(into, made)
+    }
+
+    /// Concrete Rust parameters for a closure and any local copies of plain values.
+    fn closure_params(
+        &mut self,
+        params: &[Slot],
+        signature: &Signature,
+        is_lent: bool,
+        inside: &mut Vec<Stmt>,
+    ) -> Vec<String> {
         let params = params.iter().zip(&signature.takes).map(|(&slot, taken)| {
             let name = self.names.of(slot).to_owned();
+
+            if is_lent && self.body.slots[slot].is_view && matches!(taken.ty, Type::Rust(_)) {
+                let ty = layout::rust(&taken.ty, self.homes.kinds[slot]);
+                return format!("{name}: {ty}");
+            }
 
             if taken.is_open && self.homes.kinds[slot] == Home::Value {
                 let value = Some(self.name(slot).deref());
@@ -50,25 +80,7 @@ impl<'a> Plain<'a> {
             let word = if self.changing[slot] { "mut " } else { "" };
             format!("{word}{name}: {}", layout::argument(taken))
         });
-        let params = params.collect();
-
-        inside.extend(self.closure_body(line, signature, lines));
-        let gives = self.result_of(signature, kept.is_own);
-        let function = Expr::Function { params, gives, body: inside };
-        if is_lent {
-            return self.fill(into, function);
-        }
-
-        let sent = self.jobs.threaded.contains(&into);
-        let ty = sent.then(|| layout::thread_callback(signature));
-        let stored = Expr::Stored { function: Box::new(function), ty };
-        let made =
-            if is_retained || sent { stored } else { Expr::call("std::rc::Rc::new", stored) };
-        let made = match outside.is_empty() {
-            true => made,
-            false => Expr::block(outside, made),
-        };
-        self.fill(into, made)
+        params.collect()
     }
 
     /// A generator expression holds its inputs directly in a single progress handle.

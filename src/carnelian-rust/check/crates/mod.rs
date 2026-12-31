@@ -9,6 +9,6 @@ mod names;
 mod traits;
 mod types;
 
-pub use calls::{traits_said, Called, Written};
+pub use calls::{traits_said, Called, ListOrigins, Written};
 pub use names::Taken;
 pub use traits::CLONE;

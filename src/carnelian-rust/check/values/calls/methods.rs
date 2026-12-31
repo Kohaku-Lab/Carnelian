@@ -16,7 +16,20 @@ impl Checker {
     /// `of.name(args)`, which is `call`.
     pub fn method(&mut self, of: &tree::Expr, name: &tree::Name, how: Written) -> (ExprKind, Type) {
         let written = write_value(of);
+        if name.text == "count" {
+            self.is_source = true;
+        }
         let mut of = self.value(of);
+
+        if name.text == "count" && self.count_would_hide_errors(&of) {
+            self.wrong(
+                Kind::Type,
+                name.span,
+                "count would skip errors; use a loop and handle each error",
+            );
+            return self.broken();
+        }
+
         self.inner_shape(&mut of);
         if matches!(&of.ty, Type::Iterator(_)) {
             return self.iterator_method(of, name, how);
@@ -66,6 +79,9 @@ impl Checker {
             return self.not_called(args);
         }
 
+        if let Some(result) = self.parallel_method(&of, name, how) {
+            return result;
+        }
         let is_of_rust = self.is_own_data(&of.ty) || matches!(of.ty, Type::Rust(_));
         if is_of_rust || !traits_said(&of.ty).is_empty() {
             return self.call_on_rust(of, name, how);

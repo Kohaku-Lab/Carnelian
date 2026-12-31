@@ -236,7 +236,7 @@ impl Uses {
             }
 
             does => match operation(body, does, args, into) {
-                Some(contract) => self.by_contract(&contract, args),
+                Some(contract) => self.operation(body, does, args, &contract),
                 None => {
                     args.iter().for_each(|arg| self.look(*arg));
                     From::Anyone

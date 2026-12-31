@@ -66,6 +66,7 @@ pub struct Head {
 pub struct Checker {
     /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
+    pub lists: crate::check::crates::ListOrigins,
     pub defaults: HashMap<usize, String>,
     pub declared: HashSet<String>,
     /// The methods, by class or enum and name.

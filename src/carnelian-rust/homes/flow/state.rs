@@ -65,8 +65,11 @@ impl Flow<'_> {
             }
         }
 
-        let owned = self.of(slot);
+        let mut owned = self.of(slot);
         self.transfer(slot);
+        if kept.name.is_none() && owned.endpoints.as_slice() == [slot] {
+            owned.endpoints.clear();
+        }
         if let Some(all) = &mut self.state {
             all[slot].gone = true;
         }

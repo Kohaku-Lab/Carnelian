@@ -221,6 +221,7 @@ impl Checker {
             self.no_longer_lent(var, name, value.span.end);
         }
         self.holds_on(var, &value);
+        self.list_origin(var, &value);
 
         if !is_first {
             self.invalidate_var(var);

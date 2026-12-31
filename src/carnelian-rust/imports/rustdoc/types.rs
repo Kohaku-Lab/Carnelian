@@ -66,11 +66,10 @@ pub(super) fn members(doc: Doc, found: &mut RustType, params: &[Json], one: &Jso
             if made.is_ok() || !found.functions.contains_key(&name) {
                 found.functions.insert(name, made);
             }
-        } else if kind == "assoc_const" && params.is_empty() {
-            if item.get("deprecation") != &Json::Null {
-                continue;
-            }
-
+        } else if kind == "assoc_const"
+            && params.is_empty()
+            && item.get("deprecation") == &Json::Null
+        {
             let Ok(block) = &block else { continue };
             if let Ok(ty) = shape(doc, inner.get("type"), &block.scope) {
                 found.constants.insert(name, ty);
@@ -220,12 +219,10 @@ pub fn impls_of_trait(doc: Doc, inner: &Json, impls: &mut Vec<Impl>) {
 /// The rule that a block with a trait is, if the language can say it.
 pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     let of = one.get("trait");
-    if one.get("is_negative").is_true() {
-        return None;
-    }
+    let path = doc.path(of.get("id"))?;
+    (!one.get("is_negative").is_true()).then_some(())?;
 
     // `PartialEq<Other>` says nothing about two of the same.
-    let path = doc.path(of.get("id"))?;
     let binary = Impl::binary(&path);
     let is_itself = |ty: &&Json| **ty == *one.get("for") || ty.get("generic").text() == "Self";
     if !binary && path != FROM && !types_of(of).iter().all(is_itself) {
@@ -237,7 +234,10 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     }
     let mut scope = Scope::default();
     if super::associated::read(&mut scope, doc, one.get("generics")).is_err() {
-        scope = super::docs::projected(doc, one, &path)?;
+        let Some(valid) = super::docs::projected(doc, one, &path) else {
+            return super::associated::forwarded(doc, one, &path);
+        };
+        scope = valid;
     }
     let target = shape(doc, one.get("for"), &scope).ok()?;
     scope.me = Some(target.clone());

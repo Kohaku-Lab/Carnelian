@@ -94,6 +94,11 @@ impl Checker {
         }
     }
 
+    /// A Rust iterator whose failures must be handled as the items are visited.
+    pub fn count_would_hide_errors(&self, value: &Expr) -> bool {
+        self.must_iterate(value) && matches!(self.iteration(value), Some((Shape::Fallible(..), ..)))
+    }
+
     /// Whether this Rust result must be consumed directly by a loop.
     pub fn must_iterate(&self, value: &Expr) -> bool {
         opaque_item(value).is_some() || self.item_shape(&value.ty).is_some()

@@ -275,7 +275,9 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
                 // A borrow of the data itself, or a second name for a borrow, is that borrow.
                 let is_data =
                     matches!(of.kinds[root], Kind::View(Layer::Data) | Kind::Change(Layer::Data));
-                let passes = !is_inside && carries || is_borrow(root) && (!is_inside || is_data);
+                let carrier = of.transfers_borrow(one, root);
+                let passes = carries && (!is_inside || carrier)
+                    || is_borrow(root) && (!is_inside || is_data);
 
                 // Whoever changes it has every name on the way there alone. A name on the way that can
                 // change it does not do so meanwhile.
