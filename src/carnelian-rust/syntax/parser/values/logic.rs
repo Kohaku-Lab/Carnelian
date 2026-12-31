@@ -62,6 +62,12 @@ impl Parser {
             return Ok(None);
         }
 
+        if self.is_word("together")
+            && matches!(&self.tokens[self.at + 1].kind, Kind::Word(word) if word == "for")
+        {
+            return Ok(Some(Rescue::Pass));
+        }
+
         let has_error = match &self.here().kind {
             Kind::Word(word) => !is_keyword(word) || BEGINS.contains(&word.as_str()),
             Kind::Int(_) | Kind::Float(_) | Kind::FormatBegin | Kind::TemplateBegin => true,

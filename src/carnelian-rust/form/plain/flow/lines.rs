@@ -25,6 +25,12 @@ impl<'a> Plain<'a> {
             }
 
             match &line.step {
+                Step::Together(jobs) => {
+                    let group = self.together(jobs, &mut out);
+                    out.extend(group);
+                    (self.span, self.number) = (line.span, line.number);
+                }
+
                 Step::Rust(written) => out.extend(written.iter().map(|one| {
                     let kind = if one.in_text { StmtKind::RustInText } else { StmtKind::Rust };
                     Stmt { kind: kind(one.text.clone()), span: one.span }
@@ -71,7 +77,6 @@ impl<'a> Plain<'a> {
 
         let kinds = match &line.step {
             Step::Leave { to, with } => return self.leave(line, *to, *with),
-            Step::Together(jobs) => return self.together(jobs),
             Step::Batch { .. } => self.batch(line),
             Step::Loop { way, body } => return self.repeats(line.number, *way, body),
             Step::Scope { way, body, closes } => return self.scope(*way, body, closes),

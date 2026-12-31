@@ -50,6 +50,61 @@ async def main():
     assert run(tmp_path, program) == (0, "[0, 4, 16]\n[0, 2, 4, 6]\n", "")
 
 
+def test_jobs_keep_the_error_of_each_call(tmp_path: Path):
+    """Errors in the argument and in the outer call take different paths after joining."""
+    program = """class Empty(Exception):
+    pass
+
+
+def size(s: str) -> int raise Empty:
+    if s == "":
+        raise Empty()
+    return len(s)
+
+
+def lengths(paths: list[str]) -> list[int] raise IoError, Empty:
+    return [size(read_text(p) or raise) or raise together for p in paths]
+
+
+def main():
+    write_text("full.txt", "abc") or stop
+    write_text("empty.txt", "") or stop
+    print([size(s) together for s in ["one", "two"]] or stop)
+    print([size(s) or stop together for s in ["ok"]])
+    for path in ["full.txt", "empty.txt", "missing.txt"]:
+        try:
+            print(lengths([path]))
+        except Empty:
+            print("empty")
+        except IoError:
+            print("missing")
+"""
+    assert run(tmp_path, program) == (0, "[3, 3]\n[2]\n[3]\nempty\nmissing\n", "")
+
+
+def test_jobs_keep_imported_errors(tmp_path: Path):
+    """A parse error can originate in a different module from the read error."""
+    source = "def number(s: str) -> int raise ParseError:\n    return int(s) or raise\n"
+    (tmp_path / "reading.crn").write_text(source, encoding="utf-8")
+    program = """from .reading import number
+
+
+def load(paths: list[str]) -> list[int] raise IoError, ParseError:
+    return [number(read_text(p) or raise) or raise together for p in paths]
+
+
+def main():
+    write_text("data.txt", "bad") or stop
+    try:
+        print(load(["data.txt"]))
+    except ParseError:
+        print("bad number")
+    except IoError:
+        print("missing")
+"""
+    assert run(tmp_path, program) == (0, "bad number\n", "")
+
+
 def test_waiting_together(tmp_path: Path):
     """An outer handler cancels a pending computation and sees the original error."""
     program = """from rust.std.time import Duration

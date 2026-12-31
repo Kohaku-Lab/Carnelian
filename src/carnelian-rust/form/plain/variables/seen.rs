@@ -41,15 +41,20 @@ pub fn look(
 
     for line in lines {
         path.push((block, line.number));
-        let fills = fills(&line.step);
-        for slot in uses(body, &line.step) {
-            found(slot, Seen { how: How::Used, path: path.clone() });
-        }
-        for (slot, how) in fills {
-            found(slot, Seen { how, path: path.clone() });
-        }
+        let calls = match &line.step {
+            Step::Together(jobs) if !line.step.waits() => jobs.as_slice(),
+            _ => std::slice::from_ref(line),
+        };
 
-        line.step.below().into_iter().for_each(|below| look(body, below, path, found));
+        for one in calls {
+            for slot in uses(body, &one.step) {
+                found(slot, Seen { how: How::Used, path: path.clone() });
+            }
+            for (slot, how) in fills(&one.step) {
+                found(slot, Seen { how, path: path.clone() });
+            }
+            one.step.below().into_iter().for_each(|below| look(body, below, path, found));
+        }
         path.pop();
     }
 }

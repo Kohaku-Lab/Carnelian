@@ -5,6 +5,7 @@
 pub enum Helper {
     Abs,
     BlockOn,
+    Gate,
     Workers,
     Leaf,
     Waiting,
@@ -14,7 +15,6 @@ pub enum Helper {
     ShownBigInt,
     JsonRecords,
     Best,
-    /// Bytes operations: search, split, replace, partition, and trim.
     BytesCount,
     BytesFind,
     BytesIndex,
