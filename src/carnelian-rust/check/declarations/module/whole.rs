@@ -43,8 +43,8 @@ pub fn check(
         let known = checker.known();
         checker.found.truncate(found);
 
-        let program = checker.bodies(module, &heads);
-        if checker.known() == known {
+        let mut program = checker.bodies(module, &heads);
+        if !checker.closing_errors(&mut program) && checker.known() == known {
             break program;
         }
     };
@@ -173,6 +173,9 @@ impl Checker {
     fn brings(&self, program: &Program) -> Needs {
         Needs {
             tests_types: self.tests_types,
+            contexts: program
+                .all_functions()
+                .any(|(f, _)| f.name == "__exit__" && !f.raises.is_empty()),
             cancellable: Default::default(),
             waits: Default::default(),
             copies_deeply: !self.copied_types.is_empty(),

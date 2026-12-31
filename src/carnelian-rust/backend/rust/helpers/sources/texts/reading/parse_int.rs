@@ -9,12 +9,12 @@ pub fn parse_int(text: &str) -> Result<i64, ParseError> {
         !part.is_empty() && part.bytes().all(|one| one.is_ascii_digit())
     });
     if !is_int {
-        return Err(ParseError { message: format!("{text:?} is no int") });
+        return Err(ParseError { __prior: Vec::new(), message: format!("{text:?} is no int") });
     }
 
     let number = match word.contains('_') {
         true => word.replace('_', "").parse(),
         false => word.parse(),
     };
-    number.map_err(|_| ParseError { message: format!("{text:?} does not fit into int") })
+    number.map_err(|_| ParseError { __prior: Vec::new(), message: format!("{text:?} does not fit into int") })
 }

@@ -87,11 +87,21 @@ impl<'a> Plain<'a> {
         item: Expr,
         lines: &mut Vec<StmtKind>,
     ) -> Expr {
-        let worker =
-            Expr::Written(vec![Ok(format!("async |{pattern}, __crn_cancel| ")), Err(item)]);
+        let Step::Batch { work, .. } = &line.step else { return self.no_rust("a missing batch") };
+        let drains = work.iter().any(|job| self.cleanup_of(job).is_some());
+        let channel = if drains { ", __crn_cleanup" } else { "" };
+        let worker = Expr::Written(vec![
+            Ok(format!("async |{pattern}, __crn_cancel{channel}| ")),
+            Err(item),
+        ]);
+
         let outer = self.jobs.cooperative && !self.jobs.shielded;
         let parent = Expr::name(if outer { "__crn_cancel" } else { "&|| false" });
-        let waits = self.help(Helper::Waiting, vec![input, worker, parent]).awaited();
+        let waits = if drains {
+            self.draining(line, work, input, worker, parent, lines)
+        } else {
+            self.help(Helper::Waiting, vec![input, worker, parent]).awaited()
+        };
 
         if outer {
             let name = self.names.fresh("received");

@@ -48,6 +48,7 @@ pub fn exports(
     let classes = classes.filter(|c| !c.is_error).map(|c| file.class(c));
 
     let mut binding = Binding {
+        contexts: program.needs.contexts,
         classes: classes.collect(),
         errors: errors.collect(),
         library_errors: library_errors.collect(),

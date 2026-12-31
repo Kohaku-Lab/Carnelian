@@ -103,8 +103,18 @@ impl Writer {
                     views.insert(0, 0);
                 }
 
+                let mut slots = self.with(of, args);
+                let name = if name == crate::program::ON_EXIT {
+                    slots.push(self.make(crate::steps::Make::Failed, Type::Bool));
+                    slots.push(
+                        self.make(crate::steps::Make::Exception, Type::exception().or_none()),
+                    );
+                    "__exit__".to_owned()
+                } else {
+                    name
+                };
                 let does = Does::Method { class, name, types, open, changes, views };
-                (does, self.with(of, args))
+                (does, slots)
             }
 
             ExprKind::CallStatic(one) => {

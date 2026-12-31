@@ -2,6 +2,8 @@
 
 mod batch;
 mod cancel;
+mod cleanup;
+mod draining;
 mod errors;
 mod group;
 mod threads;

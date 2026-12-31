@@ -257,6 +257,45 @@ def visit(name: str) -> int:
 `__exit__` runs on normal exit, `return`, `break`, `continue` and a raised error. `with a, b:` closes `b` first.
 Errors continue to the caller or an `except`; `or stop` ends the program immediately. See also [files](README.md#files).
 
+To decide whether to commit or roll back, ask for both `failed` and `error`:
+
+```python
+    def __exit__(mutable self, failed: bool, error: Exception | None):
+        if failed:
+            self.rollback()
+            if error is not None:
+                print(str(error))
+        else:
+            self.commit()
+```
+
+| How the block ends | `failed` | `error` |
+|---|---|---|
+| Normally, including a return, a loop exit or an error handled inside | `False` | `None` |
+| An error leaves the block | `True` | The error on its way out |
+| A pending wait is cancelled | `True` | `None` unless an inner cleanup failed |
+
+`error` is borrowed for this call only. Keep `str(error)` if you need the message later. A return value is
+computed before closing. The manager that entered is the one that closes, even if you replace a list entry
+that held it. The method returns nothing: use `except` to handle an error, not `return True`.
+
+An error raised by `__exit__` or `finally` takes the place of a pending return or error. When both fail, the
+new error retains the earlier one, separately from its explicit cause. Declare the cleanup error on the
+surrounding function or catch it outside the `with`. For an external crate error, use a class of your own,
+for example `flush() or raise CloseError("could not flush")`.
+
+In `together`, independent failures are reported in source order, even if one came from a `finally`.
+If a **cancelled** branch fails during cleanup, the first such cleanup failure in source order is reported
+with the error that triggered cancellation and any other cancellation failures. A cancelled branch finishes
+its cleanups without entering its own `except` blocks.
+
+In Rust, `contexts()` reads earlier errors in order. Import the module's `Contexts` trait for IO errors.
+A second failure while closing a writer keeps the closing error's kind and display text, but
+`raw_os_error()` becomes `None`. If an earlier error cannot travel inside a thread-safe IO error, the
+record retains its class name and message instead. In Python, `__exit__` receives the usual exception type,
+value and traceback, returns `None`, and keeps earlier errors in `__context__`. An exception whose `__str__`
+fails displays as `<exception str() failed>` during cleanup.
+
 ## Generic functions and classes
 
 ```python

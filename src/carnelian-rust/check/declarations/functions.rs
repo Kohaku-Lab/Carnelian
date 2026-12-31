@@ -29,7 +29,12 @@ impl Checker {
                 checker.can_leave(&gives, written.name.span);
                 (own, view)
             });
-            (checker.params(&function.params, "parameters", false), gives.unwrap_or_default())
+            let params = if function.name.text == "__exit__" {
+                checker.exit_parameters(function)
+            } else {
+                checker.params(&function.params, "parameters", false)
+            };
+            (params, gives.unwrap_or_default())
         });
 
         let gives = own.settled();
@@ -117,6 +122,9 @@ impl Checker {
 
         if !function.body.is_empty() {
             self.gives_something(function, &body);
+        }
+        if function.name.text == "__exit__" {
+            self.check_exit_borrows(&body);
         }
         self.check_stored(&body);
         let lent = self.lending(function, &head, &body);

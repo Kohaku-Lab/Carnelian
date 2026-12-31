@@ -178,6 +178,7 @@ fn function(one: &PyFunction, deep: usize, me: Option<&str>, of: Option<&str>) -
 
     let mut args = params(&one.params, me);
     if one.name == "__exit__" {
+        args = params(&[], me);
         args.extend(["kind: object", "error: object", "trace: object"].map(str::to_owned));
     }
     let result = match (one.name.as_str(), &one.gives) {

@@ -7,7 +7,7 @@ pub fn parse_float(text: &str) -> Result<f64, ParseError> {
         true => word.replace('_', "").parse().ok().filter(|_| are_between_digits(word)),
         false => word.parse().ok(),
     };
-    number.ok_or_else(|| ParseError { message: format!("{text:?} is no float") })
+    number.ok_or_else(|| ParseError { __prior: Vec::new(), message: format!("{text:?} is no float") })
 }
 
 /// Whether every `_` stands between two digits.

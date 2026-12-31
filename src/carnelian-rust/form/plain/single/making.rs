@@ -17,6 +17,11 @@ impl Plain<'_> {
         let mut parts: Vec<Expr> = (0..count).map(|at| self.given(line, at)).collect();
 
         let made = match what {
+            Make::Failed => Expr::Bool(matches!(
+                self.departing,
+                Some((crate::steps::Way::Failed(_) | crate::steps::Way::Cancelled, _))
+            )),
+            Make::Exception => self.exit_error(),
             Make::Int(number) => Expr::Int(*number),
             Make::BigInt(digits, base) => {
                 let args = vec![Expr::Text(digits.clone()), Expr::Int(i64::from(*base))];

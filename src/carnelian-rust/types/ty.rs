@@ -233,6 +233,7 @@ impl Type {
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
         match self.bare() {
+            ty if ty.is_exception() => true,
             Type::BigInt
             | Type::Str
             | Type::Bytes

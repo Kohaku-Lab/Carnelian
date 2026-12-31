@@ -9,6 +9,7 @@ pub enum Helper {
     Workers,
     Leaf,
     Waiting,
+    DrainRows,
     BigResult,
     ParseBigInt,
     ReprBigInt,

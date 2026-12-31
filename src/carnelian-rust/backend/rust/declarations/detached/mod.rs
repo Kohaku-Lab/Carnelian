@@ -140,7 +140,9 @@ fn result(one: &Entry) -> String {
 /// An error of the copy as that of the file, unless it is the same type.
 fn failed(one: &Failure) -> Option<String> {
     let same = |error: &str, value: &str| match error {
-        "ParseError" => format!("super::crn::ParseError {{ message: {value}.message }}"),
+        "ParseError" => format!(
+            "super::crn::ParseError {{ message: {value}.message, __prior: {value}.__prior }}"
+        ),
         _ => value.to_owned(),
     };
     if let [(error, _)] = one.cases.as_slice() {

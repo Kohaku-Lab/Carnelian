@@ -1,0 +1,5 @@
+2 True
+Lost(line=10)
+1 True
+Closing(step=2)
+caught 2

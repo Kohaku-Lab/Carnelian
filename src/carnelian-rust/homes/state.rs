@@ -46,6 +46,16 @@ impl Flow<'_> {
     pub fn gives_away(&mut self, slot: Slot) -> Owned {
         self.check_walk(slot);
         let kept = &self.body.slots[slot];
+        if self.is_manager(slot) {
+            let message = "`with` still needs this object for `__exit__`";
+            let wrong = crate::diagnostics::Diagnostic::new(
+                crate::diagnostics::Kind::Type,
+                self.span,
+                message,
+            );
+            self.found.push(wrong.or("hand it over after the block", "return take(tx)"));
+        }
+
         if self.captured.contains(&slot) && !kept.ty.is_plain() {
             let message = "this callback must be callable more than once";
             let wrong = crate::diagnostics::Diagnostic::new(
@@ -66,6 +76,30 @@ impl Flow<'_> {
             all[slot].gone = true;
         }
         owned
+    }
+
+    /// Whether an entered scope still needs this name or a handle copied from it.
+    fn is_manager(&self, slot: Slot) -> bool {
+        let needs = |line: &crate::steps::Line| {
+            let does = match &line.step {
+                Step::Call { does, .. } | Step::Try { does, .. } => does,
+                _ => return false,
+            };
+            if !matches!(does, crate::steps::Does::Method { name, .. } if name == "__exit__") {
+                return false;
+            }
+
+            let Some(mut receiver) = line.step.arg(0) else { return false };
+            for _ in 0..=self.parents.len() {
+                if receiver == slot {
+                    return true;
+                }
+                let Some(&parent) = self.parents.get(&receiver) else { break };
+                receiver = parent;
+            }
+            false
+        };
+        self.around.iter().any(|(_, closes)| closes.iter().any(needs))
     }
 
     /// Whose the value of a slot may be.

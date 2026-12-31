@@ -84,6 +84,7 @@ pub fn check(
 
     crate::steps::cancellable(&bodies, &mut program.needs);
     together::causes(program, &reach, &bodies);
+    together::contexts(program, &bodies, &mut unsupported);
     together::callbacks(program, &reach, &bodies, &mut unsupported);
     for (name, body) in &bodies {
         if together::crosses(&body.lines) {

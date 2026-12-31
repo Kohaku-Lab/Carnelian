@@ -118,7 +118,7 @@ impl Errors {
         } else {
             format!("{}::ParseError", other.rsplit_once("::").map_or("crn", |(path, _)| path))
         };
-        let parsed = format!("{parse} {{ message: value.message }}");
+        let parsed = format!("{parse} {{ message: value.message, __prior: value.__prior }}");
         let Some(there) = there else { return format!("|value| {parsed}") };
 
         let arms = here.cases.iter().filter_map(|(error, local)| {

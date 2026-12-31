@@ -1,0 +1,4 @@
+commit 10
+roll back -5
+Rejected(amount=-5)
+not deposited

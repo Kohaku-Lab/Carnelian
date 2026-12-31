@@ -20,6 +20,35 @@ pub fn more_params(name: &str) -> &'static [&'static str] {
     }
 }
 
+/// A Python exception borrowed only for the duration of `__exit__`.
+pub fn exit(one: &PyFunction) -> Vec<String> {
+    let arguments = more_params("__exit__").join(", ");
+    let mut lines = vec![
+        format!("fn __exit__(&self, py: pyo3::Python<'_>, {arguments}) -> pyo3::PyResult<()> {{"),
+        "    #[derive(Debug)] struct Raised<'a, 'py>(&'a pyo3::Bound<'py, pyo3::PyAny>);".into(),
+        "    impl std::error::Error for Raised<'_, '_> {}".into(),
+        "    impl std::fmt::Display for Raised<'_, '_> {".into(),
+        "        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {".into(),
+        "            use pyo3::types::{PyAnyMethods, PyStringMethods};".into(),
+        "            match self.0.str() { Ok(s) => f.write_str(&s.to_string_lossy()), Err(_) => f.write_str(\"<exception str() failed>\") }".into(),
+        "        }".into(),
+        "    }".into(),
+    ];
+
+    lines.push("    use pyo3::types::PyAnyMethods;".into());
+    lines.push("    let raised_here = Raised(_error);".into());
+    lines.push("    let exception = (!_error.is_none()).then_some(&raised_here as &dyn std::error::Error);".into());
+    let call = format!("crn::run(|| self.value.{}(!_kind.is_none(), exception))", one.rust);
+    if one.raises.is_empty() {
+        lines[0] = lines[0].replace(", py: pyo3::Python<'_>", "");
+        lines.push(format!("    {call}"));
+    } else {
+        lines.push(format!("    {call}?.map_err(|e| raised(py, &e))"));
+    }
+    lines.push("}".into());
+    lines
+}
+
 /// The type of the result that Python asks for, if that is one of its own.
 pub fn other_result(name: &str) -> Option<&'static str> {
     match name {

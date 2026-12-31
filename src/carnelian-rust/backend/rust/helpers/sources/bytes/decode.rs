@@ -4,6 +4,6 @@
 pub fn decode(bytes: &[u8]) -> Result<String, ParseError> {
     match std::str::from_utf8(bytes) {
         Ok(text) => Ok(text.to_owned()),
-        Err(why) => Err(ParseError { message: format!("these bytes are no text: {why}") }),
+        Err(why) => Err(ParseError { __prior: Vec::new(), message: format!("these bytes are no text: {why}") }),
     }
 }

@@ -59,6 +59,8 @@ impl Program {
 pub struct Needs {
     /// It asks at runtime which class an object has.
     pub tests_types: bool,
+    /// Earlier errors can accompany the error of a cleanup.
+    pub contexts: bool,
     /// Async calls that can run inside a group with cooperative cancellation.
     pub cancellable: BTreeSet<String>,
     /// Waits reached through each function, including imported functions.
@@ -92,6 +94,7 @@ impl Needs {
     /// Adds what a file needs, and the standard modules with it.
     pub fn note(&mut self, program: &Program) {
         self.tests_types |= program.needs.tests_types;
+        self.contexts |= program.needs.contexts;
         self.cancellable.extend(program.needs.cancellable.iter().cloned());
         for (name, callees) in &program.needs.waits {
             self.waits.entry(name.clone()).or_default().extend(callees.iter().cloned());

@@ -80,6 +80,8 @@ pub struct Module {
     /// Parts of this file that the compiler could not translate.
     pub missing: Vec<Diagnostic>,
     pub pointers: Pointers,
+    /// The file that owns this project's IO context wrapper.
+    pub context_owner: Option<String>,
     /// How many modules lie between this one and that of the file, whose paths it has.
     pub depth: usize,
     /// Whether nobody keeps the `.crn` file, so that no message may name it.

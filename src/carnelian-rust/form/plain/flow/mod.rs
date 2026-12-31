@@ -8,6 +8,7 @@
 //! - `closures`: functions as values
 
 mod closures;
+pub(in crate::form::plain) mod earlier;
 mod errors;
 mod failing;
 mod leaving;

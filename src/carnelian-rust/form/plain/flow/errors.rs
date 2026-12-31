@@ -50,6 +50,32 @@ impl Raises {
 }
 
 impl Plain<'_> {
+    /// A temporary view of the error that crosses this cleanup.
+    pub fn exit_error(&self) -> Expr {
+        let Some((
+            crate::steps::Way::Failed(_) | crate::steps::Way::Cancelled,
+            Some((slot, value)),
+        )) = &self.departing
+        else {
+            return Expr::name("None");
+        };
+        let value = value.clone().borrow();
+        if self.selected.is_some() || self.errors_in(*slot).len() < 2 {
+            return Expr::Written(vec![
+                Ok("Some(".into()),
+                Err(value),
+                Ok(" as &dyn std::error::Error)".into()),
+            ]);
+        }
+
+        let cases = self.raised_by.get(slot).map(|key| self.cases_of(key)).unwrap_or_default();
+        let arms = cases
+            .iter()
+            .map(|(_, case)| format!("{case}(error) => error as &dyn std::error::Error"));
+        let choices = arms.collect::<Vec<_>>().join(", ");
+        Expr::Written(vec![Ok("Some(match ".into()), Err(value), Ok(format!(" {{ {choices} }})"))])
+    }
+
     /// The function or callback signature whose error type a call gives.
     pub fn raised(&self, line: &Line, does: &Does) -> Option<String> {
         match does.itself() {
@@ -119,7 +145,12 @@ impl Plain<'_> {
     }
 
     /// Goes away with an error of which it is known which one it is.
-    fn sends(&mut self, error: &str, value: Expr, exit: Exit) -> StmtKind {
+    pub(in crate::form::plain) fn sends(
+        &mut self,
+        error: &str,
+        value: Expr,
+        exit: Exit,
+    ) -> StmtKind {
         match exit {
             Exit::Try(number) => {
                 let case = format!("{}::{}", tried(number), self.case_in(number, error));
@@ -129,9 +160,8 @@ impl Plain<'_> {
             Exit::Caller => {
                 let value = match &self.raises.parse_in {
                     Some(path) if error == PARSE => Expr::Written(vec![
-                        Ok(format!("{path}::ParseError {{ message: ")),
-                        Err(Expr::Field { of: Box::new(value), name: "message".to_owned() }),
-                        Ok(" }".to_owned()),
+                        Ok("{ let parsed = ".into()), Err(value),
+                        Ok(format!("; {path}::ParseError {{ message: parsed.message, __prior: parsed.__prior }} }}")),
                     ]),
                     _ => value,
                 };
@@ -159,7 +189,7 @@ impl Plain<'_> {
     }
 
     /// The errors of a function that raises several, each with the path to its case.
-    fn cases_of(&self, function: &str) -> Vec<(String, String)> {
+    pub(super) fn cases_of(&self, function: &str) -> Vec<(String, String)> {
         let ty = self.errors.lookup(function).unwrap_or_default();
         let cases = self.errors.cases(function).iter();
         cases.map(|(error, case)| (error.clone(), format!("{ty}::{case}"))).collect()

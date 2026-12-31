@@ -42,6 +42,7 @@ carnelian run examples/language/functions/functions.crn
 | [Operators](language/operators/operators.crn) | methods that the language calls: `__add__`, `__lt__`, `__len__` |
 | [Opening](language/opening/opening.crn) | `with open(path) as file:`: files, read and written line by line |
 | [Resources](language/resources/resources.crn) | `with`: what has to end, however its lines are left |
+| [Closing](language/closing/closing.crn) | `__exit__`: commit on success and roll back on failure |
 | [Constants](language/constants/constants.crn) | names for values and types, `assert` |
 | [Files](language/files/files.crn) | a program of several files |
 | [Library](language/library/library.crn) | the standard library: `from std.json import parse`, and eleven more modules |

@@ -13,6 +13,7 @@ const TABLE: &[Row] = &[
     (Helper::Workers, include_str!("sources/groups/workers.rs")),
     (Helper::Leaf, include_str!("sources/groups/leaf.rs")),
     (Helper::Waiting, include_str!("sources/groups/waiting.rs")),
+    (Helper::DrainRows, include_str!("sources/groups/drain.rs")),
     (Helper::Abs, include_str!("sources/numbers/ints/abs.rs")),
     (Helper::BigResult, include_str!("sources/numbers/big/result.rs")),
     (Helper::ParseBigInt, include_str!("sources/numbers/big/parse.rs")),

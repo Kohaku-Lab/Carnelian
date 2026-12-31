@@ -61,7 +61,7 @@ impl Checker {
         let is_told = matches!(value.ty, Type::Rust(_))
             && self.has_rust_trait(&value.ty, "std::fmt::Display");
 
-        if is_error || is_told {
+        if is_error || is_told || matches!(value.ty, Type::Rust(_)) && value.ty.is_exception() {
             return;
         }
         if self.can_show(&value.ty) {
