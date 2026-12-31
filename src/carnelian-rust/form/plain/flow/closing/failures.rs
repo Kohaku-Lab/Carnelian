@@ -175,13 +175,16 @@ impl Plain<'_> {
 
         let rest = match which {
             "IoError" => format!("crn::io_previous(&{before})"),
-            _ if own => format!("{before}.__prior()"),
+            "ParseError" if self.program.needs.parse_history => format!("{before}.__prior()"),
+            _ if portable => "&[] as &[crn::Prior]".to_owned(),
             _ => "&[]".to_owned(),
         };
 
         if local {
             let rest = if portable {
-                format!("{rest}.iter().cloned().map(crn::LocalPrior::Portable).collect::<Vec<_>>()")
+                format!(
+                    "({rest}).iter().cloned().map(crn::LocalPrior::Portable).collect::<Vec<_>>()"
+                )
             } else {
                 format!("({rest}).to_vec()")
             };

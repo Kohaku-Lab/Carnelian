@@ -28,7 +28,7 @@ pub fn write(out: &mut Rust, one: Option<&Detached>, file: &SourceFile) {
     out.line(0, "mod detached {", None);
     out.line(1, "#[allow(unused_imports)]", None);
     out.line(1, &format!("use {above}::*;"), None);
-    one.entries.iter().for_each(|one| entry(out, one));
+    one.entries.iter().for_each(|item| entry(out, item, one.module.needs.parse_history));
 
     if !one.module.functions.is_empty() {
         out.line(1, "\n#[allow(dead_code, unused_imports)]", None);
@@ -42,7 +42,7 @@ pub fn write(out: &mut Rust, one: Option<&Detached>, file: &SourceFile) {
 }
 
 /// Writes a function that Python calls.
-fn entry(out: &mut Rust, one: &Entry) {
+fn entry(out: &mut Rust, one: &Entry, history: bool) {
     let origin = Some(one.span);
     let (seen, made) = (free(one, "seen"), free(one, "made"));
 
@@ -57,7 +57,7 @@ fn entry(out: &mut Rust, one: &Entry) {
     let args: Vec<String> = one.params.iter().map(passed).collect();
     out.line(2, &format!("let {made} = {from}::{}({});", one.name, args.join(", ")), origin);
     let failure = one.fails.as_ref().filter(|_| one.is_copied);
-    if let Some(way) = failure.and_then(failed) {
+    if let Some(way) = failure.and_then(|one| failed(one, history)) {
         out.line(2, &format!("let {made} = {made}.map_err(|error| {way});"), origin);
     }
 
@@ -138,11 +138,11 @@ fn result(one: &Entry) -> String {
 }
 
 /// An error of the copy as that of the file, unless it is the same type.
-fn failed(one: &Failure) -> Option<String> {
+fn failed(one: &Failure, history: bool) -> Option<String> {
     let same = |error: &str, value: &str| match error {
-        "ParseError" => format!(
-            "super::crn::ParseError {{ message: {value}.message, __prior: {value}.__prior }}"
-        ),
+        "ParseError" => {
+            crate::form::rust::Module::parse_error("super::crn::ParseError", value, history)
+        }
         _ => value.to_owned(),
     };
     if let [(error, _)] = one.cases.as_slice() {

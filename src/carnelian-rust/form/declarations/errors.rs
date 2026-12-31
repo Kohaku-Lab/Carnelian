@@ -130,7 +130,7 @@ impl Errors {
     }
 
     /// An error conversion between a decorated function and a foreign wrapper.
-    pub fn adapter(&self, name: &str, other: &str, back: bool) -> String {
+    pub fn adapter(&self, name: &str, other: &str, back: bool, history: bool) -> String {
         let here = &self.entries[name];
         let there = self.entries.get(other);
         let (from, to) = if back { (other, here.ty.as_str()) } else { (here.ty.as_str(), other) };
@@ -139,7 +139,7 @@ impl Errors {
         } else {
             format!("{}::ParseError", other.rsplit_once("::").map_or("crn", |(path, _)| path))
         };
-        let parsed = format!("{parse} {{ message: value.message, __prior: value.__prior }}");
+        let parsed = crate::form::rust::Module::parse_error(&parse, "value", history);
         let Some(there) = there else { return format!("|value| {parsed}") };
 
         let arms = here.cases.iter().filter_map(|(error, local)| {

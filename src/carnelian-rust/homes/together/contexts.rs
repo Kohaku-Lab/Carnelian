@@ -12,7 +12,9 @@ pub fn contexts(program: &mut Program, bodies: &[(String, Body)], found: &mut Ve
     for (_, body) in bodies {
         visit(program, body, &body.lines, found);
     }
+    program.needs.parse_history |= program.causes.edges.contains_key("ParseError");
     program.causes.settle();
+    program.needs.local_parse |= program.causes.local.contains_key("ParseError");
 }
 
 /// The error at one exit, after handling all catches inside these lines.
@@ -55,13 +57,16 @@ fn names(body: &Body, slot: Slot) -> Vec<String> {
 }
 
 /// A branch that closes during cancellation can receive an error from any sibling.
-fn concurrent(program: &mut Program, body: &Body, jobs: &[Line]) {
+fn concurrent(program: &mut Program, body: &Body, jobs: &[Line], rows: bool) {
     let mut cancelled = BTreeSet::new();
     let mut earlier = BTreeSet::new();
+    let mut origins = BTreeSet::new();
+
     for job in jobs {
         let does = match &job.step {
             Step::Try { error, does, .. } => {
                 earlier.extend(names(body, *error));
+                origins.insert(job.number);
                 does
             }
             Step::Call { does, .. } => does,
@@ -73,21 +78,22 @@ fn concurrent(program: &mut Program, body: &Body, jobs: &[Line]) {
         }
         if let Some(key) = does.itself().name() {
             if let Some(errors) = program.cleanup.get(&key) {
-                cancelled.extend(errors.iter().cloned());
+                cancelled.extend(errors.iter().cloned().map(|error| (job.number, error)));
             }
         }
     }
-    if earlier.is_empty() {
-        return;
-    }
 
-    earlier.extend(cancelled.iter().cloned());
-    for error in cancelled {
-        if error == "IoError" {
+    for (at, error) in &cancelled {
+        let peer = rows || origins.iter().any(|other| other != at);
+        let others = cancelled.iter().filter(|(other, _)| rows || other != at);
+        let mut previous = if peer { earlier.clone() } else { BTreeSet::new() };
+        previous.extend(others.map(|(_, other)| other.clone()));
+
+        if previous.is_empty() || error == "IoError" {
             continue;
         }
-        if error == "ParseError" || program.causes.edges.contains_key(&error) {
-            program.causes.edges.entry(error).or_default().extend(earlier.iter().cloned());
+        if error == "ParseError" || program.causes.edges.contains_key(error) {
+            program.causes.edges.entry(error.clone()).or_default().extend(previous);
         }
     }
 }
@@ -100,7 +106,7 @@ fn visit(program: &mut Program, body: &Body, lines: &[Line], found: &mut Vec<Dia
         }
         match &line.step {
             Step::Together(jobs) | Step::Batch { work: jobs, waits: true, .. } => {
-                concurrent(program, body, jobs);
+                concurrent(program, body, jobs, matches!(line.step, Step::Batch { .. }));
                 continue;
             }
             _ => {}

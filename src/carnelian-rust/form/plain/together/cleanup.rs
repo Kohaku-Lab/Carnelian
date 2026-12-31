@@ -102,8 +102,12 @@ impl Plain<'_> {
             }
         }
 
-        let joined = closing::attach(error, "closing", "earlier", true);
-        let value = Expr::name(&format!("{{ let closing = {current}; {text} {joined} }}"));
+        let value = if error == "ParseError" && !self.program.needs.parse_history {
+            Expr::name(current)
+        } else {
+            let joined = closing::attach(error, "closing", "earlier", true);
+            Expr::name(&format!("{{ let closing = {current}; {text} {joined} }}"))
+        };
         if jobs.iter().all(|job| !matches!(job.step, Step::Try { .. })) {
             return self.deliver(Way::Cancelled, Some(chosen), Some(value), Some(error));
         }

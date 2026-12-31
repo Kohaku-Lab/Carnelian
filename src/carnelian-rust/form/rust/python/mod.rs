@@ -15,6 +15,7 @@ pub use params::{Placing, PyDefault, PyParam, Way};
 pub struct Binding {
     /// Exceptions can carry earlier errors during cleanup.
     pub contexts: bool,
+    pub parse_history: bool,
     pub classes: Vec<PyClass>,
     pub enums: Vec<PyEnum>,
     pub errors: Vec<PyClass>,

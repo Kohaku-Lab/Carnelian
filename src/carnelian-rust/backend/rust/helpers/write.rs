@@ -39,7 +39,10 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
         None => without_line(&source),
     };
 
-    let sources = needed.iter().map(|helper| placed(without_head(source(*helper))));
+    let sources = needed.iter().map(|&helper| {
+        let text = source(helper);
+        placed(parse_layout(helper, text, module))
+    });
     let mut sources: Vec<String> = sources.collect();
     if has_copied && name.is_some() && sources.iter().any(|source| source.contains("line: At")) {
         sources.insert(0, AT_PLACE.to_owned());
@@ -68,6 +71,28 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
         out.line(0, "#[doc(hidden)]\n#[allow(unused_imports)]\npub mod __crn_contexts { pub use super::crn::{Prior, LocalPrior, Recorded, Contexts, io_previous, io_failed, Pending, Cleanup, during, closed}; }", None);
         out.line(0, "#[allow(unused_imports)]\npub use crn::Contexts;", None);
     }
+}
+
+/// The definition and constructors of the parse error used throughout this project.
+fn parse_layout(helper: Helper, text: &str, module: &Module) -> String {
+    if helper == Helper::ParseError && module.needs.local_parse {
+        return without_head(text)
+            .replace("std::sync::Arc<dyn std::error::Error + Send + Sync>", "LocalPrior")
+            .replace("value.as_ref() as _", "value.error()");
+    }
+
+    if module.needs.parse_history {
+        return without_head(text);
+    }
+    if helper == Helper::ParseError {
+        return without_head(include_str!("sources/texts/reading/message.rs"));
+    }
+
+    let text = without_head(text);
+    if !text.contains("ParseError {") {
+        return text;
+    }
+    text.replace("ParseError { __prior: Vec::new(), ", "ParseError { ")
 }
 
 /// What errors keep of those before them: its Rust, or the module of the project that has it.

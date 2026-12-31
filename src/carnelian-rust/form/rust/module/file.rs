@@ -39,6 +39,12 @@ impl Pointers {
 }
 
 impl Module {
+    /// A parse error moved into another module of the same project.
+    pub fn parse_error(ty: &str, value: &str, history: bool) -> String {
+        let prior = if history { format!(", __prior: {value}.__prior") } else { String::new() };
+        format!("{ty} {{ message: {value}.message{prior} }}")
+    }
+
     /// A complete module, or the translations missing from this file and its standard library.
     pub fn complete(mut self) -> Result<Self, Vec<Diagnostic>> {
         self.collect_missing();

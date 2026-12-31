@@ -61,6 +61,10 @@ pub struct Needs {
     pub tests_types: bool,
     /// Earlier errors can accompany the error of a cleanup.
     pub contexts: bool,
+    /// A parse error can itself replace another error during cleanup.
+    pub parse_history: bool,
+    /// A parse error retains a value that belongs to its original thread.
+    pub local_parse: bool,
     /// Async calls that can run inside a group with cooperative cancellation.
     pub cancellable: BTreeSet<String>,
     /// Waits reached through each function, including imported functions.
@@ -98,6 +102,8 @@ impl Needs {
     pub fn note(&mut self, program: &Program) {
         self.tests_types |= program.needs.tests_types;
         self.contexts |= program.needs.contexts;
+        self.parse_history |= program.needs.parse_history;
+        self.local_parse |= program.needs.local_parse;
         self.cancellable.extend(program.needs.cancellable.iter().cloned());
         for (name, callees) in &program.needs.waits {
             self.waits.entry(name.clone()).or_default().extend(callees.iter().cloned());

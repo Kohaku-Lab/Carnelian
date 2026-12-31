@@ -62,7 +62,7 @@ fn declarations(module: &Module) -> Rust {
     }
 
     types(&mut out, module);
-    module.parses.iter().for_each(|other| parse_error(&mut out, other));
+    module.parses.iter().for_each(|other| parse_error(&mut out, other, module.needs.parse_history));
     for one in &module.error_sets {
         out.line(0, "", None);
         error_set(&mut out, one, module);

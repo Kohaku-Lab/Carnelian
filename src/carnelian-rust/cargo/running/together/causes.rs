@@ -9,7 +9,7 @@ use crate::stdlib::ROOT;
 
 /// The defining file and error, or the absolute name of an error from the standard library.
 fn key(here: &Path, name: &str) -> String {
-    if name.starts_with(&format!("{ROOT}::")) {
+    if name == "ParseError" || name.starts_with(&format!("{ROOT}::")) {
         return name.to_owned();
     }
     let (path, class) = resolve_near(here, name).unwrap_or_else(|| (norm_path(here), name.into()));
@@ -27,6 +27,11 @@ pub fn share(all: &mut Causes, program: &mut Program, here: &Path) {
     if all.local.is_empty() {
         return;
     }
+    if let Some(path) = all.local.get("ParseError") {
+        program.needs.local_parse = true;
+        program.causes.local.insert("ParseError".to_owned(), path.clone());
+    }
+
     for name in program.causes.edges.keys() {
         if let Some(path) = all.local.get(&key(here, name)) {
             program.causes.local.insert(name.clone(), path.clone());

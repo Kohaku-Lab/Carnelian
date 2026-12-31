@@ -74,8 +74,8 @@ fn conversions(out: &mut Rust, one: &ErrorSet) {
 }
 
 /// Writes how the `ParseError` of another file becomes the one of this file.
-pub fn parse_error(out: &mut Rust, other: &str) {
-    let value = "Self { message: error.message, __prior: error.__prior }";
+pub fn parse_error(out: &mut Rust, other: &str, history: bool) {
+    let value = &crate::form::rust::Module::parse_error("Self", "error", history);
     out.line(0, &format!("\n{}", from(other, "crn::ParseError", value)), None);
 }
 

@@ -8,6 +8,7 @@ pub struct ParseError {
     pub __prior: Vec<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
 }
 
+#[allow(dead_code)]
 impl ParseError {
     /// Earlier errors in the order they crossed cleanup.
     pub fn contexts(&self) -> impl Iterator<Item = &(dyn std::error::Error + 'static)> {

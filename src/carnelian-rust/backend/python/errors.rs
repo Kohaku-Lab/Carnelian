@@ -69,7 +69,7 @@ fn earlier(out: &mut Rust, one: &Binding) {
     out.line(2, "let mut previous: Vec<&(dyn std::error::Error + 'static)> = Vec::new();", None);
     let own = one.errors.iter().map(|error| error.name.as_str());
     let standard = one.library_errors.iter().map(|(error, _)| error.name.as_str());
-    let parse = one.reads_numbers.then_some("crn::ParseError");
+    let parse = (one.reads_numbers && one.parse_history).then_some("crn::ParseError");
     for name in own.chain(standard).chain(parse) {
         let line = format!("if let Some(value) = error.downcast_ref::<super::{name}>() {{ previous.extend(value.contexts()); }}");
         out.line(2, &line, None);

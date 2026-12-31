@@ -40,6 +40,7 @@ impl std::error::Error for Closing {
 }
 
 /// Earlier errors in exit order, independent of an explicit cause.
+#[allow(dead_code)]
 pub trait Contexts {
     /// Every earlier error, including earlier cleanups.
     fn contexts(&self) -> impl Iterator<Item = &(dyn std::error::Error + 'static)>;
@@ -52,12 +53,14 @@ impl Contexts for std::io::Error {
 }
 
 /// A writer's earlier errors, without interpreting a foreign IO payload.
+#[allow(dead_code)]
 pub fn io_previous(error: &std::io::Error) -> &[Prior] {
     let closing = error.get_ref().and_then(|e| e.downcast_ref::<Closing>());
     closing.map_or(&[], |e| e.earlier.as_slice())
 }
 
 /// The error of a writer, with its previous errors and those of the other branches.
+#[allow(dead_code)]
 pub fn io_failed(error: std::io::Error, mut earlier: Vec<Prior>, append: bool) -> std::io::Error {
     if earlier.is_empty() {
         return error;
@@ -121,11 +124,13 @@ impl Cleanup for std::io::Error {
 }
 
 /// A failed cleanup supersedes but does not discard the pending failure.
+#[allow(dead_code)]
 pub fn during<C: Cleanup>(closing: C, previous: impl Pending) -> C {
     closing.earlier(previous.history())
 }
 
 /// Closes a completed result before resuming the original transfer.
+#[allow(dead_code)]
 pub fn closed<T, E, U, C>(left: Result<T, E>, close: impl FnOnce(bool, Option<&dyn std::error::Error>) -> Result<U, C>) -> Result<T, E>
 where E: Pending + From<C>, C: Cleanup {
     let error = left.as_ref().err().map(Pending::error);

@@ -1,0 +1,19 @@
+"""A parse failure while closing can keep an earlier error that cannot leave this thread."""
+
+
+class Bad(Exception):
+    data: list[int]
+
+
+def broken() raise Bad, ParseError:
+    try:
+        raise Bad([42])
+    finally:
+        _ = int("bad") or raise
+
+
+def main():
+    rust:
+        let Err(BrokenError::ParseError(error)) = broken() else { panic!() };
+        let previous = error.contexts().next().unwrap().downcast_ref::<Bad>().unwrap();
+        println!("{}", previous.data.borrow()[0]);

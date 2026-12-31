@@ -5,8 +5,9 @@ use crate::form::rust::{ErrorSet, Module, Struct};
 
 /// What every error can do with those before it. `NAME` is the error, `PRIOR` the type of one
 /// before it, `SHOWN` one of them to look at, and `KEPT` the error as one of them.
-const METHODS: [&str; 19] = [
+const METHODS: [&str; 20] = [
     "",
+    "#[allow(dead_code)]",
     "impl NAME {",
     "    pub fn contexts(&self) -> impl Iterator<Item = &(dyn std::error::Error + 'static)> {",
     "        self.__prior.iter().map(|value| SHOWN)",

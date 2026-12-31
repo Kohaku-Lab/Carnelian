@@ -146,10 +146,16 @@ impl Plain<'_> {
 
             Exit::Caller => {
                 let value = match &self.raises.parse_in {
-                    Some(path) if error == PARSE => Expr::Written(vec![
-                        Ok("{ let parsed = ".into()), Err(value),
-                        Ok(format!("; {path}::ParseError {{ message: parsed.message, __prior: parsed.__prior }} }}")),
-                    ]),
+                    Some(path) if error == PARSE => {
+                        let ty = format!("{path}::ParseError");
+                        let history = self.program.needs.parse_history;
+                        let parsed = crate::form::rust::Module::parse_error(&ty, "parsed", history);
+                        Expr::Written(vec![
+                            Ok("{ let parsed = ".into()),
+                            Err(value),
+                            Ok(format!("; {parsed} }}")),
+                        ])
+                    }
                     _ => value,
                 };
 

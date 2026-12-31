@@ -51,6 +51,7 @@ pub fn exports(
 
     let mut binding = Binding {
         contexts: program.needs.contexts,
+        parse_history: program.needs.parse_history,
         classes: classes.collect(),
         errors: errors.collect(),
         library_errors: library_errors.collect(),

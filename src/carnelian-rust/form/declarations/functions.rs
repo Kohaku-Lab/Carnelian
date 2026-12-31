@@ -40,8 +40,9 @@ impl File<'_> {
             let remote_ty = callback(params, result(one, Some(other)).as_deref());
             let args = (0..params.len()).map(|i| format!("a{i}")).collect::<Vec<_>>().join(", ");
 
-            let forward = self.errors.adapter(&one.name, other, false);
-            let backward = self.errors.adapter(&one.name, other, true);
+            let history = self.program.needs.parse_history;
+            let forward = self.errors.adapter(&one.name, other, false, history);
+            let backward = self.errors.adapter(&one.name, other, true, history);
             format!("(|work: &{local_ty}| -> {local_ty} {{\n\
                 let work = work.clone();\n\
                 let input: {remote_ty} = std::rc::Rc::new(move |{args}| work({args}).map_err({forward}));\n\

@@ -1,0 +1,24 @@
+"""An earlier parse error still has just the message field when a later cleanup fails."""
+
+
+class Closed(Exception):
+    n: int
+
+
+def close() raise Closed:
+    raise Closed(8)
+
+
+def run() raise Closed, ParseError:
+    try:
+        _ = int("bad") or raise
+    finally:
+        close() or raise
+
+
+def main():
+    rust:
+        let Err(RunError::Closed(error)) = run() else { panic!() };
+        assert!(error.contexts().next().unwrap().is::<crn::ParseError>());
+        let plain = crn::ParseError { message: "plain".to_owned() };
+        println!("{}", plain);
