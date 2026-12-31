@@ -458,7 +458,7 @@ def squares(n: int) -> Iterator[int]:
     return (i * i for i in range(n))
 
 
-def main():
+def show_squares():
     g = squares(4)
     h = g
     print(next(h))  # 0

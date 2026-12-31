@@ -283,13 +283,6 @@ impl Plain<'_> {
         self.open.push((slot, name.clone()));
         StmtKind::Let { mutable, name, ty: None, value: Some(value) }
     }
-
-    /// Closes it again. The end of a block does that by itself.
-    pub fn closes(&mut self, slot: Slot, is_end: bool) -> Option<StmtKind> {
-        let at = self.open.iter().rposition(|(one, _)| *one == slot)?;
-        let (_, name) = self.open.remove(at);
-        (!is_end).then(|| StmtKind::Value(Expr::call("drop", Expr::Name(name))))
-    }
 }
 
 /// The method that gives another value of a type, of a reference to one or of a value itself.

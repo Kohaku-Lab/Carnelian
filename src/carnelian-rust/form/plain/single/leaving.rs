@@ -10,6 +10,13 @@ use crate::steps::{Link, Slot};
 use crate::types::{is_of_project, Type};
 
 impl Plain<'_> {
+    /// Closes it again. The end of a block does that by itself.
+    pub fn closes(&mut self, slot: Slot, is_end: bool) -> Option<StmtKind> {
+        let at = self.open.iter().rposition(|(one, _)| *one == slot)?;
+        let (_, name) = self.open.remove(at);
+        (!is_end).then(|| StmtKind::Value(Expr::call("drop", Expr::Name(name))))
+    }
+
     /// Gives a name something new, and lets go of what it had after that.
     pub(super) fn rebind(&mut self, root: Slot, value: Expr) -> StmtKind {
         let ty = &self.body.slots[root].ty;

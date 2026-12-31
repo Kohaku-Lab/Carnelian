@@ -379,6 +379,7 @@ def run():
     assert ends([1, 2, 3]) == (1, 3)
     assert positions(["tea", "milk", "tea"]) == {"tea": [0, 2], "milk": [1]}
     assert biggest([[1, 4], [2, 3]]) == [4, 3, 2]
+    show_squares()
     tea = Item("tea")
     tea.add(3)
     assert tea.label() == "tea: 3"
@@ -612,7 +613,7 @@ def test_the_documentation_runs(folder: Path):
     ran = subprocess.run([binary, "tea", "3"], cwd=folder, capture_output=True, encoding="utf-8")
     assert ran.returncode == 0, ran.stderr
     assert ran.stdout.startswith(
-        "3 teas: 450 cents\nchecked port\nopen front\nshut front\n6\n14\n"
+        "3 teas: 450 cents\n0\n[1, 4, 9]\n[]\nchecked port\nopen front\nshut front\n6\n14\n"
         '{"item":"tea","count":3}\n{\n  "Tea": 4.0\n}\n'
         + hashlib.sha3_256(b"ab").hexdigest()
         + "\n"
