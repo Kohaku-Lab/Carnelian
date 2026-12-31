@@ -137,7 +137,8 @@ impl Checker {
             });
         }
 
-        let value = match choice.knows(&wanted) {
+        let checked = choice.input.as_ref().is_some_and(|e| e.span == arg.span);
+        let value = match choice.knows(&wanted) && !checked {
             true => self.expected_argument(arg, &wanted, param.is_view, |given| {
                 format!("`{}` is {wanted}, and this is {given}", param.name)
             }),
@@ -157,7 +158,8 @@ impl Checker {
     ) -> Expr {
         let guide =
             (needs_guide(arg) || matches!(&wanted, Type::Function(_))).then(|| wanted.clone());
-        let value = self.value_as(arg, guide.as_ref());
+        let checked = choice.input.take_if(|e| e.span == arg.span);
+        let value = checked.map_or_else(|| self.value_as(arg, guide.as_ref()), |e| *e);
         wanted.learn(&value.ty, &choice.names, &mut choice.chosen);
         wanted = wanted.with(&choice.chosen);
 

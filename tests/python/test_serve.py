@@ -335,6 +335,32 @@ def test_completion_on_unfinished_lines(editor: Editor):
         assert wanted in {one["label"] for one in editor.at("completion", 0, len(line))}
 
 
+def test_library_completions_use_current_names(editor: Editor):
+    """The editor reads public functions, constants and methods from the embedded library."""
+    editor.open("main.crn", "def main():\n    pass\n")
+    editor.wrong("main.crn")
+    for module, wanted, absent in [
+        ("math", {"inf", "nan"}, {"infinity"}),
+        ("path", {"suffix", "with_suffix"}, {"extension", "with_extension"}),
+        ("fs", {"create_dir", "create_dir_all", "list_dir"}, {"mkdir", "mkdir_all"}),
+        ("seq", {"takewhile", "dropwhile", "reduce"}, {"take_while", "fold", "_reduce"}),
+        ("text", {"wrap_words", "position"}, {"center", "pad_right", "trim_end"}),
+        ("regex", {"find_iter"}, {"find_all"}),
+    ]:
+        line = f"from std.{module} import "
+        editor.write("main.crn", line)
+        editor.wrong("main.crn")
+        labels = {one["label"] for one in editor.at("completion", 0, len(line))}
+        assert wanted <= labels and absent.isdisjoint(labels)
+
+    source = "from std.collections import Deque\n\ndef show(q: Deque[int]):\n    q."
+    editor.write("main.crn", source)
+    editor.wrong("main.crn")
+    methods = {one["label"] for one in editor.at("completion", 3, 6)}
+    assert {"append", "appendleft", "pop", "popleft"} <= methods
+    assert {"push_back", "pop_front", "front", "get"}.isdisjoint(methods)
+
+
 def test_signature_tracks_nested_and_named_arguments(editor: Editor):
     """A nested comma does not move the active argument of the outer call."""
     source = """def show(items: list[int], width: int = 3, sep: str = ","):

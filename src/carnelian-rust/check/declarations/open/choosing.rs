@@ -18,6 +18,8 @@ pub struct Choice {
     pub is_written: bool,
     /// Rust bounds whose associated types are chosen by arguments.
     pub equations: Vec<crate::imports::Open>,
+    /// A checked argument whose type determined this signature.
+    pub input: Option<Box<crate::program::Expr>>,
 }
 
 impl Choice {

@@ -23,7 +23,7 @@ from std.math import (
     floor,
     gcd,
     hypot,
-    infinity,
+    inf,
     isclose,
     isfinite,
     isinf,
@@ -44,9 +44,9 @@ def check_constants():
 
 def check_non_finite_values():
     """Checks infinity, not-a-number, and floating-point classification."""
-    positive_infinity = infinity()
+    positive_infinity = inf
     negative_infinity = -positive_infinity
-    not_a_number = nan()
+    not_a_number = nan
     assert isinf(positive_infinity)
     assert isinf(negative_infinity)
     assert not isfinite(positive_infinity)
@@ -72,8 +72,8 @@ def check_basic_operations():
     assert clamp(1.0, 0.0, 2.0) == 1.0
     assert isclose(1.0, 1.0 + 1e-10)
     assert not isclose(1.0, 1.1)
-    assert isclose(infinity(), infinity())
-    assert not isclose(nan(), nan())
+    assert isclose(inf, inf)
+    assert not isclose(nan, nan)
 
 
 def check_powers_and_logs():
@@ -136,14 +136,14 @@ def check_like_python():
         100.0,
     ]
     assert [round_to(1.0, -3), round_to(96.0, -1), round_to(0.0, -5)] == [0.0, 100.0, 0.0]
-    assert isnan(round_to(nan(), 2)) and round_to(infinity(), -2) == infinity()
+    assert isnan(round_to(nan, 2)) and round_to(inf, -2) == inf
 
     assert not isclose(1e-10, 0.0)
     assert isclose(1e-10, 0.0, abs_tol=1e-9)
     assert isclose(100.0, 101.0, rel_tol=0.01)
-    assert isnan(sqrt(nan())) and isnan(sin(nan()))
-    assert exp(infinity()) == infinity() and exp(-infinity()) == 0.0
-    assert sqrt(infinity()) == infinity() and log(infinity()) == infinity()
+    assert isnan(sqrt(nan)) and isnan(sin(nan))
+    assert exp(inf) == inf and exp(-inf) == 0.0
+    assert sqrt(inf) == inf and log(inf) == inf
 
     least = -9223372036854775808
     assert [gcd(least, 6), gcd(6, least), gcd(0, 0), gcd(-3, 0)] == [2, 2, 0, 3]

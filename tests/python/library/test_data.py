@@ -228,18 +228,17 @@ def test_bytes_and_urls_are_written_as_in_python(folder: Path):
 
 
 TEXT = """
-from std.text import center, count, dedent, indent, last_position, pad_left, pad_right, position
-from std.text import trim_end, trim_start, wrap_words
+from std.text import dedent, indent, last_position, position, wrap_words
 
 
 def main():
     for text in TEXTS:
-        print([dedent(text), indent(text, "> "), trim_start(text), trim_end(text)])
-        print([center(text, width, "*") for width in range(12)])
-        print([pad_left(text, 7), pad_right(text, 7)])
+        print([dedent(text), indent(text, "> "), text.lstrip(), text.rstrip()])
+        print([text.center(width, "*") for width in range(12)])
+        print([text.rjust(7), text.ljust(7)])
         for needle in ["a", "ab", " ", "é"]:
             first, last = position(text, needle), last_position(text, needle)
-            print(-1 if first is None else first, -1 if last is None else last, count(text, needle))
+            print(-1 if first is None else first, -1 if last is None else last, text.count(needle))
     print([wrap_words(WORDS, width) for width in range(9, 30)])
 """
 
@@ -279,13 +278,16 @@ def main():
     for step, value in STEPS:
         match step:
             case 0:
-                queue.push_back(value)
+                queue.append(value)
             case 1:
-                queue.push_front(value)
+                queue.appendleft(value)
             case 2:
-                print(queue.pop_back(), queue.front(), queue.back())
+                taken = queue.pop() if len(queue) else None
+                print(taken, queue[0] if len(queue) else None, queue[-1] if len(queue) else None)
             case _:
-                print(queue.pop_front(), queue.get(1), queue.get(-2))
+                taken = queue.popleft() if len(queue) else None
+                first = queue[1] if len(queue) > 1 else None
+                print(taken, first, queue[-2] if len(queue) > 1 else None)
 
         if step < 2:
             heap.push(value)
@@ -394,7 +396,7 @@ def main():
 
 STRUCT = """
 from std.bytes import ByteBuffer, ByteOrder, BytesError
-from std.math import infinity
+from std.math import inf
 
 
 def main() raise BytesError:
@@ -408,7 +410,7 @@ def main() raise BytesError:
         buffer.write_uint(9223372036854775807, 8) or raise
         buffer.write_int(-9223372036854775808, 8) or raise
         buffer.write_float(-0.0, 4)
-        buffer.write_float(infinity(), 8)
+        buffer.write_float(inf, 8)
         print(list(buffer.to_bytes()))
 """
 

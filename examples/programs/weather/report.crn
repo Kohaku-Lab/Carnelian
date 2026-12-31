@@ -3,7 +3,6 @@
 from std.json import Json
 from std.math import round_to
 from std.seq import grouped
-from std.text import pad_left, pad_right
 
 from .days import Day
 
@@ -39,7 +38,7 @@ def chart(days: list[Day], width: int) -> str:
     lines: list[str] = []
     for one in towns:
         bar = "#" * round(width * max(one.mean, 0.0) / warmest)
-        lines.append(f"{pad_right(one.town, longest)} {pad_left(f'{one.mean:.1f}', 5)} {bar}")
+        lines.append(f"{one.town.ljust(longest)} {f'{one.mean:.1f}'.rjust(5)} {bar}")
         lines.append(f"{' ' * longest} {one.coldest} to {one.warmest}, {one.rain} mm")
     return "\n".join(lines)
 

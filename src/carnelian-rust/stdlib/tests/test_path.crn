@@ -1,7 +1,7 @@
 """Check native paths without touching the filesystem."""
 
-from std.path import extension, is_absolute, join, name, parent, parts, relative_to, separator
-from std.path import stem, with_extension, with_name
+from std.path import suffix, is_absolute, join, name, parent, parts, relative_to, separator
+from std.path import stem, with_suffix, with_name
 
 
 def main():
@@ -10,15 +10,19 @@ def main():
     assert parts(path) == ["data", "reports", "notes.tar.gz"]
     assert parent(path) == join("data", "reports")
     assert name(path) == "notes.tar.gz"
-    assert stem(path) == "notes.tar" and extension(path) == ".gz"
-    assert extension(".gitignore") == ""
+    assert stem(path) == "notes.tar" and suffix(path) == ".gz"
+    assert suffix(".gitignore") == ""
     assert parent("report") == "."
     assert name("") == ""
 
     assert with_name(path, "new.txt") == join("data", "reports", "new.txt")
-    assert with_extension(path, "zip") == join("data", "reports", "notes.tar.zip")
-    assert with_extension(path, ".zip") == with_extension(path, "zip")
-    assert with_extension(path, "") == join("data", "reports", "notes.tar")
+    assert with_suffix(path, ".zip") == join("data", "reports", "notes.tar.zip")
+    assert with_suffix("..env", ".txt") == "..env.txt"
+    assert with_suffix("a.txt", ".") == "a."
+    assert suffix("a.") == "." and stem("a.") == "a"
+    assert suffix(".env.") == "." and stem(".env.") == ".env"
+    assert suffix("...") == "" and stem("...") == "..."
+    assert with_suffix(path, "") == join("data", "reports", "notes.tar")
 
     assert relative_to(path, "data") == join("reports", "notes.tar.gz")
     assert relative_to(path, "dat") is None

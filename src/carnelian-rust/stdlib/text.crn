@@ -1,7 +1,6 @@
 """What can be done with text besides the methods of `str`.
 
-Places and widths count characters. A width below 1, a place below 0 and a `fill` of more or less than one character
-stop the program.
+Places and widths count characters. A width below 1 or a place below 0 stops the program.
 """
 
 
@@ -19,35 +18,6 @@ def split_lines(text: str, keep_ends: bool = False) -> own list[str]:
             lines.push(rest.to_owned());
         }
         lines
-
-
-def trim_prefix(text: str, prefix: str) -> str:
-    """The text without what it begins with, once, as `removeprefix` in Python."""
-    rust:
-        text.strip_prefix(prefix).unwrap_or(text).to_owned()
-
-
-def trim_suffix(text: str, suffix: str) -> str:
-    """The text without what it ends with, once, as `removesuffix` in Python."""
-    rust:
-        text.strip_suffix(suffix).unwrap_or(text).to_owned()
-
-
-def trim_start(text: str) -> str:
-    """The text without the spaces before it, as `lstrip` in Python."""
-    rust:
-        text.trim_start_matches(|one: char| one.is_whitespace() || ('\x1c'..='\x1f').contains(&one)).to_owned()
-
-
-def trim_end(text: str) -> str:
-    """The text without the spaces behind it, as `rstrip` in Python."""
-    rust:
-        text.trim_end_matches(|one: char| one.is_whitespace() || ('\x1c'..='\x1f').contains(&one)).to_owned()
-
-
-def is_whitespace(text: str) -> bool:
-    """Whether a text consists of spaces and line ends, and is not empty."""
-    return text != "" and trim_start(text) == ""
 
 
 def position(text: str, needle: str, start: int = 0) -> int | None:
@@ -70,12 +40,6 @@ def last_position(text: str, needle: str) -> int | None:
     rust:
         let at = text.rfind(needle)?;
         Some(text[..at].chars().count() as i64)
-
-
-def count(text: str, needle: str) -> int:
-    """How often another text is in this one, where none begins inside of another."""
-    rust:
-        text.matches(needle).count() as i64
 
 
 def split_once(text: str, separator: str) -> tuple[str, str] | None:
@@ -102,34 +66,11 @@ def _rsplit_once(text: str, separator: str) -> tuple[str, str] | None:
         text.rsplit_once(separator).map(|(one, other)| (one.to_owned(), other.to_owned()))
 
 
-def _filled(fill: str, count: int) -> str:
-    """One character so many times."""
-    assert len(fill) == 1, "one character fills the rest"
-    return fill * count
-
-
-def pad_left(text: str, width: int, fill: str = " ") -> str:
-    """The text at the right edge of `width` characters, as `rjust` in Python."""
-    return _filled(fill, width - len(text)) + text
-
-
-def pad_right(text: str, width: int, fill: str = " ") -> str:
-    """The text at the left edge of `width` characters, as `ljust` in Python."""
-    return text + _filled(fill, width - len(text))
-
-
-def center(text: str, width: int, fill: str = " ") -> str:
-    """The text in the middle of `width` characters, as `center` in Python."""
-    needed = max(width - len(text), 0)
-    left = needed // 2 + (needed & width & 1)
-    return _filled(fill, left) + text + _filled(fill, needed - left)
-
-
 def indent(text: str, prefix: str, skip_blank: bool = True) -> str:
     """The text with `prefix` before each line. Lines of nothing but spaces go without."""
     lines = split_lines(text, keep_ends=True)
     return "".join(
-        [line if skip_blank and trim_start(line) == "" else prefix + line for line in lines]
+        [line if skip_blank and line.lstrip() == "" else prefix + line for line in lines]
     )
 
 
@@ -138,16 +79,16 @@ def dedent(text: str) -> str:
     lines = split_lines(text, keep_ends=True)
     shared: str | None = None
     for line in lines:
-        if trim_start(line) != "":
+        if line.lstrip() != "":
             before = _before(line)
             shared = before if shared is None else _shared(shared, before)
 
     made = ""
     for line in lines:
-        if trim_start(line) == "":
-            made += trim_prefix(line, _before(line))
+        if line.lstrip() == "":
+            made += line.removeprefix(_before(line))
         else:
-            made += line if shared is None else trim_prefix(line, shared)
+            made += line if shared is None else line.removeprefix(shared)
     return made
 
 

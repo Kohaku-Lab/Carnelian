@@ -37,18 +37,11 @@ class Regex:
         found = self._regex.find(text)
         if found is None:
             return None
-        return _make_match(found, text, 0, 0)
+        return _make_match(found, text)
 
-    def find_all(self, text: str) -> list[Match]:
-        """All non-overlapping matches from left to right."""
-        matches: list[Match] = []
-        byte_at, char_at = 0, 0
-        for found in self._regex.find_iter(text):
-            result = _make_match(found, text, byte_at, char_at)
-            byte_at = found.end()
-            char_at = result.end
-            matches.append(result)
-        return matches
+    def find_iter(self, text: str) -> Iterator[Match]:
+        """Give non-overlapping matches from left to right, with character positions."""
+        return _matches(self._regex, text)
 
     def replace_first(self, text: str, replacement: str) -> str:
         """Replaces the first match, expanding capture references."""
@@ -63,16 +56,36 @@ class Regex:
         return _split(self._regex, text)
 
 
+def _matches(pattern: view RustRegex, text: str) -> Iterator[Match]:
+    """Keep the compiled pattern and original text for the full walk."""
+    rust:
+        let (pattern, text) = (pattern.clone(), text.to_owned());
+        carnelian_std::PlainIter::new("std.regex.find_iter", move |out| async move {
+            let (mut byte_at, mut char_at) = (0, 0);
+            for found in pattern.find_iter(&text) {
+                let start = char_at + text[byte_at..found.start()].chars().count() as i64;
+                let end = start + found.as_str().chars().count() as i64;
+                byte_at = found.end();
+                char_at = end;
+                let item = Match::new(found.as_str().to_owned(), start, end).into();
+                if !out.give(item).await {
+                    break;
+                }
+            }
+            Ok(())
+        })
+
+
 def _split(pattern: view RustRegex, text: str) -> own list[str]:
     """The pieces of text between matches."""
     rust:
         pattern.split(text).map(str::to_owned).collect()
 
 
-def _make_match(found: view RustMatch, text: str, byte_at: int, char_at: int) -> Match:
-    """Counts characters from the end of the preceding match."""
+def _make_match(found: view RustMatch, text: str) -> Match:
+    """The first match with its character positions."""
     rust:
-        let start = char_at + text[byte_at as usize..found.start()].chars().count() as i64;
+        let start = text[..found.start()].chars().count() as i64;
         let end = start + found.as_str().chars().count() as i64;
         Match::new(found.as_str().to_owned(), start, end).into()
 
@@ -114,9 +127,9 @@ def find(pattern: str, text: str) -> Match | None:
     return Regex(pattern).find(text)
 
 
-def find_all(pattern: str, text: str) -> list[Match]:
-    """All non-overlapping matches from left to right."""
-    return Regex(pattern).find_all(text)
+def find_iter(pattern: str, text: str) -> Iterator[Match]:
+    """Compile the pattern now and give non-overlapping matches on request."""
+    return Regex(pattern).find_iter(text)
 
 
 def replace_first(pattern: str, text: str, replacement: str) -> str:

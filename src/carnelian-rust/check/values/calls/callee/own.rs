@@ -22,7 +22,8 @@ impl Checker {
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
         // What no argument tells has to be written in Rust, too.
-        let is_said = !choice.is_written && says_all(head, &choice);
+        let explicit = choice.is_written;
+        let is_said = !explicit && says_all(head, &choice);
         let is_raising = std::mem::take(&mut self.is_raising);
         if head.is_error && !is_raising {
             let message = format!("a `{}` can only be made to be raised", short(name));
@@ -53,7 +54,8 @@ impl Checker {
             ExprKind::Make { class: name, left_out, args }
         } else {
             let (function, types, is_told, lent) = if is_made {
-                (format!("{name}::new"), Vec::new(), true, None)
+                let types = if explicit { types } else { Vec::new() };
+                (format!("{name}::new"), types, !explicit, None)
             } else {
                 (name, types, is_said, lent)
             };
@@ -82,17 +84,21 @@ impl Checker {
             return self.broken();
         }
 
+        let mut variant = self.counter_input(&of.ty, name, how.args);
+        let input = variant.as_mut().and_then(|(_, _, value)| value.take());
+        let (name, head) = variant.as_ref().map_or((name, head), |(n, h, _)| (*n, h));
+
         let class = self.owner_of(&of.ty, name);
         let key = (Some(class.clone()), name.to_owned());
         if let Type::Class(_, types) = &of.ty {
             self.copies_receiver(&key, types);
         }
-        let choice = match how.brackets {
+        let mut choice = match how.brackets {
             Some(at) => self.written_choice(name, head, at),
             None => Choice::new(head, how.wanted),
         };
 
-        // What no argument tells has to be written in Rust, too.
+        choice.input = input;
         let is_said = !choice.is_written && says_all(head, &choice);
         let lent = self.lent_by(head).map(Box::new);
         let Given { args, waiting, head, types, .. } =

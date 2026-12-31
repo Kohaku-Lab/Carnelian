@@ -86,41 +86,34 @@ class Deque[T: Equal]:
 
     def __init__(self, items: list[T] = []):
         """A queue with these items, the first one in front."""
-        self._back = clone(items)
+        self._back = items[:]
 
-    def push_back(mutable self, item: T):
+    def append(mutable self, item: T):
         """Adds an item behind the others."""
         self._back.append(item)
 
-    def push_front(mutable self, item: T):
+    def appendleft(mutable self, item: T):
         """Adds an item before the others."""
         self._front.append(item)
 
-    def pop_back(mutable self) -> T | None:
-        """Takes the last item out, or gives None when there is none."""
+    def pop(mutable self) -> T:
+        """Remove and return the last item. An empty deque stops the program."""
         if not self._back:
             _share(self._front, self._back)
-        return self._back.pop() if self._back else None
+        assert self._back, "pop from an empty deque"
+        return self._back.pop()
 
-    def pop_front(mutable self) -> T | None:
-        """Takes the first item out, or gives None when there is none."""
+    def popleft(mutable self) -> T:
+        """Remove and return the first item. An empty deque stops the program."""
         if not self._front:
             _share(self._back, self._front)
-        return self._front.pop() if self._front else None
+        assert self._front, "pop from an empty deque"
+        return self._front.pop()
 
-    def front(self) -> T | None:
-        """The first item, which stays."""
-        return self.get(0)
-
-    def back(self) -> T | None:
-        """The last item, which stays."""
-        return self.get(-1)
-
-    def get(self, at: int) -> T | None:
-        """The item at a place, or None. A negative one counts from the end."""
+    def __getitem__(self, at: int) -> T:
+        """The item at a place. A negative index counts from the end."""
         place = at if at >= 0 else at + len(self)
-        if not 0 <= place < len(self):
-            return None
+        assert 0 <= place < len(self), "deque index out of range"
         behind = place - len(self._front)
         return self._front[-1 - place] if behind < 0 else self._back[behind]
 
@@ -168,24 +161,28 @@ class Counter[T: Key]:
             counts[item] = counts.get(item, 0) + 1
         self._counts = counts
 
-    def add(mutable self, item: T, amount: int = 1):
-        """Counts an item once more, or `amount` times."""
-        self._counts[item] = self._counts.get(item, 0) + amount
+    def __setitem__(mutable self, item: T, count: int):
+        """Set the count of an item, keeping zero and negative counts."""
+        self._counts[item] = count
 
-    def add_many(mutable self, items: list[T]):
-        """Counts each of the items."""
+    def update(mutable self, items: list[T]):
+        """Add one per item in a list, or add the counts of a dict or Counter."""
         for item in items:
-            self.add(item)
+            self._counts[item] = self._counts.get(item, 0) + 1
 
-    def merge(mutable self, other: Counter[T]):
-        """Adds the counts of another one."""
-        for item, amount in other._counts.items():
-            self.add(item, amount)
+    def _update_counts(mutable self, items: dict[T, int]):
+        """Add the count at each key, preserving first-seen order."""
+        for item, amount in items.items():
+            self._counts[item] = self._counts.get(item, 0) + amount
+
+    def _update_counter(mutable self, items: Counter[T]):
+        """Add the counts of another counter, which may be this one."""
+        self._update_counts(items._counts)
 
     def subtract(mutable self, other: Counter[T]):
         """Takes away the counts of another one. What comes to 0 or less stays."""
         for item, amount in other._counts.items():
-            self.add(item, -amount)
+            self._counts[item] = self._counts.get(item, 0) - amount
 
     def total(self) -> int:
         """All counts together."""
@@ -199,11 +196,11 @@ class Counter[T: Key]:
         """The items with their counts."""
         return [(clone(item), count) for item, count in self._counts.items()]
 
-    def most_common(self, limit: int | None = None) -> list[tuple[T, int]]:
-        """The items with their counts, the largest one first, or only the first `limit` of them."""
+    def most_common(self, n: int | None = None) -> list[tuple[T, int]]:
+        """The items with their counts, the largest one first, or only the first `n` of them."""
         ranked = self.items()
         ranked.sort(key=lambda pair: pair[1], reverse=True)
-        return ranked if limit is None else ranked[: max(limit, 0)]
+        return ranked if n is None else ranked[: max(n, 0)]
 
     def __getitem__(self, item: T) -> int:
         """How often an item was there, which is 0 for one that never was."""

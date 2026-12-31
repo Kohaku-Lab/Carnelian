@@ -26,7 +26,7 @@ STOPS = {
     "sqrt(-1.0)": "there is no result for -1.0",
     "log(0.0)": "too large",
     "exp(1000.0)": "too large",
-    "float(floor(nan()))": "",
+    "float(floor(nan))": "",
     "float(factorial(-1))": "no factorial",
     "float(factorial(21))": "",
     "seconds(-1).total_seconds()": "never negative",
@@ -35,9 +35,9 @@ STOPS = {
     "float(choice(nothing))": "nothing to choose from",
     "float(len(sample([1], 2)))": "at most all",
     "float(randint(2, 1))": "no number from low to high",
-    "float(len(stringify(Json.Float(nan()))))": "no way to write",
+    "float(len(stringify(Json.Float(nan))))": "no way to write",
     'float(len(write_dicts(["a"], [{"b": "1"}])))': "no column `b`",
-    'float(len(center("a", 5, "")))': "one character",
+    'float(len("a".center(5, "")))': "one character",
     'float(len((Parser("p").parse([]) or stop).option("no") or ""))': "no option `no`",
     'Decimal("2.x")': "expected a decimal digit",
     "Decimal(1) / Decimal(0)": "decimal division by zero",
@@ -59,8 +59,8 @@ STOPS = {
     "percentile([], 50)": "at least one value",
     "percentile([1.0], -1)": "between 0 and 100",
     "percentile([1.0], 101)": "between 0 and 100",
-    "percentile([1.0, nan()], 0)": "finite observations",
-    "percentile([infinity()], 100)": "finite observations",
+    "percentile([1.0, nan], 0)": "finite observations",
+    "percentile([inf], 100)": "finite observations",
     "quantiles([], n=3)": "at least one value",
     "quantiles([1.0], n=0)": "at least one interval",
     "correlation([1.0], [2.0])": "at least two pairs",
@@ -88,7 +88,7 @@ STOPS = {
     "float((Date(9999, 12, 31) + TimeDelta(days=1)).year)": "out of range",
     "float((run(no_args) or stop).code)": "args must not be empty",
     'float((run(["cargo"], timeout=-1.0) or stop).code)': "non-negative finite",
-    'float((run(["cargo"], timeout=nan()) or stop).code)': "non-negative finite",
+    'float((run(["cargo"], timeout=nan) or stop).code)': "non-negative finite",
     'float((run(["cargo"], env={"A=B": "1"}) or stop).code)': "must not contain `=`",
     'float((run(["cargo"], env={"": "1"}) or stop).code)': "must not be empty",
     'Uuid("short")': "UUID must have 32 hex digits",
@@ -100,7 +100,7 @@ STOPS = {
     **HASH_STOPS,
     "summarize([])": "at least one sample",
     "summarize([-1.0])": "finite and non-negative",
-    "summarize([nan()])": "finite and non-negative",
+    "summarize([nan])": "finite and non-negative",
     "measure(0, work)": "runs must be above 0",
     "speedup(0.0, 1.0)": "times must be above 0",
     "speedup(1.0, -1.0)": "times must be above 0",
@@ -112,7 +112,7 @@ STOPS = {
     r'unified_diff("a", "b", to_label="two\nlines")': "a diff label must fit on one line",
     'with_name("a/b", ".")': "a name has no separators",
     'with_name("a/b", "c/d")': "a name has no separators",
-    'with_extension("a.txt", "txt.")': "an extension has no trailing dot",
+    'with_suffix("a.txt", "txt")': "a suffix starts with a dot",
     'rgb("x", -1, 0, 0)': "an RGB component is from 0 to 255",
     "_bad_move()": "terminal positions are from 1 to 65535",
     "_bad_poll()": "a timeout is never negative",
@@ -129,8 +129,8 @@ from std.diff import unified_diff
 from std.env import program, variable_or
 from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify
-from std.math import exp, factorial, floor, infinity, log, nan, sqrt
-from std.path import with_extension, with_name
+from std.math import exp, factorial, floor, inf, log, nan, sqrt
+from std.path import with_name, with_suffix
 from std.process import run
 from std.random import choice, randint, sample
 from std.secrets import choice as secret_choice, randbelow, token_bytes
@@ -138,7 +138,6 @@ from std.seq import chunked
 from std.bench import measure, speedup, summarize
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
 from std.statistics import mode, percentile, pstdev, pvariance, quantiles, stdev, variance
-from std.text import center
 from std.term import move_to, poll_key, rgb
 from std.time import seconds
 from std.uuid import Uuid
