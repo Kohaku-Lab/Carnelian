@@ -53,7 +53,8 @@ impl<'a> Plain<'a> {
         let params = params.collect();
 
         inside.extend(self.closure_body(line, signature, lines));
-        let function = Expr::Function { params, gives: self.result_of(signature), body: inside };
+        let gives = self.result_of(signature, kept.is_own);
+        let function = Expr::Function { params, gives, body: inside };
         if is_lent {
             return self.fill(into, function);
         }
@@ -170,8 +171,12 @@ impl<'a> Plain<'a> {
     }
 
     /// The type of what a closure gives, if it gives something.
-    fn result_of(&self, signature: &Signature) -> Option<String> {
-        let gives = layout::stored(&signature.gives);
+    fn result_of(&self, signature: &Signature, native: bool) -> Option<String> {
+        let gives = if native && matches!(signature.gives, Type::Rust(_)) {
+            layout::rust(&signature.gives, Home::Own)
+        } else {
+            layout::stored(&signature.gives)
+        };
         match &signature.failure {
             Some(error) => Some(format!("Result<{gives}, {}>", layout::type_name(error))),
             None => (signature.gives != Type::None).then_some(gives),

@@ -55,7 +55,9 @@ impl Checker {
 
         let is_open = matches!(ty.bare(), Type::Param(_));
         let lends = matches!(&ty, Type::Param(one) if one.can.stays);
-        let is_view = is_view || is_whole && !is_own && lends;
+        let guard =
+            mode == Mode::Mutable && matches!(&ty, Type::Rust(t) if t.borrows && t.can_change);
+        let is_view = is_view || is_whole && !is_own && (lends || guard);
         let default = param.default.as_ref().map(|value| Default {
             value: self.default(&name, (ty.held(), param.ty.is_own), value),
             written: write_value(value),

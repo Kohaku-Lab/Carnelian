@@ -34,6 +34,9 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     let params = params.collect::<Result<Vec<(String, Shape)>, String>>()?;
 
     let (is_async, output) = awaited(doc, inner, &mut scope);
+    if output.get("primitive").text() == "never" {
+        return Err("it exits instead of returning a value".to_owned());
+    }
     let (value, raises, error_args) = failure(doc, &output, &scope)?;
     let gives = given(doc, &value, &scope)?;
     is_of_receiver(&gives, receiver)?;
@@ -42,14 +45,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
 
     // A type that stands nowhere else is one that the call does not say.
     let generics = own_types(inner);
-    let told = |name: &str| names(&gives, name) || params.iter().any(|(_, p)| names(p, name));
-    let is_unsaid = |name: &String| {
-        let free = matches!(scope.meaning(name), Ok(Shape::Open(of)) if of == *name);
-        free && !told(name) && !scope.defines(name)
-    };
-    if generics.iter().any(is_unsaid) {
-        return Err("it is for types that the call does not say".to_owned());
-    }
+    check_known(&generics, &scope, &gives, &params)?;
 
     let open = needed(&scope, &params, &gives, block.is_some());
 
@@ -67,6 +63,24 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
         lends,
         lends_itself,
     })
+}
+
+/// All remaining type parameters must be determined by the call.
+fn check_known(
+    generics: &[String],
+    scope: &Scope,
+    gives: &Shape,
+    params: &[(String, Shape)],
+) -> Result<(), String> {
+    let told = |name: &str| names(gives, name) || params.iter().any(|(_, p)| names(p, name));
+    let is_unsaid = |name: &String| {
+        let free = matches!(scope.meaning(name), Ok(Shape::Open(of)) if of == *name);
+        free && !told(name) && !scope.defines(name)
+    };
+    if generics.iter().any(is_unsaid) {
+        return Err("it is for types that the call does not say".to_owned());
+    }
+    Ok(())
 }
 
 /// Checks that a part of something is one of what the function is called on.

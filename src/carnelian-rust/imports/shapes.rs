@@ -92,6 +92,30 @@ pub struct Closure {
 }
 
 impl Shape {
+    /// A generic data type instantiated with a Rust reference, not the data itself.
+    pub fn has_borrowed_argument(&self) -> bool {
+        let (Self::Type(_, args) | Self::TypeRef(_, args) | Self::TypeMut(_, args)) = self else {
+            return false;
+        };
+        args.iter().any(|part| part.has(&Self::is_reference))
+    }
+
+    /// A reference whose lifetime belongs to its input.
+    pub fn is_reference(&self) -> bool {
+        matches!(
+            self,
+            Self::Seen(_)
+                | Self::TypeRef(..)
+                | Self::OpenRef(_)
+                | Self::TypeMut(..)
+                | Self::Text
+                | Self::Bytes
+                | Self::Items(_)
+                | Self::Path
+                | Self::Array { borrowed: true, .. }
+        )
+    }
+
     /// Whether whoever gets it keeps it.
     pub fn is_kept(&self) -> bool {
         match self {

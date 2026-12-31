@@ -45,6 +45,20 @@ impl Checker {
         ty.bare().key().is_some_and(is_of_project)
     }
 
+    /// A borrowed slice copied into a list needs independently storable elements.
+    pub(super) fn check_snapshot(&mut self, shape: &Shape, ty: &Type, span: Span) {
+        let (Shape::Items(_), Type::List(item)) = (shape, ty) else { return };
+        let compatible = match item.as_ref() {
+            Type::Bool | Type::Int | Type::Float | Type::Str | Type::Bytes => true,
+            Type::Rust(one) => one.is_clone && !one.can_change && !one.borrows,
+            _ => false,
+        };
+        if !compatible {
+            let message = format!("this borrowed slice cannot give a list of {item}");
+            self.wrong_type(span, message, "return owned elements from", "rust:".into());
+        }
+    }
+
     /// The values that may be discarded explicitly and the orderings of atomic operations.
     pub(super) fn check_effects(&mut self, call: &RustCall) {
         if matches!(&call.name, RustName::Path(p) if p == "std::mem::drop") {

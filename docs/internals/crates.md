@@ -163,6 +163,11 @@ of the program, behind a pointer when somebody else may have them ([homes](homes
 `append`. A type with only `&self` is
 treated like a `str`: two names for one value are never a problem.
 
+A lifetime-bearing Rust value such as `ReadBuf<'_>` is not a shared object. A `mutable` parameter of this type
+is a mutable data view. Each nested call reborrows it, leaving the caller free to use the original loan again.
+A closure that a crate calls for an owned Rust value returns the data itself, not the handle used in a
+Carnelian collection.
+
 A method may give `&mut T` of what it is called on (`Shape::is_part`). Nobody can tell from the signature whether that is
 the whole value, as `Command::arg` gives it, or a part. So it never gets a name: `Checker::parts_stay` lets a line only call
 its methods, and the change is noted for the variable that the line begins with.
@@ -170,6 +175,11 @@ its methods, and the change is noted for the variable that the line begins with.
 A type without `Clone` has no second value. `Checker::hands_on` lets such a value be given away where its name is used for the
 last time, and `hands_back` where a function ends with it. What a crate only lends, `&T` in a result, cannot change
 until it was cloned.
+
+For an `Option<T>` from a crate, a slot that owns the value holds the original `T`. A slot in shared storage
+can instead hold an `Option` of a handle. A borrowed slice that becomes an owned list needs a single copy of
+its elements. An iterator item containing a borrowed generic argument, such as `ViewRepr<&T>`, cannot be
+materialized as the same type with an owned `T`.
 
 ## Values that look into others
 

@@ -1,6 +1,6 @@
 //! What a function of a crate gets.
 
-use crate::imports::{CallKind, Shape};
+use crate::imports::{CallKind, Closure, Shape};
 use crate::program::{Expr, ExprKind, FileCall, Mode, RustCall, RustName};
 use crate::steps::closures::rename;
 use crate::steps::writer::Writer;
@@ -11,13 +11,9 @@ impl Writer {
     /// All arguments are ready before Rust takes ownership of the ones it cannot copy.
     pub(super) fn crate_inputs(&mut self, call: &RustCall, result: &Type) -> Vec<Slot> {
         let values = call.values();
-        let mut args = Vec::new();
-        if let Some(receiver) = &call.of {
-            args.push(self.value(receiver));
-        }
-        for (i, arg) in call.args.iter().enumerate() {
-            args.push(self.crate_input(arg, call.takes.get(i)));
-        }
+        let shapes = call.of.iter().map(|_| None).chain(call.takes.iter().map(Some));
+        let mut args: Vec<_> =
+            values.iter().zip(shapes.clone()).map(|(v, s)| self.crate_value(v, s)).collect();
         if call.drops_resource() {
             return vec![self.hands_over(args[0])];
         }
@@ -29,8 +25,6 @@ impl Writer {
         if matches!(call.name, RustName::OfFile(FileCall::Drop | FileCall::Lines)) {
             return args;
         }
-
-        let shapes = call.of.iter().map(|_| None).chain(call.takes.iter().map(Some));
 
         for ((slot, value), shape) in args.iter_mut().zip(values).zip(shapes) {
             if let Some(Shape::Function(wants)) = shape {
@@ -65,8 +59,7 @@ impl Writer {
     }
 
     /// A direct once-only closure owns the foreign values it takes at creation.
-    fn crate_input(&mut self, arg: &Expr, shape: Option<&Shape>) -> Slot {
-        let Some(Shape::Function(one)) = shape else { return self.value(arg) };
+    fn crate_input(&mut self, arg: &Expr, one: &Closure) -> Slot {
         if !one.bounds.is_static
             || one.bounds.kind != CallKind::FnOnce
             || !matches!(arg.kind, ExprKind::Closure(_))
@@ -90,6 +83,20 @@ impl Writer {
         let into = self.make(what, arg.ty.clone());
         self.span = around;
         into
+    }
+
+    /// A callback giving a Rust object by value transfers that result to its caller.
+    fn crate_value(&mut self, value: &Expr, shape: Option<&Shape>) -> Slot {
+        let Some(Shape::Function(closure)) = shape else { return self.value(value) };
+        let (ExprKind::Closure(_), Type::Function(sig)) = (&value.kind, &value.ty) else {
+            return self.value(value);
+        };
+        let native = matches!(closure.gives, Shape::Type(..)) && matches!(sig.gives, Type::Rust(_));
+        let own = native.then(|| sig.gives.clone());
+        let outer = std::mem::replace(&mut self.gives_own, own);
+        let slot = self.crate_input(value, closure);
+        self.gives_own = outer;
+        slot
     }
 
     /// A callback that Rust calls here takes the references supplied by the crate.

@@ -182,6 +182,16 @@ fn never_is_the_type_of_an_impossible_error() {
     assert_eq!(sig.gives, Shape::Type("std::convert::Infallible".to_owned(), Vec::new()));
 }
 
+#[test]
+fn iterator_storage_distinguishes_a_reference_in_a_type_from_a_borrowed_item() {
+    let text = Shape::TypeRef("Text".into(), vec![]);
+    assert!(!text.has_borrowed_argument());
+    let borrowed = Shape::Maybe(Box::new(Shape::Text));
+    assert!(Shape::TypeRef("Wrapper".into(), vec![borrowed]).has_borrowed_argument());
+    let slice = Shape::Items(Box::new(Shape::Int("i64".into())));
+    assert!(Shape::Type("Wrapper".into(), vec![slice]).has_borrowed_argument());
+}
+
 /// Two crates, of which the first shows all of the second.
 const FACADE: [&str; 2] = [
     r#"{"index": {"0": {"id": 0, "visibility": "public", "attrs": [], "name": "front",

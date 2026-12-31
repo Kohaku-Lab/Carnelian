@@ -44,6 +44,7 @@ impl Checker {
         let takes = self.shapes_given(&signature, &known, &args, called.name, span);
         self.check_thread_callbacks(&args, &takes);
         let gives = with_types(&signature.gives, &known);
+        self.check_snapshot(&gives, &chosen.gives, span);
         self.gives_no_part(&gives, &chosen.gives, called.name, span);
         let chosen = Head { gives: only_lent(&gives, &chosen.gives), ..chosen };
         self.keeps_no_hold(&signature, &chosen.gives, called.name, span);
