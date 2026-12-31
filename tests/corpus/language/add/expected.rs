@@ -13,7 +13,7 @@ fn _twice(r#type: i64) -> i64 {
 }
 
 pub fn nothing(count: i64) {
-    let _t2: i64 = add(count, 1_i64);
+    let _add: i64 = add(count, 1_i64);
 }
 
 pub fn lowest() -> i64 {

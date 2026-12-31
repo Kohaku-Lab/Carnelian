@@ -37,23 +37,21 @@ impl std::error::Error for NoNumber {
 pub fn first_number(text: &str) -> Result<i64, NoNumber> {
     let digits = crn::stop(regex::Regex::new("[0-9]+"), 12);
     let value = &digits.find(text);
-    let t9: bool = value.is_some();
+    let holds: bool = value.is_some();
     let found;
-    if t9 {
-        let t10 = value.as_ref().unwrap_or_else(|| crn::nothing(13));
-        found = t10;
+    if holds {
+        let value = value.as_ref().unwrap_or_else(|| crn::nothing(13));
+        found = value;
     } else {
         return Err(NoNumber::new(text.to_owned()));
     }
-    let t13: String = found.as_str().to_owned();
-    let t14 = crn::parse_int(&t13).map_err(|error| NoNumber::new(text.to_owned()).because(error))?;
-    Ok(t14)
+    crn::parse_int(&found.as_str().to_owned()).map_err(|error| NoNumber::new(text.to_owned()).because(error))
 }
 
 pub fn words(text: &str) -> Vec<String> {
     let word = crn::stop(regex::Regex::new("[a-z]+"), 18);
-    word.find_iter(text).map(|t9| {
-        let found = &t9;
+    word.find_iter(text).map(|value| {
+        let found = &value;
         found.as_str().to_owned()
     }).collect()
 }
@@ -70,14 +68,14 @@ pub fn year(text: &str) -> Option<String> {
     if year.is_none() || month.is_none() {
         return None;
     }
-    let t21 = year.as_ref().unwrap_or_else(|| crn::nothing(33));
-    let t23: String = t21.as_str().to_string();
-    let t24 = month.as_ref().unwrap_or_else(|| crn::nothing(33));
-    let t26: String = t24.as_str().to_string();
-    let t27 = year.as_ref().unwrap_or_else(|| crn::nothing(33));
-    let t29: String = crn::count(t27.start(), 33).to_string();
-    let t30 = month.as_ref().unwrap_or_else(|| crn::nothing(33));
-    Some(format!("{}/{} at {} to {}", t23, t26, t29, crn::count(t30.end(), 33)))
+    let other_year = year.as_ref().unwrap_or_else(|| crn::nothing(33));
+    let text: String = other_year.as_str().to_string();
+    let other_month = month.as_ref().unwrap_or_else(|| crn::nothing(33));
+    let other_text: String = other_month.as_str().to_string();
+    let year = year.as_ref().unwrap_or_else(|| crn::nothing(33));
+    let other_text_: String = crn::count(year.start(), 33).to_string();
+    let month = month.as_ref().unwrap_or_else(|| crn::nothing(33));
+    Some(format!("{}/{} at {} to {}", text, other_text, other_text_, crn::count(month.end(), 33)))
 }
 
 /// Matches any of these words.
@@ -89,8 +87,8 @@ pub fn pattern(words: &[String]) -> Result<regex::Regex, regex::Error> {
 pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
     let mut total: i64 = 0;
     'way2: {
-        for t7 in pattern.find_iter(text) {
-            let found = &t7;
+        for value in pattern.find_iter(text) {
+            let found = &value;
             total = (crn::int(total) + crn::count(found.len(), 45)).at(45);
         }
         break 'way2;
@@ -101,8 +99,8 @@ pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
 pub fn longest(pattern: &regex::Regex, text: &str) -> String {
     let mut best: String = "".to_owned();
     'way2: {
-        for (at, t10) in (0_i64..).zip(pattern.find_iter(text)) {
-            let found = &t10;
+        for (at, value) in (0_i64..).zip(pattern.find_iter(text)) {
+            let found = &value;
             if crn::count(found.len(), 52) > (best.chars().count() as i64) {
                 best = format!("{} ({})", found.as_str(), at);
             }
@@ -126,7 +124,7 @@ pub fn later(pattern: &regex::Regex, text: &str, at: i64) -> String {
 
 pub fn pieces(text: &str) -> Vec<String> {
     let comma = crn::stop(regex::Regex::new(" *, *"), 70);
-    comma.split(text).map(|t9| t9.to_owned()).collect()
+    comma.split(text).map(|value| value.to_owned()).collect()
 }
 
 pub fn any_of(patterns: &crn::Shared<Vec<regex::Regex>>, text: &str) -> bool {
@@ -134,8 +132,8 @@ pub fn any_of(patterns: &crn::Shared<Vec<regex::Regex>>, text: &str) -> bool {
 }
 
 pub fn tell(wrong: &str) -> Result<String, regex::Error> {
-    let t5: Vec<String> = vec!["a.b".to_owned(), "c".to_owned()];
-    let made = pattern(&t5)?;
+    let words: Vec<String> = vec!["a.b".to_owned(), "c".to_owned()];
+    let made = pattern(&words)?;
     let both: crn::Shared<Vec<regex::Regex>> = crn::shared(vec![made.clone(), regex::Regex::new(wrong)?]);
     Ok(format!("{} {} {}", count(&made, "a.b axb c").to_string().as_str(), crn::bool_text(any_of(&both, "zz")), longest(&made, "c a.b").as_str()))
 }
@@ -165,8 +163,8 @@ pub fn first_line(word: &regex::Regex, lines: &[String]) -> String {
     for line in lines.iter().map(String::as_str) {
         let looked: String = line.to_owned() + ".";
         'way3: {
-            for t16 in word.find_iter(&looked) {
-                let found = &t16;
+            for value in word.find_iter(&looked) {
+                let found = &value;
                 if crn::count(found.start(), 110) > 0 {
                     return looked;
                 }

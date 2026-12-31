@@ -110,31 +110,20 @@ pub fn areas(shapes: &[std::rc::Rc<dyn Shape>]) -> Vec<f64> {
 }
 
 pub fn largest<T: Clone + Shape>(items: &[T]) -> f64 {
-    let t2: Vec<f64> = items.iter().map(|item| item.area()).collect();
-    crn::first(&t2, 42, |a, b| crn::order(*b, *a, 42)).clone()
+    let items: Vec<f64> = items.iter().map(|item| item.area()).collect();
+    crn::first(&items, 42, |a, b| crn::order(*b, *a, 42)).clone()
 }
 
 pub fn main() {
     let eight: f64 = 8.0;
     println!("{}", eight.halves());
     let n: i64 = 4;
-    let t7: bool = n.is_even();
-    let t10: bool = n.plus(3).is_even();
-    let t14: i64 = n.plus(1).plus(2);
-    println!("{} {} {}", crn::bool_text(t7), crn::bool_text(t10), t14);
+    println!("{} {} {}", crn::bool_text(n.is_even()), crn::bool_text(n.plus(3).is_even()), n.plus(1).plus(2));
     let text: &str = "two words";
     println!("{} {} {}", <str as StrMethods>::loud(text).as_str(), <str as StrMethods>::loud("x").as_str(), <str as StrMethods>::loud(&<str as StrMethods>::first_word(text)).as_str());
-    let t21: std::rc::Rc<dyn Shape> = std::rc::Rc::<i64>::new(n) as std::rc::Rc<dyn Shape>;
-    let t22: std::rc::Rc<dyn Shape> = std::rc::Rc::new(text.to_owned()) as std::rc::Rc<dyn Shape>;
-    let t24: std::rc::Rc<dyn Shape> = std::rc::Rc::<i64>::new(3_i64) as std::rc::Rc<dyn Shape>;
-    let t25: Vec<std::rc::Rc<dyn Shape>> = vec![t21, t22, t24];
-    let t27: Vec<f64> = areas(&t25);
-    let t32: f64 = largest(&vec![1, 2, 3]);
-    let t36: f64 = largest(&vec!["a".to_owned(), "bcd".to_owned()]);
-    println!("{} {} {}", crn::repr(&t27), crn::float_text(t32), crn::float_text(t36));
-    let t37: f64 = n.twice();
-    let t38: f64 = text.to_owned().twice();
-    println!("{} {}", crn::float_text(t37), crn::float_text(t38));
+    let shapes: Vec<std::rc::Rc<dyn Shape>> = vec![std::rc::Rc::<i64>::new(n) as std::rc::Rc<dyn Shape>, std::rc::Rc::new(text.to_owned()) as std::rc::Rc<dyn Shape>, std::rc::Rc::<i64>::new(3_i64) as std::rc::Rc<dyn Shape>];
+    println!("{} {} {}", crn::repr(&areas(&shapes)), crn::float_text(largest(&vec![1_i64, 2_i64, 3_i64])), crn::float_text(largest(&vec!["a".to_owned(), "bcd".to_owned()])));
+    println!("{} {}", crn::float_text(n.twice()), crn::float_text(text.to_owned().twice()));
     for word in ["a b".to_owned(), "c".to_owned()].iter().map(String::as_str) {
         println!("{} {}", <str as StrMethods>::loud(word).as_str(), <str as StrMethods>::first_word(word).as_str());
     }

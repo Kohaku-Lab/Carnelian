@@ -25,8 +25,8 @@ impl NodeRef {
         if self.borrow().next.is_none() {
             self.borrow_mut().next = Some(NodeRef::new(value, None));
         } else {
-            let t7: NodeRef = self.borrow().next.clone().unwrap_or_else(|| crn::nothing(12));
-            t7.append_end(value);
+            let next: NodeRef = self.borrow().next.clone().unwrap_or_else(|| crn::nothing(12));
+            next.append_end(value);
         }
     }
 }
@@ -131,23 +131,23 @@ impl LinkedListRef {
 
     pub fn push_front(&self, value: i64) {
         let self_ = self.borrow();
-        let t3: NodeRef = NodeRef::new(value, self_.head.clone());
+        let node: NodeRef = NodeRef::new(value, self_.head.clone());
         drop(self_);
-        self.borrow_mut().head = Some(t3);
+        self.borrow_mut().head = Some(node);
     }
 
     pub fn pop_front(&self) -> Option<i64> {
         let self_ = self.borrow();
-        let Some(t6) = &self_.head else {
+        let Some(head) = &self_.head else {
             return None;
         };
-        let val: i64 = t6.borrow().value;
+        let val: i64 = head.borrow().value;
         drop(self_);
-        let t8: Option<NodeRef> = self.borrow().head.clone();
-        let t9: &NodeRef = t8.as_ref().unwrap_or_else(|| crn::nothing(25));
-        let t9 = t9.borrow();
-        self.borrow_mut().head = t9.next.clone();
-        drop(t9);
+        let head: Option<NodeRef> = self.borrow().head.clone();
+        let head: &NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(25));
+        let head = head.borrow();
+        self.borrow_mut().head = head.next.clone();
+        drop(head);
         Some(val)
     }
 
@@ -155,11 +155,11 @@ impl LinkedListRef {
         let mut out: i64 = 0;
         let mut cur: Option<NodeRef> = self.borrow().head.clone();
         while let Some(found) = cur.as_ref() {
-            let t7: i64 = found.borrow().value;
-            out = (crn::int(out) + t7).at(32);
-            let t9: NodeRef = found.clone();
-            let t9 = t9.borrow();
-            cur = t9.next.clone();
+            let value: i64 = found.borrow().value;
+            out = (crn::int(out) + value).at(32);
+            let found: NodeRef = found.clone();
+            let found = found.borrow();
+            cur = found.next.clone();
         }
         out
     }
@@ -297,9 +297,7 @@ pub fn main() {
     let copy: LinkedListRef = LinkedListRef::from(carnelian_std::Apart::apart(&*items.borrow()));
     let same: bool = items == copy;
     let first: Option<i64> = items.pop_front();
-    let t18: i64 = copy.total();
-    let t19: bool = items == copy;
-    println!("{} {} {} {}", t18, crn::bool_text(same), crn::repr(&first), crn::bool_text(t19));
+    println!("{} {} {} {}", copy.total(), crn::bool_text(same), crn::repr(&first), crn::bool_text(items == copy));
     let skewed: Option<TreeRef> = build_skewed(20000_i64);
     let skewed_copy: Option<TreeRef> = carnelian_std::Apart::apart(&skewed);
     let small: NodeRef = NodeRef::new(1_i64, None);

@@ -88,14 +88,12 @@ impl QueueRef {
 
     /// Those with a tag.
     pub fn waiting(&self, tag: &str) -> crn::Shared<Vec<EventRef>> {
-        let t3: Vec<EventRef> = self.borrow().events.borrow().iter().filter(|&one| one.borrow().tags.borrow().iter().any(|entry| entry == tag)).map(|one| one.clone()).collect();
-        crn::shared(t3)
+        crn::shared(self.borrow().events.borrow().iter().filter(|&one| one.borrow().tags.borrow().iter().any(|entry| entry == tag)).map(|one| one.clone()).collect())
     }
 
     /// What they are called.
     pub fn titles(&self) -> crn::Shared<Vec<String>> {
-        let t2: Vec<String> = self.borrow().events.borrow().iter().map(|one| one.borrow().name.clone()).collect();
-        crn::shared(t2)
+        crn::shared(self.borrow().events.borrow().iter().map(|one| one.borrow().name.clone()).collect())
     }
 
     /// The one whose turn it is.
@@ -110,9 +108,9 @@ impl QueueRef {
     pub fn title(&self) -> String {
         let first: Option<EventRef> = self.first();
         if let Some(found) = first.as_ref() {
-            let t6: &EventRef = found;
-            let t6 = t6.borrow();
-            t6.name.clone()
+            let found: &EventRef = found;
+            let found = found.borrow();
+            found.name.clone()
         } else { "nothing".to_owned() }
     }
 
@@ -148,17 +146,16 @@ impl QueueRef {
         }
         drop(self_);
         others.reverse();
-        let t29: Vec<i64> = others.iter().map(|one| one.borrow().tags.borrow().len() as i64).collect();
-        crn::sort_by_keys(&mut others, t29, std::cmp::Ord::cmp);
+        let keys: Vec<i64> = others.iter().map(|one| one.borrow().tags.borrow().len() as i64).collect();
+        crn::sort_by_keys(&mut others, keys, std::cmp::Ord::cmp);
         if found.is_empty() {
             return self.borrow().events.clone();
         }
-        let t41: Vec<EventRef> = {
+        crn::shared({
             let mut joined = found;
             joined.extend_from_slice(&others);
             joined
-        };
-        crn::shared(t41)
+        })
     }
 
     /// Every tag once, and the names behind them.
@@ -172,28 +169,27 @@ impl QueueRef {
             }
         }
         tags.extend_from_slice(&*self.titles().borrow());
-        let t38: Vec<String> = vec!["end".to_owned()];
-        let t39: Vec<String> = {
+        let items: Vec<String> = vec!["end".to_owned()];
+        crn::shared({
             let mut joined = tags;
-            joined.extend_from_slice(&t38);
+            joined.extend_from_slice(&items);
             joined
-        };
-        crn::shared(t39)
+        })
     }
 
     /// Adds one at the end.
     pub fn put(&self, event: &EventRef) {
         let self_ = self.borrow();
-        let t2: &crn::Shared<carnelian_std::Dict<String, EventRef>> = &self_.names;
+        let names: &crn::Shared<carnelian_std::Dict<String, EventRef>> = &self_.names;
         let event_ = event.borrow();
-        let t3: &str = event_.name.as_str();
-        t2.borrow_mut().insert(t3.to_owned(), event.clone());
+        let name: &str = event_.name.as_str();
+        names.borrow_mut().insert(name.to_owned(), event.clone());
         drop(event_);
         drop(self_);
         let self_ = self.borrow();
-        let t4: &crn::Shared<Vec<EventRef>> = &self_.events;
-        let t5: Event = carnelian_std::Apart::apart(&*event.borrow());
-        t4.borrow_mut().push(EventRef::from(t5));
+        let events: &crn::Shared<Vec<EventRef>> = &self_.events;
+        let event: Event = carnelian_std::Apart::apart(&*event.borrow());
+        events.borrow_mut().push(EventRef::from(event));
     }
 }
 
@@ -228,22 +224,15 @@ pub fn pick<T: Clone>(items: &crn::Shared<Vec<T>>, at: i64) -> T {
 
 /// The first of each row.
 pub fn firsts<T: Clone>(rows: &crn::Shared<Vec<crn::Shared<Vec<T>>>>) -> crn::Shared<Vec<T>> {
-    let t2: Vec<T> = rows.borrow().iter().map(|row| crn::item(&*row.borrow(), 0, 106).clone()).collect();
-    crn::shared(t2)
+    crn::shared(rows.borrow().iter().map(|row| crn::item(&*row.borrow(), 0, 106).clone()).collect())
 }
 
 /// A queue with three events.
 pub fn filled() -> QueueRef {
-    let t1: Vec<EventRef> = Vec::new();
-    let t2: carnelian_std::Dict<String, EventRef> = carnelian_std::Dict::new();
-    let queue: QueueRef = QueueRef::new(crn::shared(t1), crn::shared(t2));
+    let queue: QueueRef = QueueRef::new(crn::shared(Vec::new()), crn::shared(carnelian_std::Dict::new()));
     queue.put(&EventRef::new("wash".to_owned(), crn::shared(vec!["now".to_owned(), "wet".to_owned()]), None));
-    let t12: Vec<String> = vec!["dry".to_owned()];
-    let t14: Option<String> = Some("wash".to_owned());
-    queue.put(&EventRef::new("dry".to_owned(), crn::shared(t12), t14));
-    let t19: Vec<String> = vec!["now".to_owned(), "dry".to_owned()];
-    let t21: Option<String> = Some("dry".to_owned());
-    queue.put(&EventRef::new("fold".to_owned(), crn::shared(t19), t21));
+    queue.put(&EventRef::new("dry".to_owned(), crn::shared(vec!["dry".to_owned()]), Some("wash".to_owned())));
+    queue.put(&EventRef::new("fold".to_owned(), crn::shared(vec!["now".to_owned(), "dry".to_owned()]), Some("dry".to_owned())));
     queue
 }
 
@@ -255,33 +244,33 @@ pub fn looks() -> Vec<String> {
         out.push(format!("{} {}", at, title));
     }
     let urgent: crn::Shared<Vec<EventRef>> = queue.urgent();
-    let t35: i64 = urgent.borrow().len() as i64;
-    let t36: String = t35.to_string();
-    let t40: String = crn::item(&*urgent.borrow(), 1, 129).borrow().name.as_str().to_string();
-    let t41: crn::Shared<Vec<String>> = queue.titles();
-    let t41 = t41.borrow();
-    let t44: String = format!("{} {} {}", t36, t40, crn::item(&*t41, -1, 129));
-    drop(t41);
-    out.push(t44);
-    let t47: String = queue.titles().borrow().join(" ");
-    out.push(t47);
+    let urgent_count: i64 = urgent.borrow().len() as i64;
+    let text: String = urgent_count.to_string();
+    let other_text: String = crn::item(&*urgent.borrow(), 1, 129).borrow().name.as_str().to_string();
+    let titles: crn::Shared<Vec<String>> = queue.titles();
+    let titles = titles.borrow();
+    let text: String = format!("{} {} {}", text, other_text, crn::item(&*titles, -1, 129));
+    drop(titles);
+    out.push(text);
+    let text: String = queue.titles().borrow().join(" ");
+    out.push(text);
     out.push(longer(&queue.title(), "to"));
-    let mut t52: Vec<String> = Vec::new();
+    let mut items: Vec<String> = Vec::new();
     for one in urgent.borrow().iter() {
-        let t60: &str = "wet";
-        if one.borrow().tags.borrow().iter().any(|entry| entry == t60) {
+        let text: &str = "wet";
+        if one.borrow().tags.borrow().iter().any(|entry| entry == text) {
             continue;
         }
         let one = one.borrow();
-        t52.push(one.name.clone());
+        items.push(one.name.clone());
     }
-    out.push(t52.join(","));
-    let t67: Vec<String> = queue.in_turn("dry").borrow().iter().map(|one| one.borrow().name.clone()).collect();
-    out.push(t67.join(" "));
-    let t81: i64 = queue.in_turn("no").borrow().len() as i64;
-    let t82: String = t81.to_string();
-    let t85: String = queue.tagged().borrow().join(",");
-    out.push(format!("{} {}", t82, t85));
+    out.push(items.join(","));
+    let names: Vec<String> = queue.in_turn("dry").borrow().iter().map(|one| one.borrow().name.clone()).collect();
+    out.push(names.join(" "));
+    let in_turn_count: i64 = queue.in_turn("no").borrow().len() as i64;
+    let text: String = in_turn_count.to_string();
+    let other_text: String = queue.tagged().borrow().join(",");
+    out.push(format!("{} {}", text, other_text));
     out
 }
 
@@ -291,20 +280,20 @@ pub fn keeps() -> Vec<String> {
     let title: String = queue.title();
     let names: crn::Shared<Vec<String>> = queue.titles();
     queue.put(&EventRef::new("iron".to_owned(), crn::shared(vec!["hot".to_owned()]), None));
-    let t15: i64 = names.borrow().len() as i64;
-    let t16: String = t15.to_string();
-    let t18: i64 = queue.titles().borrow().len() as i64;
-    let mut out: Vec<String> = vec![title, t16, t18.to_string()];
-    if let Some(t25) = &queue.called("dry") {
-        let event: &EventRef = t25;
+    let name_count: i64 = names.borrow().len() as i64;
+    let text: String = name_count.to_string();
+    let title_count: i64 = queue.titles().borrow().len() as i64;
+    let mut out: Vec<String> = vec![title, text, title_count.to_string()];
+    if let Some(called) = &queue.called("dry") {
+        let event: &EventRef = called;
         let event = event.borrow();
         let value = &event.after;
-        let t28: bool = value.as_ref().is_some_and(|one| !one.is_empty());
-        let t27: &str = if t28 {
-            let t29: &str = value.as_ref().unwrap_or_else(|| crn::nothing(150));
-            t29
+        let holds: bool = value.as_ref().is_some_and(|one| !one.is_empty());
+        let text: &str = if holds {
+            let text: &str = value.as_ref().unwrap_or_else(|| crn::nothing(150));
+            text
         } else { "at once" };
-        out.push(t27.to_owned());
+        out.push(text.to_owned());
         drop(event);
     } else {
         out.push("gone".to_owned());
@@ -313,10 +302,10 @@ pub fn keeps() -> Vec<String> {
     let last = last.borrow();
     out.push(last.name.clone());
     drop(last);
-    let t35: EventRef = crn::stop(filled().last(), 154);
-    let t35 = t35.borrow();
-    out.push(t35.name.clone());
-    drop(t35);
+    let event: EventRef = crn::stop(filled().last(), 154);
+    let event = event.borrow();
+    out.push(event.name.clone());
+    drop(event);
     out
 }
 
@@ -326,21 +315,17 @@ pub fn opens() -> Vec<String> {
     let words: crn::Shared<Vec<String>> = crn::shared(vec!["a".to_owned(), "b".to_owned()]);
     let one: i64 = pick(&numbers, 1_i64);
     let word: String = pick(&words, -1_i64);
-    let t21: Vec<i64> = vec![1, 2];
-    let t23: Vec<i64> = vec![3];
-    let rows: crn::Shared<Vec<i64>> = firsts(&crn::shared(vec![crn::shared(t21), crn::shared(t23)]));
-    let t27: Vec<String> = vec!["x".to_owned()];
-    let t30: Vec<String> = vec!["y".to_owned(), "z".to_owned()];
-    let texts: crn::Shared<Vec<String>> = firsts(&crn::shared(vec![crn::shared(t27), crn::shared(t30)]));
+    let rows: crn::Shared<Vec<i64>> = firsts(&crn::shared(vec![crn::shared(vec![1_i64, 2]), crn::shared(vec![3_i64])]));
+    let texts: crn::Shared<Vec<String>> = firsts(&crn::shared(vec![crn::shared(vec!["x".to_owned()]), crn::shared(vec!["y".to_owned(), "z".to_owned()])]));
     let tags: Option<crn::Shared<Vec<String>>> = tags_of(&filled().borrow().events, "fold");
     let found: String = if let Some(found_) = tags.as_ref() {
-        let t40: &crn::Shared<Vec<String>> = found_;
-        let t40 = t40.borrow();
-        crn::item(&*t40, 0, 166).to_owned()
+        let found: &crn::Shared<Vec<String>> = found_;
+        let found = found.borrow();
+        crn::item(&*found, 0, 166).to_owned()
     } else { "none".to_owned() };
-    let t45: String = (crn::int(one) + 1_i64).at(167).to_string();
-    let t46: i64 = crn::sum(&*rows.borrow(), 167);
-    return vec![t45, word, t46.to_string(), texts.borrow().join(""), found];
+    let text: String = (crn::int(one) + 1_i64).at(167).to_string();
+    let total: i64 = crn::sum(&*rows.borrow(), 167);
+    return vec![text, word, total.to_string(), texts.borrow().join(""), found];
 }
 
 mod crn {

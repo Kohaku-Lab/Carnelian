@@ -77,9 +77,9 @@ impl OrderRef {
 
 pub fn key(item: &OrderOrUser) -> IntOrStr {
     match item {
-        OrderOrUser::User(t2) => {
-            let t2 = t2.borrow();
-            let value = &t2.key;
+        OrderOrUser::User(other_value) => {
+            let other_value = other_value.borrow();
+            let value = &other_value.key;
             value.clone()
         }
         OrderOrUser::Order(part) => return IntOrStr::Int(part.borrow().number),
@@ -89,8 +89,8 @@ pub fn key(item: &OrderOrUser) -> IntOrStr {
 pub fn same(item: &OrderOrUser) -> bool {
     match item {
         OrderOrUser::User(part) => return part.borrow().key == IntOrStr::Str("tea".to_owned()),
-        OrderOrUser::Order(t7) => {
-            let number: i64 = t7.borrow().number;
+        OrderOrUser::Order(value) => {
+            let number: i64 = value.borrow().number;
             number == 5
         }
     }

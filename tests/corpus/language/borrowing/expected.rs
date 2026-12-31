@@ -60,21 +60,17 @@ impl carnelian_std::Apart for Team {
 }
 
 pub fn source_changes() -> crn::Shared<Vec<i64>> {
-    let t5: Vec<i64> = vec![2];
-    let t7: Vec<i64> = vec![1];
-    let mut rows: Vec<crn::Shared<Vec<i64>>> = vec![crn::shared(t5), crn::shared(t7)];
+    let mut rows: Vec<crn::Shared<Vec<i64>>> = vec![crn::shared(vec![2]), crn::shared(vec![1])];
     let before: Vec<crn::Shared<Vec<i64>>> = rows.to_vec();
-    let t19: Vec<i64> = rows.iter().map(|row| {
+    let keys: Vec<i64> = rows.iter().map(|row| {
         *crn::item(&*row.borrow(), 0, 13)
     }).collect();
-    crn::sort_by_keys(&mut rows, t19, std::cmp::Ord::cmp);
+    crn::sort_by_keys(&mut rows, keys, std::cmp::Ord::cmp);
     crn::item(&before, 0, 14).clone()
 }
 
 pub fn source_is_replaced() -> Vec<i64> {
-    let t4: Vec<i64> = vec![2];
-    let t6: Vec<i64> = vec![1];
-    let mut rows: Vec<crn::Shared<Vec<i64>>> = vec![crn::shared(t4), crn::shared(t6)];
+    let mut rows: Vec<crn::Shared<Vec<i64>>> = vec![crn::shared(vec![2]), crn::shared(vec![1])];
     let before: Vec<crn::Shared<Vec<i64>>> = rows.to_vec();
     rows = vec![crn::shared(vec![3])];
     return vec![*crn::item(&*crn::item(&before, 0, 21).borrow(), 0, 21), *crn::item(&*crn::item(&rows, 0, 21).borrow(), 0, 21)];
@@ -89,18 +85,18 @@ pub fn passed(team: &TeamRef) -> i64 {
     for m in team.borrow().members.iter() {
         members.borrow_mut().push(m.clone());
     }
-    let t13: i64 = size(&members);
-    let t14: crn::Shared<Vec<MemberRef>> = crn::shared(Vec::new());
+    let other_size: i64 = size(&members);
+    let other_members: crn::Shared<Vec<MemberRef>> = crn::shared(Vec::new());
     for m in members.borrow().iter() {
-        t14.borrow_mut().push(m.clone());
+        other_members.borrow_mut().push(m.clone());
     }
-    (crn::int(t13) + size(&t14)).at(30)
+    (crn::int(other_size) + size(&other_members)).at(30)
 }
 
 pub fn nested(teams: &[TeamRef]) -> Vec<Vec<String>> {
     teams.iter().map(|t| {
-        let t11: Vec<String> = t.borrow().members.iter().map(|m| m.borrow().name.clone()).collect();
-        t11
+        let names: Vec<String> = t.borrow().members.iter().map(|m| m.borrow().name.clone()).collect();
+        names
     }).collect()
 }
 
@@ -114,16 +110,16 @@ pub fn part_of_a_view(team: &TeamRef) -> Vec<String> {
 pub fn taken_names(out: &[i64], b: i64) -> Vec<i64> {
     let a: i64 = 2;
     let mut own: Vec<i64> = out.to_vec();
-    let t17: Vec<i64> = own.iter().copied().map(|out| (crn::int((crn::int(out) * a).at(47)) - b).at(47)).collect();
-    crn::sort_by_keys(&mut own, t17, std::cmp::Ord::cmp);
+    let keys: Vec<i64> = own.iter().copied().map(|out| (crn::int((crn::int(out) * a).at(47)) - b).at(47)).collect();
+    crn::sort_by_keys(&mut own, keys, std::cmp::Ord::cmp);
     own.iter().copied().map(|x| (crn::int(x) + a).at(48)).collect()
 }
 
 pub fn used_twice(name: &str) -> Vec<MemberRef> {
     let first: Member = Member::new(name.to_owned(), 1_i64);
-    let t4: Member = carnelian_std::Apart::apart(&first);
-    let t6: Member = Member::new(name.to_owned(), first.age);
-    vec![MemberRef::from(first), MemberRef::from(t4), MemberRef::from(t6)]
+    let member: Member = carnelian_std::Apart::apart(&first);
+    let other_member: Member = Member::new(name.to_owned(), first.age);
+    vec![MemberRef::from(first), MemberRef::from(member), MemberRef::from(other_member)]
 }
 
 mod crn {

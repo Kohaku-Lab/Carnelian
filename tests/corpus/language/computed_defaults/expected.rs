@@ -78,10 +78,7 @@ impl BagRef {
 
 impl Default for Bag {
     fn default() -> Self {
-        Self::new((|| -> crn::Shared<Vec<i64>> {
-            let t0: Vec<i64> = Vec::new();
-            crn::shared(t0)
-        })(), bag_default_deep(), bag_default_more())
+        Self::new(crn::shared(Vec::new()), bag_default_deep(), bag_default_more())
     }
 }
 
@@ -99,8 +96,7 @@ pub fn total(a: i64, b: i64, c: i64) -> i64 {
 }
 
 pub fn empty<T: Clone>() -> crn::Shared<Vec<T>> {
-    let t0: Vec<T> = Vec::new();
-    crn::shared(t0)
+    crn::shared(Vec::new())
 }
 
 pub fn choose<T: Clone>(first: &T, rows: &crn::Shared<Vec<T>>) -> T {
@@ -114,39 +110,27 @@ pub fn main() {
     let first: Shape = Shape::new(shape_default_at(), shape_default_twice());
     let second: Shape = Shape::new(shape_default_at(), shape_default_twice());
     first.at.borrow_mut().x = 4;
-    let t18: i64 = first.at.borrow().x;
-    let t20: i64 = second.at.borrow().x;
-    println!("{} {} {} {}", t18, t20, second.twice, moved(&moved_default_by()));
+    let first_x: i64 = first.at.borrow().x;
+    let second_x: i64 = second.at.borrow().x;
+    println!("{} {} {} {}", first_x, second_x, second.twice, moved(&moved_default_by()));
     let c: i64 = seen(9_i64);
     let a: i64 = total_default_a();
     let b: i64 = total_default_b();
     println!("{}", total(a, b, c));
     println!("{}", total(7_i64, 8_i64, total_default_c()));
     println!("{} {}", choose(&7_i64, &choose_default_rows()), choose(&"x".to_owned(), &choose_default_rows()).as_str());
-    let t39: Vec<i64> = Vec::new();
-    let t40: crn::Shared<Vec<crn::Shared<Vec<i64>>>> = bag_default_deep();
-    let t41: crn::Shared<Vec<crn::Shared<Vec<i64>>>> = bag_default_more();
-    let bag: Bag = Bag::new(crn::shared(t39), t40, t41);
-    let t43: Vec<i64> = Vec::new();
-    let t44: crn::Shared<Vec<crn::Shared<Vec<i64>>>> = bag_default_deep();
-    let t45: crn::Shared<Vec<crn::Shared<Vec<i64>>>> = bag_default_more();
-    let other: Bag = Bag::new(crn::shared(t43), t44, t45);
+    let bag: Bag = Bag::new(crn::shared(Vec::new()), bag_default_deep(), bag_default_more());
+    let other: Bag = Bag::new(crn::shared(Vec::new()), bag_default_deep(), bag_default_more());
     bag.items.borrow_mut().push(3_i64);
     crn::item(&*bag.deep.borrow(), 0, 50).borrow_mut().push(4_i64);
     crn::item(&*bag.more.borrow(), 1, 51).borrow_mut().push(5_i64);
-    let t57: &crn::Shared<Vec<i64>> = &bag.items;
-    let t58: &crn::Shared<Vec<crn::Shared<Vec<i64>>>> = &bag.deep;
-    let t59: &crn::Shared<Vec<crn::Shared<Vec<i64>>>> = &bag.more;
-    println!("{} {} {}", crn::repr(t57), crn::repr(t58), crn::repr(t59));
-    let t60: &crn::Shared<Vec<i64>> = &other.items;
-    let t61: &crn::Shared<Vec<crn::Shared<Vec<i64>>>> = &other.deep;
-    let t62: &crn::Shared<Vec<crn::Shared<Vec<i64>>>> = &other.more;
-    println!("{} {} {}", crn::repr(t60), crn::repr(t61), crn::repr(t62));
+    println!("{} {} {}", crn::repr(&bag.items), crn::repr(&bag.deep), crn::repr(&bag.more));
+    println!("{} {} {}", crn::repr(&other.items), crn::repr(&other.deep), crn::repr(&other.more));
     let a: crn::Shared<Vec<i64>> = same(&crn::shared(Vec::new()));
     let b: crn::Shared<Vec<i64>> = same(&crn::shared(Vec::new()));
     a.borrow_mut().push(1_i64);
-    let t69: crn::Shared<Vec<i64>> = same(&crn::shared(Vec::new()));
-    println!("{} {} {}", crn::repr(&a), crn::repr(&b), crn::repr(&t69));
+    let same: crn::Shared<Vec<i64>> = same(&crn::shared(Vec::new()));
+    println!("{} {} {}", crn::repr(&a), crn::repr(&b), crn::repr(&same));
 }
 
 pub fn same(xs: &crn::Shared<Vec<i64>>) -> crn::Shared<Vec<i64>> {
@@ -182,14 +166,11 @@ pub fn choose_default_rows<T: Clone>() -> crn::Shared<Vec<T>> {
 }
 
 pub fn bag_default_deep() -> crn::Shared<Vec<crn::Shared<Vec<i64>>>> {
-    let t0: Vec<i64> = Vec::new();
-    crn::shared(vec![crn::shared(t0)])
+    crn::shared(vec![crn::shared(Vec::new())])
 }
 
 pub fn bag_default_more() -> crn::Shared<Vec<crn::Shared<Vec<i64>>>> {
-    let t1: Vec<i64> = vec![1];
-    let t3: Vec<i64> = vec![2];
-    crn::shared(vec![crn::shared(t1), crn::shared(t3)])
+    crn::shared(vec![crn::shared(vec![1]), crn::shared(vec![2])])
 }
 
 mod crn {

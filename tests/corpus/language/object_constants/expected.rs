@@ -41,8 +41,8 @@ std::thread_local! {
             }
         }
         std::mem::ManuallyDrop::new((|| -> LineRef {
-            let t0: PointRef = CENTER.with(|one| (**one).clone());
-            LineRef::from(Line::new(t0, PointRef::from(Point::new(10_i64, 20_i64)), "way".to_owned()))
+            let center: PointRef = CENTER.with(|one| (**one).clone());
+            LineRef::from(Line::new(center, PointRef::from(Point::new(10_i64, 20_i64)), "way".to_owned()))
         })())
     };
 }
@@ -114,22 +114,20 @@ impl carnelian_std::Apart for Line {
 
 /// Reads immutable objects and changes a separate copy.
 pub fn main() {
-    let t1: PointRef = CENTER.with(|one| (**one).clone());
-    println!("{} {}", t1.borrow().x, t1.borrow().y);
-    let t5: PointRef = UP.with(|one| (**one).clone());
-    println!("{} {}", t5.borrow().x, t5.borrow().y);
-    let t9: LineRef = ROAD.with(|one| (**one).clone());
-    let t11: i64 = t9.borrow().start.borrow().x;
-    let t14: i64 = t9.borrow().end.borrow().y;
-    println!("{} {}", t11, t14);
-    println!("{}", t9.borrow().label.as_str());
-    let t17: PointRef = CENTER.with(|one| (**one).clone());
-    println!("{}", t17.total());
-    let own: PointRef = PointRef::from(carnelian_std::Apart::apart(&*t5.borrow()));
+    let center: PointRef = CENTER.with(|one| (**one).clone());
+    println!("{} {}", center.borrow().x, center.borrow().y);
+    let up: PointRef = UP.with(|one| (**one).clone());
+    println!("{} {}", up.borrow().x, up.borrow().y);
+    let road: LineRef = ROAD.with(|one| (**one).clone());
+    println!("{} {}", road.borrow().start.borrow().x, road.borrow().end.borrow().y);
+    println!("{}", road.borrow().label.as_str());
+    let center: PointRef = CENTER.with(|one| (**one).clone());
+    println!("{}", center.total());
+    let own: PointRef = PointRef::from(carnelian_std::Apart::apart(&*up.borrow()));
     own.borrow_mut().x = 100;
-    let t22: i64 = own.total();
-    let t23: PointRef = UP.with(|one| (**one).clone());
-    println!("{} {}", t22, t23.total());
+    let total: i64 = own.total();
+    let up: PointRef = UP.with(|one| (**one).clone());
+    println!("{} {}", total, up.total());
 }
 
 mod crn {

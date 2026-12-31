@@ -5,14 +5,13 @@
 pub use crn::ParseError;
 
 pub fn wide(a: u64, b: u64, c: u64, numbers: &[u64]) -> bool {
-    let t6: bool = a < b && b <= c;
-    let t5: bool = t6 && numbers.iter().any(|entry| entry == &b);
-    return t5 && c != a;
+    let holds: bool = a < b && b <= c;
+    let holds: bool = holds && numbers.iter().any(|entry| entry == &b);
+    return holds && c != a;
 }
 
 pub fn some(values: &crn::Shared<Vec<i64>>) -> crn::Shared<Vec<i64>> {
-    let t2: Vec<i64> = values.borrow().iter().copied().filter(|&n| [1, 2, 4].contains(&n)).collect();
-    crn::shared(t2)
+    crn::shared(values.borrow().iter().copied().filter(|&n| [1, 2, 4].contains(&n)).collect())
 }
 
 pub fn joined(words: &[String], separator: &str) -> String {
@@ -20,77 +19,75 @@ pub fn joined(words: &[String], separator: &str) -> String {
 }
 
 pub fn best(words: &[String]) -> String {
-    let t3: Vec<String> = words.iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| w.to_owned()).collect();
-    let mut t12: Option<(i64, i64)> = None;
-    for t18 in crn::range(0_i64, t3.len() as i64, 1_i64, 17) {
-        let w: &str = crn::item(&t3, t18, 17);
-        let t20: Option<(i64, i64)> = crn::best(t12, w.chars().count() as i64, t18, |a, b| crn::order_any(b, a, 17));
-        t12 = t20;
+    let words: Vec<String> = words.iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| w.to_owned()).collect();
+    let mut value: Option<(i64, i64)> = None;
+    for index in crn::range(0_i64, words.len() as i64, 1_i64, 17) {
+        let w: &str = crn::item(&words, index, 17);
+        let other_value: Option<(i64, i64)> = crn::best(value, w.chars().count() as i64, index, |a, b| crn::order_any(b, a, 17));
+        value = other_value;
     }
-    crn::item(&t3, crn::winner(t12, 17), 17).to_owned()
+    crn::item(&words, crn::winner(value, 17), 17).to_owned()
 }
 
 pub fn integers(words: &[String]) -> Result<i64, crn::ParseError> {
-    let t2: Vec<i64> = words.iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| crn::parse_int(w)).collect::<Result<_, _>>()?;
-    Ok(crn::sum(&t2, 21))
+    let numbers: Vec<i64> = words.iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| crn::parse_int(w)).collect::<Result<_, _>>()?;
+    Ok(crn::sum(&numbers, 21))
 }
 
 pub fn least(words: &[String]) -> Result<f64, crn::ParseError> {
-    let t2: Vec<f64> = words.iter().map(String::as_str).map(|w| crn::parse_float(w)).collect::<Result<_, _>>()?;
-    Ok(crn::first(&t2, 25, |a, b| crn::order(*a, *b, 25)).clone())
+    let numbers: Vec<f64> = words.iter().map(String::as_str).map(|w| crn::parse_float(w)).collect::<Result<_, _>>()?;
+    Ok(crn::first(&numbers, 25, |a, b| crn::order(*a, *b, 25)).clone())
 }
 
 pub fn selected() -> crn::Shared<Vec<String>> {
-    let t1: Vec<String> = ["".to_owned(), "a".to_owned(), "b".to_owned()].iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| w.to_owned()).collect();
-    crn::shared(t1)
+    crn::shared(["".to_owned(), "a".to_owned(), "b".to_owned()].iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| w.to_owned()).collect())
 }
 
 pub fn combine(words: Vec<String>, suffix: &crn::Shared<Vec<String>>) -> crn::Shared<Vec<String>> {
     let words: Vec<String> = words;
-    let t6: Vec<String> = {
+    crn::shared({
         let mut joined = words;
         joined.extend_from_slice(crn::slice(&*suffix.borrow(), 1, i64::MAX));
         joined
-    };
-    crn::shared(t6)
+    })
 }
 
 pub fn main() {
     let xs: crn::Shared<Vec<i64>> = some(&crn::shared(vec![1, 2, 3, 4]));
-    let t27: i64 = crn::sum(xs.borrow().iter().copied().map(|x| (crn::int(x) * x).at(38)), 38);
-    let t38: i64 = crn::first(xs.borrow().iter().copied().filter(|&x| x > 1), 38, |a, b| a.cmp(&b));
-    let t47: i64 = crn::first(xs.borrow().iter().copied(), 38, |a, b| b.cmp(&a));
-    println!("{} {} {} {}", crn::repr(&xs), t27, t38, t47);
-    let t48: bool = xs.borrow().iter().copied().any(|x| x == 1);
-    let t60: bool = xs.borrow().iter().copied().all(|x| x < 5);
-    println!("{} {}", crn::bool_text(t48), crn::bool_text(t60));
+    let total: i64 = crn::sum(xs.borrow().iter().copied().map(|x| (crn::int(x) * x).at(38)), 38);
+    let value: i64 = crn::first(xs.borrow().iter().copied().filter(|&x| x > 1), 38, |a, b| a.cmp(&b));
+    let other_value: i64 = crn::first(xs.borrow().iter().copied(), 38, |a, b| b.cmp(&a));
+    println!("{} {} {} {}", crn::repr(&xs), total, value, other_value);
+    let holds: bool = xs.borrow().iter().copied().any(|x| x == 1);
+    let other_holds: bool = xs.borrow().iter().copied().all(|x| x < 5);
+    println!("{} {}", crn::bool_text(holds), crn::bool_text(other_holds));
     let values: Vec<f64> = vec![1e16, 1.0, -1e16];
-    let t84: f64 = crn::sum_floats(values.iter().copied());
-    let t95: i64 = crn::sum(xs.borrow().iter().copied().filter(|&x| x < 0), 41);
-    println!("{} {}", crn::float_text(t84), t95);
+    let total: f64 = crn::sum_floats(values.iter().copied());
+    let other_total: i64 = crn::sum(xs.borrow().iter().copied().filter(|&x| x < 0), 41);
+    println!("{} {}", crn::float_text(total), other_total);
     println!("{}", crn::sum([9223372036854775807_i64, 1, -1].iter().copied(), 42));
     let words: crn::Shared<Vec<String>> = crn::shared(vec!["".to_owned(), "two".to_owned(), "skip".to_owned(), "one".to_owned(), "".to_owned()]);
-    let t116: String = joined(&*words.borrow(), ":");
-    let t117: String = best(&*words.borrow());
-    let mut t119: Vec<String> = Vec::new();
+    let joined: String = joined(&*words.borrow(), ":");
+    let best: String = best(&*words.borrow());
+    let mut items: Vec<String> = Vec::new();
     let words_ = words.borrow();
     for word in words_.iter().map(String::as_str) {
-        t119.push(word.to_owned());
+        items.push(word.to_owned());
     }
     drop(words_);
-    println!("{} {} {}", t116, t117, t119.join("").as_str());
-    let t130: crn::Shared<Vec<String>> = combine(crn::take_shared(selected(), 45), &words);
+    println!("{} {} {}", joined, best, items.join("").as_str());
+    let combine: crn::Shared<Vec<String>> = combine(crn::take_shared(selected(), 45), &words);
     let words = words.borrow();
-    let t132: &str = crn::item(&*words, 1, 45);
-    let t136: bool = ["one".to_owned(), "two".to_owned()].iter().any(|entry| entry == t132);
+    let word: &str = crn::item(&*words, 1, 45);
+    let holds: bool = ["one".to_owned(), "two".to_owned()].iter().any(|entry| entry == word);
     drop(words);
-    println!("{} {}", crn::repr(&t130), crn::bool_text(t136));
+    println!("{} {}", crn::repr(&combine), crn::bool_text(holds));
     println!("{}", crn::stop(integers(&vec!["1".to_owned(), "".to_owned(), "3".to_owned()]), 46));
     match integers(&vec!["1".to_owned(), "oops".to_owned()]) {
-        Ok(t146) => {
-            println!("{}", t146);
+        Ok(integers) => {
+            println!("{}", integers);
         }
-        Err(_error148) => {
+        Err(_integers) => {
             println!("not a number");
         }
     }

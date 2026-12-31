@@ -140,9 +140,9 @@ impl<T: Clone> StackRef<T> {
     }
 
     pub fn push(&self, item: &T) {
-        let t2 = carnelian_std::own::Field::new(self.clone(), "items", |one| &one.items, |one| &mut one.items);
-        t2.borrow_mut().push(item.clone());
-        drop(t2);
+        let field = carnelian_std::own::Field::new(self.clone(), "items", |one| &one.items, |one| &mut one.items);
+        field.borrow_mut().push(item.clone());
+        drop(field);
     }
 
     pub fn top(&self) -> Option<T> where T: carnelian_std::Apart {
@@ -187,9 +187,9 @@ impl CounterRef {
 
     pub fn add(&self, word: &str) {
         let self_ = self.borrow();
-        let t4: i64 = self_.counts.borrow().get(word).cloned().unwrap_or(0_i64);
-        let t6: i64 = (crn::int(t4) + 1_i64).at(60);
-        self_.counts.borrow_mut().insert(word.to_owned(), t6);
+        let count: i64 = self_.counts.borrow().get(word).cloned().unwrap_or(0_i64);
+        let value: i64 = (crn::int(count) + 1_i64).at(60);
+        self_.counts.borrow_mut().insert(word.to_owned(), value);
     }
 
     pub fn len(&self) -> i64 {
@@ -283,8 +283,8 @@ pub fn changed<T: Clone, U: Clone>(items: &[T], change: &std::rc::Rc<dyn Fn(&T) 
 
 /// How many rules let a number pass.
 pub fn count(rules: &[std::rc::Rc<dyn Rule>], value: i64) -> i64 {
-    let t3: Vec<std::rc::Rc<dyn Rule>> = rules.iter().filter(|&rule| rule.allows(value)).map(|rule| rule.clone()).collect();
-    t3.len() as i64
+    let rules: Vec<std::rc::Rc<dyn Rule>> = rules.iter().filter(|&rule| rule.allows(value)).map(|rule| rule.clone()).collect();
+    rules.len() as i64
 }
 
 /// The bound of every kind of limit.

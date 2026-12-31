@@ -6,31 +6,28 @@ pub fn doubled(one: &__crn_std::time::DurationRef) -> __crn_std::time::DurationR
 
 pub fn main() {
     let std: __crn_std::time::DurationRef = doubled(&__crn_std::time::milliseconds(1250_i64));
-    let t5: String = std.text();
-    let t8: bool = std.equals(&__crn_std::time::DurationRef::new(2500000000_i64));
-    let t10: String = __crn_std::encoding::url::percent_encode("a b");
-    println!("{} {} {}", t5, crn::bool_text(t8), t10);
+    println!("{} {} {}", std.text(), crn::bool_text(std.equals(&__crn_std::time::DurationRef::new(2500000000_i64))), __crn_std::encoding::url::percent_encode("a b"));
     'done1: {
         enum Failed1 {
             UrlError(__crn_std::encoding::url::UrlError),
         }
         let failed: Failed1 = 'tried1: {
             let result = __crn_std::encoding::url::percent_decode("a%20b");
-            let t12 = match result {
+            let percent_decode = match result {
                 Ok(value) => value,
-                Err(error13) => {
-                    break 'tried1 Failed1::UrlError(error13);
+                Err(error) => {
+                    break 'tried1 Failed1::UrlError(error);
                 }
             };
-            println!("{}", t12.as_str());
+            println!("{}", percent_decode.as_str());
             let result = __crn_std::encoding::url::percent_decode("a%2");
-            let t15 = match result {
+            let percent_decode = match result {
                 Ok(value) => value,
-                Err(error16) => {
-                    break 'tried1 Failed1::UrlError(error16);
+                Err(error) => {
+                    break 'tried1 Failed1::UrlError(error);
                 }
             };
-            println!("{}", t15.as_str());
+            println!("{}", percent_decode.as_str());
             break 'done1;
         };
         match failed {
@@ -111,10 +108,10 @@ pub fn decode(text: &str) -> Result<Vec<u8>, HexError> {
         if high.is_none() || low.is_none() {
             return Err(HexError::new("this is no hexadecimal digit".to_owned()));
         }
-        let t32: i64 = high.unwrap_or_else(|| crn::nothing(29));
-        let t34: i64 = (crn::int(t32) * 16_i64).at(29);
-        let t35: i64 = low.unwrap_or_else(|| crn::nothing(29));
-        data.push((crn::int(t34) + t35).at(29));
+        let high: i64 = high.unwrap_or_else(|| crn::nothing(29));
+        let value: i64 = (crn::int(high) * 16_i64).at(29);
+        let low: i64 = low.unwrap_or_else(|| crn::nothing(29));
+        data.push((crn::int(value) + low).at(29));
     }
     Ok(crn::to_bytes(&data, 30))
 }
@@ -326,15 +323,13 @@ pub fn percent_decode(text: &str) -> Result<String, UrlError> {
         if high.is_none() || low.is_none() {
             return Err(UrlError::new("two digits belong behind a percent sign".to_owned()));
         }
-        let t38: i64 = high.unwrap_or_else(|| crn::nothing(42));
-        let t40: i64 = (crn::int(t38) * 16_i64).at(42);
-        let t41: i64 = low.unwrap_or_else(|| crn::nothing(42));
-        data.push((crn::int(t40) + t41).at(42));
+        let high: i64 = high.unwrap_or_else(|| crn::nothing(42));
+        let value: i64 = (crn::int(high) * 16_i64).at(42);
+        let low: i64 = low.unwrap_or_else(|| crn::nothing(42));
+        data.push((crn::int(value) + low).at(42));
         at = (crn::int(at) + 3_i64).at(43);
     }
-    let t45: Vec<u8> = crn::to_bytes(&data, 45);
-    let t46 = crn::decode(&t45).map_err(|error| UrlError::new("this is no UTF-8".to_owned()).because(error))?;
-    Ok(t46)
+    crn::decode(&crn::to_bytes(&data, 45)).map_err(|error| UrlError::new("this is no UTF-8".to_owned()).because(error))
 }
 
 /// The names and values of a query, in their order. A `?` may stand before them, and a `+` is a space.
@@ -359,25 +354,25 @@ pub fn parse_query(query: &str) -> Result<crn::Shared<Vec<(String, String)>>, Ur
 
 /// The query for names and values, with `%20` for a space.
 pub fn encode_query(pairs: &crn::Shared<Vec<(String, String)>>) -> String {
-    crn::join_text(pairs.borrow().iter().map(|t10| {
-        let name: &str = t10.0.as_str();
-        let value: &str = t10.1.as_str();
+    crn::join_text(pairs.borrow().iter().map(|other_value| {
+        let name: &str = other_value.0.as_str();
+        let value: &str = other_value.1.as_str();
         format!("{}={}", percent_encode(name).as_str().to_string().as_str(), percent_encode(value).as_str())
     }), "&")
 }
 
 /// Whether a byte needs no percent sign.
 fn _stays(byte: i64) -> bool {
-    let t3: bool = 65 <= byte && byte <= 90;
-    let is_letter: bool = t3 || ({
-        let t8: bool = 97 <= byte && byte <= 122;
-        t8
+    let holds: bool = 65 <= byte && byte <= 90;
+    let is_letter: bool = holds || ({
+        let holds: bool = 97 <= byte && byte <= 122;
+        holds
     });
-    let t14: bool = is_letter || ({
-        let t15: bool = 48 <= byte && byte <= 57;
-        t15
+    let holds: bool = is_letter || ({
+        let holds: bool = 48 <= byte && byte <= 57;
+        holds
     });
-    return t14 || [45, 46, 95, 126].contains(&byte);
+    return holds || [45, 46, 95, 126].contains(&byte);
 }
 
 mod crn {
@@ -655,8 +650,8 @@ impl Duration {
     /// A span of this many nanoseconds. A negative number stops the program.
     pub fn new(nanos: i64) -> Self {
         if !(nanos >= 0) {
-            let t4: &str = "a duration is never negative";
-            panic!("std/time.crn:11: {}", t4);
+            let text: &str = "a duration is never negative";
+            panic!("std/time.crn:11: {}", text);
         }
         let _nanos: i64 = nanos;
         Duration { _nanos }
@@ -700,23 +695,23 @@ impl DurationRef {
 
     /// What is left without `other`, or a zero duration when that is longer.
     pub fn saturating_sub(&self, other: &DurationRef) -> DurationRef {
-        let t2: i64 = self.borrow()._nanos;
-        let t3: i64 = other.borrow()._nanos;
-        DurationRef::from(Duration::new(crn::first(&[(crn::int(t2) - t3).at(40), 0], 40, |a, b| crn::order_any(b, a, 40)).clone()))
+        let value: i64 = self.borrow()._nanos;
+        let other_value: i64 = other.borrow()._nanos;
+        DurationRef::from(Duration::new(crn::first(&[(crn::int(value) - other_value).at(40), 0], 40, |a, b| crn::order_any(b, a, 40)).clone()))
     }
 
     /// Both, one behind the other.
     pub fn plus(&self, other: &DurationRef) -> DurationRef {
-        let t2: i64 = self.borrow()._nanos;
-        let t3: i64 = other.borrow()._nanos;
-        DurationRef::from(Duration::new((crn::int(t2) + t3).at(44)))
+        let value: i64 = self.borrow()._nanos;
+        let other_value: i64 = other.borrow()._nanos;
+        DurationRef::from(Duration::new((crn::int(value) + other_value).at(44)))
     }
 
     /// What is left without `other`. A longer one stops the program.
     pub fn minus(&self, other: &DurationRef) -> DurationRef {
-        let t2: i64 = self.borrow()._nanos;
-        let t3: i64 = other.borrow()._nanos;
-        DurationRef::from(Duration::new((crn::int(t2) - t3).at(48)))
+        let value: i64 = self.borrow()._nanos;
+        let other_value: i64 = other.borrow()._nanos;
+        DurationRef::from(Duration::new((crn::int(value) - other_value).at(48)))
     }
 
     /// Whether it is the shorter one.
@@ -835,9 +830,9 @@ impl InstantRef {
 
     /// The time from an earlier moment to this one, or a zero duration when that is the later one.
     pub fn duration_since(&self, earlier: &InstantRef) -> DurationRef {
-        let t2: i64 = self.borrow()._nanos;
-        let t3: i64 = earlier.borrow()._nanos;
-        DurationRef::from(Duration::new(crn::first(&[(crn::int(t2) - t3).at(135), 0], 135, |a, b| crn::order_any(b, a, 135)).clone()))
+        let value: i64 = self.borrow()._nanos;
+        let other_value: i64 = earlier.borrow()._nanos;
+        DurationRef::from(Duration::new(crn::first(&[(crn::int(value) - other_value).at(135), 0], 135, |a, b| crn::order_any(b, a, 135)).clone()))
     }
 
     /// Whether it is the earlier one.
@@ -915,8 +910,8 @@ fn _written(value: f64, unit: &str) -> String {
 /// A non-negative number of seconds, rounded to the nearest nanosecond.
 pub fn seconds(value: f64) -> DurationRef {
     if !(value >= 0.0) {
-        let t5: &str = "a duration is never negative";
-        panic!("std/time.crn:91: {}", t5);
+        let text: &str = "a duration is never negative";
+        panic!("std/time.crn:91: {}", text);
     }
     let whole: i64 = crn::whole(value, 92);
     let fraction: i64 = crn::round((value - (whole as f64)) * 1000000000_f64, 93);

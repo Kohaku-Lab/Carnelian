@@ -43,25 +43,25 @@ impl BoxRef {
 
     pub fn label(&self) -> String {
         let self_ = self.borrow();
-        if let Some(t4) = &self_.head {
-            return t4.borrow().name.clone();
+        if let Some(head) = &self_.head {
+            return head.borrow().name.clone();
         }
         "none".to_owned()
     }
 
     pub fn guard(&self) -> String {
         let self_ = self.borrow();
-        let Some(t5) = &self_.head else {
+        let Some(head) = &self_.head else {
             return "none".to_owned();
         };
-        let t5 = t5.borrow();
-        t5.name.clone()
+        let head = head.borrow();
+        head.name.clone()
     }
 
     pub fn branch(&self) -> String {
         let self_ = self.borrow();
-        if let Some(t5) = &self_.head {
-            return t5.borrow().name.clone();
+        if let Some(head) = &self_.head {
+            return head.borrow().name.clone();
         } else {
             "none".to_owned()
         }
@@ -74,9 +74,9 @@ impl BoxRef {
                 *size = (crn::int(*size) + 1_i64).at(31);
             }
             let self_ = self.borrow();
-            let t8: &ItemRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(32));
-            let t8 = t8.borrow();
-            t8.tags.borrow_mut().push(tag.to_owned());
+            let head: &ItemRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(32));
+            let head = head.borrow();
+            head.tags.borrow_mut().push(tag.to_owned());
         }
     }
 }
@@ -88,8 +88,7 @@ impl Default for Box_ {
 }
 
 pub fn main() {
-    let t2: Vec<String> = Vec::new();
-    let r#box: BoxRef = BoxRef::new(Some(ItemRef::new("a".to_owned(), crn::shared(t2))), 0_i64);
+    let r#box: BoxRef = BoxRef::new(Some(ItemRef::new("a".to_owned(), crn::shared(Vec::new()))), 0_i64);
     r#box.add_tag("x");
     println!("{} {} {} {}", r#box.label().as_str(), r#box.guard().as_str(), r#box.branch().as_str(), r#box.borrow().size);
 }

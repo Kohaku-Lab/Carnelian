@@ -97,35 +97,30 @@ pub fn tenth() -> f32 {
 }
 
 pub fn main() {
-    let t2: i64 = SMALL as i64;
-    let t3: crn::Shared<Vec<u8>> = BYTES.with(|one| (**one).clone());
-    let t5: i64 = LOWEST as i64;
-    println!("{} {} {} {} {}", t2, crn::repr(&t3), t5, crn::repr(&MAYBE), crn::repr(&FIRST));
-    let t9: f64 = TENTH as f64;
-    let t14: bool = WIDE == TENTH as f64;
-    let t17: bool = tenth() == TENTH;
-    let t20: bool = AGAIN == TENTH;
-    println!("{} {} {} {} {}", crn::float_text(t9), crn::float_text(WIDE), crn::bool_text(t14), crn::bool_text(t17), crn::bool_text(t20));
-    let t22: f64 = BELOW as f64;
-    let t24: f64 = f64::abs(-1.5_f64);
-    let t28: f64 = -crn::power(2.5_f64, 2.0_f64, 51);
-    let t31: f64 = crn::first(&[-0.5, -1.5], 51, |a, b| crn::order(*b, *a, 51)).clone();
-    println!("{} {} {} {}", crn::float_text(t22), crn::float_text(t24), crn::float_text(t28), crn::float_text(t31));
-    let t33: f64 = WHOLE as f64;
-    let t41: bool = SUM == ((TENTH as f64) + (WHOLE as f64));
-    let t45: bool = (MOST as f64) > 3.3e38;
-    println!("{} {} {} {}", crn::float_text(t33), crn::float_text(SUM), crn::bool_text(t41), crn::bool_text(t45));
-    let t49: State = State::new(7_i64, crn::fit::<u16>(80, 54));
-    let t53: State = State::new(1_i64, crn::fit::<u16>(443, 54));
-    for state in [StateRef::from(t49), StateRef::from(t53)].iter() {
+    let small: i64 = SMALL as i64;
+    let bytes: crn::Shared<Vec<u8>> = BYTES.with(|one| (**one).clone());
+    let lowest: i64 = LOWEST as i64;
+    println!("{} {} {} {} {}", small, crn::repr(&bytes), lowest, crn::repr(&MAYBE), crn::repr(&FIRST));
+    let other_tenth: f64 = TENTH as f64;
+    let holds: bool = WIDE == TENTH as f64;
+    println!("{} {} {} {} {}", crn::float_text(other_tenth), crn::float_text(WIDE), crn::bool_text(holds), crn::bool_text(tenth() == TENTH), crn::bool_text(AGAIN == TENTH));
+    let below: f64 = BELOW as f64;
+    let value: f64 = f64::abs(-1.5_f64);
+    let other_value: f64 = -crn::power(2.5_f64, 2.0_f64, 51);
+    let other_value_: f64 = crn::first(&[-0.5, -1.5], 51, |a, b| crn::order(*b, *a, 51)).clone();
+    println!("{} {} {} {}", crn::float_text(below), crn::float_text(value), crn::float_text(other_value), crn::float_text(other_value_));
+    let whole: f64 = WHOLE as f64;
+    let holds: bool = SUM == ((TENTH as f64) + (WHOLE as f64));
+    println!("{} {} {} {}", crn::float_text(whole), crn::float_text(SUM), crn::bool_text(holds), crn::bool_text((MOST as f64) > 3.3e38));
+    for state in [StateRef::from(State::new(7_i64, crn::fit::<u16>(80, 54))), StateRef::from(State::new(1_i64, crn::fit::<u16>(443, 54)))].iter() {
         let state = state.borrow();
-        let t63: i64 = crn::count(state.bits, 55);
-        let t65: f64 = state.ratio as f64;
-        let t67: i64 = state.step as i64;
-        let t68: Option<u64> = state.limit;
-        let t70: i64 = state.port as i64;
-        let t71: &crn::Shared<Vec<u8>> = &state.parts;
-        println!("{} {} {} {} {} {}", t63, crn::float_text(t65), t67, crn::repr(&t68), t70, crn::repr(t71));
+        let bit_count: i64 = crn::count(state.bits, 55);
+        let ratio: f64 = state.ratio as f64;
+        let step: i64 = state.step as i64;
+        let limit: Option<u64> = state.limit;
+        let port: i64 = state.port as i64;
+        let parts: &crn::Shared<Vec<u8>> = &state.parts;
+        println!("{} {} {} {} {} {}", bit_count, crn::float_text(ratio), step, crn::repr(&limit), port, crn::repr(parts));
     }
 }
 
@@ -134,9 +129,9 @@ pub fn room_for(count: u64, small: u8, below: i32) -> String {
     if count < crn::fit::<u64>(128, 60) || crn::fit::<u64>(5, 60) == count {
         return "one byte".to_owned();
     }
-    let t13: bool = count > crn::fit::<u64>(0, 62) && (small as i64) <= 255;
-    let t12: bool = t13 && small > crn::fit::<u8>(254, 62);
-    if t12 && crn::fit::<i32>(-1, 62) > below {
+    let holds: bool = count > crn::fit::<u64>(0, 62) && (small as i64) <= 255;
+    let holds: bool = holds && small > crn::fit::<u8>(254, 62);
+    if holds && crn::fit::<i32>(-1, 62) > below {
         return "all".to_owned();
     }
     (if 300 != small as i64 { "more" } else { "never" }).to_owned()

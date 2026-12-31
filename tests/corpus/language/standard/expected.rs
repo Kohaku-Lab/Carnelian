@@ -23,12 +23,12 @@ impl TallyRef {
 
     pub fn add(&self, word: &str) {
         let self_ = self.borrow();
-        let t3 = &self_.counts;
+        let counts = &self_.counts;
         let value: Option<i64> = self_.counts.borrow().get(word).map(|one| *one);
-        let t7: bool = value.as_ref().is_some_and(|one| *one != 0);
-        let t6: i64 = if t7 { value.unwrap_or_else(|| crn::nothing(52)) } else { 0 };
-        let t11: i64 = (crn::int(t6) + 1_i64).at(52);
-        let _t12: Option<i64> = t3.borrow_mut().insert(word.to_owned(), t11);
+        let holds: bool = value.as_ref().is_some_and(|one| *one != 0);
+        let value: i64 = if holds { value.unwrap_or_else(|| crn::nothing(52)) } else { 0 };
+        let value: i64 = (crn::int(value) + 1_i64).at(52);
+        let _value: Option<i64> = counts.borrow_mut().insert(word.to_owned(), value);
     }
 }
 
@@ -43,29 +43,27 @@ impl carnelian_std::Apart for Tally {
 pub fn write_lines(path: &std::path::PathBuf, lines: &[String]) -> Result<(), std::io::Error> {
     let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
     for line in lines.iter().map(String::as_str) {
-        let _t15 = add(&mut out, line)?;
+        let _add = add(&mut out, line)?;
     }
-    let _t17 = std::io::Write::flush(&mut out)?;
+    let _value = std::io::Write::flush(&mut out)?;
     Ok(())
 }
 
 pub fn add<W: ::std::io::Write>(out: &mut W, line: &str) -> Result<(), std::io::Error> {
-    let t2: Vec<u8> = line.as_bytes().to_vec();
-    let _t3 = std::io::Write::write_all(&mut *out, &t2)?;
-    let t5: &[u8] = b"\n".as_slice();
-    let _t6 = std::io::Write::write_all(&mut *out, t5)?;
+    let line: Vec<u8> = line.as_bytes().to_vec();
+    let _value = std::io::Write::write_all(&mut *out, &line)?;
+    let _value = std::io::Write::write_all(&mut *out, b"\n".as_slice())?;
     Ok(())
 }
 
 pub fn long_lines(path: &str, least: i64) -> Result<Vec<String>, std::io::Error> {
-    let t3: Vec<String> = lines_of(path)?.iter().map(String::as_str).filter(|&line| (line.chars().count() as i64) >= least).map(|line| line.to_owned()).collect();
-    Ok(t3)
+    Ok(lines_of(path)?.iter().map(String::as_str).filter(|&line| (line.chars().count() as i64) >= least).map(|line| line.to_owned()).collect())
 }
 
 pub fn lines_of(path: &str) -> Result<Vec<String>, std::io::Error> {
     let mut found: Vec<String> = Vec::new();
-    for (number, t13) in (1_i64..).zip(std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(path)?))) {
-        let line: &str = &t13?;
+    for (number, value) in (1_i64..).zip(std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(path)?))) {
+        let line: &str = &value?;
         found.push(format!("{}: {}", number, line));
     }
     Ok(found)
@@ -80,31 +78,31 @@ pub fn count(path: &str) -> i64 {
         }
         let failed: Failed1 = 'tried1: {
             let result = std::fs::File::open(path);
-            let t4 = match result {
+            let other_value = match result {
                 Ok(value) => value,
-                Err(error5) => {
-                    break 'tried1 Failed1::IoError(error5);
+                Err(error) => {
+                    break 'tried1 Failed1::IoError(error);
                 }
             };
-            let mut t9 = std::io::BufRead::lines(std::io::BufReader::new(t4));
+            let mut other_value = std::io::BufRead::lines(std::io::BufReader::new(other_value));
             loop {
-                let result = t9.next().transpose();
-                let t10 = match result {
+                let result = other_value.next().transpose();
+                let value = match result {
                     Ok(value) => value,
-                    Err(error11) => {
-                        break 'tried1 Failed1::IoError(error11);
+                    Err(error) => {
+                        break 'tried1 Failed1::IoError(error);
                     }
                 };
-                let Some(t12) = &t10 else {
+                let Some(value) = &value else {
                     break;
                 };
-                let line: &str = t12;
+                let line: &str = value;
                 total = (crn::int(total) + (line.chars().count() as i64)).at(40);
             }
             break 'done1;
         };
         match failed {
-            Failed1::IoError(_error15) => return -1,
+            Failed1::IoError(_failed) => return -1,
         }
     }
     total
@@ -118,78 +116,78 @@ pub fn tallied(words: &[String]) -> String {
     let tally_ = tally.borrow();
     let mut more = tally_.counts.borrow().clone();
     drop(tally_);
-    let _t18: Option<i64> = more.insert("more".to_owned(), 1);
+    let _value: Option<i64> = more.insert("more".to_owned(), 1);
     let tally_ = tally.borrow();
     let same = &tally_.counts;
-    let _t21: Option<i64> = same.borrow_mut().remove("b");
+    let _value: Option<i64> = same.borrow_mut().remove("b");
     drop(tally_);
-    let t24: Option<i64> = tally.borrow().counts.borrow().get("a").map(|one| *one);
-    let t25: String = crn::repr(&t24);
-    let t28: Option<i64> = tally.borrow().counts.borrow().get("b").map(|one| *one);
-    let t29: String = crn::repr(&t28);
-    let t31: i64 = crn::count(tally.borrow().counts.borrow().len(), 65);
-    format!("{} {} {} {}", t25, t29, t31.to_string().as_str(), crn::count(more.len(), 65))
+    let count: Option<i64> = tally.borrow().counts.borrow().get("a").map(|one| *one);
+    let text: String = crn::repr(&count);
+    let count: Option<i64> = tally.borrow().counts.borrow().get("b").map(|one| *one);
+    let other_text: String = crn::repr(&count);
+    let count_count_count: i64 = crn::count(tally.borrow().counts.borrow().len(), 65);
+    format!("{} {} {} {}", text, other_text, count_count_count.to_string().as_str(), crn::count(more.len(), 65))
 }
 
 pub fn before_and_after() -> String {
     let mut names = std::collections::HashMap::<i64, String>::new();
-    let _t5: Option<String> = names.insert(1, "Ann".to_owned());
+    let _text: Option<String> = names.insert(1, "Ann".to_owned());
     let first: Option<String> = names.get(&1_i64).map(|one| one.as_str().to_owned());
-    let _t11: Option<String> = names.insert(1, "Bo".to_owned());
-    let t12: String = first.as_deref().unwrap_or("None").to_string();
-    let t15 = &names.get(&1_i64).map(|one| one.as_str().to_owned());
-    let t16: String = t15.as_deref().unwrap_or("None").to_string();
-    let t19 = &names.get(&2_i64).map(|one| one.as_str().to_owned());
-    format!("{} {} {}", t12, t16, t19.as_deref().unwrap_or("None"))
+    let _text: Option<String> = names.insert(1, "Bo".to_owned());
+    let text: String = first.as_deref().unwrap_or("None").to_string();
+    let name = &names.get(&1_i64).map(|one| one.as_str().to_owned());
+    let other_text: String = name.as_deref().unwrap_or("None").to_string();
+    let name = &names.get(&2_i64).map(|one| one.as_str().to_owned());
+    format!("{} {} {}", text, other_text, name.as_deref().unwrap_or("None"))
 }
 
 pub fn whole(path: &std::path::PathBuf) -> Result<String, std::io::Error> {
     let file = std::fs::File::open(path)?;
     let mut text: Vec<u8> = b"".as_slice().to_vec();
-    let mut t8 = std::io::Read::bytes(file);
+    let mut value = std::io::Read::bytes(file);
     loop {
-        let t9 = t8.next().transpose().map(|one| one.map(i64::from))?;
-        let Some(t11) = t9 else {
+        let value = value.next().transpose().map(|one| one.map(i64::from))?;
+        let Some(value) = value else {
             break;
         };
-        let byte: i64 = t11;
-        let t13: Vec<u8> = crn::to_bytes(&vec![byte], 81);
-        let t14: Vec<u8> = {
+        let byte: i64 = value;
+        let bytes: Vec<u8> = crn::to_bytes(&vec![byte], 81);
+        let joined: Vec<u8> = {
             let mut joined = text;
-            joined.extend_from_slice(&t13);
+            joined.extend_from_slice(&bytes);
             joined
         };
-        text = t14;
+        text = joined;
     }
     Ok(crn::stop(crn::decode(&text), 82))
 }
 
 pub fn files(folder: &str) -> Result<i64, std::io::Error> {
     let mut names: Vec<crn::Shared<std::path::PathBuf>> = Vec::new();
-    for t7 in std::fs::read_dir(folder)? {
-        let entry = &t7?;
+    for value in std::fs::read_dir(folder)? {
+        let entry = &value?;
         names.push(crn::shared(entry.path()));
     }
     for path in names.iter() {
-        let _t18 = std::fs::remove_file(&*path.borrow())?;
+        let _value = std::fs::remove_file(&*path.borrow())?;
     }
     Ok(names.len() as i64)
 }
 
 pub fn waited(wait: &std::time::Duration) -> bool {
     let begin = std::time::Instant::now();
-    let t4: bool = &begin.elapsed() < wait && wait == &std::time::Duration::from_millis(crn::fit::<u64>(1500, 94));
-    return t4 && crn::count(wait.as_secs(), 94) == 1;
+    let holds: bool = &begin.elapsed() < wait && wait == &std::time::Duration::from_millis(crn::fit::<u64>(1500, 94));
+    return holds && crn::count(wait.as_secs(), 94) == 1;
 }
 
 pub fn inside(folder: &str, name: &str) -> String {
-    let t5 = std::path::PathBuf::from(folder);
-    let path = t5.join(name);
+    let value = std::path::PathBuf::from(folder);
+    let path = value.join(name);
     let last = &path.file_name();
     let known: Option<String> = if let Some(found) = last.as_ref() {
-        let t11 = found;
-        let t12 = &t11.to_str().map(|one| one.to_owned());
-        t12.clone()
+        let found = found;
+        let value = &found.to_str().map(|one| one.to_owned());
+        value.clone()
     } else { None };
     format!("{} {} {} {}", known.as_deref().unwrap_or("None").to_string().as_str(), crn::bool_text(path.exists()), crn::bool_text(path.is_dir()), crn::bool_text((path.to_string_lossy()).into_owned().ends_with(name)))
 }
@@ -197,37 +195,36 @@ pub fn inside(folder: &str, name: &str) -> String {
 pub fn appended(path: &str, line: &str) -> Result<(), std::io::Error> {
     let mut options = std::fs::OpenOptions::new();
     'way1: {
-        let t6 = options.append(true);
-        let _t8 = (*t6).create(true);
+        let value = options.append(true);
+        let _value = (*value).create(true);
         break 'way1;
     }
     let mut file = options.open(path)?;
-    let t11: Vec<u8> = line.as_bytes().to_vec();
-    let _t12 = std::io::Write::write_all(&mut file, &t11)?;
+    let line: Vec<u8> = line.as_bytes().to_vec();
+    let _value = std::io::Write::write_all(&mut file, &line)?;
     Ok(())
 }
 
 pub fn says_its_version(tool: &str, words: &[String]) -> Result<bool, std::io::Error> {
     let mut asked = std::process::Command::new(tool);
     'way1: {
-        let t10 = asked.env("LANG", "C");
-        let _t12 = (*t10).arg("--version");
+        let value = asked.env("LANG", "C");
+        let _value = (*value).arg("--version");
         break 'way1;
     }
     for word in words.iter().map(String::as_str) {
         'way3: {
-            let _t20 = asked.arg(word);
+            let _value = asked.arg(word);
             break 'way3;
         }
     }
     let said = asked.output()?;
-    let mut t23 = std::process::Command::new(tool);
-    let t25 = t23.arg("-V");
-    let t28 = (*t25).env("LANG", "C");
-    let short = (*t28).output()?;
+    let mut command = std::process::Command::new(tool);
+    let value = command.arg("-V");
+    let value = (*value).env("LANG", "C");
+    let short = (*value).output()?;
     let same: bool = (&said).stdout == (&short).stdout && ((&said).stderr.len() as i64) == 0;
-    let t42: bool = (&said).status.to_owned().success() && same;
-    Ok(t42)
+    return Ok((&said).status.to_owned().success() && same);
 }
 
 mod crn {

@@ -135,70 +135,70 @@ impl Default for Grandchild {
 #[cfg(test)]
 #[test]
 pub fn test_class_body_const_scope() {
-    let t1: i64 = BaseRef::B;
-    let t2: i64 = 6;
+    let left: i64 = BaseRef::B;
+    let right: i64 = 6;
     assert!(
-        t1 == t2,
+        left == right,
         "main.crn:25: assert Base.B == 6\n  left = {}, right = {}",
-        crn::repr(&t1),
-        crn::repr(&t2),
+        crn::repr(&left),
+        crn::repr(&right),
     );
-    let t6: i64 = ChildRef::A;
-    let t7: i64 = 2;
+    let left: i64 = ChildRef::A;
+    let right: i64 = 2;
     assert!(
-        t6 == t7,
+        left == right,
         "main.crn:26: assert Child.A == 2\n  left = {}, right = {}",
-        crn::repr(&t6),
-        crn::repr(&t7),
+        crn::repr(&left),
+        crn::repr(&right),
     );
-    let t11: i64 = ChildRef::DOUBLE;
-    let t12: i64 = 4;
+    let left: i64 = ChildRef::DOUBLE;
+    let right: i64 = 4;
     assert!(
-        t11 == t12,
+        left == right,
         "main.crn:27: assert Child.DOUBLE == 4\n  left = {}, right = {}",
-        crn::repr(&t11),
-        crn::repr(&t12),
+        crn::repr(&left),
+        crn::repr(&right),
     );
-    let t16: crn::Shared<Vec<String>> = ChildRef::TAGS();
-    let t19: Vec<String> = vec!["a".to_owned(), "b".to_owned()];
+    let tags: crn::Shared<Vec<String>> = ChildRef::TAGS();
+    let items: Vec<String> = vec!["a".to_owned(), "b".to_owned()];
     assert!(
-        *t16.borrow() == t19,
+        *tags.borrow() == items,
         "main.crn:28: assert Child.TAGS == [\"a\", \"b\"]\n  left = {}, right = {}",
-        crn::repr(&t16),
-        crn::repr(&t19),
+        crn::repr(&tags),
+        crn::repr(&items),
     );
     let child: ChildRef = ChildRef::new(child_default_n());
-    let t25: i64 = child.borrow().n;
-    let t26: i64 = 2;
+    let left: i64 = child.borrow().n;
+    let right: i64 = 2;
     assert!(
-        t25 == t26,
+        left == right,
         "main.crn:30: assert child.n == 2\n  left = {}, right = {}",
-        crn::repr(&t25),
-        crn::repr(&t26),
+        crn::repr(&left),
+        crn::repr(&right),
     );
-    let t31: (i64, i64, i64) = child.more(child_more_default_x());
-    let t35: (i64, i64, i64) = (2, 1, 2);
+    let left: (i64, i64, i64) = child.more(child_more_default_x());
+    let right: (i64, i64, i64) = (2, 1, 2);
     assert!(
-        t31 == t35,
+        left == right,
         "main.crn:31: assert child.more() == (2, 1, 2)\n  left = {}, right = {}",
-        crn::repr(&t31),
-        crn::repr(&t35),
+        crn::repr(&left),
+        crn::repr(&right),
     );
-    let t41: i64 = Grandchild::new(child_default_n()).child.n;
-    let t42: i64 = 2;
+    let left: i64 = Grandchild::new(child_default_n()).child.n;
+    let right: i64 = 2;
     assert!(
-        t41 == t42,
+        left == right,
         "main.crn:32: assert Grandchild().n == 2\n  left = {}, right = {}",
-        crn::repr(&t41),
-        crn::repr(&t42),
+        crn::repr(&left),
+        crn::repr(&right),
     );
-    let t49: (i64, i64, i64) = GrandchildRef::new(child_default_n()).more(child_more_default_x());
-    let t53: (i64, i64, i64) = (2, 1, 5);
+    let left: (i64, i64, i64) = GrandchildRef::new(child_default_n()).more(child_more_default_x());
+    let right: (i64, i64, i64) = (2, 1, 5);
     assert!(
-        t49 == t53,
+        left == right,
         "main.crn:33: assert Grandchild().more() == (2, 1, 5)\n  left = {}, right = {}",
-        crn::repr(&t49),
-        crn::repr(&t53),
+        crn::repr(&left),
+        crn::repr(&right),
     );
 }
 

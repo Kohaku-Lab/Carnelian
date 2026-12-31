@@ -3,8 +3,8 @@
 //! Appending directly and through an immediately written-back temporary.
 
 pub fn add(groups: &mut carnelian_std::Dict<String, crn::Shared<Vec<i64>>>, key: &str, value: i64) {
-    let t4: crn::Shared<Vec<i64>> = groups.get_or_insert_ref_with(key, || crn::shared(Vec::new())).clone();
-    t4.borrow_mut().push(value);
+    let group: crn::Shared<Vec<i64>> = groups.get_or_insert_ref_with(key, || crn::shared(Vec::new())).clone();
+    group.borrow_mut().push(value);
 }
 
 pub fn main() {
@@ -12,14 +12,14 @@ pub fn main() {
     for key in ["a".to_owned(), "b".to_owned(), "a".to_owned()].iter().map(String::as_str) {
         add(&mut groups, key, 3_i64);
     }
-    let t18: crn::Shared<Vec<i64>> = groups.get_or_insert_ref_with("b", || crn::shared(Vec::new())).clone();
-    t18.borrow_mut().push(42_i64);
-    let t22: crn::Shared<Vec<i64>> = groups.get_or_insert_ref_with("c", || crn::shared(Vec::new())).clone();
-    t22.borrow_mut().push(8_i64);
+    let group: crn::Shared<Vec<i64>> = groups.get_or_insert_ref_with("b", || crn::shared(Vec::new())).clone();
+    group.borrow_mut().push(42_i64);
+    let group: crn::Shared<Vec<i64>> = groups.get_or_insert_ref_with("c", || crn::shared(Vec::new())).clone();
+    group.borrow_mut().push(8_i64);
     println!("{}", crn::repr(&groups));
     let mut index: carnelian_std::Dict<i64, crn::Shared<Vec<String>>> = carnelian_std::Dict::from([(2, crn::shared(vec!["a".to_owned()]))]);
-    let t30: crn::Shared<Vec<String>> = index.get_or_insert_ref_with(&2_i64, || crn::shared(Vec::new())).clone();
-    t30.borrow_mut().push("b".to_owned());
+    let items: crn::Shared<Vec<String>> = index.get_or_insert_ref_with(&2_i64, || crn::shared(Vec::new())).clone();
+    items.borrow_mut().push("b".to_owned());
     println!("{}", crn::repr(&index));
 }
 

@@ -94,19 +94,19 @@ pub fn names(team: &TeamRef) -> Vec<String> {
 
 pub fn pairs(numbers: &[i64]) -> Vec<Vec<i64>> {
     numbers.iter().copied().map(|n| {
-        let t11: i64 = (-crn::int(n)).at(34);
-        vec![n, (crn::int(t11) * 2_i64).at(34), numbers.len() as i64]
+        let value: i64 = (-crn::int(n)).at(34);
+        vec![n, (crn::int(value) * 2_i64).at(34), numbers.len() as i64]
     }).collect()
 }
 
 pub fn flat(rows: &[Vec<i64>]) -> Vec<i64> {
     let mut own: Vec<crn::Shared<Vec<i64>>> = rows.iter().map(|row| crn::shared(carnelian_std::Copies::of_all(row))).collect();
-    let t14: Vec<i64> = own.iter().map(|row| {
-        let t22: i64 = *crn::item(&*row.borrow(), 0, 39);
-        let t24: i64 = *crn::item(&*row.borrow(), -1, 39);
-        (crn::int(t22) - t24).at(39)
+    let keys: Vec<i64> = own.iter().map(|row| {
+        let value: i64 = *crn::item(&*row.borrow(), 0, 39);
+        let other_value: i64 = *crn::item(&*row.borrow(), -1, 39);
+        (crn::int(value) - other_value).at(39)
     }).collect();
-    crn::sort_by_keys(&mut own, t14, std::cmp::Ord::cmp);
+    crn::sort_by_keys(&mut own, keys, std::cmp::Ord::cmp);
     crn::take_shared(crn::pop(&mut own, 0_i64, 40), 40)
 }
 
@@ -116,18 +116,16 @@ pub fn again(numbers: &[i64]) -> Vec<i64> {
     let zeros: Vec<i64> = numbers.iter().copied().map(|_| 0_i64).collect();
     let mut count: i64 = zeros.len() as i64;
     count = (crn::int(count) + ("名字".chars().count() as i64)).at(48);
-    let t46: Vec<i64> = numbers.iter().copied().map(|_| 1_i64).collect();
-    crn::sort_by_keys(&mut numbers, t46, std::cmp::Ord::cmp);
+    let keys: Vec<i64> = numbers.iter().copied().map(|_| 1_i64).collect();
+    crn::sort_by_keys(&mut numbers, keys, std::cmp::Ord::cmp);
     numbers.iter().copied().map(|n| (crn::int(n) + count).at(50)).collect()
 }
 
 pub fn team() -> TeamRef {
     let young: Vec<MemberRef> = Vec::new();
-    let t5: Vec<String> = Vec::new();
-    let t7: Member = Member::__from_fields("b".to_owned(), 2_i64, t5);
-    let t14: Member = Member::__from_fields("a".to_owned(), 1_i64, vec!["x".to_owned(), "y\"".to_owned()]);
-    let members: Vec<MemberRef> = vec![MemberRef::from(t7), MemberRef::from(t14)];
-    let _t16: i64 = young.len() as i64;
+    let items: Vec<String> = Vec::new();
+    let members: Vec<MemberRef> = vec![MemberRef::from(Member::__from_fields("b".to_owned(), 2_i64, items)), MemberRef::from(Member::__from_fields("a".to_owned(), 1_i64, vec!["x".to_owned(), "y\"".to_owned()]))];
+    let _young_count: i64 = young.len() as i64;
     TeamRef::from(Team::new("t".to_owned(), members))
 }
 

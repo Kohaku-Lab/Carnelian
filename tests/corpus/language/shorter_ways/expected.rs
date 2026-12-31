@@ -147,11 +147,11 @@ impl From<Worse> for EitherError {
 
 pub fn number(text: &str) -> Result<i64, Bad> {
     let result = crn::parse_int(text);
-    let t1 = match result {
+    let number = match result {
         Ok(value) => value,
-        Err(error2) => return Err(Bad::new(text.to_owned(), 0_i64).because(error2)),
+        Err(error) => return Err(Bad::new(text.to_owned(), 0_i64).because(error)),
     };
-    Ok(t1)
+    Ok(number)
 }
 
 pub fn same(text: &str) -> Result<i64, Bad> {
@@ -168,17 +168,16 @@ pub fn either(text: &str) -> Result<i64, EitherError> {
 
 pub fn told(said: &crn::Shared<Vec<String>>, text: &str) -> Result<i64, Worse> {
     let result = crn::parse_int(text);
-    let t3 = match result {
+    let value: i64 = match result {
         Ok(value) => value,
-        Err(error4) => {
-            let t6: String = "not ".to_owned() + text;
+        Err(error) => {
+            let text: String = "not ".to_owned() + text;
             let said = said.borrow();
-            let t9: String = t6 + crn::item(&*said, 0, 37);
+            let text: String = text + crn::item(&*said, 0, 37);
             drop(said);
-            return Err(Worse::new(t9).because(error4));
+            return Err(Worse::new(text).because(error));
         }
     };
-    let value: i64 = t3;
     said.borrow_mut().push("fine".to_owned());
     Ok(value)
 }
@@ -192,8 +191,8 @@ pub fn numbered(texts: &crn::Shared<Vec<String>>) -> Result<i64, Bad> {
         if text == "stop" {
             break;
         }
-        let t21 = crn::parse_int(text).map_err(|error| Bad::new(text.to_owned(), at).because(error))?;
-        total = (crn::int(total) + (crn::int(at) * t21).at(49)).at(49);
+        let number = crn::parse_int(text).map_err(|error| Bad::new(text.to_owned(), at).because(error))?;
+        total = (crn::int(total) + (crn::int(at) * number).at(49)).at(49);
     }
     Ok(total)
 }
@@ -207,10 +206,10 @@ pub fn try_all(texts: &crn::Shared<Vec<String>>) {
             }
             let failed: Failed1 = 'tried1: {
                 let result = either(text);
-                let t11 = match result {
+                let either = match result {
                     Ok(value) => value,
-                    Err(error12) => {
-                        match error12 {
+                    Err(other_error) => {
+                        match other_error {
                             EitherError::Bad(error) => {
                                 break 'tried1 Failed1::Bad(error);
                             }
@@ -221,13 +220,13 @@ pub fn try_all(texts: &crn::Shared<Vec<String>>) {
                     }
                 };
                 let result = same(text);
-                let t13 = match result {
+                let same = match result {
                     Ok(value) => value,
-                    Err(error14) => {
-                        break 'tried1 Failed1::Bad(error14);
+                    Err(error) => {
+                        break 'tried1 Failed1::Bad(error);
                     }
                 };
-                println!("{} {}", t11, t13);
+                println!("{} {}", either, same);
                 break 'done1;
             };
             match failed {
@@ -257,15 +256,15 @@ pub fn twice(rows: &crn::Shared<Vec<crn::Shared<Vec<i64>>>>) -> crn::Shared<Vec<
 
 pub fn sorting(turned: bool) {
     let mut pairs: Vec<(String, i64)> = vec![("b".to_owned(), 2), ("a".to_owned(), 2), ("c".to_owned(), 1), ("d".to_owned(), 3)];
-    let mut t22: Vec<(String, i64)> = pairs.to_vec();
-    crn::sort_by_key(&mut t22, |one| one.1, std::cmp::Ord::cmp);
-    println!("{}", crn::repr(&t22));
-    let mut t31: Vec<(String, i64)> = pairs.to_vec();
-    crn::sort_by_key(&mut t31, |one| one.1, |a, b| crn::order_any(b, a, 81));
-    println!("{}", crn::repr(&t31));
-    let mut t41: Vec<(String, i64)> = pairs.to_vec();
-    crn::sort_by_key(&mut t41, |one| one.1, |left, right| if turned { crn::order_any(right, left, 82) } else { crn::order_any(left, right, 82) });
-    println!("{}", crn::repr(&t41));
+    let mut other_pairs: Vec<(String, i64)> = pairs.to_vec();
+    crn::sort_by_key(&mut other_pairs, |one| one.1, std::cmp::Ord::cmp);
+    println!("{}", crn::repr(&other_pairs));
+    let mut other_pairs: Vec<(String, i64)> = pairs.to_vec();
+    crn::sort_by_key(&mut other_pairs, |one| one.1, |a, b| crn::order_any(b, a, 81));
+    println!("{}", crn::repr(&other_pairs));
+    let mut other_pairs: Vec<(String, i64)> = pairs.to_vec();
+    crn::sort_by_key(&mut other_pairs, |one| one.1, |left, right| if turned { crn::order_any(right, left, 82) } else { crn::order_any(left, right, 82) });
+    println!("{}", crn::repr(&other_pairs));
     println!("{}", crn::repr(&pairs));
     pairs.sort();
     println!("{}", crn::repr(&pairs));
@@ -274,19 +273,17 @@ pub fn sorting(turned: bool) {
     let prices: crn::Shared<Vec<f64>> = crn::shared(vec![2.5, 0.5, 1.5]);
     let other: crn::Shared<Vec<f64>> = prices.clone();
     prices.borrow_mut().sort_by(|a, b| crn::order(*b, *a, 92));
-    let mut t55: Vec<f64> = prices.borrow().to_vec();
-    t55.sort_by(|a, b| crn::order(*a, *b, 93));
-    println!("{} {}", crn::repr(&other), crn::repr(&t55));
-    let t58: Rank = Rank::new("x".to_owned(), 2_i64);
-    let t61: Rank = Rank::new("y".to_owned(), 1_i64);
-    let mut ranks: Vec<RankRef> = vec![RankRef::from(t58), RankRef::from(t61)];
+    let mut prices: Vec<f64> = prices.borrow().to_vec();
+    prices.sort_by(|a, b| crn::order(*a, *b, 93));
+    println!("{} {}", crn::repr(&other), crn::repr(&prices));
+    let mut ranks: Vec<RankRef> = vec![RankRef::from(Rank::new("x".to_owned(), 2_i64)), RankRef::from(Rank::new("y".to_owned(), 1_i64))];
     {
         let mut sorting = std::mem::take(&mut ranks);
         crn::by_less(&mut sorting, false, |a, b| a < b);
         crn::move_all(&mut sorting, &mut ranks, 96)
     };
-    let t63: Vec<String> = ranks.iter().map(|one| one.borrow().name.clone()).collect();
-    println!("{}", crn::repr(&t63));
+    let names: Vec<String> = ranks.iter().map(|one| one.borrow().name.clone()).collect();
+    println!("{}", crn::repr(&names));
 }
 
 pub fn main() {
@@ -294,34 +291,30 @@ pub fn main() {
     let said: crn::Shared<Vec<String>> = crn::shared(vec!["!".to_owned()]);
     for text in ["7".to_owned(), "q".to_owned()].iter().map(String::as_str) {
         match told(&said, text) {
-            Ok(t21) => {
-                println!("{}", t21);
+            Ok(told) => {
+                println!("{}", told);
             }
             Err(error) => {
                 println!("worse {} {}", error.text.as_str(), crn::repr(&said));
             }
         }
     }
-    let t29: Vec<String> = vec!["1".to_owned(), "skip".to_owned(), "3".to_owned()];
-    let t33: Vec<String> = vec!["2".to_owned(), "stop".to_owned(), "x".to_owned()];
-    let t36: Vec<String> = vec!["1".to_owned(), "x".to_owned()];
-    for texts in [crn::shared(t29), crn::shared(t33), crn::shared(t36)].iter() {
+    for texts in [crn::shared(vec!["1".to_owned(), "skip".to_owned(), "3".to_owned()]), crn::shared(vec!["2".to_owned(), "stop".to_owned(), "x".to_owned()]), crn::shared(vec!["1".to_owned(), "x".to_owned()])].iter() {
         match numbered(texts) {
-            Ok(t45) => {
-                println!("{}", t45);
+            Ok(numbered) => {
+                println!("{}", numbered);
             }
             Err(error) => {
                 println!("bad {} {}", error.text.as_str(), error.at);
             }
         }
     }
-    let t54: crn::Shared<Vec<String>> = fill(&crn::shared(vec!["a".to_owned(), "b".to_owned()]));
-    let t56: crn::Shared<Vec<String>> = fill(&crn::shared(Vec::new()));
-    println!("{} {}", crn::repr(&t54), crn::repr(&t56));
-    let t58: Vec<i64> = vec![1];
-    let t59: Vec<i64> = Vec::new();
-    let t62: Vec<i64> = vec![2, 3];
-    println!("{}", crn::repr(&twice(&crn::shared(vec![crn::shared(t58), crn::shared(t59), crn::shared(t62)]))));
+    let other_fill: crn::Shared<Vec<String>> = fill(&crn::shared(vec!["a".to_owned(), "b".to_owned()]));
+    let fill: crn::Shared<Vec<String>> = fill(&crn::shared(Vec::new()));
+    println!("{} {}", crn::repr(&other_fill), crn::repr(&fill));
+    let items: Vec<i64> = vec![1];
+    let other_items: Vec<i64> = Vec::new();
+    println!("{}", crn::repr(&twice(&crn::shared(vec![crn::shared(items), crn::shared(other_items), crn::shared(vec![2, 3])]))));
     sorting(true);
     sorting(false);
 }

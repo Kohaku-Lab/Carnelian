@@ -228,34 +228,34 @@ pub fn port_or_stop(path: &str) -> i64 {
 }
 
 pub fn save(path: &str, text: &str) -> Result<(), std::io::Error> {
-    let _t2 = crn::write_text(path, text)?;
+    let _value = crn::write_text(path, text)?;
     Ok(())
 }
 
 pub fn numbers(texts: &[String]) -> Result<Vec<i64>, crn::ParseError> {
-    let mut t2: Vec<i64> = Vec::new();
+    let mut items: Vec<i64> = Vec::new();
     for text in texts.iter().map(String::as_str) {
-        t2.push((crn::int(crn::parse_int(text)?) * 2_i64).at(33));
+        items.push((crn::int(crn::parse_int(text)?) * 2_i64).at(33));
     }
-    Ok(t2)
+    Ok(items)
 }
 
 pub fn by_number(texts: &[String]) -> Result<Vec<String>, crn::ParseError> {
     let mut own: Vec<String> = texts.to_vec();
-    let t14: Vec<i64> = own.iter().map(|text| crn::parse_int(text)).collect::<Result<_, _>>()?;
-    crn::sort_by_keys(&mut own, t14, |a, b| crn::order_any(b, a, 38));
+    let keys: Vec<i64> = own.iter().map(|text| crn::parse_int(text)).collect::<Result<_, _>>()?;
+    crn::sort_by_keys(&mut own, keys, |a, b| crn::order_any(b, a, 38));
     Ok(own)
 }
 
 pub fn named(name: &str) -> Result<String, NotFound> {
-    let t2: bool = !name.is_empty();
-    let t1: &str;
-    if t2 {
-        t1 = name;
+    let holds: bool = !name.is_empty();
+    let text: &str;
+    if holds {
+        text = name;
     } else {
         return Err(NotFound::new(name.to_owned(), 2_i64));
     }
-    Ok(t1.to_owned())
+    Ok(text.to_owned())
 }
 
 pub fn everything(path: &str, more: &str) -> Result<f64, EverythingError> {

@@ -186,13 +186,13 @@ pub fn order_again(n: i64) -> Result<i64, OrderAgainError> {
 
 pub fn names(one: &NewRef) -> crn::Shared<Vec<String>> {
     let all: Vec<NewRef> = vec![one.clone(), one.clone()];
-    let t4: String = one.new_("!");
-    let t5: String = one.clone_();
-    let t7: &NewRef = crn::item(&all, 0, 33);
-    let t7 = t7.borrow();
-    let t9: Vec<String> = vec![t4, t5, t7.name.clone()];
-    drop(t7);
-    crn::shared(t9)
+    let new: String = one.new_("!");
+    let clone: String = one.clone_();
+    let other_new: &NewRef = crn::item(&all, 0, 33);
+    let other_new = other_new.borrow();
+    let items: Vec<String> = vec![new, clone, other_new.name.clone()];
+    drop(other_new);
+    crn::shared(items)
 }
 
 mod crn {

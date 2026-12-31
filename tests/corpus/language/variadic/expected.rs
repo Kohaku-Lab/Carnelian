@@ -21,17 +21,17 @@ impl SeriesRef {
     }
 
     pub fn plus(&self, xs: &crn::Shared<Vec<i64>>) -> i64 {
-        let t2: i64 = self.borrow().base;
-        let t3: i64 = crn::sum(&*xs.borrow(), 16);
-        (crn::int(t2) + t3).at(16)
+        let base: i64 = self.borrow().base;
+        let total: i64 = crn::sum(&*xs.borrow(), 16);
+        (crn::int(base) + total).at(16)
     }
 }
 
 pub fn total(base: i64, items: &crn::Shared<Vec<i64>>, scale: i64, options: &crn::Shared<carnelian_std::Dict<String, i64>>) -> i64 {
-    let t4: i64 = crn::sum(&*items.borrow(), 5);
-    let t5: i64 = (crn::int(base) + t4).at(5);
-    let t8: i64 = options.borrow().get("extra").cloned().unwrap_or(0_i64);
-    (crn::int((crn::int(t5) + t8).at(5)) * scale).at(5)
+    let total: i64 = crn::sum(&*items.borrow(), 5);
+    let value: i64 = (crn::int(base) + total).at(5);
+    let option: i64 = options.borrow().get("extra").cloned().unwrap_or(0_i64);
+    (crn::int((crn::int(value) + option).at(5)) * scale).at(5)
 }
 
 pub fn dynamic(options: &carnelian_std::Dict<String, i64>) -> i64 {
@@ -40,16 +40,16 @@ pub fn dynamic(options: &carnelian_std::Dict<String, i64>) -> i64 {
 
 pub fn main() {
     let values: Vec<i64> = vec![4, 5];
-    let t5: SeriesRef = SeriesRef::new(1_i64);
-    let t6: crn::Shared<Vec<i64>> = crn::shared(Vec::new());
-    t6.borrow_mut().extend_from_slice(&values);
-    println!("{}", t5.plus(&t6));
-    let t9: crn::Shared<Vec<i64>> = crn::shared(Vec::new());
-    t9.borrow_mut().extend_from_slice(&values);
-    let t11: crn::Shared<carnelian_std::Dict<String, i64>> = crn::shared(carnelian_std::Dict::new());
-    let t14: carnelian_std::Dict<String, i64> = carnelian_std::Dict::from([("extra".to_owned(), 9)]);
-    crn::dict_update(&mut *t11.borrow_mut(), &t14);
-    println!("{}", total(1_i64, &t9, 2_i64, &t11));
+    let series: SeriesRef = SeriesRef::new(1_i64);
+    let items: crn::Shared<Vec<i64>> = crn::shared(Vec::new());
+    items.borrow_mut().extend_from_slice(&values);
+    println!("{}", series.plus(&items));
+    let items: crn::Shared<Vec<i64>> = crn::shared(Vec::new());
+    items.borrow_mut().extend_from_slice(&values);
+    let options: crn::Shared<carnelian_std::Dict<String, i64>> = crn::shared(carnelian_std::Dict::new());
+    let other_items: carnelian_std::Dict<String, i64> = carnelian_std::Dict::from([("extra".to_owned(), 9)]);
+    crn::dict_update(&mut *options.borrow_mut(), &other_items);
+    println!("{}", total(1_i64, &items, 2_i64, &options));
 }
 
 mod crn {

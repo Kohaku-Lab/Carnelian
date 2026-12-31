@@ -126,10 +126,10 @@ impl BoardRef {
 }
 
 pub fn next_ticket(ticket: &TicketRef) -> TicketRef {
-    let t1: EventNo = ticket.borrow().number;
-    let t7: EventNo = EventNo(crn::fit::<u64>((crn::int(crn::count(t1.0, 28)) + 1_i64).at(28), 28));
-    let t8: Count = ticket.borrow().count;
-    TicketRef::from(Ticket::new(t7, t8))
+    let number: EventNo = ticket.borrow().number;
+    let event_no: EventNo = EventNo(crn::fit::<u64>((crn::int(crn::count(number.0, 28)) + 1_i64).at(28), 28));
+    let count: Count = ticket.borrow().count;
+    TicketRef::from(Ticket::new(event_no, count))
 }
 
 pub fn serial(entry: Entry) -> EventNo {
@@ -145,85 +145,83 @@ pub fn serial(entry: Entry) -> EventNo {
 pub fn main() {
     let number: EventNo = EventNo(crn::fit::<u64>(5, 40));
     let ticket: TicketRef = TicketRef::new(number, Count(2_i64));
-    let t11: Vec<TicketRef> = vec![ticket.clone()];
-    let t13: Option<Entry> = Some(Entry::Empty);
-    let mut board: Board = Board::new(crn::shared(t11), t13);
+    let mut board: Board = Board::new(crn::shared(vec![ticket.clone()]), Some(Entry::Empty));
     board.status = Some(Entry::Issued { number: ticket.borrow().number });
-    let t19: Entry = board.status.unwrap_or_else(|| crn::nothing(44));
-    let t20: Entry = Entry::Empty;
+    let left: Entry = board.status.unwrap_or_else(|| crn::nothing(44));
+    let right: Entry = Entry::Empty;
     assert!(
-        t19 != t20,
+        left != right,
         "main.crn:44: assert board.status != Entry.Empty\n  left = {}, right = {}",
-        crn::repr(&t19),
-        crn::repr(&t20),
+        crn::repr(&left),
+        crn::repr(&right),
     );
-    let t24: EventNo = ticket.borrow().number;
-    let t26: EventNo = serial(Entry::Issued { number: t24 });
+    let ticket_number: EventNo = ticket.borrow().number;
+    let serial: EventNo = serial(Entry::Issued { number: ticket_number });
     assert!(
-        t26 == number,
+        serial == number,
         "main.crn:45: assert serial(Entry.Issued(ticket.number)) == number\n  left = {}, right = {}",
-        crn::repr(&t26),
+        crn::repr(&serial),
         crn::repr(&number),
     );
-    let t31: EventNo = next_ticket(&ticket).borrow().number;
+    let next_ticket_number: EventNo = next_ticket(&ticket).borrow().number;
     assert!(
-        number < t31,
+        number < next_ticket_number,
         "main.crn:46: assert number < next_ticket(ticket).number\n  left = {}, right = {}",
         crn::repr(&number),
-        crn::repr(&t31),
+        crn::repr(&next_ticket_number),
     );
     assert!(
         EventNo(crn::fit::<u64>(5, 47)) == number && number.0 == crn::fit::<u64>(5, 47),
         "main.crn:47: assert EventNo(5) == number and int(number) == 5",
     );
-    let t46: String = number.to_string();
-    let t47: Count = ticket.borrow().count;
-    let t48: Vec<EventNo> = vec![number];
-    println!("{} {} {} {}", number, t46, t47, crn::repr(&t48));
+    let text: String = number.to_string();
+    let count: Count = ticket.borrow().count;
+    let items: Vec<EventNo> = vec![number];
+    println!("{} {} {} {}", number, text, count, crn::repr(&items));
     let names: carnelian_std::Dict<EventNo, Label> = carnelian_std::Dict::from([(number, Label("open".to_owned()))]);
-    let t52 = crn::entry(&names, &number, 50);
-    let t54: Label = Label("open".to_owned());
+    let left = crn::entry(&names, &number, 50);
+    let right: Label = Label("open".to_owned());
     assert!(
-        t52 == &t54,
+        left == &right,
         "main.crn:50: assert names[number] == Label(\"open\")\n  left = {}, right = {}",
-        crn::repr(t52),
-        crn::repr(&t54),
+        crn::repr(left),
+        crn::repr(&right),
     );
     assert!(
         crn::hash::<str>(&crn::entry(&names, &number, 51).0) == crn::hash::<str>("open") && crn::hash(&number.0) == crn::hash(&5_i64),
         "main.crn:51: assert hash(names[number]) == hash(\"open\") and hash(number) == hash(5)",
     );
-    let t70 = crn::entry(&names, &number, 52);
-    let t72: String = crn::entry(&names, &number, 52).to_string();
-    println!("{} {} {}", crn::repr(&names), t70, t72);
-    let t74: Label = Label("a".to_owned());
-    let t76: Label = Label("b".to_owned());
+    let name = crn::entry(&names, &number, 52);
+    let text: String = crn::entry(&names, &number, 52).to_string();
+    println!("{} {} {}", crn::repr(&names), name, text);
+    let left: Label = Label("a".to_owned());
+    let right: Label = Label("b".to_owned());
     assert!(
-        t74 < t76,
+        left < right,
         "main.crn:53: assert Label(\"a\") < Label(\"b\")\n  left = {}, right = {}",
-        crn::repr(&t74),
-        crn::repr(&t76),
+        crn::repr(&left),
+        crn::repr(&right),
     );
     let item: EventNo = EventNo(crn::fit::<u64>(5, 54));
     assert!(
         carnelian_std::Set::from([number]).contains(&item),
         "main.crn:54: assert EventNo(5) in {{number}}",
     );
-    let t91: f64 = Level(1.5_f64 as f32).0 as f64;
-    let t92: f64 = 1.5;
+    let left: f64 = Level(1.5_f64 as f32).0 as f64;
+    let right: f64 = 1.5;
     assert!(
-        t91 == t92,
+        left == right,
         "main.crn:55: assert float(Level(1.5)) == 1.5\n  left = {}, right = {}",
-        crn::repr(&t91),
-        crn::repr(&t92),
+        crn::repr(&left),
+        crn::repr(&right),
     );
     println!("{} {} {}", Reading(3.0_f64), Level(1.25_f64 as f32), crn::float_text(Reading(3.0_f64).0));
-    let mut t108: Vec<EventNo> = vec![EventNo(crn::fit::<u64>(7, 57)), number].to_vec();
-    t108.sort();
-    println!("{}", crn::repr(&t108));
-    let mut t114: Vec<Reading> = vec![Reading(7.0_f64), Reading(4.0_f64)].to_vec();
-    t114.sort_by(|a, b| crn::order_any(a, b, 58));
-    println!("{}", crn::repr(&t114));
+    let mut items: Vec<EventNo> = vec![EventNo(crn::fit::<u64>(7, 57)), number].to_vec();
+    items.sort();
+    println!("{}", crn::repr(&items));
+    let mut items: Vec<Reading> = vec![Reading(7.0_f64), Reading(4.0_f64)].to_vec();
+    items.sort_by(|a, b| crn::order_any(a, b, 58));
+    println!("{}", crn::repr(&items));
 }
 
 mod crn {

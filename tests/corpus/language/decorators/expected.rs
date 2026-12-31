@@ -8,8 +8,8 @@ pub fn twice(f: &Callback1) -> Callback1 {
     let f = f.clone();
     std::rc::Rc::new(move |x: i64| -> i64 {
         let f = &f;
-        let t2: i64 = f(x);
-        f(t2)
+        let value: i64 = f(x);
+        f(value)
     })
 }
 

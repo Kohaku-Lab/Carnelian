@@ -26,9 +26,9 @@ impl ItemRef {
 
     pub fn label(&self) -> String {
         let self_ = self.borrow();
-        let t3: String = format!("{}: {}", self_.name.as_str(), self_.count);
+        let text: String = format!("{}: {}", self_.name.as_str(), self_.count);
         drop(self_);
-        t3
+        text
     }
 }
 
