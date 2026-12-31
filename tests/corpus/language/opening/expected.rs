@@ -49,9 +49,8 @@ pub fn save(path: &str, words: &[String]) -> Result<(), std::io::Error> {
         None
     };
     let _t19 = crn::close(held)?;
-    match failure {
-        Some(value) => return Err(value),
-        None => {}
+    if let Some(value) = failure {
+        return Err(value);
     }
     Ok(())
 }
@@ -71,9 +70,8 @@ pub fn more(path: &str, word: &str) -> Result<(), Bad> {
     };
     let t12 = held;
     let _t13 = crn::close(t12).map_err(|error| Bad::new(path.to_owned()).because(error))?;
-    match failure {
-        Some(value) => return Err(value),
-        None => {}
+    if let Some(value) = failure {
+        return Err(value);
     }
     Ok(())
 }
@@ -130,13 +128,10 @@ pub fn copied(source: &str, target: &str) -> Result<(), std::io::Error> {
                 return Err(given);
             }
         };
-        match failure {
-            Some(value) => {
-                let given = value;
-                std::mem::drop(held);
-                return Err(given);
-            }
-            None => {}
+        if let Some(value) = failure {
+            let given = value;
+            std::mem::drop(held);
+            return Err(given);
         }
         std::mem::drop(held)
     };
@@ -207,9 +202,8 @@ pub fn by_rust(path: &std::path::PathBuf) -> Result<(), std::io::Error> {
         None
     };
     let _t10 = crn::close(held)?;
-    match failure {
-        Some(value) => return Err(value),
-        None => {}
+    if let Some(value) = failure {
+        return Err(value);
     }
     let mut held2 = crn::open(path)?;
     println!("{}", crn::read(&mut held2)?.as_str());
@@ -233,9 +227,8 @@ pub fn filled(path: &std::path::PathBuf, words: &[String]) -> Result<(), std::io
         None
     };
     let _t20 = crn::close(held)?;
-    match failure {
-        Some(value) => return Err(value),
-        None => {}
+    if let Some(value) = failure {
+        return Err(value);
     }
     Ok(())
 }
@@ -338,11 +331,8 @@ pub fn full(path: &str) -> String {
                     break 'tried1 Failed1::IoError(error10);
                 }
             };
-            match failure {
-                Some(value) => {
-                    break 'tried1 Failed1::IoError(value);
-                }
-                None => {}
+            if let Some(value) = failure {
+                break 'tried1 Failed1::IoError(value);
             }
             break 'done1;
         };

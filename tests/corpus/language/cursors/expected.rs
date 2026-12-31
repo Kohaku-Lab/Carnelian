@@ -130,8 +130,8 @@ impl ChainRef {
         let mut before: Option<NodeRef> = None;
         let mut at: Option<NodeRef> = self.borrow().head.clone();
         while let Some(found) = at.as_ref() {
-            let after: Option<NodeRef> = found.clone().borrow().next.clone();
-            found.clone().borrow_mut().next = before;
+            let after: Option<NodeRef> = found.borrow().next.clone();
+            found.borrow_mut().next = before;
             before = Some(found.clone());
             at = after;
         }
@@ -179,7 +179,7 @@ impl ChainRef {
         let mut large: Option<NodeRef> = None;
         let mut at: Option<NodeRef> = self.borrow().head.clone();
         while let Some(found) = at.as_ref() {
-            let after: Option<NodeRef> = found.clone().borrow().next.clone();
+            let after: Option<NodeRef> = found.borrow().next.clone();
             if found.borrow().value < pivot {
                 let t15: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(80)).clone();
                 t15.borrow_mut().next = small;
@@ -341,8 +341,8 @@ pub fn reverse_built(n: i64) -> Option<NodeRef> {
     }
     let mut before: Option<NodeRef> = None;
     while let Some(found) = head.as_ref() {
-        let rest: Option<NodeRef> = found.clone().borrow().next.clone();
-        found.clone().borrow_mut().next = before;
+        let rest: Option<NodeRef> = found.borrow().next.clone();
+        found.borrow_mut().next = before;
         before = Some(found.clone());
         head = rest;
     }
@@ -355,7 +355,7 @@ pub fn parted(head: Option<Node>, pivot: i64) -> (Option<NodeRef>, Option<NodeRe
     let mut large: Option<NodeRef> = None;
     let mut at: Option<NodeRef> = head;
     while let Some(found) = at.as_ref() {
-        let rest: Option<NodeRef> = found.clone().borrow().next.clone();
+        let rest: Option<NodeRef> = found.borrow().next.clone();
         if found.borrow().value < pivot {
             let t16: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(123)).clone();
             t16.borrow_mut().next = small;
@@ -409,8 +409,8 @@ pub fn main() {
     println!("{} {} {}", t81, small.first(), small.last());
     let head: Option<NodeRef> = reverse_built(3_i64);
     if let Some(found) = head.as_ref() {
-        found.clone().append_tail(4);
-        found.clone().reverse_tail();
+        found.append_tail(4);
+        found.reverse_tail();
         let t91: i64 = found.borrow().value;
         let t94: bool = found.borrow().next.is_some();
         println!("{} {}", t91, crn::bool_text(t94));
