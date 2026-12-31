@@ -109,6 +109,7 @@ Each folder has its own instructions. Start with the first two for a terminal pi
 | [Gemstone](showcases/gemstone/) | Trace light through a spinning stone with vector operators and a recursive enum. |
 | [Dual fractal](showcases/dual_fractal/) | Run one file in Python and Carnelian and compare pictures and checksums. |
 | [Synthwave](showcases/synthwave/) | Mix oscillators, apply effects and write PCM samples to a WAV file. |
+| [Neon Blocks](showcases/tetris/) | Play terminal Tetris with a synthwave soundtrack and arcade cues. |
 | [CHIP-8](showcases/chip8/) | Decode and execute instructions to animate a bouncing gem. |
 | [Three worlds](showcases/three_worlds/) | Search logs from Rust and Python, then eject the module to Rust. |
 | [Five bugs](showcases/five_bugs/) | Compare five compiler messages with the small edits that fix the programs. |

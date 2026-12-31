@@ -1,0 +1,43 @@
+"""Pure-Carnelian RIFF/WAVE encoding using bytes and checked file output."""
+
+from std.math import clamp
+
+
+def little_u16(value: int) -> bytes:
+    """Encode an unsigned 16-bit integer in little-endian order."""
+    return bytes([u8(value & 0xFF), u8(value >> 8 & 0xFF)])
+
+
+def little_u32(value: int) -> bytes:
+    """Encode an unsigned 32-bit integer in little-endian order."""
+    return bytes(
+        [u8(value & 0xFF), u8(value >> 8 & 0xFF), u8(value >> 16 & 0xFF), u8(value >> 24 & 0xFF)]
+    )
+
+
+def pcm16(samples: list[float]) -> bytes:
+    """Turn samples between -1 and 1 into signed little-endian PCM frames."""
+    data: list[int] = []
+    for sample in samples:
+        value = round(clamp(sample, -1.0, 1.0) * 32767.0)
+        data.extend([value & 0xFF, value >> 8 & 0xFF])
+    return bytes(data)
+
+
+def encode(samples: list[float], sample_rate: int) -> bytes:
+    """Build a mono, 16-bit PCM RIFF/WAVE file in memory."""
+    payload = pcm16(samples)
+    channels = 1
+    block_align = channels * 2
+    byte_rate = sample_rate * block_align
+    fmt = b"fmt " + little_u32(16) + little_u16(1) + little_u16(channels)
+    fmt += (
+        little_u32(sample_rate) + little_u32(byte_rate) + little_u16(block_align) + little_u16(16)
+    )
+    body = b"WAVE" + fmt + b"data" + little_u32(len(payload)) + payload
+    return b"RIFF" + little_u32(len(body)) + body
+
+
+def save(path: str, samples: list[float], sample_rate: int) raises IoError:
+    """Write a valid PCM WAVE file and pass filesystem errors to the caller."""
+    write_bytes(path, encode(samples, sample_rate)) or raise

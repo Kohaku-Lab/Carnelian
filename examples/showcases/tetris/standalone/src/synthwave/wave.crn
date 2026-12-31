@@ -1,0 +1,74 @@
+"""Composable oscillators and pitch helpers for the night-drive synthesizer."""
+
+from std.math import TAU, pow, sin
+from std.random import Rng
+
+SAMPLE_RATE = 44100
+
+
+implement int:
+    def to_hz(self) -> float:
+        """Convert a MIDI note number to its frequency in hertz."""
+        return 440.0 * pow(2.0, (self - 69) / 12.0)
+
+
+enum Shape:
+    """The waveform of an oscillator."""
+
+    Triangle
+    Sine
+    Saw
+    Pulse(width: float)
+
+    def at(self, phase: float) -> float:
+        """The height of the wave at this point in its cycle."""
+        match self:
+            case Shape.Triangle:
+                return 1.0 - abs(phase * 4.0 - 2.0)
+            case Shape.Sine:
+                return sin(TAU * phase)
+            case Shape.Saw:
+                return phase * 2.0 - 1.0
+            case Shape.Pulse(width):
+                high = 1.0 if phase < width else -1.0
+                return high - (width * 2.0 - 1.0)
+
+
+enum Signal:
+    """A sound: one oscillator, or a mix of two other sounds."""
+
+    Tone(hz: float, level: float, shape: Shape)
+    Mix(left: Signal, right: Signal)
+
+    def sample(self, at: float) -> float:
+        """Evaluate a signal at a sample time in seconds."""
+        match self:
+            case Signal.Tone(hz, level, shape):
+                phase = (at * hz) % 1.0
+                return shape.at(phase) * level
+            case Signal.Mix(left, right):
+                return left.sample(at) + right.sample(at)
+
+    def __add__(self, other: Signal) -> Signal:
+        """Mix two signals with the familiar plus operator."""
+        return Signal.Mix(self, other)
+
+
+def tone(midi: int, level: float, shape: Shape) -> Signal:
+    """Make a tone from a MIDI note, level, and waveform."""
+    return Signal.Tone(midi.to_hz(), level, shape)
+
+
+def supersaw(midi: int, level: float) -> Signal:
+    """Make a stack of three slightly detuned saws."""
+    hz = midi.to_hz()
+    root = Signal.Tone(hz, level, Shape.Saw)
+    bright = Signal.Tone(hz * 1.006, level * 0.55, Shape.Saw)
+    shadow = Signal.Tone(hz * 0.994, level * 0.45, Shape.Saw)
+    return root + bright + shadow
+
+
+def noise(index: int) -> float:
+    """Return deterministic white noise from the standard seeded generator."""
+    rng = Rng(index)
+    return rng.random() * 2.0 - 1.0

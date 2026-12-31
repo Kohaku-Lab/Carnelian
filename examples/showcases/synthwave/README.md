@@ -16,3 +16,18 @@ in a WAV player to listen.
 `pad_pattern` builds a tree of signals; [wave.crn](wave.crn) evaluates that tree
 at each sample time. In `main`, try changing the order of the [effects](effects.crn).
 Each edits the same list before [wav.crn](wav.crn) packs the samples as bytes.
+
+## Korobeiniki (Tetris Loop)
+
+[korobeiniki.crn](korobeiniki.crn) arranges Korobeiniki (A minor, 24 bars: A–A'–B)
+on top of the same synthwave engine, rendered as a seamless 40-second loop at the
+default 144 BPM (under one minute across the 100–240 BPM range):
+
+```sh
+carnelian run korobeiniki.crn
+carnelian run korobeiniki.crn --bpm 160 --out korobeiniki_fast.wav
+carnelian run korobeiniki.crn --fade
+```
+
+Each run writes `korobeiniki.wav` (mono, 16-bit PCM at 44,100 Hz) with pre-rolled
+filter and dotted-eighth delay tails so the loop wraps cleanly without a seam click.

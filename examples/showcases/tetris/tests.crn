@@ -1,0 +1,96 @@
+"""Small rule checks for Neon Blocks."""
+
+from .game import HEIGHT, WIDTH, Game, Piece, piece_cells
+
+
+def main():
+    assert len(piece_cells(1, 0)) == 4
+    assert len(piece_cells(6, 3)) == 4
+    game = Game(7)
+    assert len(game.board) == HEIGHT
+    assert len(game.board[0]) == WIDTH
+    assert len(game.bag) == 5
+    start_y = game.current.y
+    first_tick = game.tick()
+    assert first_tick == "idle"
+    assert game.current.y == start_y
+    held_kind = game.current.kind
+    game.hold()
+    assert game.hold_kind == held_kind
+    assert game.hold_used
+    active_after_hold = game.current.kind
+    game.hold()
+    assert game.current.kind == active_after_hold
+    x = game.current.x
+    moved = game.move(-1)
+    assert moved
+    assert game.current.x == x - 1
+    game.hard_drop()
+    assert game.score == 0
+    assert game.lines == 0
+    filled = sum(1 for row in game.board for cell in row if cell != 0)
+    assert filled == 4
+    lock_test = Game(10)
+    lock_test.current = Piece(4)
+    lock_test.current.y = HEIGHT - 2
+    lock_test.gravity_step()
+    assert not lock_test.last_lock_happened
+    lock_test.gravity_step()
+    assert lock_test.last_lock_happened
+    soft_drop_test = Game(14)
+    soft_drop_test.current = Piece(4)
+    soft_drop_test.current.y = HEIGHT - 2
+    soft_drop_blocked = soft_drop_test.soft_drop()
+    assert not soft_drop_blocked
+    assert not soft_drop_test.last_lock_happened
+    soft_drop_test.rotate()
+    assert not soft_drop_test.last_lock_happened
+    game.current = Game(9).current
+    game.current.kind = 6
+    game.current.x = 3
+    game.current.y = 5
+    game.current.rotation = 0
+    game.last_action_rotate = True
+    game.board[5][3] = 1
+    game.board[5][5] = 1
+    game.board[7][3] = 1
+    assert game.is_t_spin()
+    floor_test = Game(11)
+    floor_test.current = Piece(6)
+    floor_test.current.x = 3
+    floor_test.current.y = HEIGHT - 2
+    floor_test.rotate()
+    assert floor_test.current.rotation == 1
+    assert floor_test.current.y == HEIGHT - 4
+    for rotation in range(4):
+        spin_test = Game(12)
+        spin_test.current = Piece(6)
+        spin_test.current.x = 4
+        spin_test.current.y = HEIGHT - 2
+        spin_test.current.rotation = rotation
+        spin_test.rotate()
+        assert spin_test.current.rotation == (rotation + 1) % 4
+    for rotation in range(4):
+        for open_corner in range(4):
+            slot = Game(13)
+            slot.current = Piece(6)
+            slot.current.x = 4
+            slot.current.y = 8
+            slot.current.rotation = rotation
+            corners = [(4, 8), (6, 8), (4, 10), (6, 10)]
+            for corner in range(4):
+                if corner != open_corner:
+                    cx, cy = corners[corner]
+                    row = clone(slot.board[cy])
+                    row[cx] = 1
+                    slot.board[cy] = row
+            slot.rotate()
+            assert slot.current.rotation == (rotation + 1) % 4
+            assert slot.current.x == 4
+            if slot.current.y != 8:
+                print("slot moved", rotation, open_corner, slot.current.x, slot.current.y)
+    game.board[HEIGHT - 1] = [1 for _ in range(WIDTH)]
+    cleared = game.clear_lines()
+    assert cleared == 1
+    assert game.board[0] == [0 for _ in range(WIDTH)]
+    print("tetris rules: ok")

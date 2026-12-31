@@ -1,0 +1,13 @@
+[package]
+name = "neon-blocks"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+carnelian-std = { path = "../../../../src/carnelian-std", features = ["term", "random"] }
+
+[build-dependencies]
+carnelian = { path = "../../../../" }

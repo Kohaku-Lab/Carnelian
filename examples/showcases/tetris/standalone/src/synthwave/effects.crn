@@ -1,0 +1,62 @@
+"""A dynamic effect chain that edits the rendered sample buffer in place."""
+
+from std.math import PI, exp, tanh
+
+from .wave import SAMPLE_RATE
+
+
+trait Effect:
+    """What changes a finished track."""
+
+    def apply(self, mutable samples: list[float])
+
+
+class LowPass(Effect):
+    """Takes away what is brighter than a frequency in hertz."""
+
+    cutoff: float
+
+    def apply(self, mutable samples: list[float]):
+        """Smooth harsh harmonics with a one-pole low-pass filter."""
+        alpha = 1.0 - exp(-2.0 * PI * self.cutoff / SAMPLE_RATE)
+        previous = 0.0
+        for i in range(len(samples)):
+            previous += (samples[i] - previous) * alpha
+            samples[i] = previous
+
+
+class Delay(Effect):
+    """Repeats the track after some seconds, each time more quietly."""
+
+    seconds: float
+    feedback: float
+
+    def apply(self, mutable samples: list[float]):
+        """Add an echo, which has echoes of its own because it reads what it has written."""
+        distance = int(self.seconds * SAMPLE_RATE)
+        for i in range(distance, len(samples)):
+            samples[i] += samples[i - distance] * self.feedback
+
+
+class SoftClip(Effect):
+    """Makes the track louder without ever reaching full scale."""
+
+    drive: float
+
+    def apply(self, mutable samples: list[float]):
+        """Bend each sample gently towards the limits of -1 and 1."""
+        for i in range(len(samples)):
+            samples[i] = tanh(samples[i] * self.drive)
+
+
+class FadeOut(Effect):
+    """Ends the track in silence."""
+
+    seconds: float
+
+    def apply(self, mutable samples: list[float]):
+        """Fade the final seconds, down to a last sample of zero."""
+        begin = max(0, len(samples) - int(self.seconds * SAMPLE_RATE))
+        length = len(samples) - begin
+        for i in range(begin, len(samples)):
+            samples[i] *= (len(samples) - 1 - i) / length

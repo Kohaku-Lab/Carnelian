@@ -1,0 +1,70 @@
+"""Small musical patterns used by the synthwave arrangement."""
+
+from std.math import clamp, exp, floor
+
+from .wave import SAMPLE_RATE, Shape, Signal, noise, supersaw, tone
+
+ATTACK = 0.004
+RELEASE = 0.012
+
+
+class Pattern:
+    """Notes of equal length that repeat."""
+
+    notes: list[Signal]
+    steps_per_second: float
+
+    def sample(self, at: float) -> float:
+        """Play the current note with its attack and release."""
+        step = floor(at * self.steps_per_second)
+        note = self.notes[step % len(self.notes)]
+        return note.sample(at) * self.gate_at(at)
+
+    def gate_at(self, at: float) -> float:
+        """How open a note is, with exponential attack and release edges."""
+        length = 1.0 / self.steps_per_second
+        local = at % length
+        attack = 1.0 - exp(-local / ATTACK)
+        release = 1.0 - exp(-(length - local) / RELEASE)
+        return clamp(min(attack, release), 0.0, 1.0)
+
+
+def bass_pattern(beat: float) -> Pattern:
+    """Return the repeating eight-step bassline."""
+    notes = [36, 36, 43, 36, 31, 31, 38, 31]
+    return Pattern([tone(n, 0.24, Shape.Pulse(0.42)) for n in notes], 2.0 / beat)
+
+
+def arp_pattern(beat: float) -> Pattern:
+    """Return a sixteen-step minor arpeggio."""
+    notes = [60, 63, 67, 72, 67, 63, 60, 55, 58, 62, 65, 70, 65, 62, 58, 55]
+    return Pattern([supersaw(n, 0.16) for n in notes], 4.0 / beat)
+
+
+def pad_pattern(beat: float) -> Pattern:
+    """Return the slow progression, a new root every eight beats."""
+    roots = [48, 48, 55, 55, 43, 43, 50, 50]
+    notes = [supersaw(n, 0.10) + tone(n + 12, 0.05, Shape.Sine) for n in roots]
+    return Pattern(notes, 1.0 / (4.0 * beat))
+
+
+def kick(at: float, beat: float) -> float:
+    """Return a short pitched kick on each beat."""
+    local = at % beat
+    envelope = max(0.0, 1.0 - local * 18.0)
+    phase = (local * (95.0 - local * 55.0)) % 1.0
+    return Shape.Triangle.at((phase + 0.25) % 1.0) * envelope * 0.6
+
+
+def snare(at: float, beat: float) -> float:
+    """Return a burst of seeded noise on every second beat."""
+    local = (at + beat) % (beat * 2.0)
+    envelope = max(0.0, 1.0 - local * 9.0)
+    return noise(int(at * SAMPLE_RATE)) * envelope * 0.25
+
+
+def hihat(at: float, beat: float) -> float:
+    """Return a crisp tick of seeded noise twice in each beat."""
+    local = at % (beat * 0.5)
+    envelope = max(0.0, 1.0 - local * 40.0)
+    return noise(int(at * SAMPLE_RATE) + 1) * envelope * 0.1
