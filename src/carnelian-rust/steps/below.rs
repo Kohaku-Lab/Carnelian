@@ -1,6 +1,6 @@
 //! What is inside of a step.
 
-use crate::steps::{Does, Line, Link, Make, Place, Slot, Step, Way};
+use crate::steps::{Does, Kept, Line, Link, Make, Place, Slot, Step, Way};
 
 impl Step {
     /// The argument of a call at a place.
@@ -154,4 +154,16 @@ impl Make {
             _ => Vec::new(),
         }
     }
+}
+
+/// The parameter that a slot is, or that it has the name of because the function begins by taking it.
+pub fn param_of(slots: &[Kept], slot: Slot) -> Option<Slot> {
+    let kept = &slots[slot];
+    if kept.given.is_some() {
+        return Some(slot);
+    }
+    kept.name.as_ref()?;
+    slots
+        .iter()
+        .position(|one| one.given.is_some() && one.name == kept.name && one.site == kept.site)
 }

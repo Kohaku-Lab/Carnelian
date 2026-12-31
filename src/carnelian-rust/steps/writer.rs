@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use crate::program::{Function, Mode, Role, Variable};
 use crate::source::Span;
-use crate::steps::{ends, Body, Does, Kept, Kind, Line, Link, Make, Place, Slot, Step, Way};
+use crate::steps::{
+    ends, param_of, Body, Does, Kept, Kind, Line, Link, Make, Place, Slot, Step, Way,
+};
 use crate::types::Type;
 
 /// A part of the language that has no steps yet.
@@ -21,6 +23,7 @@ pub struct Missing {
 pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
     let mut writer = Writer::new(&function.vars, function.span);
     writer.late = super::closures::late(function);
+    writer.rebound = super::closures::rebound(function);
     writer.gives_own = own_result(&function.gives_own);
     writer.own_fields = function.own_fields.clone();
     let lines = writer.block(|writer| writer.lines(&function.body));
@@ -47,6 +50,10 @@ pub struct Writer {
     pub slots: Vec<Kept>,
     /// Extra arguments read when a local function is called.
     pub late: BTreeMap<Slot, Vec<Slot>>,
+    /// The parameters that variables are only other names for.
+    pub same: BTreeMap<Slot, Slot>,
+    /// The variables that are something else later on.
+    pub rebound: BTreeSet<Slot>,
     /// What the caller gets itself, with no pointer to it.
     pub gives_own: Option<Type>,
     /// The fields that have their things themselves, by the class and the name.
@@ -89,6 +96,8 @@ impl Writer {
         Self {
             slots: slots.collect(),
             late: BTreeMap::new(),
+            same: BTreeMap::new(),
+            rebound: BTreeSet::new(),
             gives_own: None,
             own_fields: Default::default(),
             lines: Vec::new(),
@@ -117,8 +126,8 @@ impl Writer {
         // Nobody can let a `mutable` parameter be another thing, so its name says which one it is.
         let kept = &self.slots[slot];
         let is_given = |one: &Kept| one.given == Some(Mode::Mutable) && !one.ty.is_plain();
-        let is_its_place = |one: &Kept| kept.is_view && is_given(one) && one.name == kept.name;
-        let is_lent = is_given(kept) || self.slots.iter().any(is_its_place);
+        let param = param_of(&self.slots, slot).filter(|of| *of == slot || kept.is_view);
+        let is_lent = param.is_some_and(|of| is_given(&self.slots[of]));
         if kept.name.is_none() || !kept.changes || is_lent {
             return slot;
         }
@@ -203,6 +212,17 @@ impl Writer {
         }
     }
 
+    /// Whether a place is that of something lent. A value or a pointer that stands in it is as good as any other.
+    fn is_lent(&self, place: &Place) -> bool {
+        let root = &self.slots[place.root];
+        let is_inside = match place.path.as_slice() {
+            [] | [Link::Known] => true,
+            [Link::Item(_)] => !(root.is_part || root.ty.has_own_parts()) || self.is_part(place),
+            _ => false,
+        };
+        is_inside && root.is_view && root.given.is_none()
+    }
+
     /// The next step. Behind one that goes away there is none.
     pub fn push(&mut self, step: Step) {
         let step = match step {
@@ -213,12 +233,7 @@ impl Writer {
 
             Step::Name { into, place } => {
                 self.slots[into].is_part |= self.is_part(&place);
-                if self.slots[place.root].is_view
-                    && self.slots[place.root].given.is_none()
-                    && matches!(place.path.as_slice(), [] | [Link::Known] | [Link::Item(_)])
-                {
-                    self.slots[into].is_view = true;
-                }
+                self.slots[into].is_view |= self.is_lent(&place);
                 Step::Name { into, place }
             }
 

@@ -1,0 +1,33 @@
+main.crn:6:5: type: `team` is a `view`, which is only lent here, and this would keep it
+  |
+6 |     chosen = team
+  |     ^^^^^^^^^^^^^
+  = keep one of your own:   own = clone(team)
+  = take the object itself: mutable team: list[own Player]
+
+main.crn:13:14: type: `xs` is a `view`, which is only lent here, and this would keep it
+   |
+13 |     chosen = xs if is_first else ys
+   |              ^^^^^^^^^^^^^^^^^^^^^^
+   = keep one of your own:   own = clone(xs)
+   = take the object itself: mutable xs: list[int]
+
+main.crn:13:14: type: `ys` is a `view`, which is only lent here, and this would keep it
+   |
+13 |     chosen = xs if is_first else ys
+   |              ^^^^^^^^^^^^^^^^^^^^^^
+   = keep one of your own:   own = clone(ys)
+   = take the object itself: mutable ys: list[int]
+
+main.crn:19:5: type: `xs` is a `view`, which is only lent here, and this would keep it
+   |
+19 |     all.append(same)
+   |     ^^^^^^^^^^^^^^^^
+   = keep one of your own:   own = clone(xs)
+   = take the object itself: mutable xs: list[int]
+
+main.crn:25:5: type: `team[1]` is a `view`, which is only lent here, and this would keep it
+   |
+25 |     one = team[1]
+   |     ^^^^^^^^^^^^^
+   = give each a name of its own: other_one = team[1]

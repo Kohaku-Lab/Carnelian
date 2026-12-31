@@ -6,5 +6,5 @@
 mod captures;
 mod renaming;
 
-pub use captures::late;
+pub use captures::{late, rebound};
 pub use renaming::rename;

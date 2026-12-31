@@ -1,6 +1,6 @@
 //! Local functions read reassigned names at each call.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::program::{Expr, ExprKind, Function, Stmt, StmtKind};
 use crate::steps::closures::rename;
@@ -24,6 +24,13 @@ pub fn late(function: &Function) -> BTreeMap<Slot, Vec<Slot>> {
         (!live.is_empty()).then_some((var, live))
     });
     inputs.collect()
+}
+
+/// The variables that are something else later on.
+pub fn rebound(function: &Function) -> BTreeSet<Slot> {
+    let mut written = BTreeMap::new();
+    collect(&function.body, &mut written, &mut Vec::new());
+    written.into_keys().collect()
 }
 
 /// Collect assignments to names and local functions in the same slot namespace.

@@ -160,6 +160,9 @@ impl Plain<'_> {
         let is_borrowed = matches!(self.homes.kinds[slot], Home::View(_) | Home::Change(_));
 
         match held {
+            Held::Borrow if self.homes.kinds[slot] == Home::Change(Layer::Data) => {
+                name.deref().borrow()
+            }
             Held::Borrow if is_borrowed => name,
             Held::Borrow => self.as_view(into, name),
             Held::BorrowMut => Expr::BorrowMut(Box::new(name.deref())),

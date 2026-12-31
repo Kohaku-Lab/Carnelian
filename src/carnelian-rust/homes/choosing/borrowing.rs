@@ -263,8 +263,10 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
                     matches!(of.kinds[root], Kind::View(Layer::Data) | Kind::Change(Layer::Data));
                 let passes = !is_inside && carries || is_borrow(root) && (!is_inside || is_data);
 
-                // Whoever changes it has every name on the way there alone.
-                if is_alone && passes && !found.contains(&(root, is_inside)) {
+                // Whoever changes it has every name on the way there alone. A name on the way that can
+                // change it does not do so meanwhile.
+                let is_open = is_alone || matches!(of.kinds[root], Kind::Change(_));
+                if is_open && passes && !found.contains(&(root, is_inside)) {
                     found.push((root, is_inside));
                 }
                 if passes && of.body.slots[root].given.is_none() {

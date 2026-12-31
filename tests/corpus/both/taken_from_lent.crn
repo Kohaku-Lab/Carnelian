@@ -1,0 +1,71 @@
+"""What stands in something lent is taken out as a value of its own, if it never changes."""
+
+
+enum Kind:
+    A
+    B
+
+
+def swap(mutable grid: view list[own list[int]]):
+    a = grid[0]
+    a[0], a[1] = a[1], a[0]
+    grid[1][0], grid[0][0] = grid[0][0], grid[1][0]
+    print(grid)
+
+
+def first(grid: view list[own list[int]]) -> int:
+    a = grid[0]
+    return a[0]
+
+
+def text(grid: view list[own list[str]], mutable out: list[str]) -> str:
+    a = grid[0]
+    b = a[0]
+    out.append(a[1])
+    out.append(b)
+    out[0] = a[0]
+    return grid[0][1]
+
+
+def words(mutable grid: view list[own list[str]]):
+    a = grid[0]
+    a[0], a[1] = a[1], a[0]
+    print(grid)
+
+
+def pairs(mutable grid: view list[own list[tuple[int, str]]], mutable out: list[tuple[int, str]]) -> tuple[int, str]:
+    a = grid[0]
+    a[0], a[1] = a[1], a[0]
+    out.append(a[0])
+    kept = {"x": a[1]}
+    print(a, kept)
+    return a[1]
+
+
+def kinds(mutable grid: view list[own list[Kind]]) -> Kind:
+    a = grid[0]
+    a[0], a[1] = a[1], a[0]
+    return a[0]
+
+
+def maybe(grid: view list[own list[int | None]]) -> int | None:
+    a = grid[0]
+    all = [a[0], a[1]]
+    print(all)
+    return a[1]
+
+
+def main():
+    grid: list[own list[int]] = [[1, 2], [3, 4]]
+    swap(grid)
+    print(first(grid))
+    names: list[own list[str]] = [["a", "b"]]
+    out = ["z"]
+    print(text(names, out), out)
+    words(names)
+    some: list[own list[tuple[int, str]]] = [[(1, "a"), (2, "b")]]
+    kept: list[tuple[int, str]] = []
+    print(pairs(some, kept), kept)
+    all: list[own list[Kind]] = [[Kind.A, Kind.B]]
+    print(kinds(all) == Kind.B)
+    print(maybe([[1, None]]))

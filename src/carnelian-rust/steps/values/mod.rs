@@ -9,7 +9,7 @@ mod walks;
 
 use crate::program::{Comparison, Expr, ExprKind, Logic};
 use crate::steps::writer::Writer;
-use crate::steps::{Does, Make, Slot, Step};
+use crate::steps::{param_of, Does, Make, Slot, Step};
 use crate::types::Type;
 
 pub use calls::{gives_own, lent_by};
@@ -21,16 +21,7 @@ impl Writer {
         let around = std::mem::replace(&mut self.span, value.span);
 
         let slot = match &value.kind {
-            ExprKind::Local(var) if self.late.contains_key(var) => self.passed_local(*var),
-            ExprKind::Local(var) if self.slots[*var].is_own || self.has_lent_parts(*var) => {
-                let into = self.slot(value.ty.clone());
-                let is_own = self.slots[*var].is_own;
-                self.slots[into].is_view = !is_own && self.slots[*var].is_view;
-                self.holds(*var, into);
-                into
-            }
-
-            ExprKind::Local(var) => *var,
+            ExprKind::Local(var) => self.variable(*var, &value.ty),
             ExprKind::Own(inner) if matches!(value.ty, Type::Own(_)) => {
                 let from = self.value(inner);
                 self.hands_over(from)
@@ -64,6 +55,51 @@ impl Writer {
 
         self.span = around;
         slot
+    }
+
+    /// What a variable has now.
+    fn variable(&mut self, var: Slot, ty: &Type) -> Slot {
+        if self.late.contains_key(&var) {
+            return self.passed_local(var);
+        }
+
+        let var = self.itself(var);
+        let is_own = self.slots[var].is_own;
+        if !is_own && !self.has_lent_parts(var) {
+            return var;
+        }
+
+        let into = self.slot(ty.clone());
+        self.slots[into].is_view = !is_own && self.slots[var].is_view;
+        self.holds(var, into);
+        into
+    }
+
+    /// The slot of a variable, or that of the parameter that it is only another name for.
+    pub fn itself(&self, var: Slot) -> Slot {
+        self.same.get(&var).copied().unwrap_or(var)
+    }
+
+    /// Lets a variable be another name for something lent, where neither of them ever is something else.
+    pub fn is_same(&mut self, var: Slot, value: &Expr) -> bool {
+        let of = match &value.kind {
+            ExprKind::Local(of) => self.itself(*of),
+            ExprKind::Lend(inner) | ExprKind::Give(inner) | ExprKind::View(inner) => {
+                return self.is_same(var, inner)
+            }
+            _ => return false,
+        };
+
+        // The first line of a function may take what is lent by its own name.
+        let (new, old) = (&self.slots[var], &self.slots[of]);
+        let is_lent = old.is_view && !old.ty.is_plain() && !self.has_lent_parts(of);
+        let is_param = param_of(&self.slots, of).is_some() && param_of(&self.slots, var).is_none();
+        let stays = [var, of].iter().all(|one| !self.rebound.contains(one));
+        let is_same = is_lent && is_param && stays && new.ty == old.ty;
+        if is_same {
+            self.same.insert(var, of);
+        }
+        is_same
     }
 
     /// Whether a parameter is lent to be changed, and has things right inside of it that can have names.

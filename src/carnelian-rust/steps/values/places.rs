@@ -9,7 +9,7 @@ impl Writer {
     /// and what is worked out later changes nothing on the way. The number or the key is in a slot, too.
     pub fn place(&mut self, value: &Expr) -> Place {
         let (of, link) = match &value.kind {
-            ExprKind::Local(var) => return Place::of(*var),
+            ExprKind::Local(var) => return Place::of(self.itself(*var)),
             ExprKind::Lend(inner)
             | ExprKind::Give(inner)
             | ExprKind::View(inner)

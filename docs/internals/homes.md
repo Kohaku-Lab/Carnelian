@@ -84,6 +84,10 @@ A name that changes what it leads to is an exclusive borrow: nothing else may us
 the names on the way there. That is how `for one in team: one.hp += 1` goes through a `list[own Player]`. Where somebody
 does use it, the name is an `Item`, and the list knows of it.
 
+`u = t` for a parameter that is lent makes no slot of its own where neither name is ever something else: `steps` writes `t`
+for both. Any other second name for one is refused, and so is `one = team[1]` where `one` was `team[0]`. A number, a text or
+a pointer that stands in something lent is not lent itself.
+
 The range goes from the borrow to the last use of all that depends on it, and around a loop if the next round needs it
 (`borrowing.rs`, `ranges.rs`). Something new can be `Own` when no line wants a pointer to it.
 

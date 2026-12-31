@@ -67,8 +67,9 @@ fn refused(
     let what = if text == "..." { "this".to_owned() } else { format!("`{text}`") };
     let called = does.name().unwrap_or_default();
     let who = called.rsplit(['.', ':']).next().unwrap_or_default();
+    let who = if who.is_empty() { "the call".to_owned() } else { format!("`{who}`") };
     let message =
-        format!("others may change {what} while `{who}` waits, which only has a `view` of it");
+        format!("others may change {what} while {who} waits, which only has a `view` of it");
     let wrong = Diagnostic::new(Kind::Type, line.span, message);
 
     // A change of a copy would be lost.

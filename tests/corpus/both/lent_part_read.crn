@@ -1,0 +1,49 @@
+"""What is read through a name for a part is there before the whole changes."""
+
+
+class P:
+    hp: int
+
+
+def f(mutable d: view dict[str, own list[int]]):
+    row = d["a"]
+    row[0] = 50
+    d["b"] = [row[0]]
+    print(d)
+
+
+def g(mutable t: view list[own P], mutable k: view dict[str, own P]):
+    a = t[0]
+    a.hp += 1
+    t.append(P(a.hp))
+    b = k["x"]
+    b.hp += 1
+    k["y"] = P(b.hp + 1)
+    print([x.hp for x in t], k["y"].hp)
+
+
+def h(mutable t: view list[own list[int]]):
+    a = t[0]
+    a[0] += 1
+    t.append([a[0], len(a)])
+    t.insert(len(t[1]), [0])
+    print(t)
+
+
+def words(mutable t: view list[own list[int]]):
+    row = t[0]
+    for one in row:
+        print(one)
+    row.clear()
+
+
+def main():
+    d: dict[str, own list[int]] = {"a": [7, 8]}
+    f(d)
+    t: list[own P] = [P(1)]
+    k: dict[str, own P] = {"x": P(1)}
+    g(t, k)
+    u: list[own list[int]] = [[1]]
+    h(u)
+    words(u)
+    print(u)

@@ -2,10 +2,10 @@
 
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::lent::holding::{doubled, held};
-use crate::homes::lent::saying::said;
+use crate::homes::lent::saying::{param, said};
 use crate::homes::lent::Lends;
-use crate::source::Span;
-use crate::steps::{Body, Does, Kept, Line, Slot, Step};
+use crate::program::Mode;
+use crate::steps::{param_of, Body, Does, Kept, Line, Slot, Step};
 use crate::types::Type;
 
 /// Everything that keeps a `view` for longer than the function runs, or lends it twice at once, and what
@@ -32,12 +32,10 @@ fn lines(body: &Body, all: &[Line], lends: &Lends, found: &mut Vec<Diagnostic>) 
             let ty = line.step.arg(at).map(|slot| &body.slots[slot].ty);
             does.views().contains(&at) || matches!(ty, Some(Type::Class(..))) && stays(does, at)
         });
-        let views = all.into_iter().filter(|slot| {
-            let one = &body.slots[*slot];
-            one.is_view
-                && (one.given.is_some() || !matches!(line.step, crate::steps::Step::Name { .. }))
-        });
-        found.extend(views.map(|slot| refused(body, slot, line.span)));
+        let views = all
+            .into_iter()
+            .filter(|slot| body.slots[*slot].is_view && !only_names(body, &line.step, *slot));
+        found.extend(views.map(|slot| refused(body, slot, line)));
 
         if let Step::Call { into, does, args } = &line.step {
             found.extend(doubled(body, *into, does, args).map(|slot| twice(body, slot, line)));
@@ -48,6 +46,12 @@ fn lines(body: &Body, all: &[Line], lends: &Lends, found: &mut Vec<Diagnostic>) 
         found.extend(parts.into_iter().map(|slot| taken(body, slot, line)));
         line.step.below().into_iter().for_each(|below| lines(body, below, lends, found));
     }
+}
+
+/// Whether a step only gives something a name. A parameter has one already, and only keeps that.
+fn only_names(body: &Body, step: &Step, slot: Slot) -> bool {
+    let Step::Name { into, .. } = step else { return false };
+    param(body, slot).is_none() || param_of(&body.slots, *into).is_some()
 }
 
 /// The names of what stands in a list that a step would give another place. Another name for it is none.
@@ -140,11 +144,27 @@ fn twice(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
     wrong.or("make copies first", copies).or("let it have pointers", pointers)
 }
 
-/// Says that a parameter is only lent.
-fn refused(body: &Body, slot: Slot, span: Span) -> Diagnostic {
-    let name = body.slots[slot].name.as_deref().unwrap_or_default();
+/// Says that something is only lent.
+fn refused(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
+    let span = line.span;
+    let Some((name, _)) = said(body, slot) else {
+        let message = "this is only lent here, and would be kept";
+        return Diagnostic::new(Kind::Type, span, message).or("keep a copy", "clone(...)");
+    };
+
     let message = format!("`{name}` is a `view`, which is only lent here, and this would keep it");
-    Diagnostic::new(Kind::Type, span, message)
-        .or("keep one of your own", format!("own = clone({name})"))
-        .or("take the object itself", format!("{name}: {}", body.slots[slot].ty))
+    let wrong = Diagnostic::new(Kind::Type, span, message);
+
+    // A name for a part can be that of one part only.
+    if let (Step::Put { place, .. }, true) = (&line.step, body.slots[slot].is_part) {
+        if let (true, Some(other)) = (place.path.is_empty(), &body.slots[place.root].name) {
+            return wrong.or("give each a name of its own", format!("other_{other} = {name}"));
+        }
+    }
+    let wrong = wrong.or("keep one of your own", format!("own = clone({name})"));
+
+    // Only a parameter can be taken in another way.
+    let Some(of) = param(body, slot) else { return wrong };
+    let word = if body.slots[of].given == Some(Mode::Mutable) { "mutable " } else { "" };
+    wrong.or("take the object itself", format!("{word}{name}: {}", body.slots[of].ty))
 }

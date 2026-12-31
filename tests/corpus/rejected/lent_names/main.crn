@@ -1,0 +1,36 @@
+class Player:
+    hp: int
+
+
+def first_or_new(mutable team: view list[own Player], is_new: bool):
+    chosen = team
+    if is_new:
+        chosen = [Player(5)]
+    chosen.append(Player(6))
+
+
+def one_of(mutable xs: view list[int], mutable ys: view list[int], is_first: bool):
+    chosen = xs if is_first else ys
+    chosen.append(1)
+
+
+def kept(mutable xs: view list[int], mutable all: list[list[int]]):
+    same = xs
+    all.append(same)
+
+
+def next_one(mutable team: view list[own Player]):
+    one = team[0]
+    one.hp += 1
+    one = team[1]
+    one.hp += 1
+
+
+def main():
+    team: list[own Player] = [Player(1), Player(2)]
+    first_or_new(team, True)
+    next_one(team)
+    xs = [1]
+    all: list[list[int]] = []
+    kept(xs, all)
+    one_of(xs, all[0], True)

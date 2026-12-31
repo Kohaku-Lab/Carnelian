@@ -1,0 +1,62 @@
+"""Another name for something lent is that very thing, also where both names are used."""
+
+
+class P:
+    hp: int
+    tag: str
+
+
+def one(mutable t: view list[own P]):
+    u = t
+    u[0].hp += 1
+    print(len(u), u[0].hp)
+
+
+def both(mutable t: view list[own P]):
+    u = t
+    u[0].hp += 1
+    t[0].hp += 1
+    u.append(P(3, "c"))
+    print(t[0].hp, len(t), len(u))
+
+
+def with_item(mutable t: view list[own P]):
+    a = t[0]
+    u = t
+    a.hp += 1
+    u[0].hp += 1
+    a.hp *= 2
+    print(a.hp, u[0].hp, t[0].hp)
+
+
+def ints(mutable xs: view list[int]):
+    ys = xs
+    ys.append(1)
+    xs.append(2)
+    print(xs, ys)
+
+
+def object(mutable p: view P):
+    q = p
+    q.hp += 1
+    p.hp += 1
+    print(p.hp, q.hp)
+
+
+def looped(mutable t: view list[own P]):
+    u = t
+    for one in u:
+        one.hp += len(t)
+    print(u[0].hp)
+
+
+def main():
+    t: list[own P] = [P(1, "a"), P(5, "b")]
+    one(t)
+    both(t)
+    with_item(t)
+    looped(t)
+    xs = [0]
+    ints(xs)
+    p = P(1, "p")
+    object(p)
