@@ -119,6 +119,9 @@ pub enum Way {
 /// Something new.
 #[derive(Clone, Debug)]
 pub enum Make {
+    /// Whether this scope is failing or cancelled, and the error it passes, if any.
+    Failed,
+    Exception,
     Int(i64),
     /// The digits and the base of a number beyond the range of int.
     BigInt(String, u32),

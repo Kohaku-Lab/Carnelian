@@ -6,7 +6,6 @@ use crate::program::{is_public, Mode, Param};
 use crate::source::Span;
 use crate::stdlib::{python_exception, ROOT};
 use crate::syntax::tree::{Class, Const, Enum, Function, Item, Name, Trait};
-use crate::types::rust::is_fixed;
 use crate::types::{is_of_project, short, Size, Type};
 
 /// What every exception of Python has.
@@ -179,6 +178,9 @@ impl Checker {
         }
 
         for (written, param) in function.params.iter().zip(&head.params) {
+            if param.ty.is_exception() {
+                continue;
+            }
             self.goes_to_python(&param.ty, written.ty.name.span);
             self.param_for_python(param, written.ty.name.span);
             self.python_param_name(&written.name);
@@ -200,14 +202,6 @@ impl Checker {
                 let write = "or raise SomeError(...)".to_owned();
                 self.wrong_type(error.span, message, "raise one of your own", write);
             }
-        }
-    }
-
-    /// Checks that an exported parameter name is not one Rust forces PyO3 to rename.
-    fn python_param_name(&mut self, name: &Name) {
-        if is_fixed(&name.text) && name.text != "_" {
-            let message = format!("`{}` cannot be the name of a parameter for Python", name.text);
-            self.wrong_type(name.span, message, "rename it", format!("my_{}", name.text));
         }
     }
 

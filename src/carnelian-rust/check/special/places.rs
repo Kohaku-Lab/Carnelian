@@ -120,8 +120,8 @@ impl Checker {
     /// any more. `said` is how the program writes the value.
     fn left(&mut self, held: &tree::Expr, said: &tree::Expr, span: Span) -> (ExprKind, Type) {
         let of = self.value(held);
-        if let Some(one) = self.special(&of, "__exit__", Vec::new(), span) {
-            return (one.kind, one.ty);
+        if let Some(head) = self.method_of(&of.ty, "__exit__") {
+            return self.exit_call(of, head, span);
         }
         if !ends_by_itself(&of.ty) {
             // The line with the `with` said what is wrong.
@@ -227,7 +227,7 @@ impl Checker {
     /// then.
     pub fn raises_nothing(&mut self, method: &tree::Function) {
         let name = method.name.text.as_str();
-        let may = ["__init__", "__call__"].contains(&name);
+        let may = ["__init__", "__call__", "__exit__"].contains(&name);
         if let (false, true, Some(first)) = (may, name.starts_with("__"), method.raises.first()) {
             let message =
                 format!("the language calls `{name}`, and no line says what happens if it fails");

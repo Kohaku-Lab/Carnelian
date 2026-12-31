@@ -32,6 +32,9 @@ pub use values::{
 };
 pub use variables::{Role, VarId, Variable};
 
+/// The implicit `__exit__` call that observes the way out of a scope.
+pub const ON_EXIT: &str = "with.exit";
+
 /// A constant at a use site, with the storage chosen by its declaration.
 #[derive(Clone, Debug)]
 pub struct ConstRef {

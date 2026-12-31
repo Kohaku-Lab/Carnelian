@@ -34,7 +34,7 @@ pub struct Flow<'a> {
     again: HashMap<usize, State>,
     failed: HashMap<usize, State>,
     /// The blocks around this line and what runs on the way out of them.
-    around: Vec<(Way, &'a [Line])>,
+    pub(super) around: Vec<(Way, &'a [Line])>,
     pub summary: Summary,
     pub found: Vec<Diagnostic>,
     pub span: Span,

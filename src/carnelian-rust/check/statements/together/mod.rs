@@ -35,7 +35,7 @@ fn call(line: &tree::Stmt) -> Option<bool> {
 
 impl Checker {
     /// The checked lines of a `together` block.
-    pub fn together(&mut self, lines: &[tree::Stmt]) -> StmtKind {
+    pub fn together(&mut self, lines: &[tree::Stmt], span: Span) -> StmtKind {
         if !self.independent_names(lines) {
             return StmtKind::Pass;
         }
@@ -66,6 +66,8 @@ impl Checker {
             }
             uses.extend(access);
         }
+
+        self.group_cleanup(&body, span);
         StmtKind::Together(body)
     }
 

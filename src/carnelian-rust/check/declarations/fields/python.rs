@@ -3,9 +3,19 @@
 use crate::check::checker::{Checker, Head};
 use crate::program::{Mode, Param};
 use crate::source::Span;
+use crate::syntax::tree::Name;
+use crate::types::rust::is_fixed;
 use crate::types::Type;
 
 impl Checker {
+    /// Checks that an exported parameter name is not one Rust forces PyO3 to rename.
+    pub fn python_param_name(&mut self, name: &Name) {
+        if is_fixed(&name.text) && name.text != "_" {
+            let message = format!("`{}` cannot be the name of a parameter for Python", name.text);
+            self.wrong_type(name.span, message, "rename it", format!("my_{}", name.text));
+        }
+    }
+
     /// Refuses a field with a thing right in it. A list of values that never change is read as a copy anyway.
     pub fn field_for_python(&mut self, field: &Param, span: Span) {
         let is_object = matches!(field.ty.bare(), Type::Own(of) if is_object(of.bare()));

@@ -9,6 +9,8 @@ use crate::types::Type;
 /// The classes, errors and functions that Python sees.
 #[derive(Clone, Debug)]
 pub struct Binding {
+    /// Exceptions can carry earlier errors during cleanup.
+    pub contexts: bool,
     pub classes: Vec<PyClass>,
     pub enums: Vec<PyEnum>,
     pub errors: Vec<PyClass>,

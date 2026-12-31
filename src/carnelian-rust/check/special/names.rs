@@ -90,6 +90,9 @@ impl Checker {
             self.found.push(wrong.or(label, format!("my_{}", row.rust)));
         }
 
+        if name.text == "__exit__" {
+            return self.exit_signature(method, head);
+        }
         if special && !is_written_like(row, &of.text, head, method.gives_itself) {
             let message = format!("the language calls `{}`, and in another way", name.text);
             let write = row.head.replace("Self", &of.text);

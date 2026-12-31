@@ -21,6 +21,9 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     if let Some(attr) = attr_of(class, one.method_kind) {
         line(deep, attr);
     }
+    if one.name == "__exit__" && one.params.len() == 2 {
+        return super::special::exit(one).iter().for_each(|text| line(deep, text));
+    }
     if one.gives_itself {
         return entered(one).iter().for_each(|text| line(deep, text));
     }

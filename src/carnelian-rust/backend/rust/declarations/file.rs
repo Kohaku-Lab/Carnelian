@@ -201,7 +201,7 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         doc(out, 0, "///", &one.doc, Some(one.span));
         match one.is_error {
             true => {
-                error(out, one);
+                error(out, one, module.needs.contexts);
                 error_methods(out, one);
             }
             false => class(out, one),

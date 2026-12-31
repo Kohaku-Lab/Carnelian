@@ -51,6 +51,19 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
 
     let handles = super::references::definitions(module);
     let mut all = pointers::definitions(out.pointers, &out.text, needed, &handles);
+    if module.needs.contexts {
+        let owner = module
+            .context_owner
+            .clone()
+            .or_else(|| (module.depth > 0).then(|| vec!["super"; module.depth].join("::")));
+        let source = match owner {
+            Some(path) => {
+                format!("#[allow(unused_imports)]\npub use super::{path}::__crn_contexts::*;\n")
+            }
+            None => without_head(include_str!("sources/contexts.rs")),
+        };
+        all.push(source);
+    }
     all.extend(handles);
     all.append(&mut sources);
     if all.is_empty() {
@@ -63,6 +76,10 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
     out.line(0, &format!("\n{mark}mod crn {{"), None);
     out.line(1, all.join("\n").trim_end(), None);
     out.line(0, "}", None);
+    if module.needs.contexts {
+        out.line(0, "#[doc(hidden)]\n#[allow(unused_imports)]\npub mod __crn_contexts { pub use super::crn::{Prior, LocalPrior, Recorded, Contexts, io_previous, io_failed}; }", None);
+        out.line(0, "#[allow(unused_imports)]\npub use crn::Contexts;", None);
+    }
 }
 
 /// Rewrites a helper so each call passes its own file name and line number.

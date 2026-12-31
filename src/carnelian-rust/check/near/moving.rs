@@ -82,6 +82,7 @@ pub fn moved_head(path: &str, head: &Head) -> Head {
         gives: moved_type(path, &head.gives),
         makes: head.makes.as_ref().map(|one| Box::new(moved_head(path, one))),
         raises: head.raises.iter().map(|error| moved(path, error)).collect(),
+        cleanup: head.cleanup.iter().map(|(error, at)| (moved(path, error), at.clone())).collect(),
         ..head.clone()
     }
 }

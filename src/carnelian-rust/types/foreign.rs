@@ -27,6 +27,24 @@ pub struct Foreign {
     pub is_key: bool,
 }
 
+impl Type {
+    /// The borrowed error available during cleanup, with the original value still in flight.
+    pub fn exception() -> Self {
+        Self::Rust(Box::new(Foreign {
+            path: "<with>::Exception".to_owned(),
+            borrows: true,
+            is_copy: true,
+            is_clone: true,
+            ..Foreign::default()
+        }))
+    }
+
+    /// Whether this value is the borrowed error, with or without `None`.
+    pub fn is_exception(&self) -> bool {
+        matches!(self.bare(), Type::Rust(one) if one.path == "<with>::Exception")
+    }
+}
+
 impl Foreign {
     /// The enum information used to check its variants in a pattern.
     pub fn enum_name(&self) -> crate::types::Named {

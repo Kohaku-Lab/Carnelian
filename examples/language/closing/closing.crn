@@ -1,0 +1,34 @@
+"""Commit a change on success and roll it back on failure."""
+
+
+class Rejected(Exception):
+    amount: int
+
+
+class Change:
+    amount: int
+
+    def __enter__(mutable self) -> Change:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None):
+        if failed:
+            print("roll back", self.amount)
+            if error is not None:
+                print(str(error))
+        else:
+            print("commit", self.amount)
+
+
+def deposit(amount: int) raise Rejected:
+    with Change(amount) as change:
+        if change.amount < 0:
+            raise Rejected(amount)
+
+
+def main():
+    deposit(10) or stop
+    try:
+        deposit(-5)
+    except Rejected:
+        print("not deposited")

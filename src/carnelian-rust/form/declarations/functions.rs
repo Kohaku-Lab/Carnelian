@@ -61,6 +61,13 @@ impl File<'_> {
         made.raises = false;
 
         (self.body)(one, class, &mut made, &mut self.helpers, &mut self.shown);
+        if self.program.cleanup.contains_key(&crate::homes::name_of(&one.name, class)) {
+            made.params.push(rust::Param {
+                name: "__crn_cleanup".into(),
+                ty: "&std::cell::RefCell<Option<Box<dyn std::error::Error>>>".into(),
+                mutable: false,
+            });
+        }
         made.params.push(rust::Param {
             name: "__crn_cancel".into(),
             ty: "&dyn Fn() -> bool".into(),

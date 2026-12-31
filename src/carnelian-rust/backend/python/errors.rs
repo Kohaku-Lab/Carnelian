@@ -27,6 +27,10 @@ fn raised(out: &mut Rust, one: &Binding) {
 #[allow(dead_code)]
 pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static)) -> pyo3::PyErr {";
     out.line(1, head, None);
+    if one.contexts {
+        out.line(2, "exception(py, error, true)", None);
+        out.line(1, "}\nfn exception(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static), history: bool) -> pyo3::PyErr {", None);
+    }
 
     imported(out, one);
 
@@ -48,11 +52,40 @@ pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'sta
     }
     one.errors.iter().for_each(|error| own(out, error, &error.name));
 
+    if one.contexts {
+        out.line(2, "if history {", None);
+        earlier(out, one);
+        out.line(2, "}", None);
+    }
     let end = "
 made.set_cause(py, error.source().map(|cause| raised(py, cause)));
 made";
     out.line(2, end, None);
     out.line(1, "}", None);
+}
+
+/// Converts each preceding error once, keeping the explicit cause separate.
+fn earlier(out: &mut Rust, one: &Binding) {
+    out.line(2, "let mut previous: Vec<&(dyn std::error::Error + 'static)> = Vec::new();", None);
+    let own = one.errors.iter().map(|error| error.name.as_str());
+    let standard = one.library_errors.iter().map(|(error, _)| error.name.as_str());
+    let parse = one.reads_numbers.then_some("crn::ParseError");
+    for name in own.chain(standard).chain(parse) {
+        let line = format!("if let Some(value) = error.downcast_ref::<super::{name}>() {{ previous.extend(value.contexts()); }}");
+        out.line(2, &line, None);
+    }
+
+    let text = "if let Some(io) = error.downcast_ref::<std::io::Error>() {
+    previous.extend(super::Contexts::contexts(io));
+}
+let mut link = made.value(py).clone();
+for item in previous {
+    let inner = exception(py, item, false);
+    let next = inner.value(py);
+    if link.setattr(\"__context__\", next).is_err() { break; }
+    link = next.clone();
+}";
+    out.line(2, text, None);
 }
 
 /// A foreign exception belongs to its defining file, but its cause may come from here.

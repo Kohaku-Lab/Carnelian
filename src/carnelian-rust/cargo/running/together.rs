@@ -18,10 +18,11 @@ use crate::source::SourceFile;
 use crate::stdlib::ROOT;
 use crate::types::short;
 
-/// The first file that defines each standard module in a project, and cross-file `any` traits needed.
+/// The shared definitions and requests of a project's files.
 #[derive(Default)]
 pub struct Shared {
     owners: BTreeMap<String, PathBuf>,
+    context_owner: Option<PathBuf>,
     unions: super::owners::Owners,
     any: super::owners::ClassRequests,
     records: super::owners::Records,
@@ -104,7 +105,10 @@ impl Shared {
 
         self.records.share(program, here);
         let mut module = crate::backend::python::module(program, file, stands_alone);
-
+        if module.needs.contexts {
+            let owner = self.context_owner.get_or_insert_with(|| here.to_owned());
+            module.context_owner = (owner != here).then(|| relative(here, owner));
+        }
         self.unions.share(program, &mut module, here);
         module.library.extend(shared);
         let module = module.complete()?;

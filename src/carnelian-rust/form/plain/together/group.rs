@@ -5,6 +5,26 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::steps::{Line, Step};
 
+/// One pending branch, including the identity of the failure requesting cancellation.
+fn poll(job: &Line, done: &str, failed: &str, pending: &str, track: bool) -> Stmt {
+    let signal = if matches!(job.step, Step::Try { .. }) {
+        let remember = if track { format!("trigger.set({}); ", job.number) } else { String::new() };
+        format!("if matches!(value, Some(Err(_))) && !{failed}.replace(true) {{ {remember}cx.waker().wake_by_ref(); }}")
+    } else {
+        String::new()
+    };
+
+    let poll = format!(
+        "if {done}.is_none() {{
+        match std::future::Future::poll({pending}.as_mut(), cx) {{
+            std::task::Poll::Ready(value) => {{ {signal} {done} = Some(value); }}
+            std::task::Poll::Pending => ready = false,
+        }}
+    }} "
+    );
+    Stmt { kind: StmtKind::Rust(poll), span: job.span }
+}
+
 impl<'a> Plain<'a> {
     /// Starts all the waits, reporting cancellation from either the parent or a sibling.
     pub(super) fn waiting_group(&mut self, jobs: &[Line], calls: Vec<Expr>, parts: &mut Parts) {
@@ -15,10 +35,22 @@ impl<'a> Plain<'a> {
         let cancel = self.names.fresh("cancel");
         parts.push(Ok(format!("let {failed} = std::cell::Cell::new(false); ")));
         parts.push(Ok(format!("let {cancel} = || {failed}.get(){parent}; ")));
+
+        let track = jobs.iter().any(|job| self.cleanup_of(job).is_some());
+        if track {
+            parts.push(Ok("let trigger = std::cell::Cell::new(usize::MAX); ".into()));
+        }
         let mut polls = Vec::new();
         let mut results = String::new();
 
         for (job, call) in jobs.iter().zip(calls) {
+            if self.cleanup_of(job).is_some() {
+                parts.push(Ok(format!(
+                    "let __cleanup{} = std::cell::RefCell::new(None); ",
+                    job.number
+                )));
+            }
+
             let pending = self.names.fresh("pending");
             let done = self.names.fresh("done");
             let future = self.cancellable(job, call, &format!("&{cancel}"));
@@ -26,23 +58,15 @@ impl<'a> Plain<'a> {
             parts.push(Err(future));
             parts.push(Ok(format!("); let mut {done} = None; ")));
 
-            let signal = if matches!(job.step, Step::Try { .. }) {
-                format!("if matches!(value, Some(Err(_))) && !{failed}.replace(true) {{ cx.waker().wake_by_ref(); }}")
+            polls.push(poll(job, &done, &failed, &pending, track));
+            if self.cleanup_of(job).is_some() {
+                results.push_str(&format!(
+                    "({done}.take().unwrap(), __cleanup{}.take(), trigger.get()), ",
+                    job.number
+                ));
             } else {
-                String::new()
-            };
-
-            let poll = format!(
-                "if {done}.is_none() {{
-                match std::future::Future::poll({pending}.as_mut(), cx) {{
-                    std::task::Poll::Ready(value) => {{ {signal} {done} = Some(value); }}
-                    std::task::Poll::Pending => ready = false,
-                }}
-            }} "
-            );
-
-            polls.push(Stmt { kind: StmtKind::Rust(poll), span: job.span });
-            results.push_str(&format!("{done}.take().unwrap(), "));
+                results.push_str(&format!("{done}.take().unwrap(), "));
+            }
         }
 
         parts.push(Ok("std::future::poll_fn(|cx| { let mut ready = true; ".into()));
@@ -55,7 +79,7 @@ impl<'a> Plain<'a> {
 
     /// Checks real failures before opening any cancelled slot, then publishes the results.
     pub(super) fn completed(&mut self, jobs: &'a [Line], names: &[String]) -> Vec<Stmt> {
-        let mut out = Vec::new();
+        let mut out = self.cleanup_results(jobs, names);
         for (job, name) in jobs.iter().zip(names) {
             let Step::Try { does, error, failed, .. } = &job.step else { continue };
             (self.span, self.number) = (job.span, job.number);

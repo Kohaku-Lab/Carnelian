@@ -9,6 +9,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::Workers, "workers"),
     (Helper::Leaf, "leaf"),
     (Helper::Waiting, "waiting"),
+    (Helper::DrainRows, "drain_rows"),
     (Helper::Abs, "abs"),
     (Helper::BigResult, "big_result"),
     (Helper::ParseBigInt, "parse_bigint"),

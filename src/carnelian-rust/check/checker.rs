@@ -21,10 +21,15 @@ use crate::source::{SourceFile, Span};
 use crate::syntax::tree;
 use crate::types::{Named, Type, TypeParam};
 
+/// Each cancellation failure, with its origin if it cannot carry earlier errors.
+pub type Cleanup = BTreeMap<String, Option<(Arc<SourceFile>, Span)>>;
+
 /// What a function takes and gives, or what a class holds.
 #[derive(Clone, Default)]
 pub struct Head {
     pub is_async: bool,
+    /// Errors that may escape when an enclosing group cancels this wait.
+    pub cleanup: Cleanup,
     pub params: Vec<Param>,
     /// The types that it leaves open.
     pub generics: Vec<TypeParam>,

@@ -45,6 +45,10 @@ pub struct Plain<'a> {
     replaced: bool,
     /// The loops, scopes and `try` around the line at hand, from the outside in.
     pub(super) frames: Vec<Frame<'a>>,
+    /// A pending failure or cancellation while its cleanup runs.
+    pub(super) closing_at: usize,
+    pub(super) selected: Option<String>,
+    pub(super) departing: Option<(crate::steps::Way, Option<(Slot, Expr)>)>,
     /// The labels that something goes to.
     pub(super) labels: BTreeSet<String>,
     /// What the function or the closure at hand gives where it fails.
@@ -153,6 +157,9 @@ impl<'a> Plain<'a> {
             begins,
 
             frames: Vec::new(),
+            departing: None,
+            closing_at: 0,
+            selected: None,
             labels: BTreeSet::new(),
             raises: Raises::of(function, class),
             raised_by: HashMap::new(),

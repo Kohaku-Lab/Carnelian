@@ -196,6 +196,9 @@ pub(crate) fn applied(name: String, arguments: impl Iterator<Item = String>) -> 
 
 /// Rust generic fields retain the pointer; other type arguments denote their data.
 fn foreign(one: &Foreign) -> String {
+    if one.path == "<with>::Exception" {
+        return "&dyn std::error::Error".to_owned();
+    }
     let lifetimes = (0..one.lifetimes).map(|_| "'_".to_owned());
     let args = one.args.iter().enumerate().map(|(at, ty)| {
         if one.stored.contains(&at) {

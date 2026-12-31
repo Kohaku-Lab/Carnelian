@@ -166,7 +166,9 @@ impl<'a> Plain<'a> {
         // Whoever goes behind the scope passed these lines already.
         if !ends(body) {
             let was = std::mem::replace(&mut self.jobs.shielded, true);
+            let reason = self.departing.take();
             lines.extend(self.lines(closes));
+            self.departing = reason;
             self.jobs.shielded = was;
         }
         let kind = match self.label(way) {

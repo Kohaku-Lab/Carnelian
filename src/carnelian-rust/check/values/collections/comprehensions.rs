@@ -82,6 +82,9 @@ impl Checker {
             element
         });
 
+        if one.together {
+            self.row_cleanup(&element, span);
+        }
         let ty = Type::List(Box::new(element.ty.clone()));
         (
             ExprKind::Comprehension(Box::new(Comprehension {

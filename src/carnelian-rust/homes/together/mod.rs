@@ -3,11 +3,13 @@
 mod batch;
 mod callbacks;
 mod causes;
+mod contexts;
 mod overlap;
 
 pub use batch::crosses;
 pub use callbacks::callbacks;
 pub use causes::causes;
+pub use contexts::contexts;
 
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::{is_object, Reach};

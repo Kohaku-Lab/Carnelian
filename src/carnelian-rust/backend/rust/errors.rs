@@ -7,7 +7,7 @@ use crate::form::rust::{ErrorSet, Struct};
 use crate::layout::{has_upper, is_lower_type};
 
 /// Writes an error: what it holds, how it is made, and how it is shown.
-pub fn error(out: &mut Rust, one: &Struct) {
+pub fn error(out: &mut Rust, one: &Struct, contexts: bool) {
     let origin = Some(one.span);
     let (public, name) = (public(one.public), &one.name);
 
@@ -40,7 +40,56 @@ pub fn error(out: &mut Rust, one: &Struct) {
     let (pointer, bounds) = cause(one);
     let ty = format!("{pointer}<dyn std::error::Error{bounds}>");
     out.line(1, &format!("{field}: Option<{ty}>,"), origin);
+    let first = if contexts { context_field(out, one) } else { String::new() };
+    let names = format!("{names}{first}");
     out.line(0, &error_impls(one, &params, &names, upper_local, &field), origin);
+    if contexts {
+        context_methods(out, one);
+    }
+}
+
+/// The private sequence of errors from earlier exits.
+fn context_field(out: &mut Rust, one: &Struct) -> String {
+    let ty = if one.local_cause { "LocalPrior" } else { "Prior" };
+    out.line(1, &format!("__prior: Vec<crn::{ty}>,"), Some(one.span));
+    "__prior: Vec::new(), ".to_owned()
+}
+
+/// The errors that preceded this error, without changing its cause.
+fn context_methods(out: &mut Rust, one: &Struct) {
+    let name = &one.name;
+    let (ty, borrow) = if one.local_cause {
+        ("LocalPrior", "value.error()")
+    } else {
+        ("Prior", "value.as_ref() as _")
+    };
+    let boxed = if one.local_cause {
+        "crn::LocalPrior::Local(std::rc::Rc::new(self))"
+    } else {
+        "std::sync::Arc::new(self)"
+    };
+
+    let code = format!(
+        "\nimpl {name} {{
+    pub fn contexts(&self) -> impl Iterator<Item = &(dyn std::error::Error + 'static)> {{
+        self.__prior.iter().map(|value| {borrow})
+    }}
+    #[doc(hidden)]
+    pub fn __history(self) -> Vec<crn::{ty}> {{
+        let mut history = self.__prior.clone();
+        history.insert(0, {boxed});
+        history
+    }}
+
+    #[doc(hidden)]
+    pub fn __during(mut self, mut earlier: Vec<crn::{ty}>, append: bool) -> Self {{
+        if append {{ self.__prior.append(&mut earlier); }}
+        else {{ earlier.append(&mut self.__prior); self.__prior = earlier; }}
+        self
+    }}
+}}"
+    );
+    out.line(0, &code, Some(one.span));
 }
 
 /// The pointer and the requirements of every concrete cause.
@@ -187,7 +236,7 @@ fn conversions(out: &mut Rust, one: &ErrorSet) {
 
 /// Writes how the `ParseError` of another file becomes the one of this file.
 pub fn parse_error(out: &mut Rust, other: &str) {
-    let value = "Self { message: error.message }";
+    let value = "Self { message: error.message, __prior: error.__prior }";
     out.line(0, &format!("\n{}", from(other, "crn::ParseError", value)), None);
 }
 

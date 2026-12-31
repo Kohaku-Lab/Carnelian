@@ -487,6 +487,7 @@ The language, one topic in each file, in reading order:
 | [Operators](examples/language/operators/operators.crn) | methods that the language calls: `__add__`, `__lt__`, `__len__` |
 | [Opening](examples/language/opening/opening.crn) | `with open(path) as file:`: files, read and written line by line |
 | [Resources](examples/language/resources/resources.crn) | `with`: what has to end, however its lines are left |
+| [Closing](examples/language/closing/closing.crn) | `__exit__`: commit on success and roll back on failure |
 | [Constants](examples/language/constants/constants.crn) | names for values and types, `assert` |
 | [Files](examples/language/files/files.crn) | a program of several files |
 | [Library](examples/language/library/library.crn) | the standard library: `from std.json import parse`, and twenty more modules |

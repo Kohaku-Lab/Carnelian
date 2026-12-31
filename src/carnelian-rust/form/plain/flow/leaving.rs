@@ -22,13 +22,27 @@ pub enum Frame<'a> {
 impl<'a> Plain<'a> {
     /// Goes on somewhere else. The value is there before anything runs on the way.
     pub fn leave(&mut self, line: &Line, to: Way, with: Option<Slot>) -> Vec<Stmt> {
-        let value = with.map(|_| self.given(line, 0));
+        let value = with.map(|slot| {
+            let value = self.given(line, 0);
+            self.replaces(to, slot, value)
+        });
         for frame in self.frames.iter().rev() {
             if let Frame::Joining(exits) = frame {
                 if let Some(left) = exits.leave(to, &value) {
                     return vec![self.at_hand(left)];
                 }
             }
+        }
+
+        let to = match (to, &self.departing) {
+            (Way::Failed(exit), Some((Way::Cancelled, _))) if !self.caught_inside(exit) => {
+                Way::Cancelled
+            }
+            _ => to,
+        };
+        if let Some(label) = with.and_then(|slot| self.joins_failure(to, slot)) {
+            let left = Expr::Leave { label, value: value.map(Box::new) };
+            return vec![self.at_hand(StmtKind::Value(left))];
         }
         self.leave_with(to, with, value)
     }
@@ -38,7 +52,18 @@ impl<'a> Plain<'a> {
         &mut self,
         to: Way,
         with: Option<Slot>,
+        value: Option<Expr>,
+    ) -> Vec<Stmt> {
+        self.deliver(to, with, value, None)
+    }
+
+    /// A group has already selected a concrete error before leaving its enclosing scopes.
+    pub(in crate::form::plain) fn deliver(
+        &mut self,
+        to: Way,
+        with: Option<Slot>,
         mut value: Option<Expr>,
+        known: Option<&str>,
     ) -> Vec<Stmt> {
         let span = self.span;
         let mut lines = Vec::new();
@@ -60,9 +85,19 @@ impl<'a> Plain<'a> {
         for (at, closes) in passed {
             self.frames.truncate(at);
             let was = std::mem::replace(&mut self.jobs.shielded, true);
-            lines.extend(self.lines(closes));
+            let depth = std::mem::replace(&mut self.closing_at, at);
+            let departure = self.departing.take();
+            self.departing = Some((to, with.zip(value.clone())));
+
+            let selected = std::mem::replace(&mut self.selected, known.map(str::to_owned));
+            let body = self.lines(closes);
+            let ends = self.after_close(crate::steps::ends(closes), &mut value, &mut lines, body);
+            self.selected = selected;
+            self.departing = departure;
+            self.closing_at = depth;
             self.jobs.shielded = was;
-            if crate::steps::ends(closes) {
+
+            if ends {
                 self.frames = around;
                 return lines;
             }
@@ -70,9 +105,36 @@ impl<'a> Plain<'a> {
 
         self.frames = around;
         self.span = span;
-        let goes = self.goes(to, with, value);
+        let goes = self.final_exit(to, with, value, known);
         lines.push(self.at_hand(goes));
         lines
+    }
+
+    /// The selected destination after all the intervening scopes have closed.
+    fn final_exit(
+        &mut self,
+        to: Way,
+        with: Option<Slot>,
+        value: Option<Expr>,
+        known: Option<&str>,
+    ) -> StmtKind {
+        match (to, known, value) {
+            (Way::Cancelled, None, Some(value)) if with.is_some() => {
+                let slot = with.unwrap_or_default();
+                let boxed = self.by_error(slot, "closing", |_, name| {
+                    format!("Box::new({name}) as Box<dyn std::error::Error>")
+                });
+                let store = Expr::Written(vec![
+                    Ok("{ let closing = ".into()),
+                    Err(value),
+                    Ok(format!("; __crn_cleanup.replace(Some({boxed})); None }}")),
+                ]);
+                StmtKind::Return(Some(store))
+            }
+
+            (Way::Failed(exit), Some(error), Some(value)) => self.sends(error, value, exit),
+            (_, _, value) => self.goes(to, with, value),
+        }
     }
 
     /// Closes a writer once before dispatching the value and destination from its body.
@@ -82,6 +144,16 @@ impl<'a> Plain<'a> {
         body: &'a [Line],
         closes: &'a [Line],
     ) -> Option<Vec<Stmt>> {
+        if closes.iter().any(|line| {
+            matches!(
+                line.step,
+                crate::steps::Step::Try { .. }
+                    | crate::steps::Step::Make { what: crate::steps::Make::Failed, .. }
+            )
+        }) {
+            return None;
+        }
+
         let exits = Exits::of(way, body, closes, |slot| self.errors_in(slot))?;
         if !self.begins.before(self.number).is_empty() || !self.can_close_after(body) {
             return None;
@@ -170,6 +242,14 @@ impl<'a> Plain<'a> {
             }
             (Way::Again(way), ..) => StmtKind::ContinueAt(self.way_to(way)),
 
+            (Way::Cancelled, Some(_), Some(value)) => {
+                let store = Expr::Written(vec![
+                    Ok("{ __crn_cleanup.replace(Some(Box::new(".into()),
+                    Err(value),
+                    Ok("))); None }".into()),
+                ]);
+                StmtKind::Return(Some(store))
+            }
             (Way::Cancelled, ..) => StmtKind::Return(Some(Expr::name("None"))),
             (Way::Caller, _, value) => self.returned(match self.raises.is_any() {
                 true => Some(Expr::call("Ok", value.unwrap_or(Expr::Unit))),

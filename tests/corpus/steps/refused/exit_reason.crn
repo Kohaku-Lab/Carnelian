@@ -1,0 +1,18 @@
+"""Exit details come together and cannot be stored for later."""
+
+
+class Missing:
+    def __exit__(mutable self, failed: bool):  # wrong
+        print(failed)
+
+
+class CannotHide:
+    def __exit__(mutable self) -> bool:  # wrong
+        return True
+
+
+class Borrowed:
+    def __exit__(mutable self, failed: bool, error: Exception | None):
+        if error is not None:
+            saved = clone(error)  # wrong
+            print(str(saved))

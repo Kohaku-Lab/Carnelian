@@ -32,6 +32,8 @@ pub struct Program {
     pub other_enums: Vec<Enum>,
     /// Errors of imported functions, including the variant names chosen in their own file.
     pub raised: BTreeMap<String, Raised>,
+    /// The additional errors of a cooperative cancellation, by callee.
+    pub cleanup: BTreeMap<String, std::collections::BTreeSet<String>>,
     pub causes: Causes,
     /// Slots whose stored callbacks are made for a crate that can run them off-thread.
     pub threaded: BTreeMap<String, BTreeSet<usize>>,
