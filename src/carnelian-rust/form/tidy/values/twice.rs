@@ -6,6 +6,7 @@ use crate::form::inline::holds;
 use crate::form::questions::Known;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::form::tidy::going::{each_block, each_value};
+use crate::form::tidy::values::adding::adding;
 use crate::form::tidy::values::blocks::{copied_once, one_case};
 use crate::form::tidy::values::chains::{looks_there, once};
 use crate::form::tidy::values::handles::handles;
@@ -50,6 +51,7 @@ pub fn values(lines: &mut Vec<Stmt>, known: &Known) {
                 if name == from && !ty.as_ref().is_some_and(|ty| ty.contains("dyn ")))
         });
         gives_itself(lines);
+        adding(lines, known);
 
         for line in lines.iter_mut() {
             looks_there(line);

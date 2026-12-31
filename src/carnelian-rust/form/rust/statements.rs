@@ -96,15 +96,3 @@ pub struct Arm {
     pub guard: Option<Expr>,
     pub body: Vec<Stmt>,
 }
-
-impl StmtKind {
-    /// `place = value;` for a float, or `place += more;` where the value begins with the place.
-    pub fn compute(place: Expr, value: Expr) -> Self {
-        match value {
-            Expr::Binary { sign: Sign::Op(op), left, right } if left.is_the_place(&place) => {
-                StmtKind::Compute { place, sign: Sign::Op(op), value: *right }
-            }
-            value => StmtKind::Assign { place, value },
-        }
-    }
-}

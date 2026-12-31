@@ -6,7 +6,7 @@ use crate::form::plain::Plain;
 use crate::homes::{Home, Layer};
 use crate::layout::{data_name, handle_name};
 use crate::program::Program;
-use crate::steps::Kind;
+use crate::steps::{Body, Does, Kind, Line, Slot, Step};
 use crate::types::Type;
 
 /// The names of a function by what they are.
@@ -20,6 +20,8 @@ pub struct Known {
     pub lists: HashSet<String>,
     /// Lists whose elements can be copied without running user code.
     pub copyable_lists: HashSet<String>,
+    /// Whether the function uses signs only on numbers, texts and collections.
+    pub has_plain_signs: bool,
     /// The names of handles to objects.
     pub handles: HashSet<String>,
     /// The names of optional ones.
@@ -39,6 +41,8 @@ impl Known {
             known.typed.extend([data_name(&class.name), handle_name(&class.name)]);
         }
 
+        known.has_plain_signs =
+            !plain.body.lines.iter().any(|line| has_own_signs(plain.body, line));
         for (slot, kept) in plain.body.slots.iter().enumerate() {
             let name = plain.names.of(slot).to_owned();
             let home = plain.homes.kinds[slot];
@@ -74,6 +78,15 @@ impl Known {
         }
         known
     }
+}
+
+/// Whether a line, or one below it, uses a sign on a type of a crate, which says itself what signs it has.
+fn has_own_signs(body: &Body, line: &Line) -> bool {
+    let is_foreign = |slot: &Slot| matches!(body.slots[*slot].ty.bare(), Type::Rust(_));
+    if let Step::Call { does: Does::Compute(_), args, .. } = &line.step {
+        return args.iter().any(is_foreign);
+    }
+    line.step.below().into_iter().flatten().any(|line| has_own_signs(body, line))
 }
 
 /// Whether cloning an element only copies a number, text or a generated handle.

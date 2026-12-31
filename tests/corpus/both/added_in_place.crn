@@ -1,0 +1,61 @@
+"""More for a place that has something, with a sign and `=`."""
+
+
+class Player:
+    points: float
+    name: str
+
+    def win(mutable self, points: float):
+        self.points += points
+        self.points *= 2.0
+        self.name += "!"
+
+    def more(mutable self) -> float:
+        self.points += 1.0
+        return self.points
+
+    def twice(mutable self):
+        self.points += self.more()
+        self.points = self.points - self.more()
+
+
+def total(mutable xs: list[float]) -> float:
+    all = 0.0
+    for x in xs:
+        all += x
+    all += all
+    all = all - 1.0
+    all = 1.0 + all
+    xs[0] -= all
+    xs[1] = xs[1] * xs[0]
+    return all
+
+
+def text(parts: list[str]) -> str:
+    made = ""
+    for part in parts:
+        made += part
+        made += "," + part
+        made = made + str(len(made))
+    return made
+
+
+def later(start: float) -> list[float]:
+    found: list[float] = []
+    at = start
+    while at < 4.0:
+        at = at + (at - 0.5)
+        found.append(at)
+    return found
+
+
+def main():
+    own = Player(1.5, "a")
+    own.win(2.0)
+    print(own.points, own.name)
+    own.twice()
+    print(own.points)
+
+    xs = [1.0, 2.5]
+    print(total(xs), xs)
+    print(text(["a", "bc"]), later(1.0))
