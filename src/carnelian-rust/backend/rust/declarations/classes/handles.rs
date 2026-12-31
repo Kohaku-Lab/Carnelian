@@ -24,7 +24,7 @@ pub fn data(out: &mut Rust, one: &Struct) {
     }
 
     if one.ordered_fields {
-        from_fields(out, one, |fields| format!("Self {{ {fields} }}"));
+        from_fields(out, one, |fields| one.filled("Self", fields));
     }
 
     // What a method does is with the data, for an object that stands anywhere.

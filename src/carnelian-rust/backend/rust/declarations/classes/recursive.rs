@@ -58,7 +58,7 @@ fn compare(out: &mut Rust, one: &Struct) {
     line(2, "let mut compare = |x: &Self, y: &Self, work: &mut Vec<_>| {");
 
     for field in &one.fields {
-        let f = &field.name;
+        let f = &field.path;
         if one.links.contains(f) {
             line(3, &format!("match (&x.{f}, &y.{f}) {{"));
             line(4, "(Some(a), Some(b)) => {");

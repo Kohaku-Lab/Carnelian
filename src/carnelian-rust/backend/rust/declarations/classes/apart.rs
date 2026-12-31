@@ -23,7 +23,7 @@ pub fn of_class(out: &mut Rust, one: &Struct) {
         line(1, "const LATE: bool = true;\n");
     }
 
-    let fields: Vec<&str> = one.fields.iter().map(|field| field.name.as_str()).collect();
+    let fields = one.members();
     made(&mut line, "apart_in", &fields);
     if !one.rounds.fields.is_empty() {
         line(0, "");

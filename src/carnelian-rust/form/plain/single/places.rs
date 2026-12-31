@@ -194,6 +194,7 @@ impl Plain<'_> {
         match self.body.slots[of].ty.bare() {
             Type::Distinct(..) => "0".to_owned(),
             Type::Rust(_) => name.to_owned(),
+            Type::Class(class, _) => layout::field_path(self.program, &class.path, name),
             _ => layout::field_name(name),
         }
     }

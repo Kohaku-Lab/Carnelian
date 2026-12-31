@@ -11,7 +11,7 @@ use super::guards::{Reading, Writing};
 use crate::own::Root;
 
 /// A pointer to a cell that several names, and Python, can hold.
-pub struct Pointer<C>(ManuallyDrop<Rc<C>>);
+pub struct Pointer<C: ?Sized>(ManuallyDrop<Rc<C>>);
 
 /// One object that several names, and Python, can hold.
 pub type Shared<T> = Pointer<RefCell<T>>;
@@ -47,7 +47,7 @@ pub fn place<T>(one: &Shared<T>) -> *const () {
     HandleExt::place(one)
 }
 
-impl<C> Pointer<C> {
+impl<C: ?Sized> Pointer<C> {
     /// Wraps a counted pointer.
     #[inline(always)]
     pub(crate) fn from_rc(rc: Rc<C>) -> Self {
@@ -117,7 +117,7 @@ impl<T> Shared<T> {
     }
 }
 
-impl<C> Clone for Pointer<C> {
+impl<C: ?Sized> Clone for Pointer<C> {
     #[inline(always)]
     fn clone(&self) -> Self {
         require();
@@ -125,7 +125,7 @@ impl<C> Clone for Pointer<C> {
     }
 }
 
-impl<C> Drop for Pointer<C> {
+impl<C: ?Sized> Drop for Pointer<C> {
     /// Lets go of the object. A detached thread leaves it alone, and it is never freed.
     #[inline(always)]
     fn drop(&mut self) {

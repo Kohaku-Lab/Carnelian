@@ -30,6 +30,8 @@ pub struct Shared {
     any: ClassRequests,
     /// The classes that others are a kind of.
     parents: ClassRequests,
+    /// For each trait that Rust derives the classes whose part in others needs it.
+    derived: BTreeMap<String, ClassRequests>,
     records: Records,
     shown: ClassRequests,
     needs: Needs,
@@ -57,6 +59,22 @@ impl Shared {
                 self.parents.note_named(here, parent);
             }
         }
+        self.note_derived(program, here);
+    }
+
+    /// Notes what the classes above another one have to derive for it.
+    fn note_derived(&mut self, program: &Program, here: &Path) {
+        let all = || program.classes.iter().chain(&program.others);
+        let parent = |of: &str| all().find(|one| one.name.path == of)?.parent.as_deref();
+
+        for class in program.classes.iter().filter(|one| !one.is_error) {
+            for above in std::iter::successors(class.parent.as_deref(), |of| parent(of)) {
+                for name in &class.derives {
+                    let wanted = self.derived.entry(name.clone()).or_default();
+                    wanted.note_named(here, above);
+                }
+            }
+        }
     }
 
     /// Tells a program which of the classes that it knows have others below them somewhere in the project.
@@ -64,6 +82,15 @@ impl Shared {
         let all = program.classes.iter().chain(&program.others).map(|one| &one.name.path);
         let found = all.filter(|name| self.parents.has(here, name)).cloned().collect();
         program.parents = found;
+
+        for (name, wanted) in &self.derived {
+            let mut all = program.classes.iter_mut().chain(&mut program.others);
+            while let Some(class) = all.find(|one| wanted.has(here, &one.name.path)) {
+                if !class.derives.contains(name) {
+                    class.derives.push(name.clone());
+                }
+            }
+        }
 
         for (key, entry) in &mut program.library {
             let all = entry.0.classes.iter().map(|one| &one.name.path);

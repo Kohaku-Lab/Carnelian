@@ -2,6 +2,7 @@
 //!
 //! - `at`: where a thing is, whether that is behind a pointer or inside of something else
 //! - `guards`: what a place lends
+//! - `kin`: pointers to an object of a class or of one below it
 //! - `root`: a pointer to something with such parts, which knows the names for them
 //! - `parts`: names for an item of a list, a value of a dict and a field, and the way to each
 //! - `lent`: what a caller only lends, as a place
@@ -15,6 +16,7 @@ mod given;
 mod guards;
 #[cfg(feature = "python")]
 pub mod handed;
+pub mod kin;
 mod lent;
 pub mod moving;
 mod parts;

@@ -1,4 +1,4 @@
-//! Data records, their shared handles, and the alternatives of each enum.
+//! Data records and their shared handles.
 
 use crate::form::declarations::file::File;
 use crate::form::declarations::traits::abilities;
@@ -21,17 +21,13 @@ impl File<'_> {
         abilities.is_error = one.is_error;
         let methods = self.methods(&one.name, &one.kept, &one.methods, &mut abilities);
 
-        let mut fields = self.fields(&one.fields, one.span, None);
+        let mut fields = self.members(one);
         let defaults = self.initializers(one, &mut fields);
         let mut record = words::record(self.program, &one.name);
         words::fields(&mut record, self.path, one, &fields, |param| self.default_value(param));
 
         let direct = one.made_directly().filter(|_| Nicer::chosen().constructors);
         let maker = self.maker(one, direct);
-        let mut can = derives(&one.derives, one.is_equal && !one.says.equal, false);
-        if one.fields.iter().any(|f| f.ty.has(&|ty| matches!(ty, Type::Function(_)))) {
-            can.retain(|name| name != "Debug");
-        }
 
         rust::Struct {
             public: is_public(&one.name),
@@ -41,6 +37,8 @@ impl File<'_> {
             doc: one.doc.clone(),
             consts: self.constants(&one.consts),
             fields,
+            above: self.parts_above(one),
+            is_open: self.program.parents.contains(&one.name.path),
             record,
 
             maker,
@@ -48,7 +46,7 @@ impl File<'_> {
             ordered_fields: one.ordered_fields(),
             defaults,
 
-            can,
+            can: derived(one),
             links: recursive_fields(one),
             rounds: self.rounds(one),
             auto_eq: one.is_equal && !one.says.equal,
@@ -103,55 +101,6 @@ impl File<'_> {
         all
     }
 
-    /// The payload of each variant is laid out independently, in source order.
-    pub fn enumeration(&mut self, one: &program::Enum) -> rust::Enum {
-        let name = layout::type_name(&one.name);
-        let mut abilities = abilities(name.clone(), one.says, &[], one.span);
-        abilities.is_plain = one.ty.is_plain();
-        let methods = self.methods(&one.name, &one.kept, &one.methods, &mut abilities);
-
-        let variants = one
-            .variants
-            .iter()
-            .map(|case| rust::Variant {
-                name: layout::variant_name(&case.name),
-                written: case.name.clone(),
-                fields: self.fields(&case.parts, case.span, Some(&one.name)),
-                span: case.span,
-            })
-            .collect();
-
-        let union = self.union(one);
-        let equal =
-            one.is_equal && !one.says.equal && !union.as_ref().is_some_and(|u| u.compare_numbers);
-        let mut can = derives(&one.derives, equal, abilities.is_plain);
-        if one.ty.is_key() && !one.says.hash && equal {
-            for name in ["Eq", "Hash"] {
-                if !can.iter().any(|item| item == name) {
-                    can.push(name.to_owned());
-                }
-            }
-        }
-
-        rust::Enum {
-            name,
-            public: is_public(&one.name),
-            written: short(&one.name).to_owned(),
-            doc: one.doc.clone(),
-            can,
-            abilities,
-            variants,
-            goes_round: self.program.holds_itself(&one.name),
-            methods,
-            is_shown: false,
-            consts: self.constants(&one.consts),
-
-            union,
-            record: words::record(self.program, &one.name),
-            span: one.span,
-        }
-    }
-
     /// The fields that a copy of an object gets when others can point to it: all that lead anywhere, if one
     /// may lead back.
     fn rounds(&self, one: &program::Class) -> rust::Rounds {
@@ -161,26 +110,17 @@ impl File<'_> {
         }
 
         let is_end = |ty: &Type| ty.is_plain() || matches!(ty, Type::Str | Type::Bytes);
-        let all = one.fields.iter().filter(|field| !is_end(&field.ty));
-        let fields = all.map(|field| layout::field_name(&field.name)).collect();
+        let above = layout::parts_above(self.program, one).into_iter().next();
+        let count = above.as_ref().map_or(0, |(_, _, count)| *count);
+        let (from_above, own) = one.fields.split_at(count);
+
+        // What it has from above is one part of it.
+        let has_more = from_above.iter().any(|field| !is_end(&field.ty));
+        let above = above.filter(|_| has_more).map(|(name, ..)| name);
+        let all = own.iter().filter(|field| !is_end(&field.ty));
+        let own = all.map(|field| layout::field_name(&field.name));
+        let fields = above.into_iter().chain(own).collect();
         rust::Rounds { fields, owns_keys }
-    }
-
-    /// A union has one variant per type. Different numeric variants compare by value.
-    fn union(&mut self, one: &program::Enum) -> Option<rust::Union> {
-        let members = &one.ty.union()?.members;
-        let aliases = self.program.union_names.get(&one.name).into_iter().flatten();
-        let compare_numbers = members.iter().filter(|ty| ty.is_number()).count() > 1;
-        if members.contains(&Type::Int) && members.contains(&Type::Float) {
-            self.helpers.insert(rust::Helper::Exact);
-        }
-
-        Some(rust::Union {
-            aliases: aliases.map(|s| layout::type_name(s)).collect(),
-            compare_numbers,
-            hash_numbers: compare_numbers && one.ty.is_key(),
-            ..rust::Union::default()
-        })
     }
 
     /// A class's display wrappers, after all the functions have said what they show.
@@ -192,18 +132,8 @@ impl File<'_> {
         }
     }
 
-    /// An enum's payloads are already borrowed by the match in its representation.
-    pub fn show_enum(&mut self, one: &program::Enum, made: &mut rust::Enum) {
-        made.is_shown = self.shown.contains(&one.name);
-        if made.is_shown {
-            for (case, variant) in one.variants.iter().zip(&mut made.variants) {
-                self.show_fields(&case.parts, &mut variant.fields, "", false);
-            }
-        }
-    }
-
     /// Bytes need a wrapper because the Rust type alone also means a list of small numbers.
-    fn show_fields(
+    pub(super) fn show_fields(
         &mut self,
         parts: &[Param],
         fields: &mut [rust::Field],
@@ -215,7 +145,7 @@ impl File<'_> {
             let value = if foreign && !field.public {
                 Expr::Name(format!("*self.__crn_field_{}()", field.written))
             } else {
-                let name = if prefix.is_empty() { &field.local } else { &field.name };
+                let name = if prefix.is_empty() { &field.local } else { &field.path };
                 Expr::Name(format!("{prefix}{name}"))
             };
             let value = if field.is_plain || prefix.is_empty() { value } else { value.borrow() };
@@ -224,7 +154,7 @@ impl File<'_> {
     }
 
     /// Names for storage and bindings, and types in declaration order.
-    fn fields(&self, parts: &[Param], span: Span, of: Option<&str>) -> Vec<rust::Field> {
+    pub(super) fn fields(&self, parts: &[Param], span: Span, of: Option<&str>) -> Vec<rust::Field> {
         let mut taken =
             self.program.consts.iter().map(|one| layout::const_name(&one.name)).collect();
         parts
@@ -236,6 +166,7 @@ impl File<'_> {
                 rust::Field {
                     public: is_public(&part.name),
                     name: layout::field_name(&part.name),
+                    path: layout::field_name(&part.name),
                     local,
                     written: part.name.clone(),
 
@@ -256,8 +187,17 @@ impl File<'_> {
     }
 }
 
+/// The traits that Rust derives for the data of a class. A function in it cannot be shown.
+fn derived(one: &program::Class) -> Vec<String> {
+    let mut can = derives(&one.derives, one.is_equal && !one.says.equal, false);
+    if one.fields.iter().any(|field| field.ty.has(&|ty| matches!(ty, Type::Function(_)))) {
+        can.retain(|name| name != "Debug");
+    }
+    can
+}
+
 /// The traits derived directly on the data.
-fn derives(explicit: &[String], equal: bool, copy: bool) -> Vec<String> {
+pub(super) fn derives(explicit: &[String], equal: bool, copy: bool) -> Vec<String> {
     let mut can = explicit.to_vec();
     for (needed, name) in [(true, "Clone"), (true, "Debug"), (copy, "Copy"), (equal, "PartialEq")] {
         if needed && !can.iter().any(|one| one == name) {

@@ -59,6 +59,12 @@ fn implementation(out: &mut Rust, one: &Struct, has_constructor: bool) {
     out.line(0, "}", origin);
 }
 
+/// What says that the fields from above stand beside the others, for those who write or read them all.
+const FLATTENED: [(&[&str], &str); 2] = [
+    (&["serde::Serialize", "serde::Deserialize"], "#[serde(flatten)]"),
+    (&["clap::Parser", "clap::Args"], "#[command(flatten)]"),
+];
+
 /// Writes what an object holds, behind the type that everybody who has it shares, if they do.
 fn holds(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
@@ -69,7 +75,7 @@ fn holds(out: &mut Rust, one: &Struct) {
     let traits = derive.cloned().collect::<Vec<_>>().join(", ");
 
     out.line(0, &format!("#[derive({traits})]"), origin);
-    if one.fields.iter().any(|field| has_upper(&field.name)) {
+    if one.own_fields().iter().any(|field| has_upper(&field.name)) {
         out.line(0, "#[allow(non_snake_case)]", origin);
     }
     if is_lower_type(&one.data) || has_lower_type_param(&one.abilities.args) {
@@ -79,15 +85,34 @@ fn holds(out: &mut Rust, one: &Struct) {
     let holds = &one.abilities.holds;
     let word = if one.public { "pub " } else { "pub(crate) " };
     out.line(0, &format!("{word}struct {}{holds} {{", one.data), origin);
-    for field in &one.fields {
-        let text = format!("{}{}: {},", public(field.public), field.name, field.ty);
-        out.line(1, &text, Some(field.span));
-    }
+    members(out, one);
     out.line(0, "}\n", origin);
 
     if one.is_shared {
         handle(out, one);
         super::handles::data(out, one);
+    }
+}
+
+/// Writes the part that an object has from the class above, and its own fields.
+fn members(out: &mut Rust, one: &Struct) {
+    if let Some(above) = one.above.first() {
+        let is_for = |of: &[&str]| one.can.iter().any(|can| of.contains(&can.as_str()));
+        for (_, line) in FLATTENED.iter().filter(|(of, _)| is_for(of)) {
+            out.line(1, line, Some(one.span));
+        }
+        let text = format!("pub(crate) {}: {},", above.name, above.ty);
+        out.line(1, &text, Some(one.span));
+    }
+
+    for field in one.own_fields() {
+        // A class below in another file makes this part, too.
+        let word = match public(field.public) {
+            "" if one.is_open => "pub(crate) ",
+            word => word,
+        };
+        let text = format!("{word}{}: {},", field.name, field.ty);
+        out.line(1, &text, Some(field.span));
     }
 }
 
@@ -107,13 +132,10 @@ fn handle(out: &mut Rust, one: &Struct) {
 }
 
 /// An object with these fields.
-fn made(one: &Struct, fields: &str) -> String {
-    let fields = format!("{{ {fields} }}").replace("{  }", "{}");
+fn made(one: &Struct, fields: &[String]) -> String {
     match one.is_shared {
-        true => {
-            format!("Self::from({} {fields})", one.data)
-        }
-        false => format!("Self {fields}"),
+        true => format!("Self::from({})", one.filled(&one.data, fields)),
+        false => one.filled("Self", fields),
     }
 }
 
@@ -154,15 +176,13 @@ pub(super) fn default_new(out: &mut Rust, one: &Struct) {
             out.line(1, "#[allow(non_snake_case)]", origin);
         }
         out.line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")), origin);
-        let fields = names.join(", ");
-        let object = format!("Self {{ {fields} }}").replace("{  }", "{}");
-        out.line(2, &object, origin);
+        out.line(2, &one.filled("Self", &names), origin);
         out.line(1, "}", origin);
     });
 }
 
 /// Writes the constructor that gets the fields of other files, too, also those that these cannot name.
-pub(super) fn from_fields(out: &mut Rust, one: &Struct, made: impl Fn(&str) -> String) {
+pub(super) fn from_fields(out: &mut Rust, one: &Struct, made: impl Fn(&[String]) -> String) {
     let origin = Some(one.span);
     let args = one.fields.iter().map(|field| format!("{}: {}", field.local, field.ty));
     let fields: Vec<_> = one.fields.iter().map(|field| field.with_local()).collect();
@@ -173,7 +193,7 @@ pub(super) fn from_fields(out: &mut Rust, one: &Struct, made: impl Fn(&str) -> S
     }
     let args = args.collect::<Vec<_>>().join(", ");
     out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
-    out.line(2, &made(&fields.join(", ")), origin);
+    out.line(2, &made(&fields), origin);
     out.line(1, "}", origin);
 }
 

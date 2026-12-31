@@ -83,9 +83,9 @@ fn fields_shown(out: &mut Rust, one: &Struct, is_foreign: bool, deep: usize) {
             }
 
             None if one.is_shared => {
-                line(&format!("crn::Repr::write(&self.borrow().{}, out);", field.name));
+                line(&format!("crn::Repr::write(&self.borrow().{}, out);", field.path));
             }
-            None => line(&format!("crn::Repr::write(&self.{}, out);", field.name)),
+            None => line(&format!("crn::Repr::write(&self.{}, out);", field.path)),
         }
     }
     line("*out += \")\";");
@@ -129,10 +129,10 @@ fn readers(out: &mut Rust, one: &Struct) {
 
         if one.is_shared {
             line(1, &format!("{reader} -> std::cell::Ref<'_, {}> {{", field.ty));
-            line(2, &format!("std::cell::Ref::map(self.0.borrow(), |one| &one.{})", field.name));
+            line(2, &format!("std::cell::Ref::map(self.0.borrow(), |one| &one.{})", field.path));
         } else {
             line(1, &format!("{reader} -> &{} {{", field.ty));
-            line(2, &format!("&self.{}", field.name));
+            line(2, &format!("&self.{}", field.path));
         }
         line(1, "}");
     }

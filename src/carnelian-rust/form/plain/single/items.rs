@@ -4,7 +4,6 @@ use crate::contracts::Moves;
 use crate::form::plain::Plain;
 use crate::form::rust::Expr;
 use crate::homes::{Home, Layer};
-use crate::layout;
 use crate::steps::{Link, Place, Slot};
 use crate::types::Type;
 
@@ -33,7 +32,7 @@ impl Plain<'_> {
             Link::Item(at) => ("Item", self.name(*at)),
             Link::Key(key) => ("Entry", self.another(*key)),
             Link::Field(field) => {
-                let name = layout::field_name(field);
+                let name = self.field(place.root, field);
                 let way = |sign: &str| Expr::Name(format!("|one| {sign}one.{name}"));
                 let args = vec![of, Expr::Text(field.clone()), way("&"), way("&mut ")];
                 return Expr::Call { function: "carnelian_std::own::Field::new".to_owned(), args };

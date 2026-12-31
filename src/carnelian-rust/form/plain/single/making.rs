@@ -5,7 +5,7 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Why};
 use crate::homes::{From, Home};
 use crate::layout;
-use crate::program::is_public;
+use crate::program::{is_public, Class, Program};
 use crate::steps::{Line, Make, Slot};
 use crate::types::{is_of_project, Type};
 
@@ -19,9 +19,7 @@ impl Plain<'_> {
         };
 
         if is_of_project(class) {
-            let names = one.fields.iter().map(|field| layout::field_name(&field.name));
-            let fields = names.zip(args).collect();
-            return Expr::Record { name: layout::data_name(&one.name), fields };
+            return record(self.program, one, layout::data_name(&one.name), args);
         }
 
         // It gets its first pointer right here where it needs one.
@@ -176,14 +174,33 @@ impl Plain<'_> {
             return self.no_rust("an object of a class of another file");
         };
 
-        let names = one.fields.iter().map(|field| layout::field_name(&field.name));
-        let fields = names.zip(parts).collect();
-        if one.name.is_error {
-            return Expr::Record { name: "Self".to_owned(), fields };
-        }
-        let name = layout::data_name(&one.name);
-        Expr::Record { name, fields }
+        let name = match one.name.is_error {
+            true => "Self".to_owned(),
+            false => layout::data_name(&one.name),
+        };
+        record(self.program, one, name, parts)
     }
+}
+
+/// The data of a class with a value for each field. What it has from the class above is one part of it.
+fn record(program: &Program, class: &Class, name: String, mut values: Vec<Expr>) -> Expr {
+    let names = class.fields.iter().map(|field| layout::field_name(&field.name));
+    let mut names: Vec<String> = names.collect();
+    let above = layout::parts_above(program, class);
+
+    let mut part: Option<Expr> = None;
+    let mut done = 0;
+    for (at, (_, ty, count)) in above.iter().enumerate().rev() {
+        let own = names.drain(..count - done).zip(values.drain(..count - done));
+        let inner = part.take().map(|one| (above[at + 1].0.clone(), one));
+        let fields = inner.into_iter().chain(own).collect();
+        part = Some(Expr::Record { name: ty.clone(), fields });
+        done = *count;
+    }
+
+    let inner = part.map(|one| (above[0].0.clone(), one));
+    let fields = inner.into_iter().chain(names.into_iter().zip(values)).collect();
+    Expr::Record { name, fields }
 }
 
 /// One of several types as one of more types.

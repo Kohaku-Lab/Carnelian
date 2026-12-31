@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::check::{methods_name, INIT};
+use crate::check::methods_name;
 use crate::form::declarations::file::File;
 use crate::form::declarations::functions::{bound, brackets};
 use crate::form::nicer::Nicer;
@@ -11,7 +11,7 @@ use crate::homes::{name_of, Home};
 use crate::layout;
 use crate::program::{self, is_public, Says};
 use crate::source::Span;
-use crate::types::{in_file, Type, TypeParam};
+use crate::types::{Type, TypeParam};
 
 /// A read-only text extension can be called on a slice as well as a String.
 pub fn on_str(one: &program::Added) -> bool {
@@ -47,54 +47,6 @@ impl File<'_> {
             methods: methods.collect(),
             span: one.span,
         }
-    }
-
-    /// The trait and implementations needed by each `any Class` in this file.
-    pub fn kinds(&mut self) -> Vec<rust::Kinds> {
-        let program = self.program;
-        let classes = program.classes.iter().chain(&program.others);
-        let by_name: std::collections::BTreeMap<_, _> =
-            classes.map(|class| (class.name.path.as_str(), class)).collect();
-        let mut all = Vec::new();
-
-        for name in &program.any_classes {
-            let Some(&base) = by_name.get(name.as_str()) else { continue };
-
-            let kinds = program
-                .classes
-                .iter()
-                .filter(|class| is_kind(class, name, &by_name))
-                .map(|c| (layout::handle_name(&c.name), c.span))
-                .collect();
-
-            let fields = base
-                .fields
-                .iter()
-                .map(|p| (layout::field_name(&p.name), layout::field(p), p.ty.is_plain()))
-                .collect();
-
-            let methods = base
-                .methods
-                .iter()
-                .filter(|m| in_family(m))
-                .map(|m| self.head(m, Some(name)))
-                .collect();
-
-            all.push(rust::Kinds {
-                name: layout::any_name(name, true),
-                of: layout::handle_name(&base.name),
-                is_shared: !base.is_error,
-                public: is_public(name),
-                defines: !in_file(name),
-                above: base.kept.iter().map(|t| layout::type_name(t)).collect(),
-
-                fields,
-                methods,
-                kinds,
-                span: base.span,
-            });
-        }
-        all
     }
 
     /// A method shared with a class above also has a place in that family's trait.
@@ -177,32 +129,6 @@ fn forward(contract: &str, method: &rust::Function) -> rust::Function {
     let value = rust::Expr::Call { function, args };
     result.body = vec![rust::Stmt { span: method.span, kind: rust::StmtKind::Return(Some(value)) }];
     result
-}
-
-/// Instance methods available on a family, excluding the copies made for `super()`.
-fn in_family(method: &program::Function) -> bool {
-    method.contract.is_none()
-        && method.above_of.is_none()
-        && method.receiver.is_some()
-        && method.generics.is_empty()
-        && method.name != INIT
-        && !method.name.starts_with("__")
-}
-
-/// Whether a class belongs to this family.
-fn is_kind(
-    class: &program::Class,
-    name: &str,
-    classes: &std::collections::BTreeMap<&str, &program::Class>,
-) -> bool {
-    let mut current = Some(class);
-    while let Some(one) = current {
-        if one.name.path == name {
-            return true;
-        }
-        current = one.parent.as_deref().and_then(|p| classes.get(p).copied());
-    }
-    false
 }
 
 /// Traits supplied by a type's special methods and the bounds on its open types.

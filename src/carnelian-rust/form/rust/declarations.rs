@@ -1,6 +1,6 @@
 //! The types and functions of a file.
 
-use crate::form::rust::{Expr, Function, Rounds};
+use crate::form::rust::{Above, Expr, Function, Rounds};
 use crate::source::Span;
 
 /// `struct name { fields }`, with a function `new` that takes a value for each field.
@@ -14,7 +14,12 @@ pub struct Struct {
     /// The text that says what it is for.
     pub doc: Option<String>,
     pub consts: Vec<Const>,
+    /// All of its fields, those of the classes above first.
     pub fields: Vec<Field>,
+    /// The parts that it has from the classes above, the nearest first.
+    pub above: Vec<Above>,
+    /// Whether others in the project are a kind of it, which make its part themselves.
+    pub is_open: bool,
     pub record: Record,
     /// What makes one, if that does more than to take its fields.
     pub maker: Option<Function>,
@@ -143,27 +148,6 @@ pub struct Added {
     pub span: Span,
 }
 
-/// The trait of a class of which the program says `any`, and every kind of that class.
-#[derive(Clone, Debug)]
-pub struct Kinds {
-    /// Whether everybody who has such an object shares it, so that a field has to be looked up in it.
-    pub is_shared: bool,
-    pub public: bool,
-    /// Whether this file defines the trait itself, or only implements one from another file.
-    pub defines: bool,
-    pub name: String,
-    /// The name of the class.
-    pub of: String,
-    /// The traits that every kind of it has besides.
-    pub above: Vec<String>,
-    /// The name of each field, what gives a look at it, and whether that is a copy.
-    pub fields: Vec<(String, String, bool)>,
-    pub methods: Vec<Function>,
-    /// The name of each kind, and where that stands.
-    pub kinds: Vec<(String, Span)>,
-    pub span: Span,
-}
-
 /// `enum name { variants }`.
 #[derive(Clone, Debug)]
 pub struct Enum {
@@ -229,6 +213,8 @@ pub struct ErrorSet {
 pub struct Field {
     pub public: bool,
     pub name: String,
+    /// The way to it from the data, also through the parts from above.
+    pub path: String,
     /// The name of a local variable or parameter that holds its value.
     pub local: String,
     /// Its name in the program.

@@ -23,7 +23,6 @@ impl<T> Root<T> {
     }
 
     /// Where the thing is.
-    #[cfg(feature = "python")]
     #[inline]
     pub(super) fn cell(&self) -> &RefCell<T> {
         &self.inside

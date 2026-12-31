@@ -1,6 +1,7 @@
 //! Rust, as far as the compiler writes it.
 
 mod declarations;
+mod family;
 mod functions;
 mod helpers;
 mod module;
@@ -11,9 +12,10 @@ mod statements;
 mod values;
 
 pub use declarations::{
-    Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Kinds, Record, RecordField, Struct,
-    Union, Variant,
+    Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Record, RecordField, Struct, Union,
+    Variant,
 };
+pub use family::{Above, Kind, Kinds};
 pub use functions::{Function, Param, Producer};
 pub use helpers::Helper;
 pub use module::{

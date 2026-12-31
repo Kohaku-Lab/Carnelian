@@ -1,12 +1,14 @@
 //! The Rust representation of a type in a given home.
 
 mod abilities;
+mod family;
 mod names;
 mod types;
 mod wrapping;
 
 pub use crate::types::rust::{copy_name, has_upper, is_lower_type};
 pub use abilities::{abilities, goes_between_threads, Abilities};
+pub use family::{field_path, parts_above};
 /// The trait of whatever leads to a thing that stands right inside of another one.
 pub const PARTS: &str = "carnelian_std::own::At";
 

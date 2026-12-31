@@ -43,7 +43,7 @@ pub fn fields(
         .filter(|(p, _)| is_public(&p.name))
         .map(|(param, field)| RecordField {
             name: param.name.clone(),
-            rust: field.name.clone(),
+            rust: field.path.clone(),
             default: if reads { default(param) } else { None },
             optional: matches!(param.ty, Type::Maybe(_)),
         })

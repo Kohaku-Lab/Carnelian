@@ -6,8 +6,7 @@ use crate::backend::rust::declarations::classes::apart;
 use crate::backend::rust::declarations::functions::{head, public};
 use crate::backend::rust::declarations::open::test_type;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::Kinds;
-use crate::source::Span;
+use crate::form::rust::{Kind, Kinds};
 
 /// Writes the trait of a class of which the program says `any`, and that every kind of it has that.
 pub fn kinds(
@@ -46,30 +45,25 @@ pub fn kinds(
         }
     }
 
-    for (kind, span) in &one.kinds {
-        kind_of(out, one, (kind, *span), parents);
+    for kind in &one.kinds {
+        kind_of(out, one, kind, parents);
     }
 }
 
 /// Writes that one class is a kind of another.
-fn kind_of(
-    out: &mut Rust,
-    one: &Kinds,
-    (kind, span): (&str, Span),
-    parents: Option<&BTreeMap<String, String>>,
-) {
-    let name = &one.name;
+fn kind_of(out: &mut Rust, one: &Kinds, of: &Kind, parents: Option<&BTreeMap<String, String>>) {
+    let (name, kind, span) = (&one.name, of.name.as_str(), of.span);
     out.line(0, &format!("\nimpl {name} for {kind} {{"), Some(span));
     if let Some(parents) = parents {
         test_type(out, Some((kind, parents)), span);
     }
 
-    for (field, ty, is_plain) in &one.fields {
+    for ((field, ty, is_plain), path) in one.fields.iter().zip(&of.fields) {
         let value = match (one.is_shared, is_plain) {
-            (true, true) => format!("self.borrow().{field}"),
-            (true, false) => format!("self.borrow().{field}.clone()"),
-            (false, true) => format!("self.{field}"),
-            (false, false) => format!("&self.{field}"),
+            (true, true) => format!("self.borrow().{path}"),
+            (true, false) => format!("self.borrow().{path}.clone()"),
+            (false, true) => format!("self.{path}"),
+            (false, false) => format!("&self.{path}"),
         };
         out.line(1, &format!("fn {field}(&self) -> {ty} {{"), Some(span));
         out.line(2, &value, Some(span));
