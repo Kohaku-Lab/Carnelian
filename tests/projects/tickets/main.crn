@@ -1,0 +1,45 @@
+"""Issue numbered tickets and report how many customers have checked in."""
+
+from rust.axum import Json, Router, serve
+from rust.axum.extract import State
+from rust.axum.routing import get, post
+from rust.serde import Deserialize, Serialize
+from rust.std.sync import Arc
+from rust.std.sync.atomic import AtomicI64, Ordering
+from rust.tokio.net import TcpListener
+
+
+@derive(Deserialize)
+class Customer:
+    """A customer joining the queue."""
+    name: str
+
+
+@derive(Serialize)
+class Ticket:
+    """A customer's place in line."""
+    name: str
+    number: int
+
+
+async def issue(counter: State[Arc[AtomicI64]], body: Json[Customer]) -> Json[Ticket]:
+    """Give the next ticket to the customer in the request."""
+    number = counter[0].fetch_add(1, Ordering.Relaxed) + 1
+    return Json(Ticket(body[0].name, number))
+
+
+async def issued(counter: State[Arc[AtomicI64]]) -> Json[int]:
+    """The number of tickets issued so far."""
+    return Json(counter[0].load(Ordering.Relaxed))
+
+
+async def main():
+    """Serve both routes on the same local address."""
+    counter = Arc(AtomicI64(0))
+    tickets: Router[Arc[AtomicI64]] = Router()
+    routes = tickets.route("/tickets", post(issue)).route("/issued", get(issued))
+    app: Router = routes.with_state(counter)
+
+    listener = await TcpListener.bind("127.0.0.1:0") or stop
+    print(listener.local_addr() or stop)
+    await serve(listener, app) or stop

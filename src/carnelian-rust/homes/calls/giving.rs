@@ -85,7 +85,11 @@ impl Flow<'_> {
                 self.changes(*arg);
             }
         }
-        self.any_of(args)
+        let mut owned = self.any_of(args);
+        if call.looks_into.is_empty() && !call.lends_items() {
+            owned.endpoints.clear();
+        }
+        owned
     }
 
     /// A call: first what it changes, then what it keeps, and then what it gives.
@@ -246,6 +250,11 @@ impl Flow<'_> {
 
         let as_here = |owned: &Owned| {
             let mut here = Owned::default();
+            for &i in &owned.endpoints {
+                if let Some(&arg) = args.get(i) {
+                    here.also(&self.of(arg));
+                }
+            }
             owned.itself.iter().for_each(|(owner, ty)| here.joins(&given(owner, ty)));
             owned.inside.iter().for_each(|(owner, ty)| here.takes_in(&given(owner, ty)));
             here

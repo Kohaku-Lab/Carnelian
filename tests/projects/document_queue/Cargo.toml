@@ -1,0 +1,14 @@
+[package]
+name = "document-queue"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "document-queue"
+path = "main.rs"
+
+[dependencies]
+crossbeam-channel = "=0.5.17"

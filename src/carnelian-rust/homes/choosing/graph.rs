@@ -136,16 +136,17 @@ impl<'a> Builder<'a> {
                 first(body, after)
             }
 
-            // Its lines may run any number of times from now on, and leave only itself.
-            Step::Make { what: Make::Closure { body, .. }, .. } => {
+            // A one-shot callback has no edge from the end of its body to the beginning.
+            Step::Make { what: Make::Closure { body, once, .. }, .. } => {
                 let around = std::mem::take(&mut self.around);
-                let again = [after.to_vec(), first(body, after)].concat();
+                let next = [after.to_vec(), first(body, after)].concat();
+                let again = if *once { after.to_vec() } else { next.clone() };
                 let ways = [Way::Caller, Way::Failed(Exit::Caller)];
                 let ways = ways.into_iter().map(|way| (way, again.clone())).collect();
 
                 self.inside(ways, None, |builder| builder.block(body, &again));
                 self.around = around;
-                again
+                next
             }
 
             _ => after.to_vec(),

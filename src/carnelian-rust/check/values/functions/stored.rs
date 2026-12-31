@@ -18,6 +18,8 @@ struct Stored<'a> {
     loops: Vec<Span>,
     /// Writes to a name itself, not to the object it names.
     assignments: Vec<(VarId, usize)>,
+    /// The captures taken at the creation of a once-only foreign callback.
+    moved: BTreeSet<(usize, VarId)>,
 }
 
 impl Checker {
@@ -93,6 +95,9 @@ impl Checker {
     fn check_captures(&mut self, closure: &Closure, span: Span, stored: &Stored) {
         for seen in &closure.looks {
             let Some(var) = seen.root() else { continue };
+            if stored.moved.contains(&(span.start, var)) {
+                continue;
+            }
             let variable = &self.vars[var];
             let name = variable.name.clone();
 
@@ -200,6 +205,16 @@ impl<'a> Stored<'a> {
         }
     }
 
+    /// The Rust resources that leave at the creation of a direct callback.
+    fn moved_inputs(&mut self, arg: &Expr) {
+        let ExprKind::Closure(closure) = &arg.kind else { return };
+        for capture in &closure.looks {
+            if let Some(i) = capture.root().filter(|_| matches!(capture.ty, Type::Rust(_))) {
+                self.moved.insert((arg.span.start, i));
+            }
+        }
+    }
+
     /// Distinguishes calling or lending a function from storing it.
     fn value(&mut self, value: &'a Expr, keeps: bool) {
         match &value.kind {
@@ -219,8 +234,13 @@ impl<'a> Stored<'a> {
                 if let Some(of) = &call.of {
                     self.value(of, false);
                 }
+
                 for (arg, shape) in call.args.iter().zip(&call.takes) {
                     let retained = matches!(shape, Shape::Function(one) if one.bounds.is_static);
+                    let once = matches!(shape, Shape::Function(one) if one.bounds.kind == crate::imports::CallKind::FnOnce);
+                    if retained && once {
+                        self.moved_inputs(arg);
+                    }
                     self.value(arg, retained);
                 }
                 return;

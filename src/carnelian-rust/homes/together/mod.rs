@@ -10,6 +10,7 @@ mod batch;
 mod callbacks;
 mod causes;
 mod contexts;
+mod handlers;
 mod overlap;
 
 pub use batch::crosses;

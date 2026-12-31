@@ -247,7 +247,7 @@ impl Checker {
     /// Checks that a function can fail with the type at this path.
     fn is_an_error(&self, path: &str, sig: &Signature, known: &Chosen) -> Result<(), String> {
         let concrete = self.can_stop_with(path, &sig.error_args, known);
-        if path == IO_ERROR || path == UNIT_ERROR || concrete {
+        if matches!(path, IO_ERROR | UNIT_ERROR | crate::imports::PANIC_ERROR) || concrete {
             return Ok(());
         }
 

@@ -79,12 +79,19 @@ impl Plain<'_> {
         self.rust_call(call, args)
     }
 
+    /// A registration taking a named function by value.
+    fn register_handler(&self, path: &str, handler: &str) -> Expr {
+        let name = self.program.handlers.get(handler).map_or(handler, String::as_str);
+        Expr::call(path, Expr::name(&layout::name(name)))
+    }
+
     /// A function, method, associated item or field.
     fn rust_call(&mut self, call: &RustCall, mut args: Vec<Expr>) -> Expr {
         let types = generic_args(&call.types);
         let path = match &call.name {
             RustName::Path(path) | RustName::Tuple(path) => path.clone(),
             RustName::Constant(path) => return Expr::name(path),
+            RustName::Handler(path, handler) => return self.register_handler(path, handler),
             RustName::OfTrait(path, name) => format!("{path}::{}", layout::name(name)),
             RustName::Associated(ty, path, name) => {
                 let ty = layout::rust(ty, Home::Own);

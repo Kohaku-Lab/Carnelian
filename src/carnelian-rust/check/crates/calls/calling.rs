@@ -15,8 +15,8 @@ use crate::syntax::{tree, write_value};
 use crate::types::{Chosen, Foreign, Type};
 
 impl Checker {
-    /// A call of a function that is `signature`, or nothing that the language can call.
-    pub fn call_rust(
+    /// A call that converts the parameters and result using the crate signature.
+    pub(super) fn ordinary_call(
         &mut self,
         mut called: Called,
         signature: &Callable,

@@ -75,6 +75,8 @@ pub struct Owned {
     pub last: Option<Box<Owned>>,
     /// Whether the name has handed over its value on any path here.
     pub gone: bool,
+    /// Local foreign values that this name may still reach.
+    pub endpoints: Vec<Slot>,
 }
 
 impl Owned {
@@ -88,13 +90,13 @@ impl Owned {
     /// The same, as a file sees it from which `path` leads to this one.
     pub fn seen_by(&self, path: &str) -> Self {
         let (itself, inside) = (self.itself.seen_by(path), self.inside.seen_by(path));
-        Self { itself, inside, ..Self::default() }
+        Self { itself, inside, endpoints: self.endpoints.clone(), ..Self::default() }
     }
 
     /// The same with other types.
     pub fn with_types(&self, given: &impl Fn(&Owner, &Type) -> Type) -> Self {
         let (itself, inside) = (self.itself.with_types(given), self.inside.with_types(given));
-        Self { itself, inside, ..Self::default() }
+        Self { itself, inside, endpoints: self.endpoints.clone(), ..Self::default() }
     }
 
     /// Whether nobody else has any of it.
@@ -111,17 +113,17 @@ impl Owned {
 
     /// Something new that holds this one.
     pub fn held(&self) -> Self {
-        Self { inside: self.all(), ..Self::default() }
+        Self { inside: self.all(), endpoints: self.endpoints.clone(), ..Self::default() }
     }
 
     /// Something new with the same in it, such as a sorted list.
     pub fn fresh(&self) -> Self {
-        Self { inside: self.inside.clone(), ..Self::default() }
+        Self { inside: self.inside.clone(), endpoints: self.endpoints.clone(), ..Self::default() }
     }
 
     /// What is one step inside of it.
     pub fn part(&self) -> Self {
-        Self { itself: self.inside.clone(), inside: self.inside.clone(), ..Self::default() }
+        Self { itself: self.inside.clone(), ..self.fresh() }
     }
 
     /// The same for a value of the type `ty`: only what that type can be, and can hold.
@@ -134,6 +136,7 @@ impl Owned {
             itself,
             inside: self.inside.only(|from| reach.meets_inside(from, ty)),
             last: self.last,
+            endpoints: self.endpoints,
             gone: false,
         }
     }
@@ -141,6 +144,7 @@ impl Owned {
     /// Either this or the other.
     pub fn joins(&mut self, other: &Owned) {
         self.gone |= other.gone;
+        self.also(other);
         self.itself.joins(&other.itself);
         self.inside.joins(&other.inside);
         if self.last != other.last {
@@ -151,5 +155,15 @@ impl Owned {
     /// This, and the other is in it now.
     pub fn takes_in(&mut self, other: &Owned) {
         self.inside.joins(&other.all());
+        self.also(other);
+    }
+
+    /// Records all possible sources, independent of which branch supplied them.
+    pub fn also(&mut self, other: &Owned) {
+        for &slot in &other.endpoints {
+            if !self.endpoints.contains(&slot) {
+                self.endpoints.push(slot);
+            }
+        }
     }
 }

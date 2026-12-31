@@ -5,6 +5,7 @@ mod cases;
 pub mod declarations;
 mod detached;
 mod fixed;
+mod handlers;
 mod inline;
 mod labels;
 mod last;

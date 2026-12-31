@@ -103,6 +103,7 @@ impl File<'_> {
             }
         }
 
+        crate::form::handlers::entries(program, result);
         result.kinds = self.kinds();
         result.parents = program.needs.tests_types.then(|| parents(program));
 

@@ -43,7 +43,7 @@ impl Flow<'_> {
         }
     }
 
-    /// Only the name being handed over loses its value, not a different name for the object.
+    /// A transferred foreign resource is no longer available through any of its aliases.
     pub fn gives_away(&mut self, slot: Slot) -> Owned {
         self.check_walk(slot);
         let kept = &self.body.slots[slot];
@@ -66,6 +66,7 @@ impl Flow<'_> {
         }
 
         let owned = self.of(slot);
+        self.transfer(slot);
         if let Some(all) = &mut self.state {
             all[slot].gone = true;
         }
@@ -117,13 +118,29 @@ impl Flow<'_> {
     /// Lets a slot have a value that these may have, too, as far as its type allows that.
     pub fn gets(&mut self, slot: Slot, owned: Owned) {
         let ty = &self.body.slots[slot].ty;
-        let owned = match ty.can_change() {
+        let mut owned = match ty.can_change() {
             true => owned.of_type(ty, self.reach),
             false if ty.is_plain() || matches!(ty, Type::Str | Type::Bytes) => Owned::default(),
             false => owned.held().of_type(ty, self.reach),
         };
+        if owned.endpoints.is_empty() && ty.foreign().is_some_and(|one| !one.is_copy) {
+            owned.endpoints.push(slot);
+        }
         if let Some(all) = &mut self.state {
             all[slot] = owned;
+        }
+    }
+
+    /// Invalidates all paths that can still reach this endpoint.
+    pub(super) fn transfer(&mut self, slot: Slot) {
+        if !self.body.slots[slot].ty.foreign().is_some_and(|one| !one.is_copy) {
+            return;
+        }
+        let roots = self.of(slot).endpoints;
+        if let Some(all) = &mut self.state {
+            for value in all {
+                value.gone |= value.endpoints.iter().any(|i| roots.contains(i));
+            }
         }
     }
 

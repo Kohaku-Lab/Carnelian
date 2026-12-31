@@ -156,6 +156,7 @@ impl RustCall {
     pub fn written(&self) -> &str {
         match &self.name {
             RustName::Path(name)
+            | RustName::Handler(name, _)
             | RustName::Tuple(name)
             | RustName::Constant(name)
             | RustName::OfType(_, _, name)
@@ -174,6 +175,8 @@ pub enum RustName {
     Range,
     /// The path of a function.
     Path(String),
+    /// A function that takes a named async handler as a function item.
+    Handler(String, String),
     /// A tuple struct constructor whose arguments become its fields.
     Tuple(String),
     /// The path of an associated constant.

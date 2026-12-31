@@ -156,6 +156,8 @@ pub enum Make {
     },
     /// A function that looks at the slots around it.
     Closure {
+        /// A move closure that is consumed by its only possible invocation.
+        once: bool,
         yields: bool,
         params: Vec<Slot>,
         captures: Vec<Slot>,

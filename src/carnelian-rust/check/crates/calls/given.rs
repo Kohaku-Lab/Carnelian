@@ -136,7 +136,7 @@ impl Checker {
             };
 
             if one.bounds.is_static {
-                self.crossing(arg);
+                self.crossing(arg, one.bounds);
                 continue;
             }
 
@@ -152,11 +152,24 @@ impl Checker {
     }
 
     /// A callback retained by a thread cannot carry local pointers.
-    fn crossing(&mut self, arg: &Expr) {
+    fn crossing(&mut self, arg: &Expr, bounds: crate::imports::Bounds) {
         let ExprKind::Closure(one) = &arg.kind else { return };
 
         for captured in &one.looks {
             let Some(var) = captured.root() else { continue };
+
+            if bounds.kind == crate::imports::CallKind::FnOnce
+                && matches!(captured.ty, Type::Rust(_))
+            {
+                let ty = &captured.ty;
+                if self.has_rust_trait(ty, "'static")
+                    && (!bounds.send || self.has_rust_trait(ty, "std::marker::Send"))
+                    && (!bounds.sync || self.has_rust_trait(ty, "std::marker::Sync"))
+                {
+                    continue;
+                }
+            }
+
             if !across(&captured.ty) {
                 let name = &self.vars[var].name;
                 let why = format!(
