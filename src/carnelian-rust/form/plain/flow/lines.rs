@@ -28,7 +28,8 @@ impl<'a> Plain<'a> {
                 out.push(self.at_hand(self.declared(slot, None)));
             }
             for slot in self.opened(|one| one.first == line.number) {
-                let kind = self.opens(slot);
+                let exclusive = matches!(&line.step, Step::Call{does:Does::Looks(true),args,..} if args==&[slot]);
+                let kind = self.opens(slot, exclusive);
                 out.push(self.at_hand(kind));
             }
 

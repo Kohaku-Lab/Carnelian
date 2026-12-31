@@ -96,7 +96,8 @@ impl Checker {
 
     /// Whether this Rust result must be consumed directly by a loop.
     pub fn must_iterate(&self, value: &Expr) -> bool {
-        opaque_item(value).is_some() || self.item_shape(&value.ty).is_some()
+        let adapter = value.ty.foreign().is_some_and(|ty| ty.holds_callback());
+        !adapter && (opaque_item(value).is_some() || self.item_shape(&value.ty).is_some())
     }
 }
 

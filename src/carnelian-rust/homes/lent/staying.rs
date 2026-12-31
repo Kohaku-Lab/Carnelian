@@ -58,8 +58,12 @@ pub fn lends(program: &Program, bodies: &[(String, Body)], above: &Above) -> Len
 
 /// The parameters that are pointers.
 fn given(body: &Body) -> impl Iterator<Item = Slot> + '_ {
-    let is_pointer =
-        |ty: &Type| matches!(ty, Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..));
+    let is_pointer = |ty: &Type| {
+        matches!(
+            ty,
+            Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..) | Type::Rust(_)
+        )
+    };
     let is_given = |one: &Kept| one.given.is_some() && !one.is_own;
     let params = body.slots.iter().enumerate().filter(move |(_, one)| is_given(one));
     params.filter(move |(_, one)| is_pointer(&one.ty)).map(|(slot, _)| slot)
@@ -95,8 +99,17 @@ fn find(body: &Body, lines: &[Line], lends: &Lends, kept: &mut BTreeSet<Slot>) {
             Step::Call { does, args, .. } | Step::Try { does, args, .. } => {
                 if let Does::Crate(call) = does.itself() {
                     let values = call.values().into_iter().zip(args);
-                    let taken = values.filter(|(one, _)| !matches!(one.kind, ExprKind::Lend(_)));
-                    kept.extend(taken.map(|(_, slot)| *slot));
+
+                    for (i, (one, slot)) in values.enumerate() {
+                        let read = i == 0
+                            && call.receiver == Some(crate::imports::Receiver::Looks)
+                            && call.borrows.is_empty()
+                            && matches!(one.ty, Type::Rust(_));
+
+                        if !read && !matches!(one.kind, ExprKind::Lend(_)) {
+                            kept.insert(*slot);
+                        }
+                    }
                 }
             }
             _ => {}

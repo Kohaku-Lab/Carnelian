@@ -49,6 +49,10 @@ impl Plain<'_> {
             Step::Name { into, place } => vec![self.names_place(line, *into, place)],
             Step::Put { place, .. } => self.puts(line, place),
 
+            Step::Call { into: None, does: Does::HandsOver, .. } => {
+                vec![StmtKind::Value(Expr::call("std::mem::drop", self.given(line, 0)))]
+            }
+
             // Only a name that something knows of keeps that from moving.
             Step::Call { does: Does::LetGo, args, .. } => {
                 let is_item = self.homes.kinds[args[0]] == crate::homes::Home::Item;

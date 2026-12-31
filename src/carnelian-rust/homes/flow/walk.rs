@@ -28,6 +28,8 @@ pub struct Flow<'a> {
     /// Which names an iterator still borrows while its loop runs.
     pub sources: HashMap<Slot, Vec<Slot>>,
     pub walking: Vec<Slot>,
+    /// Borrowing results in the enclosing blocks.
+    pub(super) guards: Vec<super::guards::Guard>,
     /// The slots that the closures around this line have captured.
     pub captured: Vec<Slot>,
     /// What is known behind each loop or scope, before its next round, and in each `except`.
@@ -72,6 +74,7 @@ impl<'a> Flow<'a> {
             numbers: HashMap::new(),
             sources: HashMap::new(),
             walking: Vec::new(),
+            guards: Vec::new(),
             captured: Vec::new(),
 
             behind: HashMap::new(),
@@ -94,6 +97,7 @@ impl<'a> Flow<'a> {
 
     /// Line after line.
     pub(super) fn lines(&mut self, lines: &'a [Line]) {
+        let outside = self.guards.len();
         for line in lines {
             self.span = line.span;
             if self.state.is_some() {
@@ -102,6 +106,7 @@ impl<'a> Flow<'a> {
                 self.cancels(&line.step);
             }
         }
+        self.guards.truncate(outside);
     }
 
     /// One step.

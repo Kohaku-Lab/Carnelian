@@ -1,0 +1,44 @@
+"""Receive batches of stock and print items below the reorder level."""
+
+from rust.rusqlite import Connection, Error as SqlError, Row
+
+
+class Item:
+    """A stock count for one product."""
+    name: str
+    units: int
+
+
+def receive(mutable db: Connection, shipment: list[Item]) raise SqlError:
+    """Record a whole shipment or none of it."""
+    tx = db.transaction() or raise
+    for item in shipment:
+        tx.execute("INSERT INTO stock VALUES (?1, ?2)", (item.name, item.units)) or raise
+    tx.commit() or raise
+
+
+def product(row: Row) -> Item raise SqlError:
+    """Read one stock record."""
+    return Item(row.get("name") or raise, row.get("units") or raise)
+
+
+def reorder(db: Connection, limit: int) -> list[Item] raise SqlError:
+    """Products below the threshold, in shelf order."""
+    query = db.prepare("SELECT name, units FROM stock WHERE units < ?1 ORDER BY name") or raise
+    return [item for item in query.query_map((limit,), lambda row: product(row) or raise) or raise]
+
+
+def main():
+    """A duplicate product rejects the second shipment, including the rice."""
+    db = Connection.open_in_memory() or stop
+    db.execute("CREATE TABLE stock (name TEXT PRIMARY KEY, units INTEGER NOT NULL)", ()) or stop
+    receive(db, [Item("tea", 4), Item("milk", 2), Item("flour", 9)]) or stop
+
+    try:
+        receive(db, [Item("rice", 1), Item("tea", 3)])
+    except SqlError as error:
+        assert "UNIQUE" in str(error)
+        print("shipment rejected")
+
+    for item in reorder(db, 5) or stop:
+        print(item.name, item.units)
