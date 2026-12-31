@@ -1,0 +1,20 @@
+main.crn:24:11: type: `first` would keep an item of this list[own Player] on line 6
+   |
+24 |     print(relay(team).hp)
+   |           ^^^^^^^^^^^
+   = copy the item there:              clone(xs[0])
+   = let the collection have pointers: list[Player]
+
+main.crn:25:5: type: `save` would keep an item of this list[own Player] on line 14
+   |
+25 |     save(team, others)
+   |     ^^^^^^^^^^^^^^^^^^
+   = copy the item there:              clone(xs[-1])
+   = let the collection have pointers: list[Player]
+
+main.crn:27:5: type: `add` would keep an item of this list[own Player] on line 18
+   |
+27 |     add(team, p)
+   |     ^^^^^^^^^^^^
+   = copy the item there:              clone(p)
+   = let the collection have pointers: list[Player]

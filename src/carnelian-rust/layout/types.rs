@@ -59,6 +59,21 @@ pub fn data(ty: &Type) -> String {
     }
 }
 
+/// A borrowed collection with one cell type chosen by its caller.
+pub fn cells(one: &Param) -> String {
+    let mutable = one.mode == Mode::Mutable;
+    let cell = |item: &Type| format!("impl carnelian_std::own::Cell<{}>", rust(item, Home::Own));
+    match &one.ty {
+        Type::List(item) if mutable => format!("&mut Vec<{}>", cell(item)),
+        Type::List(item) => format!("&[{}]", cell(item)),
+        Type::Dict(key, item) => {
+            let prefix = if mutable { "&mut " } else { "&" };
+            format!("{prefix}carnelian_std::Dict<{}, {}>", stored(key), cell(item))
+        }
+        _ => parameter(one),
+    }
+}
+
 /// The public type of an argument, fixed by its declaration.
 pub fn parameter(one: &Param) -> String {
     let home = match one.mode {

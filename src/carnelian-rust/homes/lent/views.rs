@@ -56,11 +56,15 @@ fn only_names(body: &Body, step: &Step, slot: Slot) -> bool {
 
 /// The names of what stands in a list that a step would give another place. Another name for it is none.
 fn moved(body: &Body, step: &Step, stays: &dyn Fn(&Does, usize) -> bool) -> Vec<Slot> {
-    let is_part = |slot: &Slot| body.slots[*slot].is_part;
+    stored(body, step, stays).into_iter().filter(|slot| body.slots[*slot].is_part).collect()
+}
+
+/// The slots that are kept beyond a local binding.
+pub(super) fn stored(body: &Body, step: &Step, stays: &dyn Fn(&Does, usize) -> bool) -> Vec<Slot> {
     match step {
         Step::Name { .. } => Vec::new(),
         Step::Put { place, .. } if place.path.is_empty() => Vec::new(),
-        step => held(body, step, stays).into_iter().filter(is_part).collect(),
+        step => held(body, step, stays),
     }
 }
 

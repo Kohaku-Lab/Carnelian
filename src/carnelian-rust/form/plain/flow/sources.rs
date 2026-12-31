@@ -17,6 +17,11 @@ impl Plain<'_> {
             self.note_items(*of, gives);
         }
 
+        if let (Source::Items(of), Some(&edit)) = (source, self.cells.get(&one)) {
+            let iter = if edit { "iter_mut" } else { "iter" };
+            return self.inside(*of).method(iter, vec![]);
+        }
+
         match source {
             Source::Changing(of) => self.inside_changed(*of).method("iter_mut", vec![]),
             Source::Items(of) => {

@@ -21,22 +21,25 @@ pub struct Missing {
 
 /// What a function does. Its variables are the first slots, with the same numbers.
 pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
-    let mut writer = Writer::new(&function.vars, function.span);
+    for_views(function, false)
+}
+
+/// A view whose entries can stand inside the dictionary visits the keys first.
+pub fn for_views(function: &Function, cells: bool) -> Result<Body, Vec<Missing>> {
+    let mut writer = Writer::new(&function.vars, function.span, cells);
     writer.late = super::closures::late(function);
     writer.rebound = super::closures::rebound(function);
     writer.gives_own = own_result(&function.gives_own);
     writer.own_fields = function.own_fields.clone();
     let lines = writer.block(|writer| writer.lines(&function.body));
 
-    match writer.missing.is_empty() {
-        true => {
-            let mut body = Body { slots: writer.slots, lines };
-            super::done::let_go(&mut body);
-            super::done::number(&mut body.lines, 0);
-            Ok(body)
-        }
-        false => Err(writer.missing),
+    if !writer.missing.is_empty() {
+        return Err(writer.missing);
     }
+    let mut body = Body { slots: writer.slots, lines };
+    super::done::let_go(&mut body);
+    super::done::number(&mut body.lines, 0);
+    Ok(body)
 }
 
 /// What a function hands over, if `own` says anything about its result.
@@ -48,6 +51,7 @@ pub fn own_result(gives_own: &Option<Box<Type>>) -> Option<Type> {
 /// The steps of one function, while they are written.
 pub struct Writer {
     pub slots: Vec<Kept>,
+    pub cells: bool,
     /// Extra arguments read when a local function is called.
     pub late: BTreeMap<Slot, Vec<Slot>>,
     /// The parameters that variables are only other names for.
@@ -74,11 +78,10 @@ pub struct Writer {
 
 impl Writer {
     /// A writer that has these variables and no line.
-    fn new(vars: &[Variable], span: Span) -> Self {
+    fn new(vars: &[Variable], span: Span, cells: bool) -> Self {
         let slots = vars.iter().map(|var| Kept {
             name: Some(var.name.clone()),
             ty: var.ty.clone(),
-
             kind: Kind::Value,
             site: var.site,
             given: match var.role {
@@ -95,6 +98,7 @@ impl Writer {
 
         Self {
             slots: slots.collect(),
+            cells,
             late: BTreeMap::new(),
             same: BTreeMap::new(),
             rebound: BTreeSet::new(),

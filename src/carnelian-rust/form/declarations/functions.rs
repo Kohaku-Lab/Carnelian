@@ -116,8 +116,15 @@ fn parameters(
         .map(|(at, arg)| {
             let name = choose(&arg.name, RustKind::Local, &taken);
             taken.insert(name.clone());
+
             let is_anywhere = !arg.is_view && program.takes_anywhere(&called, at + first, &arg.ty);
-            let ty = if is_anywhere { layout::anywhere(&arg.ty) } else { layout::parameter(arg) };
+            let ty = if is_anywhere {
+                layout::anywhere(&arg.ty)
+            } else if program.cell_view(&called, at + first).is_some() {
+                layout::cells(arg)
+            } else {
+                layout::parameter(arg)
+            };
             rust::Param { mutable: false, name, ty }
         })
         .collect()

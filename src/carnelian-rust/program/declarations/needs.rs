@@ -1,10 +1,45 @@
 //! What a whole project needs as soon as one of its files does.
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::program::Program;
 use crate::types::Type;
+
+/// A parameter of a function, including its defining file.
+pub type CellId = (String, String, usize);
+
+/// A collection view, where its cells are used and where one would be kept.
+#[derive(Clone, Debug, Default)]
+pub struct CellView {
+    pub id: CellId,
+    pub generic: bool,
+    pub moves: bool,
+    pub fresh: BTreeSet<usize>,
+    pub items: BTreeSet<usize>,
+    pub changes: BTreeSet<usize>,
+    pub collections: BTreeSet<usize>,
+    pub forwarded: BTreeSet<CellId>,
+    pub kept: Option<(String, usize, String)>,
+}
+
+/// Collection views indexed by function and argument position.
+pub type Views = BTreeMap<String, BTreeMap<usize, CellView>>;
+
+impl Program {
+    /// A view whose cells can be data or pointers in this program. An open type is already generic.
+    pub fn cell_view(&self, function: &str, at: usize) -> Option<&CellView> {
+        let view = self.views.get(function)?.get(&at)?;
+        (!view.generic && self.needs.cells.contains(&view.id)).then_some(view)
+    }
+
+    /// Whether this function needs to visit the cells of a view where they are.
+    pub fn has_cells(&self, function: &str) -> bool {
+        self.views
+            .get(function)
+            .is_some_and(|views| views.keys().any(|&at| self.cell_view(function, at).is_some()))
+    }
+}
 
 /// What every file of a project has to bring along, because one of them uses it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -20,6 +55,8 @@ pub struct Needs {
     pub goes_to_python: bool,
     /// The types of things that stand right in something else, or are lent from there, as a program writes them.
     pub placed: BTreeSet<String>,
+    /// Views that receive directly stored elements at a call site.
+    pub cells: BTreeSet<CellId>,
 }
 
 impl Needs {
@@ -31,6 +68,7 @@ impl Needs {
         self.owns_objects |= program.needs.owns_objects;
         self.goes_to_python |= program.needs.goes_to_python;
         self.placed.extend(program.needs.placed.iter().cloned());
+        self.cells.extend(program.needs.cells.iter().cloned());
         program.library.values().for_each(|one| self.note(&one.0));
     }
 }

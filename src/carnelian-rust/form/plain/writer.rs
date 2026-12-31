@@ -1,6 +1,6 @@
 //! A function while its steps become Rust.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::form::declarations::Errors;
 use crate::form::loops::Sources;
@@ -28,6 +28,9 @@ pub struct Plain<'a> {
     pub names: Names,
     /// For each slot, whether it is a parameter for a thing that may stand anywhere.
     pub anywhere: Vec<bool>,
+    /// Items lent by a view whose caller chooses how to store them, and whether they change.
+    pub cells: BTreeMap<Slot, bool>,
+    pub fresh: BTreeSet<Slot>,
     /// The errors of other files that this one makes its own `ParseError` of.
     pub parses: BTreeSet<String>,
     pub shown_types: BTreeSet<String>,
@@ -85,7 +88,7 @@ fn anywhere(
     program: &Program,
     (function, class): (&Function, Option<&str>),
     body: &Body,
-) -> Vec<bool> {
+) -> (Vec<bool>, BTreeMap<Slot, bool>, BTreeSet<Slot>) {
     let called = name_of(&function.name, class);
 
     let slots = body.slots.iter().enumerate();
@@ -93,7 +96,25 @@ fn anywhere(
         let is_given = kept.given.is_some() && !kept.is_view && !kept.is_own;
         is_given && program.takes_anywhere(&called, slot, &kept.ty)
     };
-    slots.map(is_it).collect()
+    let mut anywhere: Vec<_> = slots.map(is_it).collect();
+
+    let mut cells = BTreeMap::new();
+    let mut fresh = BTreeSet::new();
+    for (&at, _) in program.views.get(&called).into_iter().flatten() {
+        let Some(view) = program.cell_view(&called, at) else { continue };
+        fresh.extend(view.fresh.iter().copied());
+        for &slot in &view.collections {
+            if slot != at {
+                cells.insert(slot, false);
+            }
+        }
+
+        for &slot in &view.items {
+            cells.insert(slot, view.changes.contains(&slot));
+            anywhere[slot] = true;
+        }
+    }
+    (anywhere, cells, fresh)
 }
 
 impl<'a> Plain<'a> {
@@ -103,14 +124,12 @@ impl<'a> Plain<'a> {
         (function, class): (&Function, Option<&str>),
         (body, homes, reach): (&'a Body, &'a Homes, &'a Reach),
         (errors, places): (&'a Errors, Places<'a>),
-
         helpers: &'a mut BTreeSet<Helper>,
     ) -> Self {
         let begins = Begins::new(body);
         let (unread, replaced) = unread(body, homes);
-        let anywhere = anywhere(program, (function, class), body);
+        let (anywhere, cells, fresh) = anywhere(program, (function, class), body);
         let is_me = function.receiver.is_some() && anywhere.first() == Some(&true);
-        let names = Names::new(program, (function, is_me), body, &unread);
 
         Self {
             program,
@@ -120,8 +139,10 @@ impl<'a> Plain<'a> {
             errors,
             places,
             helpers,
-            names,
+            names: Names::new(program, (function, is_me), body, &unread),
             anywhere,
+            cells,
+            fresh,
 
             parses: BTreeSet::new(),
             shown_types: BTreeSet::new(),
@@ -148,7 +169,6 @@ impl<'a> Plain<'a> {
             comes: From::New,
 
             span: function.span,
-
             number: 0,
             turns: 0,
             copies: Vec::new(),
@@ -198,6 +218,15 @@ impl<'a> Plain<'a> {
         Some(self.at_hand(kind))
     }
 
+    /// The read guard of a cell or a name.
+    pub fn reading(&self, slot: Slot) -> &'static str {
+        if self.cells.contains_key(&slot) {
+            "read_cell"
+        } else {
+            "borrow"
+        }
+    }
+
     /// The name of a slot.
     pub fn name(&self, slot: Slot) -> Expr {
         Expr::name(self.names.of(slot))
@@ -233,6 +262,7 @@ impl<'a> Plain<'a> {
         let kept = &self.body.slots[slot];
 
         let is_said = match (&kept.ty, self.homes.kinds[slot]) {
+            _ if self.cells.contains_key(&slot) => false,
             _ if kept.kind != Kind::Value => false,
             (Type::Rust(_) | Type::None | Type::Broken, _) => false,
             // A reference to a whole text becomes one to its characters by that.

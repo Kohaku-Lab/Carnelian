@@ -23,4 +23,4 @@ pub use place::{LentBy, Link, Place, Seen, Shape};
 pub use step::{Body, Caught, Does, Kept, Kind, Line, Make, Slot, Step, Way};
 pub use text::{text, text_with};
 pub use values::gives_own;
-pub use writer::{steps, Missing};
+pub use writer::{for_views, steps, Missing};

@@ -6,6 +6,66 @@ use std::rc::Rc;
 use crate::own::guards::{changing, looking, Changing, Looking};
 use crate::own::parts::Trail;
 
+/// An element borrowed for one use, whether it holds its data directly or through a handle.
+pub trait Cell<T> {
+    /// Places new data in the collection's chosen storage.
+    fn from_data(value: T) -> Self;
+    /// Reads the data in a single step.
+    fn read_cell(&self) -> impl std::ops::Deref<Target = T>;
+    /// Changes the data in a single step.
+    fn write_cell(&mut self) -> impl std::ops::DerefMut<Target = T>;
+    /// A read-only loan of this element.
+    fn see(&self) -> impl At<T>;
+    /// A loan that lets its holder update this element.
+    fn edit(&mut self) -> impl At<T>;
+}
+
+impl<T> Cell<T> for T {
+    fn from_data(value: T) -> Self {
+        value
+    }
+
+    #[inline]
+    fn read_cell(&self) -> impl std::ops::Deref<Target = T> {
+        self
+    }
+    #[inline]
+    fn write_cell(&mut self) -> impl std::ops::DerefMut<Target = T> {
+        self
+    }
+    #[inline]
+    fn see(&self) -> impl At<T> {
+        crate::own::Lent::new(self)
+    }
+    #[inline]
+    fn edit(&mut self) -> impl At<T> {
+        crate::own::LentMut::new(self)
+    }
+}
+
+impl<T> Cell<T> for Rc<RefCell<T>> {
+    fn from_data(value: T) -> Self {
+        Rc::new(RefCell::new(value))
+    }
+
+    #[inline]
+    fn read_cell(&self) -> impl std::ops::Deref<Target = T> {
+        self.as_ref().borrow()
+    }
+    #[inline]
+    fn write_cell(&mut self) -> impl std::ops::DerefMut<Target = T> {
+        RefCell::borrow_mut(self)
+    }
+    #[inline]
+    fn see(&self) -> impl At<T> {
+        self
+    }
+    #[inline]
+    fn edit(&mut self) -> impl At<T> {
+        &*self
+    }
+}
+
 /// Where a thing of the type `T` is: behind a pointer of its own, or inside of something else.
 pub trait At<T: ?Sized> {
     /// The thing, to look at it.

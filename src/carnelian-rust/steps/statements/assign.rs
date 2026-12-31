@@ -105,7 +105,8 @@ impl Writer {
     /// `xs[a], xs[b] = xs[b], xs[a]`, where each number is worked out each time that it stands there.
     fn swaps(&mut self, of: &Expr, first: &Expr, second: &Expr) {
         // What stands right in the list has no pointer that could be kept meanwhile.
-        if of.ty.has_own_parts() {
+        let lent = self.cells && matches!(of.kind, ExprKind::Local(i) if self.slots[i].is_view);
+        if of.ty.has_own_parts() || lent {
             let args = [of, second, first].map(|one| self.value(one)).to_vec();
             return self.push(Step::Call { into: None, does: Does::Swap, args });
         }

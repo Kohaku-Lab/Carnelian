@@ -168,7 +168,8 @@ impl Writer {
     /// The next entry of a dict or a set. Behind the last one it goes `end`.
     fn next_entry(&mut self, (of, walk): (Slot, Slot), seen: Seen, item: &Type, end: Way) -> Got {
         // What stands right in a dict stays there, and gets a name by its key.
-        if seen != Seen::Keys && self.slots[of].ty.has_own_parts() {
+        let lent = self.cells && self.slots[of].is_view;
+        if seen != Seen::Keys && (self.slots[of].ty.has_own_parts() || lent) {
             let (key, value) = entry_of(&self.slots[of].ty);
             let next = (Does::Entry(Seen::Keys), vec![walk, of]);
             let key = self.next_of_walk(next, &key, None, end);

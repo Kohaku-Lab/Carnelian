@@ -23,12 +23,26 @@ impl Checker {
         wanted: &Type,
         differs: impl FnOnce(&Type) -> String,
     ) -> Expr {
+        self.expected_argument(value, wanted, false, differs)
+    }
+
+    /// A borrowed collection may keep its items directly when the function only lends them.
+    pub fn expected_argument(
+        &mut self,
+        value: &tree::Expr,
+        wanted: &Type,
+        view: bool,
+        differs: impl FnOnce(&Type) -> String,
+    ) -> Expr {
         if let Type::Own(inner) = wanted {
             let value = self.expected(value, inner, differs);
             return owning(value);
         }
 
         let value = self.value_as(value, Some(wanted));
+        if view && value.ty.has_own_parts() && &value.ty.with_pointers() == wanted {
+            return value;
+        }
         self.infer_collection(&value, wanted.bare(), value.span);
         let value = self.tuple_as(value, wanted.bare());
         let value = self.as_function(fitted(self.as_any(value, wanted), wanted), wanted);

@@ -167,6 +167,7 @@ impl Checker {
             owns_objects: self.owns_objects,
             goes_to_python: program.needs.goes_to_python,
             placed: placed(program),
+            cells: Default::default(),
         }
     }
 }

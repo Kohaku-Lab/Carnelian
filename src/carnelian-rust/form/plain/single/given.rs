@@ -23,6 +23,9 @@ impl Plain<'_> {
     /// The same for somebody who already knows what the step wants there.
     pub fn given_as(&mut self, line: &Line, at: usize, want: Want) -> Expr {
         let (slot, held) = self.homes.held[line.number][at];
+        if self.fresh.contains(&slot) {
+            return Expr::call("carnelian_std::own::Cell::from_data", self.name(slot));
+        }
 
         match want {
             Want::Name(into) => self.named(into, slot, held),
@@ -64,7 +67,7 @@ impl Plain<'_> {
             return Expr::name(open);
         }
         match self.is_behind(slot) {
-            true => name.method("borrow", vec![]),
+            true => name.method(self.reading(slot), vec![]),
             false => name,
         }
     }
@@ -73,6 +76,7 @@ impl Plain<'_> {
     pub fn inside_changed(&mut self, slot: Slot) -> Expr {
         let name = self.name(slot);
         match self.is_behind(slot) {
+            true if self.cells.contains_key(&slot) => name.method("write_cell", vec![]),
             true => name.method("borrow_mut", vec![]),
             false => name,
         }
@@ -89,6 +93,9 @@ impl Plain<'_> {
     /// The pointer, for somebody who may want one of his own.
     pub fn lent(&mut self, slot: Slot) -> Expr {
         let name = self.name(slot);
+        if let Some(&edit) = self.cells.get(&slot) {
+            return name.method(if edit { "edit" } else { "see" }, vec![]).borrow();
+        }
         match self.homes.kinds[slot] {
             Home::View(_) | Home::Change(_) => name,
             Home::Value if self.body.slots[slot].ty.is_plain() => name,
@@ -198,20 +205,6 @@ impl Plain<'_> {
         }
     }
 
-    /// A tuple whose parts came by themselves, with each of them for everybody to share.
-    pub(super) fn held_by_all(&self, ty: &Type, value: Expr) -> Expr {
-        let Type::Tuple(parts) = ty else { return value };
-        let part = |(at, ty): (usize, &Type)| {
-            let part = Expr::Field { of: Box::new(value.clone()), name: at.to_string() };
-            match ty {
-                Type::Own(inner) => self.shared_option(inner, part),
-                Type::Tuple(_) => self.held_by_all(ty, part),
-                _ => part,
-            }
-        };
-        Expr::Tuple(parts.iter().enumerate().map(part).collect())
-    }
-
     /// The first pointer to owned data, inside the option when there is one.
     pub(super) fn shared_option(&self, ty: &Type, value: Expr) -> Expr {
         if let Type::Maybe(inner) = ty {
@@ -257,7 +250,7 @@ impl Plain<'_> {
 
     /// Opens a thing for some lines, so that names can lead into it.
     pub fn opens(&mut self, slot: Slot) -> StmtKind {
-        let value = self.name(slot).method("borrow", vec![]);
+        let value = self.name(slot).method(self.reading(slot), vec![]);
         let name = self.names.opened(slot);
         self.open.push((slot, name.clone()));
         StmtKind::Let { mutable: false, name, ty: None, value: Some(value) }

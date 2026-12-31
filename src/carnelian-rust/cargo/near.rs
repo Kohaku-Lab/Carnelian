@@ -21,6 +21,7 @@ pub struct Offered {
     pub raised: BTreeMap<String, Raised>,
     /// The parameters that stay with whoever calls its functions, by the names of these.
     pub lends: Lends,
+    pub views: crate::program::Views,
     /// What its functions do with what they get, by the names of these.
     pub summaries: Summaries,
 }

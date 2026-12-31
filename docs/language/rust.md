@@ -585,6 +585,10 @@ Once a program has a `list[own Player]`, a field `own Player` or a parameter `vi
 accepts. In a Cargo project such a program needs `features = ["own"]` on `carnelian-std`; the build says so if it
 is missing.
 
+A `view list[Player]` stays `&[PlayerRef]` until a call in the program gives it a `list[own Player]`. That function then
+takes `&[impl Cell<Player>]`, and with `mutable` a `&mut Vec<impl Cell<Player>>`. `Cell` is in `carnelian_std::own`, and
+both `PlayerRef` and `Player` are such cells, so `&team.borrow()` and `&players` fit without a change.
+
 ### Every type
 
 | Carnelian | In a field or a result | As a parameter |

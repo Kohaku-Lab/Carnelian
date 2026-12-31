@@ -119,7 +119,9 @@ impl<'a> Whole<'a> {
 
         helpers: &mut BTreeSet<Helper>,
     ) -> BTreeSet<String> {
-        let body = match steps(function) {
+        let called = crate::homes::name_of(&function.name, class);
+        let mixed = self.program.has_cells(&called);
+        let body = match crate::steps::for_views(function, mixed) {
             Ok(body) => body,
             Err(missing) => {
                 let issues =
@@ -153,7 +155,7 @@ impl<'a> Whole<'a> {
         }
 
         self.parses.borrow_mut().append(&mut plain.parses);
-        if body.slots.iter().any(|kept| kept.ty.has_own_parts()) {
+        if !plain.cells.is_empty() || body.slots.iter().any(|kept| kept.ty.has_own_parts()) {
             self.names_parts.set(true);
         }
 

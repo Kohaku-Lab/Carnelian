@@ -185,6 +185,7 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
 
     let mut library = Library::new();
     let (mut near, mut lends) = (Near::new(), Lends::new());
+    let mut views = program::Views::new();
     let mut summaries = Summaries::new();
     let mut raised = BTreeMap::new();
 
@@ -205,6 +206,7 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
             let far = offered.lends.into_iter();
             lends.extend(far.map(|(one, all)| (moved(&path, &one), all)));
 
+            views.extend(offered.views.into_iter().map(|(one, all)| (moved(&path, &one), all)));
             let far = offered.summaries.iter();
             summaries.extend(far.map(|(name, one)| (moved(&path, name), one.seen_by(&path))));
             library.extend(offered.library);
@@ -216,11 +218,12 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
     let (mut program, mut found, exports) = check::check(module, file, crates.apis(), &near);
     program.raised = raised;
     program.lends = lends;
+    program.views = views;
     program.library = library;
 
     let wrong: Vec<_> = found.iter().map(|one| one.span).collect();
     let more;
-    (more, program.lends, summaries) = homes::check(&program, &wrong, &summaries);
+    (more, program.lends, summaries) = homes::check(&mut program, file, &wrong, &summaries);
     found.extend(more);
     found.sort_by_key(|one| one.span.start);
     Read { program, found, exports, summaries }
@@ -239,12 +242,13 @@ fn offered(file: &SourceFile, import: &Import, crates: &mut Crates) -> Result<Of
         Ok(Read { mut program, exports, summaries, .. }) => {
             let mut library = std::mem::take(&mut program.library);
             let lends = program.lends.clone();
+            let views = program.views.clone();
             let raised = form::declarations::Errors::new(&program).entries;
 
             if let Some(key) = crates.files.standard() {
                 library.insert(key.to_owned(), Arc::new((program, other.clone())));
             }
-            Ok(Offered { exports, raised, lends, summaries, library })
+            Ok(Offered { exports, raised, lends, views, summaries, library })
         }
 
         Err(found) if crates.files.standard().is_some() => {

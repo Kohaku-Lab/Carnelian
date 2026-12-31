@@ -27,7 +27,10 @@ impl Plain<'_> {
         let is_changed =
             self.body.slots[into].is_part && self.homes.kinds[into] == Home::Change(Layer::Data);
         let value = match place.path.as_slice() {
-            [link] if is_changed => self.part_changed(place.root, link),
+            [link] if is_changed || self.cells.get(&into) == Some(&true) => {
+                self.part_changed(place.root, link)
+            }
+            [link] if self.cells.contains_key(&into) => self.seen(place.root, link),
             [link] => self.read(into, place.root, link),
             _ => self.no_rust("a place further in"),
         };

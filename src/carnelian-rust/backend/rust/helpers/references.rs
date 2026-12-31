@@ -34,6 +34,9 @@ pub fn definitions(module: &Module) -> Vec<String> {
 
         if at {
             out.push(text(PLACE));
+            if !module.needs.cells.is_empty() {
+                out.push(text(CELL));
+            }
         }
         if module.needs.copies_deeply {
             out.push(text(APART));
@@ -51,6 +54,17 @@ pub fn definitions(module: &Module) -> Vec<String> {
     }
     out
 }
+
+/// A cell that already has a shared pointer lends the pointer itself.
+const CELL: &str = "\
+impl<T> carnelian_std::own::Cell<T> for {Ref}<T> {
+    fn from_data(value: T) -> Self { Self::from(value) }
+    fn read_cell(&self) -> impl std::ops::Deref<Target = T> { self.0.borrow() }
+    fn write_cell(&mut self) -> impl std::ops::DerefMut<Target = T> { self.0.borrow_mut() }
+    fn see(&self) -> impl carnelian_std::own::At<T> { self }
+    fn edit(&mut self) -> impl carnelian_std::own::At<T> { &*self }
+}
+";
 
 /// Shared access, construction, comparison and display for one kind of handle.
 const REFERENCE: &str = "\

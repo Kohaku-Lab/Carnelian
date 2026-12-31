@@ -1,0 +1,27 @@
+class Player:
+    hp: int
+
+
+def first(xs: view list[Player]) -> Player:
+    return xs[0]
+
+
+def relay(xs: view list[Player]) -> Player:
+    return first(xs)
+
+
+def save(xs: view list[Player], mutable others: list[Player]):
+    others.append(xs[-1])
+
+
+def add(mutable xs: view list[Player], p: Player):
+    xs.append(p)
+
+
+def main():
+    team: list[own Player] = [Player(3)]
+    others: list[Player] = []
+    print(relay(team).hp)
+    save(team, others)
+    p = Player(7)
+    add(team, p)

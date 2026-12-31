@@ -813,6 +813,50 @@ def test_a_name_for_what_would_move_stops(tmp_path: Path, fixed_folder: Path):
     assert "moved.crn:2: this would move what a name still stands for" in ran.stderr
 
 
+@pytest.mark.parametrize(
+    ("collection", "action"),
+    [
+        ("view list[own Player]", "xs.reverse()"),
+        ("list[own Player]", "xs.reverse()"),
+        ("view list[own Player]", "xs.pop(0)"),
+        ("view list[own Player]", "xs.insert(0, Player(9))"),
+        ("view list[own Player]", "xs[0] = Player(9)"),
+        ("view list[Player]", "xs.reverse()"),
+        ("view list[Player]", "xs[0] = Player(9)"),
+    ],
+)
+def test_a_loan_cannot_redirect_a_name(tmp_path: Path, fixed_folder: Path, collection, action):
+    """Lending a collection preserves the identity of a live item or stops the program."""
+    program = tmp_path / "moved.crn"
+    source = f"""class Player:
+    hp: int
+
+
+def move(mutable xs: {collection}):
+    {action}
+
+
+def main():
+    a: list[own Player] = [Player(5), Player(2)]
+    p = a[0]
+    move(a)
+    print(p.hp)
+"""
+    program.write_text(source, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        cwd=fixed_folder,
+        check=False,
+    )
+    if not ran.returncode:
+        assert ran.stdout.splitlines() == ["5"]
+    else:
+        assert not ran.stdout
+        assert "this would move what a name still stands for" in ran.stderr
+
+
 def test_clearing_an_occupied_field_stops_at_the_assignment(fixed_folder: Path):
     """A name for an owned item keeps the optional field in place."""
     program = STEPS / "stops/clear_members.crn"

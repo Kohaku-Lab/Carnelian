@@ -34,7 +34,7 @@ use crate::homes::calls::{above, stands_in, unknown, Above};
 use crate::homes::flow::Flow;
 use crate::program::{Function, Program};
 use crate::source::Span;
-use crate::steps::steps;
+use crate::steps::for_views;
 
 pub use calls::Summary;
 pub use lent::{doubles, Lends};
@@ -54,7 +54,8 @@ pub type Summaries = BTreeMap<String, Summary>;
 /// something is wrong already, at one of the places `wrong`, is not looked at. With it comes what each
 /// function only borrows. `far` is about the functions of other files.
 pub fn check(
-    program: &Program,
+    program: &mut Program,
+    file: &crate::source::SourceFile,
     wrong: &[Span],
     far: &Summaries,
 ) -> (Vec<Diagnostic>, Lends, Summaries) {
@@ -66,7 +67,7 @@ pub fn check(
             continue;
         }
 
-        match steps(one) {
+        match for_views(one, true) {
             Ok(body) => bodies.push((name_of(&one.name, class), body)),
             Err(missing) => unsupported.extend(missing.into_iter().map(|part| match part.passed {
                 Some((function, input)) => {
@@ -104,7 +105,8 @@ pub fn check(
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
     let lends = lent::lends(program, &bodies, &above);
     let lent = lent::wrong(&bodies, &reach, &summaries, &lends);
-    let found = found.chain(lent).chain(unsupported);
+    let cells = lent::cells(program, file, &bodies, &lends);
+    let found = found.chain(lent).chain(cells).chain(unsupported);
     let found = found.chain(unknown(program, &summaries, far)).collect();
     (found, lends, summaries)
 }

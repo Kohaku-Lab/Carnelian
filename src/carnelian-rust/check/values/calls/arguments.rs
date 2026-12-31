@@ -137,7 +137,7 @@ impl Checker {
         }
 
         let value = match choice.knows(&wanted) {
-            true => self.expected(arg, &wanted, |given| {
+            true => self.expected_argument(arg, &wanted, param.is_view, |given| {
                 format!("`{}` is {wanted}, and this is {given}", param.name)
             }),
             false => self.telling(param, wanted, choice, arg),

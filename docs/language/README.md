@@ -631,8 +631,12 @@ def restocked(names: view list[str]) -> own list[own Item]:
 
 `first` still refers to the first item. While a name does that, the program stops if the item would move, as with
 `items.pop(0)` or `items.sort()`. An item is in one such list only: `items.copy()` is an error, and
-`[clone(item) for item in items]` makes a second list. A function that takes `list[Item]` does not take a
-`list[own Item]`, but one that takes `Item` can have `items[0]`.
+`[clone(item) for item in items]` makes a second list.
+
+A function with a `view list[Item]` takes a `list[own Item]` as well if it leaves the items with the list.
+It can read `items[0].count` or, with `mutable`, change it. To give the first item back, return `clone(items[0])`.
+The same goes for the values of a `view dict[str, Item]`. A plain `list[Item]` is one that the function may keep,
+so it does not take a `list[own Item]`.
 
 ## Speed
 

@@ -8,6 +8,7 @@
 //! - `twice`: one thing that a call gets twice
 //! - `waiting`: what is lent to a function that waits
 
+mod cells;
 mod guests;
 mod holding;
 mod saying;
@@ -16,6 +17,7 @@ mod twice;
 mod views;
 mod waiting;
 
+pub use cells::cells;
 pub use guests::guests;
 pub use holding::doubles;
 pub use staying::{lends, Lends};

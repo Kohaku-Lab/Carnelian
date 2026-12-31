@@ -79,13 +79,23 @@ pub fn doubles(
 /// The list or the dict whose `own` things a builtin operation would have somewhere else, too.
 pub fn doubled(body: &Body, into: Option<Slot>, does: &Does, args: &[Slot]) -> Option<Slot> {
     let of = args.iter().find(|arg| body.slots[**arg].ty.has_own_parts())?;
+    copied(body, into, does, args, *of).then_some(*of)
+}
+
+/// Whether the operation gives a second home to an element of this collection.
+pub(super) fn copied(
+    body: &Body,
+    into: Option<Slot>,
+    does: &Does,
+    args: &[Slot],
+    of: Slot,
+) -> bool {
     let does = does.itself();
     let is_of_keys =
         matches!(does, Does::Entry(Seen::Keys) | Does::Part(Method::Keys) | Does::Items);
-    if is_of_keys && matches!(body.slots[*of].ty.bare(), Type::Dict(..)) {
-        return None;
+    if is_of_keys && matches!(body.slots[of].ty.bare(), Type::Dict(..)) {
+        return false;
     }
 
-    let row = operation(body, does, args, into)?;
-    (row.shares || row.leaves_it()).then_some(*of)
+    operation(body, does, args, into).is_some_and(|row| row.shares || row.leaves_it())
 }

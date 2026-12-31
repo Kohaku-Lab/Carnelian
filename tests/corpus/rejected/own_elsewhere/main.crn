@@ -5,7 +5,7 @@ class Player:
     hp: int
 
 
-def weakest(players: view list[Player]) -> int:
+def weakest(players: list[Player]) -> int:
     return min(one.hp for one in players)
 
 

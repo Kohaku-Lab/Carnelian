@@ -150,12 +150,30 @@ impl Plain<'_> {
         }
     }
 
+    /// A tuple whose parts came by themselves, with each of them for everybody to share.
+    fn held_by_all(&self, ty: &Type, value: Expr) -> Expr {
+        let Type::Tuple(parts) = ty else { return value };
+        let part = |(at, ty): (usize, &Type)| {
+            let part = Expr::Field { of: Box::new(value.clone()), name: at.to_string() };
+            match ty {
+                Type::Own(inner) => self.shared_option(inner, part),
+                Type::Tuple(_) => self.held_by_all(ty, part),
+                _ => part,
+            }
+        };
+        Expr::Tuple(parts.iter().enumerate().map(part).collect())
+    }
+
     /// The arguments behind the first `from`. A type that is open gets even small values by reference.
     fn arguments(&mut self, line: &Line, args: &[Slot], open: &[usize], from: usize) -> Vec<Expr> {
         let args = args.iter().enumerate().skip(from);
 
         let args = args.map(|(at, slot)| {
             let ty = &self.body.slots[*slot].ty;
+            if self.has_names(*slot) && self.moves_items(line, at) {
+                return Expr::BorrowMut(Box::new(self.moving(*slot, "anything", vec![]).deref()));
+            }
+
             match (open.contains(&(at - from)), ty) {
                 (true, Type::Class(..)) if crate::homes::is_object(ty) => self.open_class(line, at),
 
@@ -170,6 +188,18 @@ impl Plain<'_> {
             }
         });
         args.collect()
+    }
+
+    /// Whether the callee may move any of the items it borrows.
+    fn moves_items(&self, line: &Line, at: usize) -> bool {
+        let name = match &line.step {
+            crate::steps::Step::Call { does, .. } | crate::steps::Step::Try { does, .. } => {
+                does.name()
+            }
+            _ => None,
+        };
+        let view = name.and_then(|name| self.program.views.get(&name)?.get(&at));
+        view.is_some_and(|view| view.moves)
     }
 
     /// A generic function borrows the handle that implements its Rust trait.
