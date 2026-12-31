@@ -63,6 +63,9 @@ print(tea.tags)  # ['green']
 `tea.tags.append("green")` would edit a copy, so it raises `TypeError`. Likewise, changing a list after passing
 it to a constructor does not change the object. A result marked `view` in Carnelian is an ordinary value in Python.
 
+Reading or changing a field from Python takes two to three times as long as with a class of Python, and more when the
+object has to be fetched first, as in `team.lead.hp`. Keep a loop over many objects in Carnelian, and call it from Python.
+
 ## What an object owns
 
 A field marked [`own`](README.md#to-hand-over) is used where it is, so every change is a change of the object. Here `Team` has
