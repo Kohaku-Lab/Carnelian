@@ -53,8 +53,8 @@ def increment(value: int) -> int:
 ```
 
 `adder(1)` returns a function that remembers `1`. `increment(41)` calls that function and returns `42`.
-A list, dict or field can hold functions. A stored function can keep numbers, strings, bytes and other stored
-functions. To use a value from a changing object, pass that value to a function like `adder` first.
+A list, dict or field can hold functions. A stored function keeps what it uses. If that is a list or an object, it
+sees later changes. To keep the value of a field as it is now, pass that value to a function like `adder` first.
 
 A loop can build several functions at once: `[lambda x: x + i for i in range(3)]`. Each remembers its own `i`.
 See [differences from Python](README.md#differences-from-python).

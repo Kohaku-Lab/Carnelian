@@ -343,7 +343,8 @@ def name_workers(mutable builder: view Builder, prefix: str):
     builder.thread_name_fn(lambda: prefix + "-io")
 ```
 
-The callback keeps `prefix`. As with a [stored function](abstractions.md), use values that stay the same.
+The callback keeps `prefix`. The crate may call it on another thread, so it cannot use a list, a dict, a set or an
+object: these belong to one thread. Take a number or a text out of them first.
 
 ## Rust in a program
 
@@ -356,8 +357,10 @@ def energy(data: view list[float]) -> float:
         data.iter().map(|x| x * x).sum()
 ```
 
-Here `data` is `&[f64]`. With `mutable data: view list[float]` it would be `&mut Vec<f64>`.
-The compiler treats the result as new and each `mutable` input as changed.
+Here `data` is `&[f64]`. With `mutable data: view list[float]` it would be `&mut Vec<f64>`, and without `view`
+`&Rc<RefCell<Vec<f64>>>`. The result has the type of the [table below](#types-at-the-boundary) too: write
+`-> own list[float]` to return a `Vec<f64>`. The compiler treats the result as new and each `mutable` input as
+changed.
 
 ## In a Cargo project
 
@@ -392,6 +395,7 @@ Rust can now call `crate::rank` just as if the source were `rank.rs`. For a subd
 Call `carnelian_tracebacks::install();` at the start of `main` so stops in `.crn` code print Carnelian tracebacks while pure Rust panics keep Rust's own hook.
 
 `carnelian-std` supplies ordered dicts and sets. Its optional features provide services such as `random`.
+Programs that keep data in place with [`own`](#shared-lent-or-handed-over) need `features = ["own"]`.
 For `bigint`, add `features = ["bigint"]` to that dependency. `carnelian_std::bigint::BigInt` is `num_bigint::BigInt`.
 Add `features = ["random"]` to that dependency when using `std.random`. The
 [standard library](../library/README.md) lists the features by module. `carnelian run` and Python imports
@@ -479,6 +483,9 @@ A Rust struct or enum with accessible fields of known types and `Clone`, `Debug`
 Carnelian type: construct it from fields, update fields and match variants. `pub(crate)` is visible within the
 project. Use other types through their functions and methods.
 
+`view Ticket` takes a `&Ticket` and `own Ticket` a `Ticket`, so Rust can pass what it has. Without a word, a
+Rust struct is shared like a class: a result `-> Ticket` is an `Rc<RefCell<Ticket>>`.
+
 Rust can use types from `.crn` files in the same build. Put a trait that Rust implements in a `.crn` file without
 `rust.crate` imports. Build modules using `rust.crate` with Cargo rather than `carnelian run`.
 
@@ -495,29 +502,123 @@ Public names become Rust items; names starting with `_` stay private. Rust suppl
 ones with defaults. A function with `raise` returns a `Result`: one declared error is the error type, and
 several produce an enum such as `LoadPortError` for `load_port`.
 
-| Carnelian | Stored in Rust | Read-only parameter |
+### Calling a class from Rust
+
+A class `Player` becomes two Rust types. `Player` is the data. `PlayerRef` is a pointer to it: a clone of the
+pointer is the same player. `Player` in a `.crn` file means `PlayerRef` unless `view` or `own` stands before it.
+
+Run `carnelian new team --lib` and `cd team`. Replace `src/team.crn` with:
+
+```python
+class Player:
+    name: str
+    hp: int = 100
+
+    def hurt(mutable self, by: int):
+        self.hp -= by
+
+
+def join(mutable team: list[Player], player: Player):
+    team.append(player)
+
+
+def total(team: view list[Player]) -> int:
+    return sum(player.hp for player in team)
+```
+
+Call it from `src/main.rs`:
+
+```rust
+use std::{cell::RefCell, rc::Rc};
+use team::{join, total, PlayerRef};
+
+fn main() {
+    let ann = PlayerRef::new("Ann".to_owned(), 100);
+    let team = Rc::new(RefCell::new(Vec::new()));
+    join(&team, &ann);
+
+    ann.hurt(30);
+    assert_eq!(team.borrow()[0].borrow().hp, 70);
+    println!("{}", total(&team.borrow()));
+}
+```
+
+`cargo run` prints `70`. Methods are on the pointer and take `&self`, also those with `mutable self`. Read a field
+with `ann.borrow().hp` and change it with `ann.borrow_mut().hp = 5`. Let go of the borrow before you call a function
+that changes the same object: Rust stops a program that changes what is still borrowed.
+
+`Player::new(...)` makes the data alone, and `PlayerRef::from(player)` or `player.into()` puts it behind a pointer.
+
+### Shared, lent or handed over
+
+| Parameter | `list[int]` | `list[Player]` | `Player` |
+|---|---|---|---|
+| `x: T`, `mutable x: T` | `&Rc<RefCell<Vec<i64>>>` | `&Rc<RefCell<Vec<PlayerRef>>>` | `&PlayerRef` |
+| `x: view T` | `&[i64]` | `&[PlayerRef]` | `&Player` |
+| `mutable x: view T` | `&mut Vec<i64>` | `&mut Vec<PlayerRef>` | `&mut Player` |
+| `x: own T` | `Vec<i64>` | `Vec<PlayerRef>` | `Player` |
+
+- Without a word, a list, dict, set or object is shared. The function may keep it, and everyone who has it sees changes.
+- `view` lends it for the call. The function cannot keep it.
+- `own` hands it over. As a result, `-> own list[Player]` gives a `Vec<PlayerRef>` and `-> list[Player]` an
+  `Rc<RefCell<Vec<PlayerRef>>>`.
+- Each word is about the thing right behind it. `list[own Player]` puts the data itself in the list, so
+  `view list[own Player]` takes a `&[Player]` and `own list[own Player]` is a `Vec<Player>`.
+
+With `view` and `own` in the signature, a function takes and gives the types that Rust code has anyway:
+
+```python
+class Reading:
+    place: str
+    degrees: float
+
+
+def warmest(readings: view list[own Reading]) -> own list[str]:
+    best = sorted(range(len(readings)), key=lambda i: readings[i].degrees, reverse=True)
+    return [readings[i].place for i in best[:3]]
+```
+
+Rust sees `pub fn warmest(readings: &[Reading]) -> Vec<String>`.
+
+Once a program has a `list[own Player]`, a field `own Player` or a parameter `view Player`, its functions take a plain
+`player: Player` as `&dyn At<Player>`. Call them with `&ann` as before: `PlayerRef` is one of the types that this
+accepts. In a Cargo project such a program needs `features = ["own"]` on `carnelian-std`; the build says so if it
+is missing.
+
+### Every type
+
+| Carnelian | In a field or a result | As a parameter |
 |---|---|---|
 | `int`, `float`, `bool` | `i64`, `f64`, `bool` | same |
-| `bigint` | `carnelian_std::bigint::BigInt` | `&BigInt` |
 | `u8`, `i32`, `f32` and other sized numbers | same width | same |
+| `bigint` | `carnelian_std::bigint::BigInt` | `&BigInt` |
 | `str` | `String` | `&str` |
 | `bytes` | `Vec<u8>` | `&[u8]` |
-| `list[T]` | `Vec<T>` | `&[T]` |
-| `dict[K, V]`, `set[T]` | `carnelian_std::Dict<K, V>`, `carnelian_std::Set<T>` | references to those types |
-| `tuple[A, B]` | `(A, B)` | by value for small plain items, otherwise by reference |
-| `T \| None` | `Option<T>` | `Option<&T>` for a generic `T`, `Option<i64>` for `int`, `Option<&str>` for `str` |
-| `any Shape` | `Box<dyn Shape>` | `&dyn Shape` |
+| `list[T]` | `Rc<RefCell<Vec<T>>>` | a reference to that |
+| `dict[K, V]`, `set[T]` | `Rc<RefCell<carnelian_std::Dict<K, V>>>`, `Rc<RefCell<carnelian_std::Set<T>>>` | a reference to that |
+| `class` or `struct` `Player` | `PlayerRef` | `&PlayerRef` |
+| `tuple[A, B]` | `(A, B)` | `&(A, B)`, or by value if it is small and all parts are numbers or `bool` |
+| enum, union | the enum | a reference to it, or by value if no variant has fields |
+| `T \| None` | `Option<T>` | `&Option<T>`, or by value for a number or `bool` |
+| `any Shape` | `Rc<dyn Shape>` | `&Rc<dyn Shape>` |
+| `(int) -> int` | `Rc<dyn Fn(i64) -> i64>` | a reference to that |
 
-- `class` and `struct` become structs with `new`. A class with defaults for all fields also has `Default`.
-  An optional recursive field like `next: Node | None` uses `Option<Box<Node>>`. A number such as `Item.LIMIT`
-  becomes `Item::LIMIT` and a list constant `Item.TAGS` becomes `Item::tags()`.
-- A constant has capital letters: `limit = 3` becomes `LIMIT`.
-- Enums keep their variant names. A union such as `int | str` becomes an enum shared by the project's modules.
-  `type Id = int | str` names that enum `Id`. `type EventNo = distinct u64` creates a tuple struct.
-- A `view T` result is `&T`, `view T | None` is `Option<&T>` and `list[view T]` is `Vec<&T>`.
-- `*items: int` and `**options: int` take `&[i64]` and `&carnelian_std::Dict<String, i64>` in declaration order.
-- A function used as a callback can be `impl Fn(&User) -> bool` or `&dyn Fn(&User) -> bool`.
-  A stored `(int) -> int` uses `std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>`.
+`T` in this table is the type in the second column: `list[Player]` is an `Rc<RefCell<Vec<PlayerRef>>>`, and
+`list[int] | None` an `Option<Rc<RefCell<Vec<i64>>>>`.
+
+- `-> view Player` gives the same `PlayerRef` as `-> Player`, `-> list[view Player]` the same as `-> list[Player]`, and
+  `-> view str` a `String`. The word says to Carnelian code that the result is there to look at.
+- An object with `next: Node | None` has a field of the type `Option<NodeRef>`.
+- Both `Player` and `PlayerRef` have `new`. If all fields have defaults, both have `Default` as well.
+- A number such as `Item.LIMIT` becomes `ItemRef::LIMIT`, and a list constant `Item.TAGS` the function `ItemRef::TAGS()`.
+- A constant has capital letters: `limit = 3` becomes `LIMIT`. One with a list, a dict, a set or an object in it
+  belongs to the thread that reads it first; another thread that reads it stops.
+- Enums keep their variant names, and fields of a variant have names: `Way::Ship { address }`. A union such as
+  `int | str` becomes the enum `IntOrStr`, shared by the project's modules. `type Id = int | str` names it `Id`.
+  `type EventNo = distinct u64` creates a tuple struct.
+- `*items: int` and `**options: int` take `&Rc<RefCell<Vec<i64>>>` and
+  `&Rc<RefCell<carnelian_std::Dict<String, i64>>>` in declaration order.
+- `Rc` stays on one thread. For work on several threads, let a function take and give plain values, `view` or `own`.
 - Rust can convert a `Dict` or `Set` to and from the `indexmap` crate with the `indexmap` feature.
 
 ## Async calls

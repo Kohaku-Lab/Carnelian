@@ -365,6 +365,11 @@ def run():
     assert port_or_default("port") == 8080
     shouted("port", "shout") or stop
     assert two_rows() == [["free", "free"], ["free", "taken"]]
+    counts = [1, 2]
+    fill(counts, 7)
+    assert counts == [7, 7] and in_stock(items) == 7
+    made = restocked(["tea", "milk"])
+    assert [item.count for item in made] == [5, 0]
 """
 
 
@@ -410,6 +415,8 @@ fn main() {
     assert_eq!(numbers::numbers("3a5").unwrap(), [3, 5]);
     copying::copied("port", "copy").unwrap();
     assert_eq!(inline::energy(&[2.0, 3.0]), 13.0);
+    let reading = |place: &str, degrees| readings::Reading::new(place.to_owned(), degrees);
+    assert_eq!(readings::warmest(&[reading("a", 1.0), reading("b", 2.0)]), ["b", "a"]);
     let mut builder = tokio::runtime::Builder::new_multi_thread();
     workers::name_workers(&mut builder, "tea");
     let rt = builder.worker_threads(1).build().unwrap();
@@ -500,13 +507,13 @@ def guide_programs() -> dict[str, str]:
         "discount": discount
         + "\n\ndef main():\n    assert best_price(10.0, [Percent(0.5), Voucher(3.0)]) == 5.0\n",
     }
-    # test_new.py runs these two examples in a new Cargo program and library.
-    *rust, shop, freight = pages.pop("rust")
+    # test_new.py runs these three examples in a new Cargo program and libraries.
+    *rust, shop, freight, team, readings = pages.pop("rust")
+    rust.append(readings)
     for demo in rust_demos():
         rust.remove(demo)
-    assert shop.startswith("from rust.crate.catalog") and freight.startswith(
-        "from rust.crate.model"
-    )
+    assert shop.startswith("from rust.crate.catalog") and team.startswith("class Player")
+    assert freight.startswith("from rust.crate.model")
     names = [
         "clock",
         "numbers",
@@ -517,6 +524,7 @@ def guide_programs() -> dict[str, str]:
         "arguments",
         "workers",
         "inline",
+        "readings",
     ]
     programs.update(zip(names, rust, strict=True))
     programs["shop"], programs["index"] = pages.pop("python")

@@ -286,3 +286,19 @@ def test_new_program_tracebacks_and_eject():
         rp_ran = run("cargo", "run", "--quiet", at=rust_panic)
         assert rp_ran.returncode != 0
         assert "panicked at src" in rp_ran.stderr and "rust only" in rp_ran.stderr, rp_ran.stderr
+
+
+def test_a_class_from_the_rust_guide(fixed_folder: Path):
+    """The guide's Rust caller shares a player with a list and changes it."""
+    guide = (ROOT / "docs/language/rust.md").read_text(encoding="utf-8")
+    section = guide.split("### Calling a class from Rust")[1].split("### ")[0]
+    program, main = re.findall(r"```(?:rust|python)\n(.*?)```", section, re.S)
+    made = run(sys.executable, "-m", "carnelian", "new", "team", "--lib", at=fixed_folder)
+    assert made.returncode == 0, made.stderr
+    project = fixed_folder / "team"
+    use_this_source(project)
+
+    (project / "src/team.crn").write_text(program, encoding="utf-8")
+    (project / "src/main.rs").write_text(main, encoding="utf-8")
+    ran = run("cargo", "run", "--quiet", at=project)
+    assert ran.returncode == 0 and ran.stdout == "70\n", ran.stderr

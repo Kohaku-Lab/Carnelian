@@ -6,8 +6,8 @@ or look up the words that change how you read a line.
 | Carnelian's own words | How to read them |
 |---|---|
 | [`mutable`](#what-a-function-changes) | The caller sees changes to this argument. |
-| [`own`](#what-is-copied) | The thing itself is handed over, to the function or to its caller. |
-| [`view`](#results-to-look-at) | The result refers to part of an argument. |
+| [`own`](#to-hand-over) | The thing itself is handed over, to the function or to its caller. |
+| [`view`](#only-lent) | Only lent, to look at. |
 | [`any`](abstractions.md#traits) | Accept any type with this trait, or a class and its subclasses. |
 | [`or raise`](#errors) | Pass an error on to the caller. |
 | [`or stop`](#errors) | Stop the program and report the error. |
@@ -119,8 +119,8 @@ type Row = list[float]
 
 Values at file scope are constants. Unlike Python, Carnelian evaluates `WORDS = Regex(r"\w+")` the
 first time `WORDS` is used, not when the file is imported. Every use shares that same value. To change
-a copy, write `letters = clone(VOWELS)`. A constant must be safe to share across threads and cannot
-depend on itself, even through a function. Use `or stop` for a call that can fail.
+a copy, write `letters = clone(VOWELS)`. A constant cannot depend on itself, even through a function.
+Use `or stop` for a call that can fail.
 
 `type Row` gives `list[float]` a shorter name. To keep two kinds of numbers separate, use
 [a distinct type](abstractions.md#distinct-types).
@@ -539,7 +539,8 @@ default is left out of the public constructor. `carnelian run` finds imported fi
 ## Sharing and copies
 
 `b = a` gives a list another name. After `b.sort()`, both names show the sorted items. The same applies to fields
-and items: `row = rows[0]` refers to the first row.
+and items: `row = rows[0]` refers to the first row, and after `rows.append(a)` a change of `a` shows in `rows`.
+An object in two lists is one object. This is as in Python, and needs no word.
 
 Use `clone` to keep an independent copy, including nested values:
 
@@ -552,20 +553,36 @@ def two_rows() -> list[list[str]]:
     return rows
 ```
 
-### What is copied
+Two words make a place faster. Without them a program means the same, so add them where time matters.
 
-`carnelian explain shop.crn` points out copies, including those made inside loops. If a function keeps an argument,
-`own` before its type lets it reuse the value when the caller has finished with it.
+| Before a type | A parameter | What the caller has afterwards |
+|---|---|---|
+| nothing | is shared; the function may keep it | the same thing |
+| [`view`](#only-lent) | is lent for the call; the function cannot keep it | the same thing |
+| [`own`](#to-hand-over) | is handed over | nothing; using the name again is an error |
+
+Numbers, texts, bytes, tuples and enums never change, so nobody can tell whether they are shared. They do not take
+`view`. `own str` saves a copy of a text that the function keeps.
+
+### Only lent
+
+`view` before a list, dict, set or object lends it. With `mutable`, the function can change it as well:
 
 ```python
-def remember(mutable history: list[Item], item: own Item):
-    history.append(item)
+def in_stock(items: view list[Item]) -> int:
+    return sum(item.count for item in items)
+
+
+def fill(mutable counts: view list[int], n: int):
+    for i in range(len(counts)):
+        counts[i] = n
 ```
+
+If a list changes through another name while a function has a `view` of it, the program stops and names the line.
 
 ### Results to look at
 
-`view` returns part of an input without copying it immediately. The caller uses the result as usual. Keeping the
-result or changing the source later can require a copy.
+A result can be a `view`, too. It refers to part of an input, and the caller can read it but not change it:
 
 ```python
 class Stock:
@@ -578,23 +595,65 @@ class Stock:
         return [item for item in self.items if item.count > 0]
 ```
 
-`list[view Item]` creates a new list of references. You can also build it with `append`, `extend` and `insert`,
+`list[view Item]` is a new list of the same items. You can also build it with `append`, `extend` and `insert`,
 or sort and join such lists.
+
+### What is copied
+
+`carnelian explain shop.crn` lists the copies that a program makes, why, and which of them are in a loop. Most are
+texts: a text that a function keeps or returns is copied unless it is [handed over](#to-hand-over) as `own str`.
+
+### To hand over
+
+`own` before a parameter takes the thing itself, for a function that keeps it or uses it up:
+
+```python
+def remember(mutable history: list[Item], item: own Item):
+    history.append(item)
+```
+
+After `remember(history, tea)`, `tea` has no value any more. If something else still has the item, such as another
+list, the program stops there instead of making a copy.
+
+`own` also stands before a result, a field, or what a list or a dict holds. `list[own Item]` keeps the items
+themselves in the list, next to each other, instead of pointers to them:
+
+```python
+def restocked(names: view list[str]) -> own list[own Item]:
+    items: list[own Item] = [Item(name) for name in names]
+    first = items[0]
+    first.count = 5
+    return items
+```
+
+`first` still refers to the first item. While a name does that, the program stops if the item would move, as with
+`items.pop(0)` or `items.sort()`. An item is in one such list only: `items.copy()` is an error, and
+`[clone(item) for item in items]` makes a second list. A function that takes `list[Item]` does not take a
+`list[own Item]`, but one that takes `Item` can have `items[0]`.
 
 ## Speed
 
-Compiled with `--release`, loops over numbers, objects, lists and integer dicts typically run 4–80× faster than
-CPython 3.13 ([`places.py`](../../tests/speed/places.py), [`daily.py`](../../tests/speed/daily.py), 30 everyday
-benchmarks on Windows): string concatenation (~245×), float loops and class methods (~70×), list comprehensions
-(~15×), `for ch in text:` (~12×), list sorting with `key` (~4×), integer dicts (~5×) and string counting (~5×).
+Compiled with `--release`, 38 of 40 everyday benchmarks ran at least 1.2 times as fast as in CPython 3.13 on Windows
+([`daily.py`](../../tests/speed/daily.py) has most of them):
 
-A few patterns are slower than Python because strings are UTF-8 and collections own their values instead of
-reference-counting them:
+| Work | Times as fast as Python |
+|---|---|
+| Joining texts with `+=` in a loop | 205 |
+| Float loops, recursion | 89, 37 |
+| Calling methods, changing fields | 26, 15 |
+| List comprehensions, `for ch in text:` | 15, 12 |
+| Integer dicts, counting in a dict | 5.6, 4.9 |
+| Sorting integers, sorting with a `key` | 4.0, 2.4 |
+| Making objects | 2.1 |
+| f-strings, `str.replace` | 1.4, 1.2 |
+| Grouping texts into lists, `&` and `-` on sets of texts | 1.0 |
 
-- **`text[i]` in a loop** (~0.5×): indexing UTF-8 counts characters from the start. Walk characters with `for ch in text:` (~12× faster than Python).
-- **`bytes.split(sep)` on large data** (~0.4×): each piece allocates its own `bytes`. Scan with `find` and slice, or iterate over `str` when the data is text.
-- **`str.replace` on long text** (~0.9×): close to Python's C implementation. Avoid repeating it in tight loops when one pass over pieces works.
-- **Grouping strings into lists (`setdefault`) and `set` `&` / `-` on strings** (~0.9–1.0×): inserting or intersecting copies each `str` instead of bumping a reference count. Group by integer IDs or indices when handling large sets of repeated strings.
+The last row is slow because each `str` that goes into a list or a set is copied. Group by integers where there are
+many repeated texts. `text[i]` counts characters from the start of the text, so walk a long text with
+`for ch in text:`.
+
+For a list of 1,000 players in which the weakest one is healed 2,000 times, `view` before the list was 1.3 times
+as fast as no word, and `list[own Player]` 3.3 times.
 
 ## Bytes, bits and small numbers
 
@@ -624,6 +683,6 @@ Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before
 | `fs.append(lambda: i)` in a loop | Each function remembers its own iteration's `i`. |
 | `match value:` | Every alternative needs a case. A guard alone does not cover a case. |
 | `items = {3, 1, 2}` | Iteration preserves insertion order. |
-| `rows.append(a)` | If a later change would expose a hidden copy, the compiler asks for `clone(a)`. |
+| `def f(xs: list[int]):` | `f` cannot change `xs`. Write `mutable xs` if it should. |
 | `except Exception:` | Catches declared errors, not stops such as division by zero. |
 | `assert ok` | Assertions run even in optimized builds, unlike Python with `-O`. |
