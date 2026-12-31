@@ -106,6 +106,7 @@ impl Kind {
 
         Some(match (self, into) {
             (_, Kind::View(_)) => Held::Borrow,
+            (Kind::Change(one), Kind::Change(other)) if is_last && one == other => Held::Move,
             (Kind::Change(_), Kind::Change(_)) => Held::BorrowMut,
             (Kind::Item, Kind::Item) if is_last => Held::Move,
             (Kind::Item, Kind::Item) => Held::Point,

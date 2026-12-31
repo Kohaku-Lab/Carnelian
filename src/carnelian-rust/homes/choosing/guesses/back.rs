@@ -10,7 +10,9 @@ impl Deciding<'_> {
     /// Lets a slot be a pointer, or a value of its own. What it only was another name for, too.
     pub fn goes_back(&mut self, slot: Slot) {
         let is_object = is_object(&self.body.slots[slot].ty);
-        self.kinds[slot] = match (self.body.slots[slot].is_part, is_object) {
+        let is_known = self.body.slots[slot].is_part || self.guests[slot];
+
+        self.kinds[slot] = match (is_known, is_object) {
             (true, _) => Kind::Item,
             (false, true) => Kind::Shared,
             (false, false) => Kind::Value,
@@ -55,10 +57,12 @@ impl Deciding<'_> {
 
         for other in from.chain(to).collect::<Vec<_>>() {
             let kept = &self.body.slots[other];
-            if kept.is_part && matches!(self.kinds[other], Kind::View(_)) && self.is_guess(other) {
+            let is_borrow = matches!(self.kinds[other], Kind::View(_) | Kind::Change(_));
+
+            if kept.is_part && is_borrow && self.is_guess(other) {
                 self.kinds[other] = Kind::Item;
                 self.keeps_names(other);
-            } else if matches!(self.kinds[other], Kind::View(_)) && self.is_guess(other) {
+            } else if is_borrow && self.is_guess(other) {
                 // Another name for the whole thing has to know of the names for its parts, too.
                 self.goes_back(other);
             } else if self.kinds[other] == Kind::Own && self.is_guess(other) {

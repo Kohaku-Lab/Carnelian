@@ -1,7 +1,8 @@
 //! What costs least for each slot, before anybody looks whether it holds.
 
+use crate::contracts::Use;
 use crate::homes::choosing::deciding::Deciding;
-use crate::homes::choosing::uses::From;
+use crate::homes::choosing::uses::{From, Want};
 use crate::homes::held::{Kind, Layer};
 use crate::homes::reach::is_object;
 use crate::program::Mode;
@@ -37,7 +38,7 @@ impl Deciding<'_> {
         }
 
         if self.guests[slot] {
-            return Kind::Item;
+            return self.guest(slot);
         }
         if kept.ty.is_plain() || self.captured[slot] {
             return plain;
@@ -47,6 +48,9 @@ impl Deciding<'_> {
         self.roughly(slot, &mut vec![slot], &mut all);
         if !all.is_empty() && all.iter().all(|from| matches!(from, From::Inside(_) | From::Same(_)))
         {
+            if kept.is_part && self.changes_it(slot, &mut Vec::new()) {
+                return Kind::Change(Layer::Data);
+            }
             let is_data = kept.is_part || kept.is_view || !is_object;
             return Kind::View(if is_data { Layer::Data } else { Layer::Pointer });
         }
@@ -62,6 +66,53 @@ impl Deciding<'_> {
         } else {
             plain
         }
+    }
+
+    /// What is lent with things right in it is that very borrow until a name for one of them has to be known.
+    fn guest(&self, slot: Slot) -> Kind {
+        let mut roots = vec![slot];
+
+        while let Some(&last) = roots.last() {
+            let next = match self.fills[last].as_slice() {
+                [(line, _)] => match &self.lines[*line].step {
+                    Step::Call { args, .. } => args[0],
+                    Step::Name { place, .. } => place.root,
+                    _ => break,
+                },
+                _ => break,
+            };
+
+            if roots.contains(&next) {
+                break;
+            }
+            roots.push(next);
+        }
+
+        let given = roots.last().and_then(|root| self.body.slots[*root].given);
+        match given {
+            Some(Mode::Mutable) if self.body.slots[slot].ty.has_own_parts() => {
+                Kind::Change(Layer::Data)
+            }
+            _ => Kind::Item,
+        }
+    }
+
+    /// Whether some line changes what a slot has, by this name or by another one for it.
+    fn changes_it(&self, slot: Slot, seen: &mut Vec<Slot>) -> bool {
+        if seen.contains(&slot) {
+            return false;
+        }
+        seen.push(slot);
+
+        let mut wants = self.uses.iter().flat_map(|uses| &uses.wants);
+        wants.any(|(one, want)| {
+            *one == slot
+                && match want {
+                    Want::Use(how) => *how == Use::Change,
+                    Want::Name(into) => self.changes_it(*into, seen),
+                    Want::Pointer => false,
+                }
+        })
     }
 
     /// Where the values of a slot come from, through all that only pass them on.

@@ -1,0 +1,130 @@
+"""Names for what stands right in a list, while others look at that list, change it, or have a name, too."""
+
+
+class Point:
+    x: int = 0
+
+
+class Player:
+    name: str
+    hp: int
+    at: own Point
+
+    def hurt(mutable self, by: int):
+        self.hp -= by
+
+
+def heal(mutable team: view list[own Player]):
+    for one in team:
+        one.hp += 1
+
+
+def by_size(mutable team: view list[own Player]):
+    for one in team:
+        one.hp += len(team)
+        one.at.x += one.hp
+
+
+def by_first(mutable team: view list[own Player]):
+    for one in team:
+        first = team[0]
+        first.hp += 1
+        one.hp += first.hp
+
+
+def grow(mutable team: view list[own Player]):
+    for one in team:
+        one.hp += 1
+        if len(team) < 4:
+            team.append(Player(one.name + "+", one.hp, Point()))
+
+
+def pairs(mutable team: view list[own Player]):
+    for one in team:
+        for other in team:
+            other.hp += 1
+        one.hp *= 2
+
+
+def twice(mutable team: view list[own Player]):
+    one = team[0]
+    same = team[-2]
+    one.hp += 10
+    same.hp += 1
+    one.hp += same.hp
+
+
+def hit(mutable one: Player, by: int):
+    one.hp -= by
+
+
+def calls(mutable team: view list[own Player]):
+    for one in team:
+        one.hurt(1)
+        hit(one, 2)
+    last = team[-1]
+    last.hp = 0
+    hit(team[-1], 1)
+    last.hp -= 1
+
+
+def chosen(mutable team: view list[own Player], is_first: bool):
+    one = team[0] if is_first else team[1]
+    one.hp = 100
+    for each in team:
+        if each.hp == 100:
+            each.name = each.name.upper()
+
+
+def in_dict(mutable by_name: view dict[str, own Player]):
+    for one in by_name.values():
+        one.hp += 1
+    ann = by_name["ann"]
+    ann.hp += 5
+    by_name["ann"].hp += 1
+    ann.hp *= 2
+
+
+def point(mutable team: view list[own Player]):
+    for one in team:
+        at = one.at
+        at.x += 1
+        one.hp += at.x
+
+
+def shown(team: view list[own Player]) -> list[int]:
+    return [one.hp for one in team]
+
+
+def main():
+    team: list[own Player] = [Player("a", 1, Point()), Player("b", 2, Point())]
+    heal(team)
+    print(shown(team))
+    by_size(team)
+    print(shown(team), team[0].at.x)
+    by_first(team)
+    print(shown(team))
+    grow(team)
+    print(shown(team), team[-1].name)
+    pairs(team)
+    print(shown(team))
+    twice(team)
+    print(shown(team))
+    calls(team)
+    print(shown(team))
+    chosen(team, False)
+    print([one.name for one in team], shown(team))
+    point(team)
+    print(shown(team), team[1].at.x)
+
+    named: dict[str, own Player] = {"ann": Player("ann", 1, Point()), "bo": Player("bo", 2, Point())}
+    in_dict(named)
+    print(named["ann"].hp, named["bo"].hp)
+
+    for one in team:
+        one.hp += 1
+        one.at.x = one.hp
+    here = team[0]
+    here.hp = 7
+    team.append(Player("z", here.hp, Point()))
+    print(shown(team), team[0].at.x, here.name)

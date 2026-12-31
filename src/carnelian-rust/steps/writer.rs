@@ -116,7 +116,9 @@ impl Writer {
     pub fn still(&mut self, slot: Slot) -> Slot {
         // Nobody can let a `mutable` parameter be another thing, so its name says which one it is.
         let kept = &self.slots[slot];
-        let is_lent = kept.given == Some(Mode::Mutable) && !kept.ty.is_plain();
+        let is_given = |one: &Kept| one.given == Some(Mode::Mutable) && !one.ty.is_plain();
+        let is_its_place = |one: &Kept| kept.is_view && is_given(one) && one.name == kept.name;
+        let is_lent = is_given(kept) || self.slots.iter().any(is_its_place);
         if kept.name.is_none() || !kept.changes || is_lent {
             return slot;
         }

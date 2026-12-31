@@ -38,7 +38,7 @@ impl Borrowing {
                             || loan.first > end
                             || (loan.first == first && loan.end == end)
                     });
-                    if free && !touched(of, root, range, true) {
+                    if free && !touched(of, root, range, Some(root)) {
                         edits[end] = Some(first);
                     }
                 }

@@ -2,7 +2,7 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, StmtKind};
-use crate::homes::Home;
+use crate::homes::{Home, Layer};
 use crate::layout;
 use crate::steps::{Line, Link, Place, Slot};
 use crate::types::Type;
@@ -24,7 +24,10 @@ impl Plain<'_> {
             return self.fill(into, value);
         }
 
+        let is_changed =
+            self.body.slots[into].is_part && self.homes.kinds[into] == Home::Change(Layer::Data);
         let value = match place.path.as_slice() {
+            [link] if is_changed => self.part_changed(place.root, link),
             [link] => self.read(into, place.root, link),
             _ => self.no_rust("a place further in"),
         };
@@ -73,6 +76,34 @@ impl Plain<'_> {
 
             // Somebody else may have taken it away since the program asked.
             Link::Known => self.known_part(root, into, line),
+        }
+    }
+
+    /// What stands one step inside of a slot, for somebody who changes it and has it alone.
+    fn part_changed(&mut self, root: Slot, link: &Link) -> Expr {
+        let line = self.places.line(self.span);
+        let of = self.changed(root);
+
+        match link {
+            Link::Item(at) => {
+                let at = self.name(*at);
+                self.help(Helper::ItemMut, vec![of, at, line])
+            }
+            Link::Key(key) => {
+                let key = self.key(*key);
+                self.help(Helper::EntryMut, vec![of, key, line])
+            }
+
+            Link::Field(name) => {
+                let (of, name) = (Box::new(self.name(root)), self.field(root, name));
+                Expr::BorrowMut(Box::new(Expr::Field { of, name }))
+            }
+            Link::Known => {
+                let nothing = Box::new(self.help(Helper::Nothing, vec![line]));
+                let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
+                self.name(root).method("as_mut", vec![]).method("unwrap_or_else", vec![otherwise])
+            }
+            Link::Part(_) => self.no_rust("a name for such a part"),
         }
     }
 

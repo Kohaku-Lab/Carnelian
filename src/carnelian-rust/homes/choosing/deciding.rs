@@ -161,10 +161,15 @@ impl<'a> Deciding<'a> {
     pub fn is_guess(&self, slot: Slot) -> bool {
         let kept = &self.body.slots[slot];
         // What stands in something lent is that of somebody else, and how it is had is still open.
-        let is_said = kept.given.is_some() || kept.is_own || kept.is_view && !kept.is_part;
-        !is_said
-            && kept.kind == Holds::Value
-            && matches!(self.kinds[slot], Kind::View(_) | Kind::Own)
+        let is_open = kept.is_part || self.guests[slot];
+        let is_said = kept.given.is_some() || kept.is_own || kept.is_view && !is_open;
+
+        let is_borrowed_or_own = match self.kinds[slot] {
+            Kind::View(_) | Kind::Own => true,
+            Kind::Change(_) => is_open,
+            _ => false,
+        };
+        !is_said && kept.kind == Holds::Value && is_borrowed_or_own
     }
 
     /// Where the values of a slot come from, by the kinds of now.
@@ -193,6 +198,8 @@ impl<'a> Deciding<'a> {
     fn holds(&self, slot: Slot, borrowing: &Borrowing) -> bool {
         let sources = self.sources(slot);
         let fits = match self.kinds[slot] {
+            // It is the very borrow that the function got.
+            Kind::Change(_) if self.guests[slot] => borrowing.stays(self, slot),
             Kind::Own => sources.iter().all(|from| *from == From::New),
             _ => {
                 let is_borrowed = |from: &From| matches!(from, From::Inside(_) | From::Same(_));
@@ -254,7 +261,13 @@ impl<'a> Deciding<'a> {
                 _ => Some(Held::Lend),
             },
             Want::Use(wants) => kind.held(wants, is_last, is_fixed),
-            Want::Name(into) => kind.named(self.kinds[into], is_last),
+
+            // Whoever borrows from it later does so by the new name.
+            Want::Name(into) => {
+                let is_handed_on = matches!(kind, Kind::Change(_)) && kind == self.kinds[into];
+                let is_last = is_last || is_handed_on && !self.behind[line][slot];
+                kind.named(self.kinds[into], is_last)
+            }
         }
     }
 

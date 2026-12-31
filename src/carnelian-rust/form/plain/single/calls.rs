@@ -118,6 +118,11 @@ impl Plain<'_> {
                 self.held_by_all(ty, given)
             }
 
+            // The borrow that the function got is all that is needed.
+            Does::Holds if into.is_some_and(|into| self.homes.kinds[into] != Home::Item) => {
+                self.name(of)
+            }
+
             Does::Holds => {
                 let is_changed = matches!(self.homes.kinds[of], Home::Change(_));
                 let name = if is_changed { "LentMut" } else { "Lent" };

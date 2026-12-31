@@ -58,6 +58,7 @@ impl Borrowing {
                 *is_inside && data || !is_inside && of.kinds[*root] == Kind::Own
             })
         };
+
         let slots = (0..of.kinds.len()).filter(leads_to_own);
         slots.filter(|slot| of.kinds[*slot] == Kind::View(Layer::Pointer)).collect()
     }
@@ -99,11 +100,18 @@ impl Borrowing {
         self.leads[slot].iter().all(|(root, is_inside)| {
             let gets_another = of.fills[*root].iter().any(|(line, _)| range.has(*line));
             // A reference to the data itself is to all that can change of it.
-            let is_data = of.kinds[slot] == Kind::View(Layer::Data);
+            let is_data = matches!(of.kinds[slot], Kind::View(Layer::Data) | Kind::Change(_));
             let is_watched = (*is_inside || is_data) && is_object(&of.body.slots[*root].ty);
             let is_let_go = of.kinds[*root] == Kind::Item
                 && of.blocks.lets_go.iter().any(|(line, one)| one == root && range.has(*line));
-            !gets_another && !is_let_go && !(is_watched && touched(of, *root, range, alone))
+
+            // Whoever changes a part has to have the whole alone, and not behind a pointer.
+            let is_open = alone
+                && *is_inside
+                && of.body.slots[slot].is_part
+                && !matches!(of.kinds[*root], Kind::Own | Kind::Change(Layer::Data));
+            let is_touched = is_watched && touched(of, *root, range, alone.then_some(slot));
+            !gets_another && !is_let_go && !is_open && !is_touched
         })
     }
 
@@ -130,7 +138,7 @@ impl Borrowing {
                 };
                 let goes_away = held[range.first..range.end].iter().flatten().any(goes);
                 let is_object = is_object(&of.body.slots[*slot].ty);
-                let is_touched = is_object && touched(of, *slot, range, false);
+                let is_touched = is_object && touched(of, *slot, range, None);
                 !gets_another && !goes_away && !is_touched && self.keeps(of, *slot, range)
             };
 
@@ -174,8 +182,9 @@ impl Borrowing {
     }
 }
 
-/// Whether these lines may change what a slot leads to, or look at it if somebody has to be `alone` with it.
-pub(super) fn touched(of: &Deciding, slot: Slot, range: Range, alone: bool) -> bool {
+/// Whether these lines may change what a slot leads to, or look at it if somebody has to be `alone` with it. The
+/// line that gives him his name for it is none of them.
+pub(super) fn touched(of: &Deciding, slot: Slot, range: Range, alone: Option<Slot>) -> bool {
     match of.kinds[slot] {
         // Rust lets nobody change it for as long as it is lent.
         Kind::View(Layer::Data) => false,
@@ -190,8 +199,10 @@ pub(super) fn touched(of: &Deciding, slot: Slot, range: Range, alone: bool) -> b
             };
 
             let changes = |uses: &Uses| {
+                let gives_name =
+                    alone.is_some_and(|who| uses.fills.iter().any(|(one, _)| *one == who));
                 let mut wants = uses.wants.iter().filter(|(one, _)| *one == slot);
-                wants.any(|(_, want)| alone || !is_look(want))
+                !gives_name && wants.any(|(_, want)| alone.is_some() || !is_look(want))
             };
             lines.any(changes) || of.blocks.rust.iter().any(|line| range.has(*line))
         }
@@ -205,8 +216,8 @@ pub(super) fn touched(of: &Deciding, slot: Slot, range: Range, alone: bool) -> b
                 let is_known =
                     |one: Slot| one == slot || of.kinds[one] != Kind::Own && of.known[line][one];
                 let direct = with_slots(of.body, &of.uses[line], is_known);
-                reaches(&of.effects[line], &types, alone, of.reach)
-                    || reaches(&direct, &types, alone, of.reach)
+                reaches(&of.effects[line], &types, alone.is_some(), of.reach)
+                    || reaches(&direct, &types, alone.is_some(), of.reach)
             })
         }
     }
@@ -224,6 +235,7 @@ fn join(of: &Deciding, all: &mut Vec<(Slot, Range)>, slot: Slot, mut range: Rang
 fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
     let is_borrow = |slot: Slot| matches!(of.kinds[slot], Kind::View(_) | Kind::Change(_));
     let mut found = Vec::new();
+    let is_alone = matches!(of.kinds[slot], Kind::Change(_)) && of.is_guess(slot);
     let carries = of.body.slots[slot].ty.foreign().is_some_and(|one| one.borrows)
         || of.body.slots[slot].kind == crate::steps::Kind::Walk;
     let mut open = if is_borrow(slot) || carries { vec![slot] } else { Vec::new() };
@@ -251,6 +263,10 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
                     matches!(of.kinds[root], Kind::View(Layer::Data) | Kind::Change(Layer::Data));
                 let passes = !is_inside && carries || is_borrow(root) && (!is_inside || is_data);
 
+                // Whoever changes it has every name on the way there alone.
+                if is_alone && passes && !found.contains(&(root, is_inside)) {
+                    found.push((root, is_inside));
+                }
                 if passes && of.body.slots[root].given.is_none() {
                     if !seen.contains(&root) {
                         seen.push(root);
