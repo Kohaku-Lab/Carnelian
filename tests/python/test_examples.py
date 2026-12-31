@@ -3,6 +3,7 @@
 import contextlib
 import hashlib
 import io
+import os
 import re
 import runpy
 import subprocess
@@ -639,6 +640,9 @@ def shop_rust(folder: Path) -> str:
     return (folder / "shop.rs").read_text(encoding="utf-8")
 
 
+@pytest.mark.skipif(
+    bool(os.environ.get("CARNELIAN_PLAIN")), reason="the README shows the nicer ways"
+)
 def test_rust_uses_the_first_program_of_the_readme(shop_rust: str):
     """The Rust of the shop fits the size advertised in the README."""
     assert 130 <= len(shop_rust.partition("\nmod crn")[0].splitlines()) <= 150

@@ -2,6 +2,7 @@
 
 use crate::backend::python::exports::declarations::Interface;
 use crate::form::rust::{Expr, PyDefault, Way};
+use crate::layout;
 use crate::program::{self, ExprKind, Mode, Param, StmtKind};
 use crate::types::{is_of_project, Type};
 
@@ -10,7 +11,8 @@ impl Interface<'_> {
     pub(super) fn default(&self, param: &Param, way: Way) -> Option<PyDefault> {
         let d = param.default.as_ref()?;
         let source = self.defaults.get(&d.value.span.start)?;
-        let mut value = empty(&d.value).unwrap_or_else(|| inside(source.clone()));
+        let known = empty(&d.value).or_else(|| self.of_program(&d.value));
+        let mut value = known.unwrap_or_else(|| inside(source.clone()));
         let literal = matches!(
             value,
             Expr::NoItems
@@ -30,6 +32,22 @@ impl Interface<'_> {
 
         let written = if self.is_literal(&d.value) { d.written.clone() } else { "...".to_owned() };
         Some(PyDefault { value, written })
+    }
+
+    /// A text, `None`, or a call of the function that makes a default. They are the same however the lines
+    /// of a function are written.
+    fn of_program(&self, value: &program::Expr) -> Option<Expr> {
+        match &value.kind {
+            ExprKind::Give(inner) | ExprKind::Own(inner) | ExprKind::View(inner) => {
+                self.of_program(inner)
+            }
+            ExprKind::Text(text) => Some(Expr::Text(text.clone())),
+            ExprKind::Nothing if value.ty != Type::None => Some(Expr::name("None")),
+            ExprKind::Call { function, .. } if self.made_for(value).is_some() => {
+                Some(Expr::Call { function: path(layout::name(function)), args: Vec::new() })
+            }
+            _ => None,
+        }
     }
 
     /// Whether the spelling of a default means the same in Python, without any name of the program.
