@@ -47,9 +47,11 @@ fn row(
 ) -> Option<Contract> {
     use Does::*;
     Some(match does {
-        Function { .. } | Method { .. } | Static { .. } | New { .. } | Value | Crate(_) => {
-            return None
-        }
+        Value => match first {
+            Type::Function(signature) => Contract::callback(signature),
+            _ => return None,
+        },
+        Function { .. } | Method { .. } | Static { .. } | New { .. } | Crate(_) => return None,
         Await(inner) => return row(inner, first, second, gives, arity),
         Builtin(function) => of_function(*function, first, arity),
         Part(method) => of_method(*method, first.bare(), arity.checked_sub(1)?)?,

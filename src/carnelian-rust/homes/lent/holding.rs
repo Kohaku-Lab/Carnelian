@@ -39,7 +39,7 @@ fn keeps<'a>(
 
     move |at| match (does, &row) {
         (Does::Function { .. } | Does::Method { .. } | Does::Static { .. }, _) => !stays(does, at),
-        (Does::New { .. } | Does::Value, _) => true,
+        (Does::New { .. }, _) | (Does::Value, None) => true,
         (_, Some(row)) => matches!(row.use_of(at), Use::Keep | Use::Take),
         // What a crate does with it stands in the call.
         (_, None) => false,

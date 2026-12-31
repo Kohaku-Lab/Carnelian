@@ -59,6 +59,39 @@ sees later changes. To keep the value of a field as it is now, pass that value t
 A loop can build several functions at once: `[lambda x: x + i for i in range(3)]`. Each remembers its own `i`.
 See [differences from Python](README.md#differences-from-python).
 
+## Functions that can fail
+
+`type Reader = () -> str raise IoError` describes a function that takes no arguments. Each call returns a
+string or raises `IoError`. Passing the function around does not call it.
+
+```python
+type Reader = () -> str raise IoError
+
+
+def retry(read: Reader) -> Reader:
+    def attempt() -> str raise IoError:
+        try:
+            return read()
+        except IoError:
+            return read() or raise
+    return attempt
+```
+
+`read = retry(lambda: read_text(path) or raise)` builds the reader. `text = read() or stop` tries once,
+then once more if the first read fails. A `Reader` can also be a function that always succeeds. In the
+other direction, handle the error in the function before passing it to a caller that expects no errors.
+This includes `key=`, `map` and `filter`.
+
+Use `raise IoError, ParseError` for two possible errors. Inside a parameter list, put parentheses around
+the whole type: `f: (() -> int raise IoError, ParseError)`. For a return type, write
+`def reader() -> (() -> str raise IoError):` to say that the returned function can fail, not `reader`.
+
+A single function can stand in for one that allows more errors. A list cannot: someone could put a
+function that raises a new error into the original list. Read one item instead. `f = readers[0]` keeps
+the selected function even if the list changes later. Write `Reader` without `own`, `view` or `mutable`.
+A stored function needs concrete types and must be callable again. It cannot keep a borrowed object or
+hand off a captured value. Export a regular function that calls it to Python, not the `Reader` itself.
+
 ## Decorators
 
 ```python

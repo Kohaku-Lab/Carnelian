@@ -75,18 +75,80 @@ impl Parser {
         Ok(TypeName { form, name, args, or_none: false, is_view, is_own })
     }
 
+    /// A callback type with no enclosing comma list, such as a type alias.
+    pub fn whole_type(&mut self) -> Parsed<TypeName> {
+        let mut ty = self.type_name()?;
+        if let TypeForm::Function { raises, grouped: false, .. } = &mut ty.form {
+            while !raises.is_empty() && self.eat_mark(",") {
+                raises.push(self.name("the error")?);
+                ty.name.span = ty.name.span.to(self.behind());
+            }
+        }
+        Ok(ty)
+    }
+
+    /// A result whose own errors cannot be confused with the function's errors.
+    pub fn result_type(&mut self) -> Parsed<TypeName> {
+        let ty = self.whole_type()?;
+        if let TypeForm::Function { raises, grouped: false, .. } = &ty.form {
+            if !raises.is_empty() {
+                let why = "`raise` could belong to this function or the one it returns";
+                let wrong = Diagnostic::new(Wrong::Syntax, ty.name.span, why);
+                let write = format!("-> ({})", crate::syntax::write_type(&ty));
+                return self.fail(wrong.or("group the returned function type", write));
+            }
+        }
+        Ok(ty)
+    }
+
+    /// A parameter type, with a repair for an ungrouped list of errors.
+    pub fn parameter_type(&mut self) -> Parsed<TypeName> {
+        let ty = self.type_name()?;
+        let TypeForm::Function { raises, grouped: false, .. } = &ty.form else { return Ok(ty) };
+        if raises.is_empty() || !self.is_mark(",") {
+            return Ok(ty);
+        }
+
+        let next = |n: usize| self.tokens.get(self.at + n).map(|token| &token.kind);
+        if let (Some(Kind::Word(error)), Some(Kind::Mark("," | ")"))) = (next(1), next(2)) {
+            let write = format!("({}, {error})", crate::syntax::write_type(&ty));
+            let why = "multiple errors in a parameter need parentheses around the function type";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, why);
+            return self.fail(wrong.or("group the function type", write));
+        }
+        Ok(ty)
+    }
+
     /// Reads `(int, str) -> bool`. Without `->` such a function gives nothing.
     fn function_type(&mut self) -> Parsed<TypeName> {
         let start = self.step();
-        let args = self.list(")", Self::type_name)?;
+        let mut args = self.list(")", Self::type_name)?;
         self.need(")", "after what the function takes")?;
+
+        if !self.is_mark("->") && !args.is_empty() {
+            let mut one = args.remove(0);
+            if let TypeForm::Function { raises, grouped, .. } = &mut one.form {
+                if !raises.is_empty() && args.iter().all(|arg| arg.args.is_empty() && !arg.or_none)
+                {
+                    raises.extend(args.into_iter().map(|arg| arg.name));
+                    *grouped = true;
+                    one.name.span = start.to(self.behind());
+                    return Ok(one);
+                }
+            }
+            args.insert(0, one);
+        }
 
         let gives = match self.eat_mark("->") {
             true => Some(Box::new(self.type_name()?)),
             false => None,
         };
+        let mut raises = Vec::new();
+        if self.eat_raise() {
+            raises.push(self.name("the error")?);
+        }
         let name = Name { text: "def".to_owned(), span: start.to(self.behind()) };
-        let form = TypeForm::Function(gives);
+        let form = TypeForm::Function { gives, raises, grouped: false };
         Ok(TypeName { form, name, args, or_none: false, is_view: false, is_own: false })
     }
 

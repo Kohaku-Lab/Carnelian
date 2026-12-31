@@ -95,7 +95,7 @@ impl Parser {
             if distinct {
                 self.step();
             }
-            let ty = self.type_name()?;
+            let ty = self.whole_type()?;
             self.end_line()?;
             return Ok(Some(Item::Alias(Alias { name, distinct, ty })));
         }

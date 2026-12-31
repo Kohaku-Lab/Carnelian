@@ -34,7 +34,8 @@ impl Checker {
 
         let gives = std::mem::take(&mut self.gives);
         self.inside.push(one.name.text.clone());
-        let (kind, ty) = self.closure(&params, None, span, |checker| {
+        let raises = self.raised(&one.raises);
+        let (kind, ty) = self.closure(&params, &raises, span, |checker| {
             checker.gives = said.clone().unwrap_or_else(|| checker.first_given(&one.body));
             let lines = checker.block(&one.body);
             checker.gives_something(one, &lines);
@@ -77,7 +78,7 @@ impl Checker {
             .collect();
 
         let ready = params.iter().all(|(_, taken)| taken.ty != Type::Broken);
-        let (kind, ty) = self.closure(&params, None, value.span, |checker| {
+        let (kind, ty) = self.closure(&params, &[], value.span, |checker| {
             if !ready {
                 return (Vec::new(), None, Type::Broken);
             }
@@ -126,9 +127,6 @@ impl Checker {
 
         if !one.generics.is_empty() {
             wrong("leaves no type open");
-        }
-        if !one.raises.is_empty() {
-            wrong("raises nothing");
         }
         if one.params.iter().any(|param| param.mode != tree::Mode::Read) {
             wrong("only looks at what it is given");

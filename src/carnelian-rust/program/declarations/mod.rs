@@ -48,6 +48,8 @@ pub struct Program {
     pub distinct: Vec<(String, Type)>,
     /// The names given to each union in this file.
     pub union_names: BTreeMap<String, Vec<String>>,
+    /// Each error set in a callback signature and its local type name.
+    pub callback_errors: BTreeMap<Vec<String>, (String, Span)>,
     /// Classes needing `any`, record conversions, or cross-file `Repr`.
     pub any_classes: BTreeSet<String>,
     pub records: BTreeSet<(String, crate::stdlib::Direction)>,
@@ -223,7 +225,7 @@ pub struct Class {
 pub struct Function {
     pub is_async: bool,
     pub name: String,
-    pub decorators: Vec<String>,
+    pub decorators: Vec<(String, Option<String>)>,
     /// The text that says what it does.
     pub doc: Option<String>,
     /// Whether it is a test, which is only there when tests run.

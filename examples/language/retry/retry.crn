@@ -1,0 +1,26 @@
+# A reader tries the same work again only if the first call fails.
+type Reader = () -> int raise ParseError
+
+
+def retry(read: Reader) -> Reader:
+    def attempt() -> int raise ParseError:
+        try:
+            return read()
+        except ParseError:
+            print("retry")
+            return read() or raise
+    return attempt
+
+
+@retry
+def port() -> int raise ParseError:
+    return int("8080") or raise
+
+
+def main():
+    print(port() or stop)
+    read = retry(lambda: int("unknown") or raise)
+    try:
+        print(read())
+    except ParseError:
+        print("no port")

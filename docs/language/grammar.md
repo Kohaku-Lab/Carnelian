@@ -48,7 +48,8 @@ variable  = NAME ":" type [ "=" value ] ;
 generics  = "[" generic { "," generic } "]" ;
 generic   = NAME [ ":" type { "and" type } ] ;
 type      = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] { "|" named-type } [ "|" "None" ]
-          | "(" [ type { "," type } ] ")" [ "->" type ] ;
+          | callback | "(" callback ")" ;
+callback  = "(" [ type { "," type } ] ")" [ "->" type ] [ "raise" NAME { "," NAME } ] ;
 named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
 body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
@@ -125,6 +126,10 @@ entry     = value ":" value ;
 each      = clause { clause } ;
 clause    = "for" names "in" either { "if" either } ;
 ```
+
+A callback result with an error clause needs parentheses: `def make() -> (() -> str raise IoError):`.
+In a comma-separated list, group a callback with more than one error, as in
+`def use(f: ((str) -> int raise IoError, ParseError), path: str):`. A type alias needs no grouping.
 
 `tests/compiler/grammar.rs` makes programs from these rules and gives them to the parser. Where a
 rule has several ways, the first one is the simplest; the test takes it when rules stand too deep in

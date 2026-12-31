@@ -268,9 +268,17 @@ pub fn type_name(one: &TypeName) -> String {
     };
 
     let word = match &one.form {
-        TypeForm::Function(gives) => {
-            let gives = gives.as_ref().map_or(String::new(), |ty| format!(" -> {}", type_name(ty)));
-            return format!("({}){gives}", args.join(", "));
+        TypeForm::Function { gives, raises, grouped } => {
+            let mut text = format!("({})", args.join(", "));
+            if let Some(result) = gives {
+                text.push_str(&format!(" -> {}", type_name(result)));
+            }
+
+            if !raises.is_empty() {
+                let errors: Vec<_> = raises.iter().map(|name| name.text.as_str()).collect();
+                text.push_str(&format!(" raise {}", errors.join(", ")));
+            }
+            return if *grouped { format!("({text}){or_none}") } else { text };
         }
         TypeForm::Union => return format!("{held}{}{or_none}", args.join(" | ")),
         TypeForm::Any => "any ",

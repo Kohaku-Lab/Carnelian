@@ -28,7 +28,7 @@ impl Checker {
                 }
 
                 let expected = signature(head);
-                let write = format!("def {}(f: {expected}) -> {expected}:", mark.text);
+                let write = wrapper_head(&mark.text, head, &expected);
                 let known = prior.contains(&mark.text) || self.near.contains_key(&mark.text);
                 let factory = self.heads.get(&self.full(&mark.text));
                 let Some(factory) = factory.filter(|_| known) else {
@@ -61,11 +61,20 @@ impl Checker {
     }
 }
 
+/// The declaration of a decorator with this exact callback type.
+fn wrapper_head(name: &str, head: &Head, expected: &Type) -> String {
+    let grouped = format!("({expected})");
+    let param = if head.raises.len() > 1 { grouped.clone() } else { expected.to_string() };
+    let result = if head.raises.is_empty() { expected.to_string() } else { grouped };
+    format!("def {name}(f: {param}) -> {result}:")
+}
+
 /// A wrapper that forwards the decorated function's arguments.
 fn wrapper_example(head: &Head, factory: &Head) -> String {
     let args = head.params.iter().map(|one| one.name.as_str()).collect::<Vec<_>>().join(", ");
     let name = &factory.params[0].name;
-    format!("return lambda {args}: {name}({args})")
+    let pass = if head.raises.is_empty() { "" } else { " or raise" };
+    format!("return lambda {args}: {name}({args}){pass}")
 }
 
 /// The type of the function that a decorator receives and returns.
@@ -75,7 +84,8 @@ fn signature(head: &Head) -> Type {
     Type::Function(Box::new(Signature {
         takes: takes.collect(),
         gives: head.gives.clone(),
-        raises: None,
+        raises: head.raises.clone(),
+        failure: None,
     }))
 }
 
@@ -84,10 +94,6 @@ fn cannot_wrap(head: &Head) -> Option<&'static str> {
     if !head.generics.is_empty() {
         return Some("leaves a type open");
     }
-    if !head.raises.is_empty() {
-        return Some("can raise an error");
-    }
-
     if head.view != View::None {
         return Some("returns a view instead of an owned result");
     }
@@ -116,9 +122,10 @@ fn matches_signature(factory: &Head, expected: &Type) -> bool {
         && factory.raises.is_empty()
         && factory.view == View::None
         && factory.gives_own.is_none()
-        && param.ty == *expected
-        && factory.gives == *expected
-        && param.mode == Mode::Take
+        && factory.gives == param.ty
+        && matches!((&param.ty, expected), (Type::Function(a), Type::Function(b))
+            if a.takes == b.takes && a.gives == b.gives && a.same_errors(b))
+        && param.mode == Mode::Read
         && param.passing == Passing::Either
 }
 

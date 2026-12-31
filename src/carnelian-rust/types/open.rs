@@ -1,6 +1,7 @@
 //! Types that are chosen where something is used, and the types of functions.
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use crate::types::{Foreign, Type};
 
@@ -33,8 +34,42 @@ pub struct Can {
 pub struct Signature {
     pub takes: Vec<Taken>,
     pub gives: Type,
-    /// The error that it may raise, which only a crate asks for.
-    pub raises: Option<String>,
+    /// The errors a caller must handle.
+    pub raises: Vec<String>,
+    /// The error type at the callback's declaration, including the defining file.
+    pub failure: Option<String>,
+}
+
+impl Signature {
+    /// Whether a callback takes the expected arguments and gives the expected value.
+    pub fn fits(&self, expected: &Self) -> bool {
+        let mut inputs = self.takes.iter().zip(&expected.takes);
+        self.takes.len() == expected.takes.len()
+            && inputs.all(|(given, wanted)| given.ty.takes(&wanted.ty))
+            && expected.gives.takes(&self.gives)
+    }
+
+    /// Whether each callback permits exactly the other's errors, regardless of their order.
+    pub fn same_errors(&self, other: &Self) -> bool {
+        self.raises.len() == other.raises.len()
+            && self.raises.iter().all(|e| other.raises.contains(e))
+    }
+}
+
+impl fmt::Display for Signature {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let takes: Vec<_> = self.takes.iter().map(|one| one.ty.to_string()).collect();
+        write!(out, "({})", takes.join(", "))?;
+        if self.gives != Type::None {
+            write!(out, " -> {}", self.gives)?;
+        }
+
+        if !self.raises.is_empty() {
+            let errors: Vec<_> = self.raises.iter().map(|e| crate::types::short(e)).collect();
+            write!(out, " raise {}", errors.join(", "))?;
+        }
+        Ok(())
+    }
 }
 
 /// One of the things that such a function takes.
@@ -97,8 +132,11 @@ impl Type {
             Type::Function(signature) => {
                 let takes = signature.takes.iter();
                 let takes = takes.map(|taken| Taken { ty: *one(&taken.ty), ..taken.clone() });
-                let (takes, raises) = (takes.collect(), signature.raises.clone());
-                Type::Function(Box::new(Signature { takes, gives: *one(&signature.gives), raises }))
+                Type::Function(Box::new(Signature {
+                    takes: takes.collect(),
+                    gives: *one(&signature.gives),
+                    ..(**signature).clone()
+                }))
             }
             ty => ty.clone(),
         };

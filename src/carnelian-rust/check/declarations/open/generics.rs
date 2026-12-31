@@ -74,7 +74,12 @@ impl Checker {
     }
 
     /// `(int, str) -> bool`.
-    pub fn function_type(&mut self, written: &TypeName, gives: Option<&TypeName>) -> Type {
+    pub fn function_type(
+        &mut self,
+        written: &TypeName,
+        gives: Option<&TypeName>,
+        raises: Vec<String>,
+    ) -> Type {
         let takes = written.args.iter().map(|one| {
             let ty = self.type_of(one);
             let is_open = matches!(ty.bare(), Type::Param(_));
@@ -93,7 +98,8 @@ impl Checker {
             self.wrong(Kind::Type, written.name.span, message);
             return Type::Broken;
         }
-        Type::Function(Box::new(Signature { takes, gives, raises: None }))
+        let failure = self.callback_failure(&raises, written.name.span);
+        Type::Function(Box::new(Signature { takes, gives, raises, failure }))
     }
 
     /// Checks a stored callback's signature before it leaves its scope.
@@ -127,7 +133,7 @@ pub fn is_only_lent(function: &tree::Function, name: &str) -> bool {
 /// Whether a type is written with this name in it.
 fn says(ty: &tree::TypeName, name: &str) -> bool {
     let gives = match &ty.form {
-        tree::TypeForm::Function(Some(gives)) => says(gives, name),
+        tree::TypeForm::Function { gives: Some(gives), .. } => says(gives, name),
         _ => false,
     };
     gives || ty.name.text == name || ty.args.iter().any(|one| says(one, name))

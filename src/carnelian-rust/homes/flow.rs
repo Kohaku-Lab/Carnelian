@@ -27,6 +27,8 @@ pub struct Flow<'a> {
     /// Which names an iterator still borrows while its loop runs.
     pub sources: HashMap<Slot, Vec<Slot>>,
     pub walking: Vec<Slot>,
+    /// Values that must remain available at the next invocation.
+    pub captured: Vec<Slot>,
     /// What is known behind each loop or scope, before its next round, and in each `except`.
     behind: HashMap<usize, State>,
     again: HashMap<usize, State>,
@@ -59,6 +61,7 @@ impl<'a> Flow<'a> {
             numbers: HashMap::new(),
             sources: HashMap::new(),
             walking: Vec::new(),
+            captured: Vec::new(),
 
             behind: HashMap::new(),
             again: HashMap::new(),
@@ -212,10 +215,13 @@ impl<'a> Flow<'a> {
             Make::Dict(entries) => entries.iter().flat_map(|(key, one)| [*key, *one]).collect(),
 
             // It may run whenever somebody calls it, with what is around it now.
-            Make::Closure { body, .. } => {
+            Make::Closure { captures, body, .. } => {
                 let around = std::mem::take(&mut self.around);
                 let state = self.state.clone();
+                let before = self.captured.len();
+                self.captured.extend(captures);
                 self.lines(body);
+                self.captured.truncate(before);
                 self.state = state;
                 self.around = around;
                 Vec::new()

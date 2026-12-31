@@ -164,10 +164,7 @@ impl Type {
             }
 
             (Type::Function(wanted), Type::Function(given)) => {
-                let mut takes = wanted.takes.iter().zip(&given.takes);
-                wanted.takes.len() == given.takes.len()
-                    && takes.all(|(wanted, given)| given.ty.takes(&wanted.ty))
-                    && wanted.gives.takes(&given.gives)
+                wanted.failure == given.failure && wanted.same_errors(given) && given.fits(wanted)
             }
             _ => self == given,
         }

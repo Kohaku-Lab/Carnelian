@@ -154,7 +154,8 @@ impl Checker {
                 Type::Function(Box::new(crate::types::Signature {
                     takes: takes.collect::<Option<Vec<Taken>>>()?,
                     gives: one(&closure.gives)?,
-                    raises: closure.raises.as_ref().map(|path| self.name_of(path)),
+                    raises: closure.raises.iter().map(|path| self.name_of(path)).collect(),
+                    failure: closure.raises.clone(),
                 }))
             }
         })

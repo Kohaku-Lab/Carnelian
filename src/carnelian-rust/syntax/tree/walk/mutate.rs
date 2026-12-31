@@ -105,7 +105,10 @@ pub fn visit_type(ty: &mut TypeName, visit: &mut impl VisitMut) {
     ty.args.iter_mut().for_each(|arg| visit_type(arg, visit));
     match &mut ty.form {
         TypeForm::Named | TypeForm::Any | TypeForm::Union | TypeForm::LeftOut => {}
-        TypeForm::Function(gives) => gives.iter_mut().for_each(|g| visit_type(g, visit)),
+        TypeForm::Function { gives, raises, .. } => {
+            gives.iter_mut().for_each(|g| visit_type(g, visit));
+            raises.iter_mut().for_each(|error| visit.error_name(error));
+        }
     }
 }
 

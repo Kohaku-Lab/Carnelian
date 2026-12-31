@@ -64,6 +64,9 @@ test("what may fail stands out", () => {
   assert.equal(scope(line, "raise"), "keyword.control.exception");
   assert.equal(scope("found = a or b", "or"), "keyword.operator.logical");
   assert.equal(scope("def f() -> int raise IoError, Bad:", "raise"), "keyword.control.exception");
+  const callback = "type Reader = () -> str raise IoError";
+  assert.equal(scope(callback, "raise"), "keyword.control.exception");
+  assert.equal(scope(callback, "IoError"), "entity.name.type");
 });
 
 test("declarations have their names", () => {

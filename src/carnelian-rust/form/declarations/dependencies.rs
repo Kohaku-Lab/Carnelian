@@ -49,13 +49,24 @@ fn imports(program: &Program, lines: &[Stmt], traits: &mut BTreeSet<String>) {
     }
 }
 
+/// Whether this module exposes its parse error directly or through a callback.
+fn mentions_parse(function: &crate::program::Function) -> bool {
+    let mentions = |ty: &crate::types::Type| {
+        matches!(ty, crate::types::Type::Function(sig)
+        if sig.raises.iter().any(|e| e == "ParseError"))
+    };
+    function.raises.iter().any(|e| e == "ParseError")
+        || function.gives.has(&mentions)
+        || function.params.iter().any(|p| p.ty.has(&mentions))
+}
+
 impl File<'_> {
     /// Finishes the module after all declarations and bodies have recorded their helpers.
     pub fn dependencies(&mut self, result: &mut Module, source: &SourceFile) {
         let program = self.program;
         let mut traits = BTreeSet::new();
         for (function, _) in program.all_functions() {
-            if result.shows.is_empty() && function.raises.iter().any(|e| e == "ParseError") {
+            if result.shows.is_empty() && mentions_parse(function) {
                 result.shows.push("ParseError");
             }
             if !program.brought.is_empty() {

@@ -70,6 +70,14 @@ impl Checker {
         }
 
         match (wanted.bare(), &value.ty) {
+            (Type::List(_), Type::List(_)) | (Type::Dict(..), Type::Dict(..))
+                if wanted
+                    .has(&|ty| matches!(ty, Type::Function(sig) if !sig.raises.is_empty())) =>
+            {
+                let why = "a writable collection needs the same item type";
+                self.wrong(Kind::Type, value.span, format!("{}; {why}", differs(&value.ty)));
+            }
+
             (_, Type::Function(_)) if !matches!(wanted, Type::Function(_)) => self.is_called(value),
             (Type::Class(name, _), Type::Class(given, _)) if self.is_kind_of(given, name) => {
                 let write = format!("any {}", short(name));

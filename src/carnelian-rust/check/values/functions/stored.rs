@@ -21,7 +21,14 @@ struct Stored<'a> {
 }
 
 impl Checker {
-    /// A factory or constructor takes ownership of the callbacks it receives.
+    /// A Python export may call a fallible callback but may not expose it.
+    pub fn bad_python_callback(&mut self, span: Span) {
+        let message = "a function value cannot cross Python".to_owned();
+        let write = "export run to python".to_owned();
+        self.wrong_type(span, message, "export the function that calls it", write);
+    }
+
+    /// Only a concrete callback type may be kept by a factory or constructor.
     pub fn owned_parameters(
         &mut self,
         function: &tree::Function,
@@ -36,7 +43,6 @@ impl Checker {
                 continue;
             }
             if factory || maker || stored_by(&function.body, &param.name) {
-                param.mode = Mode::Take;
                 self.can_leave(&param.ty, function.name.span);
             }
         }
@@ -81,13 +87,6 @@ impl Checker {
         for &var in &stored.vars {
             let variable = &mut self.vars[var];
             variable.stored = true;
-            if variable.role == Role::Param(Mode::Read) {
-                let name = variable.name.clone();
-                let span = Span::new(variable.site, variable.site + name.len());
-                let message = format!("`{name}` is borrowed and cannot be kept");
-                let write = format!("{name}: own ...");
-                self.wrong_type(span, message, "get the function itself", write);
-            }
         }
 
         for &(closure, span) in &stored.captures {
@@ -253,6 +252,11 @@ impl<'a> Stored<'a> {
 /// Whether a parameter occurs as data rather than the callee or a forwarded argument.
 fn stored_by(lines: &[tree::Stmt], name: &str) -> bool {
     lines.iter().any(|line| {
+        if let tree::StmtKind::Assign { value, .. } = &line.kind {
+            if matches!(&value.kind, tree::ExprKind::Name(one) if one == name) {
+                return false;
+            }
+        }
         let kept = line.values().into_iter().any(|value| as_data(value, name));
         kept || line.blocks().into_iter().any(|block| stored_by(block, name))
     })

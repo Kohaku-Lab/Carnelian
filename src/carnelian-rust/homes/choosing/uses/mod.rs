@@ -218,7 +218,9 @@ impl Uses {
                 From::New
             }
             Does::Value => {
-                self.runs.push(Runs::Calls);
+                if let crate::types::Type::Function(signature) = &body.slots[args[0]].ty {
+                    self.runs.extend(Contract::callback(signature).runs);
+                }
                 self.look(args[0]);
                 self.wants.extend(args[1..].iter().map(|arg| (*arg, Want::Pointer)));
                 From::Anyone

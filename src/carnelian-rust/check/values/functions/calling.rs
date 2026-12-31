@@ -18,6 +18,10 @@ impl Checker {
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
         let Type::Function(signature) = of.ty.clone() else {
+            if matches!(of.ty.bare(), Type::Function(_)) {
+                let why = format!("`{name}` may be None");
+                self.wrong_type(of.span, why, "check it first", format!("if {name} is not None:"));
+            }
             return self.not_called(args);
         };
 
@@ -43,7 +47,13 @@ impl Checker {
             let takes: Vec<Type> = args.iter().map(|arg| arg.ty.clone()).collect();
             self.tell(callee, &takes);
         }
-        self.called_value(of, args, signature.gives)
+
+        let (kind, ty) = self.called_value(of, args, signature.gives);
+        if signature.raises.is_empty() {
+            return (kind, ty);
+        }
+        let made = Expr { kind, ty, span: call.span };
+        self.handled(made, &signature.raises, &crate::syntax::write_value(call))
     }
 
     /// Calls a function in a field or a collection held by a field.
@@ -91,11 +101,10 @@ impl Checker {
         let what = match () {
             () if special => "requires starred or keyword arguments",
             () if changes => "changes or keeps what it is given",
-            () if !head.raises.is_empty() => "may fail",
             () => "leaves a type open",
         };
 
-        if special || changes || !head.raises.is_empty() || !head.generics.is_empty() {
+        if special || changes || !head.generics.is_empty() {
             let message = format!("`{}` {what}, and such a function cannot", short(name));
             let write = format!("lambda x: {}(...)", short(name));
             self.wrong_type(span, message, "say what to do instead", write);
@@ -108,14 +117,19 @@ impl Checker {
             is_own: false,
         });
 
-        let signature =
-            Signature { takes: takes.collect(), gives: head.gives.clone(), raises: None };
+        let signature = Signature {
+            takes: takes.collect(),
+            gives: head.gives.clone(),
+            raises: head.raises.clone(),
+            failure: self.callback_failure(&head.raises, span),
+        };
+
         self.passed_by(&signature, span, |checker, args| {
             let (function, types) = (name.to_owned(), Vec::new());
             let lent = checker.lent_by(head).map(Box::new);
             let gives_own = head.gives_own.clone();
 
-            ExprKind::Call {
+            let kind = ExprKind::Call {
                 is_async: false,
                 function,
                 types,
@@ -123,43 +137,74 @@ impl Checker {
                 args,
                 lent,
                 gives_own,
-            }
+            };
+            forward(kind, &signature, span)
         })
     }
 
     /// The value as a function of type `wanted`, where another one lends small values too.
     pub fn as_function(&mut self, value: Expr, wanted: &Type) -> Expr {
-        let (Type::Function(wanted), Type::Function(given)) = (wanted, value.ty.clone()) else {
+        if let (Type::Maybe(inner), Type::Function(_)) = (wanted, &value.ty) {
+            return crate::check::values::fitted(self.as_function(value, inner), wanted);
+        }
+
+        let (Type::Function(wanted), Type::Function(given)) = (wanted, &value.ty) else {
             return value;
         };
+        if !given.fits(wanted) || given == wanted {
+            return value;
+        }
+
+        if let Some(error) = given.raises.iter().find(|e| !wanted.raises.contains(e)) {
+            let message = format!(
+                "this function may raise `{}`, which the expected function type does not allow",
+                short(error)
+            );
+            self.wrong(Kind::Type, value.span, message);
+            return self.broken_at(value.span);
+        }
+
         let is_open =
             |one: &Signature| one.takes.iter().map(|one| one.is_open).collect::<Vec<bool>>();
         let is_own = |one: &Signature| one.takes.iter().any(|one| one.is_own && !one.ty.is_plain());
-        let is_same = is_open(wanted) == is_open(&given) && is_own(wanted) == is_own(&given);
-        if wanted.takes.len() != given.takes.len() || is_same {
+        if wanted.failure == given.failure
+            && is_own(wanted) == is_own(given)
+            && is_open(wanted) == is_open(given)
+        {
             return value;
         }
 
-        // A new one takes things in the way that is wanted.
+        let given = given.clone();
         if let ExprKind::Closure(mut one) = value.kind {
             one.opens = is_open(wanted);
+            one.raises.clone_from(&wanted.raises);
             for (var, _) in one.params.iter().zip(&wanted.takes).filter(|(_, taken)| taken.is_own) {
                 self.vars[*var].role = Role::Param(Mode::Take);
             }
-            let takes = given.takes.into_iter().zip(&wanted.takes);
-            let takes = takes.map(|(taken, wanted)| Taken { ty: taken.ty, ..wanted.clone() });
-            let ty = Signature { takes: takes.collect(), gives: given.gives, raises: None };
-            let ty = Type::Function(Box::new(ty));
+
+            let ty = Type::Function(wanted.clone());
             return Expr { kind: ExprKind::Closure(one), ty, span: value.span };
         }
 
+        self.forwarded(value, &given, wanted)
+    }
+
+    /// A stored adapter captures the selected function, not the expression that found it.
+    fn forwarded(&mut self, value: Expr, given: &Signature, wanted: &Signature) -> Expr {
         let span = value.span;
-        let (kind, ty) = self.passed_by(wanted, span, |checker, args| {
+        let var = self.variable("callback", value.ty.clone(), Role::Waiting, span);
+        let (mut kind, _) = self.passed_by(wanted, span, |checker, args| {
             let args = args.into_iter().zip(&given.takes);
             let args = args.map(|(arg, taken)| opened(arg, taken.is_open, false)).collect();
-            checker.called_value(value, args, given.gives.clone()).0
+            let callee = checker.local(var, span);
+            let kind = checker.called_value(callee, args, given.gives.clone()).0;
+            forward(kind, given, span)
         });
-        Expr { kind, ty, span }
+        if let ExprKind::Closure(one) = &mut kind {
+            one.looks = vec![value];
+            one.forwarded = Some(var);
+        }
+        Expr { kind, ty: Type::Function(Box::new(wanted.clone())), span }
     }
 
     /// A function that gives its parameters on to `call`.
@@ -175,13 +220,27 @@ impl Checker {
         });
         let params: Vec<(tree::Name, Taken)> = params.collect();
 
-        self.closure(&params, None, span, |checker| {
+        self.closure(&params, &signature.raises, span, |checker| {
             let first: VarId = checker.vars.len() - params.len();
             let args = (first..checker.vars.len()).map(|var| checker.local(var, span)).collect();
             let kind = call(checker, args);
             let gives = signature.gives.clone();
             (Vec::new(), Some(Expr { kind, ty: gives.clone(), span }), gives)
         })
+    }
+}
+
+/// A forwarding callback passes its callee's errors to its own caller.
+fn forward(kind: ExprKind, signature: &Signature, span: Span) -> ExprKind {
+    if signature.raises.is_empty() {
+        return kind;
+    }
+    let call = Expr { kind, ty: signature.gives.clone(), span };
+    ExprKind::Handled {
+        call: Box::new(call),
+        raises: signature.raises.clone(),
+        how: crate::program::Rescue::Pass,
+        exit: crate::program::Exit::Caller,
     }
 }
 

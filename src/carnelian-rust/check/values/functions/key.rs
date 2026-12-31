@@ -75,7 +75,7 @@ impl Checker {
             return (None, None);
         };
 
-        if sig.raises.is_some() {
+        if !sig.raises.is_empty() {
             self.wrong(Kind::Type, value.span, "a `key` cannot be a function that may fail");
             return (None, None);
         }

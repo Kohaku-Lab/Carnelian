@@ -33,7 +33,7 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         if lambda.params.is_empty() && wanted.is_none() {
-            return self.closure(&[], None, span, |checker| {
+            return self.closure(&[], &[], span, |checker| {
                 let value = checker.value(&lambda.value);
                 let gives = value.ty.clone();
                 (Vec::new(), Some(value), gives)
@@ -61,7 +61,7 @@ impl Checker {
 
         let params: Vec<(tree::Name, Taken)> =
             lambda.params.iter().cloned().zip(wanted.takes.iter().cloned()).collect();
-        self.closure(&params, wanted.raises.as_ref(), span, |checker| {
+        self.closure(&params, &wanted.raises, span, |checker| {
             // What it gives may tell what an open type is.
             let is_open = wanted
                 .gives
@@ -84,14 +84,14 @@ impl Checker {
     pub fn closure(
         &mut self,
         params: &[(tree::Name, Taken)],
-        raises: Option<&String>,
+        raises: &[String],
         span: Span,
         body: impl FnOnce(&mut Self) -> (Vec<Stmt>, Option<Expr>, Type),
     ) -> (ExprKind, Type) {
         let first = self.vars.len();
         let before = self.state.clone();
         let around = self.leave_around(span);
-        self.raises = raises.into_iter().cloned().collect();
+        self.raises = raises.to_vec();
 
         let (vars, (lines, value, gives)) = self.nested(|checker| {
             let vars = params.iter().map(|(name, taken)| checker.param_in(name, taken));
@@ -117,19 +117,22 @@ impl Checker {
         let ty = Type::Function(Box::new(Signature {
             takes,
             gives: gives.clone(),
-            raises: raises.cloned(),
+            raises: raises.to_vec(),
+            failure: self.callback_failure(raises, span),
         }));
 
         let looks = looks.into_iter().map(|var| self.local(var, span)).collect();
         let opens = params.iter().map(|(_, taken)| taken.is_open).collect();
+
         let made = Closure {
             params: vars,
             opens,
             looks,
+            forwarded: None,
             body: lines,
             value,
             gives,
-            raises: raises.cloned(),
+            raises: raises.to_vec(),
         };
         (ExprKind::Closure(Box::new(made)), ty)
     }

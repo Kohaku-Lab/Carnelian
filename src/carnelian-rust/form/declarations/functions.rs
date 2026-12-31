@@ -24,6 +24,33 @@ impl File<'_> {
         made
     }
 
+    /// Imported decorators may expect a different enum for the same set of errors.
+    fn decorators(
+        &self,
+        one: &program::Function,
+        params: &[rust::Param],
+        error: Option<&str>,
+    ) -> Vec<String> {
+        one.decorators.iter().map(|(name, failure)| {
+            let (Some(local), Some(other)) = (error, failure) else { return name.clone() };
+            if local == other || !name.contains("::") {
+                return name.clone();
+            }
+            let local_ty = callback(params, result(one, error).as_deref());
+            let remote_ty = callback(params, result(one, Some(other)).as_deref());
+            let args = (0..params.len()).map(|i| format!("a{i}")).collect::<Vec<_>>().join(", ");
+
+            let forward = self.errors.adapter(&one.name, other, false);
+            let backward = self.errors.adapter(&one.name, other, true);
+            format!("(|work: &{local_ty}| -> {local_ty} {{\n\
+                let work = work.clone();\n\
+                let input: {remote_ty} = std::rc::Rc::new(move |{args}| work({args}).map_err({forward}));\n\
+                let output = {name}(&input);\n\
+                std::rc::Rc::new(move |{args}| output({args}).map_err({backward}))\n\
+            }})")
+        }).collect()
+    }
+
     /// A signature without a body, also used for every kind of a class.
     pub fn head(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
         let maker = one.name == INIT;
@@ -45,7 +72,7 @@ impl File<'_> {
         rust::Function {
             wrapped: (!one.decorators.is_empty()).then(|| callback(&params, gives.as_deref())),
             is_async: one.is_async,
-            decorators: one.decorators.clone(),
+            decorators: self.decorators(one, &params, error),
             public: maker || (class.is_none() && is_public(&one.name)),
             name,
             written: match class {

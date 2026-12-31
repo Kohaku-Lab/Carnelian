@@ -19,6 +19,23 @@ fn a_file_in_its_own_form_stays_as_it_is() {
 }
 
 #[test]
+fn callback_errors_stay_with_their_function_type() {
+    let text = lines(&[
+        "type Read = (str) -> str raise IoError, ParseError",
+        "",
+        "",
+        "def wrap(f: ((str) -> str raise IoError, ParseError)) -> ((str) -> str raise IoError):",
+        "    return f",
+        "",
+        "",
+        "def each(f: (str) raise IoError, text: str):",
+        "    f(text) or stop",
+    ]);
+
+    assert_eq!(again(&text), text);
+}
+
+#[test]
 fn classes_lists_and_lambdas_stay_as_they_are() {
     let classes = lines(&[
         "class User:",

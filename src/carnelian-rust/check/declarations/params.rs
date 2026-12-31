@@ -118,6 +118,7 @@ impl Checker {
         }
 
         let message = match ty {
+            Type::Function(_) => format!("{} is already a handle", param.ty.name.text),
             Type::Str | Type::Bytes => format!("{ty} is only lent anyway"),
             ty if ty.is_plain() => format!("{ty} is so small that it is always copied"),
             ty => format!(
@@ -130,6 +131,15 @@ impl Checker {
 
     /// Checks that `own` says something about a type.
     pub fn can_be_own(&mut self, written: &tree::TypeName, ty: &Type, write: &str) {
+        if matches!(ty.bare(), Type::Function(_)) {
+            let message = format!("{} is already a handle", written.name.text);
+            self.wrong_type(
+                written.name.span,
+                message,
+                "leave out `own`",
+                written.name.text.clone(),
+            );
+        }
         self.owns_objects |= matches!(ty.bare(), Type::Class(..));
         if ty.is_plain() && *ty != Type::Broken {
             let message = format!("{ty} is so small that it is always copied");
@@ -166,6 +176,11 @@ impl Checker {
     fn mutable(&mut self, param: &tree::Param, ty: &Type) {
         let (name, span) = (&param.name.text, param.name.span);
 
+        if matches!(ty.bare(), Type::Function(_)) {
+            let message = "a function value is not mutable".to_owned();
+            self.wrong_type(span, message, "leave out `mutable`", format!("{name}: {ty}"));
+            return;
+        }
         if let Type::Maybe(inner) = ty {
             let message = format!("`{name}` may be None, and cannot be `mutable` so far");
             let write = format!("mutable {name}: {inner}");

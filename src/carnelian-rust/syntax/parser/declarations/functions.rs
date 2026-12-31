@@ -59,7 +59,7 @@ impl Parser {
         self.need(")", "after the parameters")?;
 
         let gives = match self.eat_mark("->") {
-            true => Some(self.type_name()?),
+            true => Some(self.result_type()?),
             false => None,
         };
 
@@ -244,7 +244,7 @@ impl Parser {
             let wrong = Diagnostic::new(Wrong::Syntax, name.span, message);
             return self.fail(wrong.or("say what it is", format!("{}: int", name.text)));
         }
-        let ty = self.type_name()?;
+        let ty = self.parameter_type()?;
 
         let default = match self.eat_mark("=") {
             true => Some(self.value()?),

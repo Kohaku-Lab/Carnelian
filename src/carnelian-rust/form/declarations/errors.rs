@@ -21,12 +21,41 @@ pub struct Errors {
 impl Errors {
     /// The type names of every fallible operation in a file.
     pub fn new(program: &Program) -> Self {
+        let (mut errors, mut taken) = Self::callbacks(program);
+        errors.functions(program, &mut taken);
+        errors
+    }
+
+    /// The callback enum for each declared set and all occupied Rust type names.
+    fn callbacks(program: &Program) -> (Self, HashSet<String>) {
         let mut errors = Self { entries: program.raised.clone(), ..Self::default() };
         let mut taken: HashSet<String> =
             program.classes.iter().map(|c| c.name.rust.clone()).collect();
+        taken.insert("ParseError".to_owned());
         taken.extend(program.enums.iter().map(|e| type_name(&e.name)));
         taken.extend(program.traits.iter().map(|t| type_name(&t.name)));
 
+        for (choices, (name, span)) in &program.callback_errors {
+            let variants = variants(program, choices);
+            let cases = choices.iter().cloned().zip(variants.iter().map(|e| e.0.clone())).collect();
+            taken.insert(name.clone());
+            errors.entries.insert(name.clone(), Raised { ty: name.clone(), cases });
+
+            errors.sets.push(ErrorSet {
+                name: name.clone(),
+                public: true,
+                errors: variants,
+                span: *span,
+                parses: Vec::new(),
+                from: Vec::new(),
+            });
+        }
+
+        (errors, taken)
+    }
+
+    /// Each function and its error type, including trait implementations.
+    fn functions(&mut self, program: &Program, taken: &mut HashSet<String>) {
         let mut implementations = Vec::new();
         for (function, class) in program.all_functions() {
             if let Some(trait_name) = &function.contract {
@@ -41,11 +70,20 @@ impl Errors {
                 continue;
             }
 
+            if !function.decorators.is_empty() && function.raises.len() > 1 {
+                let mut key = function.raises.clone();
+                key.sort();
+                if let Some((name, _)) = program.callback_errors.get(&key) {
+                    self.entries.insert(full(function, class), self.entries[name].clone());
+                    continue;
+                }
+            }
+
             let info = match function.raises.as_slice() {
                 [] => continue,
                 [error] => Raised { ty: error_type(program, error), cases: Vec::new() },
                 _ => {
-                    let set = error_set(program, function, class, &taken);
+                    let set = error_set(program, function, class, taken);
 
                     let cases = function
                         .raises
@@ -55,20 +93,41 @@ impl Errors {
                         .collect();
                     let ty = set.name.clone();
                     taken.insert(ty.clone());
-                    errors.sets.push(set);
+                    self.sets.push(set);
                     Raised { ty, cases }
                 }
             };
 
-            errors.entries.insert(full(function, class), info);
+            self.entries.insert(full(function, class), info);
         }
 
         for (method, contract) in implementations {
-            if let Some(raised) = errors.entries.get(&contract) {
-                errors.entries.insert(method, raised.clone());
+            if let Some(raised) = self.entries.get(&contract) {
+                self.entries.insert(method, raised.clone());
             }
         }
-        errors
+    }
+
+    /// An error conversion between a decorated function and a foreign wrapper.
+    pub fn adapter(&self, name: &str, other: &str, back: bool) -> String {
+        let here = &self.entries[name];
+        let there = self.entries.get(other);
+        let (from, to) = if back { (other, here.ty.as_str()) } else { (here.ty.as_str(), other) };
+        let parse = if back {
+            "crn::ParseError".to_owned()
+        } else {
+            format!("{}::ParseError", other.rsplit_once("::").map_or("crn", |(path, _)| path))
+        };
+        let parsed = format!("{parse} {{ message: value.message }}");
+        let Some(there) = there else { return format!("|value| {parsed}") };
+
+        let arms = here.cases.iter().filter_map(|(error, local)| {
+            let (_, remote) = there.cases.iter().find(|(e, _)| e == error)?;
+            let (a, b) = if back { (remote, local) } else { (local, remote) };
+            let value = if error == "ParseError" { &parsed } else { "value" };
+            Some(format!("{from}::{a}(value) => {to}::{b}({value})"))
+        });
+        format!("|error| match error {{ {} }}", arms.collect::<Vec<_>>().join(", "))
     }
 
     /// A whole error set handed unchanged to another function of this file.
@@ -199,16 +258,7 @@ fn error_set(
     name.push_str("Error");
     let name = choose(&name, RustKind::Type, taken);
 
-    let mut used = HashSet::new();
-    let errors = one
-        .raises
-        .iter()
-        .map(|error| {
-            let case = choose(short(error), RustKind::Variant, &used);
-            used.insert(case.clone());
-            (case, error_type(program, error))
-        })
-        .collect();
+    let errors = variants(program, &one.raises);
 
     // Who makes an object of a public class can name what goes wrong there.
     let is_special = one.name.starts_with("__") && one.name.ends_with("__");
@@ -222,4 +272,17 @@ fn error_set(
         from: Vec::new(),
         span: one.span,
     }
+}
+
+/// A distinct variant for every error identity, including like-named imports.
+fn variants(program: &Program, raises: &[String]) -> Vec<(String, String)> {
+    let mut used = HashSet::new();
+    raises
+        .iter()
+        .map(|error| {
+            let case = choose(short(error), RustKind::Variant, &used);
+            used.insert(case.clone());
+            (case, error_type(program, error))
+        })
+        .collect()
 }

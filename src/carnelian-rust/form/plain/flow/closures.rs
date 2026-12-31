@@ -68,7 +68,7 @@ impl<'a> Plain<'a> {
     fn own_lines(&mut self, signature: &Signature, lines: &'a [Line]) -> Vec<Stmt> {
         let span = self.span;
         let frames = std::mem::take(&mut self.frames);
-        let raises = Raises::closure(signature.raises.is_some());
+        let raises = Raises::closure(signature);
         let raises = std::mem::replace(&mut self.raises, raises);
 
         let mut all = self.lines(lines);
@@ -86,10 +86,8 @@ impl<'a> Plain<'a> {
     /// The type of what a closure gives, if it gives something.
     fn result_of(&self, signature: &Signature) -> Option<String> {
         let gives = layout::stored(&signature.gives);
-        match &signature.raises {
-            Some(error) => {
-                Some(format!("Result<{gives}, {}>", self.errors.type_of(self.program, error)))
-            }
+        match &signature.failure {
+            Some(error) => Some(format!("Result<{gives}, {}>", layout::type_name(error))),
             None => (signature.gives != Type::None).then_some(gives),
         }
     }

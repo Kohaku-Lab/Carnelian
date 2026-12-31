@@ -85,6 +85,23 @@ impl Checker {
         }
     }
 
+    /// The decorator and the error type it expects from the wrapped function.
+    fn wrappers(&self, function: &tree::Function) -> Vec<(String, Option<String>)> {
+        function
+            .decorators
+            .iter()
+            .map(|mark| {
+                let path = self.full(&mark.text);
+
+                let failure = match self.heads.get(&path).map(|head| &head.gives) {
+                    Some(Type::Function(sig)) => sig.failure.clone(),
+                    _ => None,
+                };
+                (path, failure)
+            })
+            .collect()
+    }
+
     /// A function with its body. A method belongs to `class`.
     pub fn function(
         &mut self,
@@ -108,7 +125,7 @@ impl Checker {
         Function {
             is_async: function.is_async,
             name: function.name.text.clone(),
-            decorators: function.decorators.iter().map(|mark| self.full(&mark.text)).collect(),
+            decorators: self.wrappers(function),
             doc: function.doc.clone(),
             is_test: self.is_in_test,
             is_python: class.is_none() && function.exported.is_some(),

@@ -477,6 +477,7 @@ The language, one topic in each file, in reading order:
 | [Lambdas](examples/language/lambdas/lambdas.crn) | functions that are given to functions: `lambda`, `def` inside, `(T) -> bool` |
 | [Generics](examples/language/generics/generics.crn) | functions and classes for any type: `[T]`, `[T: Ordered]` |
 | [Errors](examples/language/errors/errors.crn) | `raise`, `or raise`, `or stop` |
+| [Retry](examples/language/retry/retry.crn) | a function that can fail, and a decorator that tries again |
 | [Trying](examples/language/trying/trying.crn) | `try`, `except`, `else`, `finally` |
 | [Traits](examples/language/traits/traits.crn) | what different types can do in the same way: `trait`, `struct`, `implement`, `any` |
 | [Extending](examples/language/extending/extending.crn) | methods for types that were there before, such as `int` |

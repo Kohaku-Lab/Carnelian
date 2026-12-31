@@ -35,7 +35,7 @@ impl<'a> Plain<'a> {
             }];
         }
 
-        if let Some(function) = raised(does) {
+        if let Some(function) = self.raised(line, does) {
             let errors = self.errors_in(error);
             if errors.iter().any(|one| one == PARSE) && self.parses_there(&function) {
                 // Several of them are taken apart first.
@@ -67,6 +67,9 @@ impl<'a> Plain<'a> {
     /// Whether a function is of another file. Its `ParseError` is one of this file from here on.
     fn parses_there(&mut self, function: &str) -> bool {
         let Some((path, _)) = function.rsplit_once("::") else { return false };
+        if path == "crn" {
+            return false;
+        }
         self.parses.insert(format!("{path}::{PARSE}"));
         self.needs(Helper::ParseError);
         true
@@ -273,20 +276,6 @@ fn result(before: &mut Vec<Stmt>, subject: &Expr) -> Expr {
 fn stops(lines: &[Line], error: Slot) -> bool {
     let [Line { step: Step::Leave { to: Way::Stop, with }, .. }] = lines else { return false };
     *with == Some(error)
-}
-
-/// The function of the program whose errors a call gives.
-fn raised(does: &Does) -> Option<String> {
-    match does.itself() {
-        Does::New { class, .. } => Some(format!("{class}.{}", crate::check::INIT)),
-        does => {
-            let name = does.name()?;
-            Some(match name.strip_suffix("::new") {
-                Some(class) => format!("{class}.{}", crate::check::INIT),
-                None => name,
-            })
-        }
-    }
 }
 
 /// The slot that is another name for this one from a line on.

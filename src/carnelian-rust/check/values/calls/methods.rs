@@ -36,7 +36,7 @@ impl Checker {
         }
 
         if let Some(ty) = self.field_type(&of.ty, &name.text) {
-            if how.brackets.is_some() || matches!(ty, Type::Function(_)) {
+            if how.brackets.is_some() || matches!(ty.bare(), Type::Function(_)) {
                 return self.call_field(of, name, ty, how);
             }
         }

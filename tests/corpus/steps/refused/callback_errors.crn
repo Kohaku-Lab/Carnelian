@@ -1,0 +1,19 @@
+"""A callback never passes on an error its caller does not expect."""
+
+type Reader = () -> int raise IoError
+
+
+def read() -> int raise IoError:
+    return len(read_text("in.txt") or raise)
+
+
+def wrong_signature() -> () -> int:
+    return read  # wrong
+
+
+def forget(f: Reader) -> int:
+    return f()  # wrong
+
+
+def widen(xs: list[() -> int]) -> list[Reader]:
+    return xs  # wrong

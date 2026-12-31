@@ -224,7 +224,7 @@ fn callback(one: &Signature) -> String {
     let args = one.takes.iter().map(argument);
     let args = args.collect::<Vec<_>>().join(", ");
     let result = stored(&one.gives);
-    match &one.raises {
+    match &one.failure {
         Some(error) => format!("dyn Fn({args}) -> Result<{result}, {}>", type_name(error)),
         None if one.gives == Type::None => format!("dyn Fn({args})"),
         None => format!("dyn Fn({args}) -> {result}"),

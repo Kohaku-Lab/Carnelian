@@ -279,7 +279,7 @@ pub enum TypeForm {
     /// `int | str`
     Union,
     /// `(int, str) -> bool`, whose parameters are the types in the brackets
-    Function(Option<Box<TypeName>>),
+    Function { gives: Option<Box<TypeName>>, raises: Vec<Name>, grouped: bool },
     /// Nothing at all, where it can be found out.
     LeftOut,
 }

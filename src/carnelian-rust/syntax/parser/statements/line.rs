@@ -193,7 +193,7 @@ impl Parser {
     /// Reads the rest of `name: type = value`.
     fn named(&mut self, name: Name) -> Parsed<StmtKind> {
         let ty = match self.eat_mark(":") {
-            true => Some(self.type_name()?),
+            true => Some(self.whole_type()?),
             false => None,
         };
 

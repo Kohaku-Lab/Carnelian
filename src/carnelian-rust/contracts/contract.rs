@@ -98,6 +98,17 @@ impl Contract {
         Self { uses, moves, gives: Gives::Nothing, ..Self::of(rust) }
     }
 
+    /// A function value runs user code and may retain any argument after the callee.
+    pub fn callback(signature: &crate::types::Signature) -> Self {
+        let call =
+            Self::of("").uses(&[Use::Look, Use::Keep]).gives(Gives::Pointer).runs(&[Runs::Calls]);
+        if signature.raises.is_empty() {
+            call
+        } else {
+            call.fails()
+        }
+    }
+
     /// What it does with each argument. One that changes the first is made by `change`.
     pub fn uses(mut self, uses: &[Use]) -> Self {
         debug_assert!(uses[0] != Use::Change || self.changes(), "`{}` says no moves", self.rust);

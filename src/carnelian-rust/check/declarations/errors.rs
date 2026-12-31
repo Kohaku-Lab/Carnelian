@@ -32,6 +32,39 @@ impl Checker {
         raises
     }
 
+    /// The single type a callback gives on failure, shared by all equal sets in this file.
+    pub fn callback_failure(
+        &mut self,
+        errors: &[String],
+        span: crate::source::Span,
+    ) -> Option<String> {
+        let mut key = errors.to_vec();
+        key.sort();
+        if let Some((name, _)) = self.callback_errors.get(&key) {
+            return Some(name.clone());
+        }
+
+        let name = match errors {
+            [] => return None,
+            [error] if error == "IoError" => return Some("std::io::Error".to_owned()),
+            [error] if error == "ParseError" => return Some("crn::ParseError".to_owned()),
+            [error] => return Some(self.taken_type(error).unwrap_or(error).to_owned()),
+            _ => {
+                let mut name = format!("CallbackErrors{}", self.callback_errors.len() + 1);
+                while self.classes.contains(&name)
+                    || self.enums.contains_key(&name)
+                    || self.written_types.contains_key(&name)
+                    || self.traits.contains_key(&name)
+                {
+                    name.push('_');
+                }
+                name
+            }
+        };
+        self.callback_errors.insert(key, (name.clone(), span));
+        Some(name)
+    }
+
     /// Whether a name is that of an error. If not, that is said.
     pub fn is_known_error(&mut self, name: &Name) -> bool {
         let full = self.full(&name.text);

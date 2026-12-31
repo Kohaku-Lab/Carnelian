@@ -152,6 +152,7 @@ impl Checker {
             }
         }
 
+        program.callback_errors.clone_from(&self.callback_errors);
         program.any_classes.clone_from(&self.any_classes);
         program.enums.extend(self.union_enums());
         program.needs = self.brings(&program);

@@ -257,6 +257,7 @@ impl Checker {
                 self.wrong(Kind::Type, span, message);
             }
 
+            Type::Function(sig) if !sig.raises.is_empty() => self.bad_python_callback(span),
             Type::Param(_) | Type::Any(..) | Type::Function(_) => {
                 let message = format!("Python does not give or take {ty} so far");
                 let write = "def for_ints(xs: list[int]) -> int:".to_owned();

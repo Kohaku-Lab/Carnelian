@@ -55,7 +55,8 @@ fn declared_in_a_standard_module() {
 /// A function takes callbacks by reference and returns the shared callback itself.
 #[test]
 fn borrowed_and_owned_callback_signatures() {
-    let signature = Signature { takes: Vec::new(), gives: Type::Int, raises: None };
+    let signature =
+        Signature { takes: Vec::new(), gives: Type::Int, raises: vec![], failure: None };
     let ty = Type::Function(Box::new(signature));
     let one = Param::new("first", ty.clone(), Mode::Read);
     let two = Param::new("second", ty.clone(), Mode::Take);

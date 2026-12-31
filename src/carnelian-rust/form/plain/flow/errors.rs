@@ -4,7 +4,7 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, StmtKind};
 use crate::layout::case_name;
 use crate::program::{Exit, Function};
-use crate::steps::{Kind, Slot};
+use crate::steps::{Does, Kind, Line, Slot};
 
 /// The error of the language that each file has a type of its own for.
 pub const PARSE: &str = "ParseError";
@@ -16,6 +16,8 @@ pub struct Raises {
     is_any: bool,
     /// The function, if it raises several errors, which have a type together then.
     several: Option<String>,
+    /// The module whose callback receives a parsed error.
+    parse_in: Option<String>,
 }
 
 impl Raises {
@@ -26,12 +28,19 @@ impl Raises {
             None => function.name.clone(),
         };
         let is_any = !function.raises.is_empty();
-        Self { is_any, several: (function.raises.len() > 1).then_some(name) }
+        Self { is_any, several: (function.raises.len() > 1).then_some(name), parse_in: None }
     }
 
-    /// A closure, which raises one error at most.
-    pub fn closure(is_any: bool) -> Self {
-        Self { is_any, several: None }
+    /// The error set of a function value.
+    pub fn closure(signature: &crate::types::Signature) -> Self {
+        let several = signature.failure.clone().filter(|_| signature.raises.len() > 1);
+        let parse_in = signature
+            .failure
+            .as_deref()
+            .and_then(|ty| ty.rsplit_once("::"))
+            .filter(|(path, _)| *path != "crn" && signature.raises.iter().any(|s| s == PARSE))
+            .map(|(path, _)| path.to_owned());
+        Self { is_any: !signature.raises.is_empty(), several, parse_in }
     }
 
     /// Whether it may fail.
@@ -41,6 +50,25 @@ impl Raises {
 }
 
 impl Plain<'_> {
+    /// The function or callback signature whose error type a call gives.
+    pub fn raised(&self, line: &Line, does: &Does) -> Option<String> {
+        match does.itself() {
+            Does::New { class, .. } => Some(format!("{class}.{}", crate::check::INIT)),
+            Does::Value => match &self.body.slots[line.step.arg(0)?].ty {
+                crate::types::Type::Function(sig) => sig.failure.clone(),
+                _ => None,
+            },
+
+            does => {
+                let name = does.name()?;
+                Some(match name.strip_suffix("::new") {
+                    Some(class) => format!("{class}.{}", crate::check::INIT),
+                    None => name,
+                })
+            }
+        }
+    }
+
     /// Goes away with an error to the caller or to a `try`.
     pub fn fails(&mut self, error: Slot, value: Expr, exit: Exit) -> StmtKind {
         let errors = self.errors_in(error);
@@ -99,6 +127,15 @@ impl Plain<'_> {
                 StmtKind::Value(Expr::Leave { label: format!("tried{number}"), value })
             }
             Exit::Caller => {
+                let value = match &self.raises.parse_in {
+                    Some(path) if error == PARSE => Expr::Written(vec![
+                        Ok(format!("{path}::ParseError {{ message: ")),
+                        Err(Expr::Field { of: Box::new(value), name: "message".to_owned() }),
+                        Ok(" }".to_owned()),
+                    ]),
+                    _ => value,
+                };
+
                 let several = self.raises.several.clone();
                 let cases = several.map(|function| self.cases_of(&function)).unwrap_or_default();
 

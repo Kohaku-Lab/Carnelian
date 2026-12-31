@@ -51,6 +51,14 @@ pub fn moved_type(path: &str, ty: &Type) -> Type {
         }
         Type::Enum(one) => Type::Enum(Box::new(Named { name: moved(path, &one.name), ..*one })),
 
+        Type::Function(mut one) => {
+            one.raises.iter_mut().for_each(|name| *name = moved(path, name));
+            one.failure = one.failure.map(|name| match name.as_str() {
+                "crn::ParseError" => format!("{path}::ParseError"),
+                _ => moved(path, &name),
+            });
+            Type::Function(one)
+        }
         Type::Param(mut one) => {
             one.traits.iter_mut().for_each(|name| *name = moved(path, name));
             Type::Param(one)

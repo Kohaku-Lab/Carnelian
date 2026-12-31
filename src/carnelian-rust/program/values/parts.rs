@@ -11,12 +11,14 @@ pub struct Closure {
     pub opens: Vec<bool>,
     /// The variables around it that it looks at.
     pub looks: Vec<Expr>,
+    /// The selected function of a forwarding adapter, bound before any call.
+    pub forwarded: Option<VarId>,
     pub body: Vec<Stmt>,
     /// What stands behind the lines, for a `lambda`.
     pub value: Option<Expr>,
     pub gives: Type,
-    /// The error that it may raise, where a crate asks for one that may.
-    pub raises: Option<String>,
+    /// Errors returned by this closure, independent of its enclosing function.
+    pub raises: Vec<String>,
 }
 
 /// What happens when a value cannot be had.

@@ -1,0 +1,27 @@
+type Parser = (str) -> int raise IoError, ParseError
+
+
+def number(s: str) -> int raise ParseError:
+    return int(s) or raise
+
+
+def choose() -> int:
+    print("choose")
+    return 0
+
+
+def attempt(f: Parser, s: str) -> int:
+    try:
+        return f(s)
+    except IoError:
+        return -1
+    except ParseError:
+        return -2
+
+
+def main():
+    fs: list[(str) -> int raise ParseError] = [number]
+    parse: Parser = fs[choose()]
+    fs[0] = lambda s: len(s)
+    print(attempt(parse, "wrong"), attempt(parse, "42"))
+    print(attempt(fs[0], "wrong"))

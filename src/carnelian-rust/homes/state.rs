@@ -46,6 +46,15 @@ impl Flow<'_> {
     pub fn gives_away(&mut self, slot: Slot) -> Owned {
         self.check_walk(slot);
         let kept = &self.body.slots[slot];
+        if self.captured.contains(&slot) && !kept.ty.is_plain() {
+            let message = "this callback must be callable more than once";
+            let wrong = crate::diagnostics::Diagnostic::new(
+                crate::diagnostics::Kind::Type,
+                self.span,
+                message,
+            );
+            self.found.push(wrong.or("make a fresh value for each call", "clone(...)"));
+        }
         if let Some(name) = &kept.name {
             if kept.given.is_some() && !kept.is_own && !matches!(kept.ty, Type::Str | Type::Bytes) {
                 self.found.push(refused::borrowed(name, &kept.ty, self.span));

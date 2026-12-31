@@ -111,6 +111,7 @@ pub struct Checker {
     /// The enums as they are written, their types, and what each of their variants holds.
     pub written_enums: BTreeMap<String, tree::Enum>,
     pub unions: BTreeMap<String, (Type, Span)>,
+    pub callback_errors: BTreeMap<Vec<String>, (String, Span)>,
     /// The alternatives and target of each `isinstance` test on a union.
     pub union_tests: HashMap<usize, (Vec<Type>, Type)>,
     /// Facts invalidated by the right side of a short-circuit condition.

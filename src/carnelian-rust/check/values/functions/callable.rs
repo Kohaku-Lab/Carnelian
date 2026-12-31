@@ -48,14 +48,14 @@ impl Checker {
             *ty == Type::Broken
                 || matches!(ty, Type::Param(one) if !self.open.contains_key(&one.name))
         });
-        if sig.raises.is_some() || is_open || !self.is_direct_callable(value, false) {
+        if !sig.raises.is_empty() || is_open || !self.is_direct_callable(value, false) {
             return None;
         }
 
         let span = value.span;
         let arg = tree::Name { text: "arg1".to_owned(), span };
         let params = [(arg.clone(), taken.clone())];
-        Some(self.closure(&params, None, span, |checker| {
+        Some(self.closure(&params, &[], span, |checker| {
             let body = checker
                 .apply_direct_callable(value, &arg, &taken.ty, false)
                 .unwrap_or_else(|| checker.broken_at(span));

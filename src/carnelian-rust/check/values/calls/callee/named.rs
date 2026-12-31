@@ -36,7 +36,7 @@ impl Checker {
 
             _ => {
                 let value = self.value(callee);
-                if matches!(value.ty, Type::Function(_)) {
+                if matches!(value.ty.bare(), Type::Function(_)) {
                     let name = crate::syntax::write_value(callee);
                     return self.call_value(value, &name, args, call);
                 }
@@ -129,7 +129,7 @@ impl Checker {
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
         let (kind, ty) = self.name(name, callee.span);
-        if let Type::Function(_) = ty {
+        if matches!(ty.bare(), Type::Function(_)) {
             return self.call_value(Expr { kind, ty, span: callee.span }, name, args, call);
         }
         if self.method_of(&ty, "__call__").is_some() {

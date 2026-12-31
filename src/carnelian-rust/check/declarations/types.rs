@@ -24,11 +24,38 @@ impl Checker {
             self.wrong_type(written.name.span, message.to_owned(), "leave it out", write);
         }
 
+        if self.ungrouped_errors(&written.args) {
+            return Type::Broken;
+        }
         let ty = self.bare_type(written);
         match written.or_none {
             true => ty.or_none(),
             false => ty,
         }
+    }
+
+    /// A second error in a comma list belongs inside a grouped function type.
+    fn ungrouped_errors(&mut self, args: &[tree::TypeName]) -> bool {
+        for pair in args.windows(2) {
+            let [ty, next] = pair else { continue };
+            let tree::TypeForm::Function { raises, grouped: false, .. } = &ty.form else {
+                continue;
+            };
+            let name = &next.name.text;
+            let error = self.errors.contains(&self.full(name))
+                || self.is_taken_error(name)
+                || crate::types::builtins::ERRORS.contains(&name.as_str());
+            if raises.is_empty() || !error {
+                continue;
+            }
+
+            let write = format!("({}, {name})", write_type(ty));
+            let message =
+                "multiple errors in a type list need parentheses around the function type";
+            self.wrong_type(next.name.span, message.to_owned(), "group the function type", write);
+            return true;
+        }
+        false
     }
 
     /// The type that was written, without `| None` behind it.
@@ -38,7 +65,11 @@ impl Checker {
             tree::TypeForm::Named => self.named_type(written),
             tree::TypeForm::Union => self.union_type(written),
             tree::TypeForm::Any => self.any_type(written),
-            tree::TypeForm::Function(gives) => self.function_type(written, gives.as_deref()),
+            tree::TypeForm::Function { gives, raises, .. } => {
+                let errors = self.raised(raises);
+                self.function_type(written, gives.as_deref(), errors)
+            }
+
             tree::TypeForm::LeftOut => {
                 let message = format!("nothing says what `{}` is", name.text);
                 self.wrong_type(name.span, message, "say it", format!("{}: int", name.text));

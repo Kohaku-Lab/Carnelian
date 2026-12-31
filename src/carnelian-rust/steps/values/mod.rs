@@ -228,11 +228,14 @@ impl Writer {
             ExprKind::Closure(one) => {
                 let captures = self.values(&one.looks);
                 let loops = std::mem::take(&mut self.loops);
-                let body = self.block(|writer| {
+                let mut body = self.block(|writer| {
                     writer.lines(&one.body);
                     one.value.iter().for_each(|value| writer.gives(value));
                 });
                 self.loops = loops;
+                if let Some(var) = one.forwarded {
+                    crate::steps::closures::rename(&mut body, var, captures[0]);
+                }
 
                 Make::Closure {
                     params: one.params.clone(),
