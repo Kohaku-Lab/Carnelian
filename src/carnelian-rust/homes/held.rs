@@ -55,6 +55,8 @@ pub struct Homes {
     pub kinds: Vec<Kind>,
     /// The slots of things that are only lent, and still know of the names for their parts.
     pub guests: Vec<bool>,
+    /// The slots for what stands right in an enum, which never changes.
+    pub in_enums: Vec<bool>,
     /// By the number of the line, each slot that its step uses, in the order of the step.
     pub held: Vec<Vec<(Slot, Held)>>,
     /// The things that stay open, so that names can be had for what is in them.

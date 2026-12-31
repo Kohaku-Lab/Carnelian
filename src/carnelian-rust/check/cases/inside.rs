@@ -122,7 +122,7 @@ impl Checker {
                     self.not_yet(one.span, &what, write);
                 }
 
-                self.case(one, &part.ty, found)
+                self.case(one, part.ty.held(), found)
             }
             None => Case::Any,
         });

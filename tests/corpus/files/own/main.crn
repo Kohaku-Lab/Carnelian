@@ -1,0 +1,21 @@
+"""What a function of another file hands over keeps its type here, and so does a part of its enum."""
+
+from .players import Player, Turn, found, new, seen, some
+
+
+def main():
+    one = new(1)
+    one.hp += 1
+    players: list[own Player] = [new(5)]
+    print(one.hp, players[0].twice(), some(3)[2].hp)
+
+    maybe = found(4)
+    if maybe is not None:
+        print(maybe.hp, found(0) is None)
+
+    turn = Turn.Move(new(7))
+    match turn:
+        case Turn.Move(who):
+            print(who.hp, seen(who), who.twice())
+        case Turn.End:
+            print("end")

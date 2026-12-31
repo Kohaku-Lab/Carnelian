@@ -3,6 +3,7 @@
 mod sequences;
 
 use crate::diagnostics::{Diagnostic, Kind};
+use crate::homes::lent::fixed::Fixed;
 use crate::homes::lent::holding::{doubled, held};
 use crate::homes::lent::saying::{param, said};
 use crate::homes::lent::Lends;
@@ -12,17 +13,17 @@ use crate::types::Type;
 
 /// Everything that keeps a `view` for longer than the function runs, or lends it twice at once, and what
 /// would let something that stands in a list be somewhere else, too.
-pub fn kept(body: &Body, lends: &Lends) -> Vec<Diagnostic> {
+pub fn kept(body: &Body, lends: &Lends, fixed: &Fixed) -> Vec<Diagnostic> {
     let mut found = sequences::wrong(body);
     let matters = |slot: &Kept| slot.is_view || slot.is_part || slot.ty.has_own_parts();
     if body.slots.iter().any(matters) {
-        lines(body, &body.lines, lends, &mut found);
+        lines((body, fixed), &body.lines, lends, &mut found);
     }
     found
 }
 
 /// Goes through these lines and the blocks below them.
-fn lines(body: &Body, all: &[Line], lends: &Lends, found: &mut Vec<Diagnostic>) {
+fn lines((body, fixed): (&Body, &Fixed), all: &[Line], lends: &Lends, found: &mut Vec<Diagnostic>) {
     for line in all {
         // A function that only uses a thing while it runs may have it from anywhere.
         let stays = |does: &Does, at: usize| {
@@ -45,8 +46,8 @@ fn lines(body: &Body, all: &[Line], lends: &Lends, found: &mut Vec<Diagnostic>) 
 
         found.extend(both(body, line));
         let parts = moved(body, &line.step, &stays);
-        found.extend(parts.into_iter().map(|slot| taken(body, slot, line)));
-        line.step.below().into_iter().for_each(|below| lines(body, below, lends, found));
+        found.extend(parts.into_iter().map(|slot| taken(body, slot, line, fixed.get(&slot))));
+        line.step.below().into_iter().for_each(|below| lines((body, fixed), below, lends, found));
     }
 }
 
@@ -70,8 +71,8 @@ pub(super) fn stored(body: &Body, step: &Step, stays: &dyn Fn(&Does, usize) -> b
     }
 }
 
-/// Says that something stands in a list, and nowhere else.
-fn taken(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
+/// Says that something stands in a list or an enum, and nowhere else.
+fn taken(body: &Body, slot: Slot, line: &Line, within: Option<&(String, String)>) -> Diagnostic {
     let (name, span) = said(body, slot).unwrap_or_else(|| ("...".to_owned(), None));
     let what = if name == "..." { "this".to_owned() } else { format!("`{name}`") };
     let who = match &line.step {
@@ -79,15 +80,20 @@ fn taken(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
         _ => None,
     };
 
+    let place = within.map_or_else(|| "a list or a dict".to_owned(), |(of, _)| format!("a `{of}`"));
     let message = match who.as_deref().and_then(|who| who.rsplit(['.', ':']).next()) {
         Some(who) => {
-            format!(
-                "{what} stands right in a list or a dict, and `{who}` would keep it elsewhere, too"
-            )
+            format!("{what} stands right in {place}, and `{who}` would keep it elsewhere, too")
         }
-        None => format!("{what} stands right in a list or a dict, and cannot be elsewhere, too"),
+        None => format!("{what} stands right in {place}, and cannot be elsewhere, too"),
     };
     let wrong = Diagnostic::new(Kind::Type, span.unwrap_or(line.span), message);
+
+    if let Some((_, variant)) = within {
+        return wrong
+            .or("put a copy there", format!("clone({name})"))
+            .or("let the enum have a pointer", variant.clone());
+    }
 
     // Whoever gets a copy would change that, and not what stands in the list.
     match line.step {

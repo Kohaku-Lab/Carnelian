@@ -56,6 +56,13 @@ fn runtime_type_tests_recognize_subclasses_declared_downstream() {
 }
 
 #[test]
+fn what_another_file_hands_over_keeps_its_type() {
+    let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/files/own");
+    let actual = output(&case, env!("CARGO_BIN_EXE_carnelian"), &["run", "main.crn"]);
+    assert_eq!(actual, "2 10 2\n4 True\n7 7 14\n");
+}
+
+#[test]
 fn a_class_can_be_a_kind_of_one_in_another_file_and_survives_eject() {
     let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/files/inherit");
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cross_inherit");

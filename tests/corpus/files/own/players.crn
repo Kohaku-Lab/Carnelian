@@ -1,0 +1,29 @@
+"""Things that other files get for themselves."""
+
+
+class Player:
+    hp: int
+
+    def twice(self) -> int:
+        return self.hp * 2
+
+
+enum Turn:
+    Move(who: own Player)
+    End
+
+
+def new(hp: int) -> own Player:
+    return Player(hp)
+
+
+def some(count: int) -> own list[own Player]:
+    return [Player(hp) for hp in range(count)]
+
+
+def found(hp: int) -> own Player | None:
+    return Player(hp) if hp > 0 else None
+
+
+def seen(who: Player) -> int:
+    return who.hp

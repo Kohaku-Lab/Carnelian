@@ -93,8 +93,8 @@ impl Plain<'_> {
             });
 
         let name = layout::method_name(name);
-        if self.stands(args[0]) {
-            let me = self.lent(args[0]);
+        if self.is_in_enum(args[0]) || self.stands(args[0]) {
+            let me = self.place_of(args[0]);
             let args = self.arguments(line, args, open, 1);
             let function = format!("{}::{name}", layout::data_of(self.program, class));
             return Expr::Call { function, args: std::iter::once(me).chain(args).collect() };
