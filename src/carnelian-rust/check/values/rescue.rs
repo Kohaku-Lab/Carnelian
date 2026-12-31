@@ -110,7 +110,6 @@ impl Checker {
             tree::Rescue::Pass => (Rescue::Pass, self.exit_for(&raises, source.span)),
             tree::Rescue::Stop => (Rescue::Stop, Exit::Caller),
             tree::Rescue::Other(error) => {
-                self.can_be_cause(&raises[0], source.span);
                 let (error, exit) = self.other_error(error);
                 (Rescue::Other(Box::new(error)), exit)
             }
@@ -145,12 +144,8 @@ impl Checker {
             }
         };
 
-        match how {
-            Rescue::Pass => exit = self.exit_for(raises, call.span),
-            Rescue::Other(_) => {
-                raises.iter().for_each(|error| self.can_be_cause(error, call.span));
-            }
-            Rescue::Stop => {}
+        if matches!(how, Rescue::Pass) {
+            exit = self.exit_for(raises, call.span);
         }
 
         (ExprKind::Handled { call: Box::new(call), raises: raises.to_vec(), how, exit }, ty)

@@ -153,14 +153,7 @@ impl Checker {
 
     /// A callback retained by a thread cannot carry local pointers.
     fn crossing(&mut self, arg: &Expr) {
-        let ExprKind::Closure(one) = &arg.kind else {
-            self.wrong(
-                Kind::Type,
-                arg.span,
-                "no Rust yet for sending a stored function across threads; write a lambda here",
-            );
-            return;
-        };
+        let ExprKind::Closure(one) = &arg.kind else { return };
 
         for captured in &one.looks {
             let Some(var) = captured.root() else { continue };

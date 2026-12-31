@@ -21,6 +21,9 @@ impl Plain<'_> {
         let from = fills.into_iter().find(|(slot, _)| Some(*slot) == into);
         self.comes = from.map_or(From::New, |(_, from)| from);
 
+        if let Some(name) = self.jobs.joined.remove(&line.number) {
+            return Expr::Name(name);
+        }
         let made = self.call(line, does, args, into);
         match does {
             Does::Await(_) => made.awaited(),
@@ -258,6 +261,12 @@ impl Plain<'_> {
     /// The name of a function or a constructor.
     fn function(&self, name: &str, types: &[Type], into: Option<Slot>) -> String {
         let types = in_brackets(types);
+        if into.is_some_and(|i| self.jobs.threaded.contains(&i)) {
+            if let Some(threaded) = self.program.producers.get(name) {
+                return format!("{}{types}", layout::name(threaded));
+            }
+        }
+
         if let Some(class) = name.strip_suffix("::new") {
             if let Some(slot) = into.filter(|&slot| self.homes.kinds[slot] == Home::Own) {
                 if let Type::Class(name, _) = &self.body.slots[slot].ty {

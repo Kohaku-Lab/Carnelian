@@ -61,8 +61,18 @@ impl<'a> Plain<'a> {
 
     /// The Rust of one step.
     fn step(&mut self, line: &'a Line) -> Vec<Stmt> {
+        if self.jobs.cooperative
+            && !self.jobs.shielded
+            && line.step.waits()
+            && matches!(line.step, Step::Call { .. } | Step::Try { .. })
+        {
+            return self.waiting_call(line);
+        }
+
         let kinds = match &line.step {
             Step::Leave { to, with } => return self.leave(line, *to, *with),
+            Step::Together(jobs) => return self.together(jobs),
+            Step::Batch { .. } => self.batch(line),
             Step::Loop { way, body } => return self.repeats(line.number, *way, body),
             Step::Scope { way, body, closes } => return self.scope(*way, body, closes),
 
@@ -150,7 +160,9 @@ impl<'a> Plain<'a> {
 
         // Whoever goes behind the scope passed these lines already.
         if !ends(body) {
+            let was = std::mem::replace(&mut self.jobs.shielded, true);
             lines.extend(self.lines(closes));
+            self.jobs.shielded = was;
         }
         let kind = match self.label(way) {
             Some(label) => labelled(label, lines),

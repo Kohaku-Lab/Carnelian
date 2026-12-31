@@ -20,7 +20,9 @@ impl<'a> Plain<'a> {
         failed: &'a [Line],
     ) -> Vec<StmtKind> {
         let mut made = self.made(line);
-
+        if self.jobs.row {
+            return self.row_result(into, made);
+        }
         if stops(failed, error) {
             let value = self.or_stops(does, error, made);
             let needs_name =

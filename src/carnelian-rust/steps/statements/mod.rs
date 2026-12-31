@@ -1,8 +1,12 @@
 //! Lines, and the ways out of them.
 
 mod assign;
+mod cancel;
 mod cases;
 mod failing;
+mod together;
+
+pub use cancel::cancellable;
 
 use crate::program::{Expr, ExprKind, Stmt, StmtKind};
 use crate::steps::writer::Writer;
@@ -48,6 +52,7 @@ impl Writer {
                 let error = self.caught.last().copied();
                 self.leave(Way::Failed(*exit), error);
             }
+            StmtKind::Together(lines) => self.together(lines),
             StmtKind::Try(one) => self.tried(one),
             StmtKind::Assert { condition, message, show_values } => {
                 self.asserts(condition, message.as_ref(), *show_values);

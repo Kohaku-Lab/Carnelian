@@ -19,10 +19,7 @@ pub fn changing(
     let count = body.slots.len();
     let mut changing = vec![false; count];
 
-    for (slot, held) in homes.held.iter().flatten() {
-        let has_it = matches!(homes.kinds[*slot], Home::Own | Home::Value);
-        changing[*slot] |= *held == Held::BorrowMut && has_it;
-    }
+    mark_edits(&graph, homes, &mut changing);
     taken_out(&graph, cells).for_each(|slot| changing[slot] = true);
 
     // Which variables may have a value before each line.
@@ -61,6 +58,28 @@ pub fn changing(
         }
     }
     changing
+}
+
+/// Mutable loans except for the implicit publication of a comprehension item.
+fn mark_edits(graph: &Graph, homes: &Homes, changing: &mut [bool]) {
+    let publications: Vec<_> = graph
+        .lines
+        .iter()
+        .filter_map(|line| match &line.step {
+            Step::Batch { work, .. } => work.last().map(|item| item.number),
+            _ => None,
+        })
+        .collect();
+
+    for (at, uses) in homes.held.iter().enumerate() {
+        if publications.contains(&at) {
+            continue;
+        }
+        for (slot, held) in uses {
+            let has_it = matches!(homes.kinds[*slot], Home::Own | Home::Value);
+            changing[*slot] |= *held == Held::BorrowMut && has_it;
+        }
+    }
 }
 
 /// The cells that change after they came out of their list, where they are no borrow any more.

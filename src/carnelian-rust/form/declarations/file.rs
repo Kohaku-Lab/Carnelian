@@ -91,6 +91,18 @@ impl File<'_> {
         result.structs = program.classes.iter().map(|one| self.class(one)).collect();
         result.enums = program.enums.iter().map(|one| self.enumeration(one)).collect();
         result.functions = program.functions.iter().map(|one| self.function(one, None)).collect();
+
+        for one in &program.functions {
+            if one.is_async && program.needs.cancellable.contains(&one.name) {
+                result.functions.push(self.cancellable(one, None));
+            }
+            if let Some(name) = program.producers.get(&one.name) {
+                let mut copy = one.clone();
+                copy.name.clone_from(name);
+                result.functions.push(self.function(&copy, None));
+            }
+        }
+
         result.kinds = self.kinds();
         result.parents = program.needs.tests_types.then(|| parents(program));
 

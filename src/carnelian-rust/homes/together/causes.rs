@@ -1,0 +1,90 @@
+//! Error fields and possible cause chains that must stay on one thread.
+
+use crate::homes::Reach;
+use crate::program::{Causes, Program};
+use crate::steps::{Body, Does, Kind, Line, Step};
+use crate::types::builtins::ERRORS;
+use crate::types::Type;
+
+/// Collects every concrete cause before checking the workers of any function.
+pub fn causes(program: &mut Program, reach: &Reach, bodies: &[(String, Body)]) {
+    let causes = &mut program.causes;
+    causes.portable.extend(ERRORS.map(str::to_owned));
+    for class in program.classes.iter().chain(&program.others).filter(|one| one.is_error) {
+        let name = &class.name.path;
+        causes.edges.entry(name.clone()).or_default();
+        for field in &class.fields {
+            let path = format!("{name}.{}", field.name);
+            if super::local(reach, &field.ty, false).is_some() {
+                causes.local.insert(name.clone(), path);
+                break;
+            }
+
+            field_types(causes, reach, name, &field.ty, &path);
+        }
+    }
+
+    for (_, body) in bodies {
+        edges(causes, body, &body.lines);
+    }
+    for kept in causes.edges.values().flatten() {
+        if !causes.edges.contains_key(kept) && !causes.portable.contains(kept) {
+            causes.local.insert(kept.clone(), kept.clone());
+        }
+    }
+    causes.settle();
+}
+
+/// Includes errors nested in directly stored values and record fields.
+fn field_types(causes: &mut Causes, reach: &Reach, name: &str, field: &Type, path: &str) {
+    let mut todo = vec![field.clone()];
+    let mut seen = Vec::new();
+    while let Some(ty) = todo.pop() {
+        match ty.held() {
+            Type::Class(other, _) if other.is_error => {
+                causes.edges.entry(name.to_owned()).or_default().insert(other.path.clone());
+            }
+            Type::Rust(_) | Type::Param(_) => {
+                causes.local.insert(name.to_owned(), path.to_owned());
+            }
+
+            _ if !seen.contains(&ty) => {
+                todo.extend(reach.written(&ty));
+                seen.push(ty);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Replacement errors, including all alternatives in an `except` or a fallible call.
+fn edges(causes: &mut Causes, body: &Body, lines: &[Line]) {
+    for line in lines {
+        for below in line.step.below() {
+            edges(causes, body, below);
+        }
+        let Step::Call { does: Does::Because, args, .. } = &line.step else { continue };
+        let Type::Class(name, _) = &body.slots[args[0]].ty else { continue };
+        let Kind::Error(names) = &body.slots[args[1]].kind else { continue };
+        causes.edges.entry(name.path.clone()).or_default().extend(names.iter().cloned());
+    }
+}
+
+/// The first possible error that may hold a thread-local cause across this boundary.
+pub(super) fn blocked(program: &Program, body: &Body, step: &Step) -> Option<String> {
+    let Step::Try { error, .. } = step else { return None };
+    let Kind::Error(errors) = &body.slots[*error].kind else { return None };
+    for error in errors {
+        let causes = &program.causes;
+        let reason = match causes.local.get(error) {
+            Some(path) => path,
+            None if causes.edges.contains_key(error) || causes.portable.contains(error) => continue,
+            None => error,
+        };
+
+        return Some(format!(
+            "`{reason}` cannot cross threads; handle `{error}` inside the function"
+        ));
+    }
+    None
+}

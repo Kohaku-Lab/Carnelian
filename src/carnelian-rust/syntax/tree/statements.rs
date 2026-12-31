@@ -76,6 +76,8 @@ pub enum StmtKind {
         otherwise: Vec<Stmt>,
         finally: Vec<Stmt>,
     },
+    /// Independent lines that start together.
+    Together(Vec<Stmt>),
     /// `with value as name:`
     With {
         items: Vec<WithItem>,

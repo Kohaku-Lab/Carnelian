@@ -206,7 +206,7 @@ impl Reach {
     }
 
     /// The same as the program writes them, with `own`.
-    fn written(&self, ty: &Type) -> Vec<Type> {
+    pub(super) fn written(&self, ty: &Type) -> Vec<Type> {
         match ty.held() {
             Type::List(item) | Type::Set(item) => vec![(**item).clone()],
             Type::Maybe(inner) => vec![(**inner).clone()],

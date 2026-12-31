@@ -157,7 +157,7 @@ impl Stmt {
                 let guards = arms.iter().filter_map(|arm| arm.guard.as_ref());
                 std::iter::once(subject).chain(guards).collect()
             }
-            StmtKind::Try { .. } | StmtKind::Function(_) => vec![],
+            StmtKind::Try { .. } | StmtKind::Together(_) | StmtKind::Function(_) => vec![],
         }
     }
 
@@ -170,6 +170,7 @@ impl Stmt {
             }
             StmtKind::While { body, .. }
             | StmtKind::For { body, .. }
+            | StmtKind::Together(body)
             | StmtKind::With { body, .. } => vec![body],
 
             StmtKind::Match { arms, .. } => arms.iter().map(|arm| arm.body.as_slice()).collect(),
@@ -200,6 +201,7 @@ impl Stmt {
             }
             StmtKind::While { body, .. }
             | StmtKind::For { body, .. }
+            | StmtKind::Together(body)
             | StmtKind::With { body, .. } => vec![body],
 
             StmtKind::Match { arms, .. } => arms.iter_mut().map(|arm| &mut arm.body).collect(),

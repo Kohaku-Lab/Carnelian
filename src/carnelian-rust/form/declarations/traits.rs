@@ -151,6 +151,12 @@ impl File<'_> {
                 None => {
                     made.public = is_public(&made.name);
                     own.push(made);
+                    let key = format!("{class}.{}", method.name);
+                    if method.is_async && self.program.needs.cancellable.contains(&key) {
+                        let mut branch = self.cancellable(method, Some(class));
+                        branch.public = is_public(&method.name);
+                        own.push(branch);
+                    }
                 }
             }
         }

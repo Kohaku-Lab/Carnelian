@@ -23,6 +23,7 @@ mod owners;
 mod reach;
 mod refused;
 mod state;
+mod together;
 
 pub use choosing::{
     backwards, effects, homes, operation, too_long, with_edits, AllEffects, From, Graph, Uses, Want,
@@ -79,6 +80,16 @@ pub fn check(
                 None => crate::diagnostics::missing(part.what, part.span),
             })),
         }
+    }
+
+    crate::steps::cancellable(&bodies, &mut program.needs);
+    together::causes(program, &reach, &bodies);
+    together::callbacks(program, &reach, &bodies, &mut unsupported);
+    for (name, body) in &bodies {
+        if together::crosses(&body.lines) {
+            program.thread_bounds.insert(name.clone());
+        }
+        together::check(program, &reach, body, &body.lines, &mut unsupported);
     }
 
     let above: Above = program

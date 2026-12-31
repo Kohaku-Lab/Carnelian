@@ -24,7 +24,8 @@ impl Checker {
         let span = value.span;
         let (each, element) = self.every_item(source, &part, span);
         let ty = Type::List(Box::new(element.ty.clone()));
-        let kind = ExprKind::Comprehension(Box::new(Comprehension { element, each }));
+        let kind =
+            ExprKind::Comprehension(Box::new(Comprehension { together: false, element, each }));
         Expr { kind, ty, span }
     }
 
@@ -41,7 +42,16 @@ impl Checker {
         let (each, element) = self.every_item(Source::List(list), &part, span);
         let element = widened(element);
         let ty = Type::List(Box::new(element.ty.clone()));
-        Expr { kind: ExprKind::Comprehension(Box::new(Comprehension { element, each })), ty, span }
+
+        Expr {
+            kind: ExprKind::Comprehension(Box::new(Comprehension {
+                together: false,
+                element,
+                each,
+            })),
+            ty,
+            span,
+        }
     }
 
     /// Everything that a source gives, one by one, for a collection that is made at `span`.

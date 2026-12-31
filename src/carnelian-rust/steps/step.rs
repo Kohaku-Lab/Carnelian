@@ -3,6 +3,7 @@
 use crate::program::{Exit, RustCall, Spec};
 use crate::source::Span;
 use crate::steps::place::{LentBy, Place, Seen, Shape};
+use crate::steps::Caught;
 use crate::syntax::tree::{Comparison, Mode, Op, RustLine};
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
@@ -74,6 +75,10 @@ pub enum Step {
     Call { into: Option<Slot>, does: Does, args: Vec<Slot> },
     /// The same where it may fail. The error is in `error` while the lines of `failed` run.
     Try { into: Option<Slot>, does: Does, args: Vec<Slot>, error: Slot, failed: Vec<Line> },
+    /// Starts all the prepared calls, joins every one, then handles results in source order.
+    Together(Vec<Line>),
+    /// Admits prepared bindings in order until a failure, collecting results in input order.
+    Batch { input: Slot, params: Vec<Slot>, work: Vec<Line>, into: Slot, waits: bool },
     /// Goes one of two ways.
     Choose { on: Slot, yes: Vec<Line>, no: Vec<Line> },
     /// Goes on when a value is made like `shape`, whose parts are in the slots `parts` then, and through
@@ -91,15 +96,6 @@ pub enum Step {
     Rust(Vec<RustLine>),
 }
 
-/// The lines for some errors.
-#[derive(Clone, Debug)]
-pub struct Caught {
-    pub errors: Vec<String>,
-    /// The slot that has the error.
-    pub into: Slot,
-    pub body: Vec<Line>,
-}
-
 /// Where to go on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
@@ -111,6 +107,8 @@ pub enum Way {
     Caller,
     /// The caller or a `try`, who gets an error.
     Failed(Exit),
+    /// The enclosing group cancelled a pending wait. No handler catches it.
+    Cancelled,
     /// Nowhere: the program ends and says the line. What is in the slot is the reason, if there is one.
     Stop,
     /// Nowhere: nothing ever comes here.
@@ -164,7 +162,6 @@ pub enum Make {
 /// The one thing that a call does.
 #[derive(Clone, Debug)]
 pub enum Does {
-    /// A function of the program, with the types that nothing else says.
     Function {
         name: String,
         types: Vec<Type>,

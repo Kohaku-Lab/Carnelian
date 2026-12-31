@@ -68,7 +68,10 @@ impl<'a> Builder<'a> {
     fn block(&mut self, lines: &'a [Line], after: &[usize]) {
         for (at, line) in lines.iter().enumerate() {
             let after = first(&lines[at + 1..], after);
-            let next = self.line(line, &after);
+            let mut next = self.line(line, &after);
+            if let Some(Step::Leave { to, .. }) = line.step.cancelled() {
+                next.extend(self.leave(to));
+            }
             self.graph.next[line.number] = next;
         }
     }
@@ -84,6 +87,16 @@ impl<'a> Builder<'a> {
                 self.block(yes, after);
                 self.block(no, after);
                 [first(yes, after), first(no, after)].concat()
+            }
+
+            Step::Batch { work, .. } => {
+                let next = [after, &[line.number]].concat();
+                self.block(work, &next);
+                [first(work, after), after.to_vec()].concat()
+            }
+            Step::Together(calls) => {
+                self.block(calls, after);
+                first(calls, after)
             }
 
             Step::Leave { to, .. } => self.leave(*to),

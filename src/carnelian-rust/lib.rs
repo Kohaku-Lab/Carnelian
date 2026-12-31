@@ -188,7 +188,7 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
     let mut views = program::Views::new();
     let mut summaries = Summaries::new();
     let mut raised = BTreeMap::new();
-
+    let mut causes = program::Causes::default();
     for import in &module.imports {
         let Some(path) = near_path(import) else {
             import.path.first().into_iter().for_each(|name| crates.look_into(&name.text));
@@ -202,6 +202,7 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
 
         let offered = offered(file, import, crates).map(|offered| {
             raised.extend(form::declarations::imported_errors(&path, offered.raised));
+            causes.include(&offered.causes, |name| moved(&path, name));
 
             let far = offered.lends.into_iter();
             lends.extend(far.map(|(one, all)| (moved(&path, &one), all)));
@@ -217,6 +218,7 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
 
     let (mut program, mut found, exports) = check::check(module, file, crates.apis(), &near);
     program.raised = raised;
+    program.causes.include(&causes, str::to_owned);
     program.lends = lends;
     program.views = views;
     program.library = library;
@@ -243,12 +245,13 @@ fn offered(file: &SourceFile, import: &Import, crates: &mut Crates) -> Result<Of
             let mut library = std::mem::take(&mut program.library);
             let lends = program.lends.clone();
             let views = program.views.clone();
+            let causes = program.causes.clone();
             let raised = form::declarations::Errors::new(&program).entries;
 
             if let Some(key) = crates.files.standard() {
                 library.insert(key.to_owned(), Arc::new((program, other.clone())));
             }
-            Ok(Offered { exports, raised, lends, views, summaries, library })
+            Ok(Offered { exports, raised, causes, lends, views, summaries, library })
         }
 
         Err(found) if crates.files.standard().is_some() => {

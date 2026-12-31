@@ -44,6 +44,7 @@ impl Checker {
                 unsafe_body |= matches!(part.kind, ExprKind::Handled { .. } | ExprKind::Leave(..));
             });
         }
+
         if unsafe_body || ty.can_change() || ty == Type::None {
             let message =
                 "an iterator adapter needs a read-only function giving an immutable value"
@@ -89,6 +90,6 @@ impl Checker {
             if filter { (item(&name), vec![body]) } else { (body, Vec::new()) };
         let each =
             Each { target: Pattern::Name(name), source: source.clone(), conditions, next: None };
-        Some(Comprehension { element, each })
+        Some(Comprehension { together: false, element, each })
     }
 }

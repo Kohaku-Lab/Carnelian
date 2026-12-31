@@ -8,6 +8,7 @@ use crate::types::Type;
 /// A list with an `element` for each item.
 #[derive(Clone, Debug)]
 pub struct Comprehension {
+    pub together: bool,
     pub element: Expr,
     pub each: Each,
 }

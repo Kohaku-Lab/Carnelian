@@ -19,6 +19,7 @@ pub struct Offered {
     pub library: Library,
     /// Single errors and alternatives with their exported variant names.
     pub raised: BTreeMap<String, Raised>,
+    pub causes: crate::program::Causes,
     /// The parameters that stay with whoever calls its functions, by the names of these.
     pub lends: Lends,
     pub views: crate::program::Views,

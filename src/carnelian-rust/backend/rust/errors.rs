@@ -37,13 +37,25 @@ pub fn error(out: &mut Rust, one: &Struct) {
     while one.fields.iter().any(|one| one.name == field) {
         field.push('_');
     }
-    out.line(1, &format!("{field}: Option<std::rc::Rc<dyn std::error::Error>>,"), origin);
+    let (pointer, bounds) = cause(one);
+    let ty = format!("{pointer}<dyn std::error::Error{bounds}>");
+    out.line(1, &format!("{field}: Option<{ty}>,"), origin);
     out.line(0, &error_impls(one, &params, &names, upper_local, &field), origin);
+}
+
+/// The pointer and the requirements of every concrete cause.
+fn cause(one: &Struct) -> (&'static str, &'static str) {
+    if one.local_cause {
+        ("std::rc::Rc", "")
+    } else {
+        ("std::sync::Arc", " + std::marker::Send + std::marker::Sync")
+    }
 }
 
 /// The `new`, `because`, `Display`, and `Error` implementations for an error struct.
 fn error_impls(one: &Struct, params: &str, names: &str, upper: bool, field: &str) -> String {
     let name = &one.name;
+    let (pointer, bounds) = cause(one);
     let allow = if upper { "    #[allow(non_snake_case)]\n" } else { "" };
     format!(
         "\
@@ -56,8 +68,8 @@ impl {name} {{
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {{
-        self.{field} = Some(std::rc::Rc::new(cause));
+    pub fn because(mut self, cause: impl std::error::Error{bounds} + 'static) -> Self {{
+        self.{field} = Some({pointer}::new(cause));
         self
     }}
 }}

@@ -37,6 +37,7 @@ impl Checker {
         let span = call.span;
         let mut sep = literal(" ", span);
         let mut end = literal("\n", span);
+
         let (kind, _) = self.print_call(options, call);
         if let ExprKind::Builtin { function: Function::PrintWith(first), args } = kind {
             for (at, value) in args.into_iter().enumerate() {
@@ -64,7 +65,7 @@ impl Checker {
             let part = Part::of((**item).clone(), &value);
             let (each, element) = self.every_item(Source::List(value), &part, span);
             let element = self.printed_text(element);
-            ExprKind::Comprehension(Box::new(Comprehension { element, each }))
+            ExprKind::Comprehension(Box::new(Comprehension { together: false, element, each }))
         } else {
             ExprKind::List(vec![self.printed_text(value)])
         };

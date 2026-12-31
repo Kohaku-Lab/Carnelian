@@ -55,8 +55,11 @@ impl<'a> Plain<'a> {
             return self.fill(into, function);
         }
 
-        let stored = Expr::Stored { function: Box::new(function), ty: None };
-        let made = if is_retained { stored } else { Expr::call("std::rc::Rc::new", stored) };
+        let sent = self.jobs.threaded.contains(&into);
+        let ty = sent.then(|| layout::thread_callback(signature));
+        let stored = Expr::Stored { function: Box::new(function), ty };
+        let made =
+            if is_retained || sent { stored } else { Expr::call("std::rc::Rc::new", stored) };
         let made = match outside.is_empty() {
             true => made,
             false => Expr::block(outside, made),
@@ -71,7 +74,9 @@ impl<'a> Plain<'a> {
         let raises = Raises::closure(signature.raises.is_some());
         let raises = std::mem::replace(&mut self.raises, raises);
 
+        let outer = std::mem::take(&mut self.jobs.cooperative);
         let mut all = self.lines(lines);
+        self.jobs.cooperative = outer;
         if !ends(lines) && self.raises.is_any() {
             let kind = StmtKind::Return(Some(Expr::call("Ok", Expr::Unit)));
             all.push(self.at_hand(kind));

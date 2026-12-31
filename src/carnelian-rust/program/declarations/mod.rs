@@ -1,8 +1,11 @@
 //! What a module holds.
 
+mod causes;
 mod fields;
 mod needs;
 mod rounds;
+
+pub use causes::{Causes, Raised};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -15,13 +18,6 @@ pub use needs::{placed, CellView, Moved, MovedAt, Needs, Views};
 
 /// The standard library modules reachable from a file, each with its source.
 pub type Library = BTreeMap<String, Arc<(Program, SourceFile)>>;
-
-/// The error type of a function and the variant for each error it can raise.
-#[derive(Clone, Debug)]
-pub struct Raised {
-    pub ty: String,
-    pub cases: Vec<(String, String)>,
-}
 
 /// A whole module.
 #[derive(Clone, Debug, Default)]
@@ -36,6 +32,12 @@ pub struct Program {
     pub other_enums: Vec<Enum>,
     /// Errors of imported functions, including the variant names chosen in their own file.
     pub raised: BTreeMap<String, Raised>,
+    pub causes: Causes,
+    /// Slots whose stored callbacks are made for a crate that can run them off-thread.
+    pub threaded: BTreeMap<String, BTreeSet<usize>>,
+    pub thread_bounds: BTreeSet<String>,
+    /// Private versions of functions returning those callbacks.
+    pub producers: BTreeMap<String, String>,
     /// The places of the parameters that stay with the caller, by the names of the functions.
     pub lends: BTreeMap<String, BTreeSet<usize>>,
     /// How each borrowed collection uses its cells.

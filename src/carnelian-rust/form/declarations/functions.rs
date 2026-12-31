@@ -24,6 +24,24 @@ impl File<'_> {
         made
     }
 
+    /// A second entry point for a call that an enclosing group can cancel.
+    pub fn cancellable(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
+        let mut made = self.head(one, class);
+        made.name = format!("__crn_wait_{}", made.name.trim_start_matches("r#"));
+        let result = made.gives.as_deref().unwrap_or("()");
+        made.gives = Some(format!("Option<{result}>"));
+        made.is_spare = true;
+        made.raises = false;
+
+        (self.body)(one, class, &mut made, &mut self.helpers, &mut self.shown);
+        made.params.push(rust::Param {
+            name: "__crn_cancel".into(),
+            ty: "&dyn Fn() -> bool".into(),
+            mutable: false,
+        });
+        made
+    }
+
     /// A signature without a body, also used for every kind of a class.
     pub fn head(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
         let maker = one.name == INIT;
@@ -32,7 +50,11 @@ impl File<'_> {
             None => layout::name(&one.name),
         };
         let error = self.errors.of(one, class);
-        let gives = result(one, error);
+        let producer = self.program.producers.values().any(|name| *name == one.name);
+        let gives = match &one.gives {
+            Type::Function(sig) if producer => Some(layout::thread_callback(sig)),
+            _ => result(one, error),
+        };
 
         let borrowed = one.vars.first().is_some_and(|var| var.is_view);
         let external = one.contract.as_deref().is_some_and(|name| name.starts_with("::"));
@@ -86,7 +108,12 @@ impl File<'_> {
             if arg.can.text {
                 words::Words::new(self.program, &mut self.helpers).need(Helper::ShownShared);
             }
-            bound(arg, one.copied_types.contains(&arg.name))
+            let mut ty = bound(arg, one.copied_types.contains(&arg.name));
+            if self.program.thread_bounds.contains(&name_of(&one.name, class)) {
+                ty.push_str(if ty.contains(':') { " + " } else { ": " });
+                ty.push_str("std::marker::Send + std::marker::Sync");
+            }
+            ty
         });
         brackets(params)
     }

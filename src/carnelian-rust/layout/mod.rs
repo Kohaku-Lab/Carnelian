@@ -14,7 +14,10 @@ pub use names::{
     anywhere, case_name, const_name, data_name, data_of, field_name, handle_name, method_name,
     module_name, name, owner_name, variant_name,
 };
-pub use types::{any_name, argument, cells, class_name, data, parameter, rust, stored, type_name};
+pub use types::{
+    any_name, argument, cells, class_name, data, parameter, rust, stored, thread_callback,
+    type_name,
+};
 pub use wrapping::{boxed, field, share, share_whole, shared, whole};
 
 #[cfg(test)]

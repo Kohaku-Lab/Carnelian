@@ -63,7 +63,12 @@ impl Exits {
     fn collect(&mut self, lines: &[Line], loops: &mut Vec<usize>) -> Option<()> {
         for line in lines {
             match &line.step {
-                Step::Catch { .. } | Step::Scope { .. } | Step::Rust(_) => return None,
+                Step::Batch { .. }
+                | Step::Together(_)
+                | Step::Catch { .. }
+                | Step::Scope { .. }
+                | Step::Rust(_) => return None,
+
                 Step::Make { what: Make::Closure { .. }, .. } => continue,
                 Step::Loop { way, body } => {
                     loops.push(*way);
@@ -73,6 +78,7 @@ impl Exits {
 
                 Step::Leave { to, with } => {
                     match to {
+                        Way::Cancelled => return None,
                         Way::Stop | Way::Never => continue,
                         Way::Again(n) | Way::Behind(n) if loops.contains(n) => continue,
                         _ => {}

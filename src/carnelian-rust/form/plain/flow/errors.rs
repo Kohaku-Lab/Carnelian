@@ -108,7 +108,7 @@ impl Plain<'_> {
                     None if self.raises.several.is_some() => self.no_rust("this error here"),
                     None => value,
                 };
-                StmtKind::Return(Some(Expr::call("Err", value)))
+                self.returned(Some(Expr::call("Err", value)))
             }
         }
     }

@@ -34,7 +34,12 @@ impl<'a> Plain<'a> {
     }
 
     /// Gives a computed value to the destination after crossing the remaining scopes.
-    fn leave_with(&mut self, to: Way, with: Option<Slot>, mut value: Option<Expr>) -> Vec<Stmt> {
+    pub(in crate::form::plain) fn leave_with(
+        &mut self,
+        to: Way,
+        with: Option<Slot>,
+        mut value: Option<Expr>,
+    ) -> Vec<Stmt> {
         let span = self.span;
         let mut lines = Vec::new();
 
@@ -54,7 +59,9 @@ impl<'a> Plain<'a> {
         let around = self.frames.clone();
         for (at, closes) in passed {
             self.frames.truncate(at);
+            let was = std::mem::replace(&mut self.jobs.shielded, true);
             lines.extend(self.lines(closes));
+            self.jobs.shielded = was;
             if crate::steps::ends(closes) {
                 self.frames = around;
                 return lines;
@@ -163,7 +170,8 @@ impl<'a> Plain<'a> {
             }
             (Way::Again(way), ..) => StmtKind::ContinueAt(self.way_to(way)),
 
-            (Way::Caller, _, value) => StmtKind::Return(match self.raises.is_any() {
+            (Way::Cancelled, ..) => StmtKind::Return(Some(Expr::name("None"))),
+            (Way::Caller, _, value) => self.returned(match self.raises.is_any() {
                 true => Some(Expr::call("Ok", value.unwrap_or(Expr::Unit))),
                 false => value,
             }),
