@@ -2,6 +2,7 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, Sign, StmtKind, Why};
+use crate::form::words;
 use crate::homes::operation;
 use crate::program::Comparison;
 use crate::steps::{Does, Line, Make, Slot, Step};
@@ -119,6 +120,20 @@ impl Plain<'_> {
         let key_slot = slots[usize::from(keys)];
         let Type::List(item) = &self.body.slots[key_slot].ty else { return self.no_rust("sort") };
         let backwards = reverse.then(|| slots[1 + usize::from(keys)]);
+        let keyed = keys.then_some(key_slot);
+        if words::asks(item) {
+            let reverse = backwards.map_or(Expr::Bool(false), |slot| self.looked_at(slot));
+            let less = words::less(item);
+            return self.sorted_outside(line, slots, |this, work| {
+                let list = Expr::BorrowMut(Box::new(work));
+                if let Some(key) = keyed {
+                    let keys = this.looked_at(key).method("to_vec", vec![]);
+                    return this.help(Helper::KeysByLess, vec![list, keys, reverse, less]);
+                }
+                this.help(Helper::ByLess, vec![list, reverse, less])
+            });
+        }
+
         let order = match backwards.map(|slot| (slot, self.is_always(slot))) {
             Some((_, Some(true))) if self.sorts => self.words().reverse_order(item),
             Some((_, Some(false))) if self.sorts => self.words().order(item),
@@ -128,22 +143,33 @@ impl Plain<'_> {
             }
             None => self.words().order(item),
         };
-        if self.sorts && is_quiet(item) && !self.body.slots[slots[0]].ty.has_own_parts() {
-            let keys = keys.then_some(key_slot);
-            return self.sorted_there(line, slots, keys, order);
-        }
 
+        if self.sorts && is_quiet(item) && !self.body.slots[slots[0]].ty.has_own_parts() {
+            return self.sorted_there(line, slots, keyed, order);
+        }
+        self.sorted_outside(line, slots, |this, work| {
+            if let Some(key) = keyed {
+                let keys = this.looked_at(key).method("to_vec", vec![]);
+                let list = Expr::BorrowMut(Box::new(work));
+                return this.help(Helper::SortByKeys, vec![list, keys, order]);
+            }
+            work.method("sort_by", vec![order])
+        })
+    }
+
+    /// A comparison sees an empty list and can run without a loan of the source.
+    fn sorted_outside(
+        &mut self,
+        line: &Line,
+        slots: &[Slot],
+        sort: impl FnOnce(&mut Self, Expr) -> Expr,
+    ) -> Expr {
         let name = self.names.fresh("sorting");
         let work = Expr::name(&name);
         let taken = Expr::call("std::mem::take", self.moved_list(line, slots));
         let kind = StmtKind::Let { name, mutable: true, ty: None, value: Some(taken) };
         let list = Expr::BorrowMut(Box::new(work.clone()));
-        let sort = if keys {
-            let keys = self.looked_at(key_slot).method("to_vec", vec![]);
-            self.help(Helper::SortByKeys, vec![list.clone(), keys, order])
-        } else {
-            work.method("sort_by", vec![order])
-        };
+        let sort = sort(self, work);
 
         let body = vec![self.at_hand(kind), self.at_hand(StmtKind::Value(sort))];
         let restore = vec![list, self.moved_list(line, slots), self.places.line(self.span)];

@@ -21,6 +21,10 @@ impl Plain<'_> {
                 return asked;
             }
         }
+
+        if let Some(result) = crate::form::words::lexicographic(left, op, &x, &y) {
+            return result;
+        }
         if let Some(compared) = self.compared_by_data(op, a, b) {
             return compared;
         }

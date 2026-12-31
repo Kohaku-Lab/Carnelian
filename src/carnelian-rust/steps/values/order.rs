@@ -36,14 +36,34 @@ impl Writer {
     /// The best item of a list by its key, which stays where it is. Of several that are as good it is the first.
     pub fn best(&mut self, sort: &Sort) -> Slot {
         let list = self.value(&sort.list);
-        let keys = sort.key.as_ref().map(|key| self.keys(list, key));
-
         let is_last = sort.reverse.is_some();
-        let at = self.call(Does::Best { is_last }, vec![keys.unwrap_or(list)], Type::Int);
+        let at = match &sort.key {
+            Some(key) => self.best_by_key(list, key, is_last),
+            None => self.call(Does::Best { is_last }, vec![list], Type::Int),
+        };
         let into = self.slot(sort.ty.clone());
         let place = Place { root: list, path: vec![Link::Item(at)] };
         self.push(Step::Name { into, place });
         into
+    }
+
+    /// Compares each new key with the winner before evaluating the next key.
+    fn best_by_key(&mut self, list: Slot, key: &Key, is_last: bool) -> Slot {
+        let ty = Type::Tuple(vec![key.value.ty.clone(), Type::Int]).or_none();
+        let best = self.make(Make::Nothing, ty.clone());
+        self.each_number(list, |writer, at| {
+            let value = writer.key_at(list, key, at);
+            let next = writer.call(Does::Consider { is_last }, vec![best, value, at], ty);
+            writer.put(best, next);
+        });
+        self.call(Does::Winner, vec![best], Type::Int)
+    }
+
+    /// One key evaluated for the current item.
+    fn key_at(&mut self, list: Slot, key: &Key, at: Slot) -> Slot {
+        let place = Place { root: list, path: vec![Link::Item(at)] };
+        self.push(Step::Name { into: key.item, place });
+        self.value(&key.value)
     }
 
     /// Moves all items from one list to another.
@@ -57,9 +77,7 @@ impl Writer {
         let keys = self.make(Make::List(Vec::new()), ty);
 
         self.each_number(list, |writer, at| {
-            let place = Place { root: list, path: vec![Link::Item(at)] };
-            writer.push(Step::Name { into: key.item, place });
-            let one = writer.value(&key.value);
+            let one = writer.key_at(list, key, at);
             let does = Does::Part(Method::Append);
             writer.push(Step::Call { into: None, does, args: vec![keys, one] });
         });

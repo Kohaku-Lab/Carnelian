@@ -3,7 +3,6 @@
 /// A function or a type the compiler adds to a file that needs it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Helper {
-    /// Gives an int without its sign.
     Abs,
     BlockOn,
     /// Checks the result of bigint arithmetic.
@@ -132,10 +131,10 @@ pub enum Helper {
     Open,
     /// Opens a file to write it.
     OpenTo,
-    /// Compares two floats.
     Order,
-    /// Compares two values of a type that is chosen later.
     OrderAny,
+    ByLess,
+    KeysByLess,
     /// The error of a text that is no number.
     ParseError,
     /// Reads a float from a text.
@@ -281,6 +280,7 @@ impl Helper {
             BytesIndex => &[BytesFind],
             SliceStep | SliceSet | SliceDel | TextSliceStep => &[SliceIndices],
 
+            KeysByLess => &[ByLess],
             ShownBigInt => &[Shown, ReprBigInt],
             ShownShared => &[Shown, ReprShared],
             ReprBigInt | Check => &[Repr],

@@ -269,6 +269,12 @@ pub enum Does {
     Best {
         is_last: bool,
     },
+    /// The better of the current winner and this key and position.
+    Consider {
+        is_last: bool,
+    },
+    /// The winner's position, stopping if there were no candidates.
+    Winner,
     /// Moves all items of a list into another one, which has to be empty.
     MovesAll,
     /// What is in something now, as a new list.

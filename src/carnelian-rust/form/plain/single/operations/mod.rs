@@ -76,10 +76,17 @@ impl Plain<'_> {
     fn order_of(&mut self, does: &Does, args: &[Slot]) -> Expr {
         let first = &self.body.slots[args[0]].ty;
         let item = match (first, args.len()) {
+            _ if matches!(does, Does::Consider { .. }) => &self.body.slots[args[1]].ty,
             (Type::List(item), 1) => item.as_ref(),
             _ => first,
         };
-        if matches!(does, Does::Builtin(Function::Max) | Does::Best { is_last: true }) {
+
+        if matches!(
+            does,
+            Does::Builtin(Function::Max)
+                | Does::Best { is_last: true }
+                | Does::Consider { is_last: true }
+        ) {
             return self.words().reverse_order(item);
         }
         self.words().order(item)

@@ -1,5 +1,5 @@
 weakest
-make t2 = []
+make t2 = Nothing
 call t3 = Count(players)
 make t4 = Int(0)
 make t5 = Int(1)
@@ -10,10 +10,11 @@ loop 1:
     leave behind 1
   name one = players[t8]
   name t9 = one.hp
-  call Part(Append)(t2, t9)
-call t10 = Best { is_last: false }(t2)
-name t11 = players[t10]
-leave to the caller with t11
+  call t10 = Consider { is_last: false }(t2, t9, t8)
+  put t2 = t10
+call t11 = Winner(t2)
+name t12 = players[t11]
+leave to the caller with t12
 
 main
 make t6 = Text("ann")

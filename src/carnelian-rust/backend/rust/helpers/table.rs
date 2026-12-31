@@ -87,6 +87,8 @@ const TABLE: &[Row] = &[
     (Helper::OpenTo, include_str!("sources/files/open/open_to.rs")),
     (Helper::Order, include_str!("sources/lists/ordered/order.rs")),
     (Helper::OrderAny, include_str!("sources/lists/ordered/order_any.rs")),
+    (Helper::ByLess, include_str!("sources/lists/ordered/by_less.rs")),
+    (Helper::KeysByLess, include_str!("sources/lists/ordered/keys_by_less.rs")),
     (Helper::ParseError, include_str!("sources/texts/reading/parse_error.rs")),
     (Helper::ParseFloat, include_str!("sources/texts/reading/parse_float.rs")),
     (Helper::ParseInt, include_str!("sources/texts/reading/parse_int.rs")),

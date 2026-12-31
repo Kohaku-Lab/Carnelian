@@ -1,0 +1,60 @@
+"""A comparison visits only the first unequal pair, and a key runs just before its comparison."""
+
+
+class Rank:
+    level: int
+    name: str
+
+    def __lt__(self, other: Rank) -> bool:
+        print("less", self.name, other.name)
+        return self.level < other.level
+
+
+class Ticket:
+    position: int
+
+    def __lt__(self, other: Ticket) -> bool:
+        return self.position % 5 < other.position % 5
+
+
+class Mark:
+    level: int
+
+    def __eq__(self, other: Mark) -> bool:
+        print("equal", self.level, other.level)
+        return self.level == other.level
+
+    def __lt__(self, other: Mark) -> bool:
+        print("less", self.level, other.level)
+        return self.level < other.level
+
+
+def rank(n: int) -> Mark:
+    print("key", n)
+    return Mark(n)
+
+
+def main():
+    ranks = [Rank(2, "a"), Rank(2, "b"), Rank(1, "c")]
+    print([r.name for r in sorted(ranks, reverse=True)])
+    ranks.sort()
+    print([r.name for r in ranks])
+    print(min(ranks).name, max(ranks).name)
+    print(sorted([3, 2, 1], key=rank))
+    print(min([2, 1, 3], key=rank), max([3, 1, 2], key=rank))
+
+    left = (Mark(1), Mark(3))
+    right = (Mark(1), Mark(2))
+    print(right < left, right > left)
+    print(min([left, right])[1].level)
+    print(max([left, right])[1].level)
+    a = [Mark(1), Mark(2)]
+    b = [Mark(1), Mark(3)]
+    print(a < b, b < a)
+    print([row[1].level for row in sorted([b, a])])
+    print(sorted([2, 1, 3], key=lambda n: Ticket(n), reverse=True))
+    for size in [63, 64, 101]:
+        entries = [Ticket(i) for i in range(size)]
+        print([entry.position for entry in sorted(entries)])
+        entries.sort(reverse=True)
+        print([entry.position for entry in entries])

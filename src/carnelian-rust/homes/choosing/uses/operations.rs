@@ -80,7 +80,8 @@ fn row(
         PutSlice { .. } => Contract::change("{slice}", Moves::All).shares(),
         Swap => Contract::change("crn::swap({0}, {1}, {2}, {line})", Moves::All),
 
-        Best { .. } | Order { .. } => ordered(does),
+        Best { .. } | Order { .. } | Consider { .. } => ordered(does),
+        Winner => Contract::of("crn::winner({0}, {line})").uses(&[Use::Keep]).fails(),
         MovesAll => moved(),
         Count => Contract::of("({0}.len() as i64)"),
         HasCount(_) => Contract::of("{has_count}").gives(Gives::Nothing),
@@ -142,6 +143,9 @@ fn deleted(first: &Type) -> Contract {
 fn ordered(does: &Does) -> Contract {
     let made = match does {
         Does::Best { .. } => Contract::of("crn::first_at({candidates}, {line}, {order})"),
+        Does::Consider { .. } => {
+            Contract::of("crn::best({0}, {1}, {2}, {order})").uses(&[Use::Keep])
+        }
         _ => Contract::change("{sort}", Moves::All),
     };
     made.runs(&[Runs::Orders])

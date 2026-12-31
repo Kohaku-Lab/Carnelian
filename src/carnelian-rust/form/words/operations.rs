@@ -75,15 +75,13 @@ impl Words<'_> {
 
     /// A comparator for references to the elements, with the operation's line on an unordered pair.
     pub fn order(&mut self, item: &Type) -> Expr {
+        if super::asks(item) {
+            return super::ordering::ordered(item, false);
+        }
+
         let partial = item.has(&|ty| {
-            matches!(
-                ty,
-                Type::Float
-                    | Type::Sized(Size::F32)
-                    | Type::Param(_)
-                    | Type::Class(..)
-                    | Type::Enum(_)
-            ) || matches!(ty, Type::Distinct(_, base) if !base.is_key())
+            matches!(ty, Type::Float | Type::Sized(Size::F32))
+                || matches!(ty, Type::Distinct(_, base) if !base.is_key())
         });
 
         if !partial {
@@ -97,6 +95,9 @@ impl Words<'_> {
 
     /// The first greatest item is the first least item under the opposite comparison.
     pub fn reverse_order(&mut self, item: &Type) -> Expr {
+        if super::asks(item) {
+            return super::ordering::ordered(item, true);
+        }
         let value = self.compare_items(item, Expr::name("b"), Expr::name("a"));
         Expr::Closure { params: vec!["a".into(), "b".into()], value: Box::new(value) }
     }

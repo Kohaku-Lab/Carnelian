@@ -1,0 +1,26 @@
+"""Two items with equal sort keys can still be unequal and end a sequence comparison."""
+
+
+class Mark:
+    n: int
+
+    def __lt__(self, other: Mark) -> bool:
+        print("lt", self.n, other.n)
+        return self.n // 10 < other.n // 10
+
+    def __eq__(self, other: Mark) -> bool:
+        print("eq", self.n, other.n)
+        return self.n == other.n
+
+
+def first[T: Ordered](x: T, y: T) -> bool:
+    return x < y
+
+
+def main():
+    x = (Mark(11), 1)
+    y = (Mark(12), 2)
+    print(x < y)
+    print(first(x, y))
+    print(first([Mark(11), Mark(1)], [Mark(12), Mark(2)]))
+    print(first(Mark(12), Mark(22)))

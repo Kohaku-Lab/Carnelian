@@ -104,10 +104,12 @@ fn ordered(out: &mut Rust, one: &Abilities, read: &str) {
         "\
 impl PartialOrd for {} {{
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {{
-        Some(match (self.is_less({read}other), other.is_less({read}self)) {{
-            (true, _) => std::cmp::Ordering::Less,
-            (_, true) => std::cmp::Ordering::Greater,
-            _ => std::cmp::Ordering::Equal,
+        Some(if self == other {{
+            std::cmp::Ordering::Equal
+        }} else if self.is_less({read}other) {{
+            std::cmp::Ordering::Less
+        }} else {{
+            std::cmp::Ordering::Greater
         }})
     }}
 

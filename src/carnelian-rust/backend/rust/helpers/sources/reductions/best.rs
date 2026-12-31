@@ -1,40 +1,17 @@
-//! An extremum over successive values.
+//! The first extremum by a key evaluated on each visit.
 
-/// The first of the best items so far, and whether any comparison failed.
-pub struct Best<T> {
-    item: Option<T>,
-    unordered: bool,
-}
-
-/// Begins a search for a minimum or a maximum.
-pub fn best<T>() -> Best<T> {
-    Best { item: None, unordered: false }
-}
-
-impl<T> Best<T> {
-    /// Keeps the next item only if it comes before the current one.
-    pub fn consider<R>(&mut self, item: T, order: impl Fn(&T, &T) -> R)
-    where
-        R: Into<Option<std::cmp::Ordering>>,
-    {
-        if let Some(old) = &self.item {
-            match order(&item, old).into() {
-                Some(value) if value.is_lt() => {}
-                Some(_) => return,
-                None => self.unordered = true,
-            }
-        }
-        self.item = Some(item);
+/// The first item wins a tie. Each later key competes only with the winner so far.
+pub fn best<K>(old: Option<(K, i64)>, key: K, at: i64, order: impl Fn(&K, &K) -> std::cmp::Ordering) -> Option<(K, i64)> {
+    if let Some((previous, _)) = &old {
+        if !order(&key, previous).is_lt() { return old; }
     }
+    Some((key, at))
+}
 
-    /// Gives the best item, or stops if the items had no order or there were none.
-    pub fn finish(self, line: u32) -> T {
-        if self.unordered {
-            panic!("{FILE}:{line}: NaN has no order");
-        }
-        match self.item {
-            Some(item) => item,
-            None => panic!("{FILE}:{line}: the list is empty"),
-        }
+/// The winning position, or a stop where the empty input was given.
+pub fn winner<K>(best: Option<(K, i64)>, line: u32) -> i64 {
+    match best {
+        Some((_, at)) => at,
+        None => panic!("{FILE}:{line}: the list is empty"),
     }
 }

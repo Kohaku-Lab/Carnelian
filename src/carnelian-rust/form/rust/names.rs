@@ -83,6 +83,8 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::OpenTo, "open_to"),
     (Helper::Order, "order"),
     (Helper::OrderAny, "order_any"),
+    (Helper::ByLess, "by_less"),
+    (Helper::KeysByLess, "keys_by_less"),
     (Helper::ParseError, "ParseError"),
     (Helper::ParseFloat, "parse_float"),
     (Helper::ParseInt, "parse_int"),
