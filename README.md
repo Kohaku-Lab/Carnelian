@@ -99,11 +99,11 @@ except BadLine as error:
 |---|---|
 | `raise IoError, BadLine` | an `enum` of the two, with `Display`, `Error` and a `From` for each |
 | `float(amount) or raise BadLine(number)` | a `match`, and the first error is kept as the cause of the new one |
-| `events: list[Event]` | `&[Event]`, because the function only looks at them |
+| `events: list[Event]` | `&crn::Shared<Vec<Event>>`, a list that others may have too; with `view` before it, `&[Event]` |
 | `export ... to python` | the binding, the type stub, and an exception for the error |
 
-These 47 lines become about 140 lines of Rust, and the binding comes on top. There is no runtime. Dicts and sets
-come from one small crate, `carnelian-std`, and `carnelian eject` leaves you with the Rust alone.
+These 47 lines become about 150 lines of Rust, and the binding comes on top. There is no runtime. Dicts, sets and what
+`yield` and `own` need come from one small crate, `carnelian-std`, and `carnelian eject` leaves you with the Rust alone.
 
 Loops over numbers and objects gain most: to find the closest two of 3,000 places takes Python 840 ms, and this 13 ms
 ([measure it](tests/speed/places.py)). Reading a million lines from a file took 0.47 seconds in Python and
@@ -354,7 +354,7 @@ def top[T](items: list[T], count: int, score: (T) -> float) -> list[T]:
 - A class can be a kind of another, with `super()` and `any Account`. `__add__`, `__lt__`, `__len__` and others say what
   `+`, `<` and `len` do with it, and `with` closes what was opened.
 
-In Rust these are what a Rust programmer would write, and Rust can use and implement them, too:
+In Rust these are a trait and two functions, and Rust can use and implement them, too:
 
 ```rust
 pub trait Discount: std::fmt::Debug + 'static {
@@ -383,7 +383,7 @@ pub fn top<T: Clone>(
 
 | | Today | Not yet |
 |---|---|---|
-| Functions | defaults, named and starred arguments, `mutable`, `own`, `view`, generics, decorators, lambdas, functions in lists, dicts and fields, [`async def` and `await`](docs/language/README.md#waiting-for-a-result) | `yield` |
+| Functions | defaults, named and starred arguments, `mutable`, `own`, `view`, generics, decorators, lambdas, functions in lists, dicts and fields, [`async def` and `await`](docs/language/README.md#waiting-for-a-result), `together`, `yield` | `yield from`, an inner function that calls itself |
 | Types | numbers including `bigint`, text, bytes, lists, dicts, sets, tuples, `T \| None`, `int \| str`, aliases and distinct types | |
 | Classes | fields, constants, `__init__`, `@staticmethod`, `@classmethod`, operators, `Node \| None`, inheritance across files with `super()` | |
 | Traits | `trait`, `implement`, `any`, adding methods to existing types, `@derive` | a generic class implementing a trait |
@@ -547,7 +547,7 @@ Modules that a Rust `main.rs` beside them uses:
 | Folder | What is there |
 |---|---|
 | `src/carnelian-rust/` | the compiler, one crate with a module for each stage |
-| `src/carnelian-std/` | the types for dicts and sets, a small crate of its own that programs use |
+| `src/carnelian-std/` | the types that Rust has no equal for, such as dicts that keep their order, a small crate of its own that programs use |
 | `src/carnelian-binding/` | the extension module, which lets Python call the compiler |
 | `src/carnelian/` | the Python package |
 | `tests/compiler/`, `tests/python/` | tests of the crate and of the package |
