@@ -23,8 +23,12 @@ pub fn records(out: &mut Rust, class: &Struct) {
     if class.record.to_json {
         write_json(out, class);
     }
+
     if class.record.from_csv {
-        read_csv(out, class);
+        read_row(out, class, "Csv", "csv", "");
+    }
+    if class.record.from_sqlite {
+        read_row(out, class, "Sqlite", "sqlite", "sqlite::");
     }
     if class.record.to_csv {
         write_csv(out, class);
@@ -98,10 +102,10 @@ fn write_json(out: &mut Rust, class: &Struct) {
     line(0, "}");
 }
 
-/// Constructs an object from the column positions selected by the CSV header.
-fn read_csv(out: &mut Rust, class: &Struct) {
+/// Constructs an object from the column positions selected for a result set.
+fn read_row(out: &mut Rust, class: &Struct, format: &str, method: &str, module: &str) {
     let mut line = |depth, text: &str| out.line(depth, text, Some(class.span));
-    line(0, &format!("\nimpl carnelian_std::FromCsv for {} {{", class.name));
+    line(0, &format!("\nimpl carnelian_std::From{format} for {} {{", class.name));
     line(1, "const COLUMNS: &'static [(&'static str, bool)] = &[");
     for field in &class.record.fields {
         let required = field.default.is_none() && !field.optional;
@@ -109,10 +113,9 @@ fn read_csv(out: &mut Rust, class: &Struct) {
     }
     line(1, "];");
 
-    line(
-        1,
-        "fn from_csv(row: &carnelian_std::CsvRow<'_>) -> Result<Self, carnelian_std::CsvError> {",
-    );
+    let prefix = if module.is_empty() { format } else { module };
+    let root = format!("carnelian_std::{prefix}");
+    line(1, &format!("fn from_{method}(row: &{root}Row<'_>) -> Result<Self, {root}Error> {{"));
     line(2, "Ok(Self::new(");
 
     for (i, field) in class.record.fields.iter().enumerate() {

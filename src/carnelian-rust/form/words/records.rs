@@ -1,4 +1,4 @@
-//! The JSON and CSV conversions and field names that belong to a declaration.
+//! The record conversions and field names that belong to a declaration.
 
 use std::collections::BTreeSet;
 
@@ -15,6 +15,8 @@ pub fn record(program: &Program, name: &str) -> Record {
         to_json: needs(Direction::ToJson),
         from_csv: needs(Direction::FromCsv),
         to_csv: needs(Direction::ToCsv),
+        from_sqlite: needs(Direction::FromSqlite),
+        to_sqlite: needs(Direction::ToSqlite),
         ..Record::default()
     }
 }
@@ -27,8 +29,8 @@ pub fn fields(
     fields: &[Field],
     mut default: impl FnMut(&Param) -> Option<Expr>,
 ) {
-    let reads = record.from_json || record.from_csv;
-    if !reads && !record.to_json && !record.to_csv {
+    let reads = record.from_json || record.from_csv || record.from_sqlite;
+    if !reads && !record.to_json && !record.to_csv && !record.to_sqlite {
         return;
     }
     if let Some(module) = file.strip_prefix("std/").and_then(|s| s.strip_suffix(".crn")) {

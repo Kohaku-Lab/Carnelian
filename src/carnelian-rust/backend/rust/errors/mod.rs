@@ -9,4 +9,5 @@ mod history;
 mod sets;
 
 pub use error::error;
+pub use history::connection;
 pub use sets::{error_set, parse_error};

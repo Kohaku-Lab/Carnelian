@@ -58,6 +58,8 @@ pub struct Record {
     pub to_json: bool,
     pub from_csv: bool,
     pub to_csv: bool,
+    pub from_sqlite: bool,
+    pub to_sqlite: bool,
     pub parser: Option<&'static str>,
     pub fields: Vec<RecordField>,
 }
@@ -132,6 +134,7 @@ pub struct Contract {
     pub methods: Vec<Function>,
     /// Whether there may be a value of any type that has it.
     pub has_any: bool,
+    pub runtime: Option<&'static str>,
     pub span: Span,
 }
 

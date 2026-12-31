@@ -1,0 +1,89 @@
+"""SQLite queries with bound values and transactions that roll back on failure."""
+
+from rust.carnelian_std.sqlite import Error as RawError, Guard, Handle
+
+
+trait SqlValue:
+    """A scalar that SQLite can bind to one parameter."""
+
+
+class SqliteError(Exception):
+    """A database or conversion error, with SQLite's extended code when available."""
+
+    message: str
+    code: int | None
+    is_constraint: bool
+
+    def __str__(self) -> str:
+        """The problem without the bound values."""
+        return self.message
+
+
+def _error(error: own RawError) -> SqliteError:
+    """Classify a constraint by its primary result code."""
+    rust:
+        SqliteError::new(error.message, error.code, error.code.is_some_and(|c| c & 255 == 19))
+
+
+def connect(path: str, timeout: float = 5.0) -> Database raise SqliteError:
+    """Open a file or :memory:, waiting at most timeout seconds for a lock."""
+    rust:
+        carnelian_std::sqlite::open(path, timeout).map(|db| Database::new(db).into()).map_err(_error)
+
+
+class Database:
+    """One SQLite connection. A new name for it sees the same transaction."""
+
+    _handle: Handle
+
+    def execute(self, statement: view Template[any SqlValue | None]) -> int raise SqliteError:
+        """Run one statement without result columns and return the direct change count."""
+        rust:
+            self.borrow()._handle.execute(statement).map_err(_error)
+
+    def rows[T](self, statement: view Template[any SqlValue | None], allow_extra: bool = True) -> own list[T] raise SqliteError:
+        """Read a scalar or a class with public fields from each result row."""
+        rust:
+            self.borrow()._handle.rows(statement, allow_extra).map_err(_error)
+
+    def transaction(self) -> Transaction raise SqliteError:
+        """Start a transaction for a with block."""
+        rust:
+            self.borrow()._handle.begin().map(|guard| Transaction::new(guard).into()).map_err(_error)
+
+
+class Transaction:
+    """Commit a successful block and roll back a failed or cancelled one."""
+
+    _guard: Guard
+
+    def __enter__(self) -> Transaction:
+        """Enter this transaction once."""
+        assert self._enter(), "this transaction has already been entered"
+        return self
+
+    def _enter(self) -> bool:
+        """Check that this block has not already been entered."""
+        rust:
+            self.borrow()._guard.enter()
+
+    def __exit__(mutable self, failed: bool, error: Exception | None) raise SqliteError:
+        """A failed commit leaves the transaction to be rolled back."""
+        if failed:
+            self._rollback() or raise
+        else:
+            try:
+                self._commit()
+            except SqliteError:
+                self._rollback() or raise
+                raise
+
+    def _commit(self) raise SqliteError:
+        """Finish a successful block."""
+        rust:
+            self.borrow()._guard.commit().map_err(_error)
+
+    def _rollback(self) raise SqliteError:
+        """End a failed block unless SQLite has already rolled it back."""
+        rust:
+            self.borrow()._guard.rollback().map_err(_error)

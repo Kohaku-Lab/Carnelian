@@ -61,14 +61,23 @@ impl Checker {
     /// Says that a value is not of type `wanted`.
     pub fn differs(&mut self, value: &Expr, wanted: &Type, differs: impl FnOnce(&Type) -> String) {
         // What a `lambda` gives was said there.
-        let is_said = self
-            .found
-            .last()
-            .is_some_and(|one| value.span.start < one.span.start && one.span.end <= value.span.end);
+        let span = value.span;
+        let is_said =
+            self.found.last().is_some_and(|d| span.start < d.span.start && d.span.end <= span.end);
         if is_said && matches!(value.ty, Type::Function(_)) {
             return;
         }
 
+        self.type_mismatch(value, wanted, differs);
+    }
+
+    /// Suggests a correction for the two incompatible types.
+    fn type_mismatch(
+        &mut self,
+        value: &Expr,
+        wanted: &Type,
+        differs: impl FnOnce(&Type) -> String,
+    ) {
         match (wanted.bare(), &value.ty) {
             (Type::List(_), Type::List(_)) | (Type::Dict(..), Type::Dict(..))
                 if wanted
@@ -79,6 +88,10 @@ impl Checker {
             }
             (ty, Type::Str) if ty.template_item().is_some() => self.need_template(value, ty),
             (Type::Str, ty) if ty.template_item().is_some() => self.template_not_text(value.span),
+
+            (Type::Any(name, _), _) if name == "__crn_std::sqlite::SqlValue" => {
+                self.wrong(Kind::Type, value.span, "bind a scalar field, not the whole object");
+            }
 
             (_, Type::Function(_)) if !matches!(wanted, Type::Function(_)) => self.is_called(value),
             (Type::Class(name, _), Type::Class(given, _)) if self.is_kind_of(given, name) => {

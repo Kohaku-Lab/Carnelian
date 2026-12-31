@@ -110,6 +110,11 @@ impl Checker {
             let Some(name) = self.trait_named(base) else {
                 continue;
             };
+
+            if name == "__crn_std::sqlite::SqlValue" {
+                self.wrong(Kind::Type, base.name.span, "bind a scalar field, not the whole object");
+                continue;
+            }
             let kept = self.kept.entry(of.text.clone()).or_default();
             if !kept.insert(name.clone()) {
                 continue;
@@ -119,7 +124,11 @@ impl Checker {
             self.keeps_to(of, base, &name, &contract, methods);
         }
 
-        // What stands in place of a method of the class above is used in the same way.
+        self.methods_agree(of, methods);
+    }
+
+    /// A replacement method has the same signature as its original.
+    fn methods_agree(&mut self, of: &tree::Name, methods: &[Function]) {
         if let Some(parent) = self.parents.get(&of.text).cloned() {
             for method in methods.iter().filter(|method| !method.is_copy) {
                 let of_type = |of: &str| (of.to_owned(), method.name.text.clone());

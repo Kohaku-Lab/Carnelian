@@ -7,6 +7,8 @@ pub enum Direction {
     ToJson,
     FromCsv,
     ToCsv,
+    FromSqlite,
+    ToSqlite,
 }
 
 /// Standard types whose fields are read and written as a single text value.
@@ -22,6 +24,15 @@ pub fn field_parser(module: &str, class: &str) -> Option<&'static str> {
 
 /// The record conversion bound on a standard library function or method.
 impl Direction {
+    /// The name used in diagnostics for this conversion.
+    pub fn format(self) -> &'static str {
+        match self {
+            Self::FromSqlite | Self::ToSqlite => "SQLite",
+            Self::FromCsv | Self::ToCsv => "CSV",
+            Self::FromJson | Self::ToJson => "JSON",
+        }
+    }
+
     /// Looks up the declared operation in the function's own file.
     pub fn declared(file: &str, class: Option<&str>, name: &str) -> Option<Self> {
         let module = file.strip_prefix("std/")?.strip_suffix(".crn")?;
@@ -40,6 +51,7 @@ pub fn conversion(module: &str, name: &str) -> Option<Direction> {
         | ("json", "parse_json") => Some(Direction::FromJson),
         ("http", "post_json") => Some(Direction::ToJson),
         ("json", "write_json" | "to_json") => Some(Direction::ToJson),
+        ("sqlite::Database", "rows") => Some(Direction::FromSqlite),
         ("csv", "parse_csv") => Some(Direction::FromCsv),
         ("csv", "to_csv") => Some(Direction::ToCsv),
         _ => None,

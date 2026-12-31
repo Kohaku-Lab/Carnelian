@@ -87,14 +87,21 @@ impl Checker {
     }
 
     /// The value as any of several types, where that is `wanted` and it is one of them.
-    pub fn as_any(&self, value: Expr, wanted: &Type) -> Expr {
+    pub fn as_any(&mut self, value: Expr, wanted: &Type) -> Expr {
         let Type::Any(of, _) = wanted.bare() else {
             return value;
         };
         if value.ty.bare() == wanted.bare() || matches!(value.ty, Type::Maybe(_)) {
             return value;
         }
-        if !self.is_one_of(&value.ty, of) {
+
+        let accepts = match of.as_str() {
+            "__crn_std::sqlite::SqlValue" => {
+                self.record_scalar(&value.ty, crate::stdlib::Direction::ToSqlite)
+            }
+            _ => self.is_one_of(&value.ty, of),
+        };
+        if !accepts {
             return value;
         }
 

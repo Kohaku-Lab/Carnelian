@@ -108,6 +108,53 @@ alongside the line, column and field path.
 programs that use `std.http` needs the OpenSSL development files and `pkg-config` (`libssl-dev` and
 `pkg-config` on Ubuntu).
 
+### `std.sqlite`
+
+`connect(path, timeout=5.0)` opens a `Database`. Use `":memory:"` for a temporary database. Foreign keys are on.
+The timeout is how long to wait for a lock, in seconds. The last handle closes the connection.
+
+```crn
+from std.sqlite import SqliteError, connect
+
+
+class User:
+    name: str
+    age: int
+
+
+def register(path: str, users: list[User]) -> list[User] raise SqliteError:
+    db = connect(path) or raise
+    db.execute(t"create table if not exists users(name text unique, age integer)") or raise
+    with (db.transaction() or raise):
+        for user in users:
+            db.execute(t"insert into users values ({user.name}, {user.age})") or raise
+    return db.rows[User](t"select age, name from users order by name") or raise
+```
+
+Use one statement per call. A `Template[any SqlValue | None]` keeps the SQL separate from the values.
+Write `{user.name}` without quotes, even for `O'Neil`. A hole stands for a value, never a column name or a
+piece of SQL. Do not add placeholders or use the reserved prefix `:crn_`.
+
+- `db.execute(statement)` returns the number of rows changed directly, excluding triggers, or zero for DDL.
+- `db.rows[T](statement, allow_extra=True)` returns a list. `rows[int]` needs one integer column. For a class,
+  match public fields by exact column name, using `AS` for aliases. A missing column takes its field default
+  or `None` if optional. A present `NULL` needs an optional field. Duplicate names are errors, as are extra
+  columns with `allow_extra=False`. Use `rows` for `RETURNING`: the write may precede a conversion error.
+- `db.transaction()` starts one `Transaction` on this connection. A normal exit, including `return` or `break`,
+  commits it. An error leaving the block, cancellation or a stop rolls it back. Catch errors **outside** if
+  the whole block should roll back. Nested transactions and manual transaction control are rejected, as are
+  changes to protected settings such as `foreign_keys`, `journal_mode` and `count_changes`. A transaction is
+  single-use: entering the same manager twice stops the program. If SQLite itself aborts a transaction,
+  no more statements can run until the block ends.
+- `SqliteError` has `message`, `code` (the extended SQLite code or `None`) and `is_constraint`.
+
+Use `int` for INTEGER, `float` for REAL or INTEGER, `bool` for INTEGER 0 or 1, `str` for UTF-8 TEXT and
+`bytes` for BLOB. NaN cannot be bound. Dates and times use ISO text, UUIDs their canonical text and simple enum
+variants their names. **Declare `Decimal` and `bigint` columns as TEXT** and avoid numeric calculations in SQL
+when the value must stay exact. Numeric affinity may round the value even if SQLite ultimately stores an
+INTEGER. Reading an INTEGER gives its stored digits, not the original ones. REAL is rejected for both types.
+Text sorts lexically.
+
 ### `std.csv`
 
 `rows = read_dicts("sales.csv") or raise` uses the first row as field names.
