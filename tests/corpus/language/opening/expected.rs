@@ -442,23 +442,6 @@ mod crn {
     /// An earlier error that can travel with an IO error or a worker result.
     pub type Prior = std::sync::Arc<dyn std::error::Error + Send + Sync>;
 
-    /// An earlier error retained on this thread, possibly from a portable context.
-    #[derive(Clone, Debug)]
-    pub enum LocalPrior {
-        Local(std::rc::Rc<dyn std::error::Error>),
-        Portable(Prior),
-    }
-
-    impl LocalPrior {
-        /// The original concrete error.
-        pub fn error(&self) -> &(dyn std::error::Error + 'static) {
-            match self {
-                Self::Local(value) => value.as_ref(),
-                Self::Portable(value) => value.as_ref(),
-            }
-        }
-    }
-
     /// An IO error with the other errors that were in flight when it occurred.
     #[derive(Debug)]
     struct Closing {
@@ -522,18 +505,6 @@ mod crn {
 
         std::io::Error::new(kind, Closing { error, earlier })
     }
-
-    /// The recorded class name and message of an error that cannot cross a thread boundary.
-    #[derive(Debug)]
-    pub struct Recorded(pub &'static str, pub String);
-
-    impl std::fmt::Display for Recorded {
-        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            out.write_str(&self.1)
-        }
-    }
-
-    impl std::error::Error for Recorded {}
 
     /// The value a manager sees and the history retained if closing fails.
     pub trait Pending {
@@ -939,6 +910,6 @@ mod crn {
 }
 #[doc(hidden)]
 #[allow(unused_imports)]
-pub mod __crn_contexts { pub use super::crn::{Prior, LocalPrior, Recorded, Contexts, io_previous, io_failed, Pending, Cleanup, during, closed}; }
+pub mod __crn_contexts { pub use super::crn::{Prior, Contexts, io_previous, io_failed, Pending, Cleanup, during, closed}; }
 #[allow(unused_imports)]
 pub use crn::Contexts;

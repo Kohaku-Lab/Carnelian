@@ -106,12 +106,14 @@ fn parse_layout(helper: Helper, text: &str, module: &Module) -> String {
 /// What errors keep of those before them: its Rust, or the module of the project that has it.
 fn contexts(module: &Module) -> String {
     let above = || (module.depth > 0).then(|| vec!["super"; module.depth].join("::"));
+
     match module.context_owner.clone().or_else(above) {
         Some(path) => {
             format!("#[allow(unused_imports)]\npub use super::{path}::__crn_contexts::*;\n")
         }
         None => {
             let mut source = without_head(include_str!("sources/contexts.rs"));
+
             if module.needs.local_history {
                 source.push_str(&without_head(include_str!("sources/local_prior.rs")));
             }
