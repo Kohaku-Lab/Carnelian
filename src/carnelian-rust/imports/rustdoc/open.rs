@@ -177,7 +177,11 @@ pub(super) fn traits(
     let mut equalities = Vec::new();
     for bound in bounds {
         let (kind, one) = bound.only();
-        if tail(bound) == "Borrow" || (kind == "outlives" && one.text() == "'static") {
+        if kind == "outlives" && one.text() == "'static" {
+            found.push("'static".to_owned());
+            continue;
+        }
+        if tail(bound) == "Borrow" {
             continue;
         }
         if kind != "trait_bound" {
@@ -220,7 +224,9 @@ fn converted_of(doc: Doc, bounds: &[&Json], scope: &Scope) -> Result<Option<Shap
     let of = bound.get("trait_bound").get("trait");
     let first = types_of(of).first().copied().unwrap_or(&Json::Null);
     match tail(bound) {
-        "AsRef" => Ok(as_ref(doc, first)),
+        "Handler" => super::shapes::handler(doc, of, scope),
+
+        "AsRef" => Ok(super::shapes::as_ref(doc, first)),
         "RangeBounds" | "SampleRange" => super::associated::range(doc, of, first, scope),
         "Into" => match shape(doc, first, scope)? {
             Shape::Type(path, _) if path == "std::path::PathBuf" => Ok(Some(Shape::OwnText)),
@@ -257,21 +263,6 @@ fn converted_of(doc: Doc, bounds: &[&Json], scope: &Scope) -> Result<Option<Shap
         }
         _ => Ok(None),
     }
-}
-
-/// What is given where `AsRef<T>` is asked for.
-fn as_ref(doc: Doc, ty: &Json) -> Option<Shape> {
-    if ty.get("primitive").text() == "str" {
-        return Some(Shape::Text);
-    }
-    if ty.get("slice").get("primitive").text() == "u8" {
-        return Some(Shape::Bytes);
-    }
-
-    let path = doc.path(ty.get("resolved_path").get("id"))?;
-    ["std::path::Path", "std::ffi::OsStr", "std::ffi::os_str::OsStr"]
-        .contains(&path.as_str())
-        .then_some(Shape::Text)
 }
 
 /// A function that the crate calls.

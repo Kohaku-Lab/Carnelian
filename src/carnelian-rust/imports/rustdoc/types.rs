@@ -17,15 +17,15 @@ const ONE_FORM: &str = "it belongs to one form of a type that has several";
 /// A struct or an enum, which `inner` describes. Notes the traits that it has.
 pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> RustType {
     let params = inner.get("generics").get("params").items();
-    let is_kind = |one: &&Json, kind: &str| one.get("kind").only().0 == kind;
-    let has_default = |one: &&Json| *default_of(one) != Json::Null;
-    let open = params.iter().filter(|one| is_kind(one, "type") && !has_default(one));
+    let open =
+        params.iter().filter(|p| p.get("kind").only().0 == "type" && super::shapes::required(p));
 
     let mut found = RustType {
         path: path.to_owned(),
         open: open.map(|one| one.get("name").text().to_owned()).collect(),
-        has_defaults: params.iter().any(|one| has_default(&one)),
-        lifetimes: params.iter().filter(|one| is_kind(one, "lifetime")).count(),
+        has_defaults: params.iter().any(|p| !super::shapes::required(p)),
+        unit_defaults: params.iter().filter(|p| super::shapes::defaults_to_unit(p)).count(),
+        lifetimes: params.iter().filter(|p| p.get("kind").only().0 == "lifetime").count(),
         ..RustType::default()
     };
 
@@ -48,7 +48,7 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
 }
 
 /// Public functions and associated constants of a type.
-fn members(doc: Doc, found: &mut RustType, params: &[Json], one: &Json) {
+pub(super) fn members(doc: Doc, found: &mut RustType, params: &[Json], one: &Json) {
     let block = block(doc, found, params, one);
     for id in one.get("items").items() {
         let public = doc.item(id).filter(|(_, item)| doc.shows(item));
@@ -116,7 +116,8 @@ fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<
     let mut fixed = BTreeMap::new();
 
     for (param, arg) in params.iter().zip(args.get("args").items()) {
-        let (name, default) = (param.get("name").text(), default_of(param));
+        let name = param.get("name").text();
+        let default = if super::shapes::required(param) { &Json::Null } else { default_of(param) };
         let given = arg.get("type");
         match given.get("generic").text() {
             _ if arg.get("lifetime").text() == "'static" => return Err(ONE_FORM.to_owned()),

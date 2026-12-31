@@ -1,8 +1,8 @@
 //! What a program does with Rust crates.
 
-use crate::contracts::{of_crate, Contract, Gives};
+use crate::contracts::{of_crate, Contract, Gives, Moves, Use};
 use crate::imports::{Receiver, Shape};
-use crate::program::{Expr, VarId};
+use crate::program::{Expr, ExprKind, VarId};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -40,7 +40,67 @@ impl RustCall {
         if contract.gives == Gives::Pointer && self.builds_data() {
             contract.gives = Gives::New;
         }
+        if self.drops_resource() {
+            contract.uses = vec![Use::Take];
+            contract.moves = Moves::All;
+        }
         contract
+    }
+
+    /// Explicit destruction of a non-copyable Rust value.
+    pub fn drops_resource(&self) -> bool {
+        matches!(&self.name, RustName::Path(path) if path == "std::mem::drop")
+            && self.args.first().and_then(|arg| arg.ty.foreign()).is_some_and(|ty| !ty.is_copy)
+    }
+
+    /// An atomic ordering argument and the choices disallowed for this operation.
+    pub fn ordering(&self) -> Option<(usize, &'static [&'static str])> {
+        let at = self
+            .takes
+            .iter()
+            .rposition(|s| matches!(s, Shape::Type(p, _) if p == "std::sync::atomic::Ordering"))?;
+        let name = self.atomic_method()?;
+
+        let invalid: &[&str] = match name {
+            "load" | "update" | "try_update" | "compare_exchange" | "compare_exchange_weak" => {
+                &["Release", "AcqRel"]
+            }
+            "store" => &["Acquire", "AcqRel"],
+            "fence" | "compiler_fence" => &["Relaxed"],
+            _ => return None,
+        };
+        Some((at, invalid))
+    }
+
+    /// The action on an atomic, directly or through a shared pointer.
+    fn atomic_method(&self) -> Option<&str> {
+        match &self.name {
+            RustName::Path(path) => path.strip_prefix("std::sync::atomic::"),
+            RustName::Method(method) => {
+                let owner = self.of.as_ref()?.ty.foreign()?;
+                owner.path.starts_with("std::sync::atomic::Atomic").then_some(method)
+            }
+            RustName::OfType(path, _, method) if path.starts_with("std::sync::atomic::Atomic") => {
+                Some(method)
+            }
+            _ => None,
+        }
+    }
+
+    /// The ordering given directly by name rather than computed at run time.
+    pub fn named_order(&self, at: usize) -> Option<&str> {
+        let mut value = self.args.get(at)?;
+        while let ExprKind::Give(v) | ExprKind::Own(v) | ExprKind::Lend(v) = &value.kind {
+            value = v;
+        }
+        match &value.kind {
+            ExprKind::Variant { name, .. } => Some(name),
+            ExprKind::Rust(call) => match &call.name {
+                RustName::Constant(path) => path.strip_prefix("std::sync::atomic::Ordering::"),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// A trait implemented by a class runs on its handle.

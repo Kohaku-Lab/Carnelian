@@ -4,8 +4,7 @@ use std::collections::BTreeMap;
 use std::str::SplitWhitespace;
 
 use crate::imports::{
-    Api, Bounds, CallKind, Callable, Closure, Impl, Item, Open, Receiver, RustType, Shape,
-    Signature,
+    Api, Callable, Closure, Impl, Item, Open, Receiver, RustType, Shape, Signature,
 };
 
 /// The API that a text is for. It comes from `write`, so a line in another form is left out.
@@ -94,6 +93,9 @@ fn read_type(path: String, mut words: SplitWhitespace) -> Option<RustType> {
     for flag in words {
         ty.non_exhaustive |= flag == "more";
         ty.has_defaults |= flag == "defaults";
+        if let Some(n) = flag.strip_prefix("units=") {
+            ty.unit_defaults = n.parse().ok()?;
+        }
         ty.is_unit |= flag == "unit";
     }
     Some(ty)
@@ -209,6 +211,13 @@ fn signature(words: &mut SplitWhitespace) -> Option<Signature> {
     let params = many(words, |words| Some((words.next()?.to_owned(), shape(words)?)))?;
     let gives = shape(words)?;
     let raises = path(words)?;
+    let error_args = if words.clone().next() == Some("with") {
+        words.next();
+        many(words, shape)?
+    } else {
+        Vec::new()
+    };
+
     let lends = many(words, |words| words.next()?.parse().ok())?;
     let lends_itself = words.next()? == "lends";
     let must_use = (words.next() == Some("must")).then(|| rest(words.clone()));
@@ -220,8 +229,10 @@ fn signature(words: &mut SplitWhitespace) -> Option<Signature> {
         generics,
         open,
         params,
+
         gives,
         raises,
+        error_args,
         lends,
         lends_itself,
     })
@@ -231,24 +242,6 @@ fn signature(words: &mut SplitWhitespace) -> Option<Signature> {
 fn path(words: &mut SplitWhitespace) -> Option<Option<String>> {
     let word = words.next()?;
     Some((word != "-").then(|| word.to_owned()))
-}
-
-/// The requirements on a function passed to Rust.
-fn callback(word: &str) -> Option<Bounds> {
-    let mut parts = word.split('+');
-    let kind = match parts.next()? {
-        "fn" => CallKind::Fn,
-        "fnmut" => CallKind::FnMut,
-        "fnonce" => CallKind::FnOnce,
-        _ => return None,
-    };
-
-    Some(Bounds {
-        kind,
-        is_static: parts.clone().any(|part| part == "static"),
-        send: parts.clone().any(|part| part == "send"),
-        sync: parts.any(|part| part == "sync"),
-    })
 }
 
 /// A shape: a word, and what belongs to it.
@@ -292,7 +285,7 @@ fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
         "seen" => Shape::Seen(Box::new(shape(words)?)),
         "handler" => Shape::Handler(Box::new(shape(words)?), Box::new(shape(words)?)),
         word => {
-            let bounds = callback(word)?;
+            let bounds = super::callbacks::read(word)?;
             let (takes, gives) = (many(words, shape)?, shape(words)?);
             Shape::Function(Box::new(Closure { bounds, takes, gives, raises: path(words)? }))
         }

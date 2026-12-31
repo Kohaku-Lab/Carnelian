@@ -5,7 +5,65 @@ use std::collections::HashMap;
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
-use crate::imports::{Item, Json, Shape};
+use crate::imports::{Impl, Item, Json, RustType, Shape};
+
+/// A public name for one concrete form of an otherwise unstable generic type.
+pub(super) fn specialized(
+    doc: Doc,
+    path: &str,
+    inner: &Json,
+    impls: &mut Vec<Impl>,
+) -> Option<Item> {
+    let target = inner.get("type").get("resolved_path");
+    let (doc, item) = doc.item(target.get("id"))?;
+    if !super::docs::is_unstable(item) || !inner.get("generics").get("params").items().is_empty() {
+        return None;
+    }
+    let types = types_of(target);
+    let [arg] = types.as_slice() else { return None };
+    if arg.get("primitive").text().is_empty() {
+        return None;
+    }
+
+    let mut found = RustType { path: path.to_owned(), ..RustType::default() };
+    let blocks = item.get("inner").get("struct").get("impls").items();
+    for (doc, block) in blocks.iter().filter_map(|id| doc.item(id)) {
+        let one = block.get("inner").get("impl");
+        let on = one.get("for").get("resolved_path");
+        if one.get("trait") == &Json::Null && types_of(on) == types {
+            super::types::members(doc, &mut found, &[], one);
+        } else if let Some(rule) = atomic_thread_rule(doc, one, path) {
+            impls.push(rule);
+        }
+    }
+
+    let target = shape(doc, inner.get("type"), &Scope::default()).ok()?;
+    for sig in found.functions.values_mut().flatten() {
+        if sig.gives == target {
+            sig.gives = Shape::Type(path.to_owned(), Vec::new());
+        }
+    }
+    (!found.functions.is_empty()).then_some(Item::Type(found))
+}
+
+/// Thread traits of stable atomic aliases backed by `Atomic<T: AtomicPrimitive>`.
+fn atomic_thread_rule(doc: Doc, one: &Json, path: &str) -> Option<Impl> {
+    if !path.starts_with("std::sync::atomic::") || one.get("is_negative").is_true() {
+        return None;
+    }
+    let of = super::docs::requirement(doc, one.get("trait"))?;
+    if !matches!(of.as_str(), "std::marker::Sync" | "std::marker::Send") {
+        return None;
+    }
+
+    Some(Impl {
+        of,
+        target: Shape::Type(path.to_owned(), Vec::new()),
+        open: Vec::new(),
+        item: None,
+        associated: Default::default(),
+    })
+}
 
 /// An alias that forwards its parameters in order to a named type.
 pub(super) fn alias(doc: Doc, inner: &Json) -> Item {
@@ -78,6 +136,27 @@ pub(super) fn io_path(written: &str) -> Option<String> {
 const IO_RESULT: &str = "std::io::error::Result";
 /// The error in it.
 const IO_ERROR: &str = "std::io::Error";
+
+/// The returned type and any error with its concrete or open arguments.
+pub(super) fn failure(
+    doc: Doc,
+    output: &Json,
+    scope: &Scope,
+) -> Result<(Json, Option<String>, Vec<Shape>), String> {
+    let (value, error) = match result(doc, output) {
+        Some(Parts::Named(value, error)) => return Ok((value, Some(error), Vec::new())),
+        Some(Parts::Written(value, error)) => (value, error),
+        None => return Ok((output.clone(), None, Vec::new())),
+    };
+
+    match shape(doc, &error, scope) {
+        Ok(Shape::Type(path, args)) => Ok((value, Some(path), args)),
+        Ok(Shape::Nothing) if error.only().0 == "tuple" => {
+            Ok((value, Some(crate::imports::UNIT_ERROR.to_owned()), Vec::new()))
+        }
+        _ => Err("it fails with an error that is no type of a crate".to_owned()),
+    }
+}
 
 /// The two types of a `Result`.
 pub enum Parts {

@@ -203,18 +203,7 @@ impl Checker {
 
 /// A function that takes nothing.
 fn signature(receiver: Option<Receiver>, gives: Shape) -> Signature {
-    Signature {
-        is_async: false,
-        must_use: None,
-        receiver,
-        generics: Vec::new(),
-        open: Vec::new(),
-        params: Vec::new(),
-        gives,
-        raises: None,
-        lends: Vec::new(),
-        lends_itself: false,
-    }
+    Signature::direct(receiver, gives)
 }
 
 /// `of[File]`.

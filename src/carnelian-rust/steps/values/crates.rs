@@ -11,6 +11,9 @@ impl Writer {
     pub(super) fn crate_inputs(&mut self, call: &RustCall, result: &Type) -> Vec<Slot> {
         let values = call.values();
         let mut args: Vec<_> = values.iter().map(|value| self.value(value)).collect();
+        if call.drops_resource() {
+            return vec![self.hands_over(args[0])];
+        }
         let inputs = args.iter().skip(usize::from(call.of.is_some()));
         for ((value, shape), &slot) in call.args.iter().zip(&call.takes).zip(inputs) {
             self.callback(value, shape, slot);

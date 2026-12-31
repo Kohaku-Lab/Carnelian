@@ -1,6 +1,6 @@
 //! What functions take and give.
 
-use crate::imports::rustdoc::aliases::{resolved, result, types_of, Parts};
+use crate::imports::rustdoc::aliases::{failure, resolved, types_of};
 use crate::imports::rustdoc::docs::{awaited, input, Doc};
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
@@ -34,7 +34,8 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     let params = params.collect::<Result<Vec<(String, Shape)>, String>>()?;
 
     let (is_async, output) = awaited(doc, inner, &mut scope);
-    let (value, gives, raises) = given(doc, &output, &scope)?;
+    let (value, raises, error_args) = failure(doc, &output, &scope)?;
+    let gives = given(doc, &value, &scope)?;
     is_of_receiver(&gives, receiver)?;
     let around = [block.map(|one| one.generics), Some(inner.get("generics"))];
     let (lends, lends_itself) = lent(doc, &value, itself, &inputs, around);
@@ -51,11 +52,10 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     }
 
     let open = needed(&scope, &params, &gives, block.is_some());
-    let must_use = super::docs::must_use(item);
 
     Ok(Signature {
         is_async,
-        must_use,
+        must_use: super::docs::must_use(item),
         receiver,
         generics,
         open,
@@ -63,6 +63,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
 
         gives,
         raises,
+        error_args,
         lends,
         lends_itself,
     })
@@ -86,25 +87,13 @@ fn own_types(function: &Json) -> Vec<String> {
     own.map(|one| one.get("name").text().to_owned()).collect()
 }
 
-/// The result as Rust and Carnelian see it, and the error it may raise.
-fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<String>), String> {
-    let (value, raises) = match result(doc, output) {
-        Some(Parts::Named(value, error)) => (value, Some(error)),
-        Some(Parts::Written(value, error)) => match shape(doc, &error, scope) {
-            Ok(Shape::Type(path, _)) => (value, Some(path)),
-            Ok(Shape::Nothing) if error.only().0 == "tuple" => {
-                (value, Some(crate::imports::UNIT_ERROR.to_owned()))
-            }
-            _ => return Err("it fails with an error that is no type of a crate".to_owned()),
-        },
-        None => (output.clone(), None),
-    };
-
-    let special = super::types::iterator(doc, &value, scope)
-        .or_else(|| super::shapes::vector_view(doc, &value, scope));
+/// The successful result of a crate call.
+fn given(doc: Doc, value: &Json, scope: &Scope) -> Result<Shape, String> {
+    let special = super::types::iterator(doc, value, scope)
+        .or_else(|| super::shapes::vector_view(doc, value, scope));
     let gives = match special {
         Some(iterator) => iterator,
-        None => shape(doc, &value, scope).map_err(|what| format!("it gives {what}"))?,
+        None => shape(doc, value, scope).map_err(|what| format!("it gives {what}"))?,
     };
     if !gives.is_part() && gives.has(&Shape::is_part) {
         return Err(A_PART.to_owned());
@@ -123,7 +112,7 @@ fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<
     if is_deep(whole) || !is_simple(checked) {
         return Err("it gives numbers of another size inside of something".to_owned());
     }
-    Ok((value, gives, raises))
+    Ok(gives)
 }
 
 /// Checks that nothing in the first word of a function keeps a program from calling it.

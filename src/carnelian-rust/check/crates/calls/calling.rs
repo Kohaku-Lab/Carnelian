@@ -68,6 +68,7 @@ impl Checker {
             must_use: signature.must_use.clone(),
         };
 
+        self.check_effects(&kind);
         self.tuple_inputs(&chosen.gives, &signature, &mut kind);
         self.called(ExprKind::Rust(Box::new(kind)), &chosen, waiting, written.call)
     }

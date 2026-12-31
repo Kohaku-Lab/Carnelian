@@ -33,6 +33,36 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_atomic_counter_and_explicit_drop(folder: Path):
+    """Shared state, ordering checks, and discarding a Copy result exactly once."""
+    source = """from rust.std.sync import Arc
+from rust.std.sync.atomic import AtomicI64, AtomicBool, Ordering
+from rust.std.mem import drop as release
+
+
+def read(counter: Arc[AtomicI64], order: Ordering) -> int:
+    return counter.load(order)
+
+
+def main():
+    counter = Arc(AtomicI64(4))
+    other = counter
+    release(other.fetch_add(3, Ordering.Relaxed))
+    print(read(counter, Ordering.Acquire))
+    print(AtomicBool(True).load(Ordering.SeqCst))
+    other.store(8, Ordering.Release)
+    print(counter.load(Ordering.Relaxed))
+"""
+    code, out, err = run(folder, source)
+    assert (code, out) == (0, "7\nTrue\n8\n"), err
+
+    invalid = source.replace("store(8, Ordering.Release)", "store(8, Ordering.Acquire)")
+    code, _, err = run(folder, invalid)
+    assert code != 0 and "`store` cannot use the `Acquire` ordering" in err
+    code, _, err = run(folder, source.replace("Ordering.Acquire", "Ordering.Release"))
+    assert code != 0 and "main.crn:7: invalid atomic ordering" in err
+
+
 def test_templates_hold_values_across_files(folder: Path):
     """Segments include both ends, and each value is evaluated once in source order."""
     (folder / "labels.crn").write_text(

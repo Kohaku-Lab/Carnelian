@@ -42,6 +42,7 @@ pub(super) fn tuple(doc: Doc, of: &RustType, inner: &Json) -> Option<Box<Signatu
         params,
         gives: Shape::Type(of.path.clone(), args),
         raises: None,
+        error_args: Vec::new(),
         lends: Vec::new(),
         lends_itself: false,
     }))

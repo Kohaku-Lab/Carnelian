@@ -182,9 +182,9 @@ impl Checker {
                 }
 
                 None => match self.of_another(&of.ty, &name.text) {
-                    Some((known, signature)) => {
+                    Some((path, known, signature)) => {
                         Self::borrow_receiver(&mut of);
-                        (RustName::Method(name.text.clone()), signature, known)
+                        (path, signature, known)
                     }
 
                     None => {
@@ -229,14 +229,19 @@ impl Checker {
     }
 
     /// A method of what a value stands for, with what the open types of that are. It only looks at the value.
-    fn of_another(&self, ty: &Type, name: &str) -> Option<(Chosen, Callable)> {
+    fn of_another(&self, ty: &Type, name: &str) -> Option<(RustName, Chosen, Callable)> {
         let other = self.stands_for_type(ty)?;
         let one = self.type_at(&other.path)?;
         let signature = one.functions.get(name)?;
 
         let known = one.open.iter().cloned().zip(other.args.iter().cloned()).collect();
         let is_look = signature.as_ref().map_or(true, |one| one.receiver == Some(Receiver::Looks));
-        is_look.then(|| (known, signature.clone()))
+        let path = if other.path.starts_with("std::sync::atomic::Atomic") {
+            RustName::OfType(other.path, None, name.to_owned())
+        } else {
+            RustName::Method(name.to_owned())
+        };
+        is_look.then(|| (path, known, signature.clone()))
     }
 
     /// A method that a type has by a trait, with the path of that. One that can be called comes first.
@@ -285,16 +290,6 @@ pub fn traits_said(ty: &Type) -> Vec<String> {
 
 /// What `From` takes and gives, for the type at `path`.
 fn from(path: &str, source: Shape) -> Signature {
-    Signature {
-        is_async: false,
-        must_use: None,
-        receiver: None,
-        generics: Vec::new(),
-        open: Vec::new(),
-        params: vec![("value".to_owned(), source)],
-        gives: Shape::Type(path.to_owned(), Vec::new()),
-        raises: None,
-        lends: Vec::new(),
-        lends_itself: false,
-    }
+    let gives = Shape::Type(path.to_owned(), Vec::new());
+    Signature { params: vec![("value".to_owned(), source)], ..Signature::direct(None, gives) }
 }
