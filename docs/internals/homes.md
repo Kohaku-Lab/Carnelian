@@ -69,7 +69,7 @@ the table for that. Its `None` means that this kind does not do here, and then a
 
 ## How a guess is made
 
-`choosing/deciding.rs` begins with what costs least for each slot (`guesses/first.rs`) and asks for each guess whether it
+`choosing/deciding/kinds.rs` begins with what costs least for each slot (`guesses/first.rs`) and asks for each guess whether it
 holds. Those that do not go back to a pointer, or to a value of their own (`guesses/back.rs`). That can make another guess
 wrong, so it asks again until nothing changes.
 
@@ -79,6 +79,10 @@ A name for something inside of another thing, such as `best = team[0]`, can be a
 - the variable that it comes from gets no other value
 - no code runs that nobody can see here: a function value, a method of a trait, `rust:`, the first use of a lazy constant,
   an `await`
+
+A name that changes what it leads to is an exclusive borrow: nothing else may use the whole thing meanwhile, by any of
+the names on the way there. That is how `for one in team: one.hp += 1` goes through a `list[own Player]`. Where somebody
+does use it, the name is an `Item`, and the list knows of it.
 
 The range goes from the borrow to the last use of all that depends on it, and around a loop if the next round needs it
 (`borrowing.rs`, `ranges.rs`). Something new can be `Own` when no line wants a pointer to it.
@@ -108,6 +112,6 @@ in two places.
 | change what a word means | `flow.rs` or `lent/`, with the message in `refused.rs` |
 | add a kind | `held.rs`, `choosing/guesses/`, `layout/types.rs`, `layout/abilities.rs`, `form/plain/single/given.rs` |
 
-`calls/giving.rs` has no row that has to be written. An operation it does not name counts as something new made of old things.
+What an operation gives is read from its row by `calls/giving.rs`.
 
 `carnelian::homes_text` gives the kinds and how each slot goes on, beside the steps.

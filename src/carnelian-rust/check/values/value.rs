@@ -67,43 +67,50 @@ impl Checker {
                 self.wrong_type(value.span, differs(&value.ty), "give it the trait", write);
             }
 
-            (Type::Distinct(..), _) => {
-                let write = format!("{}(...)", wanted.bare());
-                self.wrong_type(value.span, differs(&value.ty), "make it one", write);
-            }
-            (_, Type::Distinct(_, base)) => {
-                let write = format!("{}(...)", base.widened());
-                self.wrong_type(value.span, differs(&value.ty), "take its value", write);
+            (Type::Distinct(..), _) | (_, Type::Distinct(..)) => {
+                let (means, write) = match &value.ty {
+                    Type::Distinct(_, base) if !matches!(wanted.bare(), Type::Distinct(..)) => {
+                        ("take its value", format!("{}(...)", base.widened()))
+                    }
+                    _ => ("make it one", format!("{}(...)", wanted.bare())),
+                };
+                self.wrong_type(value.span, differs(&value.ty), means, write);
             }
 
             // The things stand right in it, and the place takes pointers to them.
             (Type::List(_) | Type::Dict(..), given)
                 if given.has_own_parts() && given.with_pointers() == *wanted.bare() =>
             {
-                let wrong = Diagnostic::new(Kind::Type, value.span, differs(given))
-                    .or("say so where it goes", given.to_string())
-                    .or("let it have pointers", wanted.bare().to_string());
-                self.found.push(wrong);
+                self.has_its_things(value, wanted.bare(), differs(given));
             }
 
+            _ => self.other_number(value, wanted.bare(), differs(&value.ty)),
+        }
+    }
+
+    /// Says how a number becomes one of the type that is needed, if both are numbers.
+    fn other_number(&mut self, value: &Expr, wanted: &Type, message: String) {
+        match (wanted, &value.ty) {
             (Type::Int, Type::BigInt) => {
-                self.wrong_type(
-                    value.span,
-                    differs(&value.ty),
-                    "convert explicitly",
-                    "int(...)".to_owned(),
-                );
+                self.wrong_type(value.span, message, "convert explicitly", "int(...)".to_owned());
             }
 
             (Type::Sized(size), _) if value.ty.is_number() => {
-                if !self.has_room(value, *size) {
-                    return;
+                if self.has_room(value, *size) {
+                    let write = format!("{}(...)", size.name());
+                    self.wrong_type(value.span, message, "make it one", write);
                 }
-                let write = format!("{}(...)", size.name());
-                self.wrong_type(value.span, differs(&value.ty), "make it one", write);
             }
-            _ => self.wrong(Kind::Type, value.span, differs(&value.ty)),
+            _ => self.wrong(Kind::Type, value.span, message),
         }
+    }
+
+    /// Says that a list or a dict has its things itself, where one with pointers to them is needed.
+    fn has_its_things(&mut self, value: &Expr, wanted: &Type, message: String) {
+        let wrong = Diagnostic::new(Kind::Type, value.span, message)
+            .or("say so where it goes", value.ty.to_string())
+            .or("let it have pointers", wanted.to_string());
+        self.found.push(wrong);
     }
 
     /// Says that a function stands where what it gives is needed.
