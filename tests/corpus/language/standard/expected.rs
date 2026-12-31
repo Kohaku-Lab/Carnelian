@@ -185,13 +185,13 @@ pub fn waited(wait: &std::time::Duration) -> bool {
 pub fn inside(folder: &str, name: &str) -> String {
     let t5 = std::path::PathBuf::from(folder);
     let path = t5.join(name);
-    let last = &(&path).file_name();
+    let last = &path.file_name();
     let known: Option<String> = if let Some(found) = last.as_ref() {
         let t11 = found;
         let t12 = &t11.to_str().map(|one| one.to_owned());
         t12.clone()
     } else { None };
-    format!("{} {} {} {}", known.as_deref().unwrap_or("None").to_string().as_str(), crn::bool_text(path.exists()), crn::bool_text(path.is_dir()), crn::bool_text(((&path).to_string_lossy()).into_owned().ends_with(name)))
+    format!("{} {} {} {}", known.as_deref().unwrap_or("None").to_string().as_str(), crn::bool_text(path.exists()), crn::bool_text(path.is_dir()), crn::bool_text((path.to_string_lossy()).into_owned().ends_with(name)))
 }
 
 pub fn appended(path: &str, line: &str) -> Result<(), std::io::Error> {

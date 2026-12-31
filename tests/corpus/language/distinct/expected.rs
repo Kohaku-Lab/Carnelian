@@ -136,9 +136,9 @@ pub fn serial(entry: Entry) -> EventNo {
     match &entry {
         Entry::Issued { number: part2 } => {
             let number: EventNo = *part2;
-            return number;
+            number
         }
-        Entry::Empty => return EventNo(crn::fit::<u64>(0, 36)),
+        Entry::Empty => EventNo(crn::fit::<u64>(0, 36)),
     }
 }
 

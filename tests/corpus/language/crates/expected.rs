@@ -52,7 +52,7 @@ pub fn first_number(text: &str) -> Result<i64, NoNumber> {
 
 pub fn words(text: &str) -> Vec<String> {
     let word = crn::stop(regex::Regex::new("[a-z]+"), 18);
-    (&word).find_iter(text).into_iter().map(|t9| {
+    word.find_iter(text).map(|t9| {
         let found = &t9;
         found.as_str().to_owned()
     }).collect()
@@ -126,7 +126,7 @@ pub fn later(pattern: &regex::Regex, text: &str, at: i64) -> String {
 
 pub fn pieces(text: &str) -> Vec<String> {
     let comma = crn::stop(regex::Regex::new(" *, *"), 70);
-    (&comma).split(text).into_iter().map(|t9| t9.to_owned()).collect()
+    comma.split(text).map(|t9| t9.to_owned()).collect()
 }
 
 pub fn any_of(patterns: &crn::Shared<Vec<regex::Regex>>, text: &str) -> bool {

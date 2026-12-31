@@ -78,7 +78,7 @@ pub fn sign(at: i64) -> String {
 pub fn sum_of(items: &crn::Shared<Vec<ItemRef>>) -> f64 {
     let mut total: f64 = 0.0;
     for item in items.borrow().iter() {
-        total = total + item.value();
+        total += item.value();
         // At the end of a loop.
     }
     total

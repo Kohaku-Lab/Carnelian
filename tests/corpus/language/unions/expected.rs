@@ -80,7 +80,7 @@ pub fn key(item: &OrderOrUser) -> IntOrStr {
         OrderOrUser::User(t2) => {
             let t2 = t2.borrow();
             let value = &t2.key;
-            return value.clone();
+            value.clone()
         }
         OrderOrUser::Order(part) => return IntOrStr::Int(part.borrow().number),
     }
@@ -91,15 +91,15 @@ pub fn same(item: &OrderOrUser) -> bool {
         OrderOrUser::User(part) => return part.borrow().key == IntOrStr::Str("tea".to_owned()),
         OrderOrUser::Order(t7) => {
             let number: i64 = t7.borrow().number;
-            return number == 5;
+            number == 5
         }
     }
 }
 
 pub fn next_id(x: &IntOrStr) -> IntOrStr {
     match &x {
-        IntOrStr::Int(part) => return IntOrStr::Int((crn::int(*part) + 1_i64).at(30)),
-        IntOrStr::Str(part) => return IntOrStr::Str(part.to_uppercase()),
+        IntOrStr::Int(part) => IntOrStr::Int((crn::int(*part) + 1_i64).at(30)),
+        IntOrStr::Str(part) => IntOrStr::Str(part.to_uppercase()),
     }
 }
 

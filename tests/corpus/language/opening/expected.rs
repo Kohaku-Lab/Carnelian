@@ -184,7 +184,7 @@ pub fn tried(path: &str) -> String {
         return t5;
     };
     match failed {
-        Failed1::IoError(_error7) => return "not there".to_owned(),
+        Failed1::IoError(_error7) => "not there".to_owned(),
     }
 }
 
