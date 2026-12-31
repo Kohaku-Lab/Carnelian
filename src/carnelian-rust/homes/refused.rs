@@ -55,7 +55,9 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
 
     let given = &body.slots[param];
     let name = given.name.as_deref().unwrap_or_default();
-    let changed = body.slots[slot].name.as_deref().filter(|_| slot != param);
+    let alias = body.slots[slot].name.as_deref();
+    let held = alias.is_some_and(|one| one.starts_with("with.held"));
+    let changed = alias.filter(|_| slot != param && !held);
     let message = match changed {
         Some(changed) if changed != name => {
             format!("`{changed}` may be in `{name}`, which belongs to the caller, who would see the change")
@@ -73,6 +75,12 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
 
     let (means, write) = own(changed.unwrap_or(name));
     let site = Span::new(given.site, given.site);
+    let span = if held { Span::new(given.site, given.site + name.len()) } else { span };
     let wrong = Diagnostic::new(Kind::Type, span, message);
-    wrong.or("say so in the first line", says).edit(site, "mutable ").or(means, write)
+    let wrong = wrong.or("say so in the first line", says).edit(site, "mutable ");
+    if held {
+        wrong
+    } else {
+        wrong.or(means, write)
+    }
 }

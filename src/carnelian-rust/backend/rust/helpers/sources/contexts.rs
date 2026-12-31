@@ -89,3 +89,45 @@ impl std::fmt::Display for Recorded {
 }
 
 impl std::error::Error for Recorded {}
+
+/// The value a manager sees and the history retained if closing fails.
+pub trait Pending {
+    fn error(&self) -> &dyn std::error::Error;
+    fn history(self) -> Vec<Prior>;
+}
+
+/// A cleanup error that can take a portable history.
+pub trait Cleanup {
+    fn earlier(self, history: Vec<Prior>) -> Self;
+}
+
+impl Pending for std::io::Error {
+    fn error(&self) -> &dyn std::error::Error { self }
+    fn history(self) -> Vec<Prior> {
+        let mut previous = io_previous(&self).to_vec();
+        previous.insert(0, std::sync::Arc::new(self));
+        previous
+    }
+}
+
+impl Cleanup for std::io::Error {
+    fn earlier(self, history: Vec<Prior>) -> Self { io_failed(self, history, false) }
+}
+
+/// A failed cleanup supersedes but does not discard the pending failure.
+pub fn during<C: Cleanup>(closing: C, previous: impl Pending) -> C {
+    closing.earlier(previous.history())
+}
+
+/// Closes a completed result before resuming the original transfer.
+pub fn closed<T, E, C>(left: Result<T, E>, close: impl FnOnce(bool, Option<&dyn std::error::Error>) -> Result<(), C>) -> Result<T, E>
+where E: Pending + From<C>, C: Cleanup {
+    let error = left.as_ref().err().map(Pending::error);
+    match close(error.is_some(), error) {
+        Ok(()) => left,
+        Err(closing) => Err(match left {
+            Ok(_) => closing,
+            Err(earlier) => during(closing, earlier),
+        }.into()),
+    }
+}

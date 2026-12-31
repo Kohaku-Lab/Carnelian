@@ -90,6 +90,19 @@ fn context_methods(out: &mut Rust, one: &Struct) {
 }}"
     );
     out.line(0, &code, Some(one.span));
+
+    if !one.local_cause {
+        let traits = format!(
+            "impl crn::Pending for {name} {{
+    fn error(&self) -> &dyn std::error::Error {{ self }}
+    fn history(self) -> Vec<crn::Prior> {{ self.__history() }}
+}}
+impl crn::Cleanup for {name} {{
+    fn earlier(self, history: Vec<crn::Prior>) -> Self {{ self.__during(history, false) }}
+}}"
+        );
+        out.line(0, &traits, Some(one.span));
+    }
 }
 
 /// The pointer and the requirements of every concrete cause.
@@ -169,7 +182,7 @@ fn shown(one: &Struct) -> String {
 }
 
 /// Writes a type that is one of several errors.
-pub fn error_set(out: &mut Rust, one: &ErrorSet) {
+pub fn error_set(out: &mut Rust, one: &ErrorSet, module: &crate::form::rust::Module) {
     let origin = Some(one.span);
     let name = &one.name;
     let each = |form: &dyn Fn(&str, &str) -> String| -> String {
@@ -206,6 +219,32 @@ impl std::error::Error for {name} {{
     out.line(0, &text, origin);
 
     conversions(out, one);
+    pending_error(out, one, module);
+}
+
+/// An error set that can be closed without converting or erasing its payloads.
+fn pending_error(out: &mut Rust, one: &ErrorSet, module: &crate::form::rust::Module) {
+    let name = &one.name;
+    let origin = Some(one.span);
+    let each = |form: &dyn Fn(&str, &str) -> String| -> String {
+        one.errors.iter().map(|(error, ty)| form(error, ty)).collect()
+    };
+    let supported = |ty: &str| {
+        ty == "std::io::Error"
+            || module.structs.iter().any(|s| s.is_error && !s.local_cause && s.name == ty)
+    };
+
+    if module.needs.contexts && one.errors.iter().all(|(_, ty)| supported(ty)) {
+        let borrow = each(&|e, _| format!("Self::{e}(value) => value,"));
+        let take = each(&|e, _| format!("Self::{e}(value) => crn::Pending::history(value),"));
+        let text = format!(
+            "impl crn::Pending for {name} {{
+            fn error(&self) -> &dyn std::error::Error {{ match self {{ {borrow} }} }}
+            fn history(self) -> Vec<crn::Prior> {{ match self {{ {take} }} }}
+        }}"
+        );
+        out.line(0, &text, origin);
+    }
 }
 
 /// Writes how the errors, and smaller sets of them, turn into this type.

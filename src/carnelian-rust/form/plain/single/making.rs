@@ -17,10 +17,7 @@ impl Plain<'_> {
         let mut parts: Vec<Expr> = (0..count).map(|at| self.given(line, at)).collect();
 
         let made = match what {
-            Make::Failed => Expr::Bool(matches!(
-                self.departing,
-                Some((crate::steps::Way::Failed(_) | crate::steps::Way::Cancelled, _))
-            )),
+            Make::Failed => self.exit_failed(),
             Make::Exception => self.exit_error(),
             Make::Int(number) => Expr::Int(*number),
             Make::BigInt(digits, base) => {

@@ -1,152 +1,133 @@
 //! Earlier failures carried by an error raised during cleanup.
 
-use crate::form::plain::flow::Frame;
+use crate::form::plain::flow::earlier::scopes::condition;
 use crate::form::plain::Plain;
+use crate::form::questions::{Exits, Route};
 use crate::form::rust::{Expr, Stmt, StmtKind};
-use crate::program::Exit;
 use crate::steps::{Slot, Way};
 
 impl Plain<'_> {
-    /// Whether a handler lies inside this cleanup.
-    pub(in crate::form::plain::flow) fn caught_inside(&self, exit: Exit) -> bool {
-        let Exit::Try(number) = exit else { return false };
-        self.frames[self.closing_at.min(self.frames.len())..]
-            .iter()
-            .any(|f| matches!(f, Frame::Catch(n) if *n == number))
-    }
-
-    /// Attach the pending error only when this error actually leaves the cleanup.
-    pub(in crate::form::plain::flow) fn replaces(&self, to: Way, slot: Slot, value: Expr) -> Expr {
-        let Some((Way::Failed(_) | Way::Cancelled, Some((previous, old)))) = &self.departing else {
-            return value;
-        };
-        let Way::Failed(exit) = to else { return value };
-        if self.caught_inside(exit) {
-            return value;
-        }
-
-        if self.selected.is_none() {
-            if let Some(history) = self.direct_history(slot, *previous, old) {
-                return value.method("__during", vec![history, Expr::Bool(false)]);
-            }
-        }
-
-        let original = old.clone();
-        let old = "__earlier";
-        let saved = "__later";
-        let local = |name: &str| self.program.causes.local.contains_key(name);
-
-        let put = |name: &str, new: &str| {
-            let previous = match &self.selected {
-                Some(which) => self.prior(which, old, local(name)),
-                None => self.by_error(*previous, old, |which, before| {
-                    self.prior(which, before, local(name))
-                }),
-            };
-            attach(name, new, &previous, false)
+    /// A cleanup failure replaces a pending error but does not undo cancellation.
+    pub(in crate::form::plain::flow) fn replacing(
+        &mut self,
+        exits: &Exits,
+        route: &Route,
+        value: Option<Expr>,
+    ) -> Vec<Stmt> {
+        let mut lines = Vec::new();
+        let mut next = value;
+        let known = route.known.as_deref();
+        let cancelled = condition(exits, |r| r.to == Way::Cancelled);
+        let end = match cancelled {
+            Expr::Bool(true) => Way::Cancelled,
+            _ => route.to,
         };
 
-        self.replace_variant(slot, saved, put, value, original)
-    }
+        if !matches!(cancelled, Expr::Bool(_)) {
+            let name = self.names.fresh("cancelled");
+            lines.push(self.at_hand(StmtKind::Let {
+                mutable: false,
+                name: name.clone(),
+                ty: None,
+                value: Some(cancelled.clone()),
+            }));
 
-    /// A multi-error result keeps its original case after the cleanup.
-    fn replace_variant(
-        &self,
-        slot: Slot,
-        saved: &str,
-        put: impl Fn(&str, &str) -> String,
-        value: Expr,
-        original: Expr,
-    ) -> Expr {
-        let key = self.raised_by.get(&slot).filter(|_| self.errors_in(slot).len() > 1);
-        let text = if let Some(key) = key {
-            let arms = self
-                .cases_of(key)
-                .into_iter()
-                .map(|(name, case)| {
-                    let made = put(&name, "cleanup_error");
-                    format!("{case}(cleanup_error) => {case}({made})")
-                })
-                .collect::<Vec<_>>();
+            let closing = self.names.fresh("closing");
+            let value = next.map(|value| self.combined(exits, route, value));
+            lines.push(self.at_hand(StmtKind::Let {
+                name: closing.clone(),
+                mutable: false,
+                ty: None,
+                value,
+            }));
 
-            format!("match {saved} {{ {} }}", arms.join(", "))
+            let error = Some(Expr::name(&closing));
+            let body = self.deliver(Way::Cancelled, route.slot, error.clone(), known);
+            lines.push(self.at_hand(StmtKind::If {
+                condition: Expr::name(&name),
+                body,
+                otherwise: vec![],
+            }));
+            next = error;
         } else {
-            self.by_error(slot, saved, put)
-        };
+            next = next.map(|value| self.combined(exits, route, value));
+        }
+        lines.extend(self.deliver(end, route.slot, next, known));
+        lines
+    }
 
+    /// Only a pending error, not a pending return, can become an earlier error.
+    fn combined(&self, exits: &Exits, new: &Route, value: Expr) -> Expr {
+        if exits.routes.iter().all(|r| r.errors.is_empty()) {
+            return value;
+        }
+        let mut cases = Vec::new();
+        for (i, old) in exits.routes.iter().enumerate() {
+            if old.errors.is_empty() {
+                continue;
+            }
+            let before = if exits.direct { "prior" } else { "earlier" };
+
+            let join = self.concrete(
+                new,
+                "closing",
+                |which, later| {
+                    self.concrete(
+                        old,
+                        before,
+                        |first, old| self.join_errors(which, later, first, old),
+                        false,
+                    )
+                },
+                true,
+            );
+
+            if exits.direct {
+                return self.with_closing(exits, value, join);
+            }
+            cases.push(format!("{}(earlier) => {join}", exits.path(i)));
+        }
+
+        if exits.through || cases.len() < exits.routes.len() {
+            cases.push("_ => closing".into());
+        }
+        self.with_closing(exits, value, format!("match prior {{ {} }}", cases.join(", ")))
+    }
+
+    /// The new error is evaluated once before the pending value is opened.
+    fn with_closing(&self, exits: &Exits, value: Expr, expression: String) -> Expr {
         Expr::Written(vec![
-            Ok(format!("{{ let {saved} = ")),
+            Ok("{ let closing = ".into()),
             Err(value),
-            Ok("; let __earlier = ".to_owned()),
-            Err(original),
-            Ok(format!("; {text} }}")),
+            Ok("; let prior = ".into()),
+            Err(Expr::name(&exits.left)),
+            Ok(format!("; {expression} }}")),
         ])
     }
 
-    /// Two concrete errors with the same kind of history need no conversion.
-    fn direct_history(&self, slot: Slot, previous: Slot, old: &Expr) -> Option<Expr> {
-        let newer = self.errors_in(slot);
-        let older = self.errors_in(previous);
-        let ([name], [first]) = (newer.as_slice(), older.as_slice()) else { return None };
-        let causes = &self.program.causes;
-        if name == "IoError"
-            || first == "ParseError"
-            || !causes.edges.contains_key(first)
-            || causes.local.contains_key(first) != causes.local.contains_key(name)
-        {
-            return None;
+    /// The concrete type of each error, optionally repacked in the same result variant.
+    pub(super) fn concrete(
+        &self,
+        route: &Route,
+        name: &str,
+        f: impl Fn(&str, &str) -> String,
+        pack: bool,
+    ) -> String {
+        if let [one] = route.errors.as_slice() {
+            return f(one, name);
         }
-
-        let ty = self.errors.type_of(self.program, first);
-        Some(Expr::call(&format!("{ty}::__history"), old.clone()))
-    }
-
-    /// A replacement of the same type can go on through the same remaining cleanups.
-    pub(in crate::form::plain::flow) fn joins_failure(
-        &mut self,
-        to: Way,
-        slot: Slot,
-    ) -> Option<String> {
-        let (outer, Some((previous, _))) = self.departing.as_ref()? else { return None };
-        if *outer != to
-            || self.frames.len() != self.closing_at
-            || self.selected.is_some()
-            || !matches!(to, Way::Failed(_) | Way::Cancelled)
-        {
-            return None;
-        }
-        let errors = self.errors_in(slot);
-        if errors.len() != 1 || errors != self.errors_in(*previous) {
-            return None;
-        }
-
-        let label = format!("replaced{}", self.closing_at);
-        self.labels.insert(label.clone());
-        Some(label)
-    }
-
-    /// The current failure after this cleanup, replaced only if the cleanup failed.
-    pub(in crate::form::plain::flow) fn after_close(
-        &mut self,
-        ends: bool,
-        value: &mut Option<Expr>,
-        lines: &mut Vec<Stmt>,
-        body: Vec<Stmt>,
-    ) -> bool {
-        let label = format!("replaced{}", self.closing_at);
-        if !self.labels.remove(&label) {
-            lines.extend(body);
-            return ends;
-        }
-
-        let end = if ends { None } else { value.take().map(Box::new) };
-        let next = Expr::Labelled { label, body, end };
-        let name = self.names.fresh("failure");
-        let kind =
-            StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(next) };
-        lines.push(self.at_hand(kind));
-        *value = Some(Expr::Name(name));
-        false
+        let Some(key) = &route.source else { return name.to_owned() };
+        let cases = self.cases_of(key);
+        let payload = if pack { "new_error" } else { "prior_error" };
+        let arms = cases
+            .iter()
+            .map(|(one, case)| {
+                let value = f(one, payload);
+                let result = if pack { format!("{case}({value})") } else { value };
+                format!("{case}({payload}) => {result}")
+            })
+            .collect::<Vec<_>>();
+        format!("match {name} {{ {} }}", arms.join(", "))
     }
 
     /// A value computed for the actual variant of a single or multiple failure.
@@ -156,19 +137,32 @@ impl Plain<'_> {
         name: &str,
         f: impl Fn(&str, &str) -> String,
     ) -> String {
-        if let [one] = self.errors_in(slot).as_slice() {
-            return f(one, name);
+        let route = Route {
+            to: Way::Cancelled,
+            slot: Some(slot),
+            known: None,
+            errors: self.errors_in(slot),
+            source: self.raised_by.get(&slot).cloned(),
+        };
+        self.concrete(&route, name, f, false)
+    }
+
+    /// The cleanup error with the earlier failure and all its predecessors.
+    fn join_errors(&self, which: &str, new: &str, first: &str, old: &str) -> String {
+        if self.portable_history(which) && self.portable_history(first) {
+            return format!("crn::during({new}, {old})");
         }
-        let Some(key) = self.raised_by.get(&slot) else { return name.to_owned() };
-        let cases = self.cases_of(key);
-        let arms = cases
-            .iter()
-            .map(|(one, case)| {
-                let value = f(one, "prior_error");
-                format!("{case}(prior_error) => {value}")
-            })
-            .collect::<Vec<_>>();
-        format!("match {name} {{ {} }}", arms.join(", "))
+        let local = self.program.causes.local.contains_key(which);
+        let prior = self.prior(first, old, local);
+        attach(which, new, &prior, false)
+    }
+
+    /// The standard errors and user classes that can keep their concrete Rust values.
+    pub(super) fn portable_history(&self, name: &str) -> bool {
+        name == "IoError"
+            || (name != "ParseError"
+                && self.program.causes.edges.contains_key(name)
+                && !self.program.causes.local.contains_key(name))
     }
 
     /// A flat, ordered list containing the older error followed by its earlier errors.
@@ -177,7 +171,6 @@ impl Plain<'_> {
         let own = causes.edges.contains_key(which) || which == "ParseError";
         let portable =
             !causes.local.contains_key(which) && (own || causes.portable.contains(which));
-
         if own && which != "ParseError" && (local || portable) {
             let history = format!("{before}.__history()");
             return if local && portable {

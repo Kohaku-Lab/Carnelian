@@ -76,7 +76,8 @@ impl<'a> Flow<'a> {
     /// Goes through the function: what it does with what it gets, and what it does not say.
     pub fn go(mut self) -> (Summary, Vec<Diagnostic>) {
         self.lines(&self.body.lines);
-        self.found.dedup_by_key(|one| one.span);
+        let mut seen = std::collections::HashSet::new();
+        self.found.retain(|one| seen.insert((one.span, one.message.clone())));
         (self.summary, self.found)
     }
 

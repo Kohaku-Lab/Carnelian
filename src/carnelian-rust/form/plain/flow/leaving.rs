@@ -1,49 +1,32 @@
 //! The ways out of a line, past everything that runs on the way.
 
 use crate::form::plain::Plain;
-use crate::form::questions::Exits;
-use crate::form::rust::{Arm, Expr, Helper, Stmt, StmtKind};
+use crate::form::questions::{Exits, Route};
+use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::program::Exit;
-use crate::steps::{Kind, Line, Slot, Step, Way};
+use crate::steps::{Kind, Line, Slot, Way};
 
 /// Something around a line that a way out of it passes.
 #[derive(Clone, Debug)]
 pub enum Frame<'a> {
     /// A loop or a scope with its number.
     Way(usize),
-    /// Lines that run on every way out.
+    /// Lines that run on the single way out of their body.
     Closes(&'a [Line]),
     /// A `try` with its number.
     Catch(usize),
     /// The destinations that pass one cleanup.
     Joining(Exits),
+    /// Only the caller's return value or its declared errors leave the body.
+    Result(String),
+    /// A cleanup that can still replace the pending transfer.
+    Closing(Exits),
 }
 
 impl<'a> Plain<'a> {
     /// Goes on somewhere else. The value is there before anything runs on the way.
     pub fn leave(&mut self, line: &Line, to: Way, with: Option<Slot>) -> Vec<Stmt> {
-        let value = with.map(|slot| {
-            let value = self.given(line, 0);
-            self.replaces(to, slot, value)
-        });
-        for frame in self.frames.iter().rev() {
-            if let Frame::Joining(exits) = frame {
-                if let Some(left) = exits.leave(to, &value) {
-                    return vec![self.at_hand(left)];
-                }
-            }
-        }
-
-        let to = match (to, &self.departing) {
-            (Way::Failed(exit), Some((Way::Cancelled, _))) if !self.caught_inside(exit) => {
-                Way::Cancelled
-            }
-            _ => to,
-        };
-        if let Some(label) = with.and_then(|slot| self.joins_failure(to, slot)) {
-            let left = Expr::Leave { label, value: value.map(Box::new) };
-            return vec![self.at_hand(StmtKind::Value(left))];
-        }
+        let value = with.map(|_| self.given(line, 0));
         self.leave_with(to, with, value)
     }
 
@@ -62,52 +45,70 @@ impl<'a> Plain<'a> {
         &mut self,
         to: Way,
         with: Option<Slot>,
-        mut value: Option<Expr>,
+        value: Option<Expr>,
         known: Option<&str>,
     ) -> Vec<Stmt> {
-        let span = self.span;
-        let mut lines = Vec::new();
-
-        let passed = self.passed(to);
-        if !passed.is_empty() {
-            value = value.map(|value| {
-                let name = self.names.fresh("given");
-                self.temporary.insert(name.clone());
-                let held = Some(value);
-                let kind =
-                    StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: held };
-                lines.push(self.at_hand(kind));
-                Expr::Name(name)
-            });
+        let Some(at) = self.crosses(to) else {
+            let goes = self.final_exit(to, with, value, known);
+            return vec![self.at_hand(goes)];
+        };
+        if let Frame::Result(label) = &self.frames[at] {
+            let value = value.unwrap_or(Expr::Unit);
+            let result = if to == Way::Caller {
+                Expr::call("Ok", Expr::call("Some", value))
+            } else {
+                Expr::call("Err", value.method("into", vec![]))
+            };
+            let leave = Expr::Leave { label: label.clone(), value: Some(Box::new(result)) };
+            return vec![self.at_hand(StmtKind::Value(leave))];
         }
 
-        let around = self.frames.clone();
-        for (at, closes) in passed {
-            self.frames.truncate(at);
-            let was = std::mem::replace(&mut self.jobs.shielded, true);
-            let depth = std::mem::replace(&mut self.closing_at, at);
-            let departure = self.departing.take();
-            self.departing = Some((to, with.zip(value.clone())));
+        let route = self.route(to, with, known);
+        if let Frame::Joining(exits) = &mut self.frames[at] {
+            let left = exits.leave(route, value);
+            return vec![self.at_hand(left)];
+        }
 
-            let selected = std::mem::replace(&mut self.selected, known.map(str::to_owned));
-            let body = self.lines(closes);
-            let ends = self.after_close(crate::steps::ends(closes), &mut value, &mut lines, body);
-            self.selected = selected;
-            self.departing = departure;
-            self.closing_at = depth;
-            self.jobs.shielded = was;
+        let span = self.span;
+        let mut inside = self.frames.split_off(at);
+        let lines = match &inside[0] {
+            Frame::Closes(closes) => self.single_close(&route, value, closes),
+            Frame::Closing(exits) => self.replacing(exits, &route, value),
+            _ => Vec::new(),
+        };
+        self.frames.append(&mut inside);
+        self.span = span;
+        lines
+    }
 
-            if ends {
-                self.frames = around;
-                return lines;
+    /// The payload type at one departure; a selected error already has its concrete type.
+    fn route(&self, to: Way, slot: Option<Slot>, known: Option<&str>) -> Route {
+        let errors = match (to, slot, known) {
+            (_, _, Some(one)) => vec![one.to_owned()],
+            (Way::Failed(_) | Way::Cancelled, Some(slot), None) => self.errors_in(slot),
+            _ => Vec::new(),
+        };
+        let source =
+            slot.filter(|_| errors.len() > 1).and_then(|s| self.raised_by.get(&s).cloned());
+        Route { to, slot, known: known.map(str::to_owned), errors, source }
+    }
+
+    /// The first cleanup on this path, stopping at an enclosing loop or handler.
+    fn crosses(&self, to: Way) -> Option<usize> {
+        if matches!(to, Way::Stop | Way::Never) {
+            return None;
+        }
+        for (at, frame) in self.frames.iter().enumerate().rev() {
+            match (to, frame) {
+                (Way::Behind(way) | Way::Again(way), Frame::Way(one)) if way == *one => break,
+                (Way::Failed(Exit::Try(n)), Frame::Catch(one)) if n == *one => break,
+                (_, Frame::Joining(_) | Frame::Result(_)) => return Some(at),
+                (_, Frame::Closes(lines)) if !lines.is_empty() => return Some(at),
+                (Way::Failed(_), Frame::Closing(_)) => return Some(at),
+                _ => {}
             }
         }
-
-        self.frames = around;
-        self.span = span;
-        let goes = self.final_exit(to, with, value, known);
-        lines.push(self.at_hand(goes));
-        lines
+        None
     }
 
     /// The selected destination after all the intervening scopes have closed.
@@ -135,103 +136,6 @@ impl<'a> Plain<'a> {
             (Way::Failed(exit), Some(error), Some(value)) => self.sends(error, value, exit),
             (_, _, value) => self.goes(to, with, value),
         }
-    }
-
-    /// Closes a writer once before dispatching the value and destination from its body.
-    pub(super) fn shared_close(
-        &mut self,
-        way: usize,
-        body: &'a [Line],
-        closes: &'a [Line],
-    ) -> Option<Vec<Stmt>> {
-        if closes.iter().any(|line| {
-            matches!(
-                line.step,
-                crate::steps::Step::Try { .. }
-                    | crate::steps::Step::Make { what: crate::steps::Make::Failed, .. }
-            )
-        }) {
-            return None;
-        }
-
-        let exits = Exits::of(way, body, closes, |slot| self.errors_in(slot))?;
-        if !self.begins.before(self.number).is_empty() || !self.can_close_after(body) {
-            return None;
-        }
-
-        let span = self.span;
-        let mut all: Vec<_> =
-            exits.declaration().into_iter().map(|kind| self.at_hand(kind)).collect();
-        self.frames.push(Frame::Joining(exits.clone()));
-        let lines = self.lines(body);
-        self.frames.pop();
-
-        let name = self.names.fresh(if exits.through { "failure" } else { "next" });
-        let label = exits.label.clone();
-        let end = exits.through.then(|| Box::new(Expr::name("None")));
-        let value = Expr::Labelled { label, body: lines, end };
-        let held =
-            StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(value) };
-        all.push(Stmt { kind: held, span });
-        all.extend(self.lines(closes));
-        self.span = span;
-
-        let mut arms = Vec::new();
-        for (i, &(to, slot)) in exits.routes.iter().enumerate() {
-            let binding = if slot.is_some() { self.names.fresh("value") } else { "_".to_owned() };
-            let pattern = format!("{}({binding})", exits.path(i));
-            let body = self.leave_with(to, slot, slot.map(|_| Expr::name(&binding)));
-            arms.push(Arm { pattern, guard: None, body });
-            if exits.through {
-                arms.push(Arm { pattern: "None".into(), guard: None, body: Vec::new() });
-                break;
-            }
-        }
-
-        let subject = Expr::Name(name);
-        let kind = StmtKind::Match { takes: None, subject, arms, at: None };
-        all.push(Stmt { kind, span });
-        Some(all)
-    }
-
-    /// Keep the cleanup in the body if leaving it could drop a local resource first.
-    fn can_close_after(&self, body: &[Line]) -> bool {
-        body.iter().all(|line| {
-            let made = match &line.step {
-                Step::Name { into, .. } | Step::Make { into, .. } => Some(*into),
-                Step::Call { into, .. } | Step::Try { into, .. } => *into,
-                _ => None,
-            };
-
-            if let Some(slot) = made {
-                let kept = &self.body.slots[slot];
-                if kept.kind != Kind::Walk && !crate::form::questions::quiet(self.program, &kept.ty)
-                {
-                    return false;
-                }
-            }
-            line.step.below().iter().all(|lines| self.can_close_after(lines))
-        })
-    }
-
-    /// The lines that a way out passes, from the inside out, with how many frames are around each.
-    fn passed(&self, to: Way) -> Vec<(usize, &'a [Line])> {
-        if matches!(to, Way::Stop | Way::Never) {
-            return Vec::new();
-        }
-        let is_target = |frame: &Frame<'_>| match (to, frame) {
-            (Way::Behind(way) | Way::Again(way), Frame::Way(one)) => way == *one,
-            (Way::Failed(Exit::Try(number)), Frame::Catch(one)) => number == *one,
-            _ => false,
-        };
-        let from = self.frames.iter().rposition(is_target).map_or(0, |at| at + 1);
-
-        let inside = self.frames.iter().enumerate().skip(from).rev();
-        let closes = inside.filter_map(|(at, frame)| match frame {
-            Frame::Closes(closes) if !closes.is_empty() => Some((at, *closes)),
-            _ => None,
-        });
-        closes.collect()
     }
 
     /// The line that goes there.
