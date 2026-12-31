@@ -15,6 +15,8 @@ pub struct Causes {
     pub local: BTreeMap<String, String>,
     pub edges: BTreeMap<String, BTreeSet<String>>,
     pub portable: BTreeSet<String>,
+    /// Earlier failures that an IO error may have to carry across threads.
+    pub before_io: BTreeSet<String>,
 }
 
 impl Causes {
@@ -28,6 +30,18 @@ impl Causes {
             known.extend(causes.iter().map(|cause| name(cause)));
         }
         self.portable.extend(other.portable.iter().map(|error| name(error)));
+        self.before_io.extend(other.before_io.iter().map(|error| name(error)));
+    }
+
+    /// Whether a portable failure must retain an earlier error by name and message.
+    pub fn records(&self) -> bool {
+        let portable = |one: &String| {
+            !self.local.contains_key(one)
+                && (self.edges.contains_key(one) || self.portable.contains(one))
+        };
+        let others =
+            self.edges.iter().filter(|(error, _)| portable(error)).flat_map(|(_, causes)| causes);
+        self.before_io.iter().chain(others).any(|one| !portable(one))
     }
 
     /// Follows the cause chain until every error that may hold a local value is known.

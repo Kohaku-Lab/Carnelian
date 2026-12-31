@@ -9,7 +9,8 @@ from types import SimpleNamespace
 
 WORDS = re.compile(r"\b(?:mutable|take) (?=\w+:|self\b)")
 RAISES = re.compile(r"^(\s*(?:async )?def .*?) raise [\w, ]+(:?)$", re.MULTILINE)
-ON = re.compile(r" or raise(?! [A-Z])")
+ON = re.compile(r" or (?:raise(?! [A-Z])|stop)\b")
+TOGETHER = re.compile(r"^( *)together:(?= *(?:#.*)?$)", re.MULTILINE)
 NEAR = re.compile(r"^from (\.+)([\w.]+) import (.*)$", re.MULTILINE)
 GIVEN = re.compile(r"^( *)(return|\w+ =) (match .*:\n(?:\1    case .*\n)+)", re.MULTILINE)
 TYPE = re.compile(r"^type (\w+) = ", re.MULTILINE)
@@ -17,7 +18,10 @@ ENUM = re.compile(r"^enum (\w+):\n((?:(?:    .*)?\n)+)", re.MULTILINE)
 VARIANT = re.compile(r"^    (\w+)(?:\((.*)\))?$", re.MULTILINE)
 ANY = re.compile(r"\bany (?=[A-Z_])")
 VIEW = re.compile(r"(?:(?<=: )|(?<=-> )|(?<=\[)|(?<=, ))(?:view|own) (?=\w)")
-FUNCTION = re.compile(r"(?<![\w\]])\([\w\[\], ]*\) -> \w+(?:\[[\w, ]+\])?(?=[,)\]:\n])")
+FUNCTION = re.compile(
+    r"(?<![\w\]])\([\w\[\], ]*\) -> \w+(?:\[[\w, ]+\])?"
+    r"(?: raise \w+(?:, \w+(?!\w|:))*)?(?=[,)\]:\n]|$)"
+)
 OPEN = re.compile(r"^ *(?:def|class) (\w+)\[", re.MULTILINE)
 HEAD = re.compile(r"^(    def .*[^:\n])$", re.MULTILINE)
 KIND = re.compile(r"^(?:struct|trait) ", re.MULTILINE)
@@ -52,6 +56,12 @@ def as_class(one: type) -> type:
     items = vars(one).get("__iter__")
     if items:
         one.__iter__ = lambda self: iter(items(self))
+    end = vars(one).get("__exit__")
+    if end:
+        if end.__code__.co_argcount == 1:
+            one.__exit__ = lambda self, kind, error, trace: end(self)
+        else:
+            one.__exit__ = lambda self, kind, error, trace: end(self, kind is not None, error)
     return dataclass(one)
 
 
@@ -63,6 +73,13 @@ def as_exception(one: type) -> type:
         Exception.__init__(self, *values)
         self.__dict__.update(zip(names, values, strict=False))
 
+    def shown(self: Exception) -> str:
+        """The error name and its fields in declaration order."""
+        details = ", ".join(f"{name}={getattr(self, name)!r}" for name in names)
+        return f"{one.__name__}({details})"
+
+    if names and names != ["message"] and "__str__" not in vars(one):
+        one.__str__ = shown
     one.__init__ = make
     return one
 
@@ -131,7 +148,9 @@ def abstract(source: str) -> str:
         source = re.sub(rf"\b{name}\[[\w\[\], |]+\]\((?!self)", f"{name}(", source)
     source = HEAD.sub(r"\1: ...", KIND.sub("class ", DERIVE.sub("", source)))
     source = FUNCTION.sub("object", ANY.sub("", VIEW.sub("", source)))
-    return as_added(source.replace("def __exit__(mutable self)", "def __exit__(self, *_)"))
+    # Independent calls execute in source order in Python.
+    source = TOGETHER.sub(r"\1if True:", source).replace(" together for ", " for ")
+    return as_added(source)
 
 
 def near(source: str, folder: Path, files: dict[Path, SimpleNamespace]) -> dict[str, object]:
@@ -157,7 +176,7 @@ def as_python(
     names |= {"ParseError": ValueError, "IoError": OSError}
     names |= {name: sized(name, *room) for name, room in SIZES.items()}
     names |= near(source, folder, {} if files is None else files)
-    known = set(names)
+    known = set(names).union(TYPE.findall(source))
 
     source = ENUM.sub(
         as_enum, abstract(RAISES.sub(r"\1\2", ON.sub("", NEAR.sub("", EXPORT.sub("", source)))))

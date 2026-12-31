@@ -173,28 +173,22 @@ impl Plain<'_> {
             };
         }
 
+        if !local && !portable {
+            return format!("vec![std::sync::Arc::new(crn::Recorded({which:?}, {before}.to_string())) as crn::Prior]");
+        }
+        let first = if local {
+            format!("crn::LocalPrior::Local(std::rc::Rc::new({before}))")
+        } else {
+            format!("std::sync::Arc::new({before}) as crn::Prior")
+        };
+
         let rest = match which {
             "IoError" => format!("crn::io_previous(&{before})"),
             "ParseError" if self.program.needs.parse_history => format!("{before}.__prior()"),
-            _ if portable => "&[] as &[crn::Prior]".to_owned(),
-            _ => "&[]".to_owned(),
+            _ => return format!("vec![{first}]"),
         };
-
-        if local {
-            let rest = if portable {
-                format!(
-                    "({rest}).iter().cloned().map(crn::LocalPrior::Portable).collect::<Vec<_>>()"
-                )
-            } else {
-                format!("({rest}).to_vec()")
-            };
-            let first = format!("crn::LocalPrior::Local(std::rc::Rc::new({before}))");
-            return format!("{{ let mut prior = {rest}; prior.insert(0, {first}); prior }}");
-        }
-        if !portable {
-            return format!("vec![std::sync::Arc::new(crn::Recorded({which:?}, {before}.to_string())) as crn::Prior]");
-        }
-        format!("{{ let mut prior = ({rest}).to_vec(); prior.insert(0, std::sync::Arc::new({before}) as crn::Prior); prior }}")
+        let convert = if local && portable { ".map(crn::LocalPrior::Portable)" } else { "" };
+        format!("{{ let mut prior = {rest}.iter().cloned(){convert}.collect::<Vec<_>>(); prior.insert(0, {first}); prior }}")
     }
 }
 

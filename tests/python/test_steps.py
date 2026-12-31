@@ -12,13 +12,16 @@ from as_python import as_python
 from crates import to_rust
 
 STEPS = Path(__file__).resolve().parents[1] / "corpus" / "steps"
+RUST_OUTPUT = {"parse_history": "42\n", "parse_message": "plain\n"}
 PROGRAMS = [
-    one for one in sorted(STEPS.glob("*.crn")) if "def main():" in one.read_text(encoding="utf-8")
+    one
+    for one in sorted(STEPS.glob("*.crn"))
+    if one.stem not in RUST_OUTPUT and "def main():" in one.read_text(encoding="utf-8")
 ]
 
 
-@pytest.mark.parametrize("program", PROGRAMS, ids=lambda program: program.stem)
-def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
+def run_program(program: Path, fixed_folder: Path) -> str:
+    """The output of the compiled steps, or the error that prevents the program running."""
     ran = subprocess.run(
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
@@ -27,14 +30,29 @@ def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
         check=False,
     )
 
+    assert ran.returncode == 0, ran.stderr
+    return ran.stdout
+
+
+@pytest.mark.parametrize("name", RUST_OUTPUT)
+def test_rust_checks_the_error_history(name: str, fixed_folder: Path):
+    """Handwritten Rust checks the fields and concrete types of the errors."""
+    program = STEPS / f"{name}.crn"
+    assert "\n    rust:\n" in program.read_text(encoding="utf-8")
+    assert run_program(program, fixed_folder) == RUST_OUTPUT[name]
+
+
+@pytest.mark.parametrize("program", PROGRAMS, ids=lambda program: program.stem)
+def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
+    """The compiled program and its Python counterpart print the same lines."""
+    output = run_program(program, fixed_folder)
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         done = as_python(program.read_text(encoding="utf-8")).main()
         if done is not None:
             asyncio.run(done)
-    assert ran.returncode == 0, ran.stderr
-    assert len(ran.stdout.splitlines()) > 1
-    assert ran.stdout.splitlines() == said.getvalue().splitlines()
+    assert len(output.splitlines()) > 1
+    assert output.splitlines() == said.getvalue().splitlines()
 
 
 @pytest.mark.parametrize("plain", ["", "cases", "all"])
