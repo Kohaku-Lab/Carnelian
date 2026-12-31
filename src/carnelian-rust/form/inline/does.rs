@@ -50,6 +50,7 @@ pub fn itself(value: &Expr) -> Does {
 
         Expr::Help { helper, .. } if is_quiet_helper(*helper) => Does::Names,
         Expr::Help { .. } => Does::Acts,
+        Expr::Name(text) if is_constant(text) => Does::Nothing,
         Expr::Name(text) => of_code(text),
         Expr::Written(parts) => of_text(parts),
         Expr::BorrowMut(_) => Does::Acts,
@@ -58,6 +59,13 @@ pub fn itself(value: &Expr) -> Does {
         Expr::Format { prints: true, .. } => Does::Acts,
         _ => Does::Names,
     }
+}
+
+/// Whether this is the name of a constant, which is always the same.
+fn is_constant(text: &str) -> bool {
+    let last = text.rsplit("::").next().unwrap_or(text);
+    let is_letter = |one: char| one.is_ascii_uppercase() || one.is_ascii_digit() || one == '_';
+    last.starts_with(|one: char| one.is_ascii_uppercase()) && last.chars().all(is_letter)
 }
 
 /// What `form` itself writes around the rows of `contracts`, and changes nothing either.

@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use crate::form::plain::Plain;
 use crate::homes::Home;
+use crate::layout::{data_name, handle_name};
 use crate::program::Program;
 use crate::steps::Kind;
 use crate::types::Type;
@@ -19,6 +20,8 @@ pub struct Known {
     pub lists: HashSet<String>,
     /// Lists whose elements can be copied without running user code.
     pub copyable_lists: HashSet<String>,
+    /// The classes in Rust that have no type parameters, by their data and by their handles.
+    pub typed: HashSet<String>,
     /// The names that stay when their value is used, because it is copied.
     pub copied: HashSet<String>,
 }
@@ -27,6 +30,10 @@ impl Known {
     /// Those of a function whose lines are written.
     pub fn new(plain: &Plain<'_>) -> Self {
         let mut known = Self { cases: plain.cases().into_iter().collect(), ..Self::default() };
+        let all = plain.program.classes.iter().chain(&plain.program.others);
+        for class in all.filter(|class| class.generics.is_empty()) {
+            known.typed.extend([data_name(&class.name), handle_name(&class.name)]);
+        }
 
         for (slot, kept) in plain.body.slots.iter().enumerate() {
             let name = plain.names.of(slot).to_owned();

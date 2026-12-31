@@ -16,7 +16,19 @@ pub fn once(value: &Expr, lists: &HashSet<String>) -> Option<Expr> {
             matches!(text, Expr::Field { .. }).then(|| text.clone().method("clone", vec![]))
         }
 
-        // A list that was made right here is nobody else's.
+        // A text that is only looked at needs no copy.
+        ("as_str", []) => {
+            let is_text =
+                |text: &Expr| matches!(text, Expr::Text(_)) || asked(text, &["as_str"]).is_some();
+            let text = asked(on, &["to_owned"]).filter(|text| is_text(text));
+            let copy = asked(on, &["clone"]).map(|text| text.clone().method("as_str", vec![]));
+            text.cloned().or(copy)
+        }
+
+        // What was made right here is nobody else's.
+        ("clone", []) => {
+            matches!(&**on, Expr::Method { name, .. } if name == "map").then(|| (**on).clone())
+        }
         ("to_vec", []) => is_new(on).then(|| (**on).clone()),
         ("join", [Expr::Text(between)]) => {
             let part = asked(on, &["to_vec"]).filter(|part| is_slice(part))?;

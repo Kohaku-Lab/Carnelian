@@ -10,7 +10,9 @@ use crate::form::loops::{gathering, heads, walking, Sources};
 use crate::form::plain::{Places, Plain};
 use crate::form::questions::{asking, closing, handing, Known};
 use crate::form::rust::Stmt;
-use crate::form::tidy::{names, owned, same_names, sorting, texts, values};
+use crate::form::tidy::{
+    borrows, last_blocks, names, nothing, owned, same_names, sorting, texts, values,
+};
 use crate::homes::Homes;
 use crate::steps::Body;
 
@@ -27,6 +29,8 @@ pub struct Nicer {
     pub sorts: bool,
     /// Nothing has a name that is there for a while only.
     pub names: bool,
+    /// An object that several lines read is opened once.
+    pub borrows: bool,
     /// No value says something twice.
     pub values: bool,
     /// Texts stand in the templates that say them.
@@ -55,6 +59,7 @@ impl Nicer {
             inline: has("inline"),
             sorts: has("sorts"),
             names: has("names"),
+            borrows: has("borrows"),
             values: has("values"),
             texts: has("texts"),
 
@@ -188,6 +193,11 @@ impl Nicer {
     ) {
         if self.names {
             names(lines, temporary, places);
+            nothing(lines, temporary, &known.typed);
+        }
+
+        if self.borrows {
+            borrows(lines, temporary);
         }
         if self.names && self.inline {
             inline(lines, temporary, places);
@@ -201,8 +211,12 @@ impl Nicer {
         if self.values {
             values(lines, &known.lists);
         }
+
         if self.texts {
             texts(lines);
+        }
+        if self.values {
+            last_blocks(lines);
         }
     }
 }

@@ -1,0 +1,82 @@
+"""Reads several fields of one object, with and without a change in between."""
+
+
+class Mark:
+    """A number that says when it is compared."""
+
+    n: int
+
+    def __eq__(self, other: Mark) -> bool:
+        print("asked", self.n, other.n)
+        return self.n == other.n
+
+
+class Account:
+    """Two amounts and a mark."""
+
+    left: int
+    right: int
+    mark: Mark
+    before: Account | None = None
+
+    def total(self) -> int:
+        """Both amounts."""
+        return self.left + self.right
+
+    def grow(mutable self) -> int:
+        """Changes one amount, and gives the other."""
+        self.left += 10
+        return self.right
+
+
+def between(mutable one: Account) -> str:
+    """The first amount is read before the change, and the second one behind it."""
+    first = one.left
+    given = one.grow()
+    second = one.left
+    return f"{first} {given} {second} {one.right}"
+
+
+def alike(one: Account, other: Account) -> bool:
+    """Compares marks, which says something, between two reads."""
+    left = one.left
+    same = one.mark == other.mark
+    return same and left == other.left
+
+
+def renewed(mutable one: Account) -> int:
+    """Another object under the same name between two reads."""
+    left = one.left
+    one = Account(left * 2, one.right, one.mark)
+    return left + one.left + one.right
+
+
+def called(mutable one: Account) -> int:
+    """A method that changes the object stands between two reads, in one line and in two."""
+    whole = one.left + one.grow() + one.left
+    left = one.left
+    right = one.grow() + one.left
+    return whole * 1000 + left * 10 + right
+
+
+def shown(one: Account) -> str:
+    """Amounts of an object and of the one before it."""
+    if one.before is None:
+        return f"{one.left} {one.right}"
+    return f"{one.left} {one.right} {one.before.left} {one.before.right}"
+
+
+def main():
+    """Reads, changes and reads again."""
+    home = Account(1, 2, Mark(3))
+    one = Account(1, 2, Mark(5))
+    print(one.total(), between(one), one.total())
+    print(alike(one, Account(11, 2, Mark(5))), alike(one, home))
+    print(renewed(one), one.left, one.right)
+    print(home.left, home.right, home.mark.n)
+    print(shown(one), shown(Account(7, 8, Mark(1), one)))
+    other = Account(1, 2, Mark(1))
+    print(called(other))
+    changed = Account(0, 0, Mark(0), one)
+    one.grow()
+    print(shown(changed), changed.total())

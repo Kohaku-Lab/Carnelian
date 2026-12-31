@@ -17,7 +17,7 @@ mod moving;
 mod naming;
 mod said;
 
-pub use does::{does, holds, may_stop, only_names, takes_any, Does};
+pub use does::{does, holds, itself, may_stop, only_names, takes_any, Does};
 pub use keeping::stays_changing;
 pub use leftover::leftover;
 pub use moving::{inline, put_in};
