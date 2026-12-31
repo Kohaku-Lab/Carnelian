@@ -1,13 +1,15 @@
 //! Functions and methods: arguments come over, and the result goes back.
 
+use crate::backend::python::functions::arguments::{around, call};
 use crate::backend::python::functions::identity;
-use crate::backend::python::functions::params::{given, signature, taken};
+use crate::backend::python::functions::params::{signature, taken};
 use crate::backend::python::functions::special::{
     as_asked, entered, is_special, more_params, other_result,
 };
+use crate::backend::python::handed;
 use crate::backend::rust::{doc, Rust};
-use crate::form::rust::{Owns, PyFunction, PyParam, Way};
-use crate::program::{MethodKind, Passing};
+use crate::form::rust::{Owns, PyFunction, PyParam};
+use crate::program::MethodKind;
 use crate::types::Type;
 
 /// Writes a function, or a method of `class`.
@@ -34,15 +36,16 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     line(deep, &head(one, class.is_some()));
 
     // What stands before the call and after it.
-    let (before, after) = around(one);
-    before.iter().for_each(|text| line(deep + 1, text));
-
+    let (mut before, after) = around(one);
     let call = with_handle(one, call(one, class));
-    let mut ran = match one.detached {
+    let ran = match one.detached {
         Some(numbered) => super::detached::run(one, &call, numbered),
         None if one.releases => format!("crn::run(|| {})", detached(one, call)),
         None => format!("crn::run(|| {call})"),
     };
+
+    let mut ran = handed::run(one, ran, &mut before);
+    before.iter().for_each(|text| line(deep + 1, text));
     if !after.is_empty() {
         let given = free(one, "given");
         line(deep + 1, &format!("let {given} = {ran};"));
@@ -56,14 +59,23 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
         ran = format!("{ran}?.map_err(|error| raised({py}, &error))");
     }
 
-    if identity::tracks(one) && identity::count(&one.gives) > 0 {
-        ran = identity::result(one, &ran, &py);
-    } else if !goes_as_it_is(one) {
-        ran = format!("{ran}?.to_python({py}, crn::Owns::{:?})", one.owns);
-    }
+    ran = over(one, ran, &py);
     ran = as_asked(&one.name, ran, &py);
     line(deep + 1, &ran);
     line(deep, "}");
+}
+
+/// What Python gets of the result, where `ran` is the call as a `PyResult`.
+fn over(one: &PyFunction, ran: String, py: &str) -> String {
+    if let Some(gives) = handed::result(one, &ran, py) {
+        gives
+    } else if identity::tracks(one) && identity::count(&one.gives) > 0 {
+        identity::result(one, &ran, py)
+    } else if !goes_as_it_is(one) {
+        format!("{ran}?.to_python({py}, crn::Owns::{:?})", one.owns)
+    } else {
+        ran
+    }
 }
 
 /// A call whose collection handles cannot cross the boundary of the detached closure.
@@ -153,6 +165,7 @@ fn head(one: &PyFunction, is_method: bool) -> String {
     let needs_py = !goes_as_it_is(one)
         || !one.raises.is_empty()
         || one.releases
+        || handed::needs_py(one)
         || delayed && one.params.iter().any(identity::later);
     let interpreter = needs_py.then(|| format!("{}: pyo3::Python<'_>", free(one, "py")));
 
@@ -168,115 +181,6 @@ fn head(one: &PyFunction, is_method: bool) -> String {
     };
     let word = if is_special(one) { "" } else { "call_" };
     format!("fn {word}{}({}) -> pyo3::PyResult<{gives}> {{", one.name, params.join(", "))
-}
-
-/// The lines before the call, which get what can be changed, and those that give it back.
-pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
-    let (mut before, mut after) = (Vec::new(), Vec::new());
-    let (me, itself) = (free(one, "me"), free(one, "self_"));
-
-    if identity::tracks(one) {
-        identity::prepare(one, &mut before, &mut after);
-    } else {
-        identity::check_arguments(&mut before, &one.params, &itself);
-    }
-
-    // What can be changed.
-    match (one.changes, one.meets_itself) {
-        _ if one.on_handle => before.push(format!("let {me} = &self.value;")),
-        (_, true) => before.push(format!("let {me} = {itself}.changed()?;")),
-        (true, _) => before.push(format!("let {me} = self.changed()?;")),
-        _ => {}
-    }
-
-    for param in &one.params {
-        argument(one, param, &mut before, &mut after);
-    }
-    (before, after)
-}
-
-/// Preparation and writeback for a parameter not read by the identity table.
-fn argument(one: &PyFunction, param: &PyParam, before: &mut Vec<String>, after: &mut Vec<String>) {
-    if (identity::many(&one.params) || identity::tracks(one) && param.way.is_changed())
-        && identity::count(&param.ty) != 0
-    {
-        return;
-    }
-
-    let (name, now) = (&param.name, now(one, param));
-    let ty = &param.rust;
-    match param.passing {
-            Passing::Args => before.push(format!("let {name}: {ty} = crn::FromPython::from_python({name}.as_any())?;")),
-            Passing::Options => before.push(format!("let {name}: {ty} = match {name} {{ Some(d) => crn::FromPython::from_python(d.as_any())?, None => carnelian_std::Dict::new() }};")),
-            _ => {}
-        }
-
-    match param.way {
-        Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
-        Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
-            let shared = !one.releases || one.detached.is_some();
-            let change = if shared { "" } else { "mut " };
-            before.push(format!("let {change}{now} = crn::changing::<{ty}>({name})?;"));
-
-            let kind = match param.way {
-                Way::ChangedList => "list",
-                Way::ChangedDict => "dict",
-                _ => "set",
-            };
-            let read = if shared { ".borrow()" } else { "" };
-            after.push(format!("crn::{kind}_changed({name}, &{now}{read})?;"));
-        }
-        _ => {}
-    }
-}
-
-/// The call of the function in Rust.
-pub fn call(one: &PyFunction, class: Option<&str>) -> String {
-    let releases = one.releases && one.detached.is_none();
-
-    let args = one.params.iter().map(|param| match param.way {
-        Way::Value => given(param),
-        Way::Look if param.is_view && !releases => format!("&{}.borrow()", given(param)),
-        Way::Look
-            if releases
-                && !param.is_view
-                && matches!(param.ty, Type::List(_) | Type::Dict(..) | Type::Set(_)) =>
-        {
-            format!("&crn::held({})", given(param))
-        }
-        Way::Look => format!("&{}", given(param)),
-
-        Way::Maybe => {
-            let method = if param.ty.bare().is_slice() { "as_deref" } else { "as_ref" };
-            format!("{}.{method}()", given(param))
-        }
-
-        Way::Text => param.name.clone(),
-        Way::ChangedObject => format!("&mut {}.borrow_mut()", param.name),
-        Way::Object if one.releases => param.name.clone(),
-        Way::Object => format!("&{}.value", param.name),
-
-        Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
-            let temp = now(one, param);
-            match (releases, param.is_view) {
-                (true, false) => temp,
-                (false, true) => format!("&mut {temp}.borrow_mut()"),
-                (false, false) => format!("&{temp}"),
-                _ => format!("&mut {temp}"),
-            }
-        }
-    });
-    let args = args.collect::<Vec<String>>().join(", ");
-
-    let of = match (class, one.method_kind, one.changes) {
-        (None, _, _) => "super::".to_owned(),
-        (Some(class), MethodKind::Static | MethodKind::Class, _) => format!("super::{class}::"),
-        (Some(_), MethodKind::Instance, _) if one.on_handle || one.changes => {
-            format!("{}.", free(one, "me"))
-        }
-        (Some(_), MethodKind::Instance, _) => "self.value.".to_owned(),
-    };
-    format!("{of}{}({args})", one.rust)
 }
 
 /// A name that no parameter has.

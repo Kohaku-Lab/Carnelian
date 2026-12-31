@@ -233,15 +233,16 @@ def test_an_object_that_is_handed_over_is_an_ordinary_one(views: ModuleType):
         views.found(-1)
 
 
-def test_own_fields_look_like_others(views: ModuleType):
+def test_own_fields_change_where_they_are(views: ModuleType):
     ann = views.Player(1)
     scores = views.Scores([1], {"a": 1}, [ann], [[1]])
     scores.grow()
     ann.hp = 5
     assert (scores.all, scores.by_name) == ([1, 9], {"a": 1, "new": 9})
     assert scores.players[0].hp == 5 and scores.more == [[1]]
-    with pytest.raises(TypeError, match="copy"):
-        scores.all.append(3)
+    scores.all.append(3)
+    scores.by_name["b"] = 2
+    assert (scores.all, scores.by_name) == ([1, 9, 3], {"a": 1, "new": 9, "b": 2})
 
     scores.all, scores.more = [7], None
     assert scores.all == [7] and scores.more is None

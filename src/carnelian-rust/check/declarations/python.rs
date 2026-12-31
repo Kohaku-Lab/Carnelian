@@ -45,7 +45,7 @@ impl Checker {
         for (variant, (_, head)) in one.variants.iter().zip(&heads) {
             for (written, part) in variant.parts.iter().zip(&head.params) {
                 self.goes_to_python(&part.ty, written.ty.name.span);
-                self.field_for_python(part, written.ty.name.span);
+                self.variant_for_python(part, written.ty.name.span);
                 self.python_param_name(&written.name);
             }
         }
@@ -215,7 +215,9 @@ impl Checker {
             _ => false,
         };
 
-        if param.mode == Mode::Mutable && can_change_inside {
+        // Only the list or dict of an object can be lent to be changed, which Python sees.
+        let is_there = param.is_view && param.ty.has_own_parts();
+        if param.mode == Mode::Mutable && can_change_inside && !is_there {
             let message = format!("Python would not see what changes inside of `{}`", param.name);
             let write = format!("-> {}:", param.ty);
             self.wrong_type(span, message, "give the new one back", write);

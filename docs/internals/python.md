@@ -86,6 +86,40 @@ A list can come twice in one call. In Rust it has to be one list then, too. Wher
 Two arguments that are only read may convert the same list to different types. A `mutable` one may not, and it may not be a
 `view` at the same time.
 
+## What stands right inside of something else
+
+Such a thing has no pointer. So a class whose objects something in the project has as its own (`Needs::hands_over`, which knows all
+files) holds a `Held` in Python: a pointer, a place, or why there is nothing any more. Other classes hold the pointer itself.
+`carnelian_std::own::handed` has all of it, and the list and the dict that Python gets, so that one class serves every file.
+`backend/python/handed/` writes what depends on the program.
+
+**A place** is a name as Carnelian has them (`Field`, `Item`, `Entry`), noted among the names of the thing. Two things differ:
+
+- It gives way. What moves something asks for the names of Carnelian, which stop it, and then ends those of Python with its line.
+  All that can stop comes before the first name ends.
+- For the time of a call it is pinned, and stops a move like any other name.
+
+**To put an object somewhere** has four steps for everything that one call or one change moves, of all types together
+(`Part`):
+
+1. `convert` each argument. That may run code of Python. A list or tuple of objects is only noted.
+2. `ask` for each. The lists are read now. Everything that may refuse does so here.
+3. `take` each. This cannot fail.
+4. `becomes`: the object of Python stands for its new place.
+
+From the first `ask` to the last `becomes`, no code of Python runs and the thread stays attached. The lines that the compiler writes
+there have to keep that.
+
+`Names::cells` knows the objects of Python for the parts of a thing. Before a thing leaves its pointer, each holder of the pointer and
+of each name has to be one of these, or a name that goes on from there. If one is not, `ask` refuses. A name let go on a
+detached thread stays, and refuses for good.
+
+**A list of Python for a `view list[own T]`** is not one stretch of memory, so the function gets copies. `crn::lend` borrows
+every source until the call is over, so that a copy is never different from it.
+
+Which arguments may be a place follows from the type in the signature: `&dyn At<T>`, `&T` or `&mut T`. A function that may keep an
+object takes the handle, which a place does not have (`placing` in `handed/calls.rs`).
+
 ## The lock of Python
 
 The pointers count without atomics and check that the thread is attached to Python. That needs one CPython with a GIL in the

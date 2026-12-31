@@ -74,6 +74,8 @@ pub struct Needs {
     pub goes_to_python: bool,
     /// The types of things that stand right in something else, or are lent from there, as a program writes them.
     pub placed: BTreeSet<String>,
+    /// Those of them that something holds as its own. Python has no pointer to such a thing.
+    pub handed: BTreeSet<String>,
     /// Views that receive directly stored elements at a call site.
     pub cells: BTreeSet<CellId>,
 }
@@ -106,6 +108,7 @@ impl Needs {
         self.owns_objects |= program.needs.owns_objects;
         self.goes_to_python |= program.needs.goes_to_python;
         self.placed.extend(program.needs.placed.iter().cloned());
+        self.handed.extend(program.needs.handed.iter().cloned());
         self.cells.extend(program.needs.cells.iter().cloned());
         program.library.values().for_each(|one| self.note(&one.0));
     }
@@ -116,10 +119,16 @@ impl Needs {
     pub fn places(&self, class: &str) -> bool {
         self.placed.iter().any(|one| one.split('[').next() == Some(class))
     }
+
+    /// Whether something in the project has such an object as its own, or may have one.
+    pub fn hands_over(&self, class: &str) -> bool {
+        let name = |one: &String| one.trim_end_matches(" | None").split('[').next() == Some(class);
+        self.handed.iter().any(name)
+    }
 }
 
-/// The types of the things that a program puts right into something else, or lends from there.
-pub fn placed(program: &Program) -> BTreeSet<String> {
+/// The types of the things that a program puts right into something else.
+pub fn handed(program: &Program) -> BTreeSet<String> {
     let found = RefCell::new(BTreeSet::new());
     let look = |ty: &Type| {
         ty.has(&|one| {
@@ -138,12 +147,16 @@ pub fn placed(program: &Program) -> BTreeSet<String> {
         class.fields.iter().for_each(|field| look(&field.ty));
     }
     program.consts.iter().for_each(|one| look(&one.value.ty));
+    found.into_inner()
+}
 
+/// The same, with those that it lends from there.
+pub fn placed(program: &Program) -> BTreeSet<String> {
     let vars = program.all_functions().flat_map(|(function, _)| &function.vars);
     let lent = vars.filter(|var| var.is_view && matches!(var.ty, Type::Class(..)));
     let lent: Vec<_> = lent.map(|var| var.ty.to_string()).collect();
 
-    let mut placed = found.into_inner();
+    let mut placed = handed(program);
     placed.extend(lent);
     placed
 }

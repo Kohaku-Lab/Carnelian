@@ -8,7 +8,7 @@ use crate::check::declarations::shaped::{constants, held, joined, kinds, makers,
 use crate::check::near::{Exports, Near};
 use crate::diagnostics::Diagnostic;
 use crate::imports::Apis;
-use crate::program::{placed, Needs, Program};
+use crate::program::{handed, placed, Needs, Program};
 use crate::source::SourceFile;
 use crate::syntax::tree::{self, Item, Origin};
 use crate::types::Type;
@@ -183,6 +183,7 @@ impl Checker {
             owns_objects: self.owns_objects,
             goes_to_python: program.needs.goes_to_python,
             placed: placed(program),
+            handed: handed(program),
             cells: Default::default(),
         }
     }

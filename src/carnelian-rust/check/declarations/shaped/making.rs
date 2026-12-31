@@ -10,7 +10,7 @@ use crate::check::flow::given_everywhere;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::source::Span;
 use crate::syntax::tree::{
-    Arg, Class, Expr, ExprKind, Function, Item, Name, Param, Stmt, StmtKind,
+    Arg, Class, Expr, ExprKind, Function, Item, Name, Param, Stmt, StmtKind, TypeName,
 };
 
 /// The name of the method that makes an object.
@@ -158,13 +158,18 @@ fn not_whole(span: Span) -> Diagnostic {
     wrong.or("do this in a function that makes one", "def made(...):")
 }
 
+/// The type of a field for the name that has its value before there is an object. A name says no `own`.
+fn local_type(field: &Param) -> TypeName {
+    TypeName { is_own: false, ..field.ty.clone() }
+}
+
 /// Lets each line that gives a field its value say the type of that field, and finds what ends too soon.
 fn given(lines: &mut [Stmt], fields: &[Param], wrong: &mut Vec<Diagnostic>) {
     for line in lines {
         match &mut line.kind {
             StmtKind::Put { place: Expr { kind: ExprKind::Name(name), span }, value } => {
                 let field = fields.iter().find(|field| name[5..] == field.name.text);
-                let ty = field.map(|field| field.ty.clone());
+                let ty = field.map(local_type);
                 let name = Name { text: name.clone(), span: *span };
                 line.kind = StmtKind::Assign { name, ty, value: value.clone() };
             }
@@ -206,7 +211,7 @@ fn with_defaults(checker: &Checker, method: &mut Function, fields: &[Param]) {
 
     let first = fields.iter().filter(is_open).filter_map(|field| {
         let name = Name { text: format!("self.{}", field.name.text), ..field.name.clone() };
-        let ty = Some(field.ty.clone());
+        let ty = Some(local_type(field));
         let value = checker.field_default(field.default.as_ref()?);
         Some(Stmt { kind: StmtKind::Assign { name, ty, value }, span: method.name.span })
     });

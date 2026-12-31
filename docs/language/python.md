@@ -63,9 +63,36 @@ print(tea.tags)  # ['green']
 `tea.tags.append("green")` would edit a copy, so it raises `TypeError`. Likewise, changing a list after passing
 it to a constructor does not change the object. A result marked `view` in Carnelian is an ordinary value in Python.
 
-An `own` field with values, such as `own list[int]`, or with a list of objects, `own list[Player]`, reads the same way.
-Python cannot reach yet an object that stands right in a field, a list or a dict, as in `lead: own Player` or
-`list[own Player]`: leave out that `own`, or begin the name of the field with `_` and give it a default.
+## What an object owns
+
+A field marked [`own`](README.md#to-hand-over) is used where it is, so every change is a change of the object. Here `Team` has
+`lead: own Player` and `players: own list[own Player]`:
+
+```py
+team.players[0].hp = 5
+team.players.append(Player("Eve"))
+team.players.sort(key=lambda player: player.hp)
+```
+
+Such a list or dict has the methods of a `list` or `dict` of Python. It is a `MutableSequence` or `MutableMapping`, and
+`list(team.players)` makes a real list, for `json.dumps` for example. A slice cannot be assigned. A set is still a copy.
+
+**An object put there goes on as that place.** After `team.lead = ann`, changing `ann.hp` changes `team.lead.hp`. An object
+has one such place: when it is in another one already, or something else holds it, Python raises `TypeError`, nothing has
+changed, and `copy.copy(ann)` gives one that can go there.
+
+**An `own` parameter takes the object away.** After `retire(ann)`, using `ann` raises `RuntimeError`. Call
+`retire(copy.copy(ann))` to keep it.
+
+**A name for a place ends when something moves there.** After `eve = team.players[2]`, removing the first player moves all behind
+it. Using `eve` then raises `RuntimeError` with the line that moved it, while a plain Python list would go on. Look it up
+again, as `team.players[1]`. Replacing, sorting and clearing end the names of what they move; appending and changing end none.
+
+A function that may keep an object, such as `-> list[Player]` of its argument, needs one that stands alone. For a `list[own
+Player]`, a function that only looks takes a list of Python as well, and until it returns nobody can change those objects.
+A `mutable players: view list[own Player]` takes only the list of an object. A function that only looks at or changes a dict of
+such objects takes only the dict of an object. Give a list, tuple or iterator of such objects, not another kind of
+collection.
 
 | In Carnelian | In Python |
 |---|---|

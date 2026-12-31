@@ -1,0 +1,22 @@
+# Things that stand right inside of others, in several files that Python uses.
+[package]
+name = "own_python"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+name = "own_python"
+crate-type = ["cdylib"]
+
+[features]
+python = ["dep:pyo3", "carnelian-std/python"]
+
+[dependencies]
+carnelian-std = { path = "../../../src/carnelian-std", features = ["own"] }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"], optional = true }
+
+[build-dependencies]
+carnelian = { path = "../../.." }

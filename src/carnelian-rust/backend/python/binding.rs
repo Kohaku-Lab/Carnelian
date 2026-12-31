@@ -4,6 +4,7 @@ use crate::backend::python::classes::class;
 use crate::backend::python::enums::{class_of, enumeration};
 use crate::backend::python::errors::errors;
 use crate::backend::python::functions::{function, needed};
+use crate::backend::python::handed;
 use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
 use crate::form::rust::{Binding, PyNear};
@@ -48,7 +49,8 @@ pub mod python {
 ";
     out.line(0, head.trim_end(), None);
 
-    if one.has_own_fields {
+    let has_places = handed::needed(one);
+    if one.has_own_fields || has_places {
         out.line(1, "#[allow(unused_imports)]", None);
         out.line(1, "use carnelian_std::own::At as _;", None);
     }
@@ -66,6 +68,9 @@ pub mod python {
     }
     one.enums.iter().for_each(|one| enumeration(out, one));
     one.near.iter().for_each(|one| near(out, one));
+    if has_places {
+        handed::values(out, one);
+    }
 
     for name in &one.distinct {
         out.line(0, "", None);
@@ -103,6 +108,9 @@ fn support(out: &mut Rust, one: &Binding) {
         out.line(2, body(source), None);
     }
 
+    if handed::needed(one) {
+        handed::support(out);
+    }
     if needed(one) {
         for source in OBJECTS {
             out.line(0, "", None);
@@ -172,7 +180,8 @@ fn near(out: &mut Rust, one: &PyNear) {
         let text = filled(NEAR, &[("GET", get), ("TYPE", &one.rust), ("BINDING", &one.binding)]);
         out.line(1, &text, None);
     }
-    if let Some(data) = &one.data {
+    handed::near(out, one);
+    if let Some(data) = one.data.as_ref().filter(|_| !one.is_handed) {
         out.line(0, "", None);
         let text = filled(NEAR_DATA, &[("TYPE", data), ("BINDING", &one.binding)]);
         out.line(1, &text, None);

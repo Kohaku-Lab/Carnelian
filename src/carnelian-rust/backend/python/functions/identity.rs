@@ -8,6 +8,7 @@ use crate::types::Type;
 /// How many handles may occur in a value, up to the first possible repetition.
 pub fn count(ty: &Type) -> usize {
     match ty {
+        ty if ty.has_own_parts() => 0,
         Type::Maybe(inner) | Type::Own(inner) => count(inner),
         Type::Tuple(parts) => parts.iter().map(count).sum(),
         Type::List(inner) | Type::Dict(_, inner) => 1 + count(inner),
@@ -18,7 +19,8 @@ pub fn count(ty: &Type) -> usize {
 
 /// Whether more than one container can cross the boundary in these values.
 pub fn many(fields: &[PyParam]) -> bool {
-    fields.iter().map(|field| count(&field.ty)).sum::<usize>() > 1
+    let fields = fields.iter().filter(|field| !field.way.is_placed());
+    fields.map(|field| count(&field.ty)).sum::<usize>() > 1
 }
 
 /// Whether either direction of a call needs to recognize a repeated handle.

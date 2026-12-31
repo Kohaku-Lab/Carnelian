@@ -1,6 +1,7 @@
 //! Classes: the object of Rust in one of Python.
 
 use crate::backend::python::functions::{self, function, given, many, signature};
+use crate::backend::python::handed;
 use crate::backend::python::template::filled;
 use crate::backend::rust::{doc, Rust};
 use crate::form::rust::{PyClass, PyConst, PyParam};
@@ -18,8 +19,12 @@ pub fn class(out: &mut Rust, one: &PyClass) {
 
     // The object.
     let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
+    let value = match one.is_handed {
+        true => handed::holds(one),
+        false => format!("super::{name}"),
+    };
     let holder = format!(
-        "#[pyo3::pyclass(name = {:?}, frozen)]\n{allow}pub struct {name} {{\n    value: super::{name},\n}}",
+        "#[pyo3::pyclass(name = {:?}, frozen)]\n{allow}pub struct {name} {{\n    value: {value},\n}}",
         one.python
     );
 
@@ -73,8 +78,14 @@ fn make(out: &mut Rust, one: &PyClass) {
     }
 
     let fields = one.taken();
-    let (params, prepare) = functions::fields(&fields);
+    let (mut params, mut prepare) = functions::fields(&fields);
     let names: Vec<String> = fields.iter().map(given).collect();
+
+    let is_placed = fields.iter().any(|field| field.way.is_placed());
+    if is_placed {
+        params = format!("py_: pyo3::Python<'_>, {params}");
+        prepare.extend(handed::constructor(one, &fields, &names));
+    }
 
     out.line(2, "#[new]", origin);
     out.line(2, &signature(&fields, None), origin);
@@ -82,6 +93,9 @@ fn make(out: &mut Rust, one: &PyClass) {
     out.line(2, &format!("fn new({params}) -> {result} {{"), origin);
     prepare.iter().for_each(|line| out.line(3, line, origin));
 
+    if is_placed {
+        return out.line(2, "}", origin);
+    }
     let value = format!("super::{}::new({})", one.name, names.join(", "));
     let made = format!("Self::wrap({value})");
     let made = if prepare.is_empty() { made } else { format!("Ok({made})") };
@@ -92,6 +106,16 @@ fn make(out: &mut Rust, one: &PyClass) {
 /// Writes how Python reads and sets a field.
 fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
     let (python, name) = (field.python(), &field.name);
+
+    let allow = if python.bytes().any(|b| b.is_ascii_uppercase()) {
+        "#[allow(non_snake_case)]\n"
+    } else {
+        ""
+    };
+
+    if field.way.is_placed() {
+        return handed::property(out, field, class, allow);
+    }
 
     let (ty, value) = if many(std::slice::from_ref(field)) {
         let path = functions::route(&field.ty);
@@ -104,23 +128,26 @@ fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
         (field.rust.clone(), "value".to_owned())
     };
 
-    let allow = if python.bytes().any(|b| b.is_ascii_uppercase()) {
-        "#[allow(non_snake_case)]\n"
-    } else {
-        ""
+    // What can stand somewhere is found first. Its place is there until the value has gone over.
+    let (find, me) = match class.is_handed {
+        true => ("let me = crn::live(&self.value)?;\n    ", "me"),
+        false => ("", "self.value"),
     };
+    let mut get = functions::property(field, &format!("{me}.borrow().{name}"));
+    if class.is_handed {
+        get = format!("let value = {get};\n    value");
+    }
 
-    let get = functions::property(field, &format!("self.value.borrow().{name}"));
     let text = format!(
         "\
 #[getter]
 {allow}fn get_{python}(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {{
-    {get}
+    {find}{get}
 }}
 
 #[setter]
 {allow}fn set_{python}(&self, value: {ty}) -> pyo3::PyResult<()> {{
-    self.value.borrow_mut().{name} = {value};
+    {find}{me}.borrow_mut().{name} = {value};
     Ok(())
 }}"
     );
@@ -133,8 +160,14 @@ fn every_class(out: &mut Rust, one: &PyClass) {
     let says = |name: &str| one.methods.iter().any(|method| method.name == name);
 
     if one.is_equal && !says("__eq__") {
-        let text = "fn __eq__(&self, other: &Self) -> bool {\n    self.value == other.value\n}\n";
-        out.line(2, text, origin);
+        match one.is_handed {
+            true => handed::equal(out, one),
+            false => {
+                let text =
+                    "fn __eq__(&self, other: &Self) -> bool {\n    self.value == other.value\n}\n";
+                out.line(2, text, origin);
+            }
+        }
     }
 
     if !says("__repr__") {
@@ -162,6 +195,10 @@ fn __repr__(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<String> {{
 
 /// How an explicit Python copy becomes independent of its source.
 fn copies(out: &mut Rust, one: &PyClass) {
+    if one.is_handed {
+        return handed::copies(out, one);
+    }
+
     let text = "\
 fn __copy__(&self) -> Self {
     Self::wrap(carnelian_std::Apart::apart(&self.value))
@@ -175,6 +212,9 @@ fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {
 
 /// Writes conversions for the shared handle and its data.
 fn handles(out: &mut Rust, one: &PyClass) {
+    if one.is_handed {
+        return handed::class(out, one);
+    }
     let text = filled(SHARED, &[("TYPE", &one.name)]);
 
     let look = match one.owns_parts {

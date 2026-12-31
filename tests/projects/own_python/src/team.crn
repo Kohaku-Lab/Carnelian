@@ -1,0 +1,19 @@
+"""A team that has its players right in it."""
+
+from .player import Player
+
+export Team, only, largest to python
+
+
+class Team:
+    lead: own Player
+    all: own list[own Player] = []
+    by: own dict[str, own Player] = {}
+
+
+def only(p: own Player) -> own list[own Player]:
+    return [p]
+
+
+def largest(xs: view list[own Player]) -> int:
+    return max(p.hp for p in xs)

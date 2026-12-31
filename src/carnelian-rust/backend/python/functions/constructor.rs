@@ -1,8 +1,10 @@
 //! A class whose constructor is a user-written method.
 
-use crate::backend::python::functions::calling::{around, call, free};
+use crate::backend::python::functions::arguments::{around, call};
+use crate::backend::python::functions::calling::free;
 use crate::backend::python::functions::identity::many;
 use crate::backend::python::functions::params::{signature, taken};
+use crate::backend::python::handed;
 use crate::backend::rust::Rust;
 use crate::form::rust::PyFunction;
 
@@ -12,17 +14,20 @@ pub fn made(out: &mut Rust, one: &PyFunction) {
     let delayed = many(&one.params);
     let params = one.params.iter().map(|p| taken(p, delayed));
     let py = free(one, "py");
-    let token = (delayed || !one.raises.is_empty()).then(|| format!("{py}: pyo3::Python<'_>"));
+    let token = (delayed || !one.raises.is_empty() || handed::needs_py(one))
+        .then(|| format!("{py}: pyo3::Python<'_>"));
     let params: Vec<String> = token.into_iter().chain(params).collect();
 
     out.line(2, "#[new]", origin);
     out.line(2, &signature(&one.params, None), origin);
     out.line(2, &format!("fn new({}) -> pyo3::PyResult<Self> {{", params.join(", ")), origin);
 
-    let (before, after) = around(one);
+    let (mut before, after) = around(one);
+    let ran = format!("crn::run(|| {})", call(one, None));
+    let ran = handed::run(one, ran, &mut before);
     before.iter().for_each(|text| out.line(3, text, origin));
     let result = free(one, "result");
-    out.line(3, &format!("let {result} = crn::run(|| {});", call(one, None)), origin);
+    out.line(3, &format!("let {result} = {ran};"), origin);
     after.iter().for_each(|text| out.line(3, text, origin));
 
     let check = if one.raises.is_empty() {

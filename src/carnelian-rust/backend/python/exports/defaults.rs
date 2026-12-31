@@ -24,7 +24,7 @@ impl Interface<'_> {
                 | Expr::Filled { .. }
         );
 
-        if literal && param.mode != Mode::Take {
+        if literal && param.mode != Mode::Take && !way.is_placed() {
             value = Expr::call("crn::held", value);
         } else if way != Way::Text && matches!(value, Expr::Text(_)) && param.ty == Type::Str {
             value = value.to_text();

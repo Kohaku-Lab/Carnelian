@@ -1,6 +1,6 @@
 //! Methods such as `__add__`, which Python calls by itself and asks for something of its own.
 
-use crate::form::rust::PyFunction;
+use crate::form::rust::{OnPlace, PyFunction};
 
 /// Whether Python calls a method by itself. PyO3 knows it by its name then.
 pub fn is_special(one: &PyFunction) -> bool {
@@ -72,10 +72,15 @@ pub fn as_asked(name: &str, ran: String, py: &str) -> String {
 
 /// An `__enter__` that gives the object itself, which has to be that of Python.
 pub fn entered(one: &PyFunction) -> [String; 3] {
-    let (me, ty, get) = match one.on_handle {
-        true => ("me", "pyo3::PyRef<'_, Self>", "&me.value"),
-        false => ("mut me", "pyo3::PyRefMut<'_, Self>", "me.changed()?"),
+    let (me, ty, get) = match (&one.on_place, one.on_handle) {
+        (Some(OnPlace::Handle(handle)), _) => {
+            let get = format!("super::crn::{handle}(crn::pointer(&me.value)?)");
+            ("me", "pyo3::PyRef<'_, Self>", get)
+        }
+        (_, true) => ("me", "pyo3::PyRef<'_, Self>", "&me.value".to_owned()),
+        (_, false) => ("mut me", "pyo3::PyRefMut<'_, Self>", "me.changed()?".to_owned()),
     };
+
     [
         format!("fn {}({me}: {ty}) -> pyo3::PyResult<{ty}> {{", one.name),
         format!("    let object = {get};\n    crn::run(|| object.{}())?;\n    Ok(me)", one.rust),

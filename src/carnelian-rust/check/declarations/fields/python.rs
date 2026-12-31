@@ -1,4 +1,4 @@
-//! What Python cannot reach: a thing that stands right inside of another one has no pointer to hold.
+//! What Python cannot reach of the things that stand right inside of others.
 
 use crate::check::checker::{Checker, Head};
 use crate::program::{Mode, Param};
@@ -16,43 +16,85 @@ impl Checker {
         }
     }
 
-    /// Refuses a field with a thing right in it. A list of values that never change is read as a copy anyway.
+    /// Refuses a field that has such a thing where Python finds no way to it.
     pub fn field_for_python(&mut self, field: &Param, span: Span) {
+        let is_reached = match field.ty.bare() {
+            Type::Own(inner) => !field.boxed && has_fixed_keys(inner) && reaches(inner),
+            ty => !has_parts(ty),
+        };
+        if is_reached {
+            return;
+        }
+
+        // The object can have the list itself, too. Then Python finds everything through the object.
+        let owned = Type::Own(Box::new(field.ty.clone()));
+        if field.ty.has_own_parts() && has_fixed_keys(&owned) && reaches(&owned) {
+            let message = unreached(&field.name);
+            return self.wrong_type(span, message, "let the object own it", owned.to_string());
+        }
+        self.out_of_reach(&field.name, &field.ty, span);
+    }
+
+    /// Refuses the same in what a variant of an enum holds. Python has a copy of that.
+    pub fn variant_for_python(&mut self, field: &Param, span: Span) {
         let is_object = matches!(field.ty.bare(), Type::Own(of) if is_object(of.bare()));
         if is_object || has_parts(&field.ty) {
             self.out_of_reach(&field.name, &field.ty, span);
         }
     }
 
-    /// Refuses a parameter that would share such things. One that is lent or handed over has a copy.
+    /// Refuses a parameter with such things deeper in it than a list or a dict of them.
     pub fn param_for_python(&mut self, param: &Param, span: Span) {
-        let is_copy = param.is_view || param.mode == Mode::Take;
-        let is_reached = match param.ty.bare() {
-            Type::List(item) | Type::Dict(_, item) if is_copy => has_parts(item.held()),
-            ty => has_parts(ty),
-        };
-        if is_reached {
+        let ty = &param.ty;
+        let is_whole = !param.passing.collects()
+            && (param.mode == Mode::Take || !matches!(ty, Type::Maybe(_)))
+            && has_fixed_keys(ty)
+            && reaches(ty);
+        let is_reached = !has_parts(ty) || is_whole;
+        if !is_reached {
             self.out_of_reach(&param.name, &param.ty, span);
         }
     }
 
-    /// Refuses a result with such things in it. One object that is handed over gets its pointer.
+    /// Refuses the same in a result.
     pub fn result_for_python(&mut self, name: &str, head: &Head, span: Span) {
         let gives = head.gives_own.as_deref().unwrap_or(&head.gives);
-        if has_parts(gives) {
+        if has_parts(gives) && !(has_fixed_keys(gives) && reaches(gives)) {
             self.out_of_reach(name, gives, span);
         }
     }
 
     /// Says so, with the same type once each thing in it has a pointer.
     fn out_of_reach(&mut self, name: &str, ty: &Type, span: Span) {
-        let message = format!("Python cannot reach yet what stands right inside of `{name}`");
+        let message = unreached(name);
         let ty = ty.mapped(&mut |one| match one {
             Type::Own(inner) if is_object(inner.bare()) => *inner,
             one => one,
         });
         self.wrong_type(span, message, "have a pointer there", ty.to_string());
     }
+}
+
+/// What is wrong with something that Python cannot reach.
+fn unreached(name: &str) -> String {
+    format!("Python cannot reach yet what stands right inside of `{name}`")
+}
+
+/// Whether Python finds a way to everything that stands right in something that is owned.
+fn reaches(ty: &Type) -> bool {
+    match ty {
+        Type::Own(inner) | Type::Maybe(inner) => reaches(inner),
+        Type::List(item) | Type::Dict(_, item) => match &**item {
+            Type::Own(inner) => reaches(inner),
+            item => !has_parts(item),
+        },
+        ty => !has_parts(ty),
+    }
+}
+
+/// Whether the keys of all dicts stay as they are, so that a value is found by its key again. An object can change.
+fn has_fixed_keys(ty: &Type) -> bool {
+    !ty.has(&|one| matches!(one, Type::Dict(key, _) if key.has(&is_object)))
 }
 
 /// Whether a type has a list or a dict with things right in it, however far inside.

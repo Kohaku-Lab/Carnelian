@@ -6,3 +6,4 @@ mod functions;
 mod names;
 
 pub use declarations::{exports, module};
+pub use names::outside;

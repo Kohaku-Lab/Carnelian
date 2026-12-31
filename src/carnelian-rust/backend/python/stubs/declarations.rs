@@ -2,7 +2,7 @@
 
 use crate::backend::python::stubs::layout::{declarations, imports, match_args, signature};
 use crate::backend::python::stubs::literals::literal;
-use crate::form::rust::{Binding, Owns, PyClass, PyEnum, PyFunction, PyParam};
+use crate::form::rust::{Binding, Owns, Placing, PyClass, PyEnum, PyFunction, PyParam, Way};
 use crate::program::MethodKind;
 use crate::program::Passing;
 use crate::types::Type;
@@ -124,9 +124,11 @@ fn enumeration(one: &PyEnum) -> String {
     format!("class {}:\n{lines}", one.python)
 }
 
-/// A field. A list, a dict or a set in it is only looked at, and changes when it gets another one.
+/// A field. A list, a dict or a set in it is only looked at, and changes when it gets another one, unless the
+/// object owns it.
 fn field(one: &PyParam) -> String {
-    let (name, ty) = (one.python(), read(&one.ty));
+    let ty = if one.way.is_placed() { live(&one.ty) } else { read(&one.ty) };
+    let name = one.python();
 
     match one.ty.bare().held().bare() {
         Type::List(_) | Type::Dict(..) | Type::Set(_) => format!(
@@ -171,6 +173,7 @@ fn method_lines<'a>(methods: impl Iterator<Item = &'a PyFunction>, of: &str) -> 
 /// A function, or a method of the class `of` at indentation `deep` that begins with `me`.
 fn function(one: &PyFunction, deep: usize, me: Option<&str>, of: Option<&str>) -> String {
     let gives = match one.owns {
+        _ if one.gives.has_own_parts() => live(&one.gives),
         Owns::Nothing => read(&one.gives),
         Owns::Outside => outside(&one.gives),
         Owns::All => own(&one.gives),
@@ -215,6 +218,7 @@ fn taken(one: &PyParam) -> String {
     }
     match (one.way, &one.ty) {
         (way, ty) if way.is_changed() => own(ty),
+        (Way::Placed(Placing::Change | Placing::Move), ty) => live(ty),
         (_, ty) => argument(ty),
     }
 }
@@ -227,6 +231,27 @@ fn argument(ty: &Type) -> String {
         Type::List(item) => format!("{IMPORTED}Sequence[{}]", own(item)),
         Type::Set(item) => format!("{IMPORTED}Set[{}]", own(item)),
         ty => own(ty),
+    }
+}
+
+/// The type of what an object owns. A list or a dict of it changes there.
+fn live(ty: &Type) -> String {
+    match ty {
+        Type::Own(inner) => live(inner),
+        Type::Maybe(inner) => format!("{} | None", live(inner)),
+        Type::List(item) => format!("{IMPORTED}MutableSequence[{}]", live_part(item)),
+        Type::Dict(key, value) => {
+            format!("{IMPORTED}MutableMapping[{}, {}]", own(key), live_part(value))
+        }
+        ty => read(ty),
+    }
+}
+
+/// The type of one in such a list or dict. Without `own` it is a pointer or a value.
+fn live_part(ty: &Type) -> String {
+    match ty {
+        Type::Own(inner) => live(inner),
+        ty => read(ty),
     }
 }
 

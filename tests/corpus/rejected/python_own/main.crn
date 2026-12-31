@@ -1,10 +1,13 @@
-"""Python cannot hold yet what stands right inside of something else. It reads values that never change."""
+"""Where Python finds no way to what stands right inside of something else."""
 
-export Spot, Player, Team, Held, Shape, shared, listed, counted, given, made, named, maker to python
+export Spot, Player, Team, Shape, listed, counted, given, many, told to python
 
 
 class Spot:
     x: int
+
+    def __hash__(self) -> int:
+        return self.x
 
 
 class Player:
@@ -13,27 +16,15 @@ class Player:
 
 class Team:
     lead: own Player | None
-    spot: own Spot
     all: own list[own Player]
-    by_name: own dict[str, own Player]
     rows: list[own Player]
     deep: own list[list[own Player]]
-    scores: own list[int]
-    friends: own list[Player]
-
-
-class Held:
-    count: int
-    _spot: own Spot
+    spots: own dict[Spot, own Player]
 
 
 enum Shape:
     Of(spot: own Spot)
     Many(all: own list[int])
-
-
-def shared(players: list[own Player]) -> int:
-    return len(players)
 
 
 def listed() -> own list[own Player]:
@@ -44,17 +35,13 @@ def counted(rows: view list[list[own Player]]) -> int:
     return len(rows)
 
 
-def given(players: view list[own Player], one: own Player) -> int:
-    return players[0].hp + one.hp
-
-
-def made() -> own Player:
-    return Player(1)
-
-
-def named() -> own dict[str, own Player]:
-    return {"a": Player(1)}
-
-
-def maker(players: own list[own Player] | None) -> int:
+def given(players: own list[own Player] | None) -> int:
     return 0 if players is None else len(players)
+
+
+def many(players: list[own Player] | None) -> int:
+    return 0 if players is None else len(players)
+
+
+def told(mutable players: list[own Player]):
+    players.clear()

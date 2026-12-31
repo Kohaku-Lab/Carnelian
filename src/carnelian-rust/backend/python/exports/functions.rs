@@ -2,11 +2,12 @@
 
 use crate::backend::python::exports::declarations::Interface;
 use crate::backend::python::exports::names::outside;
+use crate::backend::python::handed::{placing, Facts};
 use crate::form::rust::{Owns, PyFunction, PyParam, Way};
-use crate::homes::Home;
+use crate::homes::{may_move, Home, Reach};
 use crate::layout;
 use crate::program::{Function, Mode, Param};
-use crate::types::Type;
+use crate::types::{short, Type};
 
 impl Interface<'_> {
     /// A callable with the same Rust name and error cases as its declaration.
@@ -40,8 +41,10 @@ impl Interface<'_> {
             detached,
             gives_itself: one.gives_itself,
 
-            params: one.params.iter().map(|p| self.parameter(p, passing(p))).collect(),
+            on_place: None,
+            params: self.parameters(one, &full),
             gives: gives.clone(),
+            gives_own: home == Home::Own,
             returns_handle: home == Home::Shared && collection(gives),
             gives_rust: outside(gives, home),
             handle: handle(gives, home),
@@ -52,9 +55,29 @@ impl Interface<'_> {
         }
     }
 
+    /// The parameters of a function, each as its Rust signature takes it.
+    fn parameters(&self, one: &Function, called: &str) -> Vec<PyParam> {
+        let first = usize::from(one.receiver.is_some());
+        let is_handed = |name: &str| self.program.needs.hands_over(short(name));
+        let reach = Reach::new(self.program);
+
+        let params = one.params.iter().enumerate().map(|(at, param)| {
+            let at = at + first;
+            let facts = Facts {
+                is_handed: &is_handed,
+                is_anywhere: self.program.takes_anywhere(called, at, &param.ty),
+                moves: may_move(self.program, &reach, called, at, &param.ty),
+            };
+            let way = placing(param, facts).map_or_else(|| passing(param), Way::Placed);
+            self.parameter(param, way)
+        });
+        params.collect()
+    }
+
     /// A function parameter or a field that Python may supply to a constructor.
     pub(super) fn parameter(&self, one: &Param, way: Way) -> PyParam {
-        let home = if one.mode == Mode::Take { Home::Own } else { Home::Shared };
+        let is_own = one.mode == Mode::Take || way.is_placed();
+        let home = if is_own { Home::Own } else { Home::Shared };
         let rust = outside(&one.ty, home);
         PyParam {
             passing: one.passing,
@@ -92,7 +115,7 @@ fn passing(one: &Param) -> Way {
         (Mode::Mutable, Type::Set(_)) => Way::ChangedSet,
         (Mode::Mutable, Type::Class(..)) if one.is_view => Way::ChangedObject,
         (Mode::Read, Type::Str) if one.default.is_none() => Way::Text,
-        (Mode::Take, _) => Way::Value,
+        (Mode::Take, ty) if ty.can_be_own() => Way::Value,
         _ if one.ty.is_plain() => Way::Value,
         _ => Way::Look,
     }

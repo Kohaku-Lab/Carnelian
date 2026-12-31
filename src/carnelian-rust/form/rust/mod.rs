@@ -19,7 +19,8 @@ pub use module::{
     Copy, Detached, Entry, EntryParam, Failure, Module, Pointers, Rounds, Scan, Standard, Why,
 };
 pub use python::{
-    Binding, Owns, PyClass, PyConst, PyDefault, PyEnum, PyFunction, PyNear, PyParam, PyVariant, Way,
+    Binding, OnPlace, Owns, Placing, PyClass, PyConst, PyDefault, PyEnum, PyFunction, PyNear,
+    PyParam, PyVariant, Way,
 };
 pub use signs::Sign;
 pub use statements::{Arm, Stmt, StmtKind};

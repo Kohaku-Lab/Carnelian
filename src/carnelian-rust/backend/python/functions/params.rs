@@ -4,11 +4,16 @@ use crate::backend::python::functions::identity::{later, many};
 use crate::backend::rust::values::value;
 use crate::form::rust::{PyParam, Way};
 use crate::program::Passing;
+use crate::types::Type;
 
 /// `#[pyo3(signature = ..., text_signature = ...)]`, with `me` before the parameters that Python sees.
 pub fn signature(params: &[PyParam], me: Option<&str>) -> String {
     let delayed = many(params);
     let taken = params.iter().map(|param| match &param.default {
+        Some(default) if param.way.is_placed() => {
+            format!("{} = {}({})", param.name, begun(param), value(&default.value, 0))
+        }
+
         Some(default) if delayed && later(param) => {
             format!("{} = crn::Later::Default({})", param.name, value(&default.value, 0))
         }
@@ -32,6 +37,15 @@ pub fn signature(params: &[PyParam], me: Option<&str>) -> String {
     }
     let shown = format!("({})", shown.join(", "));
     format!("#[pyo3(signature = ({}), text_signature = {shown:?})]", taken.join(", "))
+}
+
+/// What makes an argument of a default for something that can stand right inside of something else.
+fn begun(param: &PyParam) -> &'static str {
+    // A default object that nobody takes has a pointer already.
+    match &param.ty {
+        Type::Class(..) if !param.way.takes() => "crn::fresh",
+        _ => "crn::Handed::Default",
+    }
 }
 
 /// The value of a parameter that comes as a value of its own.
@@ -71,6 +85,7 @@ pub fn taken(param: &PyParam, delayed: bool) -> String {
             format!("{name}: crn::Given<{rust}>")
         }
         Way::Value | Way::Look | Way::Maybe | Way::ChangedObject => format!("{name}: {rust}"),
+        Way::Placed(_) => format!("{name}: crn::Handed<{rust}>"),
         Way::Text => format!("{name}: &str"),
         Way::Object => format!("{name}: pyo3::PyRef<'_, {class}>"),
         Way::ChangedList => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyList>"),

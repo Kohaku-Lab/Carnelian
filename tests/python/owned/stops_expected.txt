@@ -1,0 +1,66 @@
+made by __init__                         ([1, 2, 3], 5)
+a method took p                          RuntimeError: this was given to add; give copy.copy(...)
+grow                                     (1, 6)
+  k                                      RuntimeError: this was given to grow; give copy.copy(...)
+after pop(0), the last                   RuntimeError: pop() moved what this stood for; look it up again
+after a swap                             RuntimeError: stops.crn:53 moved what this stood for; look it up again
+  and it is there                        [3, 2, 4]
+-- all or none
+both(p, t.gems[5], 0)                    TypeError: it stands in another place already; give copy.copy(...)
+both(p, g, 'x')                          TypeError: 'str' object cannot be interpreted as an integer
+  p, g                                   (1, 2)
+both(p, g, -1)                           RuntimeError: stops.crn:44: below
+  p                                      RuntimeError: this was given to both; give copy.copy(...)
+take_all([p, p], {})                     TypeError: the same object cannot stand in two places; give copy.copy(...)
+take_all([p], {}, p)                     TypeError: the same object cannot stand in two places; give copy.copy(...)
+take_all(t.all, {})                      TypeError: it stands in another place already; give copy.copy(...)
+take_all([p], {'a': t.gems[5]})          TypeError: it stands in another place already; give copy.copy(...)
+  p                                      1
+take_all([p], {'a': g}, P(9))            11
+  g                                      RuntimeError: this was given to take_all; give copy.copy(...)
+q.kids[0].kids.append(q)                 TypeError: an object cannot stand right inside of itself
+  q                                      (3, 1)
+t.add(q), which b has                    TypeError: something else still has this, so it cannot stay here alone; give copy.copy(...)
+t.add(copy.copy(q))                      4
+t.all[0] = q, which b has                TypeError: something else still has this, so it cannot stay here alone; give copy.copy(...)
+t.all[9] = P(1)                          IndexError: list index out of range
+t.all[0:1] = []                          TypeError: a slice of this list cannot be changed; change its items one by one
+t.all.append(3)                          TypeError: 'int' object is not an instance of 'P'
+t.all.append(g)                          TypeError: 'Gem' object is not an instance of 'P'
+a kind of list                           TypeError: give a list; list(...) makes one
+  as before                              [3, 2, 4, 3]
+-- sort
+sort, whose key changes the list         RuntimeError: pop() moved what this stood for; look it up again
+  as the key left it                     [3, 2, 9]
+sort, whose key looks at it              [2, 3, 9]
+sort without a key                       TypeError: '<' not supported between instances of 'P' and 'P'
+  as before                              [2, 3, 9]
+-- arguments
+mutable view P                           [2, 2]
+view_move ends what is inside            RuntimeError: view_move() moved what this stood for; look it up again
+  and not the thing                      (2, 0)
+bad(t.all[0], t)                         RuntimeError: stops.crn:88: this would move what a name still stands for
+  as before                              [2, 2]
+scale(t.all)                             [20, 20]
+scale([P(1)])                            TypeError: the list or dict of an object is needed here, such as `team.players`
+names(t.gems), names({})                 1
+maybe(P(3)), maybe(None)                 (3, 0)
+maybe(t.all[0])                          TypeError: this stands right inside of another object, and an object of its own is needed here; give copy.copy(...)
+watch([w], Box(w))                       RuntimeError: this object is still borrowed, here or by code that let go of the GIL meanwhile
+  w                                      5
+watch([w], Box(P(1)))                    10
+watch([t.all[0], t.all[0]])              TypeError: the same object is given twice, and this would make two of it; give one of them as copy.copy(...)
+keep_list                                [8]
+  w                                      RuntimeError: this was given to keep_list; give copy.copy(...)
+keep_list(t.all)                         TypeError: it stands in another place already; give copy.copy(...)
+friend, a pointer                        (0, 20)
+t.all[0].friend = t.all[1]               TypeError: this stands right inside of another object, and an object of its own is needed here; give copy.copy(...)
+hit_with(itself)                         0
+-- deeper
+rows, words                              ([[1], [2, 3, 4]], 6)
+a row that moved                         RuntimeError: pop() moved what this stood for; look it up again
+marks                                    {1}
+marks.add                                TypeError: this set is a copy of what an object holds, which would not change; make one of your own with `set(...)`, and give that to the object
+a new list in a dict                     9
+deep                                     [[0], [20]]
+r.rows = r.rows                          [[2, 3, 4]]

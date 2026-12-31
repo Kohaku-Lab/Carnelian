@@ -1,71 +1,41 @@
-main.crn:15:15: type: Python cannot reach yet what stands right inside of `lead`
+main.crn:20:11: type: Python cannot reach yet what stands right inside of `rows`
    |
-15 |     lead: own Player | None
-   |               ^^^^^^
-   = have a pointer there: Player | None
-
-main.crn:16:15: type: Python cannot reach yet what stands right inside of `spot`
-   |
-16 |     spot: own Spot
-   |               ^^^^
-   = have a pointer there: Spot
-
-main.crn:17:14: type: Python cannot reach yet what stands right inside of `all`
-   |
-17 |     all: own list[own Player]
-   |              ^^^^
-   = have a pointer there: own list[Player]
-
-main.crn:18:18: type: Python cannot reach yet what stands right inside of `by_name`
-   |
-18 |     by_name: own dict[str, own Player]
-   |                  ^^^^
-   = have a pointer there: own dict[str, Player]
-
-main.crn:19:11: type: Python cannot reach yet what stands right inside of `rows`
-   |
-19 |     rows: list[own Player]
+20 |     rows: list[own Player]
    |           ^^^^
-   = have a pointer there: list[Player]
+   = let the object own it: own list[own Player]
 
-main.crn:20:15: type: Python cannot reach yet what stands right inside of `deep`
+main.crn:21:15: type: Python cannot reach yet what stands right inside of `deep`
    |
-20 |     deep: own list[list[own Player]]
+21 |     deep: own list[list[own Player]]
    |               ^^^^
    = have a pointer there: own list[list[Player]]
 
-main.crn:27:16: type: Python cannot reach yet what stands right inside of `_spot`
+main.crn:22:16: type: Python cannot reach yet what stands right inside of `spots`
    |
-27 |     _spot: own Spot
+22 |     spots: own dict[Spot, own Player]
    |                ^^^^
-   = have a pointer there: Spot
+   = have a pointer there: own dict[Spot, Player]
 
-main.crn:31:18: type: Python cannot reach yet what stands right inside of `spot`
+main.crn:26:18: type: Python cannot reach yet what stands right inside of `spot`
    |
-31 |     Of(spot: own Spot)
+26 |     Of(spot: own Spot)
    |                  ^^^^
    = have a pointer there: Spot
 
-main.crn:35:21: type: Python cannot reach yet what stands right inside of `players`
+main.crn:34:24: type: Python cannot reach yet what stands right inside of `rows`
    |
-35 | def shared(players: list[own Player]) -> int:
-   |                     ^^^^
-   = have a pointer there: list[Player]
-
-main.crn:39:21: type: Python cannot reach yet what stands right inside of `listed`
-   |
-39 | def listed() -> own list[own Player]:
-   |                     ^^^^
-   = have a pointer there: list[Player]
-
-main.crn:43:24: type: Python cannot reach yet what stands right inside of `rows`
-   |
-43 | def counted(rows: view list[list[own Player]]) -> int:
+34 | def counted(rows: view list[list[own Player]]) -> int:
    |                        ^^^^
    = have a pointer there: list[list[Player]]
 
-main.crn:55:20: type: Python cannot reach yet what stands right inside of `named`
+main.crn:42:19: type: Python cannot reach yet what stands right inside of `players`
    |
-55 | def named() -> own dict[str, own Player]:
-   |                    ^^^^
-   = have a pointer there: dict[str, Player]
+42 | def many(players: list[own Player] | None) -> int:
+   |                   ^^^^
+   = have a pointer there: list[Player] | None
+
+main.crn:46:18: type: Python would not see what changes inside of `players`
+   |
+46 | def told(mutable players: list[own Player]):
+   |                  ^^^^^^^
+   = give the new one back: -> list[own Player]:

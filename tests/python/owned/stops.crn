@@ -1,0 +1,95 @@
+"""The ways in which such a thing cannot be used, and what is left after that."""
+
+export Gem, P, Team, Box, Ring, both, take_all, swap, view_change, view_move, keep_list, watch, maybe, scale, names, bad, deep to python
+
+
+class Gem:
+    n: int
+
+
+class P:
+    hp: int
+    kids: own list[own P] = []
+    friend: P | None = None
+
+    def grow(mutable self, k: own P) -> int:
+        self.kids.append(k)
+        return len(self.kids)
+
+    def hit_with(mutable self, other: P):
+        self.hp -= other.hp
+
+
+class Team:
+    all: own list[own P]
+    gems: own dict[int, own Gem]
+
+    def __init__(self, first: own P, gem: own Gem):
+        self.all = [first]
+        self.gems = {gem.n: gem}
+
+    def add(mutable self, p: own P):
+        self.all.append(p)
+
+
+class Box:
+    p: P
+
+
+class Ring:
+    rows: own list[own list[int]] = []
+    words: own dict[str, own list[own Gem]] = {}
+    marks: own set[int] = {1}
+
+
+def both(p: own P, g: own Gem, n: int) -> int:
+    assert n >= 0, "below"
+    return p.hp + g.n + n
+
+
+def take_all(ps: own list[own P], gs: own dict[str, own Gem], more: own P | None = None) -> int:
+    return len(ps) + len(gs) + (more.hp if more is not None else 0)
+
+
+def swap(mutable t: Team):
+    t.all[0], t.all[1] = t.all[1], t.all[0]
+
+
+def view_change(mutable p: view P):
+    p.hp += 1
+
+
+def view_move(mutable p: view P):
+    p.kids.pop(0)
+
+
+def keep_list(xs: list[own P]) -> list[own P]:
+    return xs
+
+
+def watch(xs: view list[own P], mutable b: Box) -> int:
+    before = xs[0].hp
+    b.p.hp += 1
+    return before + xs[0].hp
+
+
+def maybe(p: P | None) -> int:
+    return p.hp if p is not None else 0
+
+
+def scale(mutable xs: view list[own P], by: int):
+    for x in xs:
+        x.hp *= by
+
+
+def names(gs: view dict[int, own Gem]) -> int:
+    return len(gs)
+
+
+def bad(mutable p: P, mutable t: Team):
+    t.all.clear()
+    p.hp = 1
+
+
+def deep(t: Team) -> own list[own list[int]]:
+    return [[p.hp] for p in t.all]

@@ -1,6 +1,6 @@
 //! What is asked before something moves: whether a name still stands for it, or for a part of it.
 //!
-//! Each of these gives the thing to change it, or stops at `line`. Adding an item at the end of a list, or a
+//! Each of these gives the thing to change it, or stops at `line`. A name of Python does not stop it, and ends. Adding an item at the end of a list, or a
 //! key to a dict, moves nothing and needs none of them.
 
 use std::hash::Hash;
@@ -56,7 +56,10 @@ pub fn swapped<'a, T>(
     line: &str,
 ) -> Changing<'a, Vec<T>> {
     let len = list.borrow().len();
-    match place(first, len) == place(second, len) {
+    let (one, other) = (place(first, len), place(second, len));
+
+    // Where one of them is missing, whoever asks stops.
+    match one == other || one.is_none() || other.is_none() {
         true => list.borrow_mut(),
         false => items(list, &[first, second], line),
     }
@@ -108,8 +111,16 @@ fn unless<'a, T: ?Sized>(
     line: &str,
     moves: impl Fn(Step) -> bool,
 ) -> Changing<'a, T> {
-    if of.trail().is_some_and(|trail| trail.has(moves)) {
+    let trail = of.trail();
+    if trail.is_some_and(|trail| trail.has(&moves)) {
         panic!("{line}: this would move what a name still stands for");
     }
-    of.borrow_mut()
+
+    // All that can stop is over before a name of Python ends.
+    let inside = of.borrow_mut();
+    #[cfg(feature = "python")]
+    if let Some(trail) = trail {
+        trail.end(moves, line);
+    }
+    inside
 }

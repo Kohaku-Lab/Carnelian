@@ -1,10 +1,14 @@
 //! What Python may use of a file.
+//!
+//! - `params`: how an argument comes over, and how much of a result nobody else has
 
-use crate::form::rust::Expr;
+mod params;
+
 use crate::program::MethodKind;
-use crate::program::Passing;
 use crate::source::Span;
 use crate::types::Type;
+
+pub use params::{Owns, Placing, PyDefault, PyParam, Way};
 
 /// The classes, errors and functions that Python sees.
 #[derive(Clone, Debug)]
@@ -61,8 +65,19 @@ pub struct PyClass {
     pub is_equal: bool,
     /// Whether something stands right inside of it.
     pub owns_parts: bool,
+    /// Whether its objects can stand right inside of others.
+    pub is_handed: bool,
     pub methods: Vec<PyFunction>,
     pub span: Span,
+}
+
+/// How a method gets an object that can stand right inside of another one.
+#[derive(Clone, Debug)]
+pub enum OnPlace {
+    /// Wherever it stands, as a function of the data with this name.
+    Anywhere(String),
+    /// By a pointer of its own, with this kind of handle.
+    Handle(&'static str),
 }
 
 /// An enum with what Python sees of it.
@@ -105,6 +120,8 @@ pub struct PyNear {
     /// The module that has the binding of its file.
     pub binding: String,
     pub is_error: bool,
+    /// Whether its objects can stand right inside of others.
+    pub is_handed: bool,
 }
 
 /// A function or a method.
@@ -119,6 +136,8 @@ pub struct PyFunction {
     pub method_kind: MethodKind,
     /// Whether the method acts on a shared class instance.
     pub on_handle: bool,
+    /// Whether that object can stand right inside of another one, and the data that has the method then.
+    pub on_place: Option<OnPlace>,
     /// Whether a method changes its object.
     pub changes: bool,
     /// Whether others of Python run meanwhile.
@@ -131,6 +150,8 @@ pub struct PyFunction {
     pub meets_itself: bool,
     pub params: Vec<PyParam>,
     pub gives: Type,
+    /// Whether that is handed over without a pointer.
+    pub gives_own: bool,
     /// The Rust type of what it gives.
     pub gives_rust: String,
     /// A returned collection that must shed its handle before reattaching.
@@ -145,112 +166,11 @@ pub struct PyFunction {
     pub span: Span,
 }
 
-/// What a function takes, or a class holds.
-#[derive(Clone, Debug)]
-pub struct PyParam {
-    pub passing: Passing,
-    /// Its name in Rust.
-    pub name: String,
-    /// Its name in the program.
-    pub written: String,
-    pub ty: Type,
-    /// The Rust type of a value that somebody owns.
-    pub rust: String,
-    pub way: Way,
-    /// Whether Rust borrows just the contents of this collection.
-    pub is_view: bool,
-    pub default: Option<PyDefault>,
-    /// The parameters before the call that change what could also be in this one. `self` is the object of a
-    /// method.
-    pub meets: Vec<String>,
-    /// Whether it is a field that others may use.
-    pub is_public: bool,
-    /// Whether it is a field that is none of what makes an object.
-    pub is_hidden: bool,
-}
-
-/// The value when Python gives none.
-#[derive(Clone, Debug)]
-pub struct PyDefault {
-    pub value: Expr,
-    /// How the program writes it.
-    pub written: String,
-}
-
-/// How an argument comes from Python to a function.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Way {
-    /// As a value of its own.
-    Value,
-    /// As a text that is only read.
-    Text,
-    /// As a value of its own that is only read.
-    Look,
-    /// As a value of its own or `None`, that is only read.
-    Maybe,
-    /// As the object that Python has, to be read.
-    Object,
-    /// As the object that Python has, lent to be changed.
-    ChangedObject,
-    /// As a value of its own that goes back into the list of Python.
-    ChangedList,
-    /// As a value of its own that goes back into the dict of Python.
-    ChangedDict,
-    /// As a value of its own that goes back into the set of Python.
-    ChangedSet,
-}
-
-impl Way {
-    /// Whether the call changes a list, a dict or a set of Python.
-    pub fn is_changed(self) -> bool {
-        matches!(self, Way::ChangedList | Way::ChangedDict | Way::ChangedSet)
-    }
-}
-
-/// How much of a result nobody else has.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Owns {
-    Nothing,
-    /// The list or dict, and not what is in it.
-    Outside,
-    All,
-}
-
 impl PyClass {
     /// What makes an object of it.
     pub fn taken(&self) -> Vec<PyParam> {
         let all = self.maker.as_ref().map_or(&self.fields, |maker| &maker.params);
         all.iter().filter(|one| !one.is_hidden).cloned().collect()
-    }
-}
-
-impl PyParam {
-    /// The place of a bare star before the keyword-only arguments, if needed.
-    pub fn star_before(params: &[Self]) -> Option<usize> {
-        let at = params.iter().position(|one| one.passing != Passing::Either)?;
-        (params[at].passing == Passing::Keyword).then_some(at)
-    }
-
-    /// Whether the object of Python is needed beside its value.
-    pub fn is_kept(&self) -> bool {
-        !self.meets.is_empty() && !self.way.is_changed()
-    }
-
-    /// Whether it comes as `crn::Given`, which knows more than PyO3 or keeps the object.
-    pub fn is_given(&self) -> bool {
-        if self.passing.collects() {
-            return false;
-        }
-        let has_own = self.ty.has(&|ty| {
-            matches!(ty, Type::BigInt | Type::Dict(..) | Type::Set(_) | Type::Distinct(..))
-                || matches!(ty, Type::Class(..) | Type::List(_) | Type::Enum(_))
-        });
-        self.is_kept() || self.rust.starts_with("Option<Box<") || has_own && !self.way.is_changed()
-    }
-
-    /// Its name in Python.
-    pub fn python(&self) -> &str {
-        &self.written
     }
 }
 

@@ -3,15 +3,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::backend::python::exports::names::{constants, imported, scalars, traits};
+use crate::backend::python::handed;
 use crate::form::declarations::Errors;
 use crate::form::rust::{
-    Binding, Expr, Helper, Module, PyClass, PyEnum, PyFunction, PyVariant, Way,
+    Binding, Expr, Helper, Module, OnPlace, Placing, PyClass, PyEnum, PyFunction, PyVariant, Way,
 };
 use crate::layout;
 use crate::program::{is_public, Class, Enum, Function, MethodKind, Program};
 use crate::source::SourceFile;
 use crate::stdlib::python_exception;
-use crate::types::Type;
+use crate::types::{short, Type};
 
 /// A Rust module with its Python exports, if any.
 pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> Module {
@@ -114,6 +115,25 @@ impl Interface<'_> {
         methods
     }
 
+    /// The methods of a class, each with the way to its object.
+    fn class_methods(&self, one: &Class) -> Vec<PyFunction> {
+        let mut methods = self.methods(&one.name, &one.methods, &one.kept, true);
+        if !self.program.needs.hands_over(short(&one.name)) {
+            return methods;
+        }
+
+        let ty = Type::Class(one.name.clone(), Vec::new());
+        for method in methods.iter_mut().filter(|method| method.on_handle) {
+            let called = format!("{}.{}", one.name, method.name);
+            let is_anywhere = self.program.takes_anywhere(&called, 0, &ty);
+            method.on_place = Some(match is_anywhere && !method.gives_itself {
+                true => OnPlace::Anywhere(layout::data_name(&one.name)),
+                false => OnPlace::Handle(handed::kind(owns_parts(one)).0),
+            });
+        }
+        methods
+    }
+
     /// A Python class or exception, with a constructor when the source defines one.
     fn class(&self, one: &Class) -> PyClass {
         let name = layout::handle_name(&one.name);
@@ -123,7 +143,9 @@ impl Interface<'_> {
         });
 
         let fields = one.fields.iter().map(|f| {
-            let mut field = self.parameter(f, Way::Value);
+            let is_own = !one.is_error && matches!(f.ty, Type::Own(_));
+            let way = if is_own { Way::Placed(Placing::Take) } else { Way::Value };
+            let mut field = self.parameter(f, way);
             field.name = layout::field_name(&f.name);
             field.is_public = is_public(&f.name);
             field.is_hidden = !one.is_error && f.is_hidden();
@@ -133,7 +155,7 @@ impl Interface<'_> {
         let (methods, consts) = if one.is_error {
             (Vec::new(), Vec::new())
         } else {
-            (self.methods(&one.name, &one.methods, &one.kept, true), constants(&name, &one.consts))
+            (self.class_methods(one), constants(&name, &one.consts))
         };
 
         PyClass {
@@ -144,8 +166,10 @@ impl Interface<'_> {
             consts,
             fields: fields.collect(),
             maker,
+
             is_equal: one.is_equal,
             owns_parts: owns_parts(one),
+            is_handed: !one.is_error && self.program.needs.hands_over(short(&one.name)),
             methods,
             span: one.span,
         }

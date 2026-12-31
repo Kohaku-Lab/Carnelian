@@ -7,11 +7,14 @@
 //! - `lent`: what a caller only lends, as a place
 //! - `moving`: what is asked before something moves
 //! - `given`: a thing that leaves its pointer
+//! - `handed`: what Python has of the parts, and how it puts things there
 //! - `pointers`: a pointer to something with parts, for one thread and for those of Python
 
 mod at;
 mod given;
 mod guards;
+#[cfg(feature = "python")]
+pub mod handed;
 mod lent;
 pub mod moving;
 mod parts;

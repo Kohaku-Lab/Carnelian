@@ -1,0 +1,72 @@
+"""Things that stand right in fields, lists and dicts, for a Python program that also runs without Carnelian."""
+
+export Tag, P, Team, hurt, take, fresh, some, see, count, keep, drop_first, look to python
+
+class Tag:
+    n: int
+
+
+class P:
+    hp: int
+    kids: own list[own P] = []
+    tag: own Tag | None = None
+
+    def hit(mutable self, by: int):
+        self.hp -= by
+
+    def me(self) -> P:
+        return self
+
+
+class Team:
+    lead: own P
+    all: own list[own P] = []
+    by: own dict[str, own P] = {}
+    nums: own list[int] = []
+    mates: own list[P] = []
+
+    def total(self) -> int:
+        return sum(p.hp for p in self.all)
+
+
+def hurt(mutable p: P):
+    p.hp -= 1
+
+
+def take(p: own P) -> int:
+    return p.hp
+
+
+def fresh() -> own P:
+    return P(3)
+
+
+def some() -> own list[own P]:
+    return [P(3)]
+
+
+def see(xs: view list[own P]) -> int:
+    return sum(x.hp for x in xs)
+
+
+def count(xs: list[own P]) -> int:
+    return len(xs)
+
+
+def keep(p: P) -> list[P]:
+    return [p]
+
+
+def drop_first(mutable t: Team):
+    t.all.pop(0)
+
+
+def look(t: view Team) -> int:
+    return t.lead.hp
+
+
+def main():
+    t = Team(fresh(), some())
+    hurt(t.lead)
+    drop_first(t)
+    print(take(P(1)), see(t.all), count(t.all), keep(P(1))[0].hp, look(t), t.total())

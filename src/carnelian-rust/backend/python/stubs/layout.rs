@@ -25,7 +25,10 @@ pub(super) fn imports(all: &[Binding], mut body: String) -> String {
     let taken = names(all);
     let mut head = HEAD.to_owned();
     for (module, group) in [
-        ("collections.abc", &["Iterator", "Mapping", "Sequence", "Set"][..]),
+        (
+            "collections.abc",
+            &["Iterator", "Mapping", "MutableMapping", "MutableSequence", "Sequence", "Set"][..],
+        ),
         ("typing", &["ClassVar"][..]),
     ] {
         let mut plain = Vec::new();

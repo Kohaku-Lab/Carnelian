@@ -1,0 +1,15 @@
+"""A player. Nothing here says that one can stand right inside of something else."""
+
+export Player, named to python
+
+
+class Player:
+    name: str
+    hp: int = 10
+
+    def hit(mutable self, by: int):
+        self.hp -= by
+
+
+def named(name: str) -> Player:
+    return Player(name)

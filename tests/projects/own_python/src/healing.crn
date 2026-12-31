@@ -1,0 +1,23 @@
+"""Changes players, wherever they stand."""
+
+from .player import Player
+from .team import Team
+
+export heal, heal_all, drop_first, keep to python
+
+
+def heal(mutable p: Player, by: int = 1):
+    p.hp += by
+
+
+def heal_all(mutable t: Team):
+    for p in t.all:
+        heal(p)
+
+
+def drop_first(mutable t: Team):
+    t.all.pop(0)
+
+
+def keep(p: Player) -> list[Player]:
+    return [p]

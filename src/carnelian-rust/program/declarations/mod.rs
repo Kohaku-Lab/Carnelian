@@ -14,7 +14,7 @@ use crate::program::{CopiedSpan, Expr, Lent, MethodKind, Mode, Passing, Stmt, Va
 use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
 
-pub use needs::{placed, CellView, Moved, MovedAt, Needs, Views};
+pub use needs::{handed, placed, CellView, Moved, MovedAt, Needs, Views};
 
 /// The standard library modules reachable from a file, each with its source.
 pub type Library = BTreeMap<String, Arc<(Program, SourceFile)>>;
