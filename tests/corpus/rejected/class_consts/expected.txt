@@ -75,24 +75,18 @@ main.crn:34:14: type: `LIMIT` belongs to `Shop`, and is no field of each object
    |              ^^^^^
    = give each object its own: LIMIT: int = ...
 
-main.crn:35:15: type: `LIMIT` belongs to `Shop`, and cannot be read through `any Shop`
+main.crn:35:16: type: `name` is a field of each `Shop`, not a class constant
    |
-35 |     print(one.LIMIT)
-   |               ^^^^^
-   = read it from the class: Shop.LIMIT
-
-main.crn:36:16: type: `name` is a field of each `Shop`, not a class constant
-   |
-36 |     print(Shop.name)
+35 |     print(Shop.name)
    |                ^^^^
 
-main.crn:37:16: name: `Shop` has no `MISSING`
+main.crn:36:16: name: `Shop` has no `MISSING`
    |
-37 |     print(Shop.MISSING)
+36 |     print(Shop.MISSING)
    |                ^^^^^^^
 
-main.crn:44:16: type: `A` is a constant of `BareInMethod`
+main.crn:43:16: type: `A` is a constant of `BareInMethod`
    |
-44 |         return A
+43 |         return A
    |                ^
    = read it from the object: self.A

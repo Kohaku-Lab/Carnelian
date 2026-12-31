@@ -4,9 +4,9 @@ refused.crn:20:9: type: `letter` does not always get a value
    |         ^^^^^^^^
    = give it a value first: self.letter = ...
 
-refused.crn:27:17: type: `ticket` is Ticket, and this is Reduced
+refused.crn:27:18: type: `own Ticket` has just the size of Ticket, and this is Reduced
    |
-27 |     print(check(Reduced("Bo", 0.5)))
-   |                 ^^^^^^^^^^^^^^^^^^
-   = let the place take every kind of it: any Ticket
+27 |     print(Pocket(Reduced("Bo", 0.5)).ticket.holder)
+   |                  ^^^^^^^^^^^^^^^^^^
+   = let it have a pointer: Ticket
 

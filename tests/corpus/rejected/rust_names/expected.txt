@@ -15,26 +15,14 @@ main.crn:19:5: type: `BECAUSE` in `Boom` cannot be `because` in Rust
    |     ^^^^^^^
    = rename it: MY_BECAUSE
 
-main.crn:25:9: type: `apart_any_base` is used by Rust for `any Base`
+main.crn:30:15: type: `Self` cannot be the name of a type parameter
    |
-25 |     def apart_any_base(self) -> int:
-   |         ^^^^^^^^^^^^^^
-   = rename it: my_apart_any_base
-
-main.crn:33:7: type: `AnyBase` is used by Rust for `any Base`
-   |
-33 | class AnyBase:
-   |       ^^^^^^^
-   = rename it: MyAnyBase
-
-main.crn:37:15: type: `Self` cannot be the name of a type parameter
-   |
-37 | def bad_param[Self](x: Self) -> Self:
+30 | def bad_param[Self](x: Self) -> Self:
    |               ^^^^
    = rename it: T
 
-main.crn:42:5: type: `LIMIT` is a variable here, and a constant in Rust
+main.crn:35:5: type: `LIMIT` is a variable here, and a constant in Rust
    |
-42 |     rust:
+35 |     rust:
    |     ^^^^^
    = give the variable another name: limit = ...

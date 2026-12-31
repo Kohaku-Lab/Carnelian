@@ -54,64 +54,38 @@ main.crn:73:9: name: `Typed` has no field `other`
    |         ^^^^^^^^^^
    = say it above, with its type: other: int
 
-main.crn:84:22: type: `Point` is a struct, and nothing is a kind of it
+main.crn:80:22: type: `Point` is a struct, and nothing is a kind of it
    |
-84 | def alone(point: any Point) -> int:
+80 | def alone(point: any Point) -> int:
    |                      ^^^^^
    = write the class alone: Point
 
-main.crn:89:18: type: `gate` is Gate, and this is Strict
+main.crn:85:11: type: `Meter` takes 1 value, and gets 2 values
    |
-89 |     print(passes(Strict(1, 2)))
-   |                  ^^^^^^^^^^^^
-   = let the place take every kind of it: any Gate
-
-main.crn:90:11: type: `Meter` takes 1 value, and gets 2 values
-   |
-90 |     print(Meter("a", 3), super().limit())
+85 |     print(Meter("a", 3), super().limit())
    |           ^^^^^^^^^^^^^
    = what it takes: Meter(unit: str)
 
-main.crn:90:26: type: no class above has a method with this name
+main.crn:85:26: type: no class above has a method with this name
    |
-90 |     print(Meter("a", 3), super().limit())
+85 |     print(Meter("a", 3), super().limit())
    |                          ^^^^^
    = it reaches the class in brackets: class Strict(Gate):
 
-main.crn:104:5: type: `rows` is only looked at here, since any Rows is any of several
-    |
-104 |     one.rows.append(2)
-    |     ^^^^^^^^
-    = change it in a method: def set_rows(mutable self, rows: list[int]):
+main.crn:92:28: type: nothing else is a kind of `_Private`
+   |
+92 | def alone_private(one: any _Private) -> int:
+   |                            ^^^^^^^^
+   = write the class alone: _Private
 
-main.crn:111:28: type: nothing else is a kind of `_Private`
+main.crn:100:7: type: `Boxed` leaves a type open, and nothing is a kind of it
     |
-111 | def alone_private(one: any _Private) -> int:
-    |                            ^^^^^^^^
-    = write the class alone: _Private
-
-main.crn:119:7: type: `Boxed` leaves a type open, and nothing is a kind of it
-    |
-119 | class ChildBox(Boxed):
+100 | class ChildBox(Boxed):
     |       ^^^^^^^^
     = have one, and call it: boxed: Boxed[...]
 
-main.crn:123:24: type: `Boxed` leaves a type open, and nothing is a kind of it
+main.crn:104:24: type: `Boxed` leaves a type open, and nothing is a kind of it
     |
-123 | def any_boxed(one: any Boxed) -> int:
+104 | def any_boxed(one: any Boxed) -> int:
     |                        ^^^^^
     = write the class alone: Boxed
-
-main.crn:140:16: name: `_secret` uses `_Secret`, which stays in this file and cannot sit on `any Vault`
-    |
-140 |     return one._secret is None and one._peek() is None
-    |                ^^^^^^^
-    = show its type:          Secret
-    = or use a public method: def secret(self):
-
-main.crn:140:40: name: `_peek` uses `_Secret`, which stays in this file and cannot sit on `any Vault`
-    |
-140 |     return one._secret is None and one._peek() is None
-    |                                        ^^^^^
-    = show its type:          Secret
-    = or use a public method: def peek(self):

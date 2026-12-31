@@ -74,7 +74,7 @@ name first = t41
 name t42 = first.toys
 call t43 = Compare(Equal)(first, rex)
 call Builtin(Print)(t42, t43)
-call t44 = Builtin(CloneRound)(all)
+call t44 = Builtin(Clone)(all)
 name copies = t44
 name t45 = rex.toys
 call Part(Clear)(t45)

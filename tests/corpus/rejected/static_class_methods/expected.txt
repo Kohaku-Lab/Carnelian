@@ -95,19 +95,13 @@ main.crn:86:13: type: `cls` is only for a `@classmethod`
    |             ^^^
    = give it a type: cls: int
 
-main.crn:91:15: type: `kind` belongs to `Animal`, and cannot be called on `any Animal`
+main.crn:91:18: type: `speak` belongs to each `Animal`, not the class
    |
-91 |     print(one.kind())
-   |               ^^^^
-   = call it on the class: Animal.kind(...)
-
-main.crn:92:18: type: `speak` belongs to each `Animal`, not the class
-   |
-92 |     print(Animal.speak())
+91 |     print(Animal.speak())
    |                  ^^^^^
    = call it on an object: one.speak(...)
 
-main.crn:93:18: name: `Animal` has no `missing`
+main.crn:92:18: name: `Animal` has no `missing`
    |
-93 |     print(Animal.missing())
+92 |     print(Animal.missing())
    |                  ^^^^^^^
