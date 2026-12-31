@@ -177,7 +177,7 @@ pub(super) fn traits(
     let mut equalities = Vec::new();
     for bound in bounds {
         let (kind, one) = bound.only();
-        if kind == "outlives" && one.text() == "'static" {
+        if tail(bound) == "Borrow" || (kind == "outlives" && one.text() == "'static") {
             continue;
         }
         if kind != "trait_bound" {
@@ -188,10 +188,6 @@ pub(super) fn traits(
             found.push("?Sized".to_owned());
             continue;
         }
-        if tail(bound) == "Borrow" {
-            continue;
-        }
-
         let of = one.get("trait");
         if let Some(view) = view_bound(doc, bound) {
             found.push(view.to_owned());
@@ -241,19 +237,22 @@ fn converted_of(doc: Doc, bounds: &[&Json], scope: &Scope) -> Result<Option<Shap
             Ok((rules.len() == 1).then(|| Shape::List(Box::new(item))))
         }
 
-        "Fn" | "FnMut" | "FnOnce" => {
-            let kind = match tail(bound) {
-                "FnOnce" => CallKind::FnOnce,
-                "FnMut" => CallKind::FnMut,
-                _ => CallKind::Fn,
-            };
+        "FnOnce" if bounds.iter().any(|one| tail(one) == "Clone") => {
+            Err("it can copy a function that takes its captures".to_owned())
+        }
 
+        "Fn" | "FnMut" | "FnOnce" => {
             let needs = Bounds {
-                kind,
+                kind: match tail(bound) {
+                    "FnOnce" => CallKind::FnOnce,
+                    "FnMut" => CallKind::FnMut,
+                    _ => CallKind::Fn,
+                },
                 is_static: bounds.iter().any(|one| one.get("outlives").text() == "'static"),
                 send: bounds.iter().any(|one| tail(one) == "Send"),
                 sync: bounds.iter().any(|one| tail(one) == "Sync"),
             };
+
             function(doc, of.get("args").get("parenthesized"), scope, needs).map(Some)
         }
         _ => Ok(None),

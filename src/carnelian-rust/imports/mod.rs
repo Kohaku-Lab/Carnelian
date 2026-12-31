@@ -11,7 +11,7 @@ mod summary;
 
 pub use api::{
     Api, Apis, Callable, Data, Equality, Impl, Item, Missing, Open, Receiver, RustTrait, RustType,
-    Signature, STANDARD, UNIT_ERROR,
+    Signature, PANIC_ERROR, STANDARD, UNIT_ERROR,
 };
 pub use json::Json;
 pub use rustdoc::{BYTE_LIKE, PATH_LIKE, STAND_IN};

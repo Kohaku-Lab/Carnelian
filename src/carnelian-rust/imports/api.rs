@@ -17,6 +17,9 @@ pub const STANDARD: &str = "std";
 /// A Rust failure with no error object, as in `Result<T, ()>`.
 pub const UNIT_ERROR: &str = "()";
 
+/// The unnamed `Box<dyn Any + Send + 'static>` in the result of a thread.
+pub const PANIC_ERROR: &str = "Box<dyn_Any+Send>";
+
 /// Why nobody knows what a crate offers.
 #[derive(Clone, Debug)]
 pub struct Missing {

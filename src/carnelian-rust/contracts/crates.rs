@@ -182,7 +182,7 @@ fn conversions(shape: &Shape) -> (Conversion<'_>, Conversion<'_>) {
         Shape::Seen(inner) => (Conversion::Reference(inner), reference(inner)),
 
         Shape::Type(..) | Shape::TypeRef(..) | Shape::TypeMut(..) => both(same),
-        Shape::Open(_) | Shape::OpenRef(_) => both(same),
+        Shape::Open(_) | Shape::OpenRef(_) | Shape::Handler(..) => both(same),
         Shape::Items(item) => both(Conversion::Slice { item, rust: "{0}" }),
         Shape::List(inner) => both(Conversion::Vector(inner)),
         Shape::Maybe(inner) => both(Conversion::Optional(inner)),

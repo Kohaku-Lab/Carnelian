@@ -55,6 +55,8 @@ pub enum Shape {
     Seen(Box<Shape>),
     /// A function that is called by the crate.
     Function(Box<Closure>),
+    /// An async request handler with its argument tuple and shared state.
+    Handler(Box<Shape>, Box<Shape>),
     /// A value, or the error with this path. Only an iterator gives such things.
     Fallible(Box<Shape>, String),
     /// An opaque iterator with this item type.
@@ -158,6 +160,7 @@ impl Shape {
             Shape::Tuple(all) | Shape::Type(_, all) => all.iter().collect(),
             Shape::TypeRef(_, all) | Shape::TypeMut(_, all) => all.iter().collect(),
             Shape::Function(one) => one.takes.iter().chain([&one.gives]).collect(),
+            Shape::Handler(tuple, state) => vec![tuple, state],
             _ => Vec::new(),
         }
     }
@@ -179,6 +182,9 @@ impl Shape {
                 Shape::Fallible(Box::new(one.mapped(change)), error.clone())
             }
 
+            Shape::Handler(tuple, state) => {
+                Shape::Handler(Box::new(tuple.mapped(change)), Box::new(state.mapped(change)))
+            }
             Shape::Function(one) => Shape::Function(Box::new(Closure {
                 bounds: one.bounds,
                 takes: all_mapped(&one.takes, change),

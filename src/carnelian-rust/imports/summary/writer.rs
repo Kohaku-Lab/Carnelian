@@ -217,6 +217,7 @@ fn shape(one: &Shape) -> String {
         Shape::Open(name) => format!("open {name}"),
         Shape::OpenRef(name) => format!("openref {name}"),
         Shape::Seen(inner) => word("seen", inner),
+        Shape::Handler(t, s) => format!("handler {} {}", shape(t), shape(s)),
         Shape::Function(one) => {
             let raises = one.raises.as_deref().unwrap_or("-");
             format!("{} {} {raises}", many(&callback(one.bounds), &one.takes), shape(&one.gives))

@@ -254,7 +254,6 @@ fn callback(word: &str) -> Option<Bounds> {
 /// A shape: a word, and what belongs to it.
 fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
     let name = |words: &mut SplitWhitespace| words.next().map(str::to_owned);
-
     Some(match words.next()? {
         "()" => Shape::Nothing,
         "bool" => Shape::Bool,
@@ -291,6 +290,7 @@ fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
         "open" => Shape::Open(name(words)?),
         "openref" => Shape::OpenRef(name(words)?),
         "seen" => Shape::Seen(Box::new(shape(words)?)),
+        "handler" => Shape::Handler(Box::new(shape(words)?), Box::new(shape(words)?)),
         word => {
             let bounds = callback(word)?;
             let (takes, gives) = (many(words, shape)?, shape(words)?);

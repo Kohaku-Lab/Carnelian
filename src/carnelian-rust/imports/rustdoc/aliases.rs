@@ -119,6 +119,13 @@ pub fn result(doc: Doc, output: &Json) -> Option<Parts> {
         return Some(Parts::Named((*value).clone(), IO_ERROR.to_owned()));
     }
 
+    let path = output.get("resolved_path");
+    if doc.path(path.get("id")).as_deref() == Some("std::thread::Result") {
+        let args = types_of(path);
+        let [value] = args.as_slice() else { return None };
+        return Some(Parts::Named((*value).clone(), crate::imports::PANIC_ERROR.to_owned()));
+    }
+
     let output = resolved(doc, output);
     let path = output.get("resolved_path");
     if path.get("path").text().rsplit("::").next() != Some("Result") {

@@ -102,6 +102,19 @@ fn an_api_is_the_same_after_it_was_written_down() {
     }
 }
 
+#[test]
+fn a_handler_keeps_the_extractors_and_state_distinct() {
+    let text = "fn web::listen none 0 0 1 f handler open T open S () Box<dyn_Any+Send> 0 -\n";
+    let api = super::summary::read(text);
+    let Item::Function(Ok(sig)) = &api.items["web::listen"] else { panic!() };
+    let Shape::Handler(tuple, state) = &sig.params[0].1 else { panic!() };
+
+    assert_eq!(**tuple, Shape::Open("T".to_owned()));
+    assert_eq!(**state, Shape::Open("S".to_owned()));
+    assert_eq!(sig.raises.as_deref(), Some(super::PANIC_ERROR));
+    assert_eq!(api.summary(), text);
+}
+
 /// The signature of a function of the standard library.
 fn standard(path: &str, name: &str) -> Signature {
     let api = Api::standard();
