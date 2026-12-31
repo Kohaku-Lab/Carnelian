@@ -42,6 +42,12 @@ fn arithmetic(op: Op, first: &Type, second: Option<&Type>, gives: &Type) -> Opti
     Some(Contract::of(rust).uses(&[Use::Take]))
 }
 
+/// A contiguous byte slice may borrow a crate's buffer. A stepped slice owns its data.
+fn slice(first: &Type, stepped: bool) -> Contract {
+    let borrowed = !stepped && matches!(first, Type::Rust(_));
+    Contract::of("{slice}").gives(if borrowed { Gives::Piece(0) } else { Gives::Shared })
+}
+
 /// An operation on the types at this call site.
 fn row(
     does: &Does,
@@ -77,7 +83,7 @@ fn row(
         As => Contract::of("{as}").uses(&[Use::Keep]).gives(Gives::Pointer),
 
         HashOwn | Format(_) | Because | Says | Options(_) => display(does)?,
-        Slice { .. } => Contract::of("{slice}").gives(Gives::Shared),
+        Slice { has } => slice(first, has[2]),
         Delete => deleted(first),
         DeleteSlice { .. } => Contract::change("{slice}", Moves::All),
         PutSlice { .. } => Contract::change("{slice}", Moves::All).shares(),

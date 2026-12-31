@@ -38,6 +38,8 @@ pub(super) struct Jobs {
     pub tags: HashMap<usize, String>,
     pub scope: Option<(String, String, String)>,
     pub joined: HashMap<usize, String>,
+    /// Successful waits that have not yet crossed the crate boundary.
+    pub resumed: HashMap<usize, String>,
 }
 
 impl Jobs {
@@ -63,13 +65,16 @@ impl<'a> Plain<'a> {
         for job in jobs {
             (self.span, self.number) = (job.span, job.number);
             let name = self.names.fresh(&format!("result_{}", job.number));
-            let mut call = self.made(job);
+            let mut call = if waits { self.pending_call(job) } else { self.made(job) };
             if !waits {
                 self.literals(job, &mut call, before);
             }
+
             self.prepare(&mut call, &mut prepared, waits);
             calls.push(call);
-            self.jobs.joined.insert(job.number, name.clone());
+            if !waits {
+                self.jobs.joined.insert(job.number, name.clone());
+            }
             names.push(name);
         }
 

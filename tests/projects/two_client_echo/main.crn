@@ -1,0 +1,51 @@
+"""Echo two simultaneous clients until both have closed their write halves."""
+
+from rust.bytes import BytesMut
+from rust.std.net import SocketAddr
+from rust.tokio.io import AsyncReadExt, AsyncWriteExt
+from rust.tokio.net import TcpListener, TcpStream
+
+
+async def echo(stream: own TcpStream) raise IoError:
+    """Echo exactly the bytes received, including partial reads."""
+    buffer = BytesMut.zeroed(4)
+    while True:
+        count = await stream.read(buffer) or raise
+        if count == 0:
+            return
+        await stream.write_all(buffer[:count]) or raise
+
+
+async def serve(listener: own TcpListener) raise IoError:
+    """Accept both clients before starting either reply."""
+    first, _ = await listener.accept() or raise
+    second, _ = await listener.accept() or raise
+    together:
+        await echo(first) or raise
+        await echo(second) or raise
+
+
+async def client(address: SocketAddr, message: str) -> str raise IoError:
+    """Send one line, close the write half and check the complete reply."""
+    socket = await TcpStream.connect(address) or raise
+    sent = (message + "\n").encode()
+    await socket.write_all(sent) or raise
+    await socket.shutdown() or raise
+
+    reply = BytesMut.with_capacity(len(sent) + 1)
+    while (await socket.read_buf(reply) or raise) != 0:
+        assert reply.len() <= len(sent)
+    assert reply.freeze() == sent
+    return message
+
+
+async def main():
+    """Run a local server with two different multi-chunk requests."""
+    listener = await TcpListener.bind("127.0.0.1:0") or stop
+    address = listener.local_addr() or stop
+    together:
+        await serve(listener) or stop
+        first = await client(address, "green tea") or stop
+        second = await client(address, "café noir") or stop
+    print(first)
+    print(second)

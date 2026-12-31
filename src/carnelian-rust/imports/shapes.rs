@@ -22,6 +22,8 @@ pub enum Shape {
     EitherText,
     /// `&[u8]`
     Bytes,
+    /// A writable byte slice, borrowed for the duration of the call.
+    MutBytes,
     /// `Vec<u8>`
     OwnBytes,
     /// `Cow<[u8]>`
@@ -51,6 +53,8 @@ pub enum Shape {
     Open(String),
     /// `&T` of such a one.
     OpenRef(String),
+    /// `&mut B` with an open buffer type.
+    OpenMut(String),
     /// `&T` of a type that was chosen for it.
     Seen(Box<Shape>),
     /// A function that is called by the crate.
@@ -102,6 +106,10 @@ impl Shape {
 
     /// A reference whose lifetime belongs to its input.
     pub fn is_reference(&self) -> bool {
+        if matches!(self, Self::MutBytes | Self::OpenMut(_)) {
+            return true;
+        }
+
         matches!(
             self,
             Self::Seen(_)

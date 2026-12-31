@@ -9,12 +9,19 @@ use crate::types::Type;
 
 impl Plain<'_> {
     /// An owned part comes straight out of an unpacked tuple.
-    pub(super) fn tuple_part(&mut self, into: Slot, field: Expr) -> Expr {
-        if self.body.slots[into].is_own {
-            field
-        } else {
-            self.at_place(into, field)
+    pub(super) fn tuple_part(&mut self, into: Slot, root: Slot, at: usize, field: Expr) -> Expr {
+        if !self.body.slots[into].is_own {
+            return self.at_place(into, field);
         }
+
+        if let Type::Tuple(parts) = &self.body.slots[root].ty {
+            if let Some(ty @ Type::Rust(_)) = parts.get(at) {
+                if crate::homes::is_behind(ty) {
+                    return self.taken(ty, field);
+                }
+            }
+        }
+        field
     }
 
     /// A name that the thing around it knows of.

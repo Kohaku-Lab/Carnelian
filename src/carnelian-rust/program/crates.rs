@@ -47,6 +47,29 @@ impl RustCall {
         contract
     }
 
+    /// Socket operations whose successful values have no reference to the listener.
+    pub fn independent_result(&self) -> bool {
+        let RustName::Method(method) = &self.name else { return false };
+        let Some(of) = self.of.as_ref().and_then(|value| value.ty.foreign()) else { return false };
+        of.path == "tokio::net::TcpListener"
+            && matches!(method.as_str(), "accept" | "local_addr")
+            && self.args.is_empty()
+            && self.borrows.is_empty()
+            && self.looks_into.is_empty()
+    }
+
+    /// A read or write that retains no link between the stream and its byte storage.
+    pub fn transient_io(&self) -> bool {
+        let RustName::OfTrait(path, method) = &self.name else { return false };
+        self.borrows.is_empty()
+            && matches!(
+                (path.as_str(), method.as_str(), self.takes.as_slice()),
+                ("tokio::io::AsyncReadExt", "read" | "read_exact", [Shape::MutBytes])
+                    | ("tokio::io::AsyncReadExt", "read_buf", [Shape::OpenMut(_)])
+                    | ("tokio::io::AsyncWriteExt", "write" | "write_all", [Shape::Bytes])
+            )
+    }
+
     /// Explicit destruction of a non-copyable Rust value.
     pub fn drops_resource(&self) -> bool {
         matches!(&self.name, RustName::Path(path) if path == "std::mem::drop")

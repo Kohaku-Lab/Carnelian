@@ -181,6 +181,20 @@ can instead hold an `Option` of a handle. A borrowed slice that becomes an owned
 its elements. An iterator item containing a borrowed generic argument, such as `ViewRepr<&T>`, cannot be
 materialized as the same type with an owned `T`.
 
+## Byte buffers and asynchronous calls
+
+A writable `[u8]` parameter receives the initialized part of `bytes::BytesMut`, not its capacity. A
+`BufMut` parameter instead borrows the buffer itself, so `read_buf` can append to a nonempty buffer.
+Both require writable storage; `bytes` remains immutable. An output retaining the exclusive byte loan
+is rejected. A contiguous byte slice uses the normal bounds checks against the current length. A call
+can borrow it directly; a saved slice that outlives a change owns its bytes.
+
+The scheduler polls the original future, not an expression that converts its result. Only after a
+successful wait does the compiler convert counts and tuple components into their Carnelian types.
+Cancellation drops the pending I/O before the enclosing cleanup can touch its stream or buffer.
+The two sides of a completed byte transfer do not retain each other. Each successful listener accept
+also supplies an independent stream. Two names for the same stream still conflict.
+
 ## Values that look into others
 
 A type with a lifetime, such as `Match<'h>`, must not outlive what it looks into. The lifetimes in the signature say

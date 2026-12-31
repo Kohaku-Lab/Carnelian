@@ -1627,7 +1627,7 @@ fn new none 0 0 1 buf &bytes type std::io::IoSlice 0 - 1 0 - must
 type std::io::IoSliceMut borrows 0
 fn advance changes 0 0 1 n int usize () - 0 -
 no advance_slices it takes something that it changes
-no new it takes something that it changes
+no new the result keeps an exclusive borrow of a byte buffer
 trait std::io::IsTerminal blocked it also requires `crate::sealed::Sealed`
 fn is_terminal looks 0 0 0 bool - 0 -
 type std::io::LineWriter owns 1 W
@@ -1645,8 +1645,8 @@ trait std::io::Read needs read
 no by_ref it gives something that it changes
 fn bytes uses 0 1 Self 1 std::marker::Sized 0 type std::io::Bytes 1 open Self - 0 -
 fn chain uses 1 R 2 R 1 std::io::Read Self 1 std::marker::Sized 1 next open R type std::io::Chain 2 open Self open R - 0 -
-no read it takes something that it changes
-no read_exact it takes something that it changes
+fn read changes 0 0 1 buf mutbytes int usize std::io::Error 0 -
+fn read_exact changes 0 0 1 buf mutbytes () std::io::Error 0 -
 no read_to_end it takes something that it changes
 no read_to_string it takes something that it changes
 no read_vectored it takes something that it changes
@@ -1709,8 +1709,8 @@ trait std::io::prelude::Read needs read
 no by_ref it gives something that it changes
 fn bytes uses 0 1 Self 1 std::marker::Sized 0 type std::io::Bytes 1 open Self - 0 -
 fn chain uses 1 R 2 R 1 std::io::Read Self 1 std::marker::Sized 1 next open R type std::io::Chain 2 open Self open R - 0 -
-no read it takes something that it changes
-no read_exact it takes something that it changes
+fn read changes 0 0 1 buf mutbytes int usize std::io::Error 0 -
+fn read_exact changes 0 0 1 buf mutbytes () std::io::Error 0 -
 no read_to_end it takes something that it changes
 no read_to_string it takes something that it changes
 no read_vectored it takes something that it changes
@@ -2016,7 +2016,7 @@ fn connect none 1 A 1 A 1 std::net::ToSocketAddrs 1 addr open A type std::net::T
 fn connect_timeout none 0 0 2 addr ref std::net::SocketAddr 0 timeout type std::time::Duration 0 type std::net::TcpStream 0 std::io::Error 0 -
 fn local_addr looks 0 0 0 type std::net::SocketAddr 0 std::io::Error 0 -
 fn nodelay looks 0 0 0 bool std::io::Error 0 -
-no peek it takes something that it changes
+fn peek looks 0 0 1 buf mutbytes int usize std::io::Error 0 -
 fn peer_addr looks 0 0 0 type std::net::SocketAddr 0 std::io::Error 0 -
 fn read_timeout looks 0 0 0 maybe type std::time::Duration 0 std::io::Error 0 -
 fn set_nodelay looks 0 0 1 nodelay bool () std::io::Error 0 -
@@ -2043,12 +2043,12 @@ fn local_addr looks 0 0 0 type std::net::SocketAddr 0 std::io::Error 0 -
 fn multicast_loop_v4 looks 0 0 0 bool std::io::Error 0 -
 fn multicast_loop_v6 looks 0 0 0 bool std::io::Error 0 -
 fn multicast_ttl_v4 looks 0 0 0 int u32 std::io::Error 0 -
-no peek it takes something that it changes
-no peek_from it takes something that it changes
+fn peek looks 0 0 1 buf mutbytes int usize std::io::Error 0 -
+no peek_from it gives numbers of another size inside of something
 fn peer_addr looks 0 0 0 type std::net::SocketAddr 0 std::io::Error 0 -
 fn read_timeout looks 0 0 0 maybe type std::time::Duration 0 std::io::Error 0 -
-no recv it takes something that it changes
-no recv_from it takes something that it changes
+fn recv looks 0 0 1 buf mutbytes int usize std::io::Error 0 -
+no recv_from it gives numbers of another size inside of something
 fn send looks 0 0 1 buf &bytes int usize std::io::Error 0 -
 fn send_to looks 1 A 1 A 1 std::net::ToSocketAddrs 2 buf &bytes addr open A int usize std::io::Error 0 -
 fn set_broadcast looks 0 0 1 broadcast bool () std::io::Error 0 -
@@ -2600,7 +2600,7 @@ fn error_len looks 0 0 0 maybe int usize - 0 - must
 fn valid_up_to looks 0 0 0 int usize - 0 - must
 no std::str::from_boxed_utf8_unchecked it is `unsafe`
 fn std::str::from_utf8 none 0 0 1 v &bytes &str std::str::Utf8Error 1 0 -
-no std::str::from_utf8_mut it takes something that it changes
+no std::str::from_utf8_mut it gives something that it changes
 no std::str::from_utf8_unchecked it is `unsafe`
 no std::str::from_utf8_unchecked_mut it is `unsafe`
 other std::string a module
@@ -5922,8 +5922,8 @@ impl std::ops::BitXorAssign type std::num::Wrapping 1 int usize 0 -
 impl std::ops::Deref type std::collections::binary_heap::PeekMut 1 open T 1 T 1 std::cmp::Ord + open T
 impl std::ops::Deref type std::ffi::CString 0 0 + type std::ffi::CStr 0
 impl std::ops::Deref type std::ffi::OsString 0 0 + type std::ffi::OsStr 0
-impl std::ops::Deref type std::io::IoSlice 0 0 -
-impl std::ops::Deref type std::io::IoSliceMut 0 0 -
+impl std::ops::Deref type std::io::IoSlice 0 0 + &bytes
+impl std::ops::Deref type std::io::IoSliceMut 0 0 + &bytes
 impl std::ops::Deref type std::mem::ManuallyDrop 1 open T 1 T 1 ?Sized + open T
 impl std::ops::Deref type std::path::PathBuf 0 0 + type std::path::Path 0
 impl std::ops::Deref type std::sync::Arc 1 open T 1 T 1 ?Sized + open T

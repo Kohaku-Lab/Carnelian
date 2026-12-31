@@ -26,6 +26,10 @@ impl Plain<'_> {
         if matches!(does, Does::Slice { .. }) {
             let text = self.body.slots[slots[0]].ty == Type::Str;
             let of = self.looked_at(slots[0]);
+            if matches!(self.body.slots[slots[0]].ty, Type::Rust(_)) {
+                return self.slice_read(of, false, ends, true);
+            }
+
             let borrowed = self.sources.windows.contains(&line.number)
                 && (self.open.iter().any(|(root, _)| *root == slots[0])
                     || self.homes.kinds[slots[0]]

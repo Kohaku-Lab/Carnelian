@@ -62,7 +62,7 @@ fn runs_code(shape: &Shape) -> bool {
 /// A tuple is given at once. A part that must move requires the whole tuple to move.
 pub fn crate_use(shape: &Shape) -> Use {
     match shape {
-        Shape::TypeMut(..) => Use::Change,
+        Shape::TypeMut(..) | Shape::MutBytes | Shape::OpenMut(_) => Use::Change,
         Shape::Type(..) | Shape::Iterator(_) => Use::Take,
         Shape::Open(_) => Use::Keep,
         Shape::Function(one) if one.bounds.is_static => Use::Keep,
@@ -182,7 +182,8 @@ fn conversions(shape: &Shape) -> (Conversion<'_>, Conversion<'_>) {
         Shape::Seen(inner) => (Conversion::Reference(inner), reference(inner)),
 
         Shape::Type(..) | Shape::TypeRef(..) | Shape::TypeMut(..) => both(same),
-        Shape::Open(_) | Shape::OpenRef(_) | Shape::Handler(..) => both(same),
+        Shape::Open(_) | Shape::OpenRef(_) | Shape::Handler(..) | Shape::OpenMut(_) => both(same),
+        Shape::MutBytes => (Rust("&mut ({0})[..]"), same),
         Shape::Items(item) => both(Conversion::Slice { item, rust: "{0}" }),
         Shape::List(inner) => both(Conversion::Vector(inner)),
         Shape::Maybe(inner) => both(Conversion::Optional(inner)),

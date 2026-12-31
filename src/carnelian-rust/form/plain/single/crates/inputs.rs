@@ -27,6 +27,13 @@ impl Plain<'_> {
             return value;
         }
 
+        if matches!(shape, Shape::Type(..))
+            && ty.foreign().is_some_and(|one| one.is_copy)
+            && self.is_behind(slot)
+        {
+            return self.inside(slot).deref();
+        }
+
         let direct = self.body.slots[slot].is_own;
         if let Shape::Function(one) = shape {
             if direct {

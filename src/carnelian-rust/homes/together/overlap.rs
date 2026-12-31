@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use crate::contracts::Use;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::{Uses, Want};
-use crate::steps::{Body, Line, Slot, Step};
+use crate::steps::{Body, Does, Line, Slot, Step};
 
 /// Which names can refer to parts of one another, including through call results and closures.
 struct Links(Vec<BTreeSet<Slot>>);
@@ -26,8 +26,17 @@ impl Links {
                 more |= self.extend(body, below);
             }
 
+            if let Step::Call { does, .. } | Step::Try { does, .. } = &line.step {
+                if let Does::Crate(call) = does.itself() {
+                    if call.independent_result() || call.transient_io() {
+                        continue;
+                    }
+                }
+            }
+
             let usage = Uses::of(body, &line.step);
             let mut targets: Vec<_> = usage.fills.iter().map(|(slot, _)| *slot).collect();
+
             let mut sources = BTreeSet::new();
             for &(slot, want) in &usage.wants {
                 if matches!(want, Want::Use(Use::Change)) {

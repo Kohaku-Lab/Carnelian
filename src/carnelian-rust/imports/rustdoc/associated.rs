@@ -223,6 +223,11 @@ fn declares(doc: Doc, id: &Json, name: &str) -> Option<String> {
     parents.find_map(|one| declares(doc, one.get("trait_bound").get("trait").get("id"), name))
 }
 
+/// The unsized bytes exposed by a dereference implementation.
+pub fn deref_target(name: &str, ty: &Json) -> Option<Shape> {
+    (name == "Target" && ty.get("slice").get("primitive").text() == "u8").then_some(Shape::Bytes)
+}
+
 /// A blanket iterator implementation forwarding its item and iterator from `&I`.
 pub fn forwarded(doc: Doc, one: &Json, path: &str) -> Option<Impl> {
     let name = one.get("for").get("generic").text();

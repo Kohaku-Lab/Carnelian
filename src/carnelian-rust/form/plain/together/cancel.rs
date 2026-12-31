@@ -18,7 +18,7 @@ impl<'a> Plain<'a> {
     pub fn waiting_call(&mut self, line: &'a Line) -> Vec<Stmt> {
         let unit = matches!(line.step, Step::Call { into: None, .. });
         let result = self.names.fresh(if unit { "_returned" } else { "returned" });
-        let call = self.made(line);
+        let call = self.pending_call(line);
         let future = self.cancellable(line, call, "__crn_cancel");
         let otherwise = self.cancelled_call(line);
         (self.span, self.number) = (line.span, line.number);
@@ -27,7 +27,7 @@ impl<'a> Plain<'a> {
         if unit {
             return out;
         }
-        self.jobs.joined.insert(line.number, result);
+        self.jobs.resumed.insert(line.number, result);
 
         let after = match &line.step {
             Step::Try { into, does, error, failed, .. } => {
