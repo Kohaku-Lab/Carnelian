@@ -39,6 +39,20 @@ def main():
     assert "\nfn fact(n: i64) -> i64" in rust
 
 
+def test_nested_definition_shadows_without_replacing(tmp_path: Path):
+    """A second local definition can use its enclosing function's name."""
+    program = """def main():
+    def f(n: int) -> int:
+        def f(n: int) -> int:
+            return n + 1
+
+        return f(n) * 2
+
+    print(f(3))
+"""
+    assert run(tmp_path, program) == (0, "8\n", "")
+
+
 def test_calls_use_the_current_environment(tmp_path: Path):
     """The inner definition shadows the outer one and sees the binding at each call."""
     program = """def count(items: list[int]) -> int:

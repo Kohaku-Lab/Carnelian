@@ -14,7 +14,7 @@ impl Checker {
     pub fn inner_function(&mut self, one: &tree::Function) -> Vec<StmtKind> {
         let span = one.name.span;
         self.is_simple(one);
-        self.replacing_function(&one.name);
+        self.local_definition(&one.name);
 
         let params = self.inner_parameters(one);
 
@@ -61,6 +61,14 @@ impl Checker {
         self.name_var(&one.name, var);
         self.unknown_parameters(one, var);
         vec![StmtKind::Set { var, value, is_first: true }]
+    }
+
+    /// A nested definition can hide an enclosing function without replacing its binding.
+    fn local_definition(&mut self, name: &tree::Name) {
+        let bound = self.meaning(&name.text).and_then(|b| b.place.root());
+        if !self.sealed.zip(bound).is_some_and(|(first, var)| var < first) {
+            self.replacing_function(name);
+        }
     }
 
     /// Only a use outside the definition can supply missing parameter types.
