@@ -135,7 +135,9 @@ impl Checker {
         });
 
         let names = names_of(&arm.case);
-        names.into_iter().for_each(|name| self.stays_hidden(name, span, "case other:"));
+        for name in names {
+            self.stays_hidden(name, (span, name.span.end), "case other:");
+        }
         let (case, guard) = made;
         (Arm { case, guard, body }, end, is_wrong)
     }

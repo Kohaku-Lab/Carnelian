@@ -47,7 +47,7 @@ impl Checker {
         let cases = std::mem::replace(&mut self.recursive.probe, outer);
 
         self.found.truncate(found);
-        self.vars.truncate(vars);
+        self.forget_vars(vars);
         (self.state, self.names) = (state, names);
         if let Some(scope) = self.recursive.active.last_mut() {
             scope.calls.clear();

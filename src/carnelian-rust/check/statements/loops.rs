@@ -36,6 +36,7 @@ impl Checker {
         body: &[tree::Stmt],
         span: Span,
     ) -> StmtKind {
+        let from = source.span.end;
         let (source, part) = self.source(source);
 
         let (items, body) = self.repeated(part.places(), span, |checker| {
@@ -45,7 +46,10 @@ impl Checker {
             (items, lines)
         });
 
-        target.names().into_iter().for_each(|name| self.stays_hidden(name, span, "for one in"));
+        target
+            .names()
+            .into_iter()
+            .for_each(|name| self.stays_hidden(name, (span, from), "for one in"));
 
         let Items { vars: items, slots } = items;
         self.source_stays(&items, &body, LOOP);
@@ -57,22 +61,23 @@ impl Checker {
     }
 
     /// Checks that a name behind `for` or `case` had no value that is looked at after the lines at `span`,
-    /// where Python has the last item. `write` is how another name is written there.
-    pub fn stays_hidden(&mut self, name: &tree::Name, span: Span, write: &str) {
-        if !self.names.contains_key(&name.text) {
-            return;
-        }
-
+    /// where Python has the last item. The name means the new one `from` there on, and `write` is how another
+    /// one is written.
+    pub fn stays_hidden(&mut self, name: &tree::Name, (span, from): (Span, usize), write: &str) {
+        let is_new = !self.names.contains_key(&name.text);
         let comes_again = |at: usize| {
             let mut loops = self.loops.iter().map(|one| one.span);
             loops.any(|around| (around.start..span.start).contains(&at))
         };
+
         let mut said = self.mentions.iter().filter(|mention| mention.name == name.text);
-        if said.any(|mention| mention.at >= span.end || comes_again(mention.at)) {
+        if !is_new && said.any(|mention| mention.at >= span.end || comes_again(mention.at)) {
             let message =
                 format!("`{}` has a value already, and Python would replace it", name.text);
             self.wrong_type(name.span, message, "use another name", write.to_owned());
+            return;
         }
+        self.hides(name, (span.start, from), write);
     }
 
     /// The lines that give an item a variable of its own, where its name gets another value in a

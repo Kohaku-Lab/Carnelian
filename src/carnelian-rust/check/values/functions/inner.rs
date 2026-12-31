@@ -58,6 +58,7 @@ impl Checker {
 
         let mut value = Expr { kind, ty, span };
         let var = self.end_local(one, pending, &mut value);
+        self.hides(&one.name, (span.start, span.end), "def other_NAME(...):");
         self.name_var(&one.name, var);
         self.unknown_parameters(one, var);
         vec![StmtKind::Set { var, value, is_first: true }]
@@ -277,7 +278,7 @@ impl Checker {
         let ty = std::mem::replace(&mut self.guessed, outer).map_or(Type::Broken, |(_, ty)| ty);
 
         self.found.truncate(found);
-        self.vars.truncate(vars);
+        self.forget_vars(vars);
         (self.state, self.names) = (state, names);
         ty
     }

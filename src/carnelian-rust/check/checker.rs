@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::check::crates::Taken;
 use crate::check::declarations::Contract;
 use crate::check::failing::{CallbackIssue, Catching, Caught};
-use crate::check::flow::{Binding, Entered, KnownPlace, Loop, Mention, State};
+use crate::check::flow::{Binding, Entered, Hiding, KnownPlace, Loop, Mention, State};
 use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
 use crate::check::statements::Empty;
@@ -159,6 +159,7 @@ pub struct Checker {
 
     /// The variables of the function that is being checked.
     pub vars: Vec<Variable>,
+    pub hidden: Vec<Hiding>,
     /// What each name means at this line.
     pub names: HashMap<String, Binding>,
     /// Names that had a value only in a block that is over.

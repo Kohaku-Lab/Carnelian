@@ -88,7 +88,7 @@ impl Checker {
                 return result;
             }
 
-            self.vars.truncate(vars);
+            self.forget_vars(vars);
             self.found.truncate(found);
             self.aliases.truncate(aliases);
             self.state = end;

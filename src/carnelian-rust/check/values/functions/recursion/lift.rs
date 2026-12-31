@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use super::binding::Definition;
 use crate::check::checker::{Checker, Head};
 use crate::check::values::functions::calling::forward;
-use crate::program::{Closure, Expr, ExprKind, Mode, Param, Passing, Program};
+use crate::program::{Closure, Expr, ExprKind, Mode, Param, Passing, Program, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::rust::{choose, rust_ident, RustKind};
@@ -160,6 +160,17 @@ impl Checker {
         let (helper, _, extra) = self.recursive.helpers.get(&var.site)?;
         let args = args.iter().chain(extra).cloned().collect();
         Some(named_call(helper.name.text.clone(), args))
+    }
+
+    /// The private function that a variable calls directly.
+    pub fn local_helper(&self, var: VarId) -> Option<&str> {
+        let found = self.recursive.helpers.get(&self.vars[var].site)?;
+        Some(&found.0.name.text)
+    }
+
+    /// The lines of all private functions, as they were written.
+    pub fn local_bodies(&self) -> impl Iterator<Item = &[tree::Stmt]> {
+        self.recursive.helpers.values().map(|one| one.0.body.as_slice())
     }
 
     /// Checks each lifted body with its own slots and the same rules as a top-level function.
