@@ -73,10 +73,6 @@ class Typed:
         self.other = 1
 
 
-def passes(gate: Gate) -> int:
-    return gate.width
-
-
 def renamed(mutable gate: any Gate):
     gate.width = 3
 
@@ -86,22 +82,7 @@ def alone(point: any Point) -> int:
 
 
 def main():
-    print(passes(Strict(1, 2)))
     print(Meter("a", 3), super().limit())
-
-
-class Rows:
-    rows: list[int]
-
-
-class More(Rows):
-    pass
-
-
-def by_alias(mutable one: any Rows):
-    rows = one.rows
-    rows.append(1)
-    one.rows.append(2)
 
 
 class _Private:
@@ -122,19 +103,3 @@ class ChildBox(Boxed):
 
 def any_boxed(one: any Boxed) -> int:
     return 1
-
-
-class _Secret:
-    code: int
-
-
-class Vault:
-    label: str
-    _secret: _Secret | None = None
-
-    def _peek(self) -> _Secret | None:
-        return self._secret
-
-
-def leak_private(one: any Vault) -> bool:
-    return one._secret is None and one._peek() is None

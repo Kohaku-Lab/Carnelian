@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::is_public;
+use crate::program::{is_public, Ask};
 use crate::source::Span;
 use crate::stdlib::{conversion, field_parser, Direction, ROOT};
 use crate::types::Type;
@@ -31,8 +31,21 @@ impl Checker {
                 return;
             }
         }
+        if direction == Direction::ToJson {
+            self.asks(ty, Ask::Written, span);
+        }
         let mut seen = HashSet::new();
         self.record_type(ty, direction, span, &mut seen);
+    }
+
+    /// Whether a value can stand in a record. This asks nobody for anything.
+    pub fn can_record(&mut self, ty: &Type, direction: Direction) -> bool {
+        let (records, found) = (self.records.clone(), self.found.len());
+        self.record_type(ty, direction, Span::default(), &mut HashSet::new());
+        let is_right = self.found.len() == found;
+        self.found.truncate(found);
+        self.records = records;
+        is_right
     }
 
     /// Checks single fields and requests the named conversions in their defining files.

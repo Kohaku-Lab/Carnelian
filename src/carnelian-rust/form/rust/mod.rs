@@ -15,7 +15,7 @@ pub use declarations::{
     Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Record, RecordField, Struct, Union,
     Variant,
 };
-pub use family::{Above, Kind, Kinds};
+pub use family::{Above, Asked, Family};
 pub use functions::{Function, Param, Producer};
 pub use helpers::Helper;
 pub use module::{

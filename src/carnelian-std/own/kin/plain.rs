@@ -18,6 +18,11 @@ impl<K: ?Sized> Handle<K> for Rc<K> {
     }
 
     #[inline]
+    fn into_counted(self) -> Rc<K> {
+        self
+    }
+
+    #[inline]
     fn place(&self) -> *const () {
         Rc::as_ptr(self).cast()
     }

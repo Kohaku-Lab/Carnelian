@@ -78,6 +78,14 @@ fn maker_of_data(out: &mut Rust, one: &Struct, maker: &Function) {
     out.line(1, &format!("{} {{", head(&signature)), origin);
 
     let take = |object: &str| {
+        let object = match one.is_open {
+            true => format!(
+                "{object}.__crn_taken::<{}>().expect(\"a new object is of this class\")",
+                one.exact
+            ),
+            false => object.to_owned(),
+        };
+
         let last = "expect(\"the new object is shared\")";
         match one.owns_parts {
             true => format!("crn::own::alone({object}.0).{last}"),

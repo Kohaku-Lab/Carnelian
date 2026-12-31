@@ -1,10 +1,10 @@
 //! Methods that run where a class above or a trait is called.
 
-use crate::diagnostics::Diagnostic;
 use crate::homes::calls::Summary;
+use crate::homes::lent::Lends;
 use crate::homes::owners::{Owned, Owner};
-use crate::homes::{name_of, refused, Summaries};
-use crate::program::{Function, Program};
+use crate::homes::{name_of, Summaries};
+use crate::program::{Function, More, Program};
 use crate::types::Type;
 
 /// For each method the names of those in whose place it may run.
@@ -24,28 +24,41 @@ pub fn above(program: &Program, method: &Function, class: Option<&str>) -> Vec<S
 /// Whatever a method does may happen where one above it is called.
 pub fn stands_in(summaries: &mut Summaries, name: &str, above: &[String]) {
     let Some(own) = summaries.get(name).cloned() else { return };
-    for one in above {
-        let known = summaries.entry(one.clone()).or_default();
-        let own = own.taking(&known.takes);
-        known.joins(&own);
-    }
+    above.iter().for_each(|one| stands_for(summaries, one, &own));
 }
 
-/// Methods that give or keep more than the one above says, where that is called in another file.
-pub fn unknown(program: &Program, summaries: &Summaries, far: &Summaries) -> Vec<Diagnostic> {
+/// Adds what one method does to what is known of another one, in whose place it may run.
+pub fn stands_for(summaries: &mut Summaries, name: &str, own: &Summary) {
+    let known = summaries.entry(name.to_owned()).or_default();
+    let own = own.taking(&known.takes);
+    known.joins(&own);
+}
+
+/// Methods that give, keep or move more than the one above says, where that is called in another file.
+pub fn unknown(
+    program: &Program,
+    (summaries, far): (&Summaries, &Summaries),
+    lends: &Lends,
+) -> Vec<More> {
     let mut found = Vec::new();
     for (method, class) in program.all_functions() {
-        let Some(own) = summaries.get(&name_of(&method.name, class)) else { continue };
+        let name = name_of(&method.name, class);
+        let Some(own) = summaries.get(&name) else { continue };
 
-        let is_more = |name: &String| {
-            far.get(name).is_some_and(|known| {
-                let mut both = known.clone();
-                both.joins(&own.taking(&known.takes));
-                both.gives != known.gives || both.keeps != known.keeps
-            })
-        };
-        if above(program, method, class).iter().any(is_more) {
-            found.push(refused::unknown(method.span));
+        let mut more = More { name: name.clone(), gives: false, span: method.span };
+        let mut is_more = false;
+        for one in above(program, method, class) {
+            let Some(known) = far.get(&one) else { continue };
+            let mut both = known.clone();
+            both.joins(&own.taking(&known.takes));
+            more.gives |= both.gives != known.gives;
+            is_more |= both.keeps != known.keeps || both.moves != known.moves;
+
+            let stay = |name: &str| lends.get(name).cloned().unwrap_or_default();
+            is_more |= !stay(&one).is_subset(&stay(&name));
+        }
+        if is_more || more.gives {
+            found.push(more);
         }
     }
     found

@@ -8,7 +8,7 @@ or look up the words that change how you read a line.
 | [`mutable`](#what-a-function-changes) | The caller sees changes to this argument. |
 | [`own`](#to-hand-over) | The thing itself is handed over, to the function or to its caller. |
 | [`view`](#only-lent) | Only lent, to look at. |
-| [`any`](abstractions.md#traits) | Accept any type with this trait, or a class and its subclasses. |
+| [`any`](abstractions.md#traits) | Accept any type with this trait. |
 | [`or raise`](#errors) | Pass an error on to the caller. |
 | [`or stop`](#errors) | Stop the program and report the error. |
 | [`raise`](#errors) | These are the errors the caller may receive. |
@@ -872,7 +872,7 @@ Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before
 | `n = 1` | `n` stays a 64-bit `int`. For larger values start with `bigint(1)`. |
 | `items: list[int] = []` as a default | Each call or object gets its own list. |
 | `class Child(Base):` | Inherited constants are in scope. Class constants take priority over file constants. |
-| `ticket: Ticket` | The parameter takes exactly `Ticket`. Use `any Ticket` for subclasses too. |
+| `ticket: Ticket` | The parameter takes a `Ticket` or a subclass. `own Ticket` takes exactly a `Ticket`. |
 | `fs.append(lambda: i)` in a loop | Each function remembers its own iteration's `i`. |
 | `p = next(g)` then `g = (x for x in g if x % p != 0)` in a loop | Each expression remembers its own iteration's `p`. Outside the loop, rebinding a name used in a delayed calculation is an error. Use a separate name to keep its value. |
 | `match value:` | Every alternative needs a case. A guard alone does not cover a case. |

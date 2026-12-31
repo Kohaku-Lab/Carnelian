@@ -5,7 +5,7 @@ use crate::check::values::calls::{as_it_is, written_in};
 use crate::check::values::collections::Part;
 use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
-use crate::program::{Comparison, Expr, ExprKind, Source, Test};
+use crate::program::{Ask, Comparison, Expr, ExprKind, Source, Test};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -47,6 +47,7 @@ impl Checker {
             _ => (left, right),
         };
 
+        let (left, right) = self.of_one_class(left, right);
         let has_equal = self.has_equal(&left.ty) && self.has_equal(&right.ty);
         let is_same =
             has_equal && left.ty.takes(&right.ty) || left.ty.is_number() && right.ty.is_number();
@@ -59,7 +60,21 @@ impl Checker {
             return ExprKind::Broken;
         }
 
+        self.asks(&left.ty, Ask::Compared, span);
         Self::comparison(op, left, right)
+    }
+
+    /// Two objects as those of one class, if one of them is of a kind of the other's.
+    fn of_one_class(&mut self, left: Expr, right: Expr) -> (Expr, Expr) {
+        let (Type::Class(one, _), Type::Class(other, _)) = (&left.ty, &right.ty) else {
+            return (left, right);
+        };
+        if self.is_kind_of(one, other) {
+            let ty = right.ty.clone();
+            return (self.as_any(left, &ty), right);
+        }
+        let ty = left.ty.clone();
+        (left, self.as_any(right, &ty))
     }
 
     /// Two numbers in their original width when stored the same way.
@@ -213,6 +228,7 @@ impl Checker {
             return ExprKind::Broken;
         }
 
+        self.asks(&wanted, Ask::Compared, item.span);
         let item = self.fit(item, &wanted);
         let is_number_in_list = matches!(of.ty, Type::List(_)) && *wanted.widened() == item.ty;
         if !wanted.takes(&item.ty) && !is_number_in_list {

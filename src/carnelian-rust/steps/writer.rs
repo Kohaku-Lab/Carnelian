@@ -31,7 +31,7 @@ pub fn for_views(function: &Function, cells: bool) -> Result<Body, Vec<Missing>>
     writer.late = super::closures::late(function);
     writer.rebound = super::closures::rebound(function);
     writer.gives_own = own_result(&function.gives_own);
-    writer.own_fields = function.own_fields.clone();
+    (writer.own_fields, writer.parents) = (function.own_fields.clone(), function.parents.clone());
     let lines = writer.block(|writer| writer.lines(&function.body));
 
     if !writer.missing.is_empty() {
@@ -56,8 +56,9 @@ pub struct Writer {
     pub rebound: BTreeSet<Slot>,
     /// What the caller gets itself, with no pointer to it.
     pub gives_own: Option<Type>,
-    /// The fields that have their things themselves, by the class and the name.
+    /// The fields that have their things themselves, by class and name, and the classes with others below them.
     own_fields: Arc<BTreeSet<(String, String)>>,
+    pub parents: Arc<BTreeSet<String>>,
     /// The lines of the innermost block.
     pub(super) lines: Vec<Line>,
     ways: usize,
@@ -102,8 +103,9 @@ impl Writer {
             rebound: BTreeSet::new(),
             gives_own: None,
             own_fields: Default::default(),
-            lines: Vec::new(),
+            parents: Default::default(),
 
+            lines: Vec::new(),
             ways: 0,
             closing: 0,
             loops: Vec::new(),

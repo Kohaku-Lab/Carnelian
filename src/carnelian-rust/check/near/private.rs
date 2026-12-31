@@ -11,54 +11,13 @@ impl Checker {
     /// Checks that a field or a method is not one that stays in another file.
     pub fn is_of_this_file(&mut self, of: &Type, name: &Name) {
         let own = match of.bare() {
-            Type::Any(own, _) => Some(own.as_str()),
+            Type::Any(own) => Some(own.as_str()),
             ty => ty.key(),
         };
         let is_private = !is_public(&name.text) && !name.text.starts_with("__");
         if is_private && own.is_some_and(is_far) {
             self.is_kept_there(&name.text, name.span);
         }
-
-        if is_private {
-            if let Type::Any(class, true) = of.bare() {
-                if is_public(short(class)) && !is_far(class) {
-                    self.check_private_on_any(of, class, name);
-                }
-            }
-        }
-    }
-
-    /// Refuses a private field or method behind `any Class` in its own file only when its signature
-    /// mentions a private type (which Rust cannot place on a `pub trait Any<Class>`).
-    fn check_private_on_any(&mut self, of: &Type, class: &str, name: &Name) {
-        let mut hidden = self.field_type(of.bare(), &name.text).and_then(|ty| private_type_in(&ty));
-
-        if hidden.is_none() {
-            if let Some(head) = self.method_of(of.bare(), &name.text) {
-                hidden = head
-                    .params
-                    .iter()
-                    .map(|p| &p.ty)
-                    .chain([&head.gives])
-                    .find_map(private_type_in)
-                    .or_else(|| head.raises.iter().find(|e| !is_public(short(e))).cloned());
-            }
-        }
-
-        let Some(hidden) = hidden else { return };
-
-        let message = format!(
-            "`{}` uses `{}`, which stays in this file and cannot sit on `any {}`",
-            name.text,
-            short(&hidden),
-            short(class)
-        );
-        let shown = short(&hidden).trim_start_matches('_').to_owned();
-        let wrong = Diagnostic::new(Kind::Name, name.span, message).or("show its type", shown).or(
-            "or use a public method",
-            format!("def {}(self):", name.text.trim_start_matches('_')),
-        );
-        self.found.push(wrong);
     }
 
     /// Checks that a call from another file gives a new object nothing that stays in the file of its class.
@@ -186,7 +145,7 @@ impl Checker {
         ty.mapped(&mut |one| {
             let names: Vec<&String> = match &one {
                 Type::Class(name, _) => vec![&name.path],
-                Type::Any(name, _) | Type::Distinct(name, _) => vec![name],
+                Type::Any(name) | Type::Distinct(name, _) => vec![name],
                 Type::Enum(of) => vec![&of.name],
                 Type::Param(of) => of.traits.iter().collect(),
                 _ => Vec::new(),
@@ -209,26 +168,6 @@ impl Checker {
         let wrong = wrong.or("let both stay", format!("_{name}"));
         self.found.push(wrong.or("show both", public));
     }
-}
-
-/// First private type name referenced inside `ty`, if any.
-fn private_type_in(ty: &Type) -> Option<String> {
-    let mut found = None;
-    ty.clone().mapped(&mut |one| {
-        let names: Vec<&String> = match &one {
-            Type::Class(name, _) => vec![&name.path],
-            Type::Any(name, _) | Type::Distinct(name, _) => vec![name],
-            Type::Enum(of) => vec![&of.name],
-            Type::Param(of) => of.traits.iter().collect(),
-            _ => Vec::new(),
-        };
-
-        if let Some(name) = names.into_iter().find(|name| !is_public(short(name))) {
-            found.get_or_insert_with(|| name.clone());
-        }
-        one
-    });
-    found
 }
 
 /// Whether something has its name in another file of the program.

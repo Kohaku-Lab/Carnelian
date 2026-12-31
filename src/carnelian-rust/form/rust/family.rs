@@ -1,7 +1,6 @@
 //! What a class has from those above it, and what every kind of a class can do.
 
-use crate::form::rust::{Field, Function, Struct};
-use crate::source::Span;
+use crate::form::rust::{Abilities, Field, Function, Struct};
 
 /// The part of an object that it has as one of a class above.
 #[derive(Clone, Debug)]
@@ -9,8 +8,44 @@ pub struct Above {
     /// The member that has the part, and its type.
     pub name: String,
     pub ty: String,
+    pub public: bool,
     /// How many of the fields stand in it.
     pub count: usize,
+}
+
+/// A class that others are a kind of, as one of its kinds sees it.
+#[derive(Clone, Debug)]
+pub struct Family {
+    /// The trait of all its kinds.
+    pub kind: String,
+    /// The handle that may lead to any of them, and the data of the class itself.
+    pub handle: String,
+    pub data: String,
+    /// The way from the data of the kind to the part that it has from this class. A class is a kind of itself.
+    pub path: String,
+    /// Whether one of its kinds is written as JSON, and as a row.
+    pub to_json: bool,
+    pub to_csv: bool,
+    /// Whether its objects may go from one thread to another, with the pointers that Python has, too.
+    pub crosses: bool,
+    /// Whether its `__eq__` takes both objects wherever they stand.
+    pub compares_anywhere: bool,
+    /// Its fields that may lead to another one of the family.
+    pub links: Vec<String>,
+    /// The methods that this class has and no class above it.
+    pub methods: Vec<Asked>,
+    /// Whether nothing is above it.
+    pub is_top: bool,
+}
+
+/// A method that the handle of a class asks the object for.
+#[derive(Clone, Debug)]
+pub struct Asked {
+    pub function: Function,
+    /// The trait of the program that it is for.
+    pub of: Option<String>,
+    /// What stands behind the name of the class, for a constant or a method that belongs to that.
+    pub in_class: Option<String>,
 }
 
 impl Struct {
@@ -43,32 +78,27 @@ impl Struct {
     }
 }
 
-/// The trait of a class of which the program says `any`, and every kind of that class.
-#[derive(Clone, Debug)]
-pub struct Kinds {
-    /// Whether everybody who has such an object shares it, so that a field has to be looked up in it.
-    pub is_shared: bool,
-    pub public: bool,
-    /// Whether this file defines the trait itself, or only implements one from another file.
-    pub defines: bool,
-    pub name: String,
-    /// The name of the class.
-    pub of: String,
-    /// The traits that every kind of it has besides.
-    pub above: Vec<String>,
-    /// The name of each field, what gives a look at it, and whether that is a copy.
-    pub fields: Vec<(String, String, bool)>,
-    pub methods: Vec<Function>,
-    /// Each kind of it.
-    pub kinds: Vec<Kind>,
-    pub span: Span,
-}
+impl Abilities {
+    /// The call that has `one` compare itself with `other`, which is a reference.
+    pub fn compared(&self, method: &str, one: &str, other: &str) -> String {
+        let read = if self.is_plain { "*" } else { "" };
+        match self.compared_as.iter().find(|(name, _)| *name == method) {
+            Some((_, handle)) => format!("{one}.{method}(&{handle}::from({other}.clone()))"),
+            None => format!("{one}.{method}({read}{other})"),
+        }
+    }
 
-/// One class that is a kind of another.
-#[derive(Clone, Debug)]
-pub struct Kind {
-    pub name: String,
-    /// The way to each field of the class above.
-    pub fields: Vec<String>,
-    pub span: Span,
+    /// Only what is for the traits of the program, for another handle to the same object.
+    pub fn only_contracts(&self, handle: &str) -> Self {
+        Self {
+            name: handle.to_owned(),
+            says_equal: false,
+            says_hash: false,
+            says_less: false,
+            says_at_most: false,
+            says_text: false,
+            says_repr: false,
+            ..self.clone()
+        }
+    }
 }

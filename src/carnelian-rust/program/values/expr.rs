@@ -51,6 +51,8 @@ pub enum ExprKind {
         of: String,
         name: String,
         lazy: bool,
+        /// The object that it was asked of, whose class may have another one.
+        by: Option<Box<Expr>>,
     },
     Local(VarId),
     /// `value`, held by a variable while `body` is worked out

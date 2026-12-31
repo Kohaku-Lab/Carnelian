@@ -1,7 +1,6 @@
 //! Dicts that are written out, and their entries.
 
 use crate::check::checker::Checker;
-use crate::check::values::collections::lists::common;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -31,7 +30,7 @@ impl Checker {
         if self.missing_value(&keys, "dict") || self.missing_value(&values, "dict") {
             return self.broken();
         }
-        let first = common(&keys).zip(common(&values));
+        let first = self.common(&keys).zip(self.common(&values));
         let Some((key, value)) = wanted.or(first) else {
             let message = "nothing says what this dict holds".to_owned();
             let write = "d: dict[str, int] = {}".to_owned();

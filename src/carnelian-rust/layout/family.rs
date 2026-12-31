@@ -2,7 +2,7 @@
 
 use crate::layout::{data_name, field_name};
 use crate::program::{Class, Program};
-use crate::types::short;
+use crate::types::{short, Type};
 
 /// The part of an object that it has as one of the class above.
 pub struct Above<'a> {
@@ -50,6 +50,16 @@ pub fn field_path(program: &Program, class: &str, field: &str) -> String {
         }
     }
     path + &field_name(field)
+}
+
+/// The handle that a method which compares takes, where that is for a class above its own.
+pub fn compared_as(program: &Program, class: &str, method: &str) -> Option<String> {
+    let one = find(program, class)?;
+    let method = one.methods.iter().find(|one| one.name == method && one.above_of.is_none())?;
+    match &method.params.first()?.ty {
+        Type::Class(name, _) if name.path != class => Some(super::handle_name(name)),
+        _ => None,
+    }
 }
 
 /// A class that the program knows.

@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use crate::backend::rust::Rust;
 use crate::cargo::crates::{needs_project, Crates, ONLY_THERE};
-use crate::cargo::running::linked::linked;
+use crate::cargo::running::linked::{linked, Linked};
 use crate::cargo::running::project::{Makes, Project};
-use crate::cargo::running::together::{together, Shared, Together};
+use crate::cargo::running::together::{settle, together, Checked, Shared, Together};
 use crate::diagnostics::render;
 
 /// An extension module.
@@ -71,10 +71,10 @@ fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<
             }
         }
 
-        match crate::program(&one.file, crates) {
-            Ok(program) => {
-                shared.note_program(&program, &one.path);
-                checked.push((one, program));
+        match Checked::read(&one.path, &one.file, crates) {
+            Ok(ready) => {
+                shared.note_program(&ready.program, &one.path);
+                checked.push((one, ready));
             }
 
             Err(found) if one.is_needed => {
@@ -86,28 +86,37 @@ fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<
         }
     }
 
-    let made = checked
-        .into_iter()
-        .filter_map(|(one, mut program)| {
-            let module = match shared.lower_module(&mut program, &one.file, false) {
-                Ok(module) => module,
-                Err(found) => {
-                    if one.is_needed {
-                        found.iter().for_each(|error| wrong += &render(error, &one.file));
-                    }
-                    return None;
-                }
-            };
+    let mut all: Vec<_> = checked.iter_mut().map(|(_, ready)| ready).collect();
+    for (at, found) in settle(&mut all, false) {
+        found.iter().for_each(|error| wrong += &render(error, &all[at].file));
+    }
 
-            let rust = crate::rust(&module, &one.file);
-            Some(Made { path: one.path, rust, is_open: module.python.is_some(), doc: module.doc })
-        })
-        .collect();
-
+    let made =
+        checked.into_iter().filter_map(|one| lowered(one, &mut shared, &mut wrong)).collect();
     match wrong.is_empty() {
         true => Ok(made),
         false => Err(format!("this is wrong:\n\n{}", wrong.trim_end())),
     }
+}
+
+/// The Rust of one of them. What is wrong is added, if somebody needs the file.
+fn lowered(
+    (one, mut ready): (Linked, Checked),
+    shared: &mut Shared,
+    wrong: &mut String,
+) -> Option<Made> {
+    let module = match shared.lower_module(&mut ready.program, &one.file, false) {
+        Ok(module) => module,
+        Err(found) => {
+            if one.is_needed {
+                found.iter().for_each(|error| *wrong += &render(error, &one.file));
+            }
+            return None;
+        }
+    };
+
+    let rust = crate::rust(&module, &one.file);
+    Some(Made { path: one.path, rust, is_open: module.python.is_some(), doc: module.doc })
 }
 
 /// Builds the Rust of files, unless the same was built before.

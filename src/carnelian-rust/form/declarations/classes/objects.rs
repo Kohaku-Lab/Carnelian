@@ -15,10 +15,11 @@ impl File<'_> {
     /// An object and its methods. Error classes are values without a handle.
     pub fn class(&mut self, one: &program::Class) -> rust::Struct {
         let name = layout::handle_name(&one.name);
-        let shared = !one.is_error;
         let mut abilities = abilities(name.clone(), one.says, &one.generics, one.span);
-        abilities.place = place(one);
+        abilities.place = place(self.program, one);
         abilities.is_error = one.is_error;
+        abilities.compared_as = self.compared_as(one);
+
         let methods = self.methods(&one.name, &one.kept, &one.methods, &mut abilities);
 
         let mut fields = self.members(one);
@@ -37,10 +38,12 @@ impl File<'_> {
             doc: one.doc.clone(),
             consts: self.constants(&one.consts),
             fields,
+
             above: self.parts_above(one),
             is_open: self.program.parents.contains(&one.name.path),
+            exact: self.exact(one),
+            families: self.families(one),
             record,
-
             maker,
             makes_data: direct.is_some(),
             ordered_fields: one.ordered_fields(),
@@ -53,14 +56,22 @@ impl File<'_> {
             abilities,
             is_error: one.is_error,
             local_cause: self.program.causes.local.contains_key(&one.name.path),
-            is_shared: shared,
-            owns_parts: one.owns_parts(),
+            is_shared: !one.is_error,
+            owns_parts: self.program.is_rooted(one),
 
             is_shown: false,
             is_cross_shown: self.program.shown.contains(&one.name.path),
             methods,
             span: one.span,
         }
+    }
+
+    /// The methods that compare it with an object of a class above, each with the handle for that.
+    fn compared_as(&self, one: &program::Class) -> Vec<(&'static str, String)> {
+        let all = [("__eq__", "equals"), ("__lt__", "is_less"), ("__le__", "is_at_most")];
+        let all = all.into_iter().filter(|_| one.parent.is_some());
+        let as_other = |name| layout::compared_as(self.program, &one.name.path, name);
+        all.filter_map(|(name, rust)| Some((rust, as_other(name)?))).collect()
     }
 
     /// The constructor, giving either data or a handle to the initialized object.
@@ -208,7 +219,7 @@ pub(super) fn derives(explicit: &[String], equal: bool, copy: bool) -> Vec<Strin
 }
 
 /// Optional links to another instance of this class, rather than another member of a cycle.
-fn recursive_fields(one: &program::Class) -> Vec<String> {
+pub(super) fn recursive_fields(one: &program::Class) -> Vec<String> {
     one.fields
         .iter()
         .filter(|f| {
@@ -228,7 +239,10 @@ fn owns_keys(one: &program::Class) -> bool {
 }
 
 /// What tells two objects of a class apart. An error is a value without a pointer.
-fn place(one: &program::Class) -> Option<&'static str> {
-    let place = if one.owns_parts() { "crn::own::place" } else { "crn::place" };
+fn place(program: &program::Program, one: &program::Class) -> Option<&'static str> {
+    if program.parents.contains(&one.name.path) {
+        return Some("carnelian_std::own::kin::Handle::place");
+    }
+    let place = if program.is_rooted(one) { "crn::own::place" } else { "crn::place" };
     (!one.is_error).then_some(place)
 }

@@ -2,7 +2,6 @@
 
 mod abilities;
 mod files;
-mod keys;
 mod making;
 mod names;
 mod places;
@@ -10,4 +9,4 @@ mod uses;
 
 pub use names::{rust_name, BOTH};
 
-pub use keys::says_a_number;
+pub use abilities::says_a_number;

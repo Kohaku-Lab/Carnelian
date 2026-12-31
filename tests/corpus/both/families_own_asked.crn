@@ -1,0 +1,73 @@
+"""The same where the function shows, compares, copies or asks for the class."""
+
+
+class Animal:
+    name: str
+    hp: int = 3
+
+    def sound(self) -> str:
+        return "..."
+
+    def meets(self, other: Animal) -> str:
+        return self.sound() + other.sound()
+
+    def is_same(self, other: Animal) -> bool:
+        return self == other
+
+    def shows(self) -> str:
+        return f"{self} {hear(self)}"
+
+
+class Dog(Animal):
+    tricks: list[str] = []
+
+    def sound(self) -> str:
+        return "woof"
+
+
+class Sheep(Animal):
+    wool: int = 1
+
+
+class Farm:
+    first: own Animal
+    dog: own Dog
+    all: own list[own Animal] = []
+
+
+def hear(a: Animal) -> str:
+    return a.sound()
+
+
+def show(a: Animal) -> str:
+    return f"{a} {str(a)} {clone(a)}"
+
+
+def twins(a: Animal, b: Animal) -> bool:
+    return a == b and not a != b
+
+
+def is_dog(a: Animal) -> bool:
+    return isinstance(a, Dog)
+
+
+def among(a: Animal, all: list[Animal]) -> bool:
+    return a in all
+
+
+def through(a: Animal, b: Animal) -> str:
+    return hear(a) + show(b) + a.meets(b)
+
+
+def main():
+    farm = Farm(Animal("rex"), Dog("in"))
+    farm.all.append(Animal("rex"))
+    dog = Dog("rex")
+    sheep = Sheep("rex")
+    print(show(dog), show(farm.first), show(farm.all[0]))
+    print(twins(dog, farm.first), twins(farm.first, dog), twins(farm.first, farm.all[0]), twins(dog, sheep))
+    print(twins(dog, Dog("rex")), is_dog(dog), is_dog(farm.first), is_dog(sheep))
+    print(through(dog, farm.first), through(farm.first, dog), farm.first.meets(dog), dog.meets(farm.first))
+    print(farm.first.is_same(dog), dog.is_same(farm.first), farm.first.is_same(farm.all[0]))
+    print(farm.first.shows(), farm.dog.sound(), dog.shows())
+    print([one.sound() for one in farm.all], among(dog, [dog]), farm.dog.meets(dog))

@@ -14,6 +14,9 @@ impl Checker {
         }
 
         if let Type::Own(inner) = wanted {
+            if self.is_below(&value.ty, inner) {
+                return self.no_place(&value, inner);
+            }
             return owning(self.fit(value, inner));
         }
         if matches!((&value.ty, wanted), (Type::Iterator(_), Type::Iterator(_))) {
@@ -24,8 +27,9 @@ impl Checker {
             let from = from.clone();
             return self.convert_template(value, from, to);
         }
+
         let Type::Maybe(inner) = wanted else {
-            let value = fitted(self.as_any(value, wanted), wanted);
+            let value = self.as_above(value, wanted);
             return self.as_function(value, wanted);
         };
 
@@ -44,6 +48,11 @@ impl Checker {
             return fitted(value, wanted);
         }
 
+        self.fit_present(value, inner, wanted)
+    }
+
+    /// A value that may be `None`, with what is there otherwise as `inner`.
+    fn fit_present(&mut self, value: Expr, inner: &Type, wanted: &Type) -> Expr {
         let span = value.span;
         let (kind, ty) = self.held_once("optional", value, |checker, one| {
             let present = checker.fit(known(one.clone()), inner);
@@ -59,6 +68,42 @@ impl Checker {
             Expr { kind, ty: wanted.clone(), span }
         });
         Expr { kind, ty, span }
+    }
+}
+
+impl Checker {
+    /// Whether an object is of a class below another one.
+    pub fn is_below(&self, given: &Type, of: &Type) -> bool {
+        let (Type::Class(given, _), Type::Class(of, _)) = (given, of) else { return false };
+        given != of && self.is_kind_of(given, of)
+    }
+
+    /// Says that a place which has the object itself holds one of the very class.
+    pub fn no_place(&mut self, value: &Expr, inner: &Type) -> Expr {
+        let message =
+            format!("`own {inner}` has just the size of {inner}, and this is {}", value.ty);
+        self.wrong_type(value.span, message, "let it have a pointer", inner.to_string());
+        self.broken_at(value.span)
+    }
+
+    /// An object as one of a class above, or as the member of a union that it is a kind of. Any other value as
+    /// `wanted`.
+    fn as_above(&mut self, value: Expr, wanted: &Type) -> Expr {
+        let value = match self.member_above(&value.ty, wanted) {
+            Some(member) => self.as_any(value, &member),
+            None => value,
+        };
+        fitted(self.as_any(value, wanted), wanted)
+    }
+
+    /// The member of a union that an object is a kind of, where its own class is none of them.
+    fn member_above(&self, given: &Type, wanted: &Type) -> Option<Type> {
+        let (Type::Class(name, _), Some(union)) = (given, wanted.union()) else { return None };
+        if union.members.contains(given) {
+            return None;
+        }
+        let mut above = self.classes_above(&name.path).map(|one| self.own_type(one));
+        above.find(|one| union.members.contains(one))
     }
 }
 

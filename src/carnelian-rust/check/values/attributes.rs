@@ -29,7 +29,10 @@ impl Checker {
         let lazy = !value.is_static_value();
         let owner_ty = self.own_type(owner);
         self.is_of_this_file(&owner_ty, name);
-        Some((ExprKind::ClassConst { of: owner.to_owned(), name: name.text.clone(), lazy }, ty))
+        Some((
+            ExprKind::ClassConst { of: owner.to_owned(), name: name.text.clone(), lazy, by: None },
+            ty,
+        ))
     }
 
     /// `of.name` as a value: an enum constant/variant, a class constant, or a field.
@@ -140,36 +143,30 @@ impl Checker {
         self.broken()
     }
 
-    /// Reads a class or enum constant through an instance (`self.LIMIT`, `shop.LIMIT`), refusing `any`.
+    /// Reads a class or enum constant through an instance (`self.LIMIT`, `shop.LIMIT`).
     fn instance_const(&mut self, of: &Expr, name: &tree::Name) -> Option<(ExprKind, Type)> {
-        if let Type::Any(class, true) = &of.ty {
-            if self.class_consts.contains_key(&(class.clone(), name.text.clone())) {
-                let short_name = short(class);
-                let message = format!(
-                    "`{}` belongs to `{short_name}`, and cannot be read through `any {short_name}`",
-                    name.text
-                );
-
-                let write = format!("{short_name}.{}", name.text);
-                self.wrong_type(name.span, message, "read it from the class", write);
-                return Some(self.broken());
-            }
-            return None;
-        }
-
         let owner = match &of.ty {
             Type::Class(class, _) => class.path.clone(),
             Type::Enum(one) => one.name.clone(),
             _ => return None,
         };
 
-        let (kind, ty) = self.class_const(&owner, name)?;
+        let (mut kind, ty) = self.class_const(&owner, name)?;
+        let is_class = matches!(of.ty, Type::Class(..));
         if !of.may_act_or_stop() {
+            if let ExprKind::ClassConst { by, .. } = &mut kind {
+                *by = is_class.then(|| Box::new(of.clone()));
+            }
             return Some((kind, ty));
         }
 
         let span = name.span;
-        Some(self.once("owner", of.clone(), |_, _| Expr { kind, ty, span }))
+        Some(self.once("owner", of.clone(), |_, of| {
+            if let ExprKind::ClassConst { by, .. } = &mut kind {
+                *by = is_class.then(|| Box::new(of));
+            }
+            Expr { kind, ty, span }
+        }))
     }
 
     /// Whether a type has a method with this name.
@@ -191,7 +188,7 @@ impl Checker {
         let class = match of {
             Type::Class(class, _) => &class.path,
             // Every kind of a class has its fields.
-            Type::Any(class, _) if self.classes.contains(class) => class,
+            Type::Any(class) if self.classes.contains(class) => class,
             _ => return None,
         };
 

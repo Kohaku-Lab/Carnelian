@@ -57,6 +57,15 @@ pub fn relative(here: &Path, owner: &Path) -> String {
     up + &down.chain([stem]).collect::<Vec<_>>().join("::")
 }
 
+/// The way from a file to another one, as the names of its classes and functions have it.
+pub fn between(here: &Path, owner: &Path) -> String {
+    let (here, there) = (parts(here), parts(owner));
+    let shared = here.iter().zip(&there).take_while(|(a, b)| a == b).count();
+    let up = "super::".repeat(here.len() - shared + 1);
+    let stem = owner.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    up + &there[shared..].iter().cloned().chain([stem]).collect::<Vec<_>>().join("::")
+}
+
 /// The folders that lead to a file.
 pub fn parts(path: &Path) -> Vec<String> {
     let folders = path.parent().into_iter().flat_map(Path::components);

@@ -1,5 +1,6 @@
 //! One handle definition per kind of storage used by this file's classes.
 
+use crate::backend::rust::helpers::kin::kin;
 use crate::form::rust::{Module, Struct};
 
 /// The name shared by handles to data with the same storage.
@@ -14,6 +15,10 @@ pub fn name(one: &Struct) -> &'static str {
 /// The public names for handles, with the implementations used by these classes.
 pub fn definitions(module: &Module) -> Vec<String> {
     let mut out = Vec::new();
+    if module.structs.iter().any(|one| !one.families.is_empty()) {
+        out.push(kin(module));
+    }
+
     for own in [false, true] {
         let classes = module.structs.iter().filter(|c| c.is_shared && c.owns_parts == own);
         let Some(first) = classes.clone().next() else { continue };

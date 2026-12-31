@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::check::crates::Taken;
-use crate::check::declarations::Contract;
+use crate::check::declarations::{Contract, KindFacts};
 use crate::check::failing::{CallbackIssue, Catching, Caught};
 use crate::check::flow::{Binding, Entered, Hiding, KnownPlace, Loop, Mention, State};
 use crate::check::near::Blueprint;
@@ -92,8 +92,7 @@ pub struct Checker {
     /// Inheritable class blueprints from other files, and pre-flattened classes of this file.
     pub blueprints: BTreeMap<String, Blueprint>,
     pub own_blueprints: Vec<tree::Class>,
-    /// Classes needing `any`, record conversions, cross-file `Repr`, type tests, or Serde collections.
-    pub any_classes: BTreeSet<String>,
+    /// Classes needing record conversions, cross-file `Repr`, type tests, or Serde collections.
     pub records: BTreeSet<(String, Direction)>,
     pub repr_classes: BTreeSet<String>,
     pub shown_args: BTreeSet<Type>,
@@ -120,6 +119,7 @@ pub struct Checker {
     pub callback_errors: BTreeMap<Vec<String>, (String, Span)>,
     /// The alternatives and target of each `isinstance` test on a union.
     pub union_tests: HashMap<usize, (Vec<Type>, Type)>,
+    pub kinds: KindFacts,
     /// Facts invalidated by the right side of a short-circuit condition.
     pub invalidated: HashMap<usize, Vec<KnownPlace>>,
     pub enums: HashMap<String, Named>,

@@ -1,0 +1,81 @@
+"""Copies that lead back through a class below, and other places for objects of several classes."""
+
+
+class Node:
+    name: str
+    next: Node | None = None
+
+    def tell(self) -> str:
+        return self.name
+
+
+class Loop(Node):
+    home: Ring | None = None
+
+    def tell(self) -> str:
+        return self.name + "!"
+
+
+class Ring:
+    first: Node | None = None
+
+
+class Farm:
+    first: own Node
+    all: own list[own Loop] = []
+
+
+def is_loop(one: Node) -> str:
+    if isinstance(one, Loop):
+        return "loop " + one.name + str(one.home is None)
+    return "node " + one.name
+
+
+def longer(mutable one: Node) -> int:
+    if isinstance(one, Loop):
+        one.home = Ring(Node("in"))
+        one.name += "x"
+    return len(one.name)
+
+
+def of_all(all: list[Node], by: (Node) -> str) -> list[str]:
+    return [by(one) for one in all]
+
+
+def pick(flag: bool) -> Node:
+    if flag:
+        return Loop("picked")
+    return Node("plain")
+
+
+def main():
+    ring = Ring()
+    loop = Loop("l", home=ring)
+    ring.first = loop
+    twin = clone(loop)
+    home = twin.home
+    first = home.first if home is not None else None
+    print(first is not None and first.tell() == "l!", twin.tell())
+    twin.name = "t"
+    print(first.name if first is not None else "?", loop.name)
+    node: Node = loop
+    other = clone(node)
+    print(other.tell(), isinstance(other, Loop), clone(Node("n", next=Loop("k"))).next)
+    farm = Farm(Node("f"))
+    farm.all.append(Loop("in"))
+    print(farm.first.tell(), farm.all[0].tell(), is_loop(loop), longer(loop), loop.name)
+    print(of_all([Node("a"), loop], lambda one: one.tell()), of_all([node], is_loop))
+    found = {}
+    found["a"] = pick(True)
+    found["b"] = pick(False)
+    print([found[key].tell() for key in found], max([Node("a"), Loop("bb")], key=lambda one: len(one.name)).tell())
+    all: list[Node] = []
+    all.append(loop)
+    all.append(Node("z"))
+    all.extend([Loop("e")])
+    all += [Node("w")]
+    last = all.pop()
+    print([one.tell() for one in all], last.tell(), sorted(all, key=lambda one: one.name)[0].tell())
+    pair: tuple[Node, int] = (Loop("p"), 1)
+    maybe: Node | None = Loop("m")
+    print(pair[0].tell(), maybe.tell() if maybe is not None else "none")

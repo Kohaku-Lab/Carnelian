@@ -5,7 +5,7 @@ use crate::check::crates::{traits_said, Written};
 use crate::check::values::calls::forms::form;
 use crate::contracts::changes;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, MethodKind};
+use crate::program::{Ask, Expr, ExprKind, MethodKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
@@ -151,10 +151,10 @@ impl Checker {
             Type::Tuple(parts) => parts.first(),
             _ => None,
         };
-        if let Some(item) = item {
-            if matches!(method, Method::Index | Method::Count | Method::Remove)
-                && !self.has_equal(item)
-            {
+        let compares = matches!(method, Method::Index | Method::Count | Method::Remove);
+        if let Some(item) = item.filter(|_| compares) {
+            self.asks(item, Ask::Compared, name.span);
+            if !self.has_equal(item) {
                 let message = format!("`{}` needs items that can be compared with `==`", name.text);
 
                 match item {

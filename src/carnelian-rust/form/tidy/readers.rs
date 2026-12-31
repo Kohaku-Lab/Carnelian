@@ -49,8 +49,9 @@ impl Readers {
         let Some(record) = program.classes.iter().find(|c| c.name.path == class) else { return };
         if record.is_error
             || record.parent.is_some()
+            || program.parents.contains(&record.name.path)
             || !record.generics.is_empty()
-            || record.owns_parts()
+            || program.is_rooted(record)
         {
             return;
         }

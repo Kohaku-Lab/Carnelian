@@ -1,10 +1,22 @@
 //! `any Gate`: values of several types that can do the same.
 
+use std::collections::HashMap;
+
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::{is_public, Expr, ExprKind};
-use crate::syntax::tree::TypeName;
+use crate::program::{is_public, Asks, Expr, ExprKind};
+use crate::syntax::tree::{self, TypeName};
 use crate::types::{short, Type};
+
+/// What a file does with objects that may be of a class below the one that it names.
+#[derive(Default)]
+pub struct KindFacts {
+    /// The class that each test of an object asks for, by where the test begins.
+    pub tests: HashMap<usize, Type>,
+    pub asked: Asks,
+    /// The class at the top above that of `self`, in a method which is there because of one above.
+    pub top_of_me: Option<String>,
+}
 
 impl Checker {
     /// `any name`, for a trait or for a class that others may be a kind of.
@@ -18,7 +30,7 @@ impl Checker {
                 self.wrong_type(name.span, message, "say that they are of one", write);
                 return Type::Broken;
             }
-            return Type::Any(full, false);
+            return Type::Any(full);
         }
 
         if !self.classes.contains(&full) {
@@ -28,8 +40,7 @@ impl Checker {
         if !self.can_be_any(&full, name) {
             return Type::Broken;
         }
-        self.any_classes.insert(full.clone());
-        Type::Any(full, true)
+        self.own_type(&full)
     }
 
     /// Checks that a class can stand behind `any`.
@@ -77,25 +88,70 @@ impl Checker {
         std::iter::successors(self.parents.get(class), |above| self.parents.get(*above))
     }
 
+    /// The nearest class that objects of both classes are a kind of.
+    pub fn class_of_both(&self, one: &Type, other: &Type) -> Option<Type> {
+        let (Type::Class(first, _), Type::Class(second, _)) = (one, other) else { return None };
+        if first == second {
+            return Some(one.clone());
+        }
+        if first.is_error || second.is_error {
+            return None;
+        }
+
+        let mut line = std::iter::once(&first.path).chain(self.classes_above(&first.path));
+        let both = line.find(|name| self.is_kind_of(&second.path, name))?;
+        Some(self.own_type(both))
+    }
+
+    /// The class that a value of `ty` and one of `other`, which is only worked out where `asked` holds or does not,
+    /// are both a kind of. Otherwise it is `ty`.
+    pub fn with_other(
+        &mut self,
+        ty: Type,
+        other: &tree::Expr,
+        asked: &tree::Expr,
+        holds: bool,
+    ) -> Type {
+        let is_member = |name: &str| {
+            self.parents.contains_key(name) || self.parents.values().any(|above| above == name)
+        };
+        if !matches!(ty.bare(), Type::Class(name, _) if is_member(&name.path)) {
+            return ty;
+        }
+
+        let found = self.found.len();
+        let other = self.supposing(asked, holds, |checker| checker.value(other)).ty;
+        self.found.truncate(found);
+        match self.class_of_both(ty.bare(), other.bare()) {
+            Some(both) if [&ty, &other].iter().any(|one| matches!(one, Type::Maybe(_))) => {
+                both.or_none()
+            }
+            Some(both) => both,
+            None => ty,
+        }
+    }
+
     /// Whether a value of type `given` can stand where any `of` is wanted.
     pub fn is_one_of(&self, given: &Type, of: &str) -> bool {
         match given {
             Type::Class(name, _) if self.is_kind_of(name, of) => true,
-            Type::Any(name, _) if self.is_kind_of(name, of) => true,
+            Type::Any(name) if self.is_kind_of(name, of) => true,
             ty => self.has_trait(ty, of),
         }
     }
 
     /// The value as any of several types, where that is `wanted` and it is one of them.
     pub fn as_any(&mut self, value: Expr, wanted: &Type) -> Expr {
-        let Type::Any(of, _) = wanted.bare() else {
-            return value;
+        let of = match wanted.bare() {
+            Type::Any(of) => of.as_str(),
+            Type::Class(of, _) if !of.is_error => of.path.as_str(),
+            _ => return value,
         };
         if value.ty.bare() == wanted.bare() || matches!(value.ty, Type::Maybe(_)) {
             return value;
         }
 
-        let accepts = match of.as_str() {
+        let accepts = match of {
             "__crn_std::sqlite::SqlValue" => {
                 self.record_scalar(&value.ty, crate::stdlib::Direction::ToSqlite)
             }

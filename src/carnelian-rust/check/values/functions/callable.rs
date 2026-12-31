@@ -239,7 +239,7 @@ impl Checker {
     fn matches_owner(&self, item: &Type, owner: &str) -> bool {
         match item {
             Type::Class(class, _) => class.path == owner || self.is_kind_of(class, owner),
-            Type::Any(class, _) => class == owner || self.is_kind_of(class, owner),
+            Type::Any(class) => class == owner || self.is_kind_of(class, owner),
             Type::Enum(one) => one.name == owner,
             _ => false,
         }

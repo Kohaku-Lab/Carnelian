@@ -9,5 +9,4 @@ mod sources;
 mod spreads;
 mod tuples;
 
-pub use lists::common;
 pub use sources::{Items, Part};

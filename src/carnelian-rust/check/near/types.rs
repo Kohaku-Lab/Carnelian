@@ -1,7 +1,7 @@
 //! The classes and enums of other files, as the program of this one has them.
 
 use crate::check::checker::{Checker, Head};
-use crate::program::{Class, Enum, Function, Variant};
+use crate::program::{Class, Const, Enum, Function, Variant};
 use crate::source::Span;
 
 impl Checker {
@@ -21,7 +21,7 @@ impl Checker {
             kept: self.kept.get(name).cloned().unwrap_or_default(),
             parent: self.parents.get(name).cloned(),
 
-            consts: Vec::new(),
+            consts: self.other_consts(name),
             fields: head.params.clone(),
             maker: None,
             methods: self.other_methods(name),
@@ -33,6 +33,14 @@ impl Checker {
         let mut made: Vec<Class> = made.collect();
         made.sort_by(|one, other| one.name.cmp(&other.name));
         made
+    }
+
+    /// The constants of a class from another file, sorted by name.
+    fn other_consts(&self, class: &str) -> Vec<Const> {
+        let all = self.class_consts.iter().filter(|((of, _), _)| of == class);
+        let mut found: Vec<Const> = all.map(|(_, one)| one.clone()).collect();
+        found.sort_by(|one, other| one.name.cmp(&other.name));
+        found
     }
 
     /// The method signatures of a class from another file, sorted by name.
@@ -72,6 +80,7 @@ impl Checker {
                 contract: self.contract_of(class, name),
                 method_kind: head.method_kind,
                 own_fields: Default::default(),
+                parents: Default::default(),
                 receiver: head.receiver,
                 params: head.params.clone(),
                 vars: Vec::new(),

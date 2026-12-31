@@ -65,7 +65,7 @@ impl Checker {
         } else if self.classes.contains(&full) || self.enums.contains_key(&full) {
             self.own_type(&full)
         } else if self.traits.contains_key(&full) {
-            Type::Any(full, false)
+            Type::Any(full)
         } else {
             self.wrong(Kind::Type, span, format!("`{name}` does not name a type"));
             return None;
@@ -85,15 +85,35 @@ impl Checker {
             }
         }
 
+        // A method from above is also there for kinds of which the answer is known.
+        let is_me = matches!(value.kind, ExprKind::Local(var) if self.vars[var].name == "self");
+        let value = match self.kinds.top_of_me.clone().filter(|_| is_me) {
+            Some(top) => {
+                let top = self.own_type(&top);
+                self.as_any(value, &top)
+            }
+            None => value,
+        };
+
+        let subject = value.ty.bare();
         let same =
             *subject == target || target.key().is_some_and(|name| self.is_one_of(subject, name));
         if same && matches!(value.ty, Type::Maybe(_)) {
             return (ExprKind::IsNone { of: Box::new(value), is_not: true }, Type::Bool);
         }
-        if let Type::Any(of, _) = &value.ty {
-            if !same && self.is_one_of(&target, of) && !matches!(target, Type::Any(..)) {
-                return self.dynamic_test(value, target, span);
+
+        let of = match subject {
+            Type::Any(of) => Some(of.as_str()),
+            Type::Class(of, _) if !of.is_error => Some(of.path.as_str()),
+            _ => None,
+        };
+
+        let may_be = |of: &str| self.is_one_of(&target, of) && !matches!(target, Type::Any(..));
+        if !same && of.is_some_and(may_be) {
+            if matches!(target, Type::Class(..)) {
+                self.kinds.tests.insert(span.start, target.clone());
             }
+            return self.dynamic_test(value, target, span);
         }
         self.fixed_test(same, span)
     }

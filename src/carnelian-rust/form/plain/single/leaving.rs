@@ -5,7 +5,6 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, StmtKind};
 use crate::homes::{Held, Home};
 use crate::layout;
-use crate::program::Class;
 use crate::steps::{Link, Slot};
 use crate::types::{is_of_project, Type};
 
@@ -62,6 +61,14 @@ impl Plain<'_> {
 
     /// Data transferred out of its only pointer.
     pub(super) fn taken(&mut self, ty: &Type, name: Expr) -> Expr {
+        let name = match self.program.has_kinds(ty) {
+            true => {
+                let line = self.places.line(self.span);
+                let class = Expr::Text(ty.bare().to_string());
+                self.help(Helper::Exactly, vec![name.method("__crn_exact", vec![]), class, line])
+            }
+            false => name,
+        };
         let of_class = |pointer: &dyn Fn(&str) -> String| {
             let from = format!("{}::from", pointer(&layout::rust(ty, Home::Own)));
             Expr::call(&from.replacen('<', "::<", 1), name.clone())
@@ -93,6 +100,6 @@ impl Plain<'_> {
     fn has_own_fields(&self, ty: &Type) -> bool {
         let Type::Class(name, _) = ty else { return false };
         let mut all = self.program.classes.iter().chain(&self.program.others);
-        all.find(|one| one.name.path == name.path).is_some_and(Class::owns_parts)
+        all.find(|one| one.name.path == name.path).is_some_and(|one| self.program.is_rooted(one))
     }
 }

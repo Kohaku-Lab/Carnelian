@@ -1,6 +1,6 @@
 //! The types and functions of a file.
 
-use crate::form::rust::{Above, Expr, Function, Rounds};
+use crate::form::rust::{Above, Expr, Family, Function, Rounds};
 use crate::source::Span;
 
 /// `struct name { fields }`, with a function `new` that takes a value for each field.
@@ -20,6 +20,10 @@ pub struct Struct {
     pub above: Vec<Above>,
     /// Whether others in the project are a kind of it, which make its part themselves.
     pub is_open: bool,
+    /// The handle to an object of exactly this class. Where it is not open there is no other.
+    pub exact: String,
+    /// What it is a kind of, the nearest first. An open class is one of itself.
+    pub families: Vec<Family>,
     pub record: Record,
     /// What makes one, if that does more than to take its fields.
     pub maker: Option<Function>,
@@ -102,6 +106,8 @@ pub struct Abilities {
     pub holds: String,
     /// The traits of the program, each with the methods that are for it.
     pub contracts: Vec<(String, Vec<Function>)>,
+    /// The methods that compare with an object of a class above, each with the handle for that.
+    pub compared_as: Vec<(&'static str, String)>,
     /// Whether comparison methods take their second argument by value.
     pub is_plain: bool,
     /// Whether the program says when two are equal.

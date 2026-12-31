@@ -8,6 +8,7 @@ mod calls;
 mod fields;
 mod values;
 
+use crate::backend::python::classes::goes_over;
 use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
 use crate::form::rust::{Binding, PyClass, PyFunction, PyNear};
@@ -50,8 +51,19 @@ pub fn support(out: &mut Rust) {
 /// Writes how the objects of a class go over that have a pointer or a place.
 pub fn class(out: &mut Rust, one: &PyClass) {
     let (handle, storage) = kind(one.owns_parts);
-    let places =
-        [("TYPE", one.name.as_str()), ("DATA", &one.data), ("REF", handle), ("STORAGE", storage)];
+    let given = if one.exact.is_some() { ".map(Into::into)" } else { "" };
+    let held = "carnelian_std::own::handed::Held::whole(value.into())";
+    let [wrapped, sent] = goes_over(one, held);
+
+    let places = [
+        ("TYPE", one.name.as_str()),
+        ("DATA", &one.data),
+        ("REF", handle),
+        ("STORAGE", storage),
+        ("GIVEN", given),
+        ("WRAPPED", &wrapped),
+        ("SENT", &sent),
+    ];
     out.line(0, "", None);
     out.line(1, &filled(CLASS, &places), Some(one.span));
 }

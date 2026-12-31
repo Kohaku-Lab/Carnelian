@@ -11,4 +11,4 @@ pub use extension::{extension, Extension};
 pub(crate) use program::executable;
 pub use program::{start, NoStart};
 pub use project::Makes;
-pub(crate) use together::Shared;
+pub(crate) use together::{settle, Checked, Shared};

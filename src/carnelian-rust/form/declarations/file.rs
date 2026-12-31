@@ -104,9 +104,9 @@ impl File<'_> {
         }
 
         crate::form::handlers::entries(program, result);
-        result.kinds = self.kinds();
         result.parents = program.needs.tests_types.then(|| parents(program));
 
+        self.show_families();
         self.dependencies(result, source);
         result.error_sets = self.errors.sets;
         result.helpers = self.helpers;

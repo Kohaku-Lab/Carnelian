@@ -1,5 +1,6 @@
 //! Where a thing is.
 
+use std::any::Any;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -76,6 +77,12 @@ pub trait At<T: ?Sized> {
 
     /// The way to it, for names of its parts. A thing whose parts are never named has none.
     fn trail(&self) -> Option<Trail<'_>>;
+
+    /// The handle that may lead to a thing of a class below, if this is one. Otherwise it is of the very class
+    /// that the type names.
+    fn whole(&self) -> Option<&dyn Any> {
+        None
+    }
 }
 
 /// A thing without parts of its own that a name can stand for.
@@ -111,6 +118,11 @@ impl<T: ?Sized, P: At<T> + ?Sized> At<T> for Rc<P> {
     fn trail(&self) -> Option<Trail<'_>> {
         (**self).trail()
     }
+
+    #[inline]
+    fn whole(&self) -> Option<&dyn Any> {
+        (**self).whole()
+    }
 }
 
 impl<T: ?Sized, P: At<T> + ?Sized> At<T> for &P {
@@ -127,5 +139,10 @@ impl<T: ?Sized, P: At<T> + ?Sized> At<T> for &P {
     #[inline]
     fn trail(&self) -> Option<Trail<'_>> {
         (**self).trail()
+    }
+
+    #[inline]
+    fn whole(&self) -> Option<&dyn Any> {
+        (**self).whole()
     }
 }

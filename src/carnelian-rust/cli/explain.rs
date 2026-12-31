@@ -3,7 +3,7 @@
 use std::io;
 use std::path::Path;
 
-use crate::cargo::{Crates, Shared};
+use crate::cargo::{Checked, Crates, Shared};
 use crate::cli::files::{read, say};
 use crate::cli::nearby::note_nearby;
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
@@ -17,9 +17,12 @@ const LONGEST: usize = 40;
 /// A file as `build` turns it into Rust, among the files around it.
 fn lowered(file: &SourceFile) -> Result<Module, Vec<Diagnostic>> {
     let (mut crates, mut shared) = (Crates::near(&file.name), Shared::default());
-    let mut program = crate::program(file, &mut crates)?;
-    note_nearby(&program, Path::new(&file.name), &mut crates, &mut shared);
-    shared.lower_module(&mut program, file, false)
+    let mut one = Checked::read(Path::new(&file.name), file, &mut crates)?;
+    let wrong = note_nearby(&mut one, &mut crates, &mut shared);
+    if !wrong.is_empty() {
+        return Err(wrong);
+    }
+    shared.lower_module(&mut one.program, file, false)
 }
 
 /// Tells of every copy and linear text scan in the files, and how many there are.

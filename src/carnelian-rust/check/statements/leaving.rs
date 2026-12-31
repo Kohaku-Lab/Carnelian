@@ -33,7 +33,7 @@ impl Checker {
         let show_values =
             message.is_none() && test.children().iter().all(|part| self.can_show(&part.ty));
         if show_values {
-            test.children().iter().for_each(|part| self.note_shown(&part.ty));
+            test.children().iter().for_each(|part| self.note_shown(&part.ty, part.span));
         }
         StmtKind::Assert { condition, message, show_values }
     }

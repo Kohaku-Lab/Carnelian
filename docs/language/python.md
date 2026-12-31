@@ -39,6 +39,9 @@ print(tea.count)  # 3
 the module and its dependencies. After edits, restart Python to load the new version. A compilation error becomes
 an `ImportError` with the diagnostic from `carnelian check`.
 
+Python gets a class, but no subclass of it: `export` refuses one, and a function that would give Python a `Dog` as an
+`Animal` raises `TypeError: cannot export Dog as Animal`. Inside Carnelian such an object can stand in what Python has.
+
 Files that import one another's types use the same Python class. An `export` line controls the Python API;
 [Rust](rust.md) can still use all public names.
 

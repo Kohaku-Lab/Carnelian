@@ -1,0 +1,110 @@
+"""After `isinstance` an object is read and changed as one of the class below."""
+
+
+class Pet:
+    name: str
+
+    def lives(self) -> int:
+        if isinstance(self, Cat):
+            return self.left
+        return 1
+
+    def sound(self) -> str:
+        return "-"
+
+
+class Cat(Pet):
+    left: int = 9
+    toys: list[str] = []
+
+    def play(mutable self, toy: str) -> int:
+        self.toys.append(toy)
+        self.left -= 1
+        return len(self.toys)
+
+    def sound(self) -> str:
+        return "meow"
+
+
+class Lion(Cat):
+    pride: int = 2
+
+
+class Dog(Pet):
+    tricks: list[str] = []
+
+
+class Home:
+    pet: Pet
+    other: Pet | None = None
+
+
+def spoil(mutable pet: Pet) -> int:
+    if isinstance(pet, Cat):
+        pet.left += 10
+        pet.toys.append("ball")
+        return pet.play("string")
+    if isinstance(pet, Dog) and len(pet.tricks) == 0:
+        pet.tricks.append("sit")
+        return len(pet.tricks)
+    return -1
+
+
+def in_home(mutable home: Home) -> str:
+    if isinstance(home.pet, Cat):
+        home.pet.left = 3
+        count = home.pet.play("mouse")
+        return f"{home.pet.left} {count}"
+    if home.other is not None and isinstance(home.other, Dog):
+        home.other.tricks.append("roll")
+        return home.other.tricks[-1]
+    return "?"
+
+
+def cats(pets: list[Pet]) -> list[Cat]:
+    found: list[Cat] = []
+    for pet in pets:
+        if isinstance(pet, Cat):
+            found.append(pet)
+    return found
+
+
+def first_dog(pets: list[Pet]) -> Dog | None:
+    for pet in pets:
+        if not isinstance(pet, Dog):
+            continue
+        return pet
+    return None
+
+
+def swap(mutable pet: Pet) -> str:
+    if isinstance(pet, Cat):
+        pet.left = 1
+        own: Pet = pet
+        if isinstance(own, Cat):
+            own.left += 1
+            own = Dog("new")
+        return own.sound() + own.name
+    return "none"
+
+
+def main():
+    cat = Cat("c")
+    lion = Lion("l")
+    dog = Dog("d")
+    pet = Pet("p")
+    print([one.lives() for one in [pet]], cat.lives(), lion.lives(), dog.lives())
+    print(spoil(cat), spoil(lion), spoil(dog), spoil(dog), spoil(pet))
+    print(cat, lion, dog)
+    homes = [Home(lion), Home(pet, other=dog), Home(dog)]
+    print([in_home(one) for one in homes], lion.left)
+    pets: list[Pet] = [pet, dog, cat, lion]
+    found = cats(pets)
+    found[1].name = "king"
+    print([one.name for one in found], lion.name)
+    one = first_dog(pets)
+    if one is not None:
+        one.tricks.append("found")
+    print(dog.tricks, swap(cat), cat.left, sum([one.left for one in pets if isinstance(one, Cat)]))
+    only: list[Pet] = [one for one in pets if isinstance(one, Dog)]
+    print(len(only))

@@ -58,7 +58,7 @@ fn row(
 ) -> Option<Contract> {
     use Does::*;
     Some(match does {
-        Value => match first {
+        Value | OfClass { .. } => match first {
             Type::Function(signature) => Contract::callback(signature),
             _ => return None,
         },

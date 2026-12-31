@@ -13,8 +13,17 @@ use crate::types::Type;
 /// keep all that it gets.
 pub type Lends = BTreeMap<String, BTreeSet<usize>>;
 
+/// The place of the object that a method belongs to.
+const ITSELF: usize = 0;
+
 /// What the functions of a file only use while they run, and those of other files.
-pub fn lends(program: &Program, bodies: &[(String, Body)], above: &Above) -> Lends {
+/// `below` is about methods of other files that may run in place of one here.
+pub fn lends(
+    program: &Program,
+    bodies: &[(String, Body)],
+    above: &Above,
+    below: &[(String, BTreeSet<usize>)],
+) -> Lends {
     let mut lends = program.lends.clone();
     for (name, body) in bodies {
         lends.insert(name.clone(), given(body).filter(|_| !is_open(program, name)).collect());
@@ -28,6 +37,12 @@ pub fn lends(program: &Program, bodies: &[(String, Body)], above: &Above) -> Len
         }
     }
 
+    let is_class = |method: &str| {
+        let of = method.rsplit_once('.').map(|(class, _)| class);
+        let mut all = program.classes.iter().chain(&program.others);
+        of.is_some_and(|of| all.any(|one| one.name.path == of))
+    };
+
     // One that hands it on keeps it if the other one does, until nothing new is found.
     loop {
         let mut is_done = true;
@@ -39,13 +54,18 @@ pub fn lends(program: &Program, bodies: &[(String, Body)], above: &Above) -> Len
             is_done &= all.len() == count;
         }
 
-        // Whoever calls the one above may get this one.
-        for (name, above) in above {
-            let Some(own) = lends.get(name).cloned() else { continue };
-            for one in above {
+        // Whoever calls the one above may get this one. What stands right in something is of that very class, though,
+        // and so its own methods run.
+        let near = above
+            .iter()
+            .filter_map(|(name, above)| Some((lends.get(name)?.clone(), above.clone())));
+        let far = below.iter().map(|(name, own)| (own.clone(), vec![name.clone()]));
+
+        for (own, above) in near.chain(far).collect::<Vec<_>>() {
+            for one in &above {
                 let Some(all) = lends.get_mut(one) else { continue };
                 let count = all.len();
-                all.retain(|slot| own.contains(slot));
+                all.retain(|slot| *slot == ITSELF && is_class(one) || own.contains(slot));
                 is_done &= all.len() == count;
             }
         }

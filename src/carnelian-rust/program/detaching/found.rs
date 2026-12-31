@@ -114,7 +114,7 @@ impl Found {
                 ExprKind::Const(of) if of.lazy => {
                     self.uses.push((Key::Read(None, of.name.clone()), one.span))
                 }
-                ExprKind::ClassConst { of, name, lazy: true } => {
+                ExprKind::ClassConst { of, name, lazy: true, .. } => {
                     self.uses.push((Key::Read(Some(of.clone()), name.clone()), one.span))
                 }
                 _ => {}

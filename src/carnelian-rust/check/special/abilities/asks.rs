@@ -1,0 +1,127 @@
+//! Which classes a program shows, compares or writes, also as a part of something else.
+
+use std::collections::{BTreeSet, HashSet};
+
+use crate::check::checker::Checker;
+use crate::program::{is_public, Ask, Lacking, Param, Program};
+use crate::source::Span;
+use crate::stdlib::Direction;
+use crate::types::Type;
+
+impl Checker {
+    /// Notes that a line asks this of a value, and so of every object that this leads to.
+    pub fn asks(&mut self, ty: &Type, ask: Ask, span: Span) {
+        let mut seen = BTreeSet::new();
+        self.asked_in(ty, ask, &mut seen);
+        let classes = seen.into_iter().filter(|name| self.heads.contains_key(name));
+        let classes: Vec<_> = classes.collect();
+        if classes.is_empty() {
+            return;
+        }
+
+        let line = self.own_source.place(span.start).line;
+        for name in classes {
+            self.kinds.asked.wanted.entry((name, ask)).or_insert(line);
+        }
+    }
+
+    /// Adds the classes and enums whose objects are asked when a value of `ty` is.
+    fn asked_in(&self, ty: &Type, ask: Ask, seen: &mut BTreeSet<String>) {
+        match ty.held() {
+            Type::Maybe(item) | Type::List(item) | Type::Set(item) | Type::Distinct(_, item) => {
+                self.asked_in(item, ask, seen);
+            }
+            Type::Dict(key, item) => {
+                self.asked_in(key, ask, seen);
+                self.asked_in(item, ask, seen);
+            }
+            Type::Tuple(parts) => parts.iter().for_each(|part| self.asked_in(part, ask, seen)),
+
+            Type::Class(..) | Type::Enum(_) => {
+                let name = ty.key().unwrap_or_default().to_owned();
+                if self.answers(&name, ask) || self.errors.contains(&name) || !seen.insert(name) {
+                    return;
+                }
+                for field in self.asked_parts(ty, ask) {
+                    self.asked_in(&self.inside(ty, &field.ty), ask, seen);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Whether a class or an enum says itself how it does this.
+    fn answers(&self, name: &str, ask: Ask) -> bool {
+        let says = self.says(name);
+        match ask {
+            Ask::Shown => says.repr,
+            Ask::Compared => says.equal,
+            Ask::Written => false,
+        }
+    }
+
+    /// The fields of a class, or the parts of an enum, that have to do it as well.
+    fn asked_parts(&self, ty: &Type, ask: Ask) -> Vec<Param> {
+        let name = ty.key().unwrap_or_default();
+        let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
+        let heads = self.variants.get(name).into_iter().flatten();
+        let parts = heads.flat_map(|(_, head)| &head.params);
+        let all = fields.chain(parts);
+        all.filter(|one| ask != Ask::Written || is_public(&one.name)).cloned().collect()
+    }
+
+    /// Notes for each class of this file with one above it what its fields lead to, or which of them cannot do it.
+    pub fn note_asks(&mut self, program: &Program) {
+        // Python shows and compares an object with everything in it.
+        for class in program.classes.iter().filter(|one| one.is_python && !one.is_error) {
+            for field in &class.fields {
+                self.asks(&field.ty, Ask::Shown, class.span);
+                self.asks(&field.ty, Ask::Compared, class.span);
+            }
+        }
+
+        for class in program.classes.iter().filter(|one| one.parent.is_some() && !one.is_error) {
+            let ty = Type::Class(class.name.clone(), Vec::new());
+            let name = &class.name.path;
+            let above = class.parent.as_ref().and_then(|of| self.heads.get(of));
+
+            let above: HashSet<String> = above
+                .into_iter()
+                .flat_map(|head| &head.params)
+                .map(|one| one.name.clone())
+                .collect();
+            for ask in Ask::ALL {
+                if self.answers(name, ask) {
+                    continue;
+                }
+
+                let parts = self.asked_parts(&ty, ask);
+                let own = parts.iter().filter(|one| !above.contains(&one.name));
+                for field in own {
+                    if !self.can_do(&field.ty, ask) {
+                        self.kinds.asked.lacking.push(Lacking {
+                            class: name.clone(),
+                            field: field.name.clone(),
+                            ask,
+                            span: field.span.unwrap_or(class.span),
+                        });
+                    }
+                }
+
+                let mut seen = BTreeSet::new();
+                self.asked_in(&ty, ask, &mut seen);
+                seen.remove(name);
+                self.kinds.asked.leads.insert((name.clone(), ask), seen);
+            }
+        }
+    }
+
+    /// Whether a value of this type can do it.
+    fn can_do(&mut self, ty: &Type, ask: Ask) -> bool {
+        match ask {
+            Ask::Shown => self.can_show(ty),
+            Ask::Compared => self.has_equal(ty),
+            Ask::Written => self.can_record(ty, Direction::ToJson),
+        }
+    }
+}

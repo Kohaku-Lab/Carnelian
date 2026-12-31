@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::form::rust::{Const, Struct};
+use crate::form::rust::{Const, Function, Struct};
 use crate::layout::{has_upper, is_lower_type};
 
 /// Writes a struct and its `new`.
@@ -49,14 +49,34 @@ fn implementation(out: &mut Rust, one: &Struct, has_constructor: bool) {
         }
     }
 
-    for method in &one.methods {
+    // What an object does itself stands with the handle that is only for this class.
+    // One with open types cannot be asked for, and stands with both.
+    let is_itself = |method: &&Function| one.is_open && method.receiver.is_some();
+    let itself: Vec<_> = one.methods.iter().filter(is_itself).collect();
+    let is_there = |method: &&Function| !is_itself(method) || !method.generics.is_empty();
+    let others: Vec<_> = one.methods.iter().filter(is_there).collect();
+
+    if !itself.is_empty() {
+        bodies(out, one, &others);
+        out.line(0, "}\n", origin);
+        out.line(0, &format!("impl {} {{", one.exact), origin);
+        bodies(out, one, &itself);
+        return out.line(0, "}", origin);
+    }
+
+    bodies(out, one, &others);
+    out.line(0, "}", origin);
+}
+
+/// The methods of a handle, with a line between them.
+fn bodies(out: &mut Rust, one: &Struct, methods: &[&Function]) {
+    for method in methods.iter().copied() {
         out.line(0, "", None);
         match method.anywhere {
             Some(_) => super::handles::passes_on(out, one, method),
             None => function(out, 1, method),
         }
     }
-    out.line(0, "}", origin);
 }
 
 /// What says that the fields from above stand beside the others, for those who write or read them all.
@@ -101,7 +121,8 @@ fn members(out: &mut Rust, one: &Struct) {
         for (_, line) in FLATTENED.iter().filter(|(of, _)| is_for(of)) {
             out.line(1, line, Some(one.span));
         }
-        let text = format!("pub(crate) {}: {},", above.name, above.ty);
+        let word = if above.public { "pub " } else { "pub(crate) " };
+        let text = format!("{word}{}: {},", above.name, above.ty);
         out.line(1, &text, Some(one.span));
     }
 
@@ -118,7 +139,7 @@ fn members(out: &mut Rust, one: &Struct) {
 
 /// Writes the type that everybody who has an object holds: a pointer to what is in it.
 fn handle(out: &mut Rust, one: &Struct) {
-    let (name, data, args) = (&one.name, &one.data, &one.abilities.args);
+    let (name, data, args) = (&one.exact, &one.data, &one.abilities.args);
     let word = if one.public { "pub " } else { "pub(crate) " };
     if is_lower_type(name) || has_lower_type_param(args) {
         out.line(0, "#[allow(non_camel_case_types)]", Some(one.span));
@@ -156,6 +177,13 @@ fn default_impl(out: &mut Rust, one: &Struct) {
     line(2, &format!("Self::{new}({})", values.join(", ")));
     line(1, "}");
     line(0, "}");
+
+    // Any other handle has it from the pointer.
+    if one.is_open {
+        line(0, &format!("\nimpl Default for {} {{", one.name));
+        line(1, &format!("fn default() -> Self {{ {name}::default().into() }}"));
+        line(0, "}");
+    }
 }
 
 /// Writes the generated `new` constructor for a class without a custom `__init__`.

@@ -72,17 +72,6 @@ impl Checker {
 
         how: Written,
     ) -> (ExprKind, Type) {
-        if let Type::Any(class, true) = &of.ty {
-            let short_name = short(class);
-            let message = format!(
-                "`{}` belongs to `{short_name}`, and cannot be called on `any {short_name}`",
-                name.text
-            );
-            let write = format!("{short_name}.{}(...)", name.text);
-            self.wrong_type(name.span, message, "call it on the class", write);
-            return self.not_called(how.args);
-        }
-
         let (owner, class_types) = match &of.ty {
             Type::Class(class, types) => (class.path.clone(), types.clone()),
             Type::Enum(one) => (one.name.clone(), Vec::new()),
@@ -91,11 +80,16 @@ impl Checker {
 
         self.is_of_this_file(&of.ty, name);
         let span = how.call.span;
-        let (kind, ty) = self.call_associated(&owner, None, class_types, name, head, how);
+        let (mut kind, ty) = self.call_associated(&owner, None, class_types, name, head, how);
+        let is_class = matches!(of.ty, Type::Class(..));
         if !of.may_act_or_stop() {
+            called_by(&mut kind, is_class.then_some(of));
             return (kind, ty);
         }
-        self.once("owner", of, |_, _| Expr { kind, ty, span })
+        self.once("owner", of, |_, of| {
+            called_by(&mut kind, is_class.then_some(of));
+            Expr { kind, ty, span }
+        })
     }
 
     /// Reports an unknown static/class method on a class.
@@ -174,6 +168,7 @@ impl Checker {
             args,
             lent,
             gives_own: head.gives_own.clone(),
+            by: None,
         }));
         self.called(kind, &head, waiting, call)
     }
@@ -205,5 +200,14 @@ impl Checker {
             Some(at) => self.written_choice(&name.text, combined, at),
             None => Choice::new(combined, how.wanted),
         }
+    }
+}
+
+/// Notes the object of a call, also below what handles its error.
+fn called_by(kind: &mut ExprKind, of: Option<Expr>) {
+    match kind {
+        ExprKind::CallStatic(call) => call.by = of.map(Box::new),
+        ExprKind::Handled { call, .. } => called_by(&mut call.kind, of),
+        _ => {}
     }
 }

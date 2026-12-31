@@ -20,10 +20,10 @@ impl Program {
         while let Some(one) = open.pop() {
             for ty in self.held_by(&one) {
                 let is_there = |ty: &Type| match ty {
-                    Type::Class(of, _) => of.path == name,
-                    Type::Enum(of) => of.name == name,
                     // It may be of any class below.
                     Type::Any(..) => true,
+                    Type::Class(of, _) => of.path == name || self.parents.contains(&of.path),
+                    Type::Enum(of) => of.name == name,
                     _ => false,
                 };
                 if ty.has(&is_there) {

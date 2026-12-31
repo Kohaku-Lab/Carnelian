@@ -64,6 +64,9 @@ pub fn check(
 
     checker.shown_errors(&program);
 
+    checker.note_asks(&program);
+    program.asks = std::mem::take(&mut checker.kinds.asked);
+    checker.note_shown_families();
     program.records = checker.records;
     program.serde_collections = checker.serde_collections;
     program.shown = checker.repr_classes;
@@ -80,7 +83,7 @@ impl Checker {
                 && !single_message
                 && class.fields.iter().all(|f| self.can_show(&f.ty))
             {
-                class.fields.iter().for_each(|f| self.note_shown(&f.ty));
+                class.fields.iter().for_each(|f| self.note_shown(&f.ty, class.span));
             }
         }
     }
@@ -174,7 +177,6 @@ impl Checker {
     /// What all the declarations in this file require.
     fn complete_program(&self, program: &mut Program) {
         program.callback_errors.clone_from(&self.callback_errors);
-        program.any_classes.clone_from(&self.any_classes);
         program.enums.extend(self.union_enums());
         program.needs = self.brings(program);
         self.note_portable_errors(program);

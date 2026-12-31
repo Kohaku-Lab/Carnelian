@@ -754,8 +754,9 @@ def main():
             "class Base:\n    def f(self, xs: list[int]) -> list[int]:\n        return []\n",
             "from .base import Base\nclass Sub(Base):\n"
             "    def f(self, xs: list[int]) -> list[int]:\n        return xs\n"
-            "def main():\n    pass\n",
-            "and the other file does not know that",
+            "def spoil(one: Base, xs: list[int]):\n    given = one.f(xs)\n    given.append(1)\n"
+            "def main():\n    spoil(Sub(), [1])\n",
+            "main.crn:7:5: type: `given` may be in `xs`, which belongs to the caller",
         ),
         (
             "class Base:\n    x: int\n    _secret: int = 1\n",

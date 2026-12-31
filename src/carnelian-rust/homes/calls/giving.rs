@@ -111,7 +111,7 @@ impl Flow<'_> {
             }
 
             Does::Part(method) => self.of_method(*method, args),
-            Does::Builtin(Function::Clone | Function::CloneRound) => Owned::default(),
+            Does::Builtin(one) if one.is_clone() => Owned::default(),
             Does::Builtin(Function::Min | Function::Max) => self.any_of(args).part(),
 
             Does::Order { .. }

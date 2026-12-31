@@ -182,7 +182,7 @@ class Reduced(Ticket):
         return super().cost() // 2
 
 
-def receipt(ticket: any Ticket) -> str:
+def receipt(ticket: Ticket) -> str:
     return ticket.line()
 ```
 
@@ -190,8 +190,26 @@ def receipt(ticket: any Ticket) -> str:
 The call to `self.cost()` in `line` selects the override. `super().cost()` calls the parent method.
 Use `super().__init__(...)` to run the parent's initializer.
 
-`any Ticket` accepts a `Ticket` or a subclass, including one from another file. `isinstance(ticket, Reduced)`
-tests the concrete class and its subclasses. A class can have one parent class and several [traits](#traits).
+`Ticket` accepts a `Ticket` or a subclass, including one from another file. `any Ticket` means the same. The object
+stays what it is: its methods, `ticket.KIND`, `print`, `==`, `clone` and `to_json` are those of its own class, while
+`Ticket.KIND` is always the one of `Ticket`. A class can have one parent class and several [traits](#traits).
+
+After `if isinstance(ticket, Reduced):`, `ticket` is a `Reduced` and has its fields. Another name may put a different
+object into a field meanwhile. So each read of such a place asks again, and stops with its line if the class is
+another one by then.
+
+Some places are for one class alone:
+
+- `own Ticket` has just the size of a `Ticket`. Write `Ticket` there to have a pointer, which leads to any ticket.
+- A `list[Reduced]` is no `list[Ticket]`, because others could put a `Ticket` into it. Say it where the list is made:
+  `tickets: list[Ticket] = [Reduced("Ann", 500)]`. `[Reduced("Ann", 500), Ticket("Bo", 500)]` is one by itself.
+- A method with open types, such as `def pick[T](self, one: T) -> T:`, cannot be done in another way by a subclass.
+
+A subclass may have a field that is not shown or compared, such as a function. That is a mistake only where the program
+shows or compares any `Ticket`, and the message names that line. Give the subclass a `__repr__` or an `__eq__` then.
+
+A method of a subclass can keep what it gets. It can also give something of the object where the parent gives something
+new, as long as nobody changes that through a `Ticket`. If the parent's method says `mutable self`, everybody may.
 
 ## Special methods
 

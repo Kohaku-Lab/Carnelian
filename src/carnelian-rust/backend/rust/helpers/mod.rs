@@ -2,6 +2,7 @@
 //!
 //! `sources/` holds their Rust, with `{FILE}` where the name of the `.crn` file belongs.
 
+mod kin;
 mod pointers;
 mod references;
 mod table;

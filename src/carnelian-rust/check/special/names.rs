@@ -93,7 +93,8 @@ impl Checker {
         if name.text == "__exit__" {
             return self.exit_signature(method, head);
         }
-        if special && !is_written_like(row, &of.text, head, method.gives_itself) {
+        let is_own = |name: &str| self.is_kind_of(&of.text, name);
+        if special && !is_written_like(row, is_own, head, method.gives_itself) {
             let message = format!("the language calls `{}`, and in another way", name.text);
             let write = row.head.replace("Self", &of.text);
             self.wrong_type(name.span, message, "how it is written", write);
@@ -101,9 +102,14 @@ impl Checker {
     }
 }
 
-/// Whether a method of the class `of` takes and gives what the first line in the table says. What one gives
-/// that `gives_itself` was taken out of its head.
-fn is_written_like(row: &Row, of: &str, head: &Head, gives_itself: bool) -> bool {
+/// Whether a method takes and gives what the first line in the table says. `is_own` holds for its class and those
+/// above it. What one gives that `gives_itself` was taken out of its head.
+fn is_written_like(
+    row: &Row,
+    is_own: impl Fn(&str) -> bool,
+    head: &Head,
+    gives_itself: bool,
+) -> bool {
     let is_free = row.head.contains("...");
     if is_free {
         return true;
@@ -121,7 +127,8 @@ fn is_written_like(row: &Row, of: &str, head: &Head, gives_itself: bool) -> bool
         _ => head.gives == Type::None,
     };
 
-    let is_same = |one: &Param| one.ty.key() == Some(of) || matches!(one.ty, Type::Param(_));
+    let is_same =
+        |one: &Param| one.ty.key().is_some_and(&is_own) || matches!(one.ty, Type::Param(_));
     let is_other = !row.head.contains("other: Self") || head.params.first().is_some_and(is_same);
     let is_simple = |one: &Param| {
         one.mode == Mode::Read && one.default.is_none() && one.passing == Passing::Either

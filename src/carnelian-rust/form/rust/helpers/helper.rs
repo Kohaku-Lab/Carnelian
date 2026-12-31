@@ -81,6 +81,10 @@ pub enum Helper {
     Exact,
     /// Gives the first of several values, in some order.
     First,
+    /// An object as one of the class that the program asked it for.
+    Surely,
+    /// An object for a place that has it itself.
+    Exactly,
     FirstAt,
     /// Checks a byte slice against the length required by a Rust array.
     ByteArray,

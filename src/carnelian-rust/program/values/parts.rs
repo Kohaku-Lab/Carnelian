@@ -81,4 +81,6 @@ pub struct StaticCall {
     /// What the result looks at, when it is a `view`.
     pub lent: Option<Box<Lent>>,
     pub gives_own: Option<Box<Type>>,
+    /// The object that it was called on, whose class may have another one.
+    pub by: Option<Box<Expr>>,
 }

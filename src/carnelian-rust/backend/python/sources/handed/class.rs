@@ -3,13 +3,13 @@
 impl {TYPE} {
     /// A Python instance holding this object.
     fn wrap(value: super::{TYPE}) -> Self {
-        Self { value: carnelian_std::own::handed::Held::whole(value.into()) }
+        Self { value: carnelian_std::own::handed::Held::whole({WRAPPED}.into()) }
     }
 }
 
 impl crn::FromPython for super::{TYPE} {
     fn from_python(given: &pyo3::Bound<'_, pyo3::PyAny>) -> pyo3::PyResult<Self> {
-        crn::pointer(&given.cast::<{TYPE}>()?.get().value).map(super::crn::{REF})
+        crn::pointer(&given.cast::<{TYPE}>()?.get().value).map(super::crn::{REF}){GIVEN}
     }
 }
 
@@ -27,7 +27,7 @@ impl crn::ToPython for super::{TYPE} {
         py: pyo3::Python<'_>,
         _: crn::Owns,
     ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
-        Ok(pyo3::Py::new(py, {TYPE}::wrap(self.clone()))?.into_any())
+        {SENT}
     }
 }
 

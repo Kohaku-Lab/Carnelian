@@ -54,6 +54,8 @@ pub struct PyClass {
     pub name: String,
     /// The Rust struct that holds the fields.
     pub data: String,
+    /// The handle for an object of this very class, where others are a kind of it.
+    pub exact: Option<String>,
     /// Its name in Python.
     pub python: String,
     /// The text that says what it is for.

@@ -11,7 +11,7 @@ use crate::cargo::crates::Crates;
 use crate::cargo::eject::manifest::{build_script, without_carnelian};
 use crate::cargo::eject::modules::{replace_includes, Replaced};
 use crate::cargo::files::{below, formatted, module_name};
-use crate::cargo::Shared;
+use crate::cargo::{settle, Checked, Shared};
 use crate::diagnostics::render;
 use crate::source::SourceFile;
 
@@ -104,25 +104,41 @@ fn stubs(project: &Path) -> io::Result<Vec<Change>> {
     Ok(changes)
 }
 
-/// A file of Rust for each `.crn` file in a folder and below it, or what is wrong with them.
-fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, String>> {
+/// Every `.crn` file in a folder and below it, and what is wrong with them.
+fn checked(
+    project: &Path,
+    folder: &Path,
+    shared: &mut Shared,
+) -> io::Result<(Vec<Checked>, Vec<String>)> {
     let mut crates = Crates::of(project);
-    let mut shared = Shared::default();
-    let (mut checked, mut changes, mut wrong) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut checked, mut wrong) = (Vec::new(), Vec::new());
 
     for path in below(&project.join(folder), "crn")? {
         let path = path.strip_prefix(project).unwrap_or(&path).to_owned();
         let file = SourceFile::new(shown(&path), &fs::read_to_string(project.join(&path))?);
-        match crate::program(&file, &mut crates) {
-            Ok(program) => {
-                shared.note_program(&program, &path);
-                checked.push((path, file, program));
+        match Checked::read(&path, &file, &mut crates) {
+            Ok(one) => {
+                shared.note_program(&one.program, &path);
+                checked.push(one);
             }
             Err(found) => wrong.extend(found.iter().map(|one| render(one, &file))),
         }
     }
 
-    for (path, file, mut program) in checked {
+    let mut all: Vec<_> = checked.iter_mut().collect();
+    for (at, found) in settle(&mut all, false) {
+        wrong.extend(found.iter().map(|one| render(one, &all[at].file)));
+    }
+    Ok((checked, wrong))
+}
+
+/// A file of Rust for each `.crn` file in a folder and below it, or what is wrong with them.
+fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, String>> {
+    let mut shared = Shared::default();
+    let (checked, mut wrong) = checked(project, folder, &mut shared)?;
+    let mut changes = Vec::new();
+
+    for Checked { path, file, mut program, .. } in checked {
         let mut rust = match shared.lower_compile(&mut program, &file, true) {
             Ok(made) => formatted(made.text, project),
             Err(found) => {

@@ -40,6 +40,7 @@ fn keeps<'a>(
     let row = operation(body, does, args, into);
 
     move |at| match (does, &row) {
+        (Does::Static { by_object: true, .. }, _) if at + 1 == args.len() => false,
         (Does::Function { .. } | Does::Method { .. } | Does::Static { .. }, _) => !stays(does, at),
         (Does::New { .. }, _) | (Does::Value, None) => true,
         (Does::Iterate(action), _) if at == 0 => *action == Iteration::Widen,

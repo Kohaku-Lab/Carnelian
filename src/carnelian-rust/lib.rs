@@ -47,7 +47,7 @@ use cargo::{Found, Offered};
 use check::{moved, near_path, Exports, Near};
 use diagnostics::Diagnostic;
 use form::rust::Module;
-use homes::{Lends, Summaries};
+use homes::{Below, Lends, Summaries};
 use program::{Library, Program};
 use source::SourceFile;
 use syntax::tree::Import;
@@ -140,6 +140,12 @@ pub fn lent(
     Ok(all.collect())
 }
 
+/// The program of a file with what its functions and those of the files around it do with what they get, or
+/// everything that is wrong with it.
+fn known(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Summaries), Vec<Diagnostic>> {
+    checked(file, crates).map(|read| (read.program, read.summaries))
+}
+
 /// The program of a file, or everything that is wrong with it.
 fn program(file: &SourceFile, crates: &mut Crates) -> Result<Program, Vec<Diagnostic>> {
     checked(file, crates).map(|read| read.program)
@@ -227,11 +233,9 @@ fn analyze_imports(file: &SourceFile, module: &syntax::tree::Module, crates: &mu
 
     let apis = sqlite.as_ref().unwrap_or_else(|| crates.apis());
     let (mut program, found, exports) = check::check(module, file, apis, &near);
-    program.raised = raised;
     program.causes.include(&causes, str::to_owned);
-    program.lends = lends;
-    program.views = views;
-    program.library = library;
+    (program.raised, program.library) = (raised, library);
+    (program.lends, program.views) = (lends, views);
 
     let mut read = Read { program, found, exports, summaries };
     read.homes(file);
@@ -244,7 +248,7 @@ impl Read {
         let wrong: Vec<_> = self.found.iter().map(|one| one.span).collect();
         let more;
         (more, self.program.lends, self.summaries) =
-            homes::check(&mut self.program, file, &wrong, &self.summaries);
+            homes::check(&mut self.program, file, &wrong, &self.summaries, &Below::default());
         self.found.extend(more);
         self.found.sort_by_key(|one| one.span.start);
     }

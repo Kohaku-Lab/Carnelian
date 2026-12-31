@@ -61,7 +61,7 @@ impl fmt::Display for Type {
             }
 
             Type::Param(one) => out.write_str(&one.name),
-            Type::Any(name, _) => write!(out, "any {}", short(name)),
+            Type::Any(name) => write!(out, "any {}", short(name)),
             Type::Function(one) => write!(out, "{one}"),
             Type::Iterator(one) => {
                 write!(out, "Iterator[{}]{}", one.gives, raising(&one.raises))

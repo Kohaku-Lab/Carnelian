@@ -88,7 +88,7 @@ impl Checker {
         }
     }
 
-    /// Checks that compiler-generated `Any*`, `*Apart`, `apart_*`, and union names do not collide with user items.
+    /// Checks that compiler-generated `*Apart`, `apart_*`, and union names do not collide with user items.
     pub fn synthetic_names_in_rust(&mut self, module: &tree::Module, program: &Program) {
         let user_types: HashMap<String, (&str, Span)> = module
             .items
@@ -114,41 +114,12 @@ impl Checker {
         self.check_union_synthetics(program, &user_types);
     }
 
-    /// Checks `Any<Class>`, `<Trait>Apart`, and `apart_*` names against user declarations.
+    /// Checks `<Trait>Apart` and `apart_*` against user declarations.
     fn check_any_synthetics(
         &mut self,
         program: &Program,
         user_types: &HashMap<String, (&str, Span)>,
     ) {
-        for class in &program.classes {
-            let has_sub =
-                program.classes.iter().any(|other| other.parent.as_ref() == Some(&class.name.path));
-            if !has_sub && !program.any_classes.contains(&class.name.path) {
-                continue;
-            }
-
-            let any = match class.name.strip_prefix('_') {
-                Some(rest) => format!("_Any{rest}"),
-                None => format!("Any{}", class.name),
-            };
-            self.refuse_synthetic(&any, &format!("`any {}`", class.name), user_types);
-            if !program.needs.copies_deeply {
-                continue;
-            }
-
-            self.refuse_synthetic(
-                &format!("{any}Apart"),
-                &format!("`any {}`", class.name),
-                user_types,
-            );
-
-            let copy = copy_name(&any);
-            for method in class.methods.iter().filter(|m| method_rust(&m.name) == copy) {
-                let message = format!("`{}` is used by Rust for `any {}`", method.name, class.name);
-                self.wrong_type(method.span, message, "rename it", format!("my_{}", method.name));
-            }
-        }
-
         if !program.needs.copies_deeply {
             return;
         }

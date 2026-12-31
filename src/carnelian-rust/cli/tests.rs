@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use super::nearby::{importers, note_nearby};
 use super::run;
-use crate::cargo::{Crates, Shared};
+use crate::cargo::{Checked, Crates, Shared};
 use crate::source::SourceFile;
 
 /// The exit code, and what went to stdout and to stderr.
@@ -61,10 +61,10 @@ fn a_file_is_built_with_the_classes_below_those_that_it_only_uses() {
     let known = || {
         let file = SourceFile::new(target.to_string_lossy().replace('\\', "/"), feed);
         let (mut crates, mut shared) = (Crates::near(&file.name), Shared::default());
-        let Ok(mut program) = crate::program(&file, &mut crates) else { panic!("it is wrong") };
-        note_nearby(&program, &target, &mut crates, &mut shared);
-        assert!(shared.lower_module(&mut program, &file, false).is_ok());
-        program.parents.into_iter().collect::<Vec<_>>()
+        let Ok(mut one) = Checked::read(&target, &file, &mut crates) else { panic!("it is wrong") };
+        assert!(note_nearby(&mut one, &mut crates, &mut shared).is_empty());
+        assert!(shared.lower_module(&mut one.program, &file, false).is_ok());
+        one.program.parents.into_iter().collect::<Vec<_>>()
     };
     assert!(known().is_empty());
 

@@ -18,7 +18,16 @@ impl Plain<'_> {
             return None;
         }
         let (x, y) = (self.looked_at(a), self.looked_at(b));
-        Some(Expr::binary(x, Sign::Comparison(op), y))
+        let ty = &self.body.slots[a].ty;
+        let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
+        if !is_equality || !self.program.has_kinds(ty) || ty != &self.body.slots[b].ty {
+            return Some(Expr::binary(x, Sign::Comparison(op), y));
+        }
+
+        let handle = layout::stored(ty);
+        let args = vec![self.at_hand_or_lent(a), self.at_hand_or_lent(b)];
+        let same = Expr::Call { function: format!("{handle}::__crn_same_at"), args };
+        Some(if op == Comparison::Differs { Expr::Not(Box::new(same)) } else { same })
     }
 
     /// A method of a list that looks for such an object.
@@ -85,6 +94,10 @@ impl Plain<'_> {
 
     /// The `__eq__` of a class, or a comparison of the fields.
     fn equality(&mut self, slot: Slot) -> Expr {
+        let ty = &self.body.slots[slot].ty;
+        if self.program.has_kinds(ty) {
+            return Expr::Name(format!("{}::__crn_same_at", layout::stored(ty.bare())));
+        }
         if !self.has_equals(&self.body.slots[slot].ty) {
             return Expr::name("|one, other| *one.borrow() == *other.borrow()");
         }

@@ -6,6 +6,8 @@ use crate::form::rust::Struct;
 
 /// Writes just the directions a program uses.
 pub fn records(out: &mut Rust, class: &Struct) {
+    // What is written for a handle is for the one that knows the class.
+    let exact = &Struct { name: class.exact.clone(), ..class.clone() };
     if class.record.parser.is_some() {
         return super::fields::scalar(
             out,
@@ -21,7 +23,7 @@ pub fn records(out: &mut Rust, class: &Struct) {
         read_json(out, class);
     }
     if class.record.to_json {
-        write_json(out, class);
+        write_json(out, exact);
     }
 
     if class.record.from_csv {
@@ -31,7 +33,7 @@ pub fn records(out: &mut Rust, class: &Struct) {
         read_row(out, class, "Sqlite", "sqlite", "sqlite::");
     }
     if class.record.to_csv {
-        write_csv(out, class);
+        write_csv(out, exact);
     }
 }
 

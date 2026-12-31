@@ -1,13 +1,16 @@
 //! Calls of the functions of the program.
+//!
+//! - `classes`: methods, and what depends on the class of an object
 
-use crate::check::methods_name;
+mod classes;
+
 use crate::contracts::Use;
-use crate::form::declarations::on_str;
 use crate::form::plain::Plain;
 use crate::form::rust::Expr;
 use crate::homes::{is_object, may_move, operation, From, Held, Home, Uses, Want};
 use crate::layout;
 use crate::steps::{Does, Line, Slot, Step};
+use crate::types::builtins::Function;
 use crate::types::rust::module_path;
 use crate::types::Type;
 
@@ -28,6 +31,9 @@ impl Plain<'_> {
         if let Some(result) = self.joined_call(line, does) {
             return result;
         }
+        if let Some(slot) = self.asked_first(does.itself(), args) {
+            return self.made_for_both(line, slot);
+        }
         let made = self.call(line, does, args, into);
         match does {
             Does::Await(_) => made.awaited(),
@@ -46,11 +52,8 @@ impl Plain<'_> {
 
             Does::Method { .. } => self.method(line, does.itself(), args),
 
-            Does::Static { class, class_types, name, types, open, .. } => {
-                let args = self.arguments(line, args, open, 0);
-                let class = self.owner(class) + &in_brackets(class_types);
-                let name = layout::method_name(name);
-                Expr::Call { function: format!("{class}::{name}{}", in_brackets(types)), args }
+            Does::OfClass { .. } | Does::Static { .. } => {
+                self.of_class(line, does.itself(), args, into)
             }
             Does::New { class, .. } => {
                 let args = (0..args.len()).map(|at| self.given(line, at)).collect();
@@ -70,6 +73,10 @@ impl Plain<'_> {
                 self.handed(line, does.itself(), args[0], into)
             }
 
+            Does::Builtin(Function::CloneKind) if self.settled.contains(&args[0]) => {
+                self.clone_inside(args[0])
+            }
+
             does => match operation(self.body, does, args, into) {
                 Some(contract) if !contract.rust.is_empty() => {
                     self.note_operation(&contract, does, args, into);
@@ -81,64 +88,6 @@ impl Plain<'_> {
                 _ => self.no_rust(&format!("{does:?}")),
             },
         }
-    }
-
-    /// A call through a handle or on the object's data.
-    fn method(&mut self, line: &Line, does: &Does, args: &[Slot]) -> Expr {
-        let Does::Method { class, name, types, open, .. } = does else {
-            return self.no_rust("this method");
-        };
-
-        if let Some(read) = self.read_pair(class, name, args) {
-            return read;
-        }
-        let borrowed = self.body.slots[args[0]].ty == Type::Str
-            && self.program.added.iter().any(|one| {
-                one.key == *class
-                    && one.methods.iter().any(|method| method.name == *name)
-                    && on_str(one)
-            });
-
-        let name = layout::method_name(name);
-        if self.is_in_enum(args[0]) || self.stands(args[0]) {
-            let me = self.place_of(args[0]);
-            let args = self.arguments(line, args, open, 1);
-            let function = format!("{}::{name}", layout::data_of(self.program, class));
-            return Expr::Call { function, args: std::iter::once(me).chain(args).collect() };
-        }
-
-        if borrowed {
-            let me = self.looked_at(args[0]);
-            let args = self.arguments(line, args, open, 1);
-            let extension = methods_name(class);
-            let function = format!("<str as {extension}>::{name}{}", in_brackets(types));
-            return Expr::Call { function, args: std::iter::once(me).chain(args).collect() };
-        }
-
-        let of = self.receiver(line, args[0]);
-        let args = self.arguments(line, args, open, 1);
-        of.method(&(name + &in_brackets(types)), args)
-    }
-
-    /// Uses a method on data where the receiver is already open and both objects are borrowed.
-    fn read_pair(&mut self, class: &str, name: &str, args: &[Slot]) -> Option<Expr> {
-        let [left, right] = *args else { return None };
-        self.open.iter().find(|(one, _)| *one == left)?;
-
-        let direct = |i: Slot| {
-            self.is_behind(i)
-                && !self.stands(i)
-                && !self.cells.contains_key(&i)
-                && matches!(self.homes.kinds[i], Home::View(_))
-                && matches!(&self.body.slots[i].ty, Type::Class(ty,_) if ty.path == class)
-        };
-        if !direct(left) || !direct(right) {
-            return None;
-        }
-
-        let function = self.sources.readers.use_pair(class, name)?;
-        let args = vec![self.inside(left).borrow(), self.inside(right).borrow()];
-        Some(Expr::Call { function, args })
     }
 
     /// Whether a slot has a class's object that may stand right in something else.
@@ -196,7 +145,13 @@ impl Plain<'_> {
     }
 
     /// The arguments behind the first `from`. A type that is open gets even small values by reference.
-    fn arguments(&mut self, line: &Line, args: &[Slot], open: &[usize], from: usize) -> Vec<Expr> {
+    pub(super) fn arguments(
+        &mut self,
+        line: &Line,
+        args: &[Slot],
+        open: &[usize],
+        from: usize,
+    ) -> Vec<Expr> {
         let args = args.iter().enumerate().skip(from);
 
         let args = args.map(|(at, slot)| {
@@ -246,19 +201,6 @@ impl Plain<'_> {
         Expr::BorrowMut(Box::new(value))
     }
 
-    /// The object that a method belongs to.
-    fn receiver(&mut self, line: &Line, of: Slot) -> Expr {
-        if self.body.slots[of].ty == Type::Str && matches!(self.homes.kinds[of], Home::View(_)) {
-            self.note_kept(of);
-            return self.inside(of).to_text();
-        }
-        match Uses::of(self.body, &line.step).wants[0].1 {
-            Want::Pointer => self.name(of),
-            Want::Use(Use::Change) => self.inside_changed(of),
-            _ => self.inside(of),
-        }
-    }
-
     /// The name of a function or a constructor.
     fn function(&self, name: &str, types: &[Type], into: Option<Slot>) -> String {
         let types = in_brackets(types);
@@ -284,13 +226,13 @@ impl Plain<'_> {
     }
 
     /// The type whose name stands before that of a method.
-    fn owner(&self, class: &str) -> String {
+    pub(super) fn owner(&self, class: &str) -> String {
         layout::owner_name(self.program, class)
     }
 }
 
 /// `::<A, B>`, or nothing.
-fn in_brackets(types: &[Type]) -> String {
+pub(super) fn in_brackets(types: &[Type]) -> String {
     if types.is_empty() {
         return String::new();
     }

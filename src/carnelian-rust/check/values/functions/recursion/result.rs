@@ -1,7 +1,6 @@
 //! Return values that do not depend on the function being defined.
 
 use crate::check::checker::Checker;
-use crate::check::values::common;
 use crate::program::{Expr, ExprKind, VarId};
 use crate::syntax::tree;
 use crate::types::Type;
@@ -22,7 +21,7 @@ impl Checker {
         let mut result = Type::None;
         if !values.is_empty() {
             let known: Vec<_> = values.into_iter().filter(|v| !broken(v)).collect();
-            result = common(&known).unwrap_or(Type::Broken);
+            result = self.common(&known).unwrap_or(Type::Broken);
             if result == Type::None || result == Type::Broken {
                 let why = format!("the result of `{}` depends on itself", one.name.text);
                 self.wrong_type(one.name.span, why, "give a result type", "-> int".to_owned());

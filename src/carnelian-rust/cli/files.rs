@@ -5,7 +5,7 @@ use std::path::Path;
 use std::{env, fs, io};
 
 use crate::backend::rust::Rust;
-use crate::cargo::{self, Crates, Shared};
+use crate::cargo::{self, settle, Checked, Crates, Shared};
 use crate::cli::nearby::note_nearby;
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::cli::wasm::unsupported;
@@ -34,8 +34,8 @@ pub fn check(files: &[&str], to: &mut Streams) -> io::Result<i32> {
             } else {
                 worst = worst.max(WRONG);
             }
-        } else if let Err(found) = crate::compile_with(&file, &mut crates) {
-            say(&found, &file, to)?;
+        } else if compile_with_used(&file, &mut crates, &mut Shared::default(), None, to)?.is_none()
+        {
             worst = worst.max(WRONG);
         }
     }
@@ -99,8 +99,8 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
         return Ok(FAILED);
     };
     let mut crates = Crates::near(&source.name);
-    let mut program = match crate::program(&source, &mut crates) {
-        Ok(program) => program,
+    let mut checked = match Checked::read(Path::new(&source.name), &source, &mut crates) {
+        Ok(checked) => checked,
         Err(found) => {
             say(&found, &source, to)?;
             return Ok(WRONG);
@@ -108,10 +108,14 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
     };
 
     let mut shared = Shared::default();
-    shared.note_program(&program, Path::new(&source.name));
-    note_nearby(&program, Path::new(&source.name), &mut crates, &mut shared);
+    shared.note_program(&checked.program, &checked.path);
+    let wrong = note_nearby(&mut checked, &mut crates, &mut shared);
+    if !wrong.is_empty() {
+        say(&wrong, &source, to)?;
+        return Ok(WRONG);
+    }
 
-    let rust = match shared.lower_compile(&mut program, &source, false) {
+    let rust = match shared.lower_compile(&mut checked.program, &source, false) {
         Ok(rust) => rust.text,
         Err(found) => {
             say(&found, &source, to)?;
@@ -138,22 +142,22 @@ pub(super) fn compile_with_used(
     target: Option<&str>,
     to: &mut Streams,
 ) -> io::Result<Option<Compiled>> {
-    let mut main_program = match crate::program(file, crates) {
-        Ok(program) => program,
+    let mut main = match Checked::read(Path::new(&file.name), file, crates) {
+        Ok(main) => main,
         Err(found) => {
             say(&found, file, to)?;
             return Ok(None);
         }
     };
-    shared.note_program(&main_program, std::path::Path::new(&file.name));
+    shared.note_program(&main.program, &main.path);
 
     // Check all imported files first so cross-file `any` traits are known before lowering.
     let mut checked = Vec::new();
     for (path, other) in crates.files.used.clone() {
-        match crate::program(&other, crates) {
-            Ok(program) => {
-                shared.note_program(&program, &path);
-                checked.push((path, other, program));
+        match Checked::read(&path, &other, crates) {
+            Ok(one) => {
+                shared.note_program(&one.program, &path);
+                checked.push(one);
             }
 
             Err(found) => {
@@ -163,12 +167,21 @@ pub(super) fn compile_with_used(
         }
     }
 
-    let Some(module) = lower(&mut main_program, file, shared, target, to)? else {
+    let mut all: Vec<_> = std::iter::once(&mut main).chain(&mut checked).collect();
+    let wrong = settle(&mut all, false);
+    for (at, found) in &wrong {
+        say(found, &all[*at].file, to)?;
+    }
+    if !wrong.is_empty() {
+        return Ok(None);
+    }
+
+    let Some(module) = lower(&mut main.program, file, shared, target, to)? else {
         return Ok(None);
     };
 
     let mut others = Vec::new();
-    for (path, other, mut program) in checked {
+    for Checked { path, file: other, mut program, .. } in checked {
         let Some(used) = lower(&mut program, &other, shared, target, to)? else {
             return Ok(None);
         };

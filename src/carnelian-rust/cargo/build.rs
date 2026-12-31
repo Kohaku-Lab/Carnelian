@@ -7,8 +7,8 @@ use crate::cargo::crates::{Crates, LOOKS};
 use crate::cargo::files::{missing_includes, module_name, renew};
 use crate::cargo::library::is_listed;
 use crate::cargo::messages::Map;
-use crate::cargo::stand_ins::{has_trait, stand_in};
-use crate::cargo::Shared;
+use crate::cargo::stand_ins;
+use crate::cargo::{settle, Checked, Shared};
 use crate::diagnostics::{render, Diagnostic};
 use crate::source::SourceFile;
 
@@ -57,34 +57,15 @@ fn folders(folder: &Path, out: &Path, shared: &mut Shared) -> io::Result<usize> 
     // cargo runs a `build.rs` in the folder of its project.
     let mut crates = Crates::of(&env::current_dir()?);
     if env::var_os(LOOKS).is_some() {
-        write_all_stand_ins(&groups, shared, &mut crates)?;
+        stand_ins::write_all(&groups, shared, &mut crates)?;
         return Ok(0);
     }
 
     missing_includes(folder, &groups)?;
 
-    // Check every file first so cross-file `any` traits are known before lowering.
-    let mut checked = Vec::new();
-    let mut wrong = 0;
-    for (made, programs) in groups {
-        let mut ready = Vec::new();
-        for path in programs {
-            let name = path.display().to_string().replace('\\', "/");
-            let file = SourceFile::new(name, &fs::read_to_string(&path)?);
-
-            match crate::program(&file, &mut crates) {
-                Ok(program) => {
-                    shared.note_program(&program, &path);
-                    ready.push((path, file, program));
-                }
-
-                Err(found) => {
-                    found.iter().for_each(|one| eprintln!("{}", render(one, &file)));
-                    wrong += found.len();
-                }
-            }
-        }
-        checked.push((made, ready));
+    let (checked, wrong) = checked(groups, shared, &mut crates)?;
+    if wrong > 0 {
+        return Ok(wrong);
     }
 
     let out_name = out.file_name().and_then(|one| one.to_str()).unwrap_or("out");
@@ -97,7 +78,54 @@ fn folders(folder: &Path, out: &Path, shared: &mut Shared) -> io::Result<usize> 
     }
     let sections: Vec<(&str, &Map)> = maps.iter().map(|(s, m)| (s.as_str(), m)).collect();
     renew(&out.join("carnelian.tb"), &Map::traceback_text(&sections))?;
-    Ok(wrong)
+    Ok(0)
+}
+
+/// The files of each folder, with the file that their Rust goes to.
+type Folders<T> = Vec<(PathBuf, Vec<T>)>;
+
+/// Checks every file before the first becomes Rust, as each may ask something of the others. Says what is wrong, and
+/// gives how much that is.
+fn checked(
+    groups: Folders<PathBuf>,
+    shared: &mut Shared,
+    crates: &mut Crates,
+) -> io::Result<(Folders<Checked>, usize)> {
+    let (mut checked, mut wrong) = (Vec::new(), 0);
+    for (made, programs) in groups {
+        let mut ready = Vec::new();
+        for path in programs {
+            let name = path.display().to_string().replace('\\', "/");
+            let file = SourceFile::new(name, &fs::read_to_string(&path)?);
+
+            match Checked::read(&path, &file, crates) {
+                Ok(one) => {
+                    shared.note_program(&one.program, &path);
+                    ready.push(one);
+                }
+
+                Err(found) => {
+                    found.iter().for_each(|one| eprintln!("{}", render(one, &file)));
+                    wrong += found.len();
+                }
+            }
+        }
+        checked.push((made, ready));
+    }
+
+    let mut all: Vec<_> = checked.iter_mut().flat_map(|(_, ready)| ready).collect();
+    for (at, found) in settle(&mut all, is_library()) {
+        found.iter().for_each(|one| eprintln!("{}", render(one, &all[at].file)));
+        wrong += found.len();
+    }
+    Ok((checked, wrong))
+}
+
+/// Whether other crates may use the one in this folder. Only Python uses a library for C.
+fn is_library() -> bool {
+    let manifest = fs::read_to_string("Cargo.toml").unwrap_or_default();
+    let is_for_python = manifest.replace(' ', "").contains("crate-type=[\"cdylib\"]");
+    Path::new("src/lib.rs").is_file() && !is_for_python
 }
 
 /// Collects `.crn` files for each folder and its subfolders in order.
@@ -123,92 +151,14 @@ fn collect_folders(
     Ok(())
 }
 
-/// Writes stand-in modules across all folders when cargo inspects a project's own Rust types.
-fn write_all_stand_ins(
-    groups: &[(PathBuf, Vec<PathBuf>)],
-    shared: &mut Shared,
-    crates: &mut Crates,
-) -> io::Result<()> {
-    let mut loaded = Vec::new();
-    for (made, programs) in groups {
-        loaded.push((made, load_stand_in_group(programs, shared, crates)?));
-    }
-
-    // Any ancestor file whose `Any*` trait a trait-bearing file needs must compile in full too.
-    for (_, entries) in &mut loaded {
-        for (path, file, checked) in entries {
-            if checked.is_none() && shared.needs_any(path) {
-                if let Ok(program) = crate::program(file, crates) {
-                    shared.note_program(&program, path);
-                    *checked = Some(program);
-                }
-            }
-        }
-    }
-
-    for (at, (made, entries)) in loaded.into_iter().enumerate() {
-        write_stand_in_group(made, entries, at == 0, shared)?;
-    }
-    Ok(())
-}
-
-/// Reads a folder's `.crn` files and checks those that declare a trait.
-fn load_stand_in_group(
-    programs: &[PathBuf],
-    shared: &mut Shared,
-    crates: &mut Crates,
-) -> io::Result<Vec<(PathBuf, SourceFile, Option<crate::program::Program>)>> {
-    let mut entries = Vec::new();
-    for path in programs {
-        let name = path.display().to_string().replace('\\', "/");
-        let file = SourceFile::new(name, &fs::read_to_string(path)?);
-        // rustc compares each `impl` of a trait with it, so names are not enough for one.
-        let checked = has_trait(&file).then(|| crate::program(&file, crates).ok()).flatten();
-        if let Some(program) = &checked {
-            shared.note_program(program, path);
-        }
-        entries.push((path.clone(), file, checked));
-    }
-    Ok(entries)
-}
-
 /// The errors that stop a build before its Rust is written.
-fn incomplete(found: Vec<Diagnostic>, file: &SourceFile) -> io::Error {
+pub(super) fn incomplete(found: Vec<Diagnostic>, file: &SourceFile) -> io::Error {
     let text = found.iter().map(|one| render(one, file)).collect::<String>();
     io::Error::other(text)
 }
 
-/// Writes full Rust for checked stand-in entries and lightweight stand-ins for the rest.
-fn write_stand_in_group(
-    made: &Path,
-    entries: Vec<(PathBuf, SourceFile, Option<crate::program::Program>)>,
-    is_root: bool,
-    shared: &mut Shared,
-) -> io::Result<()> {
-    let mut text = String::new();
-    for (path, file, checked) in entries {
-        let rust = match checked {
-            Some(mut program) => {
-                shared
-                    .lower_compile(&mut program, &file, false)
-                    .map_err(|e| incomplete(e, &file))?
-                    .text
-            }
-            None => stand_in(&file),
-        };
-
-        text += &format!("pub mod {} {{\n{rust}{}}}\n", module_name(&path)?, nested(&path));
-    }
-
-    if is_root {
-        text += "#[allow(dead_code)]\npub mod carnelian_tracebacks { pub fn install() {} }\n";
-    }
-    renew(made, &text)?;
-    Map::default().write(made)
-}
-
 /// An adjacent folder adds submodules inside the file's own module.
-fn nested(path: &Path) -> String {
+pub(super) fn nested(path: &Path) -> String {
     let folder = path.with_extension("");
     if !folder.is_dir() {
         return String::new();
@@ -219,7 +169,7 @@ fn nested(path: &Path) -> String {
 
 /// Lowers and writes a folder's checked modules to `made`.
 fn write_modules(
-    ready: Vec<(PathBuf, SourceFile, crate::program::Program)>,
+    ready: Vec<Checked>,
     made: &Path,
     is_root: bool,
     shared: &mut Shared,
@@ -229,7 +179,7 @@ fn write_modules(
     let mut has_python = false;
     let tb_mod = if is_root { "carnelian_tracebacks" } else { "__carnelian_tb" };
 
-    for (path, file, mut program) in ready {
+    for Checked { path, file, mut program, .. } in ready {
         let mut module =
             shared.lower_module(&mut program, &file, false).map_err(|e| incomplete(e, &file))?;
         if let Some(py) = &mut module.python {

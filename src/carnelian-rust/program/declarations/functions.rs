@@ -41,6 +41,8 @@ pub struct Function {
     pub params: Vec<Param>,
     /// The fields of the classes here that have their things themselves, without a pointer.
     pub own_fields: Arc<BTreeSet<(String, String)>>,
+    /// The classes of the program that others are a kind of, once all files are known.
+    pub parents: Arc<BTreeSet<String>>,
     /// Its variables; those of the parameters come first.
     pub vars: Vec<Variable>,
     pub gives: Type,

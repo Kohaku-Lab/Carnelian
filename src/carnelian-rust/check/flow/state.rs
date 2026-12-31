@@ -25,6 +25,8 @@ impl KnownPlace {
 pub struct Facts {
     pub present: bool,
     pub excluded: BTreeSet<Type>,
+    /// The class of the object, where the program asked for one below that of the place.
+    pub kind: Option<Type>,
 }
 
 /// What is known at a line.
@@ -63,7 +65,10 @@ impl State {
             let Some(also) = other.known.get(place) else { return false };
             facts.present &= also.present;
             facts.excluded.retain(|ty| also.excluded.contains(ty));
-            facts.present || !facts.excluded.is_empty()
+            if facts.kind != also.kind {
+                facts.kind = None;
+            }
+            facts.present || facts.kind.is_some() || !facts.excluded.is_empty()
         });
     }
 

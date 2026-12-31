@@ -29,9 +29,17 @@ pub enum Does {
         changes: Vec<usize>,
         views: Vec<usize>,
     },
+    /// A constant of the class that the object has. `class` is that of its type.
+    OfClass {
+        class: String,
+        name: String,
+        lazy: bool,
+    },
     /// A `@staticmethod` or `@classmethod`.
     Static {
         class: String,
+        /// Whether the class is that of the object which comes last.
+        by_object: bool,
         /// What the open types of the class are.
         class_types: Vec<Type>,
         name: String,

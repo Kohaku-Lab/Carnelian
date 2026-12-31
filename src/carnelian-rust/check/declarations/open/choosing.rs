@@ -4,7 +4,7 @@ use crate::check::checker::{Checker, Head};
 use crate::check::crates::CLONE;
 use crate::check::near::bare_builtin;
 use crate::diagnostics::Kind;
-use crate::program::{Default, Param};
+use crate::program::{Ask, Default, Param};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::{short, Chosen, Type, TypeParam};
@@ -147,7 +147,10 @@ impl Checker {
         let Some(missing) = missing.or(of_program.map(|of| short(of))) else {
             if one.can.text {
                 self.shown_args.insert(ty.clone());
-                self.note_shown(ty);
+                self.note_shown(ty, span);
+            }
+            if one.can.equal {
+                self.asks(ty, Ask::Compared, span);
             }
             return;
         };

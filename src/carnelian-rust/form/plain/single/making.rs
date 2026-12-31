@@ -63,7 +63,7 @@ impl Plain<'_> {
             Make::Bytes(all) => return self.literal(into, Expr::Bytes(all.clone())),
 
             Make::Const { of, name, lazy } => {
-                return self.constant(into, of.as_deref(), name, *lazy)
+                return self.constant(into, of.as_deref(), name, (*lazy, None))
             }
             Make::Some(_) => Expr::call("Some", parts.remove(0)),
             Make::Tuple(_) => Expr::Tuple(parts),
@@ -123,8 +123,15 @@ impl Plain<'_> {
     }
 
     /// The value of a constant. An object is the same one for everybody.
-    fn constant(&mut self, into: Slot, of: Option<&str>, name: &str, is_lazy: bool) -> Expr {
+    pub(super) fn constant(
+        &mut self,
+        into: Slot,
+        of: Option<&str>,
+        name: &str,
+        (is_lazy, by): (bool, Option<Expr>),
+    ) -> Expr {
         let ty = &self.body.slots[into].ty;
+        let asked = by.map(|by| by.method(&layout::by_object(name), vec![]));
         let name = layout::const_name(name);
         let name = match of {
             Some(of) => format!("{}::{name}", layout::owner_name(self.program, of)),
@@ -133,9 +140,10 @@ impl Plain<'_> {
 
         let is_text = matches!(ty, Type::Str | Type::Bytes);
         let for_all = layout::abilities(self.program, ty, Home::Shared).send;
-        let place = match of.is_some() && is_lazy {
-            true => Expr::Call { function: name, args: vec![] },
-            false => Expr::Name(name),
+        let place = match (asked, of.is_some() && is_lazy) {
+            (Some(asked), _) => asked,
+            (None, true) => Expr::Call { function: name, args: vec![] },
+            (None, false) => Expr::Name(name),
         };
         if !matches!(self.homes.kinds[into], Home::View(_)) {
             self.note(self.span, ty.clone(), Why::Constant);

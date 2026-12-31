@@ -21,7 +21,7 @@ pub fn class(out: &mut Rust, one: &PyClass) {
     let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
     let value = match one.is_handed {
         true => handed::holds(one),
-        false => format!("super::{name}"),
+        false => format!("super::{}", one.exact.as_ref().unwrap_or(name)),
     };
     let holder = format!(
         "#[pyo3::pyclass(name = {:?}, frozen)]\n{allow}pub struct {name} {{\n    value: {value},\n}}",
@@ -199,15 +199,44 @@ fn copies(out: &mut Rust, one: &PyClass) {
         return handed::copies(out, one);
     }
 
-    let text = "\
-fn __copy__(&self) -> Self {
-    Self::wrap(carnelian_std::Apart::apart(&self.value))
+    let copy = "carnelian_std::Apart::apart(&self.value)";
+    let made = match one.exact {
+        Some(_) => format!("Self {{ value: {copy} }}"),
+        None => format!("Self::wrap({copy})"),
+    };
+    let text = format!(
+        "\
+fn __copy__(&self) -> Self {{
+    {made}
+}}
+
+fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {{
+    self.__copy__()
+}}"
+    );
+    out.line(2, &text, Some(one.span));
 }
 
-fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {
-    self.__copy__()
-}";
-    out.line(2, text, Some(one.span));
+/// A new object as an object of Python has it, and how any other one goes to Python. One of a class below cannot.
+pub fn goes_over(one: &PyClass, held: &str) -> [String; 2] {
+    let name = &one.name;
+    let Some(exact) = &one.exact else {
+        let sent = format!("Ok(pyo3::Py::new(py, {name}::wrap(self.clone()))?.into_any())");
+        return ["value".to_owned(), sent];
+    };
+
+    let wrapped =
+        format!("value.__crn_taken::<super::{exact}>().expect(\"a new object is of this class\")");
+    let sent = format!(
+        "\
+let Some(value) = self.__crn_kind::<super::{exact}>() else {{
+    let message = format!(\"cannot export {{}} as {}\", self.__crn_counted().__crn_name());
+    return Err(pyo3::exceptions::PyTypeError::new_err(message));
+}};
+Ok(pyo3::Py::new(py, {name} {{ value: {held} }})?.into_any())",
+        one.python
+    );
+    [wrapped, sent.replace('\n', "\n        ").replace("value: value", "value")]
 }
 
 /// Writes conversions for the shared handle and its data.
@@ -215,7 +244,12 @@ fn handles(out: &mut Rust, one: &PyClass) {
     if one.is_handed {
         return handed::class(out, one);
     }
-    let text = filled(SHARED, &[("TYPE", &one.name)]);
+    let given = "object.value.clone()";
+    let given = if one.exact.is_some() { format!("{given}.into()") } else { given.to_owned() };
+    let [wrapped, sent] = goes_over(one, "value");
+    let wrapped = if wrapped == "value" { String::new() } else { format!(": {wrapped}") };
+    let shared = SHARED.replace("value: {WRAPPED}", &format!("value{wrapped}"));
+    let text = filled(&shared, &[("TYPE", &one.name), ("GIVEN", &given), ("SENT", &sent)]);
 
     let look = match one.owns_parts {
         true => "wrapper.value.borrow()",

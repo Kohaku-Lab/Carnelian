@@ -7,7 +7,7 @@ use crate::homes::{Home, Layer};
 use crate::layout;
 use crate::program::Comparison;
 use crate::steps::Slot;
-use crate::types::{Size, Type};
+use crate::types::Type;
 
 impl Plain<'_> {
     /// The two values have already been computed in their written order.
@@ -60,17 +60,20 @@ impl Plain<'_> {
     fn asks_itself(&self, ty: &Type, is_turned: bool, [x, y]: [&Expr; 2]) -> Option<Expr> {
         let turn = |asked: Expr| if is_turned { Expr::Not(Box::new(asked)) } else { asked };
         if self.has_equals(ty) {
-            return Some(turn(x.clone().method("equals", vec![y.clone()])));
+            return Some(turn(self.equals(ty, x.clone(), y.clone())));
         }
 
         // The class of each alternative, with the pattern for it.
-        let cases: Vec<String> = match (ty, ty.union()) {
-            (Type::Maybe(inner), None) if self.has_equals(inner) => vec!["Some".to_owned()],
+        let cases: Vec<(String, &Type)> = match (ty, ty.union()) {
+            (Type::Maybe(inner), None) if self.has_equals(inner) => {
+                vec![("Some".to_owned(), inner)]
+            }
+
             (Type::Enum(_), Some(one)) => {
                 let own = one.members.iter().filter(|member| self.has_equals(member));
                 let name = layout::type_name(&one.name);
-                own.map(|member| format!("{name}::{}", layout::variant_name(&member.tag())))
-                    .collect()
+                let case = |of: &Type| layout::variant_name(&of.tag());
+                own.map(|member| (format!("{name}::{}", case(member)), member)).collect()
             }
             _ => return None,
         };
@@ -80,16 +83,33 @@ impl Plain<'_> {
         }
         let (not, sign) = if is_turned { ("!", "!=") } else { ("", "==") };
         let mut text = Vec::new();
-        for case in cases {
+        for (case, of) in cases {
             text.push(Ok(format!("if let ({case}(a), {case}(b)) = (")));
             text.extend([Err(x.clone()), Ok(", ".to_owned()), Err(y.clone())]);
-            text.push(Ok(format!(") {{ {not}a.equals(b) }} else ")));
+            text.push(Ok(format!(") {{ {not}")));
+            text.push(Err(self.equals(of, Expr::name("a"), Expr::name("b"))));
+            text.push(Ok(" } else ".to_owned()));
         }
 
         text.push(Ok("{ ".to_owned()));
         text.extend([Err(x.clone()), Ok(format!(" {sign} ")), Err(y.clone())]);
         text.push(Ok(" }".to_owned()));
         Some(Expr::Written(text))
+    }
+
+    /// Asks two of a class whether they are equal. `y` is a reference.
+    fn equals(&self, ty: &Type, x: Expr, y: Expr) -> Expr {
+        if self.program.has_kinds(ty) {
+            return x.method("__crn_equal", vec![y]);
+        }
+        let above = ty.key().and_then(|name| layout::compared_as(self.program, name, "__eq__"));
+        let y = match above {
+            Some(handle) => {
+                Expr::call(&format!("{handle}::from"), y.method("clone", vec![])).borrow()
+            }
+            None => y,
+        };
+        x.method("equals", vec![y])
     }
 
     /// Whether a type is a class with an `__eq__` of its own.
@@ -135,7 +155,8 @@ impl Plain<'_> {
             return if contains_bytes(ty) { self.looked_at(slot) } else { self.lent(slot) };
         }
         // The name of what stands right in something is a place, and not the object.
-        if self.homes.kinds[slot] == Home::Item || self.cells.contains_key(&slot) {
+        let is_item = self.homes.kinds[slot] == Home::Item || self.stands(slot);
+        if is_item || self.cells.contains_key(&slot) {
             return self.looked_at(slot);
         }
         self.examined(slot)
@@ -199,75 +220,6 @@ impl Plain<'_> {
         }
         let method = if matches!(wanted, Type::Dict(..)) { "contains_key" } else { "contains" };
         list.method(method, vec![key])
-    }
-
-    /// A conversion to the type named at the destination.
-    pub(super) fn converted_slot(&mut self, value: Expr, source: &Type, target: &Type) -> Expr {
-        let line = self.places.line(self.span);
-        match (source, target) {
-            (Type::BigInt, Type::Float) => {
-                let float = Expr::call("carnelian_std::bigint::float", value.borrow());
-                self.help(Helper::BigResult, vec![float, line])
-            }
-            (Type::Sized(Size::U64 | Size::Usize), Type::Int) => {
-                self.help(Helper::Count, vec![value, line])
-            }
-            (_, Type::Float) => value.cast("f64"),
-            (_, Type::Int) => value.cast("i64"),
-            (_, Type::Sized(Size::F32)) => value.cast("f32"),
-
-            (_, Type::Sized(_)) => {
-                self.needs(Helper::Fit);
-                Expr::HelpAs {
-                    helper: Helper::Fit,
-                    ty: layout::stored(target),
-                    args: vec![value, line],
-                }
-            }
-            (_, Type::Distinct(name, _)) => Expr::call(&layout::type_name(name), value),
-            (_, Type::Any(..)) => {
-                let pointer = match source {
-                    Type::Any(..) => value,
-                    Type::Int | Type::Float | Type::Sized(_) => {
-                        let function = format!("std::rc::Rc::<{}>::new", layout::stored(source));
-                        Expr::call(&function, value)
-                    }
-                    _ => Expr::call("std::rc::Rc::new", value),
-                };
-                Expr::As { value: Box::new(pointer), ty: layout::stored(target) }
-            }
-            _ => self.no_rust("this conversion"),
-        }
-    }
-
-    /// A variant question tests just the tag, without moving any of the contents.
-    pub(super) fn is_variant(&mut self, slot: Slot, variant: &str) -> Expr {
-        let ty = &self.body.slots[slot].ty;
-        let Type::Enum(one) = ty.bare() else { return self.no_rust("this variant test") };
-        let path = layout::type_name(&one.name);
-        let name = layout::variant_name(variant);
-        let mut pattern = if one.members.is_empty() {
-            format!("{path}::{name} {{ .. }}")
-        } else {
-            format!("{path}::{name}(..)")
-        };
-
-        if matches!(ty, Type::Maybe(_)) {
-            pattern = format!("Some({pattern})");
-        }
-        Expr::Matches { value: Box::new(self.looked_at(slot)), pattern }
-    }
-
-    /// A type question asks the trait object for the identity of the concrete type.
-    pub(super) fn instance(&mut self, slot: Slot, target: &Type) -> Expr {
-        let of = self.looked_at(slot);
-        let ty = layout::stored(target);
-        let id = Expr::Call { function: format!("std::any::TypeId::of::<{ty}>"), args: vec![] };
-        if let Type::Any(name, is_class) = &self.body.slots[slot].ty {
-            let owner = layout::any_name(name, *is_class);
-            return Expr::Call { function: format!("{owner}::__crn_is"), args: vec![of, id] };
-        }
-        of.method("__crn_is", vec![id])
     }
 }
 

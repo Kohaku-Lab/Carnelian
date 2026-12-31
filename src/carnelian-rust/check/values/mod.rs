@@ -4,6 +4,7 @@ mod atoms;
 mod attributes;
 mod calls;
 mod collections;
+mod differing;
 mod fitting;
 mod formats;
 mod functions;
@@ -13,7 +14,7 @@ mod rescue;
 mod value;
 
 pub use calls::{as_it_is, kept_in, widened, Given};
-pub use collections::{common, Items};
+pub use collections::Items;
 pub use fitting::fitted;
 pub use functions::{opened, Recursive};
 pub use rescue::Frame;

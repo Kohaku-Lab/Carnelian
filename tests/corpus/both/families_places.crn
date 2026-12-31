@@ -1,0 +1,97 @@
+"""Constants and methods of the class that an object has, and the class of several."""
+
+
+class Animal:
+    KIND = "animal"
+    name: str
+    hp: int = 3
+
+    @staticmethod
+    def legs() -> int:
+        return 0
+
+    @classmethod
+    def kind(cls) -> str:
+        return cls.KIND
+
+    async def rest(mutable self, by: int) -> int:
+        pass
+        self.hp += by
+        return self.hp
+
+    def sound(self) -> str:
+        return "..."
+
+    def _secret(self) -> str:
+        return "a"
+
+    def tell(self, other: Animal) -> str:
+        return self._secret() + other._secret()
+
+
+class Dog(Animal):
+    KIND = "dog"
+    bones: own list[int] = []
+
+    @staticmethod
+    def legs() -> int:
+        return 4
+
+    async def rest(mutable self, by: int) -> int:
+        self.bones.append(by)
+        return await super().rest(by * 2)
+
+    def sound(self) -> str:
+        return f"woof{len(self.bones)}"
+
+    def _secret(self) -> str:
+        return "d"
+
+
+class Cat(Animal):
+    lives: int = 9
+
+
+class Kennel:
+    best: own Dog
+    all: own list[own Dog] = []
+    guests: list[Animal] = []
+
+
+def feed(mutable a: Animal, by: int) -> str:
+    a.hp += by
+    return a.sound() + str(a.hp)
+
+
+def hear(a: Animal) -> str:
+    return a.sound()
+
+
+async def rest_all(mutable all: list[Animal]) -> int:
+    total = 0
+    for one in all:
+        total += await one.rest(1)
+    return total
+
+
+def facts(a: Animal) -> tuple[str, int, str]:
+    return a.KIND, a.legs(), a.kind()
+
+
+async def main():
+    dog = Dog("d")
+    cat = Cat("c")
+    both = [dog, cat]
+    print(await rest_all(both), dog, cat)
+    print([facts(one) for one in both], Animal.KIND, Animal.legs(), dog.tell(cat), cat.tell(dog))
+    kennel = Kennel(Dog("best"))
+    kennel.all.append(Dog("x"))
+    print(kennel.best.sound(), hear(dog), feed(dog, 1))
+    print(kennel.best.hp, kennel.all[0].hp, len(kennel.best.bones))
+    kennel.guests.append(cat)
+    kennel.guests.append(dog)
+    pick: Animal = dog if len(both) > 1 else cat
+    other = dog if len(both) > 5 else cat
+    print(pick.sound(), other.sound(), [one.sound() for one in [dog, cat]])
+    names: dict[str, Animal] = {"d": dog, "c": cat}
+    print([names[key].sound() for key in names], kennel.guests[0].hp)

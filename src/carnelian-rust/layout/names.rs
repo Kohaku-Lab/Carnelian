@@ -68,6 +68,29 @@ pub fn data_of(program: &Program, owner: &str) -> String {
     class.map_or_else(|| super::type_name(owner), |one| data_name(&one.name))
 }
 
+/// The handle to an object of exactly this class, where others are a kind of it.
+pub fn exact_name(class: &ClassName) -> String {
+    format!("{}Self", super::type_name(class))
+}
+
+/// The method by which an object gives a constant of its class, or does what a method of the class does.
+pub fn by_object(name: &str) -> String {
+    format!("__crn_of_{}", name.trim_matches('_'))
+}
+
+/// The trait of every kind of a class.
+pub fn kind_name(class: &ClassName) -> String {
+    let whole = super::type_name(class);
+    let (way, name) = whole.rsplit_once("::").map_or(("", &*whole), |(way, name)| (way, name));
+    let mark = if name.starts_with('_') { "_" } else { "" };
+    let kind = format!("{mark}Any{}Kind", name.trim_start_matches('_'));
+    if way.is_empty() {
+        kind
+    } else {
+        format!("{way}::{kind}")
+    }
+}
+
 /// A handle to a class instance, or the error itself.
 pub fn handle_name(class: &ClassName) -> String {
     class_name(class, Home::Shared)

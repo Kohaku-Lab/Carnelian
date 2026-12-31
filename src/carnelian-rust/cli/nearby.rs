@@ -4,38 +4,58 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{self, Path, PathBuf};
 
-use crate::cargo::{path_from, Crates, Shared};
-use crate::program::{is_public, Program};
+use crate::cargo::{path_from, settle, Checked, Crates, Shared};
+use crate::diagnostics::Diagnostic;
+use crate::program::is_public;
 use crate::source::SourceFile;
 use crate::syntax::imports;
 use crate::syntax::tree::Origin;
 
 /// Notes what the files around a checked one ask of its classes, and which of those that it knows have others below
-/// them.
-pub fn note_nearby(program: &Program, target: &Path, crates: &mut Crates, shared: &mut Shared) {
-    let Ok(target) = path::absolute(target) else { return };
+/// them. Gives what is wrong with it because of these.
+pub fn note_nearby(one: &mut Checked, crates: &mut Crates, shared: &mut Shared) -> Vec<Diagnostic> {
+    let program = &one.program;
+    let Ok(target) = path::absolute(&one.path) else { return Vec::new() };
     let is_asked = program.classes.iter().any(|class| is_public(&class.name));
     let is_near = |name: &str| name.starts_with("super::");
     if !is_asked && !program.others.iter().any(|class| is_near(&class.name.path)) {
-        return;
+        return Vec::new();
     }
 
     // A class below may stand in a file that has nothing to do with the target.
     let used = crates.files.used.iter().filter_map(|(path, _)| path::absolute(path).ok());
     let used: Vec<PathBuf> = used.collect();
     let graph = Importers::around(&target);
-    let below = graph.direct(&used);
+    let below = graph.after(&used, &target);
     let users = if is_asked { graph.users(&target) } else { BTreeSet::new() };
 
+    let mut around = Vec::new();
     for path in users.union(&below).filter(|path| **path != target) {
         let Ok(text) = fs::read_to_string(path) else { continue };
         let other = SourceFile::new(path.to_string_lossy().replace('\\', "/"), &text);
-        let Ok(program) = crate::program(&other, crates) else { continue };
+        let Ok(other) = Checked::read(path, &other, crates) else { continue };
         match users.contains(path) {
-            true => shared.note_traits(&program, path),
-            false => shared.note_kinds(&program, path),
+            true => shared.note_traits(&other.program, path),
+            false => shared.note_kinds(&other.program, path),
         }
+        around.push(other);
     }
+
+    let is_more = |one: &Checked| !one.program.more.is_empty();
+    if !is_more(one) && !around.iter().any(is_more) {
+        return Vec::new();
+    }
+
+    for path in
+        used.iter().filter(|path| around.iter().all(|one| one.path != **path)).collect::<Vec<_>>()
+    {
+        let Ok(text) = fs::read_to_string(path) else { continue };
+        let other = SourceFile::new(path.to_string_lossy().replace('\\', "/"), &text);
+        around.extend(Checked::read(path, &other, crates));
+    }
+    let mut all: Vec<_> = std::iter::once(one).chain(&mut around).collect();
+    let wrong = settle(&mut all, false).into_iter();
+    wrong.filter(|(at, _)| *at == 0).flat_map(|(_, found)| found).collect()
 }
 
 /// Files that use the target directly or need one of its records through an import chain.
@@ -72,9 +92,18 @@ impl Importers {
         graph
     }
 
-    /// The files that take something from one of these themselves.
-    fn direct(&self, files: &[PathBuf]) -> BTreeSet<PathBuf> {
-        files.iter().filter_map(|path| self.by_file.get(path)).flatten().cloned().collect()
+    /// The files that take something from one of these or from the target, also by way of others.
+    fn after(&self, files: &[PathBuf], target: &Path) -> BTreeSet<PathBuf> {
+        let mut found = BTreeSet::new();
+        let mut open: Vec<_> = files.iter().map(PathBuf::as_path).chain([target]).collect();
+        while let Some(path) = open.pop() {
+            for user in self.by_file.get(path).into_iter().flatten() {
+                if found.insert(user.clone()) {
+                    open.push(user);
+                }
+            }
+        }
+        found
     }
 
     /// Gather only paths named by imports, without following directory links.

@@ -87,7 +87,6 @@ def top_cls(cls) -> int:
     return 1
 
 
-def calls(one: any Animal):
-    print(one.kind())
+def calls():
     print(Animal.speak())
     print(Animal.missing())

@@ -33,8 +33,8 @@ class Group(Ticket):
         return f"{super().line()} for {self.people}"
 
 
-# `any Ticket` takes every kind of it. A plain `Ticket` is a ticket and nothing else.
-def sold(tickets: list[any Ticket]) -> float:
+# Every kind of a ticket is one, and does what its own class says.
+def sold(tickets: list[Ticket]) -> float:
     return sum([ticket.cost() for ticket in tickets])
 
 
@@ -50,7 +50,7 @@ class Seat:
         self.letter = parts[1].upper()
         self.taken_by = None
 
-    def give_to(mutable self, ticket: any Ticket):
+    def give_to(mutable self, ticket: Ticket):
         self.taken_by = ticket.holder
 
 
@@ -63,7 +63,7 @@ class WindowSeat(Seat):
 
 
 def main():
-    tickets: list[any Ticket] = [Ticket("Ann", 20.0), Reduced("Bo", 20.0), Group("Cleo", 15.0, 4)]
+    tickets: list[Ticket] = [Ticket("Ann", 20.0), Reduced("Bo", 20.0), Group("Cleo", 15.0, 4)]
     for ticket in tickets:
         print(ticket.line())
     print("together:", sold(tickets))

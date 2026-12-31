@@ -31,7 +31,7 @@ fn setup_project(folder: &Path, case: &Path) {
     let std_path = Path::new(root).join("src/carnelian-std");
     let manifest = format!(
         "[package]\nname = \"cross_inherit\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
-         [workspace]\n\n[dependencies]\ncarnelian-std = {{ path = {std_path:?} }}\n\n\
+         [workspace]\n\n[dependencies]\ncarnelian-std = {{ path = {std_path:?}, features = [\"own\"] }}\n\n\
          [build-dependencies]\ncarnelian = {{ path = {root:?} }}\n"
     );
     fs::write(folder.join("Cargo.toml"), manifest).unwrap();
@@ -78,13 +78,13 @@ fn a_class_can_be_a_kind_of_one_in_another_file_and_survives_eject() {
     cli(&["eject"]);
     assert!(!read(&folder.join("Cargo.toml")).contains("build-dependencies"));
     let src = folder.join("src");
-    assert!(read(&src.join("animals.rs")).contains("pub trait AnyAnimal"));
-    assert!(!read(&src.join("pets/dogs.rs")).contains("trait AnyAnimal"));
-    assert!(read(&src.join("pets/dogs.rs"))
-        .contains("impl super::super::animals::AnyAnimal for DogRef {"));
-    assert!(!read(&src.join("pets/puppies.rs")).contains("trait AnyAnimal"));
-    assert!(read(&src.join("pets/puppies.rs"))
-        .contains("impl super::super::animals::AnyAnimal for PuppyRef {"));
+    assert!(read(&src.join("animals.rs")).contains("pub trait AnyAnimalKind"));
+    for (file, cell) in [("dogs", "Slot<Dog>"), ("puppies", "Slot<Puppy>")] {
+        let rust = read(&src.join(format!("pets/{file}.rs")));
+        assert!(!rust.contains("trait AnyAnimalKind"), "{rust}");
+        let is_kind = format!("impl super::super::animals::AnyAnimalKind for crn::{cell} {{");
+        assert!(rust.contains(&is_kind), "{rust}");
+    }
 
     for rel in ["animals.crn", "pets/dogs.crn", "pets/puppies.crn", "app.crn"] {
         fs::remove_file(src.join(rel)).unwrap();
@@ -93,7 +93,7 @@ fn a_class_can_be_a_kind_of_one_in_another_file_and_survives_eject() {
 }
 
 #[test]
-fn single_file_build_emits_any_trait_for_nearby_subclass() {
+fn a_file_built_alone_has_the_trait_for_a_class_below_in_another_file() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("build_any_trait");
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
@@ -105,7 +105,7 @@ fn single_file_build_emits_any_trait_for_nearby_subclass() {
     fs::write(folder.join("dogs.crn"), dogs).unwrap();
 
     let rust = output(&folder, env!("CARGO_BIN_EXE_carnelian"), &["build", "animals.crn"]);
-    assert!(rust.contains("pub trait AnyAnimal"), "missing AnyAnimal in:\n{rust}");
+    assert!(rust.contains("pub trait AnyAnimalKind"), "no trait in:\n{rust}");
 
     let sibling = Path::new(env!("CARGO_TARGET_TMPDIR")).join("build_sibling_any_trait");
     let _ = fs::remove_dir_all(&sibling);
@@ -117,7 +117,7 @@ fn single_file_build_emits_any_trait_for_nearby_subclass() {
     fs::write(sibling.join("pets/dogs.crn"), far_dogs).unwrap();
 
     let far_rust = output(&sibling, env!("CARGO_BIN_EXE_carnelian"), &["build", "lib/animals.crn"]);
-    assert!(far_rust.contains("pub trait AnyAnimal"), "missing AnyAnimal in:\n{far_rust}");
+    assert!(far_rust.contains("pub trait AnyAnimalKind"), "no trait in:\n{far_rust}");
 }
 
 #[test]
@@ -128,9 +128,12 @@ fn stand_in_pass_compiles_ancestor_of_trait_bearing_subclass() {
     fs::create_dir_all(&src).unwrap();
 
     let root = env!("CARGO_MANIFEST_DIR");
+    let std_path = Path::new(root).join("src/carnelian-std");
     let manifest = format!(
         "[package]\nname = \"stand_in_inherit\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
-         [workspace]\n\n[build-dependencies]\ncarnelian = {{ path = {root:?} }}\n"
+         [workspace]\n\n[dependencies]\n\
+         carnelian-std = {{ path = {std_path:?}, features = [\"own\"] }}\n\n\
+         [build-dependencies]\ncarnelian = {{ path = {root:?} }}\n"
     );
     fs::write(folder.join("Cargo.toml"), manifest).unwrap();
     fs::write(folder.join("build.rs"), "fn main() {\n    carnelian::build(\"src\");\n}\n").unwrap();
@@ -139,7 +142,18 @@ fn stand_in_pass_compiles_ancestor_of_trait_bearing_subclass() {
                impl Tag { pub fn make(id: i64) -> Self { Self { id } } }\n\
                include!(concat!(env!(\"OUT_DIR\"), \"/carnelian.rs\"));\n";
     fs::write(src.join("lib.rs"), lib).unwrap();
-    fs::write(src.join("main.rs"), "fn main() { stand_in_inherit::app::main() }\n").unwrap();
+    // The program is a crate of its own, which reads what a dog has from the class above.
+
+    let main = [
+        "use stand_in_inherit::{animals::AnimalRef, dogs::DogRef};\n\nfn main() {",
+        "    stand_in_inherit::app::main();",
+        "    let dog = DogRef::new(\"Fido\".to_owned());",
+        "    dog.borrow_mut().animal.name.push('!');",
+        "    let pet = AnimalRef::from(dog.clone());",
+        "    println!(\"{} {}\", dog.borrow().animal.name, pet.borrow().name);\n}\n",
+    ]
+    .join("\n");
+    fs::write(src.join("main.rs"), main).unwrap();
 
     fs::write(src.join("animals.crn"), "class Animal:\n    name: str\n").unwrap();
     let dogs = "from .animals import Animal\n\ntrait Bark:\n    def bark(self) -> str\n\n\
@@ -150,5 +164,5 @@ fn stand_in_pass_compiles_ancestor_of_trait_bearing_subclass() {
     fs::write(src.join("app.crn"), app).unwrap();
 
     let ran = output(&folder, env!("CARGO"), &["run", "--offline", "--quiet"]);
-    assert_eq!(ran, "Rex 7\n");
+    assert_eq!(ran, "Rex 7\nFido! Fido!\n");
 }

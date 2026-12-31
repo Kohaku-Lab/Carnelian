@@ -19,17 +19,40 @@ pub type Shared<T> = Pointer<RefCell<T>>;
 /// A list that several names, and Python, can hold.
 pub type List<T> = Shared<Vec<T>>;
 
-// SAFETY: the counts and the borrow flag change only on a thread that is attached to the owner, so
-// its GIL orders the changes. `Send` lets another thread change or drop the value; `Sync` lets two
-// threads read it, as both may have a `&T` while one of them is detached.
-unsafe impl<T: Send + Sync> Send for Shared<T> {}
-unsafe impl<T: Send + Sync> Sync for Shared<T> {}
+/// What is in a cell. A trait object has as its own what every kind of it has.
+///
+/// # Safety
+///
+/// Where `Inner` is `Send` and `Sync`, so is all that is in the cell.
+pub unsafe trait Content {
+    /// What is in it.
+    type Inner: ?Sized;
+}
 
-// SAFETY: the same. The names for its parts are looked at and changed only by who is attached.
+// SAFETY: it is what is in it.
+unsafe impl<T> Content for RefCell<T> {
+    /// The thing itself.
+    type Inner = T;
+}
+// SAFETY: the same.
 #[cfg(feature = "own")]
-unsafe impl<T: Send + Sync> Send for Pointer<Root<T>> {}
+unsafe impl<T> Content for Root<T> {
+    /// The thing itself.
+    type Inner = T;
+}
+
+/// A cell with something that every thread may use. What every kind of a class can do asks for it.
+pub trait Crosses {}
+
+impl<T: Send + Sync> Crosses for RefCell<T> {}
 #[cfg(feature = "own")]
-unsafe impl<T: Send + Sync> Sync for Pointer<Root<T>> {}
+impl<T: Send + Sync> Crosses for Root<T> {}
+
+// SAFETY: the counts, the borrow flag and the names for parts change only on a thread that is attached to
+// the owner, so its GIL orders the changes. `Send` lets another thread change or drop the value; `Sync`
+// lets two threads read it, as both may have a `&T` while one of them is detached.
+unsafe impl<C: Content + ?Sized> Send for Pointer<C> where C::Inner: Send + Sync {}
+unsafe impl<C: Content + ?Sized> Sync for Pointer<C> where C::Inner: Send + Sync {}
 
 /// A new object. Nobody else has it, so there is nothing to check.
 #[inline(always)]

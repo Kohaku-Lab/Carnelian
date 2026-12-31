@@ -21,6 +21,9 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
 
         Function::Clone => of_clone(first),
         Function::CloneRound => of_round(first),
+        Function::CloneKind => {
+            Contract::of("carnelian_std::Apart::apart({&0})").gives(Gives::Pointer)
+        }
         Function::IsInstance => Contract::of("{0:is}"),
 
         Function::Abs | Function::Round | Function::Sum | Function::Divmod | Function::Pow => {

@@ -60,9 +60,10 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
         return;
     }
 
-    // What only a test calls is not there otherwise.
+    // What only a test calls is not there otherwise. Any file may show an object of a class below its own.
     let has_tests = module.functions.iter().any(|one| one.is_test);
-    let mark = if has_tests { "#[allow(dead_code)]\n" } else { "" };
+    let has_families = module.structs.iter().any(|one| !one.families.is_empty());
+    let mark = if has_tests || has_families { "#[allow(dead_code)]\n" } else { "" };
     out.line(0, &format!("\n{mark}mod crn {{"), None);
     out.line(1, all.join("\n").trim_end(), None);
     out.line(0, "}", None);

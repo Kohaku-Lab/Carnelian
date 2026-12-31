@@ -26,6 +26,9 @@ pub trait Handle<K: ?Sized>: Clone {
     /// One more pointer to the same object.
     fn counted(&self) -> Rc<K>;
 
+    /// The counted pointer itself.
+    fn into_counted(self) -> Rc<K>;
+
     /// Where the object is.
     fn place(&self) -> *const ();
 

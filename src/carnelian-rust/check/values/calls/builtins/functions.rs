@@ -2,7 +2,6 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::calls::counts::many;
-use crate::check::values::collections::common;
 use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
@@ -248,7 +247,7 @@ impl Checker {
         let ty = match args.as_slice() {
             [list] => self.need_list(list, "one value alone has to be"),
             _ => {
-                let ty = common(&args).unwrap_or(Type::Broken);
+                let ty = self.common(&args).unwrap_or(Type::Broken);
                 args = args.into_iter().map(|arg| fitted(arg, &ty)).collect();
 
                 for arg in args.iter().filter(|arg| !ty.takes(&arg.ty)) {

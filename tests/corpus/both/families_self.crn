@@ -1,0 +1,89 @@
+"""What `self` is where a method hands it on, compares it or asks for its class."""
+
+
+class Pet:
+    name: str
+    friends: list[Pet] = []
+
+    def is_same(self, other: Pet) -> bool:
+        return self == other
+
+    def is_other(self, other: Pet) -> bool:
+        return self != other and other != self
+
+    def meet(mutable self, mutable other: Pet):
+        self.friends.append(other)
+        other.friends.append(self)
+
+    def among(self, all: list[Pet]) -> bool:
+        return self in all
+
+    def me(self) -> Pet | None:
+        return self if len(self.name) > 1 else None
+
+    def both(self) -> tuple[Pet, int]:
+        return self, 1
+
+    def told(self) -> str:
+        return f"{self}"
+
+    def all_of(self) -> list[Pet]:
+        return [self, *self.friends]
+
+    def ask(self) -> str:
+        return hear(self)
+
+    def kind(self) -> str:
+        return "cat" if isinstance(self, Cat) else "pet"
+
+    def later(self) -> () -> str:
+        return lambda: self.sound()
+
+    def sound(self) -> str:
+        return "-"
+
+    def __str__(self) -> str:
+        return f"{self.kind()} {self.name}"
+
+
+class Cat(Pet):
+    def sound(self) -> str:
+        return "meow"
+
+    def told(self) -> str:
+        return "cat:" + super().told()
+
+
+class Lion(Cat):
+    size: int = 3
+
+    def __eq__(self, other: Pet) -> bool:
+        return self.name == other.name
+
+    def sound(self) -> str:
+        return "roar" if self.size > 2 else super().sound()
+
+
+def hear(pet: Pet) -> str:
+    return pet.sound()
+
+
+def main():
+    pet = Pet("p")
+    cat = Cat("cc")
+    lion = Lion("cc")
+    print(pet.is_same(pet), cat.is_same(lion), lion.is_same(cat), cat.is_same(Cat("cc")), cat.is_other(pet))
+    print(pet == cat, cat == lion, lion == cat, cat != lion, lion == Lion("cc", size=1), pet == Pet("p"))
+    pet.meet(lion)
+    lion.meet(cat)
+    print([str(one) for one in lion.friends], [one.sound() for one in pet.all_of()], cat.among([pet, lion]))
+    print(pet.me() is None, cat.me() is None, cat.both()[0].sound(), cat.told(), lion.told(), pet.told())
+    print(pet.ask(), cat.ask(), lion.ask(), lion.later()(), Lion("x", size=1).later()())
+    found = cat.me()
+    if found is not None:
+        found.name = "new"
+    print(cat.name, cat == lion, [pet, cat] == [pet, cat])
+    maybe: Pet | None = lion
+    print(maybe == lion, maybe == cat, maybe is None)
+    lion.name = "new"
+    print(maybe == cat)

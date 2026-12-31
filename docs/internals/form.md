@@ -172,3 +172,20 @@ same lines with `t17`.
 Two more things are made here for a whole file. `declarations/` writes classes, traits, constants and error types, whose
 pointers come from `layout`. `detached.rs` makes the copies of functions that run without the lock of
 Python ([the binding](python.md#the-lock-of-python)).
+
+## Classes with others below them
+
+The data of `Dog` has that of `Animal` as a field, and `layout::field_path` is the way to each inherited one. An
+`Animal` with others below it has two handles:
+
+- `AnimalSelf`, a `crn::Ref<Animal>`, is for an object of this very class. The bodies of the methods stand on it.
+- `AnimalRef`, a `crn::Kin<dyn AnyAnimalKind, Animal>`, points to the same cell, whatever is in it. Its methods ask the
+  object, and `borrow` gives the part that is an `Animal`. `self` becomes such a handle in a method that hands it on.
+
+The cell of each class has the trait of every class above it (`family/member.rs`). Names that begin with `__crn_` are for
+what the compiler asks: another handle, `==`, a copy, the text. A leaf has only its exact handle.
+
+If one class of a family has parts of its own, all of them have cells that know the names for parts (`Program.rooted`), so
+that one kind of pointer fits all. A function that takes an `Animal` wherever it stands is given `&dyn At<Animal>`.
+`At::whole` says whether a handle is behind that. Where a step depends on the class, it is written for both cases
+(`single/calls/classes.rs`), since what stands right in something is always of the very class.

@@ -7,7 +7,7 @@ use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
 /// Argument positions whose parameters are open types.
-fn open(args: &[Expr]) -> Vec<usize> {
+pub(super) fn open(args: &[Expr]) -> Vec<usize> {
     /// Whether the parameter of an argument has an open type, also where it is only lent.
     fn is_open(arg: &Expr) -> bool {
         match &arg.kind {
@@ -19,7 +19,7 @@ fn open(args: &[Expr]) -> Vec<usize> {
 }
 
 /// The places of the arguments that are only lent to a function. The first is at `from`.
-fn viewed(args: &[Expr], from: usize) -> Vec<usize> {
+pub(super) fn viewed(args: &[Expr], from: usize) -> Vec<usize> {
     let is_view = |arg: &Expr| match &arg.kind {
         ExprKind::Lend(inner) => matches!(inner.kind, ExprKind::View(_)),
         kind => matches!(kind, ExprKind::View(_)),
@@ -28,7 +28,7 @@ fn viewed(args: &[Expr], from: usize) -> Vec<usize> {
 }
 
 /// The places of the arguments that a function says it changes. The first is at `from`.
-fn lent(args: &[Expr], from: usize) -> Vec<usize> {
+pub(super) fn lent(args: &[Expr], from: usize) -> Vec<usize> {
     let args = args.iter().zip(from..);
     args.filter(|(arg, _)| matches!(arg.kind, ExprKind::Lend(_))).map(|(_, at)| at).collect()
 }
@@ -83,15 +83,11 @@ impl Writer {
                 (does, slots)
             }
 
-            ExprKind::CallStatic(one) => {
-                let (class, name) = (one.class.clone(), one.name.clone());
-                let (class_types, types) = (one.class_types.clone(), one.types.clone());
-                let (open, changes) = (open(&one.args), lent(&one.args, 0));
-                let views = viewed(&one.args, 0);
-                let does = Does::Static { class, class_types, name, types, open, changes, views };
-                (does, self.values(&one.args))
+            ExprKind::CallStatic(one) => self.of_static(one),
+            ExprKind::ClassConst { of, name, lazy, by: Some(by) } if self.has_kinds(&by.ty) => {
+                let does = Does::OfClass { class: of.clone(), name: name.clone(), lazy: *lazy };
+                (does, vec![self.value(by)])
             }
-
             ExprKind::Make { class, left_out, args } => {
                 let does = Does::New { class: class.clone(), left_out: left_out.clone() };
                 (does, self.values(args))
@@ -102,6 +98,10 @@ impl Writer {
 
             ExprKind::Builtin { function: Function::Hash, args } if matches!(&args[0].kind, ExprKind::CallMethod { name, .. } if name == "__hash__") => {
                 (Does::HashOwn, self.values(args))
+            }
+
+            ExprKind::Builtin { function, args } if function.is_clone() => {
+                (Does::Builtin(self.cloner(*function, &args[0].ty)), self.values(args))
             }
             ExprKind::Builtin { function, args } => (Does::Builtin(*function), self.values(args)),
             ExprKind::Method { method, of, args } => self.method_call(*method, of, args),
@@ -171,6 +171,7 @@ impl Writer {
             | ExprKind::Distinct(of)
             | ExprKind::Widened(of)
             | ExprKind::Narrowed(of)
+            | ExprKind::Known(of)
             | ExprKind::AsAny(of) => (Does::As, vec![self.value(of)]),
 
             ExprKind::IsNone { of, is_not } => {

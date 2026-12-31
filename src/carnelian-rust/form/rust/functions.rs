@@ -1,6 +1,7 @@
 //! Functions, and what they take.
 
 use crate::form::rust::Stmt;
+use crate::layout::has_upper;
 use crate::source::Span;
 
 /// `fn name(params) -> gives { body }`.
@@ -39,6 +40,23 @@ pub struct Function {
     pub has_lower_type: bool,
     pub body: Vec<Stmt>,
     pub span: Span,
+}
+
+impl Function {
+    /// A method without lines, which only gives something that is there for good or shared.
+    pub fn asks(name: String, gives: String, span: Span) -> Self {
+        let gives = Some(gives.replace('&', "&'static "));
+        let has_upper = has_upper(&name);
+        Self {
+            public: true,
+            name,
+            gives,
+            has_upper,
+            receiver: Some("&self"),
+            span,
+            ..Self::default()
+        }
+    }
 }
 
 /// The inputs retained by a yielding function and the output that receives each item.

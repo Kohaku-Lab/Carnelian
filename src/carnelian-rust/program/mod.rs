@@ -20,8 +20,9 @@ pub use crate::syntax::tree::{Comparison, Logic, MethodKind, Mode, Op, Passing};
 pub use cases::{Arm, Case};
 pub use crates::{FileCall, RustCall, RustName};
 pub use declarations::{
-    handed, is_public, placed, Added, Causes, CellView, Class, Const, Default, Enum, Function,
-    Library, Moved, MovedAt, Needs, Param, Program, Raised, Says, Trait, Variant, Views,
+    handed, is_public, placed, Added, Ask, Asks, Causes, CellView, Class, Const, Default, Enum,
+    Function, Lacking, Library, More, Moved, MovedAt, Needs, Param, Program, Raised, Says, Trait,
+    Variant, Views,
 };
 pub use detaching::{containers, is_container, Detaching, Reason};
 pub use kept::{Keeps, Kept, Lent};

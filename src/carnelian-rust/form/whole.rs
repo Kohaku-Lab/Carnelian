@@ -164,10 +164,10 @@ impl<'a> Whole<'a> {
 
         self.shorten(&mut plain, made, function, class);
 
-        let copies = std::mem::take(&mut plain.copies);
+        let copies = std::mem::take(&mut plain.told.copies);
         self.copies.borrow_mut().extend(still_there(copies, made, self.places));
-        self.scans.borrow_mut().append(&mut plain.scans);
-        self.clones.set(self.clones.get() + plain.clones);
+        self.scans.borrow_mut().append(&mut plain.told.scans);
+        self.clones.set(self.clones.get() + plain.told.clones);
 
         plain.shown_types
     }

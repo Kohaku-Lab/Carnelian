@@ -29,7 +29,7 @@ pub enum Type {
     Param(Box<TypeParam>),
     /// Something that has a trait, or is of a class or a kind of it. It is known by that name.
     /// The other part says whether that is a class.
-    Any(String, bool),
+    Any(String),
     /// The item and errors of an iterator, not the result of calling its factory.
     Iterator(Box<Signature>),
     /// A function that is a value.
@@ -90,7 +90,7 @@ impl Type {
     pub fn key(&self) -> Option<&str> {
         match self {
             Type::Class(name, _) => Some(name),
-            Type::Any(name, _) | Type::Distinct(name, _) => Some(name),
+            Type::Any(name) | Type::Distinct(name, _) => Some(name),
             Type::Enum(one) => Some(&one.name),
             _ => None,
         }

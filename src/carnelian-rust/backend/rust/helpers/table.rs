@@ -57,6 +57,8 @@ const TABLE: &[Row] = &[
     (Helper::EntryMut, include_str!("sources/dicts/entry_mut.rs")),
     (Helper::Exact, include_str!("sources/numbers/floats/exact.rs")),
     (Helper::First, include_str!("sources/lists/ordered/first.rs")),
+    (Helper::Surely, include_str!("sources/kinds/surely.rs")),
+    (Helper::Exactly, include_str!("sources/kinds/exactly.rs")),
     (Helper::FirstAt, include_str!("sources/lists/ordered/first_at.rs")),
     (Helper::Hash, include_str!("sources/numbers/hashes/hash.rs")),
     (Helper::HashAll, include_str!("sources/numbers/hashes/hash_all.rs")),

@@ -73,7 +73,7 @@ pub fn exports(
 /// Whether something stands right inside of the objects of a class that Python has.
 fn has_own_fields(program: &Program) -> bool {
     let mut classes = program.classes.iter().chain(&program.others).filter(|one| one.is_python);
-    classes.any(Class::owns_parts)
+    classes.any(|one| program.is_rooted(one))
 }
 
 /// The declarations needed by all the exports of a module.
@@ -125,7 +125,7 @@ impl Interface<'_> {
             let is_anywhere = self.program.takes_anywhere(&called, 0, &ty);
             method.on_place = Some(match is_anywhere {
                 true => OnPlace::Anywhere(layout::data_name(&one.name)),
-                false => OnPlace::Handle(handed::kind(one.owns_parts()).0),
+                false => OnPlace::Handle(handed::kind(self.program.is_rooted(one)).0),
             });
         }
         methods
@@ -155,9 +155,11 @@ impl Interface<'_> {
             (self.class_methods(one), constants(&name, &one.consts))
         };
 
+        let is_open = self.program.parents.contains(&one.name.path);
         PyClass {
             name,
             data: layout::data_name(&one.name),
+            exact: is_open.then(|| layout::exact_name(&one.name)),
             python: one.name.path.clone(),
             doc: one.doc.clone(),
             consts,
@@ -165,7 +167,7 @@ impl Interface<'_> {
             maker,
 
             is_equal: one.is_equal,
-            owns_parts: one.owns_parts(),
+            owns_parts: self.program.is_rooted(one),
             is_handed: !one.is_error && self.program.needs.hands_over(short(&one.name)),
             methods,
             span: one.span,

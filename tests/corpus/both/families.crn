@@ -1,0 +1,102 @@
+"""An object of a class below stands where the one above is named, and stays what it is."""
+
+
+class Animal:
+    KIND = "animal"
+    name: str
+    hp: int
+    tags: list[str] = []
+
+    def sound(self) -> str:
+        return "..."
+
+    def speak(self) -> str:
+        return f"{self.name} says {self.sound()}"
+
+    def heal(mutable self, by: int):
+        self.hp += by
+
+    def itself(self) -> Animal:
+        return self
+
+    def join(self, mutable zoo: list[Animal]):
+        zoo.append(self)
+
+    def beats(self, other: Animal) -> bool:
+        return self.hp > other.hp or other.sound() == "..."
+
+
+class Dog(Animal):
+    tricks: list[str] = []
+
+    def sound(self) -> str:
+        return "woof"
+
+    def heal(mutable self, by: int):
+        super().heal(by * 2)
+        self.tricks.append(f"heal{by}")
+
+
+class Puppy(Dog):
+    weeks: int = 1
+
+    def sound(self) -> str:
+        return "yip"
+
+
+class Cat(Animal):
+    lives: int = 9
+
+
+class Home:
+    pet: Animal
+    spare: Animal | None = None
+
+
+def feed(mutable a: Animal, by: int) -> str:
+    a.heal(by)
+    a.tags.append("fed")
+    a.hp += 1
+    return a.speak()
+
+
+def newest(all: list[Animal]) -> Animal:
+    return all[-1]
+
+
+def what(a: Animal) -> str:
+    if isinstance(a, Puppy):
+        return "puppy"
+    if isinstance(a, Dog):
+        return "dog"
+    return "other"
+
+
+def main():
+    dog = Dog("Rex", 3)
+    puppy = Puppy("Pip", 1)
+    cow = Animal("Cow", 9)
+    print(feed(dog, 2), feed(puppy, 1), feed(cow, 1))
+    print(dog, puppy, cow)
+
+    zoo: list[Animal] = [cow]
+    zoo.append(dog)
+    puppy.join(zoo)
+    print([what(a) for a in zoo], [a.speak() for a in zoo], len(zoo))
+    zoo[1].hp = 50
+    newest(zoo).name = "Pop"
+    print(dog.hp, puppy.name, zoo[2].itself().sound())
+
+    home = Home(dog)
+    home.pet.heal(1)
+    home.spare = puppy
+    print(dog.hp, dog.tricks, home, dog.beats(puppy), puppy.beats(dog), dog.beats(cow))
+
+    same: Animal = Dog("A", 1)
+    print(same == Dog("A", 1), same == Dog("A", 2), same == Animal("A", 1), zoo[0] == cow)
+    print(dog in zoo, Cat("C", 1) in zoo, zoo.index(puppy))
+
+    both: list[Animal] = [dog, dog]
+    other = clone(both)
+    other[0].hp = 7
+    print(other[1].hp, dog.hp, what(other[0]), other[0] == dog)

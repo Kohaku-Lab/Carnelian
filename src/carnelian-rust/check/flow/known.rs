@@ -36,9 +36,16 @@ impl Checker {
                             let excluded = members.iter().filter(|ty| (*ty == target) != holds);
                             facts.excluded.extend(excluded.cloned());
                         }
+
+                        if let Some(target) = self.kinds.tests.get(&condition.span.start) {
+                            if holds {
+                                facts.kind = Some(target.clone());
+                            }
+                        }
                     }
                 }
             }
+
             ExprKind::Name(_) | ExprKind::Attribute { .. } if holds => self.has_value(condition),
             ExprKind::Not(inner) => self.assume(inner, !holds),
 
@@ -86,6 +93,13 @@ impl Checker {
             if let Type::Maybe(ty) = &expr.ty {
                 let (ty, span) = ((**ty).clone(), expr.span);
                 expr = program::Expr { kind: Checked::Known(Box::new(expr)), ty, span };
+            }
+        }
+
+        if let (Some(Type::Class(kind, _)), Type::Class(of, _)) = (&facts.kind, &expr.ty) {
+            if !self.is_kind_of(of, kind) {
+                let (ty, span) = (self.own_type(kind), expr.span);
+                return program::Expr { kind: Checked::Known(Box::new(expr)), ty, span };
             }
         }
 

@@ -1,4 +1,4 @@
-"""Kinds of a class where only the class itself fits, and an object that would not be whole."""
+"""A place with just the size of one class, and an object that would not be whole."""
 
 
 class Ticket:
@@ -9,8 +9,8 @@ class Reduced(Ticket):
     part: float
 
 
-def check(ticket: Ticket) -> str:
-    return ticket.holder
+class Pocket:
+    ticket: own Ticket
 
 
 class Seat:
@@ -24,4 +24,4 @@ class Seat:
 
 
 def main():
-    print(check(Reduced("Bo", 0.5)))
+    print(Pocket(Reduced("Bo", 0.5)).ticket.holder)

@@ -12,3 +12,4 @@ pub use added::{is_far, methods_name};
 pub use choosing::{with_types, Choice};
 pub use contracts::{Contract, SELF};
 pub use generics::is_only_lent;
+pub use kinds::KindFacts;

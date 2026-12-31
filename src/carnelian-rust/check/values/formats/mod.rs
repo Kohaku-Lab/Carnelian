@@ -7,7 +7,8 @@ use std::collections::HashSet;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{is_public, Expr, ExprKind, Piece, Spec};
+use crate::program::{is_public, Ask, Expr, ExprKind, Piece, Spec};
+use crate::source::Span;
 use crate::syntax::tree::FormatPart;
 use crate::types::{short, Type};
 
@@ -65,7 +66,7 @@ impl Checker {
             return;
         }
         if self.can_show(&value.ty) {
-            return self.note_shown(&value.ty);
+            return self.note_shown(&value.ty, value.span);
         }
 
         let message = format!("{} is not written as text", value.ty);
@@ -124,8 +125,19 @@ impl Checker {
     }
 
     /// Records imported classes formatted via `crn::Repr` so their defining files emit `__crn_repr`.
-    pub fn note_shown(&mut self, ty: &Type) {
+    pub fn note_shown(&mut self, ty: &Type, span: Span) {
+        self.asks(ty, Ask::Shown, span);
         self.note_shown_in(ty, &mut HashSet::new());
+    }
+
+    /// Notes what the classes with others above them hold. Whoever shows one of those above may show these.
+    pub fn note_shown_families(&mut self) {
+        let is_own = |one: &&String| !one.contains("::") && !self.errors.contains(*one);
+        let below: Vec<String> = self.parents.keys().filter(is_own).cloned().collect();
+        for name in below {
+            let ty = self.own_type(&name);
+            self.note_shown_in(&ty, &mut Default::default());
+        }
     }
 
     /// Walks `ty` and records every reachable public class from another file without custom `__repr__`.

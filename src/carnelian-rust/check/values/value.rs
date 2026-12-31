@@ -36,7 +36,10 @@ impl Checker {
     ) -> Expr {
         if let Type::Own(inner) = wanted {
             let value = self.expected(value, inner, differs);
-            return owning(value);
+            return match &value.kind {
+                ExprKind::AsAny(of) if self.is_below(&of.ty, inner) => self.no_place(of, inner),
+                _ => owning(value),
+            };
         }
 
         let value = self.value_as(value, Some(wanted));
@@ -58,92 +61,8 @@ impl Checker {
         value
     }
 
-    /// Says that a value is not of type `wanted`.
-    pub fn differs(&mut self, value: &Expr, wanted: &Type, differs: impl FnOnce(&Type) -> String) {
-        // What a `lambda` gives was said there.
-        let span = value.span;
-        let is_said =
-            self.found.last().is_some_and(|d| span.start < d.span.start && d.span.end <= span.end);
-        if is_said && matches!(value.ty, Type::Function(_)) {
-            return;
-        }
-
-        self.type_mismatch(value, wanted, differs);
-    }
-
-    /// Suggests a correction for the two incompatible types.
-    fn type_mismatch(
-        &mut self,
-        value: &Expr,
-        wanted: &Type,
-        differs: impl FnOnce(&Type) -> String,
-    ) {
-        match (wanted.bare(), &value.ty) {
-            (Type::List(_), Type::List(_)) | (Type::Dict(..), Type::Dict(..))
-                if wanted
-                    .has(&|ty| matches!(ty, Type::Function(sig) if !sig.raises.is_empty())) =>
-            {
-                let why = "a writable collection needs the same item type";
-                self.wrong(Kind::Type, value.span, format!("{}; {why}", differs(&value.ty)));
-            }
-            (ty, Type::Str) if ty.template_item().is_some() => self.need_template(value, ty),
-            (Type::Str, ty) if ty.template_item().is_some() => self.template_not_text(value.span),
-
-            (Type::Any(name, _), _) if name == "__crn_std::sqlite::SqlValue" => {
-                self.wrong(Kind::Type, value.span, "bind a scalar field, not the whole object");
-            }
-
-            (_, Type::Function(_)) if !matches!(wanted, Type::Function(_)) => self.is_called(value),
-            (Type::Class(name, _), Type::Class(given, _)) if self.is_kind_of(given, name) => {
-                let write = format!("any {}", short(name));
-                let means = "let the place take every kind of it";
-                self.wrong_type(value.span, differs(&value.ty), means, write);
-            }
-            (Type::Any(name, false), Type::Class(..) | Type::Enum(_)) => {
-                let write = format!("implement {} for {}:", short(name), value.ty);
-                self.wrong_type(value.span, differs(&value.ty), "give it the trait", write);
-            }
-
-            (Type::Distinct(..), _) | (_, Type::Distinct(..)) => {
-                let (means, write) = match &value.ty {
-                    Type::Distinct(_, base) if !matches!(wanted.bare(), Type::Distinct(..)) => {
-                        ("take its value", format!("{}(...)", base.widened()))
-                    }
-                    _ => ("make it one", format!("{}(...)", wanted.bare())),
-                };
-                self.wrong_type(value.span, differs(&value.ty), means, write);
-            }
-
-            // The things stand right in it, and the place takes pointers to them.
-            (Type::List(_) | Type::Dict(..), given)
-                if given.has_own_parts() && given.with_pointers() == *wanted.bare() =>
-            {
-                self.has_its_things(value, wanted.bare(), differs(given));
-            }
-
-            _ => self.other_number(value, wanted.bare(), differs(&value.ty)),
-        }
-    }
-
-    /// Says how a number becomes one of the type that is needed, if both are numbers.
-    fn other_number(&mut self, value: &Expr, wanted: &Type, message: String) {
-        match (wanted, &value.ty) {
-            (Type::Int, Type::BigInt) => {
-                self.wrong_type(value.span, message, "convert explicitly", "int(...)".to_owned());
-            }
-
-            (Type::Sized(size), _) if value.ty.is_number() => {
-                if self.has_room(value, *size) {
-                    let write = format!("{}(...)", size.name());
-                    self.wrong_type(value.span, message, "make it one", write);
-                }
-            }
-            _ => self.wrong(Kind::Type, value.span, message),
-        }
-    }
-
     /// Says that a list or a dict has its things itself, where one with pointers to them is needed.
-    fn has_its_things(&mut self, value: &Expr, wanted: &Type, message: String) {
+    pub(super) fn has_its_things(&mut self, value: &Expr, wanted: &Type, message: String) {
         let wrong = Diagnostic::new(Kind::Type, value.span, message)
             .or("say so where it goes", value.ty.to_string())
             .or("let it have pointers", wanted.to_string());
@@ -151,7 +70,7 @@ impl Checker {
     }
 
     /// Says that a function stands where what it gives is needed.
-    fn is_called(&mut self, value: &Expr) {
+    pub(super) fn is_called(&mut self, value: &Expr) {
         let name = match &value.kind {
             ExprKind::Closure(one) => match one.value.as_ref().map(|one| &one.kind) {
                 Some(ExprKind::Call { function, .. }) => short(function).to_owned(),

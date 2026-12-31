@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::layout::{const_name, name};
 use crate::program::{Function, Program, Role};
-use crate::steps::{Body, Does, Kind, Line, Make, Slot, Step};
+use crate::steps::{Body, Does, Kind, Line, Link, Make, Place, Slot, Step};
 use crate::types::rust::{choose, RustKind};
 
 /// The name of the object of a method where it cannot be `self`.
@@ -45,6 +45,7 @@ impl Names {
                 true if function.yields
                     || is_anywhere
                     || is_kept(&body.lines, slot)
+                    || program.has_kinds(&body.slots[slot].ty) && is_value(&body.lines, slot)
                     || body.slots[slot].ty.is_plain() =>
                 {
                     names.taken.insert(THIS.to_owned());
@@ -137,6 +138,29 @@ fn is_kept(lines: &[Line], slot: Slot) -> bool {
             _ => false,
         };
         keeps || line.step.below().into_iter().any(|lines| is_kept(lines, slot))
+    })
+}
+
+/// Whether these lines use the object of a method for more than its fields and methods. Whoever gets it asks it
+/// what it is.
+pub fn is_value(lines: &[Line], slot: Slot) -> bool {
+    lines.iter().any(|line| {
+        let count = line.step.slots().iter().filter(|one| **one == slot).count();
+        let is_field = |place: &Place| {
+            place.root == slot && matches!(place.path.first(), Some(Link::Field(_)))
+        };
+
+        let is_plain = match &line.step {
+            Step::Name { place, .. } | Step::Put { place, .. } => is_field(place),
+            Step::Call { does, args, .. } | Step::Try { does, args, .. } => {
+                let is_method =
+                    |does: &Does| matches!(does, Does::Method { name, .. } if name != "__eq__");
+                args.first() == Some(&slot) && is_method(does.itself())
+            }
+            _ => false,
+        };
+        count > usize::from(is_plain)
+            || line.step.below().into_iter().any(|lines| is_value(lines, slot))
     })
 }
 

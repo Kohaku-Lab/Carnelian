@@ -254,10 +254,7 @@ impl Reach {
     /// The same as the program writes them, with `own`, in this class and in those that may stand for it.
     pub(super) fn written(&self, ty: &Type) -> Vec<Type> {
         let ty = ty.held();
-        let mut all = match ty {
-            Type::Any(name, true) => self.parts.get(name).cloned().unwrap_or_default(),
-            ty => self.exactly(ty),
-        };
+        let mut all = self.exactly(ty);
 
         // Two of the same type count twice, as they are two places.
         all.extend(self.kinds.below(ty).iter().flat_map(|one| self.exactly(one)));

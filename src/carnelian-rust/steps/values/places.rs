@@ -15,7 +15,7 @@ impl Writer {
             | ExprKind::View(inner)
             | ExprKind::Own(inner) => return self.place(inner),
 
-            ExprKind::Known(of) => (self.value(of), Link::Known),
+            ExprKind::Known(of) if !value.is_kind_read() => (self.value(of), Link::Known),
             ExprKind::Field { of, name } => (self.value(of), Link::Field(name.clone())),
             ExprKind::Part { of, at } => (self.value(of), Link::Part(*at)),
 

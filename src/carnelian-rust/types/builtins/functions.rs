@@ -47,6 +47,8 @@ pub enum Function {
     Max,
     /// A `clone(x)` where something in `x` may lead back to `x`.
     CloneRound,
+    /// The same for an object that may be of a class below that of its type.
+    CloneKind,
     /// `min(a, b)`, `min(xs)`
     Min,
     /// `ord(character)`
@@ -86,6 +88,11 @@ pub enum Function {
 }
 
 impl Function {
+    /// Whether it gives a copy of something with all that it holds.
+    pub fn is_clone(self) -> bool {
+        matches!(self, Self::Clone | Self::CloneRound | Self::CloneKind)
+    }
+
     /// All of them, by their names.
     pub const ALL: [(&'static str, Function); 38] = [
         ("abs", Function::Abs),

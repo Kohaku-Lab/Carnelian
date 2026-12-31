@@ -20,6 +20,12 @@ impl<K: ?Sized> Handle<K> for Pointer<K> {
     }
 
     #[inline]
+    fn into_counted(self) -> Rc<K> {
+        require();
+        self.into_rc()
+    }
+
+    #[inline]
     fn place(&self) -> *const () {
         Rc::as_ptr(self.rc()).cast()
     }

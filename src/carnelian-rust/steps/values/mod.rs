@@ -1,6 +1,7 @@
 //! Values: a step for each part, from left to right, each worked out once.
 
 mod calls;
+mod classes;
 mod crates;
 mod making;
 mod order;
@@ -42,6 +43,7 @@ impl Writer {
                 self.acquired(*var, value, body, release.as_deref())
             }
 
+            ExprKind::Known(_) if value.is_kind_read() => self.made_or_called(value),
             ExprKind::Known(_)
             | ExprKind::Field { .. }
             | ExprKind::Part { .. }
@@ -204,7 +206,8 @@ impl Writer {
             ExprKind::Const(one) => {
                 Make::Const { of: None, name: one.name.clone(), lazy: one.lazy }
             }
-            ExprKind::ClassConst { of, name, lazy } => {
+            ExprKind::ClassConst { by: Some(by), .. } if self.has_kinds(&by.ty) => return None,
+            ExprKind::ClassConst { of, name, lazy, .. } => {
                 Make::Const { of: Some(of.clone()), name: name.clone(), lazy: *lazy }
             }
             _ => return None,

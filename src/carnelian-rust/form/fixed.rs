@@ -38,7 +38,7 @@ pub fn fixed(program: &Program, value: &program::Expr) -> Option<Expr> {
 
 /// What gives a constant of a class that has to be made first, for another one that is the same.
 pub fn passed_on(program: &Program, value: &program::Expr) -> Option<Expr> {
-    let ExprKind::ClassConst { of, name, lazy: true } = &value.kind else { return None };
+    let ExprKind::ClassConst { of, name, lazy: true, .. } = &value.kind else { return None };
     let function = format!("{}::{}", layout::owner_name(program, of), layout::const_name(name));
     Some(Expr::Call { function, args: Vec::new() })
 }

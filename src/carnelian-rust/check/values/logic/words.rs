@@ -119,7 +119,11 @@ impl Checker {
         }
 
         let left = self.fit(left, wanted.unwrap_or(&Type::Broken));
-        let ty = left.ty.clone();
+        let ty = match wanted {
+            Some(_) => left.ty.clone(),
+            None => self.with_other(left.ty.clone(), right, asked, op == Logic::And),
+        };
+        let left = self.fit(left, &ty);
         let right = self.supposing(asked, op == Logic::And, |checker| {
             checker.expected(right, &ty, |given| {
                 format!("`{word}` gives one of both, and they are {ty} and {given}")
@@ -190,6 +194,9 @@ impl Checker {
         let mut ty = wanted.unwrap_or(&yes.ty).clone();
         if wanted.is_none() && is_none(no) {
             ty = ty.or_none();
+        }
+        if wanted.is_none() && !is_none(no) {
+            ty = self.with_other(ty, no, asked, false);
         }
         let yes = self.fit(yes, &ty);
         let ty = yes.ty.clone();

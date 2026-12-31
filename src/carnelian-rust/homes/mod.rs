@@ -34,19 +34,20 @@ pub use choosing::{
 };
 pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::diagnostics::{self, Diagnostic, Kind};
-use crate::homes::calls::{above, stands_in, unknown, Above};
+use crate::homes::calls::{stands_for, stands_in, unknown, Above};
 use crate::homes::flow::Flow;
 use crate::program::{Function, Program};
 use crate::source::{SourceFile, Span};
 use crate::steps::{cancellable, for_views, Body};
 
-pub use calls::Summary;
+pub use calls::{above, Summary};
 pub use lent::{doubles, Lends};
 pub use moves::may_move;
 pub use reach::{is_behind, is_object, Reach};
+pub use refused::unknown as more;
 
 /// A callback whose current inputs are available only to its direct calls.
 fn cannot_pass(name: &str, input: &str, span: Span) -> Diagnostic {
@@ -58,14 +59,23 @@ fn cannot_pass(name: &str, input: &str, span: Span) -> Diagnostic {
 /// What functions do with what they get, by their names.
 pub type Summaries = BTreeMap<String, Summary>;
 
+/// What methods of other files do that run where one of this file is called, by the names of these.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Below {
+    pub summaries: Vec<(String, Summary)>,
+    pub lends: Vec<(String, BTreeSet<usize>)>,
+}
+
 /// Everything that changes something which its first line does not say it changes. A function in which
 /// something is wrong already, at one of the places `wrong`, is not looked at. With it comes what each
-/// function only borrows. `far` is about the functions of other files.
+/// function only borrows. `far` is about the functions of other files, and `below` about their methods that may run
+/// in place of those here.
 pub fn check(
     program: &mut Program,
     file: &SourceFile,
     wrong: &[Span],
     far: &Summaries,
+    below: &Below,
 ) -> (Vec<Diagnostic>, Lends, Summaries) {
     let reach = Reach::new(program);
     let (bodies, mut unsupported) = steps_of(program, wrong);
@@ -78,7 +88,7 @@ pub fn check(
         .filter(|(_, above)| !above.is_empty())
         .collect();
 
-    let summaries = settled(far, &bodies, &above, &reach);
+    let summaries = settled(far, &bodies, &above, below, &reach);
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
 
     // No word in the first line would let an enum change.
@@ -86,13 +96,13 @@ pub fn check(
     let found = found.filter(|one| fixed.iter().all(|other| other.span != one.span));
     let found: Vec<Diagnostic> = found.chain(fixed.iter().cloned()).collect();
 
-    let lends = lent::lends(program, &bodies, &above);
+    let lends = lent::lends(program, &bodies, &above, &below.lends);
     let lent = lent::wrong(program, &in_enums, &bodies, &reach, &summaries, &lends);
     let cells = lent::cells(program, file, &bodies, &lends, &reach);
     program.moved = moves::moved(&summaries);
     let found = found.into_iter().chain(lent).chain(cells).chain(unsupported);
-    let found = found.chain(unknown(program, &summaries, far)).collect();
-    (found, lends, summaries)
+    program.more = unknown(program, (&summaries, far), &lends);
+    (found.collect(), lends, summaries)
 }
 
 /// The steps of each function by its name, and what has none yet.
@@ -136,7 +146,13 @@ fn side_by_side(
 }
 
 /// What a function does depends on those that it calls, until nothing new is found.
-fn settled(far: &Summaries, bodies: &[(String, Body)], above: &Above, reach: &Reach) -> Summaries {
+fn settled(
+    far: &Summaries,
+    bodies: &[(String, Body)],
+    above: &Above,
+    below: &Below,
+    reach: &Reach,
+) -> Summaries {
     let mut summaries = far.clone();
     loop {
         let mut next = summaries.clone();
@@ -144,8 +160,12 @@ fn settled(far: &Summaries, bodies: &[(String, Body)], above: &Above, reach: &Re
             let summary = Flow::new(body, reach, &summaries).go().0;
             next.entry(name.clone()).or_default().joins(&summary);
         }
+
         for (name, above) in above {
             stands_in(&mut next, name, above);
+        }
+        for (name, own) in &below.summaries {
+            stands_for(&mut next, name, own);
         }
 
         if next == summaries {

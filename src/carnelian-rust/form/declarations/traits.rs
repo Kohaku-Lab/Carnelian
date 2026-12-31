@@ -63,7 +63,7 @@ impl File<'_> {
                 .chain(&self.program.others)
                 .find(|c| c.name.path == parent);
 
-            if self.program.any_classes.contains(parent)
+            if self.program.parents.contains(parent)
                 && next.is_some_and(|c| {
                     c.methods.iter().any(|m| m.contract.is_none() && m.name == method.name)
                 })
@@ -158,6 +158,7 @@ pub(super) fn abilities(
         contracts: Vec::new(),
         equal_apart: Vec::new(),
 
+        compared_as: Vec::new(),
         is_plain: false,
         is_error: false,
         says_equal: says.equal,

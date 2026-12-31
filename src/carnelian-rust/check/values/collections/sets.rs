@@ -1,7 +1,6 @@
 //! Sets, how they are written and how they are made of something else.
 
 use crate::check::checker::Checker;
-use crate::check::values::collections::lists::common;
 use crate::diagnostics::Kind;
 use crate::program::{Comprehension, Expr, ExprKind};
 use crate::source::Span;
@@ -23,7 +22,7 @@ impl Checker {
             return self.broken();
         }
 
-        let Some(item) = wanted.cloned().or_else(|| common(&items)) else {
+        let Some(item) = wanted.cloned().or_else(|| self.common(&items)) else {
             let message = "nothing says what this set holds".to_owned();
             self.wrong_type(
                 span,

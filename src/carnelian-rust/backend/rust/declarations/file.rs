@@ -1,19 +1,19 @@
 //! A file, from its first line to its last.
 
+use crate::backend::rust::declarations::classes::family::{member, open};
 use crate::backend::rust::declarations::classes::{
     class, cross_shown, enum_fields, error_methods, records, shown,
 };
 use crate::backend::rust::declarations::detached::paths::deeper;
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
-use crate::backend::rust::declarations::kinds::kinds;
 use crate::backend::rust::declarations::open::{abilities, added, contract, shown_impl, traits};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::errors::{error, error_set, parse_error};
 use crate::backend::rust::helpers;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::form::rust::{Const, Expr, Helper, Module};
+use crate::form::rust::{Const, Expr, Helper, Module, Struct};
 use crate::layout::is_lower_type;
 use crate::source::SourceFile;
 
@@ -210,8 +210,10 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
             false => class(out, one),
         }
 
+        // What is written for a handle is for the one that knows the class.
+        let exact = Struct { name: one.exact.clone(), ..one.clone() };
         if one.is_shown {
-            shown(out, one, false, module.needs.goes_round, has_open_text);
+            shown(out, &exact, false, module.needs.goes_round, has_open_text);
         }
 
         cross_shown(out, one);
@@ -219,13 +221,18 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         if module.needs.copies_deeply && !one.is_error {
             super::classes::apart::of_class(out, one);
         }
-        abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
+
+        let mut asked = one.abilities.clone();
+        if one.is_open {
+            abilities(out, &asked.only_contracts(&one.exact), false, module.parents.as_ref());
+            (asked.contracts, asked.says_equal) = (Vec::new(), false);
+        }
+        abilities(out, &asked, has_open_text && one.is_shown, module.parents.as_ref());
+
+        open(out, one, module.needs.copies_deeply);
+        member(out, one, module.needs.copies_deeply);
     }
 
-    module
-        .kinds
-        .iter()
-        .for_each(|one| kinds(out, one, module.parents.as_ref(), module.needs.copies_deeply));
     module.added.iter().for_each(|one| added(out, one));
 }
 

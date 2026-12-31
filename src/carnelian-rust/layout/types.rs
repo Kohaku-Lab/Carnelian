@@ -31,15 +31,6 @@ pub fn class_name(name: &ClassName, home: Home) -> String {
     qualified(name, ident)
 }
 
-/// The trait of a type-erased class, or the trait named directly.
-pub fn any_name(path: &str, class: bool) -> String {
-    if class {
-        qualified(path, format!("Any{}", short(path)))
-    } else {
-        type_name(path)
-    }
-}
-
 /// The type of a field or an element, without any inference about its uses.
 pub fn stored(ty: &Type) -> String {
     rust(ty, Home::Shared)
@@ -116,7 +107,7 @@ fn borrow(ty: &Type, layer: Layer, mutable: bool) -> String {
         (_, false, Type::Str) => "str".to_owned(),
         (_, false, Type::Bytes) => "[u8]".to_owned(),
         (_, false, Type::List(item)) => format!("[{}]", stored(item)),
-        (_, _, Type::Any(name, class)) => format!("dyn {}", any_name(name, *class)),
+        (_, _, Type::Any(name)) => format!("dyn {}", type_name(name)),
         (_, _, Type::Function(one)) => callback(one),
         _ => value(ty, false),
     };
@@ -165,7 +156,7 @@ fn fixed(ty: &Type) -> String {
         Type::Param(one) if one.name == "Self" => "Self".to_owned(),
         Type::Param(one) => rust_ident(&one.name, RustKind::TypeParam),
 
-        Type::Any(name, class) => format!("std::rc::Rc<dyn {}>", any_name(name, *class)),
+        Type::Any(name) => format!("std::rc::Rc<dyn {}>", type_name(name)),
         Type::Function(one) => format!("std::rc::Rc<{}>", callback(one)),
         Type::Iterator(one) => {
             let item = stored(&one.gives);

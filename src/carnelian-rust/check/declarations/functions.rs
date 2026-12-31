@@ -143,15 +143,12 @@ impl Checker {
             decorators: self.wrappers(function),
             doc: function.doc.clone(),
             is_test: self.is_in_test,
-            is_local: false,
 
             is_python: class.is_none() && function.exported.is_some(),
             releases: function.releases,
-            detaches: false,
 
             copied_types: self.copied_types.get(&self.at).cloned().unwrap_or_default(),
             generics: head.generics,
-            contract: None,
             method_kind: function.method_kind,
             gives_itself: function.gives_itself,
             is_spare,
@@ -168,6 +165,7 @@ impl Checker {
             raises: self.raises.clone(),
             body,
             span: function.name.span,
+            ..Function::default()
         }
     }
 
@@ -184,6 +182,8 @@ impl Checker {
 
         self.cls_owner =
             (function.method_kind == MethodKind::Class).then(|| class.map(str::to_owned)).flatten();
+        let top = class.and_then(|one| self.classes_above(one).last().cloned());
+        self.kinds.top_of_me = top.filter(|_| function.is_copy);
         self.at = (class.map(str::to_owned), function.name.text.clone());
         self.in_async = head.is_async;
         self.is_in_test = class.is_none() && head.is_test;

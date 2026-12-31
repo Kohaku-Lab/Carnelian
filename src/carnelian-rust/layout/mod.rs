@@ -8,17 +8,16 @@ mod wrapping;
 
 pub use crate::types::rust::{copy_name, has_upper, is_lower_type};
 pub use abilities::{abilities, goes_between_threads, Abilities};
-pub use family::{field_path, parts_above};
+pub use family::{compared_as, field_path, parts_above};
 /// The trait of whatever leads to a thing that stands right inside of another one.
 pub const PARTS: &str = "carnelian_std::own::At";
 
 pub use names::{
-    anywhere, case_name, const_name, data_name, data_of, field_name, handle_name, method_name,
-    module_name, name, owner_name, variant_name,
+    anywhere, by_object, case_name, const_name, data_name, data_of, exact_name, field_name,
+    handle_name, kind_name, method_name, module_name, name, owner_name, variant_name,
 };
 pub use types::{
-    any_name, argument, cells, class_name, data, parameter, rust, stored, thread_callback,
-    type_name,
+    argument, cells, class_name, data, parameter, rust, stored, thread_callback, type_name,
 };
 pub use wrapping::{boxed, field, share, share_whole, shared, whole};
 

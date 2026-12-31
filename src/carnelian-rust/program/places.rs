@@ -13,6 +13,12 @@ enum Step {
 }
 
 impl Expr {
+    /// Whether this reads an object as one of the class that the program asked it for.
+    pub fn is_kind_read(&self) -> bool {
+        let ExprKind::Known(of) = &self.kind else { return false };
+        matches!((&of.ty, &self.ty), (Type::Class(one, _), Type::Class(other, _)) if one != other)
+    }
+
     /// The original union when the context needs the full set of alternatives.
     pub fn whole_union(self) -> Expr {
         match self.kind {

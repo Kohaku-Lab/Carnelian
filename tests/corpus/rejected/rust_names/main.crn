@@ -22,16 +22,9 @@ class Boom(Exception):
 class Base:
     x: int
 
-    def apart_any_base(self) -> int:
-        return self.x
-
 
 class Sub(Base):
     pass
-
-
-class AnyBase:
-    y: int
 
 
 def bad_param[Self](x: Self) -> Self:

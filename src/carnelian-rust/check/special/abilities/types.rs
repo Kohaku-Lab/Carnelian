@@ -38,7 +38,7 @@ impl Checker {
                 self.has_rust_trait(ty, "std::cmp::PartialEq")
                     || self.has_rust_trait(ty, "std::cmp::Eq")
             }
-            Type::Any(name, _) => self.says(name).equal,
+            Type::Any(name) => self.says(name).equal,
 
             Type::List(item) | Type::Set(item) | Type::Maybe(item) => {
                 self.is_comparable(item, seen)

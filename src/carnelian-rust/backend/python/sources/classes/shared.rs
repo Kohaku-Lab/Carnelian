@@ -3,14 +3,14 @@
 impl {TYPE} {
     /// A Python instance holding this object.
     fn wrap(value: super::{TYPE}) -> Self {
-        Self { value }
+        Self { value: {WRAPPED} }
     }
 }
 
 impl crn::FromPython for super::{TYPE} {
     fn from_python(given: &pyo3::Bound<'_, pyo3::PyAny>) -> pyo3::PyResult<Self> {
         let object = given.cast::<{TYPE}>()?.try_borrow().map_err(|_| crn::is_twice())?;
-        Ok(object.value.clone())
+        Ok({GIVEN})
     }
 }
 
@@ -28,6 +28,6 @@ impl crn::ToPython for super::{TYPE} {
         py: pyo3::Python<'_>,
         _: crn::Owns,
     ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
-        Ok(pyo3::Py::new(py, {TYPE}::wrap(self.clone()))?.into_any())
+        {SENT}
     }
 }

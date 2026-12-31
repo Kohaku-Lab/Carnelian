@@ -1,11 +1,13 @@
 //! What a module holds.
 
+mod asks;
 mod causes;
 mod fields;
 mod functions;
 mod needs;
 mod rounds;
 
+pub use asks::{Ask, Asks, Lacking};
 pub use causes::{Causes, Raised};
 pub use functions::{Default, Function, Param};
 
@@ -18,6 +20,16 @@ use crate::stdlib::Direction;
 use crate::types::{ClassName, Type, TypeParam};
 
 pub use needs::{handed, placed, CellView, Moved, MovedAt, Needs, Views};
+
+/// A method that gives, keeps or moves more than the one above it says.
+#[derive(Clone, Debug, PartialEq)]
+pub struct More {
+    /// Its name, with that of its class.
+    pub name: String,
+    /// Whether it gives more.
+    pub gives: bool,
+    pub span: Span,
+}
 
 /// The standard library modules reachable from a file, each with its source.
 pub type Library = BTreeMap<String, Arc<(Program, SourceFile)>>;
@@ -59,13 +71,19 @@ pub struct Program {
     pub union_names: BTreeMap<String, Vec<String>>,
     /// Each error set in a callback signature and its local type name.
     pub callback_errors: BTreeMap<Vec<String>, (String, Span)>,
-    /// Classes needing `any`, record conversions, or cross-file `Repr`.
-    pub any_classes: BTreeSet<String>,
+    /// The methods that do more with what they get than the one above says, which is in another file.
+    pub more: Vec<More>,
     /// Those of the classes known here that others in the project are a kind of. Nobody knows it before every file
     /// was checked.
     pub parents: BTreeSet<String>,
+    /// Those that have a class with parts in their family, so that all pointers to it know names for parts.
+    pub rooted: BTreeSet<String>,
+    /// The classes with one below them whose objects stay on one thread.
+    pub staying: BTreeSet<String>,
     pub records: BTreeSet<(String, Direction)>,
     pub shown: BTreeSet<String>,
+    /// What it asks of objects that may be of a class below.
+    pub asks: Asks,
     /// The types used for `T: Shown` at call sites.
     pub shown_args: BTreeSet<Type>,
     pub needs: Needs,
@@ -92,6 +110,43 @@ impl Program {
     /// Whether an object of this type may be of a class below the one that the type names.
     pub fn has_kinds(&self, ty: &Type) -> bool {
         matches!(ty.bare(), Type::Class(name, _) if self.parents.contains(&name.path))
+    }
+
+    /// The classes above another one, the nearest first.
+    pub fn above<'a>(&'a self, class: &'a Class) -> impl Iterator<Item = &'a str> {
+        let all = || self.classes.iter().chain(&self.others);
+        let parent = move |of: &&str| all().find(|one| one.name.path == **of)?.parent.as_deref();
+        std::iter::successors(class.parent.as_deref(), parent)
+    }
+
+    /// Whether a class is another one or a kind of it.
+    pub fn is_below(&self, class: &str, of: &str) -> bool {
+        let mut all = self.classes.iter().chain(&self.others);
+        let one = all.find(|one| one.name.path == class);
+        class == of || one.is_some_and(|one| self.above(one).any(|above| above == of))
+    }
+
+    /// The class at the top above another one.
+    pub fn top_of(&self, class: &str) -> Option<&ClassName> {
+        let find =
+            |name: &str| self.classes.iter().chain(&self.others).find(|one| one.name.path == name);
+        Some(&find(self.above(find(class)?).last()?)?.name)
+    }
+
+    /// Whether the pointers to objects of a class know the names for their parts.
+    pub fn is_rooted(&self, class: &Class) -> bool {
+        class.owns_parts() || self.rooted.contains(&class.name.path)
+    }
+
+    /// Every function and method, to change it.
+    pub fn functions_mut(&mut self) -> impl Iterator<Item = &mut Function> {
+        let classes = self.classes.iter_mut();
+        let classes = classes.flat_map(|one| one.maker.iter_mut().chain(&mut one.methods));
+        let traits = self.traits.iter_mut();
+        let traits = traits.flat_map(|one| one.needed.iter_mut().chain(&mut one.methods));
+        let added = self.added.iter_mut().flat_map(|one| &mut one.methods);
+        let enums = self.enums.iter_mut().flat_map(|one| &mut one.methods);
+        self.functions.iter_mut().chain(classes).chain(traits).chain(added).chain(enums)
     }
 
     /// Every function and method, each with the class it belongs to.

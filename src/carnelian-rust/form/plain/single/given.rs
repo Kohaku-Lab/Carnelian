@@ -2,7 +2,7 @@
 
 use crate::contracts::Use;
 use crate::form::plain::Plain;
-use crate::form::rust::{Expr, StmtKind};
+use crate::form::rust::Expr;
 use crate::homes::{is_behind, From, Held, Home, Layer, Uses, Want};
 use crate::layout;
 use crate::steps::{Kind, Line, Slot};
@@ -106,6 +106,14 @@ impl Plain<'_> {
             return self.lent(slot);
         }
         Expr::call("carnelian_std::own::Lent::new", self.name(slot)).borrow()
+    }
+
+    /// The same for an object that may also be here itself, without a pointer.
+    pub(super) fn at_hand_or_lent(&mut self, slot: Slot) -> Expr {
+        if !matches!(self.homes.kinds[slot], Home::Own) {
+            return self.place_of(slot);
+        }
+        Expr::call("carnelian_std::own::Lent::new", self.name(slot).borrow()).borrow()
     }
 
     /// The pointer, for somebody who may want one of his own.
@@ -273,15 +281,6 @@ impl Plain<'_> {
             && (is_behind(ty)
                 || self.homes.kinds[slot] == Home::Item && matches!(ty, Type::Maybe(_)))
             && (self.homes.kinds[slot] != Home::Item || !self.sources.direct(slot))
-    }
-
-    /// Opens a thing for some lines, so that names can lead into it.
-    pub fn opens(&mut self, slot: Slot, mutable: bool) -> StmtKind {
-        let method = if mutable { "borrow_mut" } else { self.reading(slot) };
-        let value = self.name(slot).method(method, vec![]);
-        let name = self.names.opened(slot);
-        self.open.push((slot, name.clone()));
-        StmtKind::Let { mutable, name, ty: None, value: Some(value) }
     }
 }
 

@@ -60,6 +60,7 @@ fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
             }
         }
 
+        open_again(checker, &method, line);
         needed_above(checker, class.name.span, &method, line, &mut found);
         found.push(with_super(checker, method, line));
     }
@@ -68,6 +69,24 @@ fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
     found.sort_by_key(|method| method.is_copy);
     class.methods = found;
     add_traits(checker, class, line);
+}
+
+/// Says that a method with open types is done in one way only, as nobody can ask an object for it.
+fn open_again(checker: &mut Checker, method: &Function, line: &[&Class]) {
+    if method.name.text == INIT {
+        return;
+    }
+    let Some((_, above, one)) = nearest(&method.name.text, line) else { return };
+    if one.generics.is_empty() && method.generics.is_empty() {
+        return;
+    }
+
+    let (name, above) = (&method.name.text, short(&above.name.text));
+    let message = format!(
+        "`{name}` of `{above}` leaves a type open, and cannot be done in another way below"
+    );
+    let write = format!("def my_{name}(self, ...):");
+    checker.wrong_type(method.name.span, message, "use another name", write);
 }
 
 /// Copies methods from ancestor classes that `class` did not override.

@@ -8,7 +8,7 @@ use crate::form::rust::{
 use crate::homes::{is_object, Home};
 use crate::source::Span;
 use crate::steps::{Does, Slot};
-use crate::types::builtins::{Function, Method};
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 /// What a copy looks like in the lines that a function has at the end.
@@ -105,9 +105,8 @@ impl Plain<'_> {
             return;
         }
         match does {
-            Does::Builtin(Function::Clone | Function::CloneRound) | Does::Part(Method::Copy) => {
-                self.clones += 1;
-            }
+            Does::Builtin(one) if one.is_clone() => self.told.clones += 1,
+            Does::Part(Method::Copy) => self.told.clones += 1,
             Does::Part(Method::Extend | Method::Update) => self.note_together(args[1]),
             // Bytes of a text are something new.
             Does::Part(Method::Encode) => {}
@@ -148,16 +147,16 @@ impl Plain<'_> {
 
     /// Records at most one copy for each place in the source.
     fn record(&mut self, one: Copy) {
-        if !self.copies.iter().any(|other| other.span == one.span) {
-            self.copies.push(one);
+        if !self.told.copies.iter().any(|other| other.span == one.span) {
+            self.told.copies.push(one);
         }
     }
 
     /// Notes that a text is gone through from its start to find a character.
     pub fn note_scan(&mut self) {
         let one = Scan { span: self.span, is_repeated: self.turns > 0 };
-        if !self.scans.contains(&one) {
-            self.scans.push(one);
+        if !self.told.scans.contains(&one) {
+            self.told.scans.push(one);
         }
     }
 
@@ -169,7 +168,7 @@ impl Plain<'_> {
 
         // Each time that a line says it may be a copy of its own.
         let all = self.places.names_in(self.span, name);
-        let is_new = |span: &&Span| !self.copies.iter().any(|one| one.span == **span);
+        let is_new = |span: &&Span| !self.told.copies.iter().any(|one| one.span == **span);
         *all.iter().find(is_new).or(all.last()).unwrap_or(&self.span)
     }
 }

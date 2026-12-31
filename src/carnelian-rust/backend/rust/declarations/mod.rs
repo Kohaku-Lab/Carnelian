@@ -5,7 +5,6 @@ mod detached;
 mod enums;
 mod file;
 mod functions;
-mod kinds;
 mod library;
 mod open;
 mod unions;

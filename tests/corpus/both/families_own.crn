@@ -1,0 +1,50 @@
+"""A function that takes a class gets objects right inside of others, and those of classes below."""
+
+
+class Animal:
+    name: str
+    hp: int = 3
+
+    def sound(self) -> str:
+        return "..."
+
+    def told(self) -> str:
+        return self.name + self.sound()
+
+    def grow(mutable self, by: int) -> int:
+        self.hp += by
+        return self.hp
+
+
+class Dog(Animal):
+    tricks: list[str] = []
+
+    def sound(self) -> str:
+        return "woof"
+
+    def grow(mutable self, by: int) -> int:
+        self.tricks.append("grow")
+        return super().grow(by * 2)
+
+
+class Farm:
+    first: own Animal
+    all: own list[own Animal] = []
+
+
+def hear(a: Animal) -> str:
+    return f"{a.name} {a.sound()} {a.told()}"
+
+
+def raise_all(mutable a: Animal) -> int:
+    a.hp += 1
+    return a.grow(1)
+
+
+def main():
+    farm = Farm(Animal("first"))
+    farm.all.append(Animal("in"))
+    dog = Dog("rex")
+    print(hear(dog), hear(farm.first), hear(farm.all[0]))
+    print(raise_all(dog), raise_all(farm.first), raise_all(farm.all[0]), dog, farm)
+    print(dog == Dog("rex", hp=6, tricks=["grow"]), farm.first == Animal("first", hp=5))

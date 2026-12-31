@@ -1,7 +1,6 @@
 //! A starred name takes the middle of a list or tuple as a new list.
 
 use crate::check::checker::Checker;
-use crate::check::values::common;
 use crate::diagnostics::Kind;
 use crate::program::{Comparison, Expr, ExprKind, Role, StmtKind};
 use crate::source::Span;
@@ -95,7 +94,7 @@ impl Checker {
 
         let item = match known {
             Some(Type::List(item)) => *item,
-            _ => common(&middle).unwrap_or_else(|| {
+            _ => self.common(&middle).unwrap_or_else(|| {
                 let message = "nothing says what the empty rest list holds".to_owned();
                 let write = "rest: list[int] = []".to_owned();
                 self.wrong_type(span, message, "declare it above", write);

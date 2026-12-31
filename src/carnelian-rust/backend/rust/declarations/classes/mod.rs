@@ -1,6 +1,7 @@
 //! Classes and errors.
 
 pub mod apart;
+pub mod family;
 mod fields;
 mod handles;
 mod records;

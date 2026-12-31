@@ -4,8 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::diagnostics::Diagnostic;
 use crate::form::rust::{
-    Added, Binding, Const, Contract, Copy, Detached, Enum, ErrorSet, Function, Helper, Kinds, Scan,
-    Struct,
+    Added, Binding, Const, Contract, Copy, Detached, Enum, ErrorSet, Function, Helper, Scan, Struct,
 };
 use crate::program::{CopiedSpan, Needs};
 use crate::source::{SourceFile, Span};
@@ -107,7 +106,6 @@ pub struct Module {
     pub consts: Vec<Const>,
     pub contracts: Vec<Contract>,
     pub added: Vec<Added>,
-    pub kinds: Vec<Kinds>,
     /// Every class with its immediate parent, by Rust path.
     pub parents: Option<BTreeMap<String, String>>,
     pub needs: Needs,

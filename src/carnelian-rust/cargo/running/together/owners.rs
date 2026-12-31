@@ -8,7 +8,7 @@ use crate::cargo::running::together::paths::{norm_path, relative, resolve_near};
 use crate::form::rust::Module;
 use crate::program::Program;
 use crate::source::SourceFile;
-use crate::stdlib::{Direction, ROOT};
+use crate::stdlib::ROOT;
 use crate::types::Named;
 
 /// Cross-file class requests mapped to their defining local file or standard module.
@@ -68,6 +68,11 @@ impl ClassRequests {
         names.iter().for_each(|name| self.note_one(here, name));
     }
 
+    /// Whether any class was noted.
+    pub fn is_there(&self) -> bool {
+        !self.local.is_empty() || !self.std.is_empty()
+    }
+
     /// Whether another file needs generated items for a class at `path`.
     pub fn needs(&self, path: &Path) -> bool {
         self.local.contains_key(path)
@@ -89,46 +94,6 @@ impl ClassRequests {
     ) {
         if let Some(extra) = self.std.get(key) {
             pick(&mut Arc::make_mut(entry).0).extend(extra.iter().cloned());
-        }
-    }
-}
-
-/// The conversions requested for types defined in other modules.
-#[derive(Default)]
-pub struct Records {
-    files: BTreeMap<PathBuf, BTreeSet<(String, Direction)>>,
-    standard: BTreeMap<String, BTreeSet<(String, Direction)>>,
-}
-
-impl Records {
-    /// Notes which imported classes need conversions.
-    pub fn note(&mut self, program: &Program, here: &Path) {
-        for (name, direction) in &program.records {
-            if let Some((module, ty)) =
-                name.strip_prefix("__crn_std::").and_then(|s| s.rsplit_once("::"))
-            {
-                let key = module.replace("::", "/");
-                self.standard.entry(key).or_default().insert((ty.to_owned(), *direction));
-            } else if let Some((path, class)) = resolve_near(here, name) {
-                self.files.entry(path).or_default().insert((class, *direction));
-            }
-        }
-    }
-
-    /// Whether a file is needed for record conversions.
-    pub fn needs(&self, path: &Path) -> bool {
-        self.files.contains_key(path)
-    }
-
-    /// Adds conversions used by callers in other modules.
-    pub fn share(&self, program: &mut Program, here: &Path) {
-        if let Some(extra) = self.files.get(&norm_path(here)) {
-            program.records.extend(extra.iter().cloned());
-        }
-        for (module, extra) in &self.standard {
-            if let Some(entry) = program.library.get_mut(module) {
-                Arc::make_mut(entry).0.records.extend(extra.iter().cloned());
-            }
         }
     }
 }

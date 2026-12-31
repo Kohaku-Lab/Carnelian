@@ -17,7 +17,7 @@ impl Expr {
             | ExprKind::Text(_) => vec![],
 
             ExprKind::Local(_) | ExprKind::Broken | ExprKind::Nothing => vec![],
-            ExprKind::Bytes(_) | ExprKind::Const(_) | ExprKind::ClassConst { .. } => vec![],
+            ExprKind::Bytes(_) | ExprKind::Const(_) => vec![],
 
             ExprKind::ToFloat(inner) | ExprKind::Negate(inner) => vec![inner],
             ExprKind::Widened(inner) | ExprKind::Narrowed(inner) => vec![inner],
@@ -78,7 +78,8 @@ impl Expr {
             | ExprKind::Tuple(args)
             | ExprKind::List(args) => args.iter().collect(),
 
-            ExprKind::CallStatic(one) => one.args.iter().collect(),
+            ExprKind::CallStatic(one) => one.args.iter().chain(one.by.as_deref()).collect(),
+            ExprKind::ClassConst { by, .. } => by.as_deref().into_iter().collect(),
             ExprKind::Slice { of, from, to, step } => {
                 let ends = from.iter().chain(to).chain(step).map(|end| &**end);
                 std::iter::once(&**of).chain(ends).collect()

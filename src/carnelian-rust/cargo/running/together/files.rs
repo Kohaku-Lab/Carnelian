@@ -1,6 +1,6 @@
 //! The files of a program in one file of Rust, each as a module where its folder says.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::{fs, io};
@@ -10,16 +10,17 @@ use crate::cargo::files::module_name;
 use crate::cargo::library::Library;
 use crate::cargo::messages::Map;
 use crate::cargo::running::together::causes;
-use crate::cargo::running::together::owners::{ClassRequests, Owners, Records};
+use crate::cargo::running::together::families::{Asks, Families, Records};
+use crate::cargo::running::together::owners::{ClassRequests, Owners};
 use crate::cargo::running::together::paths::{norm_path, parts, relative};
 use crate::cargo::Crates;
 use crate::diagnostics::Diagnostic;
 use crate::form::rust::{Module, Standard};
+use crate::homes;
 use crate::layout::module_name as rust_module;
-use crate::program::{is_public, Causes, Needs, Program};
+use crate::program::{Causes, Needs, Program};
 use crate::source::SourceFile;
 use crate::stdlib::ROOT;
-use crate::types::short;
 
 /// The shared definitions and requests of a project's files.
 #[derive(Default)]
@@ -27,11 +28,8 @@ pub struct Shared {
     owners: BTreeMap<String, PathBuf>,
     context_owner: Option<PathBuf>,
     unions: Owners,
-    any: ClassRequests,
-    /// The classes that others are a kind of.
-    parents: ClassRequests,
-    /// For each trait that Rust derives the classes whose part in others needs it.
-    derived: BTreeMap<String, ClassRequests>,
+    families: Families,
+    asks: Asks,
     records: Records,
     shown: ClassRequests,
     needs: Needs,
@@ -41,83 +39,31 @@ pub struct Shared {
 
 impl Shared {
     /// Whether another file needs generated implementations for a class at `path`.
-    pub fn needs_any(&self, path: &Path) -> bool {
+    pub fn asks_of(&self, path: &Path) -> bool {
         let path = norm_path(path);
-        self.any.needs(&path) || self.records.needs(&path) || self.shown.needs(&path)
+        self.families.needs(&path) || self.records.needs(&path) || self.shown.needs(&path)
     }
 
-    /// Notes foreign ancestor and `any` classes that a checked program needs traits for.
+    /// Notes what a checked program asks of the classes of other files.
     pub fn note_program(&mut self, program: &Program, here: &Path) {
         self.unions.note(program, here);
         self.note_traits(program, here);
     }
 
-    /// Notes which classes others are a kind of, as far as a file knows. An error is a value of its own.
+    /// Notes which classes others are a kind of, as far as a file knows.
     pub fn note_kinds(&mut self, program: &Program, here: &Path) {
-        for class in program.classes.iter().chain(&program.others).filter(|one| !one.is_error) {
-            if let Some(parent) = &class.parent {
-                self.parents.note_named(here, parent);
-            }
-        }
-        self.note_derived(program, here);
-    }
-
-    /// Notes what the classes above another one have to derive for it.
-    fn note_derived(&mut self, program: &Program, here: &Path) {
-        let all = || program.classes.iter().chain(&program.others);
-        let parent = |of: &str| all().find(|one| one.name.path == of)?.parent.as_deref();
-
-        for class in program.classes.iter().filter(|one| !one.is_error) {
-            for above in std::iter::successors(class.parent.as_deref(), |of| parent(of)) {
-                for name in &class.derives {
-                    let wanted = self.derived.entry(name.clone()).or_default();
-                    wanted.note_named(here, above);
-                }
-            }
-        }
-    }
-
-    /// Tells a program which of the classes that it knows have others below them somewhere in the project.
-    fn share_kinds(&self, program: &mut Program, here: &Path) {
-        let all = program.classes.iter().chain(&program.others).map(|one| &one.name.path);
-        let found = all.filter(|name| self.parents.has(here, name)).cloned().collect();
-        program.parents = found;
-
-        for (name, wanted) in &self.derived {
-            let mut all = program.classes.iter_mut().chain(&mut program.others);
-            while let Some(class) = all.find(|one| wanted.has(here, &one.name.path)) {
-                if !class.derives.contains(name) {
-                    class.derives.push(name.clone());
-                }
-            }
-        }
-
-        for (key, entry) in &mut program.library {
-            let all = entry.0.classes.iter().map(|one| &one.name.path);
-            let found: BTreeSet<String> =
-                all.filter(|name| self.parents.has_std(key, name)).cloned().collect();
-            if found != entry.0.parents {
-                Arc::make_mut(entry).0.parents = found;
-            }
-        }
+        self.families.note(program, here);
     }
 
     /// Records the traits a file needs from its neighbours.
     pub fn note_traits(&mut self, program: &Program, here: &Path) {
         self.needs.note(program);
-        self.note_kinds(program, here);
+        self.families.note(program, here);
         causes::note(&mut self.causes, program, here);
 
+        self.asks.note(program, here);
         self.records.note(program, here);
         self.shown.note_all(here, &program.shown);
-
-        let all = program.classes.iter().chain(&program.others);
-        let parents = all.filter_map(|class| class.parent.as_ref());
-        for name in parents.chain(&program.any_classes) {
-            if name.contains("::") && is_public(short(name)) {
-                self.any.note_one(here, name);
-            }
-        }
     }
 
     /// Lowers a checked program, referring to shared standard modules by their Rust paths.
@@ -129,27 +75,25 @@ impl Shared {
     ) -> Result<Module, Vec<Diagnostic>> {
         let here = Path::new(&file.name);
         self.note_program(program, here);
-        program.needs = self.needs.clone();
-        causes::share(&mut self.causes, program, here);
-
-        self.share_kinds(program, here);
-        self.any.share(&mut program.any_classes, here);
-        for class in program.classes.iter().chain(&program.others) {
-            if let Some(name) =
-                class.parent.as_ref().filter(|n| n.contains("::") && is_public(short(n)))
-            {
-                program.any_classes.insert(name.clone());
-            }
+        let mut refused = self.asks.refused(program, here);
+        refused.extend(self.families.clashes(program, here));
+        refused.extend(program.more.iter().map(|one| homes::more(one.span)));
+        if !refused.is_empty() {
+            return Err(refused);
         }
 
+        program.needs = self.needs.clone();
+        program.needs.goes_round |= self.families.is_there();
+        causes::share(&mut self.causes, program, here);
+
+        self.families.share(program, here);
         self.shown.share(&mut program.shown, here);
 
         let mut shared = BTreeMap::new();
         for (key, entry) in &mut program.library {
-            if self.needs != Needs::default() {
-                Arc::make_mut(entry).0.needs = self.needs.clone();
+            if program.needs != Needs::default() {
+                Arc::make_mut(entry).0.needs = program.needs.clone();
             }
-            self.any.share_std(key, entry, |p| &mut p.any_classes);
             self.shown.share_std(key, entry, |p| &mut p.shown);
         }
 

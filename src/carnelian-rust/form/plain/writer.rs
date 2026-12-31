@@ -6,14 +6,24 @@ use crate::diagnostics::Diagnostic;
 use crate::form::declarations::Errors;
 use crate::form::loops::Sources;
 use crate::form::plain::flow::{Frame, Raises};
-use crate::form::plain::variables::{changing, unread, Begins, How, Names};
+use crate::form::plain::variables::is_value;
+use crate::form::plain::variables::{anywhere, changing, unread, Begins, How, Names};
 use crate::form::plain::Places;
 use crate::form::rust::{self, Copy, Expr, Helper, Scan, Stmt, StmtKind};
 use crate::form::updates::Updates;
-use crate::homes::{name_of, From, Home, Homes, Reach};
+use crate::homes::{From, Home, Homes, Reach};
+use crate::layout;
 use crate::program::{Function, Program};
 use crate::source::Span;
-use crate::steps::{ends, Body, Kept, Slot};
+use crate::steps::{ends, Body, Slot};
+
+/// What the lines of a function copy, how often they ask for that, and where they look for a character.
+#[derive(Default)]
+pub struct Told {
+    pub copies: Vec<Copy>,
+    pub clones: usize,
+    pub scans: Vec<Scan>,
+}
 
 /// The lines of one function, with all that is known about its slots.
 pub struct Plain<'a> {
@@ -28,6 +38,8 @@ pub struct Plain<'a> {
     pub names: Names,
     /// For each slot, whether it is a parameter for a thing that may stand anywhere.
     pub anywhere: Vec<bool>,
+    /// Those of them that are known to be of the very class of their type at the step at hand.
+    pub settled: BTreeSet<Slot>,
     /// Items lent by a view whose caller chooses how to store them, and whether they change.
     pub cells: BTreeMap<Slot, bool>,
     pub fresh: BTreeSet<Slot>,
@@ -77,46 +89,9 @@ pub struct Plain<'a> {
     /// Its number, and how many loops are around it.
     pub(super) number: usize,
     pub(super) turns: usize,
-    /// What the lines copy, how often they ask for that, and where they look for a character.
-    pub copies: Vec<Copy>,
-    pub clones: usize,
-    pub scans: Vec<Scan>,
+    pub told: Told,
     /// The first part of the function that nothing here can write yet.
     pub missing: Option<Diagnostic>,
-}
-
-/// For each slot, whether it is a parameter for a thing that may stand anywhere.
-fn anywhere(
-    program: &Program,
-    (function, class): (&Function, Option<&str>),
-    body: &Body,
-) -> (Vec<bool>, BTreeMap<Slot, bool>, BTreeSet<Slot>) {
-    let called = name_of(&function.name, class);
-
-    let slots = body.slots.iter().enumerate();
-    let is_it = |(slot, kept): (Slot, &Kept)| {
-        let is_given = kept.given.is_some() && !kept.is_view && !kept.is_own;
-        is_given && program.takes_anywhere(&called, slot, &kept.ty)
-    };
-    let mut anywhere: Vec<_> = slots.map(is_it).collect();
-
-    let mut cells = BTreeMap::new();
-    let mut fresh = BTreeSet::new();
-    for (&at, _) in program.views.get(&called).into_iter().flatten() {
-        let Some(view) = program.cell_view(&called, at) else { continue };
-        fresh.extend(view.fresh.iter().copied());
-        for &slot in &view.collections {
-            if slot != at {
-                cells.insert(slot, false);
-            }
-        }
-
-        for &slot in &view.items {
-            cells.insert(slot, view.changes.contains(&slot));
-            anywhere[slot] = true;
-        }
-    }
-    (anywhere, cells, fresh)
 }
 
 impl<'a> Plain<'a> {
@@ -144,8 +119,10 @@ impl<'a> Plain<'a> {
             names: Names::new(program, (function, &anywhere), body, &unread),
             changing: changing(body, homes, &begins, &cells),
             anywhere,
+            settled: BTreeSet::new(),
             cells,
             fresh,
+
             parses: BTreeSet::new(),
             shown_types: BTreeSet::new(),
             temporary: HashSet::new(),
@@ -173,11 +150,18 @@ impl<'a> Plain<'a> {
             span: function.span,
             number: 0,
             turns: 0,
-            copies: Vec::new(),
-            clones: 0,
-            scans: Vec::new(),
+            told: Told::default(),
             missing: None,
         }
+    }
+
+    /// Opens a thing for some lines, so that names can lead into it.
+    pub fn opens(&mut self, slot: Slot, mutable: bool) -> StmtKind {
+        let method = if mutable { "borrow_mut" } else { self.reading(slot) };
+        let value = self.name(slot).method(method, vec![]);
+        let name = self.names.opened(slot);
+        self.open.push((slot, name.clone()));
+        StmtKind::Let { mutable, name, ty: None, value: Some(value) }
     }
 
     /// Writes the lines of the function, and what its head says about the parameters.
@@ -227,6 +211,11 @@ impl<'a> Plain<'a> {
         let value = match self.homes.kinds[slot] {
             _ if self.unread[slot] || self.anywhere[slot] => return None,
             Home::Value => itself.deref(),
+            _ if self.names.is_this(slot) && self.is_asked_as(slot) => {
+                let handle = layout::rust(&self.body.slots[slot].ty, Home::Shared);
+                let another = itself.method("clone", vec![]);
+                Expr::call(&format!("{handle}::from"), another).borrow()
+            }
             _ if self.names.is_this(slot) => itself,
             _ => return None,
         };
@@ -234,6 +223,11 @@ impl<'a> Plain<'a> {
         let name = self.names.of(slot).to_owned();
         let kind = StmtKind::Let { mutable: false, name, ty: None, value: Some(value) };
         Some(self.at_hand(kind))
+    }
+
+    /// Whether the object of a method goes to somebody who may take any kind of it.
+    fn is_asked_as(&self, slot: Slot) -> bool {
+        self.program.has_kinds(&self.body.slots[slot].ty) && is_value(&self.body.lines, slot)
     }
 
     /// The read guard of a cell or a name.

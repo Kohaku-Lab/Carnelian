@@ -23,7 +23,7 @@ fn main() {
         vec![Rc::new(Even), Rc::new(LimitRef::new(3)), Rc::new(LooseRef::new(3, 2))];
     println!("{} {}", count(&rules, 4), count(&rules, 9));
     println!("{:?} {:?}", Even.passing(&[1, 2, 4]), rules[2].passing(&[4, 5, 6]));
-    println!("{:?}", bounds(&[Rc::new(LimitRef::new(1)), Rc::new(LooseRef::new(1, 1))]));
+    println!("{:?}", bounds(&[LimitRef::new(1), LooseRef::new(1, 1).into()]));
 
     // Types that are left open take any type of Rust that can be copied.
     let stack = StackRef::new(vec!["a".to_owned()]);

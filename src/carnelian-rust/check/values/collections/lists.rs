@@ -36,7 +36,7 @@ impl Checker {
             made = made.into_iter().map(Expr::whole_union).collect();
         }
 
-        let Some(item) = wanted.cloned().or_else(|| common(&made)) else {
+        let Some(item) = wanted.cloned().or_else(|| self.common(&made)) else {
             let message = "nothing says what this list holds".to_owned();
             self.wrong_type(span, message, "say it with the name", "xs: list[int] = []".to_owned());
             return (ExprKind::Broken, Type::List(Box::new(Type::Broken)));
@@ -63,6 +63,19 @@ impl Checker {
 
         let items = made.into_iter().map(|one| self.item(one, &item)).collect();
         (ExprKind::List(items), Type::List(Box::new(item)))
+    }
+
+    /// The type for all of these: what holds each of them, or the class that each is a kind of.
+    pub fn common(&self, items: &[Expr]) -> Option<Type> {
+        let ty = common(items)?;
+        let present = items.iter().filter(|one| !matches!(one.kind, ExprKind::Nothing));
+        let class = present.map(|one| Some(one.ty.bare().clone()));
+        let class = class.reduce(|one, other| self.class_of_both(&one?, &other?)).flatten();
+        Some(match (class, &ty) {
+            (Some(class), Type::Maybe(_)) => class.or_none(),
+            (Some(class), Type::Class(..)) => class,
+            _ => ty,
+        })
     }
 
     /// A call that returns nothing cannot supply a collection item.
@@ -137,7 +150,7 @@ pub fn item_of(list: Option<&Type>) -> Option<&Type> {
 }
 
 /// The common type, including numeric promotion and optional items.
-pub fn common(items: &[Expr]) -> Option<Type> {
+fn common(items: &[Expr]) -> Option<Type> {
     let present = || items.iter().filter(|one| !matches!(one.kind, ExprKind::Nothing));
     let Some(first) = present().next() else { return items.first().map(|one| one.ty.clone()) };
     let mut ty = first.ty.clone();

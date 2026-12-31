@@ -46,7 +46,7 @@ impl Kinds {
     pub fn below(&self, ty: &Type) -> &[Type] {
         let name = match ty {
             Type::Class(name, _) => &name.path,
-            Type::Any(name, _) => name,
+            Type::Any(name) => name,
             _ => return &[],
         };
         self.below.get(name).map_or(&[], Vec::as_slice)
