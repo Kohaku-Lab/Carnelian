@@ -5,10 +5,13 @@ use std::path::Path;
 use std::{env, fs, io};
 
 use crate::backend::rust::Rust;
-use crate::cargo::{self, Crates, Makes, NoStart, Shared};
+use crate::cargo::{self, Crates, Shared};
 use crate::cli::nearby::note_nearby;
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
+use crate::cli::wasm::unsupported;
 use crate::diagnostics::{render, Diagnostic};
+use crate::form::rust::Module;
+use crate::program::Program;
 use crate::source::SourceFile;
 use crate::syntax::{self, NoLayout};
 
@@ -26,7 +29,7 @@ pub fn check(files: &[&str], to: &mut Streams) -> io::Result<i32> {
 
         if let Some(root) = crates.source_project() {
             let shared = projects.entry(root.to_owned()).or_default();
-            if let Some((module, _)) = compile_with_used(&file, &mut crates, shared, to)? {
+            if let Some((module, _)) = compile_with_used(&file, &mut crates, shared, None, to)? {
                 shared.library.add(&crate::rust(&module, &file).text);
             } else {
                 worst = worst.max(WRONG);
@@ -124,52 +127,15 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
     write(&rust, made, to)
 }
 
-/// Runs a file that has a `main` with these arguments, built as `makes` says. Gives its exit code.
-pub fn start(path: &str, args: &[&str], makes: Makes, to: &mut Streams) -> io::Result<i32> {
-    let Some(file) = read(path, to)? else {
-        return Ok(FAILED);
-    };
-
-    let mut crates = Crates::near(path);
-    let mut shared = Shared::default();
-    let Some((module, others)) = compile_with_used(&file, &mut crates, &mut shared, to)? else {
-        return Ok(WRONG);
-    };
-
-    let rust = crate::rust(&module, &file);
-    let args = args.strip_prefix(&["--"]).unwrap_or(args);
-    let why = match cargo::start(&file.name, &module, &rust, &others, &crates, args, makes) {
-        Ok(code) => return Ok(code),
-        Err(why) => why,
-    };
-
-    // What went wrong.
-    let name = &file.name;
-    match why {
-        NoStart::NoMain => writeln!(to.err, "carnelian: {name} has no `def main():` to run")?,
-        NoStart::OnlyThere => writeln!(to.err, "carnelian: {name}: {}", crates.run_hint())?,
-        NoStart::Failed(why) => writeln!(to.err, "carnelian: cannot run cargo: {why}")?,
-        NoStart::Broken { said, is_own: true } => {
-            write!(to.err, "{said}")?;
-            return Ok(WRONG);
-        }
-
-        NoStart::Broken { said, .. } => {
-            let whose = "which can be a mistake of Carnelian";
-            writeln!(to.err, "{said}carnelian: the Rust of {name} does not compile, {whose}")?;
-        }
-    }
-    Ok(FAILED)
-}
-
 /// The lowered entry module and the compiled Rust of every imported local file.
-type Compiled = (crate::form::rust::Module, Vec<(std::path::PathBuf, Rust)>);
+type Compiled = (Module, Vec<(std::path::PathBuf, Rust)>);
 
 /// Checks and lowers the entry file and every local file it imports.
-fn compile_with_used(
+pub(super) fn compile_with_used(
     file: &SourceFile,
     crates: &mut Crates,
     shared: &mut Shared,
+    target: Option<&str>,
     to: &mut Streams,
 ) -> io::Result<Option<Compiled>> {
     let mut main_program = match crate::program(file, crates) {
@@ -197,25 +163,43 @@ fn compile_with_used(
         }
     }
 
-    let module = match shared.lower_module(&mut main_program, file, false) {
-        Ok(module) => module,
-        Err(found) => {
-            say(&found, file, to)?;
-            return Ok(None);
-        }
+    let Some(module) = lower(&mut main_program, file, shared, target, to)? else {
+        return Ok(None);
     };
 
     let mut others = Vec::new();
     for (path, other, mut program) in checked {
-        match shared.lower_compile(&mut program, &other, false) {
-            Ok(rust) => others.push((path, rust)),
-            Err(found) => {
-                say(&found, &other, to)?;
-                return Ok(None);
-            }
-        }
+        let Some(used) = lower(&mut program, &other, shared, target, to)? else {
+            return Ok(None);
+        };
+        let rust = crate::rust(&used, &other);
+        shared.library.add(&rust.text);
+        others.push((path, rust));
     }
     Ok(Some((module, others)))
+}
+
+/// The module of one file and its requirements on the target.
+fn lower(
+    program: &mut Program,
+    source: &SourceFile,
+    shared: &mut Shared,
+    target: Option<&str>,
+    to: &mut Streams,
+) -> io::Result<Option<Module>> {
+    let module = match shared.lower_module(program, source, false) {
+        Ok(module) => module,
+        Err(found) => {
+            say(&found, source, to)?;
+            return Ok(None);
+        }
+    };
+
+    if let Some(why) = target.and_then(|t| unsupported(&module, program, t)) {
+        writeln!(to.err, "carnelian: {}: {why}", source.name)?;
+        return Ok(None);
+    }
+    Ok(Some(module))
 }
 
 /// Lets the project in this folder stand without Carnelian.

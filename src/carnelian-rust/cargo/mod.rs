@@ -18,5 +18,5 @@ pub use eject::eject;
 pub(crate) use files::formatted;
 pub(crate) use near::path_from;
 pub use near::{Found, Offered};
-pub(crate) use running::Shared;
+pub(crate) use running::{executable, Shared};
 pub use running::{extension, start, Extension, Makes, NoStart};
