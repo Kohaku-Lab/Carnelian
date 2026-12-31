@@ -1,6 +1,10 @@
 //! Which callbacks leave their defining scope and which values they can take along.
 
+mod forwarding;
+
 use std::collections::BTreeSet;
+
+use self::forwarding::stored_by;
 
 use crate::check::checker::Checker;
 use crate::imports::Shape;
@@ -287,34 +291,5 @@ impl<'a> Stored<'a> {
         for inner in value.children() {
             self.value(inner, !lent);
         }
-    }
-}
-
-/// Whether a parameter occurs as data rather than the callee or a forwarded argument.
-fn stored_by(lines: &[tree::Stmt], name: &str) -> bool {
-    lines.iter().any(|line| {
-        if let tree::StmtKind::Assign { value, .. } = &line.kind {
-            if matches!(&value.kind, tree::ExprKind::Name(one) if one == name) {
-                return false;
-            }
-        }
-        let kept = line.values().into_iter().any(|value| as_data(value, name));
-        kept || line.blocks().into_iter().any(|block| stored_by(block, name))
-    })
-}
-
-/// A name used outside the callee position and ordinary forwarding.
-fn as_data(value: &tree::Expr, name: &str) -> bool {
-    match &value.kind {
-        tree::ExprKind::Name(one) => one == name,
-
-        tree::ExprKind::Call { args, callee } => {
-            let method = matches!(callee.kind, tree::ExprKind::Attribute { .. });
-            args.iter().any(|arg| {
-                (method || !matches!(arg.value.kind, tree::ExprKind::Name(_)))
-                    && as_data(&arg.value, name)
-            })
-        }
-        _ => value.children().into_iter().any(|one| as_data(one, name)),
     }
 }
