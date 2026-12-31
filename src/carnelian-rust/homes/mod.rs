@@ -83,7 +83,7 @@ pub fn check(
     let found: Vec<Diagnostic> = found.chain(fixed.iter().cloned()).collect();
 
     let lends = lent::lends(program, &bodies, &above);
-    let lent = lent::wrong(&in_enums, &bodies, &reach, &summaries, &lends);
+    let lent = lent::wrong(program, &in_enums, &bodies, &reach, &summaries, &lends);
     let cells = lent::cells(program, file, &bodies, &lends, &reach);
     program.moved = moves::moved(&summaries);
     let found = found.into_iter().chain(lent).chain(cells).chain(unsupported);

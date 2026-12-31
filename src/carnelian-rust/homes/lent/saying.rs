@@ -25,7 +25,7 @@ pub fn said(body: &Body, slot: Slot) -> Option<(String, Option<Span>)> {
 }
 
 /// One step on the way to a place.
-fn written(body: &Body, link: &Link) -> String {
+pub fn written(body: &Body, link: &Link) -> String {
     let inside = |slot: &Slot| said(body, *slot).map_or_else(|| "...".to_owned(), |(text, _)| text);
     match link {
         Link::Item(at) => format!("[{}]", inside(at)),

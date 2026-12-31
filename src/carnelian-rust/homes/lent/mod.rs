@@ -1,9 +1,9 @@
 //! What a function only borrows from its caller.
 //!
 //! - `cells`: lists that a function takes with pointers in them or without
-//! - `fixed`: what stands right in an enum, which never changes
 //! - `guests`: what is lent and knows of the names for its parts
 //! - `holding`: which objects somebody has afterwards, by what a step does
+//! - `parts`: names for what stands right inside of something else
 //! - `saying`: what a program writes for something inside of something else
 //! - `views`: what the first line says is only lent, and has to stay with its owner
 //! - `staying`: which other parameters stay with the caller, too
@@ -11,9 +11,9 @@
 //! - `waiting`: what is lent to a function that waits
 
 mod cells;
-mod fixed;
 mod guests;
 mod holding;
+mod parts;
 mod saying;
 mod staying;
 mod twice;
@@ -21,12 +21,13 @@ mod views;
 mod waiting;
 
 pub use cells::cells;
-pub use fixed::Fixed;
 pub use guests::guests;
 pub use holding::doubles;
+pub use parts::fixed::Fixed;
 pub use staying::{lends, Lends};
 
 use crate::diagnostics::Diagnostic;
+use crate::homes::lent::parts::{fixed, places};
 use crate::homes::{Reach, Summaries};
 use crate::program::Program;
 use crate::steps::Body;
@@ -41,6 +42,7 @@ pub fn fixed(program: &Program, bodies: &[(String, Body)]) -> (Vec<Fixed>, Vec<D
 
 /// Everything that does not leave with its owner what is only lent.
 pub fn wrong(
+    program: &Program,
     fixed: &[Fixed],
     bodies: &[(String, Body)],
     reach: &Reach,
@@ -49,5 +51,6 @@ pub fn wrong(
 ) -> Vec<Diagnostic> {
     let views = bodies.iter().zip(fixed).flat_map(|((_, body), one)| views::kept(body, lends, one));
     let twice = bodies.iter().flat_map(|(_, body)| twice::twice(body, reach, summaries));
-    views.chain(twice).chain(waiting::waits(bodies, reach, summaries)).collect()
+    let mixed = places::mixed(program, bodies, reach, lends);
+    views.chain(twice).chain(mixed).chain(waiting::waits(bodies, reach, summaries)).collect()
 }

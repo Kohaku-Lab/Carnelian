@@ -3,8 +3,8 @@
 mod sequences;
 
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::homes::lent::fixed::Fixed;
 use crate::homes::lent::holding::{doubled, held};
+use crate::homes::lent::parts::fixed::Fixed;
 use crate::homes::lent::saying::{param, said};
 use crate::homes::lent::Lends;
 use crate::program::Mode;

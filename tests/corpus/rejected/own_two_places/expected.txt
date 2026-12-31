@@ -1,0 +1,90 @@
+main.crn:38:5: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+38 |     one.hp = 5
+   |     ^^^^^^^^^^
+   = in the branch of the one: team.lead.hp = ...
+   = and in that of the other: team.all[0].hp = ...
+
+main.crn:43:5: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+43 |     one.hp += 5
+   |     ^^^^^^^^^^^
+   = in the branch of the one: team.lead.hp = ...
+   = and in that of the other: team.all[0].hp = ...
+
+main.crn:48:5: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+48 |     one.at.x += 1
+   |     ^^^^^^^^^^^^^
+   = in the branch of the one: team.lead.x = ...
+   = and in that of the other: team.all[0].x = ...
+
+main.crn:53:5: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+53 |     one.spots.append(Spot(1))
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = in the branch of the one: team.lead
+   = and in that of the other: team.all[0]
+
+main.crn:58:5: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+58 |     one.hurt()
+   |     ^^^^^^^^^^
+   = in the branch of the one: team.lead
+   = and in that of the other: team.all[0]
+
+main.crn:63:5: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+63 |     heal(one)
+   |     ^^^^^^^^^
+   = in the branch of the one: team.lead
+   = and in that of the other: team.all[0]
+
+main.crn:68:5: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+68 |     heal_lent(one)
+   |     ^^^^^^^^^^^^^^
+   = in the branch of the one: team.lead
+   = and in that of the other: team.all[0]
+
+main.crn:74:5: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+74 |     last.hp = 5
+   |     ^^^^^^^^^^^
+   = in the branch of the one: team.lead.hp = ...
+   = and in that of the other: team.all[0].hp = ...
+
+main.crn:80:5: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+80 |     at.x = 5
+   |     ^^^^^^^^
+   = in the branch of the one: team.lead.x = ...
+   = and in that of the other: team.all[0].x = ...
+
+main.crn:86:9: type: `one` may be `team.lead` or `team.all[0]`, and one name cannot stand for both here yet
+   |
+86 |         spot.x += 1
+   |         ^^^^^^^^^^^
+   = in the branch of the one: team.lead.x = ...
+   = and in that of the other: team.all[0].x = ...
+
+main.crn:94:5: type: `one` may be `team.lead` or `team.by_name["ann"]`, and one name cannot stand for both here yet
+   |
+94 |     one.hp = 5
+   |     ^^^^^^^^^^
+   = in the branch of the one: team.lead.hp = ...
+   = and in that of the other: team.by_name["ann"].hp = ...
+
+main.crn:102:5: type: `one` may be `team.all[0]` or `others[0]`, and one name cannot stand for both here yet
+    |
+102 |     one.hp = 5
+    |     ^^^^^^^^^^
+    = in the branch of the one: team.all[0].hp = ...
+    = and in that of the other: others[0].hp = ...
+
+main.crn:110:5: type: `best` may be `team.lead` or `one`, and one name cannot stand for both here yet
+    |
+110 |     best.hp += 1
+    |     ^^^^^^^^^^^^
+    = in the branch of the one: team.lead.hp = ...
+    = and in that of the other: one.hp = ...

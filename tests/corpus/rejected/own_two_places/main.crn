@@ -1,0 +1,129 @@
+"""A name that is changed knows the one place it stands for. A field and an item of a list are two kinds of places."""
+
+
+class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+    at: own Spot
+    spots: own list[own Spot]
+
+    def hurt(mutable self):
+        self.hp -= 1
+
+
+class Team:
+    lead: own Player
+    second: own Player
+    all: own list[own Player]
+    by_name: own dict[str, own Player]
+
+
+def heal(mutable who: Player):
+    who.hp += 1
+
+
+def heal_lent(mutable who: view Player):
+    who.hp += 1
+
+
+def new(hp: int) -> own Player:
+    return Player(hp, Spot(hp), [])
+
+
+def a_field(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    one.hp = 5
+
+
+def a_sum(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    one.hp += 5
+
+
+def a_part(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    one.at.x += 1
+
+
+def a_list(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    one.spots.append(Spot(1))
+
+
+def a_method(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    one.hurt()
+
+
+def a_call(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    heal(one)
+
+
+def a_view(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    heal_lent(one)
+
+
+def another_name(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    last = one
+    last.hp = 5
+
+
+def what_stands_in_it(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    at = one.at
+    at.x = 5
+
+
+def in_a_loop(mutable team: Team, is_lead: bool):
+    one = team.lead if is_lead else team.all[0]
+    for spot in one.spots:
+        spot.x += 1
+
+
+def in_branches(mutable team: Team, is_lead: bool):
+    if is_lead:
+        one = team.lead
+    else:
+        one = team.by_name["ann"]
+    one.hp = 5
+
+
+def in_two_lists(mutable team: Team, is_first: bool):
+    others: list[own Player] = [new(1)]
+    one = team.all[0]
+    if not is_first:
+        one = others[0]
+    one.hp = 5
+
+
+def the_best(mutable team: Team):
+    best = team.lead
+    for one in team.all:
+        if one.hp > best.hp:
+            best = one
+    best.hp += 1
+
+
+def looked_at(team: Team, is_lead: bool) -> int:
+    one = team.lead if is_lead else team.all[0]
+    return one.hp + one.at.x
+
+
+def of_one_kind(mutable team: Team, is_first: bool):
+    one = team.all[0] if is_first else team.all[1]
+    one.hp += 1
+    other = team.lead if is_first else team.second
+    other.hp += 1
+
+
+def each_in_its_branch(mutable team: Team, is_lead: bool):
+    if is_lead:
+        team.lead.hp += 1
+    else:
+        team.all[0].hp += 1

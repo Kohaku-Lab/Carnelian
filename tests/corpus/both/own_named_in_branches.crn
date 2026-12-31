@@ -7,6 +7,8 @@ class Player:
 
 class Team:
     all: own list[own Player]
+    lead: own Player
+    second: own Player
 
 
 def new(hp: int) -> own Player:
@@ -29,6 +31,22 @@ def changed(mutable team: Team, is_first: bool) -> int:
     return who.hp
 
 
+def looked_at(team: Team, is_lead: bool) -> int:
+    one = team.lead if is_lead else team.all[0]
+    return one.hp
+
+
+def changed_in_its_branch(mutable team: Team, is_lead: bool):
+    if is_lead:
+        team.lead.hp += 1
+    else:
+        team.all[0].hp += 1
+
+    # Both are fields, so that one name can stand for either.
+    one = team.lead if is_lead else team.second
+    one.hp += 100
+
+
 def by_case(number: int) -> int:
     players: list[own Player] = [new(1), new(2), new(3)]
     match number:
@@ -43,7 +61,11 @@ def by_case(number: int) -> int:
 
 
 def main():
-    team = Team([new(1), new(2)])
+    team = Team([new(1), new(2)], new(5), new(6))
     print(changed(team, True), changed(team, False))
     print([one.hp for one in team.all])
     print([by_case(number) for number in range(3)])
+
+    for is_lead in [True, False]:
+        changed_in_its_branch(team, is_lead)
+        print(looked_at(team, is_lead), team.lead.hp, team.second.hp)
