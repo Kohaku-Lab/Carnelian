@@ -4,7 +4,6 @@
 //! asked is only where one may come from:
 //! - `owners`: whose a value may be, itself or something in it
 //! - `flow`: how that goes from step to step, along every way through a function
-//! - `state`: what is known at one line, and what changes about it
 //! - `calls`: what a call gives, keeps and changes
 //! - `choosing`: how each thing is had, by its words or by what its steps show
 //! - `reach`: which types a value of a type can hold
@@ -24,7 +23,6 @@ mod moves;
 mod owners;
 mod reach;
 mod refused;
-mod state;
 mod together;
 
 pub use choosing::{

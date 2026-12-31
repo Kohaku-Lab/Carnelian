@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use crate::diagnostics::Diagnostic;
 use crate::homes::calls::Summary;
+use crate::homes::flow::leaving::{join, Around};
 use crate::homes::owners::{Owned, Owner};
 use crate::homes::reach::Reach;
 use crate::homes::Summaries;
@@ -30,11 +31,11 @@ pub struct Flow<'a> {
     /// The slots that the closures around this line have captured.
     pub captured: Vec<Slot>,
     /// What is known behind each loop or scope, before its next round, and in each `except`.
-    behind: HashMap<usize, State>,
-    again: HashMap<usize, State>,
-    failed: HashMap<usize, State>,
-    /// The blocks around this line and what runs on the way out of them.
-    pub(super) around: Vec<(Way, &'a [Line])>,
+    pub(super) behind: HashMap<usize, State>,
+    pub(super) again: HashMap<usize, State>,
+    pub(super) failed: HashMap<usize, State>,
+    /// The blocks around this line, from the outside in.
+    pub(super) around: Vec<Around<'a>>,
     pub summary: Summary,
     pub found: Vec<Diagnostic>,
     pub span: Span,
@@ -82,12 +83,13 @@ impl<'a> Flow<'a> {
     }
 
     /// Line after line.
-    fn lines(&mut self, lines: &'a [Line]) {
+    pub(super) fn lines(&mut self, lines: &'a [Line]) {
         for line in lines {
             self.span = line.span;
             if self.state.is_some() {
                 self.check_reads(&line.step);
                 self.step(&line.step);
+                self.cancels(&line.step);
             }
         }
     }
@@ -150,7 +152,7 @@ impl<'a> Flow<'a> {
     fn nested(&mut self, step: &'a Step) {
         match step {
             Step::Loop { way, body } => {
-                self.around.push((Way::Behind(*way), &[]));
+                self.enters(Way::Behind(*way), &[]);
                 let outside = self.walking.len();
 
                 // Once more until a round brings nothing new.
@@ -172,14 +174,14 @@ impl<'a> Flow<'a> {
             }
 
             Step::Scope { way, body, closes } => {
-                self.around.push((Way::Behind(*way), closes));
+                self.enters(Way::Behind(*way), closes);
                 self.lines(body);
                 self.around.pop();
                 join(&mut self.state, self.behind.remove(way).flatten());
                 self.lines(closes);
             }
             Step::Catch { number, body, handlers } => {
-                self.around.push((Way::Failed(Exit::Try(*number)), &[]));
+                self.enters(Way::Failed(Exit::Try(*number)), &[]);
                 self.lines(body);
                 self.around.pop();
                 let mut after = self.state.take();
@@ -247,52 +249,5 @@ impl<'a> Flow<'a> {
         let mut owned = Owned::default();
         parts.iter().for_each(|part| owned.joins(&self.of(*part).held()));
         self.gets(into, owned);
-    }
-
-    /// Every `finally` between this line and its destination.
-    fn closes_before(&mut self, to: Way) {
-        let target = if let Way::Again(way) = to { Way::Behind(way) } else { to };
-        let from = self.around.iter().rposition(|(way, _)| *way == target).map_or(0, |at| at + 1);
-        if self.around[from..].iter().all(|(_, closes)| closes.is_empty()) {
-            return;
-        }
-
-        let around = self.around.clone();
-        for at in (from..around.len()).rev() {
-            self.around.truncate(at);
-            self.lines(around[at].1);
-        }
-        self.around = around;
-    }
-
-    /// Goes on somewhere else.
-    fn leaves(&mut self, to: Way, with: Option<Slot>) {
-        if let (Way::Caller, Some(with)) = (to, with) {
-            let owned = self.of(with);
-            self.summary.gives.joins(&owned);
-        }
-
-        if !matches!(to, Way::Stop | Way::Never) {
-            self.closes_before(to);
-        }
-        let state = self.state.take();
-        let there = match to {
-            Way::Behind(way) => self.behind.entry(way),
-            Way::Again(way) => self.again.entry(way),
-            Way::Failed(Exit::Try(number)) => self.failed.entry(number),
-            _ => return,
-        };
-        join(there.or_default(), state);
-    }
-}
-
-/// Lets a state be this or another one.
-fn join(state: &mut State, other: State) {
-    match (state.as_mut(), other) {
-        (Some(state), Some(other)) => {
-            state.iter_mut().zip(&other).for_each(|(one, other)| one.joins(other));
-        }
-        (None, other) => *state = other,
-        _ => {}
     }
 }

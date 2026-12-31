@@ -210,3 +210,48 @@ async def main():
         encoding="utf-8",
     )
     assert checked.returncode == 1 and message in checked.stderr, checked.stderr
+
+
+@pytest.mark.parametrize("plain", ["", "all"])
+def test_several_errors_pass_through_a_call_that_can_be_cancelled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plain: str
+):
+    """A whole set of errors goes on to the caller, in every way to write that."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    program = """class Lost(Exception):
+    message: str
+
+
+class Late(Exception):
+    message: str
+
+
+async def inner(n: int) -> int raise Lost, Late:
+    if n == 1:
+        raise Lost("one")
+    if n == 2:
+        raise Late("two")
+    return n
+
+
+async def outer(n: int) -> int raise Lost, Late:
+    return await inner(n) or raise
+
+
+async def run(n: int) -> str:
+    try:
+        together:
+            a = await outer(n)
+            b = await outer(0)
+        return f"{a} {b}"
+    except Lost as e:
+        return f"lost {e}"
+    except Late as e:
+        return f"late {e}"
+
+
+async def main():
+    for n in range(4):
+        print(await run(n))
+"""
+    assert run(tmp_path, program) == (0, "0 0\nlost one\nlate two\n3 0\n", "")

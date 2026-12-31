@@ -93,7 +93,7 @@ impl Flow<'_> {
             }
             false
         };
-        self.around.iter().any(|(_, closes)| closes.iter().any(needs))
+        self.around.iter().any(|one| one.closes.iter().any(needs))
     }
 
     /// Whose the value of a slot may be.

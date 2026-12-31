@@ -104,7 +104,7 @@ Most syntax ends there, because it is made of steps that exist. `with` never rea
 `try` with a `finally`. The call of an `__exit__` that asks how the block ended has the name `program::ON_EXIT` there, and
 `steps` gives it `Make::Failed` and `Make::Exception` as arguments. Only a new kind of step goes on through `homes` and `form/plain`
 ([steps](steps.md#where-to-change-something)). The compiler of Rust names most of the matches that miss it. Look for `_ =>`
-in `steps/below.rs`, `homes/flow.rs`, `homes/state.rs`, `homes/choosing/graph.rs` and `homes/choosing/uses/mod.rs` yourself.
+in `steps/below.rs`, `homes/flow/`, `homes/choosing/graph.rs` and `homes/choosing/uses/mod.rs` yourself.
 
 ### A nicer way to write something
 

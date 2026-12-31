@@ -1,0 +1,51 @@
+main.crn:33:9: type: `log` belongs to the caller, who would see the change
+   |
+33 |         log.lines.append("end")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable log: Log
+   = change one of your own:   own = clone(log)
+
+main.crn:41:9: type: `log` belongs to the caller, who would see the change
+   |
+41 |         log.lines.append("end")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable log: Log
+   = change one of your own:   own = clone(log)
+
+main.crn:49:9: type: `log` belongs to the caller, who would see the change
+   |
+49 |         note(log)
+   |         ^^^^^^^^^
+   = say so in the first line: mutable log: Log
+   = change one of your own:   own = clone(log)
+
+main.crn:60:9: type: `log` belongs to the caller, who would see the change
+   |
+60 |         log.lines.append("outer")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable log: Log
+   = change one of your own:   own = clone(log)
+
+main.crn:63:21: type: `log` belongs to the caller, who would see the change
+   |
+63 | def leaves_the_with(log: Log) -> yield int:
+   |                     ^^^
+   = say so in the first line: mutable log: Log
+
+main.crn:69:42: type: `log` belongs to the caller, who would see the change
+   |
+69 | async def leaves_the_with_while_it_waits(log: Log):
+   |                                          ^^^
+   = say so in the first line: mutable log: Log
+
+main.crn:83:15: type: `one` may already have been given away
+   |
+83 |         print(one.name)
+   |               ^^^^^^^^
+   = give it a new value first: one = ...
+
+main.crn:94:15: type: `one` may already have been given away
+   |
+94 |         print(one.name)
+   |               ^^^^^^^^
+   = give it a new value first: one = ...

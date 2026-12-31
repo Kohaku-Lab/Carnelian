@@ -1,7 +1,6 @@
 //! One of several errors, as another function or a `try` has them.
 
 use crate::check::INIT;
-use crate::form::nicer::Nicer;
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, StmtKind};
 use crate::homes::name_of;
@@ -89,11 +88,11 @@ impl Plain<'_> {
             return self.sends(one, value, exit);
         }
 
-        if matches!(exit, Exit::Caller) && Nicer::chosen().questions {
+        if matches!(exit, Exit::Caller) && self.questions {
             if let (Some(from), Some(to)) = (self.raised_by.get(&error), &self.raises.several) {
                 if let Some(convert) = self.errors.conversion(from, to) {
                     let converted = Expr::call(&convert, value);
-                    return StmtKind::Return(Some(Expr::call("Err", converted)));
+                    return self.returned(Some(Expr::call("Err", converted)));
                 }
             }
         }

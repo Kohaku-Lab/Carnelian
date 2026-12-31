@@ -1,0 +1,94 @@
+class Player:
+    name: str
+
+
+class Log:
+    lines: list[str]
+
+    def __enter__(self) -> Log:
+        return self
+
+    def __exit__(mutable self):
+        self.lines.append("exit")
+
+
+async def tick(n: int) -> int:
+    return n
+
+
+def keep(one: own Player):
+    print("kept", one.name)
+
+
+def note(mutable log: Log):
+    log.lines.append("end")
+
+
+# A loop without an end is left all the same: somebody closes the iterator, or a group cancels.
+def changes(log: Log) -> yield int:
+    try:
+        while True:
+            yield 1
+    finally:
+        log.lines.append("end")
+
+
+async def changes_while_it_waits(log: Log):
+    try:
+        while True:
+            print(await tick(1))
+    finally:
+        log.lines.append("end")
+
+
+def changes_by_a_call(log: Log) -> yield int:
+    try:
+        while True:
+            yield 1
+    finally:
+        note(log)
+
+
+def changes_further_out(log: Log) -> yield int:
+    try:
+        try:
+            while True:
+                yield 1
+        finally:
+            print("inner")
+    finally:
+        log.lines.append("outer")
+
+
+def leaves_the_with(log: Log) -> yield int:
+    with log:
+        while True:
+            yield 1
+
+
+async def leaves_the_with_while_it_waits(log: Log):
+    with log:
+        while True:
+            print(await tick(1))
+
+
+def looks_at_what_is_gone() -> yield int:
+    one = Player("ann")
+    try:
+        while True:
+            keep(one)
+            yield 1
+            one = Player("bob")
+    finally:
+        print(one.name)
+
+
+async def looks_at_what_is_gone_while_it_waits():
+    one = Player("ann")
+    try:
+        while True:
+            keep(one)
+            print(await tick(1))
+            one = Player("bob")
+    finally:
+        print(one.name)
