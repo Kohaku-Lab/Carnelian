@@ -4,19 +4,24 @@ use super::ROOT;
 
 /// A concrete implementation reachable through a public library call.
 pub fn internal_entry(path: &str, name: &str) -> bool {
-    matches!(
-        (path, name),
-        ("std/seq.crn", "_takewhile" | "_dropwhile" | "_reduce")
-            | ("std/collections.crn", "_update_counter" | "_update_counts")
-    )
+    match path {
+        "std/seq.crn" => name == "_reduce",
+        "std/collections.crn" => matches!(name, "_update_counter" | "_update_counts"),
+        "std/itertools.crn" => {
+            let entries =
+                ["_walk", "_forever", "_lists", "_accumulate", "_starting", "_groupby", "_filled"];
+            entries.contains(&name)
+        }
+        _ => false,
+    }
 }
 
 /// An import or the expression to use in place of a removed function.
 pub fn replacement(path: &str, name: &str) -> Option<&'static str> {
     let module = path.strip_prefix(ROOT)?.strip_prefix("::")?;
     Some(match (module, name) {
-        ("seq", "take_while") => "takewhile(predicate, items)",
-        ("seq", "drop_while") => "dropwhile(predicate, items)",
+        ("seq", "take_while" | "takewhile") => "from std.itertools import takewhile",
+        ("seq", "drop_while" | "dropwhile") => "from std.itertools import dropwhile",
         ("seq", "fold") => "reduce(step, items, initial)",
         ("math", "infinity") => "inf",
         ("fs", "mkdir") => "create_dir",

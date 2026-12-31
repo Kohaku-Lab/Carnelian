@@ -1,0 +1,273 @@
+"""Iterators that share progress with their inputs and give one item at a time."""
+
+
+def _walk[T](items: list[T]) -> yield T:
+    """Walk the original list from its first item."""
+    for item in items:
+        yield item
+
+
+def count(start: int = 0, step: int = 1) -> yield int:
+    """Give consecutive integers beginning at start and advancing by step."""
+    current = start
+    while True:
+        yield current
+        current += step
+
+
+def cycle[T](mutable items: Iterator[T]) -> yield T:
+    """Save items as they arrive and replay them indefinitely after the first pass."""
+    saved: list[T] = []
+    for item in items:
+        saved.append(item)
+        yield item
+    while saved:
+        for item in saved:
+            yield item
+
+
+def repeat[T](object: T, times: int) -> yield T:
+    """Give the same object a fixed number of times, or indefinitely when times is omitted."""
+    for i in range(times):
+        yield object
+
+
+def _forever[T](object: T) -> yield T:
+    """Give the same object indefinitely."""
+    while True:
+        yield object
+
+
+def chain[T](mutable first: Iterator[T], mutable second: Iterator[T]) -> yield T:
+    """Give all the items of the first source and then those of the second."""
+    for item in first:
+        yield item
+    for item in second:
+        yield item
+
+
+def _lists[T](*sources: list[T]) -> yield T:
+    """Give the items of any number of lists in order."""
+    for items in sources:
+        for item in items:
+            yield item
+
+
+def accumulate(mutable items: Iterator[int], *, initial: int | None = None) -> yield int:
+    """Give the running sums, beginning with the initial value when supplied."""
+    total = 0
+    if initial is not None:
+        total = initial
+        yield initial
+    for item in items:
+        total += item
+        yield total
+
+
+def _accumulate[T](mutable items: Iterator[T], func: (T, T) -> T) -> yield T:
+    """Use the first item, including None, as the first running result."""
+    for first in items:
+        total = first
+        yield total
+        for item in items:
+            total = func(total, item)
+            yield total
+        return
+
+
+def _starting[T](mutable items: Iterator[T], func: (T, T) -> T, *, initial: T | None) -> yield T:
+    """Use a supplied initial value before looking at the first item."""
+    if initial is None:
+        for value in _accumulate(items, func):
+            yield value
+        return
+    total = initial
+    yield total
+    for item in items:
+        total = func(total, item)
+        yield total
+
+
+def pairwise[T](mutable items: Iterator[T]) -> yield tuple[T, T]:
+    """Give overlapping pairs of adjacent items."""
+    for first in items:
+        previous = first
+        for item in items:
+            yield previous, item
+            previous = item
+        return
+
+
+def islice[T](mutable items: Iterator[T], *bounds: int | None) -> Iterator[T]:
+    """Select items by stop or by start, stop and an optional positive step."""
+    assert 1 <= len(bounds) <= 3, "islice needs stop or start, stop and an optional step"
+    start = bounds[0] if len(bounds) > 1 else 0
+    end = bounds[0] if len(bounds) == 1 else bounds[1]
+    step = bounds[2] if len(bounds) == 3 else 1
+    begin = start if start is not None else 0
+    stride = step if step is not None else 1
+    assert begin >= 0 and (end is None or end >= 0), "islice indices must be non-negative"
+    assert stride > 0, "islice step must be positive"
+    return _slice(items, begin, end, stride)
+
+
+def _slice[T](mutable items: Iterator[T], start: int, end: int | None, step: int) -> yield T:
+    """Consume exactly the requested span, skipping intervening items only on demand."""
+    if start == 0 and end == 0:
+        return
+    skip = start
+    left = max(start, end) if end is not None else -1
+    for item in items:
+        if skip == 0:
+            yield item
+            skip = step - 1
+        else:
+            skip -= 1
+
+        if left > 0:
+            left -= 1
+            if left == 0:
+                return
+
+
+def takewhile[T](predicate: (T) -> bool, mutable items: Iterator[T]) -> yield T:
+    """Give the matching prefix. Consume the first nonmatching item, if present."""
+    for item in items:
+        if not predicate(item):
+            break
+        yield item
+
+
+def dropwhile[T](predicate: (T) -> bool, mutable items: Iterator[T]) -> yield T:
+    """Give the first nonmatching item and every item after it."""
+    skipping = True
+    for item in items:
+        if skipping and predicate(item):
+            continue
+        skipping = False
+        yield item
+
+
+def filterfalse[T](predicate: (T) -> bool, mutable items: Iterator[T]) -> yield T:
+    """Give the items for which the predicate is false."""
+    for item in items:
+        if not predicate(item):
+            yield item
+
+
+def starmap[A, B, C](function: (A, B) -> C, mutable items: Iterator[tuple[A, B]]) -> yield C:
+    """Apply a two-argument function to each pair."""
+    for a, b in items:
+        yield function(a, b)
+
+
+def product[A, B](mutable first: Iterator[A], mutable second: Iterator[B]) -> Iterator[tuple[A, B]]:
+    """Collect two finite sources now and give their Cartesian product on demand."""
+    left = list(first)
+    right = list(second)
+    return _pairs(left, right)
+
+
+def _pairs[A, B](left: list[A], right: list[B]) -> yield tuple[A, B]:
+    """Give all pairs with the rightmost position changing fastest."""
+    for a in left:
+        for b in right:
+            yield a, b
+
+
+def zip_longest[A, B](
+    mutable first: Iterator[A], mutable second: Iterator[B]
+) -> yield tuple[A | None, B | None]:
+    """Pair two sources, filling missing positions with None."""
+    for a in first:
+        found = False
+        for b in second:
+            found = True
+            yield a, b
+            break
+        if not found:
+            yield a, None
+    for b in second:
+        yield None, b
+
+
+def _filled[T](mutable first: Iterator[T], mutable second: Iterator[T], *, fillvalue: T) -> yield tuple[T, T]:
+    """Pair two sources with a shared fill value for missing positions."""
+    for a in first:
+        found = False
+        for b in second:
+            found = True
+            yield a, b
+            break
+        if not found:
+            yield a, fillvalue
+    for b in second:
+        yield fillvalue, b
+
+
+class _Run[T, K: Equal]:
+    """The current run and the first item waiting for the next one."""
+
+    pending: list[tuple[K, T]] = []
+    number: int = 0
+    reading: bool = False
+    boundary: bool = False
+
+
+def _read[T, K: Equal](mutable state: _Run[T, K], mutable items: Iterator[tuple[K, T]], key: K) -> bool:
+    """Buffer one item and tell whether it belongs to the current group."""
+    assert not state.reading, "groupby is already running"
+    state.reading = True
+    for other, value in items:
+        state.pending.append((other, value))
+        state.boundary = key != other
+        state.reading = False
+        return not state.boundary
+    state.reading = False
+    return False
+
+
+def _members[T, K: Equal](
+    mutable state: _Run[T, K], mutable items: Iterator[tuple[K, T]], key: K, number: int
+) -> yield T:
+    """Only a group that is still current can read from the shared source."""
+    if state.number != number:
+        return
+    yield state.pending.pop()[1]
+    while state.number == number and _read(state, items, key):
+        yield state.pending.pop()[1]
+
+
+def _runs[T, K: Equal](mutable items: Iterator[tuple[K, T]]) -> yield tuple[K, Iterator[T]]:
+    """Advance past an unfinished run, leaving the first different item for its group."""
+    state = _Run[T, K]()
+    for first in items:
+        state.pending.append(first)
+        while state.pending:
+            key = state.pending[0][0]
+            yield key, _members(state, items, key, state.number)
+            assert not state.reading, "groupby is already running"
+            state.number += 1
+            if state.boundary:
+                state.boundary = False
+                if key != state.pending[0][0]:
+                    continue
+            state.pending.clear()
+            while _read(state, items, key):
+                state.pending.clear()
+            state.boundary = False
+        return
+
+
+def groupby[T: Equal](mutable items: Iterator[T]) -> yield tuple[T, Iterator[T]]:
+    """Group consecutive equal items. Advancing invalidates the previous group."""
+    pairs = ((item, item) for item in items)
+    for group in _runs(pairs):
+        yield group
+
+
+def _groupby[T, K: Equal](mutable items: Iterator[T], key: (T) -> K) -> yield tuple[K, Iterator[T]]:
+    """Group consecutive items by key, computing each key once."""
+    pairs = ((key(item), item) for item in items)
+    for group in _runs(pairs):
+        yield group

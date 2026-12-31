@@ -6,6 +6,16 @@ use crate::source::Span;
 use crate::syntax::{tree, write_value};
 use crate::types::builtins::Function;
 
+/// Whether a value alone does not tell its type: a `lambda`, `None`, and what is empty.
+pub fn says_no_type(value: &tree::Expr) -> bool {
+    match &value.kind {
+        tree::ExprKind::Lambda(_) | tree::ExprKind::None => true,
+        tree::ExprKind::List(items) => items.is_empty(),
+        tree::ExprKind::Dict(entries) => entries.is_empty(),
+        _ => false,
+    }
+}
+
 impl Checker {
     /// Checks names before arity, with dict literals as the repair for named entries.
     pub fn wrong_keywords(&mut self, function: Function, args: &[tree::Arg], span: Span) -> bool {

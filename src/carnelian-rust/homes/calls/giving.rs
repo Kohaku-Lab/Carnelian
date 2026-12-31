@@ -229,11 +229,14 @@ impl Flow<'_> {
         };
 
         for at in changes {
-            let own = vec![self.body.slots[args[*at]].ty.bare().clone()];
-            let types = summary.changes.get(at).unwrap_or(&own);
-            types.iter().for_each(|ty| self.changes_of(args[*at], ty));
+            let arg = args[*at];
+            let own = self.body.slots[arg].ty.bare().clone();
+            let types = summary.changes.get(at).map_or(std::slice::from_ref(&own), Vec::as_slice);
+            for ty in types {
+                self.changes_of(arg, if summary.takes.get(*at) == Some(ty) { &own } else { ty });
+            }
             let moved = summary.moves.get(at).into_iter().flatten();
-            moved.for_each(|ty| self.moves_of(args[*at], ty));
+            moved.for_each(|ty| self.moves_of(arg, ty));
         }
 
         // A parameter itself is the argument, and anything else of it is a part of that.
@@ -250,10 +253,8 @@ impl Flow<'_> {
 
         let as_here = |owned: &Owned| {
             let mut here = Owned::default();
-            for &i in &owned.endpoints {
-                if let Some(&arg) = args.get(i) {
-                    here.also(&self.of(arg));
-                }
+            for &arg in owned.endpoints.iter().filter_map(|&i| args.get(i)) {
+                here.also(&self.of(arg));
             }
             owned.itself.iter().for_each(|(owner, ty)| here.joins(&given(owner, ty)));
             owned.inside.iter().for_each(|(owner, ty)| here.takes_in(&given(owner, ty)));
