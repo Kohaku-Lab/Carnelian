@@ -380,6 +380,40 @@ def main():
         assert "main.crn:3" in error
 
 
+@pytest.mark.parametrize("plain", ["", "loops", "all"])
+def test_walk_can_change_the_object_its_consumer_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plain: str
+):
+    """Each resume and the final release can change a field read inside the loop."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    program = """class Log:
+    entries: list[int]
+
+
+def updates(mutable log: Log, first: int) -> yield int:
+    try:
+        for i in range(2):
+            log.entries = [first + i]
+            yield first + i
+    finally:
+        log.entries = [-first]
+
+
+def main():
+    log = Log([0])
+    for i, n in enumerate(updates(log, 1)):
+        print(i, n, log.entries[0])
+    print(log.entries[0])
+    for a, b in zip(updates(log, 3), updates(log, 5)):
+        print(a, b, log.entries[0])
+        break
+    print(log.entries[0])
+    print([log.entries[0] for n in updates(log, 7)])
+"""
+    expected = "0 1 1\n1 2 2\n-1\n3 5 5\n-3\n[7, 8]\n"
+    assert run(tmp_path, program) == (0, expected, "")
+
+
 @pytest.mark.parametrize("plain", ["", "all"])
 def test_closing_runs_what_an_endless_loop_leaves(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plain: str

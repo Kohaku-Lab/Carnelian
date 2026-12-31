@@ -198,7 +198,7 @@ fn walk(first: &Type) -> Contract {
     }
 }
 
-/// One step of a Rust iterator, including a possible error in its item.
+/// A producer can run user code on every step, including the one that ends the walk.
 fn next(fails: bool, item: Option<&Shape>, first: &Type, gives: &Type) -> Contract {
     let lends = matches!(item, Some(Shape::TypeRef(..)))
         && gives.bare().foreign().is_some_and(|ty| !ty.is_clone);
@@ -208,7 +208,10 @@ fn next(fails: bool, item: Option<&Shape>, first: &Type, gives: &Type) -> Contra
         _ => Gives::Pointer,
     };
 
-    let next = Contract::change("{next}", Moves::Nothing).gives(from);
+    let mut next = Contract::change("{next}", Moves::Nothing).gives(from);
+    if matches!(first, Type::Iterator(_)) {
+        next = next.runs(&[Runs::Calls]);
+    }
     if fails {
         next.fails()
     } else {
