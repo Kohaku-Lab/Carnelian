@@ -4,15 +4,12 @@ use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::program::{Param, StmtKind};
 use crate::source::Span;
-use crate::syntax::tree::{self, Name, TypeForm, TypeName};
+use crate::syntax::tree::{self, Name, TypeName};
 use crate::types::{Signature, Type};
 
-/// Whether a function produces its results on demand.
+/// Whether a function gives its results one by one, with `yield`.
 fn producing(function: &tree::Function) -> bool {
-    function
-        .gives
-        .as_ref()
-        .is_some_and(|ty| matches!(ty.form, TypeForm::Iteration { yields: true, .. }))
+    function.gives.as_ref().is_some_and(TypeName::yields)
 }
 
 impl Checker {
@@ -35,7 +32,7 @@ impl Checker {
         Type::Iterator(Box::new(signature))
     }
 
-    /// A factory is infallible. Its producer holds the parameters for as long as it lives.
+    /// What a function with a `yield` gives: an iterator that has the errors, and nothing that fails itself.
     pub fn factory_result(
         &mut self,
         function: &tree::Function,
@@ -69,7 +66,7 @@ impl Checker {
         (ty, Vec::new())
     }
 
-    /// The body of a factory returns no value and can raise the iteration errors.
+    /// Prepares the check of its body, which gives items and returns no value.
     pub fn prepare_producer(&mut self, function: &tree::Function, result: &Type) {
         if producing(function) {
             if let Type::Iterator(one) = result {
@@ -80,7 +77,7 @@ impl Checker {
         }
     }
 
-    /// One pause, with the item type of the enclosing factory.
+    /// A `yield`, with the type of the item that the function gives.
     pub fn yield_item(&mut self, value: &tree::Expr, span: Span) -> StmtKind {
         let Some(item) = self.yields.clone() else {
             let ty = self.value(value).ty;

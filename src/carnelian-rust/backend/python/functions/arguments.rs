@@ -11,23 +11,20 @@ use crate::types::Type;
 /// The lines before the call, which get what can be changed, and those that give it back.
 pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     let (mut before, mut after) = (Vec::new(), Vec::new());
-    let (me, itself) = (free(one, "me"), free(one, "self_"));
+    let me = free(one, "me");
 
     if identity::tracks(one) {
         identity::prepare(one, &mut before, &mut after);
-    } else {
-        identity::check_arguments(&mut before, &one.params, &itself);
     }
 
     // What can be changed.
-    match (one.changes, one.meets_itself) {
-        _ if one.on_handle => before.push(match &one.on_place {
+    if one.on_handle {
+        before.push(match &one.on_place {
             Some(how) => handed::receiver(how, &me),
             None => format!("let {me} = &self.value;"),
-        }),
-        (_, true) => before.push(format!("let {me} = {itself}.changed()?;")),
-        (true, _) => before.push(format!("let {me} = self.changed()?;")),
-        _ => {}
+        });
+    } else if one.changes {
+        before.push(format!("let {me} = self.changed()?;"));
     }
 
     for param in one.params.iter().filter(|param| !param.way.is_placed()) {
@@ -54,7 +51,6 @@ fn argument(one: &PyFunction, param: &PyParam, before: &mut Vec<String>, after: 
         }
 
     match param.way {
-        Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
         Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
             let shared = !one.releases || one.detached.is_some();
             let change = if shared { "" } else { "mut " };
@@ -89,15 +85,8 @@ fn passed(one: &PyFunction, param: &PyParam) -> String {
         }
         Way::Look => format!("&{}", given(param)),
 
-        Way::Maybe => {
-            let method = if param.ty.bare().is_slice() { "as_deref" } else { "as_ref" };
-            format!("{}.{method}()", given(param))
-        }
-
         Way::Text => param.name.clone(),
         Way::ChangedObject => format!("&mut {}.borrow_mut()", param.name),
-        Way::Object if one.releases => param.name.clone(),
-        Way::Object => format!("&{}.value", param.name),
 
         Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
             let temp = now(one, param);

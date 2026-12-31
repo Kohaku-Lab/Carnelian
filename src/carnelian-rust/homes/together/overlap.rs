@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use crate::contracts::Use;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::{Uses, Want};
-use crate::steps::{Body, Does, Line, Slot, Step};
+use crate::steps::{Body, Line, Slot, Step};
 
 /// Which names can refer to parts of one another, including through call results and closures.
 struct Links(Vec<BTreeSet<Slot>>);
@@ -55,16 +55,7 @@ pub(super) fn writes(step: &Step, at: usize, want: Want) -> bool {
         _ => return false,
     };
 
-    match does {
-        Does::Function { changes, .. }
-        | Does::Method { changes, .. }
-        | Does::Static { changes, .. }
-            if changes.contains(&at) =>
-        {
-            true
-        }
-        _ => matches!(want, Want::Use(how) if how.exclusive()),
-    }
+    does.changes().contains(&at) || matches!(want, Want::Use(how) if how.exclusive())
 }
 
 /// A pair of jobs that cannot be proved independent.

@@ -1,7 +1,7 @@
 //! What stands at the left edge of a file.
 
 use crate::source::Span;
-use crate::syntax::tree::{Expr, Passing, Stmt};
+use crate::syntax::tree::{Expr, Passing, Stmt, TypeName};
 
 /// A whole file.
 #[derive(Clone, Debug)]
@@ -267,34 +267,4 @@ pub struct Param {
     pub name: Name,
     pub ty: TypeName,
     pub default: Option<Expr>,
-}
-
-/// How a type is written.
-#[derive(Clone, Debug)]
-pub enum TypeForm {
-    /// `list[int]`
-    Named,
-    /// `any Shape`
-    Any,
-    /// `int | str`
-    Union,
-    /// `(int, str) -> bool`, whose parameters are the types in the brackets
-    Function { gives: Option<Box<TypeName>>, raises: Vec<Name>, grouped: bool },
-    /// An iterator type or the items a producing function gives.
-    Iteration { yields: bool, raises: Vec<Name>, grouped: bool },
-    /// Nothing at all, where it can be found out.
-    LeftOut,
-}
-
-/// A type as it was written, such as `list[int]`.
-#[derive(Clone, Debug)]
-pub struct TypeName {
-    pub form: TypeForm,
-    pub name: Name,
-    /// The types in its brackets.
-    pub args: Vec<TypeName>,
-    /// Whether `| None` stands behind it.
-    pub or_none: bool,
-    pub is_view: bool,
-    pub is_own: bool,
 }

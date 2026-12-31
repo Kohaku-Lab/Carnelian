@@ -16,6 +16,7 @@ pub fn outside(ty: &Type, home: Home) -> String {
         Type::Class(..) | Type::Enum(_) | Type::Distinct(..) => {
             return format!("super::{}", layout::rust(ty, home));
         }
+
         Type::Maybe(inner) if home == Home::Own => {
             return format!("Option<{}>", outside(inner, home));
         }
@@ -30,6 +31,7 @@ pub fn outside(ty: &Type, home: Home) -> String {
         Type::Dict(key, item) => format!("carnelian_std::Dict<{}, {}>", part(key), part(item)),
         _ => return layout::rust(ty, home),
     };
+
     if home == Home::Shared {
         layout::shared(&inside)
     } else {

@@ -1,7 +1,6 @@
 //! How a call takes what can stand right inside of something else, and gives it back.
 
 use crate::backend::python::functions::free;
-use crate::backend::python::handed::has_parts;
 use crate::form::rust::{OnPlace, Placing, PyFunction, PyParam, Way};
 use crate::program::{Mode, Param};
 use crate::types::Type;
@@ -91,7 +90,7 @@ pub fn argument(one: &PyFunction, param: &PyParam, how: Placing) -> String {
 /// Whether the function needs the interpreter for this.
 pub fn needs_py(one: &PyFunction) -> bool {
     let takes = |param: &PyParam| param.way.takes() || is_lent(param);
-    one.params.iter().any(takes) || has_parts(&one.gives)
+    one.params.iter().any(takes) || one.gives.holds_own_parts()
 }
 
 /// The object of a method, before the call.
@@ -106,7 +105,7 @@ pub fn receiver(how: &OnPlace, me: &str) -> String {
 
 /// What Python gets of a result with things right in it, where `ran` is the call as a `PyResult`.
 pub fn result(one: &PyFunction, ran: &str, py: &str) -> Option<String> {
-    if !has_parts(&one.gives) {
+    if !one.gives.holds_own_parts() {
         return None;
     }
     let part = match &one.gives {

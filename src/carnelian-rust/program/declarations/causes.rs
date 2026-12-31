@@ -1,4 +1,4 @@
-//! Which errors can keep values belonging to a particular thread.
+//! What the errors of a module are made of, and which of them stay on one thread.
 
 use std::collections::{BTreeMap, BTreeSet};
 

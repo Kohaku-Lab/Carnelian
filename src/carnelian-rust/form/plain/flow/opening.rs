@@ -4,8 +4,7 @@ use crate::form::plain::variables::How;
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, StmtKind};
 use crate::homes::Home;
-use crate::layout::{name, type_name, variant_name};
-use crate::program::Variant;
+use crate::layout::{boxed, name, type_name, variant_name};
 use crate::steps::{Line, Shape, Slot};
 
 impl<'a> Plain<'a> {
@@ -100,18 +99,12 @@ impl<'a> Plain<'a> {
     /// Whether a part of one of an enum is of the same enum, and stands in a box there.
     fn is_boxed(&self, shape: &Shape, part: Slot) -> bool {
         let ty = &self.body.slots[part].ty;
-        matches!(shape, Shape::Variant { of, .. } if crate::layout::boxed(of, ty))
-    }
-
-    /// The variants of an enum of the program.
-    fn variants(&self, of: &str) -> &'a [Variant] {
-        let mut all = self.program.enums.iter().chain(&self.program.other_enums);
-        all.find(|one| one.name == of).map_or(&[], |one| &one.variants)
+        matches!(shape, Shape::Variant { of, .. } if boxed(of, ty))
     }
 
     /// Whether every value of the type is made like this.
     fn is_only(&self, shape: &Shape) -> bool {
-        matches!(shape, Shape::Variant { of, .. } if self.variants(of).len() == 1)
+        matches!(shape, Shape::Variant { of, .. } if self.program.variants(of).len() == 1)
     }
 
     /// The pattern of a shape, with a name for each part that is needed.
@@ -125,7 +118,7 @@ impl<'a> Plain<'a> {
         };
 
         let head = format!("{}::{}", type_name(of), variant_name(which));
-        let variant = self.variants(of).iter().find(|one| one.name == *which);
+        let variant = self.program.variants(of).iter().find(|one| one.name == *which);
         let fields = variant.map_or(&[][..], |one| &one.parts);
         if fields.is_empty() && parts.is_empty() {
             return head;

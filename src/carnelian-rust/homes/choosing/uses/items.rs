@@ -1,6 +1,6 @@
 //! The one name for a list item that lives only for this round of a loop.
 
-use crate::contracts::Use;
+use crate::contracts::{Effects, Use};
 use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::ranges::Range;
 use crate::homes::choosing::touching::{reaches, with_slots};
@@ -53,7 +53,7 @@ pub fn alone(of: &Deciding, item: Slot, range: Range) -> bool {
         return false;
     }
     let borrowed = std::slice::from_ref(ty);
-    let touches = |effects: &crate::contracts::Effects| reaches(effects, borrowed, true, of.reach);
+    let touches = |effects: &Effects| reaches(effects, borrowed, true, of.reach);
 
     for line in range.first..range.end {
         if line == *at {

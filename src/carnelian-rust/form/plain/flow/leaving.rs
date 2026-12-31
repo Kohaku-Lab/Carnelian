@@ -1,10 +1,11 @@
 //! The ways out of a line, past everything that runs on the way.
 
+use crate::form::plain::flow::closing::{Exits, Route};
 use crate::form::plain::Plain;
-use crate::form::questions::{Exits, Route};
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::program::Exit;
-use crate::steps::{Kind, Line, Slot, Way};
+use crate::steps::{Kind, Line, Slot, Step, Way};
+use crate::types::Type;
 
 /// Something around a line that a way out of it passes.
 #[derive(Clone, Debug)]
@@ -40,7 +41,8 @@ impl<'a> Plain<'a> {
         self.deliver(to, with, value, None)
     }
 
-    /// A group has already selected a concrete error before leaving its enclosing scopes.
+    /// Leaves for `to`, up to the first scope on the way that has to be closed. `known` is the
+    /// error, where a group has chosen one of several already.
     pub(in crate::form::plain) fn deliver(
         &mut self,
         to: Way,
@@ -83,13 +85,12 @@ impl<'a> Plain<'a> {
 
     /// A call whose success value is unused and whose error goes straight to the result block.
     pub(super) fn direct_failure(&self, into: Option<Slot>, error: Slot, failed: &[Line]) -> bool {
-        let unused = |i: Slot| self.unread[i] && self.body.slots[i].ty == crate::types::Type::None;
+        let unused = |i: Slot| self.unread[i] && self.body.slots[i].ty == Type::None;
         if !self.questions || !into.is_none_or(unused) {
             return false;
         }
         let [line] = failed else { return false };
-        let crate::steps::Step::Leave { to: Way::Failed(Exit::Caller), with: Some(s) } = line.step
-        else {
+        let Step::Leave { to: Way::Failed(Exit::Caller), with: Some(s) } = line.step else {
             return false;
         };
         s == error

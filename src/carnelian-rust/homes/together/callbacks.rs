@@ -9,7 +9,7 @@ use crate::program::Program;
 use crate::steps::{Body, Does, Line, Make, Slot, Step, Way};
 use crate::types::Type;
 
-/// Specializes only proven producers, keeping the public signature unchanged.
+/// Notes the callbacks that have to be safe on another thread, and refuses those that cannot be.
 pub fn callbacks(
     program: &mut Program,
     reach: &Reach,
@@ -35,9 +35,9 @@ pub fn callbacks(
     }
 }
 
-/// A private producer returning the same callable in an atomic handle.
+/// Notes a version of a function whose callback can go to another thread.
 fn specialize(program: &mut Program, reach: &Reach, bodies: &[(String, Body)], name: &str) -> bool {
-    if program.producers.contains_key(name) {
+    if program.threaded_makers.contains_key(name) {
         return true;
     }
     let Some(one) = program.functions.iter().find(|one| one.name == name) else { return false };
@@ -58,11 +58,11 @@ fn specialize(program: &mut Program, reach: &Reach, bodies: &[(String, Body)], n
         helper.push('_');
     }
     program.threaded.insert(helper.clone(), slots);
-    program.producers.insert(name.to_owned(), helper);
+    program.threaded_makers.insert(name.to_owned(), helper);
     true
 }
 
-/// A single assignment chain ending at a direct closure or its producer.
+/// The function that made a callback. It is empty for a closure in the same body.
 fn origin<'a>(
     reach: &Reach,
     body: &'a Body,
@@ -94,12 +94,12 @@ fn origin<'a>(
     None
 }
 
-/// Every argument that a Rust call may retain and use off-thread.
+/// Visits every function value that may run on another thread.
 fn each(lines: &[Line], visit: &mut impl FnMut(&Line, Slot)) {
     inside(lines, false, visit);
 }
 
-/// Calls of a stored value on a worker require the same proof as callbacks held by a crate.
+/// The same in these lines. With `sent`, they run on a worker themselves.
 fn inside(lines: &[Line], sent: bool, visit: &mut impl FnMut(&Line, Slot)) {
     for line in lines {
         let group =

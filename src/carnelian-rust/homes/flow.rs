@@ -27,7 +27,7 @@ pub struct Flow<'a> {
     /// Which names an iterator still borrows while its loop runs.
     pub sources: HashMap<Slot, Vec<Slot>>,
     pub walking: Vec<Slot>,
-    /// Values that must remain available at the next invocation.
+    /// The slots that the closures around this line have captured.
     pub captured: Vec<Slot>,
     /// What is known behind each loop or scope, before its next round, and in each `except`.
     behind: HashMap<usize, State>,
@@ -211,6 +211,7 @@ impl<'a> Flow<'a> {
         if let Make::Int(number) = what {
             self.numbers.insert(into, *number);
         }
+
         let parts: Vec<Slot> = match what {
             Make::Const { of, name, .. } if self.body.slots[into].ty.can_change() => {
                 let name = of.iter().map(String::as_str).chain([name.as_str()]);
@@ -232,6 +233,7 @@ impl<'a> Flow<'a> {
                 let around = std::mem::take(&mut self.around);
                 let state = self.state.clone();
                 let before = self.captured.len();
+
                 self.captured.extend(captures);
                 self.lines(body);
                 self.captured.truncate(before);

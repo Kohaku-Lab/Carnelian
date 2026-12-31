@@ -1,4 +1,4 @@
-//! Cleanup errors that travel along a wait, even through functions that normally catch them.
+//! The errors of closing scopes while a wait is cancelled.
 
 use crate::check::checker::{Checker, Cleanup, Head};
 use crate::diagnostics::{Diagnostic, Kind};
@@ -6,12 +6,13 @@ use crate::program::{Expr, ExprKind, Program, Rescue, Stmt, StmtKind};
 use crate::source::Span;
 
 impl Checker {
-    /// Carries the cleanup signatures of direct and nested waits into the next checking pass.
+    /// Notes them for every function that waits. Tells whether something new came to light.
     pub fn closing_errors(&mut self, program: &mut Program) -> bool {
         let mut changed = false;
         for (function, owner) in program.all_functions().filter(|(f, _)| f.is_async) {
             let mut errors = Cleanup::new();
             self.collect_cleanup(&function.body, &mut errors);
+
             let head = match owner {
                 Some(class) => self.methods.get_mut(&(class.to_owned(), function.name.clone())),
                 None => self.heads.get_mut(&function.name),
@@ -49,6 +50,7 @@ impl Checker {
                 for arm in &one.handlers {
                     active |= self.collect_cleanup(&arm.body, errors);
                 }
+
                 if active {
                     escaping(self, &one.finally, errors);
                 }
@@ -89,7 +91,7 @@ impl Checker {
         }
     }
 
-    /// Cleanup errors at the waits in one iteration also reach the outer handler.
+    /// Sends on those of the waits in one item of a comprehension.
     pub fn row_cleanup(&mut self, value: &Expr, span: Span) {
         let mut errors = Cleanup::new();
         let mut fails = false;
@@ -104,7 +106,7 @@ impl Checker {
         }
     }
 
-    /// A cancellation failure reaches the handler of the group, not the one inside its branch.
+    /// Sends on those of the calls in a `together` block.
     pub fn group_cleanup(&mut self, lines: &[Stmt], span: Span) {
         let mut ordinary = Cleanup::new();
         escaping(self, lines, &mut ordinary);
@@ -117,7 +119,7 @@ impl Checker {
         self.group_exits(errors, span);
     }
 
-    /// A crate error must be converted where it leaves the cleanup, not at the call site.
+    /// Sends errors to the handler around a group, and refuses those of a crate.
     fn group_exits(&mut self, errors: Cleanup, span: Span) {
         for (error, origin) in errors {
             if let Some((file, at)) = origin {
@@ -136,31 +138,33 @@ impl Checker {
     }
 }
 
-/// The actual errors sent from a cleanup rather than those stopped or replaced inside it.
+/// The errors that leave these lines of a cleanup.
 fn escaping(checker: &Checker, lines: &[Stmt], errors: &mut Cleanup) {
     for line in lines {
         for value in line.values() {
             value.walk(&mut |part| {
-                if let ExprKind::Handled { raises, how, .. } = &part.kind {
-                    let names = match how {
-                        Rescue::Pass => raises.clone(),
-                        Rescue::Other(error) => {
-                            error.ty.key().map(str::to_owned).into_iter().collect()
-                        }
-                        Rescue::Stop => return,
-                    };
+                let ExprKind::Handled { raises, how, .. } = &part.kind else { return };
 
-                    for name in names {
-                        let at = checker
-                            .is_taken_error(&name)
-                            .then(|| (checker.own_source.clone(), part.span));
-                        errors.insert(name, at);
-                    }
+                for name in passed_on(how, raises) {
+                    let at = checker
+                        .is_taken_error(&name)
+                        .then(|| (checker.own_source.clone(), part.span));
+                    errors.insert(name, at);
                 }
             });
         }
+
         for block in line.blocks() {
             escaping(checker, block, errors);
         }
+    }
+}
+
+/// The errors that go on when a call with the errors `raises` fails.
+fn passed_on(how: &Rescue, raises: &[String]) -> Vec<String> {
+    match how {
+        Rescue::Pass => raises.to_vec(),
+        Rescue::Other(error) => error.ty.key().map(str::to_owned).into_iter().collect(),
+        Rescue::Stop => Vec::new(),
     }
 }

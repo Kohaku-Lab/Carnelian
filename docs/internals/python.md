@@ -6,7 +6,7 @@ What an `export` line names gets a module `python` at the end of the Rust file.
 |---|---|
 | what may go over | `check/declarations/python.rs` |
 | which functions let go of the lock | `check/declarations/module/gil.rs`, `program/detaching/` |
-| the declarations as Python sees them | `backend/python/exports/`, into the forms of `form/rust/python.rs` |
+| the declarations as Python sees them | `backend/python/exports/`, into the forms of `form/rust/python/` |
 | the binding, and the `.pyi` stub | the rest of `backend/python/`; both read these forms |
 
 ## Importing a file
@@ -42,6 +42,9 @@ and `json`. `list(...)` and `dict(...)` give one that can be changed. The object
 The stub says the same: a field that is a list is a `Sequence` to read and takes a list, so a type
 checker finds the `append` before anybody runs it.
 
+A list or dict whose items stand right in it (`list[own Player]`) is no copy. Python gets an `OwnList` or `OwnDict` that is the
+one of the object, so `append` changes it there, and the stub says `MutableSequence` or `MutableMapping`.
+
 ## Enums
 
 An enum is a class that holds the value, with a class below it for each kind. Python makes objects of those, so
@@ -59,16 +62,16 @@ A method that a trait has for all of its types goes over with each class, since 
 ## Types of other files
 
 The class belongs to the binding of its own file. Another binding gives such a value to that one
-(`sources/near.rs`), so that Python sees one class. `add_to` has to be called for both.
+(`sources/near/`, and `sources/handed/near.rs` for one that can stand in another), so that Python sees one class. `add_to` has to be called for both.
 
 ## What comes out, and what goes in
 
-`Owns` says whether Python may change what it gets. What a function gives is `Owns::All`, and what an object or an enum holds
+`crn::Owns` says whether Python may change what it gets. What a function gives is `Owns::All`, and what an object or an enum holds
 is `Owns::Nothing`. That is about the list, the dict or the set alone. The objects in it are pointers in either case.
 
 | Python has | Rust gets | Afterwards |
 |---|---|---|
-| an object of an exported class | the pointer | both see every change |
+| an object of an exported class | the pointer, or [the place](#what-stands-right-inside-of-something-else) where it stands | both see every change |
 | a list, a dict or a set | a new one, with the items converted | |
 | the same for a `mutable` parameter | a new one | the items are put back into the same list, also when the function raises |
 
@@ -118,7 +121,14 @@ detached thread stays, and refuses for good.
 every source until the call is over, so that a copy is never different from it.
 
 Which arguments may be a place follows from the type in the signature: `&dyn At<T>`, `&T` or `&mut T`. A function that may keep an
-object takes the handle, which a place does not have (`placing` in `handed/calls.rs`).
+object takes the handle, which a place does not have (`placing` in `handed/calls.rs`):
+
+| `Placing` | The function |
+|---|---|
+| `Take` | has the thing from now on. It leaves Python |
+| `Keep` | may keep the list or dict. It leaves Python, and gets a pointer of its own |
+| `Anywhere`, `Look` | uses it, or only looks at it, where it stands |
+| `Change`, `Move` | changes it there, and may move what stands in it |
 
 ## The lock of Python
 
@@ -149,7 +159,9 @@ it is, but for one run of ours that ended with 127.
 ## Errors and stops
 
 `raised` finds out which error it has and makes its exception, with its fields, and does the same for the
-cause. A type for several errors is only a way to get to the one that it is.
+cause. A type for several errors is only a way to get to the one that it is. What `because` said is the `__cause__` of the
+exception. The errors that were under way before it are linked by `__context__`, each made once (`earlier` in
+`backend/python/errors.rs`).
 
 A stop is a panic in Rust. `crn::run` catches it and gives a `RuntimeError` with its text. Rust writes a line
 to the terminal before that can happen, so a hook keeps quiet while a function of the binding runs. Other
@@ -157,5 +169,6 @@ panics are written as before.
 
 ## Names
 
-Every function of the binding is called `call_...`, and those for fields `get_...` and `set_...`. A method of
+Every function of the binding is called `call_...`, and those for fields `get_...` and `set_...`. A method that the language
+calls keeps its name, such as `__len__`. A method of
 the user can be called `new`, `changed` or `set_name` without meeting one of ours.

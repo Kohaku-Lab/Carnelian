@@ -5,14 +5,16 @@ mod crates;
 mod making;
 mod order;
 mod places;
+mod results;
 mod walks;
 
-use crate::program::{Comparison, Expr, ExprKind, Logic};
+use crate::program::{Comparison, Expr, ExprKind, Logic, ON_EXIT};
+use crate::steps::closures::rename;
 use crate::steps::writer::Writer;
 use crate::steps::{param_of, Does, Make, Slot, Step};
 use crate::types::Type;
 
-pub use calls::{gives_own, lent_by};
+pub use results::{gives_own, lent_by, own_result};
 pub use walks::Got;
 
 impl Writer {
@@ -234,7 +236,7 @@ impl Writer {
                 });
                 self.loops = loops;
                 if let Some(var) = one.forwarded {
-                    crate::steps::closures::rename(&mut body, var, captures[0]);
+                    rename(&mut body, var, captures[0]);
                 }
 
                 Make::Closure {
@@ -251,7 +253,7 @@ impl Writer {
 
     /// The implicit arguments of a context manager that observes the way out.
     fn exit_arguments(&mut self, name: String, slots: &mut Vec<Slot>) -> String {
-        if name != crate::program::ON_EXIT {
+        if name != ON_EXIT {
             return name;
         }
         slots.push(self.make(Make::Failed, Type::Bool));

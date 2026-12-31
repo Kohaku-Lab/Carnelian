@@ -5,6 +5,7 @@ use crate::homes::choosing::uses::From;
 use crate::homes::held::Kind;
 use crate::homes::reach::is_object;
 use crate::steps::{Link, Shape, Slot, Step};
+use crate::types::Type;
 
 impl Deciding<'_> {
     /// Lets a slot be a pointer, or a value of its own. What it only was another name for, too.
@@ -33,7 +34,7 @@ impl Deciding<'_> {
             if let From::Inside(roots) = from {
                 for &root in roots {
                     let ty = &self.body.slots[root].ty;
-                    if matches!(ty, crate::types::Type::Maybe(_))
+                    if matches!(ty, Type::Maybe(_))
                         && self.kinds[root] == Kind::Own
                         && self.is_guess(root)
                     {

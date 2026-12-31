@@ -5,10 +5,38 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Why};
 use crate::homes::{From, Home};
 use crate::layout;
+use crate::program::is_public;
 use crate::steps::{Line, Make, Slot};
-use crate::types::Type;
+use crate::types::{is_of_project, Type};
 
 impl Plain<'_> {
+    /// An object of a class without an `__init__` of its own.
+    pub(super) fn new_object(&mut self, class: &str, args: Vec<Expr>, into: Option<Slot>) -> Expr {
+        let mut all = self.program.classes.iter().chain(&self.program.others);
+        let Some(one) = all.find(|one| one.name.path == class) else {
+            let function = format!("{}::new", layout::type_name(class));
+            return Expr::Call { function, args };
+        };
+
+        if is_of_project(class) {
+            let names = one.fields.iter().map(|field| layout::field_name(&field.name));
+            let fields = names.zip(args).collect();
+            return Expr::Record { name: layout::data_name(&one.name), fields };
+        }
+
+        // It gets its first pointer right here where it needs one.
+        let is_shared = into.is_some_and(|into| self.homes.kinds[into] == Home::Shared);
+        let name = match is_shared && !one.name.is_error && is_public(&one.name) {
+            true => {
+                self.comes = From::Anyone;
+                layout::handle_name(&one.name)
+            }
+            false => layout::data_name(&one.name),
+        };
+        let make = if one.ordered_fields() { "__from_fields" } else { "new" };
+        Expr::Call { function: format!("{name}::{make}"), args }
+    }
+
     /// Something new. Its parts are kept as the line says.
     pub(super) fn makes(&mut self, line: &Line, into: Slot, what: &Make) -> Expr {
         let ty = &self.body.slots[into].ty;
@@ -59,7 +87,7 @@ impl Plain<'_> {
         self.kept(into, made)
     }
 
-    /// A list of union values can include holes whose type is a smaller union.
+    /// The items of a list, each as one of the wider type of all.
     fn items(&self, ty: &Type, slots: &[Slot], parts: Vec<Expr>) -> Expr {
         let Type::List(item) = ty else { return Expr::Items(parts) };
         if item.bare().union().is_none() {
@@ -158,7 +186,7 @@ impl Plain<'_> {
     }
 }
 
-/// Moves the same payload into the corresponding alternative of a wider union.
+/// One of several types as one of more types.
 fn wider(from: &Type, to: &Type, value: Expr) -> Expr {
     if from == to {
         return value;

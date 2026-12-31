@@ -1,4 +1,10 @@
-//! The values that pass between threads in independent calls.
+//! What calls that run at the same time may reach.
+//!
+//! - `batch`: the inputs, results and captures of a comprehension
+//! - `callbacks`: function values that run on another thread
+//! - `causes`: errors that hold something which stays on one thread
+//! - `contexts`: errors that meet another one while scopes are closed
+//! - `overlap`: two jobs that reach the same thing
 
 mod batch;
 mod callbacks;
@@ -39,7 +45,7 @@ fn local(reach: &Reach, ty: &Type, direct: bool) -> Option<Type> {
     None
 }
 
-/// Checks each job except the one that stays with the caller.
+/// Refuses what jobs may not have in common, and what may not go to the thread of one.
 pub fn check(
     program: &Program,
     reach: &Reach,
@@ -61,7 +67,7 @@ pub fn check(
                     }
                     _ => continue,
                 };
-                if matches!(does, Does::Await(_)) || matches!(does, Does::Crate(c) if c.is_async) {
+                if job.step.waits() {
                     continue;
                 }
 
@@ -86,7 +92,7 @@ pub fn check(
     }
 }
 
-/// A parameter whose declared representation cannot cross threads.
+/// What is said of the first argument that cannot cross threads.
 fn inputs(
     program: &Program,
     reach: &Reach,
@@ -94,11 +100,9 @@ fn inputs(
     does: &Does,
     args: &[Slot],
 ) -> Option<String> {
-    let (name, views) = match does {
-        Does::Function { name, views, .. }
-        | Does::Static { name, views, .. }
-        | Does::Method { name, views, .. } => (name.as_str(), views.as_slice()),
-        _ => ("this call", &[][..]),
+    let name = match does {
+        Does::Function { name, .. } | Does::Static { name, .. } | Does::Method { name, .. } => name,
+        _ => "this call",
     };
 
     for (at, &i) in args.iter().enumerate() {
@@ -107,7 +111,7 @@ fn inputs(
             continue;
         }
 
-        let value = views.contains(&at) || slot.is_own;
+        let value = does.views().contains(&at) || slot.is_own;
         let Some(bad) = local(reach, &slot.ty, value) else { continue };
         let repair = if !value && local(reach, &slot.ty, true).is_none() {
             let function = program.functions.iter().find(|one| one.name == name);

@@ -2,13 +2,14 @@
 
 use crate::form::declarations::file::File;
 use crate::form::declarations::traits::abilities;
+use crate::form::nicer::Nicer;
 use crate::form::rust::{self, Expr};
 use crate::form::words::{self, Words};
 use crate::layout;
 use crate::program::{self, is_public, Param};
 use crate::source::Span;
 use crate::types::rust::{choose, RustKind};
-use crate::types::{short, Type};
+use crate::types::{in_file, short, Type};
 
 impl File<'_> {
     /// An object and its methods. Error classes are values without a handle.
@@ -25,8 +26,7 @@ impl File<'_> {
         let mut record = words::record(self.program, &one.name);
         words::fields(&mut record, self.path, one, &fields, |param| self.default_value(param));
 
-        let direct =
-            one.made_directly().filter(|_| crate::form::nicer::Nicer::chosen().constructors);
+        let direct = one.made_directly().filter(|_| Nicer::chosen().constructors);
         let maker = self.maker(one, direct);
         let mut can = derives(&one.derives, one.is_equal && !one.says.equal, false);
         if one.fields.iter().any(|f| f.ty.has(&|ty| matches!(ty, Type::Function(_)))) {
@@ -56,7 +56,7 @@ impl File<'_> {
             is_error: one.is_error,
             local_cause: self.program.causes.local.contains_key(&one.name.path),
             is_shared: shared,
-            owns_parts: owns_parts(one),
+            owns_parts: one.owns_parts(),
 
             is_shown: false,
             is_cross_shown: self.program.shown.contains(&one.name.path),
@@ -187,7 +187,7 @@ impl File<'_> {
     pub fn show_class(&mut self, class: &program::Class, made: &mut rust::Struct) {
         made.is_shown = self.shown.contains(&class.name.path);
         if made.is_shown || class.is_error {
-            let foreign = crate::types::in_file(&class.name);
+            let foreign = in_file(&class.name);
             self.show_fields(&class.fields, &mut made.fields, "self.", foreign);
         }
     }
@@ -287,13 +287,8 @@ fn owns_keys(one: &program::Class) -> bool {
     one.fields.iter().any(|field| matches!(&field.ty, Type::Own(of) if by_object(of)))
 }
 
-/// Whether something stands right in an object, which has to know of the names for it.
-fn owns_parts(one: &program::Class) -> bool {
-    one.fields.iter().any(|field| matches!(field.ty, Type::Own(_)))
-}
-
 /// What tells two objects of a class apart. An error is a value without a pointer.
 fn place(one: &program::Class) -> Option<&'static str> {
-    let place = if owns_parts(one) { "crn::own::place" } else { "crn::place" };
+    let place = if one.owns_parts() { "crn::own::place" } else { "crn::place" };
     (!one.is_error).then_some(place)
 }

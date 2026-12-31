@@ -1,10 +1,11 @@
 //! A scope body, its single cleanup, and the continuation selected by that body.
 
+use crate::form::plain::flow::closing::{Exits, Route};
 use crate::form::plain::flow::Frame;
 use crate::form::plain::Plain;
-use crate::form::questions::{Exits, Route};
+use crate::form::questions::quiet;
 use crate::form::rust::{Arm, Expr, Stmt, StmtKind};
-use crate::steps::{ends, Line};
+use crate::steps::{ends, Kind, Line};
 
 impl<'a> Plain<'a> {
     /// A labelled expression whose result describes the way out of this scope.
@@ -73,19 +74,17 @@ impl<'a> Plain<'a> {
         Some(lines)
     }
 
-    /// A named resource introduced in the body must outlive the cleanup of that body.
+    /// Takes the names out of a body whose end can be noticed, to declare them before it.
     pub(super) fn keep_resources(&self, lines: &mut [Stmt]) -> Vec<Stmt> {
         let mut outside = vec![];
         for line in lines {
             let StmtKind::Let { name, mutable, ty, value } = &mut line.kind else { continue };
             let Some((_, slot)) = self.body.slots.iter().enumerate().find(|(i, slot)| {
-                slot.name.is_some()
-                    && self.names.of(*i) == name
-                    && slot.kind == crate::steps::Kind::Value
+                slot.name.is_some() && self.names.of(*i) == name && slot.kind == Kind::Value
             }) else {
                 continue;
             };
-            if crate::form::questions::quiet(self.program, &slot.ty) {
+            if quiet(self.program, &slot.ty) {
                 continue;
             }
 
@@ -108,7 +107,7 @@ impl<'a> Plain<'a> {
         self.close(&exits, closes)
     }
 
-    /// The single computed value stays live through its cleanup.
+    /// A scope with one way out: its value, the closing lines, and the leaving.
     pub(in crate::form::plain::flow) fn single_close(
         &mut self,
         route: &Route,
@@ -135,7 +134,7 @@ impl<'a> Plain<'a> {
         lines
     }
 
-    /// The cleanup itself is never cancelled by another branch.
+    /// The closing lines, where a cancellation of the group does not reach.
     fn close(&mut self, exits: &Exits, closes: &'a [Line]) -> Vec<Stmt> {
         let was = std::mem::replace(&mut self.jobs.shielded, true);
         self.frames.push(Frame::Closing(exits.clone()));
@@ -158,6 +157,7 @@ impl<'a> Plain<'a> {
                     Err(Expr::name(&exits.left)),
                 ])
             };
+
             let value = route.slot.map(|_| Expr::name(&name));
             let body = self.deliver(route.to, route.slot, value, route.known.as_deref());
             return StmtKind::If { condition, body, otherwise: vec![] };
@@ -203,7 +203,7 @@ impl<'a> Plain<'a> {
         }
     }
 
-    /// The active manager observes the nearest cleanup's reason, not an enclosing one.
+    /// The ways out of the scope that is being closed.
     fn pending(&self) -> Option<&Exits> {
         self.frames.iter().rev().find_map(|frame| match frame {
             Frame::Closing(exits) => Some(exits),

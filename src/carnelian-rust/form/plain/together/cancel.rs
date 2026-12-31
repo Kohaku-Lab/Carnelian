@@ -2,10 +2,10 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
-use crate::steps::{Does, Line, Step};
+use crate::steps::{Does, Line, Step, Way};
 
 impl<'a> Plain<'a> {
-    /// An ordinary return, distinct from the absence of a result after cancellation.
+    /// A return. In a function that a group can cancel it stands in `Some`.
     pub fn returned(&self, value: Option<Expr>) -> StmtKind {
         if self.jobs.cooperative {
             StmtKind::Return(Some(Expr::call("Some", value.unwrap_or(Expr::Unit))))
@@ -14,7 +14,7 @@ impl<'a> Plain<'a> {
         }
     }
 
-    /// A pending call in a branch. Only a foreign future may be dropped directly.
+    /// A call that is waited for in a function that a group can cancel.
     pub fn waiting_call(&mut self, line: &'a Line) -> Vec<Stmt> {
         let unit = matches!(line.step, Step::Call { into: None, .. });
         let result = self.names.fresh(if unit { "_returned" } else { "returned" });
@@ -39,7 +39,7 @@ impl<'a> Plain<'a> {
         out
     }
 
-    /// A cancelled callee may have failed while closing its own scopes.
+    /// What follows when the called function was cancelled, and maybe failed while closing.
     fn cancelled_call(&mut self, line: &Line) -> Vec<Stmt> {
         let mut out = Vec::new();
         if let Some(errors) = self.cleanup_of(line).cloned() {
@@ -51,12 +51,8 @@ impl<'a> Plain<'a> {
                     "*__crn_cleanup.take().unwrap().downcast::<{ty}>().unwrap()"
                 ));
 
-                let body = self.deliver(
-                    crate::steps::Way::Cancelled,
-                    Some(line.number),
-                    Some(value),
-                    Some(&error),
-                );
+                let body =
+                    self.deliver(Way::Cancelled, Some(line.number), Some(value), Some(&error));
                 let condition = Expr::name(&test);
                 out.push(self.at_hand(StmtKind::If { condition, body, otherwise: Vec::new() }));
             }

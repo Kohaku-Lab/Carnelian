@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use crate::diagnostics::Diagnostic;
 use crate::form::declarations::Errors;
 use crate::form::loops::Sources;
 use crate::form::plain::flow::{Frame, Raises};
@@ -49,6 +50,7 @@ pub struct Plain<'a> {
     pub(super) labels: BTreeSet<String>,
     /// What the function or the closure at hand gives where it fails.
     pub(super) raises: Raises,
+    /// The name through which a function with a `yield` gives its items.
     pub(super) output: Option<String>,
     /// For each slot with an error of a function that raises several, that function.
     pub(super) raised_by: HashMap<Slot, String>,
@@ -64,7 +66,7 @@ pub struct Plain<'a> {
     pub(crate) sorts: bool,
     /// Whether a test and a read of a variant can share its pattern.
     pub(crate) cases: bool,
-    /// Whether one match or cleanup can serve several paths.
+    /// Whether `?` and `map_err` may stand for a `match`.
     pub(crate) questions: bool,
     /// The things that are open at the line at hand, with the names of what is in them.
     pub(super) open: Vec<(Slot, String)>,
@@ -80,7 +82,7 @@ pub struct Plain<'a> {
     pub clones: usize,
     pub scans: Vec<Scan>,
     /// The first part of the function that nothing here can write yet.
-    pub missing: Option<crate::diagnostics::Diagnostic>,
+    pub missing: Option<Diagnostic>,
 }
 
 /// For each slot, whether it is a parameter for a thing that may stand anywhere.
@@ -185,8 +187,7 @@ impl<'a> Plain<'a> {
             let pauses = super::flow::suspends(&self.body.lines);
             let out = self.names.fresh(if pauses { "out" } else { "_out" });
             self.output = Some(out.clone());
-            made.producer =
-                Some((out, self.places.said(self.span).trim_end_matches(": ").to_owned()));
+            made.producer = Some((out, self.places.site(self.span)));
         }
 
         self.questions &= !self.jobs.cooperative;

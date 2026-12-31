@@ -1,11 +1,12 @@
 //! Calls of a function that is a value, and functions that become one.
 
 use crate::check::checker::{Checker, Head};
+use crate::check::crates::Written;
 use crate::check::values::calls::many;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, Mode, Role, VarId};
+use crate::program::{Exit, Expr, ExprKind, Mode, Passing, Rescue, Role, VarId};
 use crate::source::Span;
-use crate::syntax::tree;
+use crate::syntax::{tree, write_value};
 use crate::types::{short, Signature, Taken, Type};
 
 impl Checker {
@@ -53,7 +54,7 @@ impl Checker {
             return (kind, ty);
         }
         let made = Expr { kind, ty, span: call.span };
-        self.handled(made, &signature.raises, &crate::syntax::write_value(call))
+        self.handled(made, &signature.raises, &write_value(call))
     }
 
     /// Calls a function in a field or a collection held by a field.
@@ -63,7 +64,7 @@ impl Checker {
         name: &tree::Name,
         ty: Type,
 
-        how: crate::check::crates::Written,
+        how: Written,
     ) -> (ExprKind, Type) {
         self.is_of_this_file(&of.ty, name);
         let kind = ExprKind::Field { of: Box::new(of), name: name.text.clone() };
@@ -89,25 +90,7 @@ impl Checker {
     /// A function of the program as a value, by its name.
     pub fn as_value(&mut self, name: &str, head: &Head, span: Span) -> (ExprKind, Type) {
         self.is_there_for(name, head, span);
-        if head.is_async {
-            let message = format!("`{name}` is async and cannot be used as a callback");
-            self.wrong_type(span, message, "call it directly", format!("await {name}(...)"));
-            return self.broken();
-        }
-
-        let changes = head.params.iter().any(|param| param.mode != Mode::Read);
-        let special =
-            head.params.iter().any(|param| param.passing != crate::program::Passing::Either);
-        let what = match () {
-            () if special => "requires starred or keyword arguments",
-            () if changes => "changes or keeps what it is given",
-            () => "leaves a type open",
-        };
-
-        if special || changes || !head.generics.is_empty() {
-            let message = format!("`{}` {what}, and such a function cannot", short(name));
-            let write = format!("lambda x: {}(...)", short(name));
-            self.wrong_type(span, message, "say what to do instead", write);
+        if !self.can_be_value(name, head, span) {
             return self.broken();
         }
 
@@ -142,12 +125,33 @@ impl Checker {
         })
     }
 
-    /// The value as a function of type `wanted`, where another one lends small values too.
-    pub fn as_function(&mut self, value: Expr, wanted: &Type) -> Expr {
-        if let (Type::Maybe(inner), Type::Function(_)) = (wanted, &value.ty) {
-            return crate::check::values::fitted(self.as_function(value, inner), wanted);
+    /// Whether a function of the program can be a value. If not, says what to write instead.
+    fn can_be_value(&mut self, name: &str, head: &Head, span: Span) -> bool {
+        if head.is_async {
+            let message = format!("`{name}` is async and cannot be used as a callback");
+            self.wrong_type(span, message, "call it directly", format!("await {name}(...)"));
+            return false;
         }
 
+        let changes = head.params.iter().any(|param| param.mode != Mode::Read);
+        let special = head.params.iter().any(|param| param.passing != Passing::Either);
+        let what = match () {
+            () if special => "requires starred or keyword arguments",
+            () if changes => "changes or keeps what it is given",
+            () => "leaves a type open",
+        };
+
+        if special || changes || !head.generics.is_empty() {
+            let message = format!("`{}` {what}, and such a function cannot", short(name));
+            let write = format!("lambda x: {}(...)", short(name));
+            self.wrong_type(span, message, "say what to do instead", write);
+            return false;
+        }
+        true
+    }
+
+    /// The value as a function of type `wanted`, where another one lends small values too.
+    pub fn as_function(&mut self, value: Expr, wanted: &Type) -> Expr {
         let (Type::Function(wanted), Type::Function(given)) = (wanted, &value.ty) else {
             return value;
         };
@@ -190,7 +194,7 @@ impl Checker {
         self.forwarded(value, &given, wanted)
     }
 
-    /// A stored adapter captures the selected function, not the expression that found it.
+    /// A function around another one, with the types that are wanted.
     fn forwarded(&mut self, value: Expr, given: &Signature, wanted: &Signature) -> Expr {
         let span = value.span;
         let var = self.variable("callback", value.ty.clone(), Role::Waiting, span);
@@ -201,6 +205,7 @@ impl Checker {
             let kind = checker.called_value(callee, args, given.gives.clone()).0;
             forward(kind, given, span)
         });
+
         if let ExprKind::Closure(one) = &mut kind {
             one.looks = vec![value];
             one.forwarded = Some(var);
@@ -231,7 +236,7 @@ impl Checker {
     }
 }
 
-/// A forwarding callback passes its callee's errors to its own caller.
+/// The body of such a function: the call, whose errors go on to its caller.
 fn forward(kind: ExprKind, signature: &Signature, span: Span) -> ExprKind {
     if signature.raises.is_empty() {
         return kind;
@@ -240,8 +245,8 @@ fn forward(kind: ExprKind, signature: &Signature, span: Span) -> ExprKind {
     ExprKind::Handled {
         call: Box::new(call),
         raises: signature.raises.clone(),
-        how: crate::program::Rescue::Pass,
-        exit: crate::program::Exit::Caller,
+        how: Rescue::Pass,
+        exit: Exit::Caller,
     }
 }
 

@@ -1,4 +1,10 @@
 //! Lines, and the ways out of them.
+//!
+//! - `assign`: a value for a name or a place
+//! - `cases`: `match`
+//! - `failing`: where errors go, and what happens on the way
+//! - `together`: calls that run at the same time
+//! - `cancel`: which functions a group of them can cancel
 
 mod assign;
 mod cancel;

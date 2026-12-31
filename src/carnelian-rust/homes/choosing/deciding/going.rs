@@ -1,5 +1,6 @@
 //! How a slot goes to each line that uses it, by the kinds of now.
 
+use crate::contracts::{Runs, Use};
 use crate::homes::choosing::borrowing::Borrowing;
 use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::uses::Want;
@@ -29,27 +30,25 @@ impl Deciding<'_> {
         let kind = self.kinds[slot];
         let kept = &self.body.slots[slot];
         let named_iter = kept.name.is_some() && matches!(kept.ty, Type::Iterator(_));
-        if named_iter && matches!(want, Want::Name(_) | Want::Use(crate::contracts::Use::Keep)) {
+        if named_iter && matches!(want, Want::Name(_) | Want::Use(Use::Keep)) {
             return Some(Held::Copy);
         }
         let is_last = self.is_last(line, at, slot, borrowing);
         let is_fixed = !is_object(&self.body.slots[slot].ty);
 
-        // Nobody keeps it or changes it, so that a place for this call is as good as a pointer.
+        // A place for this call, of what nobody keeps or changes.
         let is_there = self.in_enums[slot] && kind == Kind::View(Layer::Data);
         if want == Want::Pointer && is_there && !is_fixed && self.calls(line) {
             return Some(Held::Lend);
         }
 
         let want = match want {
-            Want::Use(crate::contracts::Use::Look) if self.compares_handles(line, slot) => {
-                Want::Pointer
-            }
+            Want::Use(Use::Look) if self.compares_handles(line, slot) => Want::Pointer,
             _ => want,
         };
 
         // An option that goes straight to a shared position has the pointer inside it.
-        let shared = want == Want::Use(crate::contracts::Use::Keep)
+        let shared = want == Want::Use(Use::Keep)
             || matches!(want, Want::Name(into) if self.kinds[into] == Kind::Shared);
         if shared
             && !self.taken[slot]
@@ -89,7 +88,7 @@ impl Deciding<'_> {
     fn compares_handles(&self, line: usize, slot: Slot) -> bool {
         let uses = &self.uses[line];
         let ty = &self.body.slots[slot].ty;
-        if !matches!(ty, Type::Class(..)) || !uses.runs.contains(&crate::contracts::Runs::Equals) {
+        if !matches!(ty, Type::Class(..)) || !uses.runs.contains(&Runs::Equals) {
             return false;
         }
 

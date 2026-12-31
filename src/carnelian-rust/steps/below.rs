@@ -3,7 +3,7 @@
 use crate::steps::{Does, Kept, Line, Link, Make, Place, Slot, Step, Way};
 
 impl Step {
-    /// Whether this call waits and can leave with cancellation.
+    /// Whether this waits: a call, a group whose calls do, or a comprehension that does.
     pub fn waits(&self) -> bool {
         match self {
             Step::Call { does, .. } | Step::Try { does, .. } => {
@@ -15,7 +15,7 @@ impl Step {
         }
     }
 
-    /// The way a pending wait leaves its scopes without entering an error handler.
+    /// The leaving that may happen here without being written: a wait or a `yield` that is cancelled.
     pub fn cancelled(&self) -> Option<Step> {
         let pauses = matches!(self, Step::Suspend(_)) || self.waits();
         pauses.then_some(Step::Leave { to: Way::Cancelled, with: None })
@@ -120,7 +120,7 @@ pub fn ends(lines: &[Line]) -> bool {
 }
 
 /// Whether a step in these lines goes to this destination.
-pub(super) fn goes_to(lines: &[Line], way: Way) -> bool {
+pub fn goes_to(lines: &[Line], way: Way) -> bool {
     lines.iter().any(|line| match &line.step {
         Step::Leave { to, .. } => *to == way,
         step => step.below().into_iter().any(|lines| goes_to(lines, way)),

@@ -15,6 +15,16 @@ pub fn short(name: &str) -> &str {
     name.rsplit("::").next().unwrap_or(name)
 }
 
+/// The end of a type that can fail: ` raise A, B`, or nothing.
+pub(super) fn raising(raises: &[String]) -> String {
+    let names: Vec<_> = raises.iter().map(|name| short(name)).collect();
+    if names.is_empty() {
+        String::new()
+    } else {
+        format!(" raise {}", names.join(", "))
+    }
+}
+
 /// The name of something as a message says it: what is in another file has its own name, and what is in
 /// a crate has the path to it.
 pub fn said(name: &str) -> &str {
@@ -54,12 +64,7 @@ impl fmt::Display for Type {
             Type::Any(name, _) => write!(out, "any {}", short(name)),
             Type::Function(one) => write!(out, "{one}"),
             Type::Iterator(one) => {
-                write!(out, "Iterator[{}]", one.gives)?;
-                if !one.raises.is_empty() {
-                    let names = one.raises.iter().map(|s| short(s)).collect::<Vec<_>>();
-                    write!(out, " raise {}", names.join(", "))?;
-                }
-                Ok(())
+                write!(out, "Iterator[{}]{}", one.gives, raising(&one.raises))
             }
 
             Type::Enum(one) if !one.members.is_empty() => {

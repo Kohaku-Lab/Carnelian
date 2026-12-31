@@ -5,7 +5,7 @@ use crate::backend::rust::Rust;
 use crate::form::rust::{PyClass, PyParam};
 
 /// The object whose field is meant, as whoever keeps a name of the field has it.
-pub fn holder(class: &PyClass) -> &'static str {
+fn holder(class: &PyClass) -> &'static str {
     if class.is_handed {
         "crn::live(&self.value)?"
     } else {
@@ -14,7 +14,7 @@ pub fn holder(class: &PyClass) -> &'static str {
 }
 
 /// The name of a field in Rust and in its trail, and how to reach it.
-pub fn field_of(field: &PyParam) -> String {
+fn field_of(field: &PyParam) -> String {
     let name = &field.name;
     let written = field.python();
     format!("{written:?}, |one| &one.{name}, |one| &mut one.{name}")

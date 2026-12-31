@@ -1,6 +1,6 @@
 //! Cleanup failures delivered after a group has drained all its pending branches.
 
-use crate::form::plain::flow::{earlier, Frame};
+use crate::form::plain::flow::{closing, Frame};
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::program::Exit;
@@ -19,7 +19,7 @@ impl Plain<'_> {
         Exit::Caller
     }
 
-    /// Select the first cleanup failure in source order, ahead of ordinary failures.
+    /// Leaves with the first error of closing in source order, if there is one.
     pub(super) fn cleanup_results(&mut self, jobs: &[Line], names: &[String]) -> Vec<Stmt> {
         let mut out = Vec::new();
         for (job, name) in jobs.iter().zip(names) {
@@ -93,9 +93,7 @@ impl Plain<'_> {
             }
 
             if let Step::Try { error, does, .. } = &job.step {
-                if let Some(key) = self.raised(job, does) {
-                    self.raised_by.insert(*error, key);
-                }
+                self.note_raised(job, does, *error);
                 let history =
                     self.by_error(*error, "previous", |ty, value| self.prior(ty, value, local));
                 text.push_str(&format!(
@@ -104,7 +102,7 @@ impl Plain<'_> {
             }
         }
 
-        let joined = earlier::attach(error, "closing", "earlier", true);
+        let joined = closing::attach(error, "closing", "earlier", true);
         let value = Expr::name(&format!("{{ let closing = {current}; {text} {joined} }}"));
         if jobs.iter().all(|job| !matches!(job.step, Step::Try { .. })) {
             return self.deliver(Way::Cancelled, Some(chosen), Some(value), Some(error));
@@ -112,7 +110,7 @@ impl Plain<'_> {
         self.exit_group(chosen, error, value)
     }
 
-    /// The parent may itself be unwinding instead of waiting for these results.
+    /// Leaves a group with the chosen error, by the cancellation of the parent if that is under way.
     pub(super) fn exit_group(&mut self, chosen: usize, error: &str, value: Expr) -> Vec<Stmt> {
         let mut lines = Vec::new();
         if self.jobs.cooperative && !self.jobs.shielded {

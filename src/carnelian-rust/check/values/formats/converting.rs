@@ -1,4 +1,4 @@
-//! A read-only template can supply another template if each alternative fits its holes.
+//! A template where one with other values is wanted.
 
 use crate::check::checker::{Checker, Head};
 use crate::check::values::collections::Part;
@@ -8,7 +8,7 @@ use crate::program::{Comprehension, Expr, ExprKind, Source};
 use crate::types::Type;
 
 impl Checker {
-    /// Reads a saved template once. Only the two outer sequences are new.
+    /// The template with each value converted.
     pub fn convert_template(&mut self, value: Expr, from: Type, to: &Type) -> Expr {
         let span = value.span;
         if matches!(from, Type::Maybe(_)) && !matches!(to, Type::Maybe(_)) {
@@ -36,7 +36,7 @@ impl Checker {
         Expr { kind, ty, span }
     }
 
-    /// Absent values pass through and each union alternative takes its own conversion.
+    /// One value converted, by what it is: `None`, or one of several types.
     fn hole(&mut self, item: Expr, to: &Type) -> Expr {
         let span = item.span;
         if matches!(item.ty, Type::Maybe(_)) {
@@ -65,7 +65,7 @@ impl Checker {
         result
     }
 
-    /// Conversions of individual holes are those of ordinary arguments.
+    /// One value of a single type, converted as an argument is.
     fn alternative(&mut self, item: Expr, to: &Type) -> Expr {
         let given = item.ty.clone();
         let fitted = self.fit(item, to);
@@ -76,7 +76,7 @@ impl Checker {
         }
     }
 
-    /// A mutable call can change the objects in the original template, not the new sequences.
+    /// The template that a converted one was made of.
     pub fn template_place(value: &Expr) -> Option<&Expr> {
         value.ty.template_item()?;
         if let ExprKind::Hold { value: source, .. } = &value.kind {
@@ -89,7 +89,7 @@ impl Checker {
         Some(of)
     }
 
-    /// A result cannot outlive the temporary template lent to this call.
+    /// Refuses a call that gives a part of a template which ends with the call.
     pub fn check_template_loans(&mut self, head: &Head, args: &[Expr]) {
         let Some(lent) = self.lent_by(head) else { return };
         for i in lent.params {
@@ -102,7 +102,7 @@ impl Checker {
         }
     }
 
-    /// Names the incompatible alternative rather than the opaque template class.
+    /// Says which value does not fit.
     fn bad_hole(&mut self, item: &Expr, given: &Type, to: &Type) -> Expr {
         let why = format!("the template can hold {given}, which does not fit {to}");
         self.wrong(Kind::Type, item.span, why);

@@ -1,4 +1,4 @@
-//! A single producer whose last release needs no separate error path.
+//! A walk over one iterator as a `for` of Rust.
 
 use crate::form::nicer::Nicer;
 use crate::form::plain::flow::Frame;
@@ -11,7 +11,7 @@ use crate::steps::{Does, Line, Make, Shape, Slot, Step, Way};
 use crate::types::Type;
 
 impl<'a> Plain<'a> {
-    /// A Rust `for` takes the acquired handle and drops it on every exit from the loop.
+    /// The walk as such a `for`, if releasing the iterator is all that closes it.
     pub(in crate::form::plain::flow) fn direct_walk(
         &mut self,
         body: &'a [Line],
@@ -57,7 +57,7 @@ impl<'a> Plain<'a> {
         true
     }
 
-    /// A `?` here must deliver exactly the declared error, without skipping a cleanup.
+    /// Whether `?` passes the error of an item on as the function declares it.
     fn propagates(&self, walk: Slot) -> bool {
         if !self.questions || self.frames.iter().any(|f| !matches!(f, Frame::Way(_))) {
             return false;
@@ -88,7 +88,7 @@ impl<'a> Plain<'a> {
         Some(from)
     }
 
-    /// Only the binding of a borrowed or fallible item needs a separate statement.
+    /// The name behind `for`, and the lines that make the item of it.
     fn loop_item(&mut self, part: Slot, fails: bool) -> (String, Vec<Stmt>) {
         let view = matches!(self.homes.kinds[part], Home::View(_));
         if !fails && !view {
@@ -108,7 +108,7 @@ impl<'a> Plain<'a> {
     }
 }
 
-/// Exactly one `next` and the matching release, never the second side of a zip.
+/// Whether a loop asks one iterator, and releases just that one.
 fn single(ask: &Step, open: &Step, closes: &[Line], way: usize) -> Option<(Slot, Slot, bool)> {
     let [close] = closes else { return None };
     let walk = ask.arg(0)?;
@@ -136,12 +136,12 @@ fn single(ask: &Step, open: &Step, closes: &[Line], way: usize) -> Option<(Slot,
     (*on == maybe && *exit == way).then_some((walk, *part, fails))
 }
 
-/// The only error goes directly to the caller.
+/// Whether these lines only pass the error to the caller.
 fn passes(failed: &[Line], error: Slot) -> bool {
     matches!(failed, [Line { step: Step::Leave { to: Way::Failed(Exit::Caller), with: Some(s) }, .. }] if *s == error)
 }
 
-/// The walk can only end with exhaustion or the producer's own terminal error.
+/// Whether nothing in the body leaves the loop.
 fn exhausts(lines: &[Line], way: usize) -> bool {
     lines.iter().all(|line| match &line.step {
         Step::Leave { to, .. } => *to == Way::Again(way),

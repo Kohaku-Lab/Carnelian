@@ -2,7 +2,9 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::traits::CLONE;
-use crate::imports::{Receiver, Shape, Signature, BYTE_LIKE, PATH_LIKE};
+use crate::imports::{
+    Closure, Receiver, RustType, Shape, Signature, BYTE_LIKE, PATH_LIKE, UNIT_ERROR,
+};
 use crate::program::{Mode, Param};
 use crate::types::{Chosen, Foreign, Taken, Type, TypeParam};
 
@@ -228,7 +230,7 @@ impl Checker {
     }
 
     /// Whether every owned instantiation can report its error directly to `or stop`.
-    fn stoppable_error(&self, ty: &crate::imports::RustType) -> bool {
+    fn stoppable_error(&self, ty: &RustType) -> bool {
         let Some(api) = self.api(ty.path.split("::").next().unwrap()) else { return false };
         api.impls.iter().any(|rule| {
             let Shape::Type(name, args) = &rule.target else { return false };
@@ -244,7 +246,7 @@ impl Checker {
 
     /// Checks that a function can fail with the type at this path.
     fn is_an_error(&self, path: &str) -> Result<(), String> {
-        if path == IO_ERROR || path == crate::imports::UNIT_ERROR {
+        if path == IO_ERROR || path == UNIT_ERROR {
             return Ok(());
         }
 
@@ -285,7 +287,7 @@ impl Checker {
 }
 
 /// Checks that a program can write a function that takes and gives this, without another number between.
-fn can_be_written(one: &crate::imports::Closure) -> Result<(), String> {
+fn can_be_written(one: &Closure) -> Result<(), String> {
     let is_other =
         |shape: &Shape| shape.has(&|one| one.converted() || matches!(one, Shape::TypeMut(..)));
 

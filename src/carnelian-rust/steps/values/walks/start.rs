@@ -55,7 +55,7 @@ impl Writer {
                     let from = self.hands_over(walk);
                     walk = self.call(Does::Walk, vec![from], Type::None);
                 }
-                self.slots[walk].kind = crate::steps::Kind::Walk;
+                self.slots[walk].kind = Kind::Walk;
                 Walk::Next { walk, item: ty.clone(), shape: Some(item), fails: fails.as_ref() }
             }
         }

@@ -77,35 +77,21 @@ pub struct Needs {
     pub goes_to_python: bool,
     /// The types of things that stand right in something else, or are lent from there, as a program writes them.
     pub placed: BTreeSet<String>,
-    /// Those of them that something holds as its own. Python has no pointer to such a thing.
+    /// Those of them that something holds as its own.
     pub handed: BTreeSet<String>,
     /// Views that receive directly stored elements at a call site.
     pub cells: BTreeSet<CellId>,
 }
 
 impl Needs {
-    /// Includes nested waits of every entry point reached by a group.
+    /// Adds every function that a cancellable one waits for.
     pub fn follow_waits(&mut self) {
-        let mut open: Vec<_> = self.cancellable.iter().cloned().collect();
-        while let Some(name) = open.pop() {
-            for callee in self.waits.get(&name).into_iter().flatten() {
-                if self.cancellable.insert(callee.clone()) {
-                    open.push(callee.clone());
-                }
-            }
-        }
+        follow(&mut self.cancellable, &self.waits);
     }
 
-    /// Propagate the lifetime of a producer's captured inputs to generic callers.
+    /// Adds every generic function that gives its inputs to one that keeps them in an iterator.
     pub fn follow_iterators(&mut self) {
-        let mut open: Vec<_> = self.retained.iter().cloned().collect();
-        while let Some(name) = open.pop() {
-            for caller in self.iterator_callers.get(&name).into_iter().flatten() {
-                if self.retained.insert(caller.clone()) {
-                    open.push(caller.clone());
-                }
-            }
-        }
+        follow(&mut self.retained, &self.iterator_callers);
     }
 
     /// Adds what a file needs, and the standard modules with it.
@@ -183,4 +169,16 @@ pub fn placed(program: &Program) -> BTreeSet<String> {
     let mut placed = handed(program);
     placed.extend(lent);
     placed
+}
+
+/// Adds to `reached` everything that the `edges` lead to from there.
+fn follow(reached: &mut BTreeSet<String>, edges: &BTreeMap<String, BTreeSet<String>>) {
+    let mut open: Vec<_> = reached.iter().cloned().collect();
+    while let Some(name) = open.pop() {
+        for next in edges.get(&name).into_iter().flatten() {
+            if reached.insert(next.clone()) {
+                open.push(next.clone());
+            }
+        }
+    }
 }

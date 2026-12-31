@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::program::{Function, Mode, Role, Variable};
 use crate::source::Span;
+use crate::steps::values::own_result;
 use crate::steps::{
     ends, param_of, Body, Does, Kept, Kind, Line, Link, Make, Place, Slot, Step, Way,
 };
@@ -24,7 +25,7 @@ pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
     for_views(function, false)
 }
 
-/// A view whose entries can stand inside the dictionary visits the keys first.
+/// The same. With `cells`, a view of a dict that may have its values right in it goes through its keys.
 pub fn for_views(function: &Function, cells: bool) -> Result<Body, Vec<Missing>> {
     let mut writer = Writer::new(&function.vars, function.span, cells);
     writer.late = super::closures::late(function);
@@ -40,12 +41,6 @@ pub fn for_views(function: &Function, cells: bool) -> Result<Body, Vec<Missing>>
     super::done::let_go(&mut body);
     super::done::number(&mut body.lines, 0);
     Ok(body)
-}
-
-/// What a function hands over, if `own` says anything about its result.
-pub fn own_result(gives_own: &Option<Box<Type>>) -> Option<Type> {
-    let ty = gives_own.as_deref()?;
-    (ty.can_be_own() || matches!(ty, Type::Tuple(_))).then(|| ty.clone())
 }
 
 /// The steps of one function, while they are written.

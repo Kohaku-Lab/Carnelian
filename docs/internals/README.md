@@ -84,13 +84,13 @@ A program that uses it comes first, in `tests/corpus/both/`, where Python and th
 | `types/builtins/methods.rs` | the `Method`, and its name for each type that has it |
 | `check/values/calls/forms/` | the types that it takes and gives |
 | `contracts/builtins/` | its row: what it does with each argument, and its Rust |
-| `form/rust/helpers.rs`, `form/rust/names.rs`, `backend/rust/helpers/` | only if the Rust is a helper |
+| `form/rust/helpers/`, `backend/rust/helpers/` | only if the Rust is a helper |
 
 Most methods are not known by their names anywhere else. The exceptions are those with a nicer form of their own, such as
 `append` in a loop. `every_method_has_a_row` in `contracts/tests.rs` fails without the row; what the row says is only tested
 by programs.
 
-An operation that is no method is a `Does` in `steps/step.rs`. Its row stands in `homes/choosing/uses/operations.rs`, and the
+An operation that is no method is a `Does` in `steps/step/does.rs`. Its row stands in `homes/choosing/uses/operations.rs`, and the
 compiler of Rust says when that is missing.
 
 ### A syntax
@@ -101,9 +101,10 @@ compiler of Rust says when that is missing.
 4. `steps`: the steps in the order in which Python does them, with a program in `tests/corpus/steps/`.
 
 Most syntax ends there, because it is made of steps that exist. `with` never reaches `program`: the check turns it into a
-`try` with a `finally`. Only a new kind of step goes on through `homes` and `form/plain`
+`try` with a `finally`. The call of an `__exit__` that asks how the block ended has the name `program::ON_EXIT` there, and
+`steps` gives it `Make::Failed` and `Make::Exception` as arguments. Only a new kind of step goes on through `homes` and `form/plain`
 ([steps](steps.md#where-to-change-something)). The compiler of Rust names most of the matches that miss it. Look for `_ =>`
-in `homes/flow.rs` and `homes/choosing/uses/mod.rs` yourself.
+in `steps/below.rs`, `homes/flow.rs`, `homes/state.rs`, `homes/choosing/graph.rs` and `homes/choosing/uses/mod.rs` yourself.
 
 ### A nicer way to write something
 

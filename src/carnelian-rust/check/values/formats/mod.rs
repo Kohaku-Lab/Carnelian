@@ -1,4 +1,4 @@
-//! Texts with values in them.
+//! Texts and templates with values in them.
 
 mod converting;
 mod templates;

@@ -12,6 +12,8 @@
 //! - `lent`: what a function only borrows from its caller
 //! - `moves`: which things that stand right in others get another place
 //! - `refused`: what is said where a word does not hold
+//! - `together`: what calls that run at the same time may reach, and what may go to another
+//!   thread
 
 mod calls;
 mod choosing;
@@ -32,12 +34,12 @@ pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 
 use std::collections::BTreeMap;
 
-use crate::diagnostics::{Diagnostic, Kind};
+use crate::diagnostics::{self, Diagnostic, Kind};
 use crate::homes::calls::{above, stands_in, unknown, Above};
 use crate::homes::flow::Flow;
 use crate::program::{Function, Program};
-use crate::source::Span;
-use crate::steps::{for_views, Body};
+use crate::source::{SourceFile, Span};
+use crate::steps::{cancellable, for_views, Body};
 
 pub use calls::Summary;
 pub use lent::{doubles, Lends};
@@ -59,39 +61,14 @@ pub type Summaries = BTreeMap<String, Summary>;
 /// function only borrows. `far` is about the functions of other files.
 pub fn check(
     program: &mut Program,
-    file: &crate::source::SourceFile,
+    file: &SourceFile,
     wrong: &[Span],
     far: &Summaries,
 ) -> (Vec<Diagnostic>, Lends, Summaries) {
     let reach = Reach::new(program);
-    let mut unsupported = Vec::new();
-    let mut bodies = Vec::new();
-    for (one, class) in program.all_functions() {
-        if wrong.iter().any(|at| is_in(*at, one)) {
-            continue;
-        }
-
-        match for_views(one, true) {
-            Ok(body) => bodies.push((name_of(&one.name, class), body)),
-            Err(missing) => unsupported.extend(missing.into_iter().map(|part| match part.passed {
-                Some((function, input)) => {
-                    cannot_pass(&one.vars[function].name, &one.vars[input].name, part.span)
-                }
-                None => crate::diagnostics::missing(part.what, part.span),
-            })),
-        }
-    }
-
-    crate::steps::cancellable(&bodies, &mut program.needs);
-    together::causes(program, &reach, &bodies);
-    together::contexts(program, &bodies, &mut unsupported);
-    together::callbacks(program, &reach, &bodies, &mut unsupported);
-    for (name, body) in &bodies {
-        if together::crosses(&body.lines) {
-            program.thread_bounds.insert(name.clone());
-        }
-        together::check(program, &reach, body, &body.lines, &mut unsupported);
-    }
+    let (bodies, mut unsupported) = steps_of(program, wrong);
+    cancellable(&bodies, &mut program.needs);
+    side_by_side(program, &reach, &bodies, &mut unsupported);
 
     let above: Above = program
         .all_functions()
@@ -103,17 +80,57 @@ pub fn check(
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
 
     // No word in the first line would let an enum change.
-    let fixed = lent::fixed(program, &bodies);
+    let (in_enums, fixed) = lent::fixed(program, &bodies);
     let found = found.filter(|one| fixed.iter().all(|other| other.span != one.span));
     let found: Vec<Diagnostic> = found.chain(fixed.iter().cloned()).collect();
 
     let lends = lent::lends(program, &bodies, &above);
-    let lent = lent::wrong(program, &bodies, &reach, &summaries, &lends);
+    let lent = lent::wrong(&in_enums, &bodies, &reach, &summaries, &lends);
     let cells = lent::cells(program, file, &bodies, &lends, &reach);
     program.moved = moves::moved(&summaries);
     let found = found.into_iter().chain(lent).chain(cells).chain(unsupported);
     let found = found.chain(unknown(program, &summaries, far)).collect();
     (found, lends, summaries)
+}
+
+/// The steps of each function by its name, and what has none yet.
+fn steps_of(program: &Program, wrong: &[Span]) -> (Vec<(String, Body)>, Vec<Diagnostic>) {
+    let (mut bodies, mut unsupported) = (Vec::new(), Vec::new());
+    for (one, class) in program.all_functions() {
+        if wrong.iter().any(|at| is_in(*at, one)) {
+            continue;
+        }
+
+        match for_views(one, true) {
+            Ok(body) => bodies.push((name_of(&one.name, class), body)),
+            Err(missing) => unsupported.extend(missing.into_iter().map(|part| match part.passed {
+                Some((function, input)) => {
+                    cannot_pass(&one.vars[function].name, &one.vars[input].name, part.span)
+                }
+                None => diagnostics::missing(part.what, part.span),
+            })),
+        }
+    }
+    (bodies, unsupported)
+}
+
+/// What calls that run at the same time ask of a program, and what they cannot do.
+fn side_by_side(
+    program: &mut Program,
+    reach: &Reach,
+    bodies: &[(String, Body)],
+    unsupported: &mut Vec<Diagnostic>,
+) {
+    together::causes(program, reach, bodies);
+    together::contexts(program, bodies, unsupported);
+    together::callbacks(program, reach, bodies, unsupported);
+
+    for (name, body) in bodies {
+        if together::crosses(&body.lines) {
+            program.thread_bounds.insert(name.clone());
+        }
+        together::check(program, reach, body, &body.lines, unsupported);
+    }
 }
 
 /// What a function does depends on those that it calls, until nothing new is found.

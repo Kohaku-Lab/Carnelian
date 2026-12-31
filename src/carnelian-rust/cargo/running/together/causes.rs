@@ -1,9 +1,9 @@
-//! One cause representation for each error in the project, including its importing modules.
+//! Which errors of a project stay on one thread, agreed on by all its files.
 
 use std::path::Path;
 use std::sync::Arc;
 
-use super::together::{norm_path, resolve_near};
+use crate::cargo::running::together::paths::{norm_path, resolve_near};
 use crate::program::{Causes, Program};
 use crate::stdlib::ROOT;
 
@@ -16,12 +16,12 @@ fn key(here: &Path, name: &str) -> String {
     format!("{}::{class}", path.display())
 }
 
-/// Includes possible causes, even when they are assigned outside the defining file.
+/// Adds what one file knows about the causes of each error.
 pub fn note(all: &mut Causes, program: &Program, here: &Path) {
     all.include(&program.causes, |one| key(here, one));
 }
 
-/// Gives each file the local-only error classes of the whole project.
+/// Gives a file the errors of the whole project that stay on one thread.
 pub fn share(all: &mut Causes, program: &mut Program, here: &Path) {
     all.settle();
     if all.local.is_empty() {

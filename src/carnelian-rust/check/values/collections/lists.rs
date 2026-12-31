@@ -4,7 +4,7 @@ use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
-use crate::syntax::tree;
+use crate::syntax::{tree, write_value};
 use crate::types::Type;
 
 impl Checker {
@@ -54,8 +54,7 @@ impl Checker {
                 matches!(ty, Type::Str | Type::Int | Type::Float | Type::Bytes | Type::Bool)
             }) {
                 let kinds = types.iter().map(|ty| ty.to_string()).collect::<Vec<_>>().join(" | ");
-                let values =
-                    items.iter().map(crate::syntax::write_value).collect::<Vec<_>>().join(", ");
+                let values = items.iter().map(write_value).collect::<Vec<_>>().join(", ");
                 let write = format!("xs: list[{kinds}] = [{values}]");
                 self.wrong_type(span, "this list mixes types".to_owned(), "say which ones", write);
                 return self.broken();

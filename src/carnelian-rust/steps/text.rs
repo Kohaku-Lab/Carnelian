@@ -1,6 +1,7 @@
 //! Steps as text, one on each line, to read and to compare.
 
-use crate::steps::{Body, Does, Kind, Line, Link, Make, Place, Shape, Slot, Step, Way};
+use crate::program::{Exit, RustCall, RustName};
+use crate::steps::{Body, Does, Kept, Kind, Line, Link, Make, Place, Shape, Slot, Step, Way};
 
 /// The steps of a function. A slot without a name is `t` and its number.
 pub fn text(body: &Body) -> String {
@@ -208,7 +209,7 @@ impl Text<'_> {
     /// The name of a slot, with its number where another one is called the same.
     fn slot(&self, slot: Slot) -> String {
         let kept = &self.body.slots[slot];
-        let is_same = |one: &&crate::steps::Kept| one.name == kept.name;
+        let is_same = |one: &&Kept| one.name == kept.name;
 
         match (&kept.name, &kept.kind) {
             (Some(name), _) if self.body.slots.iter().filter(is_same).count() > 1 => {
@@ -243,8 +244,8 @@ fn way(to: Way) -> String {
         Way::Behind(way) => format!("behind {way}"),
         Way::Again(way) => format!("again {way}"),
         Way::Caller => "to the caller".to_owned(),
-        Way::Failed(crate::program::Exit::Caller) => "failed to the caller".to_owned(),
-        Way::Failed(crate::program::Exit::Try(number)) => format!("failed to try {number}"),
+        Way::Failed(Exit::Caller) => "failed to the caller".to_owned(),
+        Way::Failed(Exit::Try(number)) => format!("failed to try {number}"),
         Way::Cancelled => "cancelled".to_owned(),
         Way::Stop => "stop".to_owned(),
         Way::Never => "never".to_owned(),
@@ -252,9 +253,9 @@ fn way(to: Way) -> String {
 }
 
 /// How a program calls something of a crate.
-fn crate_name(one: &crate::program::RustCall) -> String {
+fn crate_name(one: &RustCall) -> String {
     match &one.name {
-        crate::program::RustName::OfFile(call) => format!("{call:?}"),
+        RustName::OfFile(call) => format!("{call:?}"),
         _ => one.written().to_owned(),
     }
 }

@@ -1,11 +1,13 @@
 //! Blocks, loops, scopes and choices.
 
 use crate::form::inline::holds;
+use crate::form::loops::Source;
 use crate::form::plain::flow::Frame;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::homes::Opened;
 use crate::program::{FileCall, RustName};
-use crate::steps::{ends, Does, Line, Make, Step, Way};
+use crate::steps::{ends, goes_to, Does, Line, Make, Slot, Step, Way};
 
 impl<'a> Plain<'a> {
     /// The lines of a block.
@@ -58,7 +60,7 @@ impl<'a> Plain<'a> {
     }
 
     /// The slots that are open for some lines, of those that `is_it` says yes to.
-    fn opened(&self, is_it: impl Fn(&crate::homes::Opened) -> bool) -> Vec<crate::steps::Slot> {
+    fn opened(&self, is_it: impl Fn(&Opened) -> bool) -> Vec<Slot> {
         self.homes
             .opened
             .iter()
@@ -128,7 +130,7 @@ impl<'a> Plain<'a> {
         let span = self.span;
         let source = self.sources.loops.get(&number).cloned();
         let source = source.map(|(source, gives)| {
-            let is_slice = matches!(source, crate::form::loops::Source::Items(_));
+            let is_slice = matches!(source, Source::Items(_));
             (self.source(&source, &gives), gives, is_slice)
         });
         let is_once = ends(body) && !goes_to(body, Way::Again(way));
@@ -194,7 +196,7 @@ impl<'a> Plain<'a> {
         vec![Stmt { kind, span }]
     }
 
-    /// A transfer followed only by an ordinary drop. Rust releases it on every early exit.
+    /// Whether the closing lines only drop something that runs nothing at its end.
     fn passive(&self, closes: &[Line]) -> bool {
         let Some((last, preparation)) = closes.split_last() else { return true };
         let Step::Call { does: Does::Crate(call), .. } = &last.step else { return false };
@@ -240,12 +242,4 @@ fn block(mut body: Vec<Stmt>) -> Expr {
             Expr::block(body, Expr::Unit)
         }
     }
-}
-
-/// Whether a step in these lines goes there. What a closure does stays in it.
-fn goes_to(lines: &[Line], way: Way) -> bool {
-    lines.iter().any(|line| match &line.step {
-        Step::Leave { to, .. } => *to == way,
-        step => step.below().into_iter().any(|lines| goes_to(lines, way)),
-    })
 }

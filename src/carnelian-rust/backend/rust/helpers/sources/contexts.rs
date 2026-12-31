@@ -62,7 +62,9 @@ pub fn io_failed(error: std::io::Error, mut earlier: Vec<Prior>, append: bool) -
     if earlier.is_empty() {
         return error;
     }
+
     let kind = error.kind();
+
     let error = match error.downcast::<Closing>() {
         Ok(mut closing) => {
             if append {
@@ -75,6 +77,7 @@ pub fn io_failed(error: std::io::Error, mut earlier: Vec<Prior>, append: bool) -
         }
         Err(error) => error,
     };
+
     std::io::Error::new(kind, Closing { error, earlier })
 }
 
@@ -92,12 +95,15 @@ impl std::error::Error for Recorded {}
 
 /// The value a manager sees and the history retained if closing fails.
 pub trait Pending {
+    /// The error as others see it.
     fn error(&self) -> &dyn std::error::Error;
+    /// The error itself, and those that came before it.
     fn history(self) -> Vec<Prior>;
 }
 
 /// A cleanup error that can take a portable history.
 pub trait Cleanup {
+    /// The same error, after those of `history`.
     fn earlier(self, history: Vec<Prior>) -> Self;
 }
 

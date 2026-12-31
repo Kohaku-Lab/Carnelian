@@ -1,8 +1,8 @@
 //! Values with their types.
 
 use crate::program::{
-    Closure, Comparison, Comprehension, DictComprehension, Exit, Lent, Logic, Op, Piece, Rescue,
-    RustCall, Sort, StaticCall, Test, VarId,
+    Closure, Comparison, Comprehension, ConstRef, DictComprehension, Exit, Iteration, Lent, Logic,
+    Op, Piece, Rescue, RustCall, Sort, StaticCall, Test, VarId,
 };
 use crate::source::Span;
 use crate::types::builtins::{Function, Method};
@@ -45,7 +45,7 @@ pub enum ExprKind {
     Text(String),
     Bytes(Vec<u8>),
     /// A value that the file gives a name.
-    Const(crate::program::ConstRef),
+    Const(ConstRef),
     /// A constant that belongs to a class or an enum.
     ClassConst {
         of: String,
@@ -115,7 +115,7 @@ pub enum ExprKind {
     /// A function that is a value.
     Closure(Box<Closure>),
     /// A manual step or explicit close of a producer.
-    Iterate(crate::program::Iteration, Vec<Expr>),
+    Iterate(Iteration, Vec<Expr>),
     /// A call of such a function.
     CallValue {
         of: Box<Expr>,

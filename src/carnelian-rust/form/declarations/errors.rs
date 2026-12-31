@@ -3,12 +3,13 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use crate::check::moved;
+use crate::check::{moved, INIT};
 use crate::form::rust::ErrorSet;
-use crate::layout::type_name;
+use crate::homes::name_of;
+use crate::layout::{data_name, type_name};
 use crate::program::{is_public, Function, Program, Raised};
 use crate::types::rust::{choose, error_name, RustKind};
-use crate::types::short;
+use crate::types::{short, Type};
 
 /// One name for every set in a signature and in the bodies that use it.
 #[derive(Default)]
@@ -31,9 +32,9 @@ impl Errors {
         errors
     }
 
-    /// Two factories with the same alternatives share an enum but each has its own public name.
+    /// Notes the name of the errors of a function that gives an iterator.
     fn producer(&mut self, one: &Function, class: Option<&str>, taken: &mut HashSet<String>) {
-        let crate::types::Type::Iterator(sig) = &one.gives else { return };
+        let Type::Iterator(sig) = &one.gives else { return };
         let Some(failure) = sig.failure.as_ref().filter(|_| sig.raises.len() > 1) else { return };
         let Some(set) = self.sets.iter_mut().find(|set| &set.name == failure) else { return };
         let base = error_name(&one.name, class);
@@ -41,7 +42,7 @@ impl Errors {
             let alias = choose(&base, RustKind::Type, taken);
             taken.insert(alias.clone());
             set.aliases.push(alias.clone());
-            self.producers.insert(full(one, class), alias);
+            self.producers.insert(name_of(&one.name, class), alias);
         }
     }
 
@@ -81,13 +82,16 @@ impl Errors {
         for (function, class) in program.all_functions().filter(|(one, _)| !one.yields) {
             if let Some(trait_name) = &function.contract {
                 if Some(trait_name.as_str()) != class && !trait_name.starts_with("::") {
-                    implementations.push((full(function, class), full(function, Some(trait_name))));
+                    implementations.push((
+                        name_of(&function.name, class),
+                        name_of(&function.name, Some(trait_name)),
+                    ));
                     continue;
                 }
             }
 
             if let Some(parent) = inherited(program, function, class) {
-                implementations.push((full(function, class), parent));
+                implementations.push((name_of(&function.name, class), parent));
                 continue;
             }
 
@@ -95,7 +99,7 @@ impl Errors {
                 let mut key = function.raises.clone();
                 key.sort();
                 if let Some((name, _)) = program.callback_errors.get(&key) {
-                    self.entries.insert(full(function, class), self.entries[name].clone());
+                    self.entries.insert(name_of(&function.name, class), self.entries[name].clone());
                     continue;
                 }
             }
@@ -115,7 +119,7 @@ impl Errors {
                 }
             };
 
-            self.entries.insert(full(function, class), info);
+            self.entries.insert(name_of(&function.name, class), info);
         }
 
         for (method, contract) in implementations {
@@ -186,7 +190,7 @@ impl Errors {
 
     /// The error in a function's `Result`, if any.
     pub fn of(&self, function: &Function, class: Option<&str>) -> Option<&str> {
-        let key = full(function, class);
+        let key = name_of(&function.name, class);
         self.producers.get(&key).map(String::as_str).or_else(|| self.lookup(&key))
     }
 
@@ -208,7 +212,7 @@ impl Errors {
 
 /// An override has the same error set as the first method of that name in the family.
 fn inherited(program: &Program, method: &Function, class: Option<&str>) -> Option<String> {
-    if method.raises.len() < 2 || method.receiver.is_none() || method.name == crate::check::INIT {
+    if method.raises.len() < 2 || method.receiver.is_none() || method.name == INIT {
         return None;
     }
     let find =
@@ -222,7 +226,7 @@ fn inherited(program: &Program, method: &Function, class: Option<&str>) -> Optio
             if base.raises != method.raises {
                 break;
             }
-            raised = Some(full(base, Some(name)));
+            raised = Some(name_of(&base.name, Some(name)));
         }
         parent = class.parent.as_deref();
     }
@@ -243,11 +247,6 @@ pub fn imported_errors(
     })
 }
 
-/// A function name, with the type of its receiver when it is a method.
-fn full(function: &Function, class: Option<&str>) -> String {
-    crate::homes::name_of(&function.name, class)
-}
-
 /// An imported error type or the name of a class declared here.
 fn error_type(program: &Program, name: &str) -> String {
     match name {
@@ -256,7 +255,7 @@ fn error_type(program: &Program, name: &str) -> String {
         _ => program.imports.get(name).cloned().unwrap_or_else(|| {
             let mut types = program.classes.iter().chain(&program.others);
             match types.find(|one| one.name.path == name) {
-                Some(class) => crate::layout::data_name(&class.name),
+                Some(class) => data_name(&class.name),
                 None => type_name(name),
             }
         }),

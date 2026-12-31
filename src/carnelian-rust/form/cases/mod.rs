@@ -3,6 +3,8 @@
 //! - `chain`: blocks that each ask first become `if` and `else`
 //! - `choices`: a variable that gets one of two values gets it in one line
 //! - `arms`: such a chain about one value becomes a `match`
+//! - `narrow`: a test of an option and a name for what is in it, in one pattern
+//! - `variants`: an arm that names the value in a union
 
 mod arms;
 mod chain;

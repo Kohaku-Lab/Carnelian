@@ -26,7 +26,7 @@ impl Writer {
         Place { root: of, path: vec![link] }
     }
 
-    /// Carries a loan through local names, but not through a handle in a sequence.
+    /// Notes that a slot is a part of something lent, if it is one.
     pub(crate) fn note_part(&mut self, into: Slot, place: &Place) {
         let root = &self.slots[place.root];
         let source = match place.path.as_slice() {

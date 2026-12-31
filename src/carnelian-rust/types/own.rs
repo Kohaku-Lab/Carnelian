@@ -1,7 +1,7 @@
 //! What stands right inside of something else, or is handed over, without a pointer to it.
 
 use crate::syntax::tree::Mode;
-use crate::types::Type;
+use crate::types::{is_of_project, Type};
 
 impl Type {
     /// Extension methods on a crate's type borrow the object itself as `self`.
@@ -23,6 +23,11 @@ impl Type {
             Type::List(item) | Type::Dict(_, item) => matches!(**item, Type::Own(_)),
             _ => false,
         }
+    }
+
+    /// Whether there is such a list or dict in it, however far inside.
+    pub fn holds_own_parts(&self) -> bool {
+        self.has(&|one| one.has_own_parts())
     }
 
     /// The same list or dict with pointers to its things.
@@ -47,7 +52,7 @@ impl Type {
     /// Whether a `view` of it has names for what is inside: an object, or a list that is lent to be changed
     /// and has its things itself.
     pub fn is_lent_as_place(&self, mode: Mode) -> bool {
-        matches!(self, Type::Class(name, _) if !crate::types::is_of_project(name))
+        matches!(self, Type::Class(name, _) if !is_of_project(name))
             || mode == Mode::Mutable && self.has_own_parts()
     }
 

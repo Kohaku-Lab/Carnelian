@@ -5,6 +5,7 @@
 //! - `begins`: the block in which each variable begins
 //! - `ways`: what is true of a variable on every way through the function
 //! - `names`: what each is called
+//! - `types`: the types that are written on them
 
 mod begins;
 mod names;

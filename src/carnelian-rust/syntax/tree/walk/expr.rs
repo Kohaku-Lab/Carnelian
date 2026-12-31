@@ -4,7 +4,8 @@
 
 use crate::syntax::tree::walk::mutate::VisitMut;
 use crate::syntax::tree::{
-    Arg, Case, CaseKind, Each, Expr, ExprKind, FormatPart, Lambda, Pattern, Rescue,
+    Arg, Case, CaseKind, Comparison, Comprehension, DictComprehension, Each, Expr, ExprKind,
+    FormatPart, Lambda, Pattern, Rescue,
 };
 
 /// Walks an expression mutably. Lists every `ExprKind` variant and field explicitly.
@@ -60,23 +61,19 @@ pub fn visit_expr(expr: &mut Expr, visit: &mut impl VisitMut) {
 }
 
 /// Walks a chained comparison mutably.
-fn visit_compare(
-    first: &mut Expr,
-    rest: &mut [(crate::syntax::tree::Comparison, Expr)],
-    visit: &mut impl VisitMut,
-) {
+fn visit_compare(first: &mut Expr, rest: &mut [(Comparison, Expr)], visit: &mut impl VisitMut) {
     visit_expr(first, visit);
     rest.iter_mut().for_each(|(_, v)| visit_expr(v, visit));
 }
 
 /// Walks a list, set, or generator comprehension mutably.
-fn visit_comp(one: &mut crate::syntax::tree::Comprehension, visit: &mut impl VisitMut) {
+fn visit_comp(one: &mut Comprehension, visit: &mut impl VisitMut) {
     visit_each(&mut one.each, visit);
     visit_expr(&mut one.element, visit);
 }
 
 /// Walks a dict comprehension mutably.
-fn visit_dict_comp(one: &mut crate::syntax::tree::DictComprehension, visit: &mut impl VisitMut) {
+fn visit_dict_comp(one: &mut DictComprehension, visit: &mut impl VisitMut) {
     visit_each(&mut one.each, visit);
     visit_pair(&mut one.key, &mut one.value, visit);
 }

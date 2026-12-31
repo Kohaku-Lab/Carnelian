@@ -3,8 +3,8 @@
 use crate::backend::python::exports::declarations::Interface;
 use crate::backend::python::exports::names::outside;
 use crate::backend::python::handed::{placing, Facts};
-use crate::form::rust::{Owns, PyFunction, PyParam, Way};
-use crate::homes::{may_move, Home, Reach};
+use crate::form::rust::{PyFunction, PyParam, Way};
+use crate::homes::{may_move, name_of, Home, Reach};
 use crate::layout;
 use crate::program::{Function, Mode, Param};
 use crate::types::{short, Type};
@@ -12,7 +12,7 @@ use crate::types::{short, Type};
 impl Interface<'_> {
     /// A callable with the same Rust name and error cases as its declaration.
     pub(super) fn function(&self, one: &Function, owner: Option<&str>) -> PyFunction {
-        let full = owner.map_or_else(|| one.name.clone(), |c| format!("{c}.{}", one.name));
+        let full = name_of(&one.name, owner);
         let cases = self.errors.cases(&full);
         let raises = if cases.is_empty() {
             one.raises.iter().map(|e| layout::case_name(e)).collect()
@@ -36,7 +36,6 @@ impl Interface<'_> {
             method_kind: one.method_kind,
             on_handle: false,
             changes: one.receiver == Some(Mode::Mutable),
-            meets_itself: false,
             releases: detached.is_some(),
             detached,
             gives_itself: one.gives_itself,
@@ -48,7 +47,6 @@ impl Interface<'_> {
             returns_handle: home == Home::Shared && collection(gives),
             gives_rust: outside(gives, home),
             handle: handle(gives, home),
-            owns: Owns::All,
             raises,
             raises_as: raises_as.map(str::to_owned),
             span: one.span,
@@ -89,7 +87,6 @@ impl Interface<'_> {
             is_view: one.is_view,
 
             default: self.default(one, way),
-            meets: Vec::new(),
             is_public: true,
             is_hidden: false,
         }

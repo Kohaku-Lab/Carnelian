@@ -9,7 +9,7 @@ use crate::syntax::tree;
 use crate::types::Type;
 
 impl Checker {
-    /// `next(g)` or `next(g, default)`. The default is an ordinary eager argument.
+    /// `next(g)` or `next(g, default)`.
     pub fn next_item(&mut self, args: &[tree::Arg], span: Span) -> (ExprKind, Type) {
         if !(1..=2).contains(&args.len()) || args.iter().any(|a| a.name.is_some()) {
             self.wrong(Kind::Type, span, "write next(iterator) or next(iterator, default)");
@@ -46,7 +46,7 @@ impl Checker {
         self.iterating(action, values, ty, span)
     }
 
-    /// A new position requires a new call, not a copy of the iterator.
+    /// Refuses a copy of an iterator.
     pub fn check_iterator_copy(&mut self, ty: &Type, span: Span) {
         if ty.has(&|part| matches!(part, Type::Iterator(_))) {
             let message = "an iterator cannot be cloned; call its factory again";
@@ -54,7 +54,7 @@ impl Checker {
         }
     }
 
-    /// A change in error representation keeps the position and the item type.
+    /// An iterator as one that may fail in more ways.
     pub fn widen_iterator(&self, value: Expr, wanted: &Type) -> Expr {
         let (Type::Iterator(from), Type::Iterator(to)) = (&value.ty, wanted) else { return value };
         if from.gives != to.gives || !from.raises.iter().all(|e| to.raises.contains(e)) {
@@ -66,7 +66,7 @@ impl Checker {
         Expr { kind, ty: wanted.clone(), span }
     }
 
-    /// The sole method that ends a walk explicitly.
+    /// `g.close()`, the only method of an iterator.
     pub fn iterator_method(
         &mut self,
         of: Expr,
@@ -85,7 +85,7 @@ impl Checker {
         self.broken()
     }
 
-    /// Both advancing and closing may deliver an error from the producer.
+    /// One request to an iterator, with the errors that it may bring.
     pub fn iterating(
         &mut self,
         action: Iteration,

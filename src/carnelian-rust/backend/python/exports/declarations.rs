@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::backend::python::exports::names::{constants, imported, scalars, traits};
 use crate::backend::python::handed;
 use crate::form::declarations::Errors;
+use crate::form::module_with_defaults;
 use crate::form::rust::{
     Binding, Expr, Helper, Module, OnPlace, Placing, PyClass, PyEnum, PyFunction, PyVariant, Way,
 };
@@ -16,7 +17,7 @@ use crate::types::{short, Type};
 
 /// A Rust module with its Python exports, if any.
 pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> Module {
-    let (mut made, defaults) = crate::form::module_with_defaults(program, file, stands_alone);
+    let (mut made, defaults) = module_with_defaults(program, file, stands_alone);
     let detached = made.detached.as_ref().map(|one| one.names()).unwrap_or_default();
     made.python = exports(program, &made, &defaults, &detached);
     made
@@ -71,12 +72,7 @@ pub fn exports(
 /// Whether something stands right inside of the objects of a class that Python has.
 fn has_own_fields(program: &Program) -> bool {
     let mut classes = program.classes.iter().chain(&program.others).filter(|one| one.is_python);
-    classes.any(owns_parts)
-}
-
-/// Whether something stands right inside of its objects.
-fn owns_parts(one: &Class) -> bool {
-    one.fields.iter().any(|field| matches!(field.ty, Type::Own(_)))
+    classes.any(Class::owns_parts)
 }
 
 /// The declarations needed by all the exports of a module.
@@ -128,7 +124,7 @@ impl Interface<'_> {
             let is_anywhere = self.program.takes_anywhere(&called, 0, &ty);
             method.on_place = Some(match is_anywhere && !method.gives_itself {
                 true => OnPlace::Anywhere(layout::data_name(&one.name)),
-                false => OnPlace::Handle(handed::kind(owns_parts(one)).0),
+                false => OnPlace::Handle(handed::kind(one.owns_parts()).0),
             });
         }
         methods
@@ -168,7 +164,7 @@ impl Interface<'_> {
             maker,
 
             is_equal: one.is_equal,
-            owns_parts: owns_parts(one),
+            owns_parts: one.owns_parts(),
             is_handed: !one.is_error && self.program.needs.hands_over(short(&one.name)),
             methods,
             span: one.span,

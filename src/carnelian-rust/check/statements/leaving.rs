@@ -1,6 +1,7 @@
 //! What a function gives, and what it counts on.
 
 use crate::check::checker::Checker;
+use crate::check::failing::Accepts;
 use crate::diagnostics::Kind;
 use crate::program::{ExprKind, StmtKind};
 use crate::source::Span;
@@ -61,7 +62,7 @@ impl Checker {
         }
         if gives != Type::None {
             let value = self.expected(value, &gives, differs);
-            self.callback_at(&value, &gives, crate::check::failing::Accepts::Result);
+            self.callback_at(&value, &gives, Accepts::Result);
             self.hands_back(&value);
             return StmtKind::Return(Some(value));
         }

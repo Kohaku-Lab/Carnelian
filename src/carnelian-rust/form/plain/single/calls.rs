@@ -1,8 +1,11 @@
 //! Calls of the functions of the program.
 
+use crate::check::methods_name;
+use crate::contracts::Use;
+use crate::form::declarations::on_str;
 use crate::form::plain::Plain;
 use crate::form::rust::Expr;
-use crate::homes::{may_move, From, Home, Uses, Want};
+use crate::homes::{is_object, may_move, operation, From, Held, Home, Uses, Want};
 use crate::layout;
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::rust::module_path;
@@ -12,8 +15,9 @@ impl Plain<'_> {
     /// A call as it is written, with what comes of it. One that may fail gives a `Result`.
     pub fn made(&mut self, line: &Line) -> Expr {
         let (into, does, args) = match &line.step {
-            crate::steps::Step::Call { into, does, args }
-            | crate::steps::Step::Try { into, does, args, .. } => (*into, does, args),
+            Step::Call { into, does, args } | Step::Try { into, does, args, .. } => {
+                (*into, does, args)
+            }
             _ => return self.no_rust("this step as a call"),
         };
 
@@ -66,7 +70,7 @@ impl Plain<'_> {
                 self.handed(line, does.itself(), args[0], into)
             }
 
-            does => match crate::homes::operation(self.body, does, args, into) {
+            does => match operation(self.body, does, args, into) {
                 Some(contract) if !contract.rust.is_empty() => {
                     self.note_operation(&contract, does, args, into);
                     if let Some(found) = self.looked_for(does, args) {
@@ -90,7 +94,7 @@ impl Plain<'_> {
             && self.program.added.iter().any(|one| {
                 one.key == *class
                     && one.methods.iter().any(|method| method.name == *name)
-                    && crate::form::declarations::on_str(one)
+                    && on_str(one)
             });
 
         let name = layout::method_name(name);
@@ -104,7 +108,7 @@ impl Plain<'_> {
         if borrowed {
             let me = self.looked_at(args[0]);
             let args = self.arguments(line, args, open, 1);
-            let extension = crate::check::methods_name(class);
+            let extension = methods_name(class);
             let function = format!("<str as {extension}>::{name}{}", in_brackets(types));
             return Expr::Call { function, args: std::iter::once(me).chain(args).collect() };
         }
@@ -179,7 +183,7 @@ impl Plain<'_> {
             }
 
             match (open.contains(&(at - from)), ty) {
-                (true, Type::Class(..)) if crate::homes::is_object(ty) => self.open_class(line, at),
+                (true, Type::Class(..)) if is_object(ty) => self.open_class(line, at),
 
                 (true, ty) if ty.is_plain() => self.name(*slot).borrow(),
                 // What is open stands for a whole text, and not for its characters.
@@ -207,13 +211,13 @@ impl Plain<'_> {
     fn open_class(&mut self, line: &Line, at: usize) -> Expr {
         let want = Uses::of(self.body, &line.step).wants[at].1;
         let value = self.given_as(line, at, want);
-        if want != Want::Use(crate::contracts::Use::Keep) {
+        if want != Want::Use(Use::Keep) {
             return value;
         }
 
         // A moved handle becomes a temporary that can be borrowed mutably.
         let value = match self.homes.held[line.number][at].1 {
-            crate::homes::Held::Move => Expr::block(vec![], value),
+            Held::Move => Expr::block(vec![], value),
             _ => value,
         };
         Expr::BorrowMut(Box::new(value))
@@ -227,43 +231,16 @@ impl Plain<'_> {
         }
         match Uses::of(self.body, &line.step).wants[0].1 {
             Want::Pointer => self.name(of),
-            Want::Use(crate::contracts::Use::Change) => self.inside_changed(of),
+            Want::Use(Use::Change) => self.inside_changed(of),
             _ => self.inside(of),
         }
-    }
-
-    /// An object of a class without an `__init__` of its own.
-    fn new_object(&mut self, class: &str, args: Vec<Expr>, into: Option<Slot>) -> Expr {
-        let mut all = self.program.classes.iter().chain(&self.program.others);
-        let Some(one) = all.find(|one| one.name.path == class) else {
-            let function = format!("{}::new", layout::type_name(class));
-            return Expr::Call { function, args };
-        };
-
-        if crate::types::is_of_project(class) {
-            let names = one.fields.iter().map(|field| layout::field_name(&field.name));
-            let fields = names.zip(args).collect();
-            return Expr::Record { name: layout::data_name(&one.name), fields };
-        }
-
-        // It gets its first pointer right here where it needs one.
-        let is_shared = into.is_some_and(|into| self.homes.kinds[into] == Home::Shared);
-        let name = match is_shared && !one.name.is_error && crate::program::is_public(&one.name) {
-            true => {
-                self.comes = From::Anyone;
-                layout::handle_name(&one.name)
-            }
-            false => layout::data_name(&one.name),
-        };
-        let make = if one.ordered_fields() { "__from_fields" } else { "new" };
-        Expr::Call { function: format!("{name}::{make}"), args }
     }
 
     /// The name of a function or a constructor.
     fn function(&self, name: &str, types: &[Type], into: Option<Slot>) -> String {
         let types = in_brackets(types);
         if into.is_some_and(|i| self.jobs.threaded.contains(&i)) {
-            if let Some(threaded) = self.program.producers.get(name) {
+            if let Some(threaded) = self.program.threaded_makers.get(name) {
                 return format!("{}{types}", layout::name(threaded));
             }
         }

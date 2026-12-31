@@ -1,13 +1,13 @@
 //! Earlier failures carried by an error raised during cleanup.
 
-use crate::form::plain::flow::earlier::scopes::condition;
+use crate::form::plain::flow::closing::scopes::condition;
+use crate::form::plain::flow::closing::{Exits, Route};
 use crate::form::plain::Plain;
-use crate::form::questions::{Exits, Route};
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::steps::{Slot, Way};
 
 impl Plain<'_> {
-    /// A cleanup failure replaces a pending error but does not undo cancellation.
+    /// What leaves a scope whose closing lines fail.
     pub(in crate::form::plain::flow) fn replacing(
         &mut self,
         exits: &Exits,
@@ -56,11 +56,12 @@ impl Plain<'_> {
         lines
     }
 
-    /// Only a pending error, not a pending return, can become an earlier error.
+    /// The error of the closing lines, with the one that was under way.
     fn combined(&self, exits: &Exits, new: &Route, value: Expr) -> Expr {
         if exits.routes.iter().all(|r| r.errors.is_empty()) {
             return value;
         }
+
         let mut cases = Vec::new();
         for (i, old) in exits.routes.iter().enumerate() {
             if old.errors.is_empty() {
@@ -68,19 +69,11 @@ impl Plain<'_> {
             }
             let before = if exits.direct { "prior" } else { "earlier" };
 
-            let join = self.concrete(
-                new,
-                "closing",
-                |which, later| {
-                    self.concrete(
-                        old,
-                        before,
-                        |first, old| self.join_errors(which, later, first, old),
-                        false,
-                    )
-                },
-                true,
-            );
+            let joined = |which: &str, later: &str| {
+                let join = |first: &str, old: &str| self.join_errors(which, later, first, old);
+                self.concrete(old, before, join, false)
+            };
+            let join = self.concrete(new, "closing", joined, true);
 
             if exits.direct {
                 return self.with_closing(exits, value, join);
@@ -94,7 +87,7 @@ impl Plain<'_> {
         self.with_closing(exits, value, format!("match prior {{ {} }}", cases.join(", ")))
     }
 
-    /// The new error is evaluated once before the pending value is opened.
+    /// A value that names the new error `closing`, and what was under way `prior`.
     fn with_closing(&self, exits: &Exits, value: Expr, expression: String) -> Expr {
         Expr::Written(vec![
             Ok("{ let closing = ".into()),

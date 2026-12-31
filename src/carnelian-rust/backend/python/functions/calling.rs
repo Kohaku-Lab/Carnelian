@@ -8,7 +8,7 @@ use crate::backend::python::functions::special::{
 };
 use crate::backend::python::handed;
 use crate::backend::rust::{doc, Rust};
-use crate::form::rust::{Owns, PyFunction, PyParam};
+use crate::form::rust::{PyFunction, PyParam};
 use crate::program::MethodKind;
 use crate::types::Type;
 
@@ -72,7 +72,7 @@ fn over(one: &PyFunction, ran: String, py: &str) -> String {
     } else if identity::tracks(one) && identity::count(&one.gives) > 0 {
         identity::result(one, &ran, py)
     } else if !goes_as_it_is(one) {
-        format!("{ran}?.to_python({py}, crn::Owns::{:?})", one.owns)
+        format!("{ran}?.to_python({py}, crn::Owns::All)")
     } else {
         ran
     }
@@ -141,7 +141,7 @@ fn goes_as_it_is(one: &PyFunction) -> bool {
             || matches!(ty, Type::BigInt | Type::Dict(..) | Type::Set(_))
             || matches!(ty, Type::List(_))
     };
-    one.owns == Owns::All && !one.gives.has(&is_ours) && one.name != "__iter__"
+    !one.gives.has(&is_ours) && one.name != "__iter__"
 }
 
 /// The first line of a function.
@@ -153,11 +153,8 @@ fn head(one: &PyFunction, is_method: bool) -> String {
         }
 
         (true, MethodKind::Instance) if one.on_handle => Some("&self".to_owned()),
-        (true, MethodKind::Instance) => Some(match (one.changes, one.meets_itself) {
-            (_, true) => format!("mut {}: pyo3::PyRefMut<'_, Self>", free(one, "self_")),
-            (true, _) => "&mut self".to_owned(),
-            _ => "&self".to_owned(),
-        }),
+        (true, MethodKind::Instance) if one.changes => Some("&mut self".to_owned()),
+        (true, MethodKind::Instance) => Some("&self".to_owned()),
     };
 
     // The interpreter, where an error or an object is made.

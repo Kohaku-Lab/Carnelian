@@ -64,7 +64,7 @@ made";
     out.line(1, "}", None);
 }
 
-/// Converts each preceding error once, keeping the explicit cause separate.
+/// Writes how the errors before one become its `__context__` in Python.
 fn earlier(out: &mut Rust, one: &Binding) {
     out.line(2, "let mut previous: Vec<&(dyn std::error::Error + 'static)> = Vec::new();", None);
     let own = one.errors.iter().map(|error| error.name.as_str());

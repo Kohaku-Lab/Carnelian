@@ -1,13 +1,12 @@
 //! The lines of a function.
 
 mod assign;
-mod block;
+mod blocks;
 mod branches;
 mod inference;
 mod leaving;
 mod loops;
 mod places;
-mod together;
 mod unpacking;
 mod unused;
 

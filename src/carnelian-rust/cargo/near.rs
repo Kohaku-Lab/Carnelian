@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::cargo::files::module_name;
 use crate::check::Exports;
 use crate::homes::{Lends, Summaries};
-use crate::program::{Library, Raised};
+use crate::program::{Causes, Library, Raised, Views};
 use crate::source::SourceFile;
 use crate::stdlib;
 use crate::syntax::tree::{Import, Origin};
@@ -19,10 +19,10 @@ pub struct Offered {
     pub library: Library,
     /// Single errors and alternatives with their exported variant names.
     pub raised: BTreeMap<String, Raised>,
-    pub causes: crate::program::Causes,
+    pub causes: Causes,
     /// The parameters that stay with whoever calls its functions, by the names of these.
     pub lends: Lends,
-    pub views: crate::program::Views,
+    pub views: Views,
     /// What its functions do with what they get, by the names of these.
     pub summaries: Summaries,
 }

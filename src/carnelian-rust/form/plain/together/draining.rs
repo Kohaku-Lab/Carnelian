@@ -2,10 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use crate::form::plain::flow::earlier;
+use crate::form::plain::flow::closing;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, StmtKind};
-use crate::steps::{Line, Step};
+use crate::steps::{Line, Step, Way};
 
 impl Plain<'_> {
     /// A cleanup channel for each admitted row. Only failures occupy the shared list.
@@ -47,12 +47,7 @@ impl Plain<'_> {
             let text = self.row_failure(error, &errors, &sites, source);
 
             let body = if parent_only {
-                self.deliver(
-                    crate::steps::Way::Cancelled,
-                    Some(line.number),
-                    Some(text),
-                    Some(error),
-                )
+                self.deliver(Way::Cancelled, Some(line.number), Some(text), Some(error))
             } else {
                 self.exit_group(line.number, error, text)
             };
@@ -95,7 +90,7 @@ impl Plain<'_> {
         if !parent_only {
             text.push_str("earlier.extend(original.into_iter().flatten()); ");
         }
-        text.push_str(&earlier::attach(error, "closing", "earlier", true));
+        text.push_str(&closing::attach(error, "closing", "earlier", true));
         text.push('}');
 
         Expr::name(&text)
@@ -106,9 +101,7 @@ impl Plain<'_> {
         let mut arms = Vec::new();
         for job in sites {
             let Step::Try { does, error, .. } = &job.step else { continue };
-            if let Some(key) = self.raised(job, does) {
-                self.raised_by.insert(*error, key);
-            }
+            self.note_raised(job, does, *error);
             let history =
                 self.by_error(*error, "previous", |ty, value| self.prior(ty, value, local));
             if sites.len() == 1 {

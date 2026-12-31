@@ -36,7 +36,7 @@ impl Checker {
         }
     }
 
-    /// A second error in a comma list belongs inside a grouped function type.
+    /// Whether an error stands behind a function type without brackets, which is said.
     fn ungrouped_errors(&mut self, args: &[tree::TypeName]) -> bool {
         for pair in args.windows(2) {
             let [ty, next] = pair else { continue };
@@ -44,10 +44,7 @@ impl Checker {
                 continue;
             };
             let name = &next.name.text;
-            let error = self.errors.contains(&self.full(name))
-                || self.is_taken_error(name)
-                || crate::types::builtins::ERRORS.contains(&name.as_str());
-            if raises.is_empty() || !error {
+            if raises.is_empty() || !self.is_error_name(name) {
                 continue;
             }
 

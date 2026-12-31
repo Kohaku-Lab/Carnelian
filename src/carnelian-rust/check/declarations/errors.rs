@@ -2,8 +2,10 @@
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
+use crate::source::Span;
 use crate::syntax::tree::{Name, TypeName};
 use crate::types::builtins::ERRORS;
+use crate::types::rust::error_name;
 use crate::types::short;
 
 /// The class that every error is a kind of.
@@ -33,19 +35,15 @@ impl Checker {
     }
 
     /// The single type a callback gives on failure, shared by all equal sets in this file.
-    pub fn callback_failure(
-        &mut self,
-        errors: &[String],
-        span: crate::source::Span,
-    ) -> Option<String> {
+    pub fn callback_failure(&mut self, errors: &[String], span: Span) -> Option<String> {
         self.named_failure(errors, span, None)
     }
 
-    /// A producer can give a shared set its public name at its declaration.
+    /// The same type, under the name that a function with a `yield` gives it.
     pub fn named_failure(
         &mut self,
         errors: &[String],
-        span: crate::source::Span,
+        span: Span,
         producer: Option<&str>,
     ) -> Option<String> {
         let mut key = errors.to_vec();
@@ -61,7 +59,7 @@ impl Checker {
             [error] => return Some(self.taken_type(error).unwrap_or(error).to_owned()),
             _ => {
                 let mut name = match producer {
-                    Some(name) => crate::types::rust::error_name(name, None),
+                    Some(name) => error_name(name, None),
                     None => format!("CallbackErrors{}", self.callback_errors.len() + 1),
                 };
 
@@ -81,11 +79,16 @@ impl Checker {
         Some(name)
     }
 
-    /// Whether a name is that of an error. If not, that is said.
+    /// Whether a name is that of an error.
+    pub fn is_error_name(&self, name: &str) -> bool {
+        let is_own = self.errors.contains(&self.full(name)) || self.is_taken_error(name);
+        is_own || ERRORS.contains(&name)
+    }
+
+    /// The same. If it is none, that is said.
     pub fn is_known_error(&mut self, name: &Name) -> bool {
         let full = self.full(&name.text);
-        let is_own = self.errors.contains(&full) || self.is_taken_error(&name.text);
-        if is_own || ERRORS.contains(&name.text.as_str()) {
+        if self.is_error_name(&name.text) {
             return true;
         }
 

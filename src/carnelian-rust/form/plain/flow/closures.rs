@@ -2,10 +2,11 @@
 
 use crate::form::plain::flow::Raises;
 use crate::form::plain::Plain;
+use crate::form::questions::{asking, Known};
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::homes::{Home, Layer};
 use crate::layout;
-use crate::steps::{ends, Kind, Line, Slot};
+use crate::steps::{ends, Body, Kind, Line, Make, Slot, Step};
 use crate::types::{Signature, Type};
 
 impl<'a> Plain<'a> {
@@ -17,7 +18,7 @@ impl<'a> Plain<'a> {
         params: &[Slot],
         lines: &'a [Line],
     ) -> StmtKind {
-        let body: &'a crate::steps::Body = self.body;
+        let body: &'a Body = self.body;
         let kept = &body.slots[into];
         let Type::Function(signature) = &kept.ty else {
             return StmtKind::Value(self.no_rust("a closure without a signature"));
@@ -67,10 +68,9 @@ impl<'a> Plain<'a> {
         self.fill(into, made)
     }
 
-    /// A producing closure constructs a fresh suspended body on each invocation.
+    /// The lines of a closure. One with a `yield` makes an iterator.
     fn closure_body(&mut self, line: &Line, sig: &Signature, lines: &'a [Line]) -> Vec<Stmt> {
         let outer = self.output.take();
-        use crate::steps::{Make, Step};
         let Step::Make { what: Make::Closure { yields, captures, params, .. }, .. } = &line.step
         else {
             unreachable!()
@@ -98,8 +98,7 @@ impl<'a> Plain<'a> {
             }
         }
 
-        let site = self.places.said(line.span);
-        let site = site.trim_end_matches(": ");
+        let site = self.places.site(line.span);
         let head =
             format!("carnelian_std::Iterating::new({site:?}, move |{output}| async move {{ ");
 
@@ -135,11 +134,8 @@ impl<'a> Plain<'a> {
         }
 
         if self.questions && self.raises.is_any() {
-            let known = crate::form::questions::Known {
-                cases: self.cases().into_iter().collect(),
-                ..Default::default()
-            };
-            crate::form::questions::asking(&mut all, &known);
+            let known = Known { cases: self.cases().into_iter().collect(), ..Default::default() };
+            asking(&mut all, &known);
         }
 
         self.raises = raises;
@@ -188,7 +184,6 @@ impl<'a> Plain<'a> {
 
 /// Whether this body itself gives an item, excluding local functions.
 pub(in crate::form::plain) fn suspends(lines: &[Line]) -> bool {
-    use crate::steps::{Make, Step};
     lines.iter().any(|line| match &line.step {
         Step::Suspend(_) => true,
         Step::Make { what: Make::Closure { .. }, .. } => false,

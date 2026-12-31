@@ -1,4 +1,4 @@
-//! Going through something: what is kept for it, and how it comes to the next item.
+//! Going through something: what is kept (`start`), the way to the next item, and the end (`release`).
 
 mod release;
 mod start;
@@ -7,7 +7,7 @@ use crate::program::{Comparison, Each, Expr, Failing, Op};
 use crate::steps::below::goes_to;
 use crate::steps::values::walks::start::entry_of;
 use crate::steps::writer::Writer;
-use crate::steps::{Does, Kind, Link, Place, Seen, Shape, Slot, Step, Way};
+use crate::steps::{Does, Kind, Line, Link, Place, Seen, Shape, Slot, Step, Way};
 use crate::types::Type;
 
 /// Something that is gone through, and where it is.
@@ -99,7 +99,7 @@ impl Writer {
 
         let way = self.way();
         let step = Step::Leave { to: Way::Behind(way), with: None };
-        body.push(crate::steps::Line { number: 0, step, span: self.span });
+        body.push(Line { number: 0, step, span: self.span });
         self.push(Step::Scope { way, body, closes: Vec::new() });
     }
 

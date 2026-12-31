@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::form::rust::{Expr, Helper};
 use crate::program::Program;
-use crate::types::{Size, Type};
+use crate::types::{in_file, is_of_project, Size, Type};
 
 /// The values passed here are already evaluated, and held as for a look at each one.
 pub struct Words<'a> {
@@ -96,7 +96,7 @@ impl<'a> Words<'a> {
         }
 
         // Other files call the defining module's reader. Local uses ask for their own adapters.
-        for name in program.shown.iter().filter(|name| !crate::types::in_file(name)) {
+        for name in program.shown.iter().filter(|name| !in_file(name)) {
             self.named(name, false);
         }
     }
@@ -178,7 +178,7 @@ impl<'a> Words<'a> {
 
         let p = self.program;
         // A closed imported class writes its own fields. Enum payloads are written in this file.
-        let others = p.others.iter().filter(|_| open || crate::types::is_of_project(name));
+        let others = p.others.iter().filter(|_| open || is_of_project(name));
         let classes = p.classes.iter().chain(others);
         if let Some(class) = classes.filter(|c| !c.says.repr).find(|c| c.name.path == name) {
             for field in &class.fields {

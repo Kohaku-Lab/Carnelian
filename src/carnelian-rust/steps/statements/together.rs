@@ -1,4 +1,4 @@
-//! A block prepares all calls before starting any of them, then publishes all their results.
+//! Calls that run at the same time.
 
 use crate::program::{Comprehension, Stmt};
 use crate::steps::closures::rename;
@@ -8,7 +8,7 @@ use crate::types::builtins::Method;
 use crate::types::Type;
 
 impl Writer {
-    /// Materializes the accepted bindings, then computes one result for each admitted item.
+    /// A comprehension whose items are worked out at the same time.
     pub fn batch(&mut self, made: &Comprehension, ty: &Type) -> Slot {
         let mut items = Vec::new();
         let mut clause = Some(&made.each);
@@ -56,7 +56,7 @@ impl Writer {
         into
     }
 
-    /// A job may give its result directly to a new variable of the same representation.
+    /// Lets a job give its result to the new variable itself, where that has the same type.
     fn result_name(&mut self, call: &mut Line, after: &mut Vec<Line>) {
         if call.step.waits() {
             return;
@@ -93,7 +93,7 @@ impl Writer {
         }
     }
 
-    /// Independent jobs in source order, with the outer calls separated from their arguments.
+    /// A `together` block: all arguments, then all calls, then the names for the results.
     pub fn together(&mut self, lines: &[Stmt]) {
         let mut jobs = Vec::new();
         let mut publish = Vec::new();

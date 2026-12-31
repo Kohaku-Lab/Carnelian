@@ -1,11 +1,12 @@
 //! How a thing goes on: looked at, changed, as one more pointer, as a copy, or itself.
 
+use crate::contracts::Use;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, StmtKind};
 use crate::homes::{is_behind, From, Held, Home, Layer, Uses, Want};
 use crate::layout;
 use crate::steps::{Line, Slot};
-use crate::types::Type;
+use crate::types::{is_of_project, Type};
 
 /// Changes the representation of a present value without changing an absent one.
 fn optional(value: Expr, body: Expr) -> Expr {
@@ -29,7 +30,7 @@ impl Plain<'_> {
 
         match want {
             Want::Name(into) => self.named(into, slot, held),
-            Want::Use(crate::contracts::Use::Take) => self.itself(slot, held),
+            Want::Use(Use::Take) => self.itself(slot, held),
             _ => match held {
                 Held::Borrow => self.looked_at(slot),
                 Held::BorrowMut => self.changed(slot),
@@ -241,7 +242,7 @@ impl Plain<'_> {
         if ty.has_own_parts() {
             return Expr::call("crn::own::shared", value);
         }
-        if matches!(ty, Type::Class(name, _) if !crate::types::is_of_project(name) && name.path != Type::TEMPLATE)
+        if matches!(ty, Type::Class(name, _) if !is_of_project(name) && name.path != Type::TEMPLATE)
         {
             let head = layout::rust(ty, Home::Shared);
             let head = head.split_once('<').map_or(head.as_str(), |(name, _)| name).to_owned();

@@ -1,10 +1,11 @@
 //! What is known at one line, and what a line changes about it.
 
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::flow::Flow;
 use crate::homes::owners::{Owned, Owner};
 use crate::homes::refused;
 use crate::program::Mode;
-use crate::steps::{Link, Place, Slot, Step};
+use crate::steps::{Does, Line, Link, Place, Slot, Step};
 use crate::types::Type;
 
 impl Flow<'_> {
@@ -48,21 +49,13 @@ impl Flow<'_> {
         let kept = &self.body.slots[slot];
         if self.is_manager(slot) {
             let message = "`with` still needs this object for `__exit__`";
-            let wrong = crate::diagnostics::Diagnostic::new(
-                crate::diagnostics::Kind::Type,
-                self.span,
-                message,
-            );
+            let wrong = Diagnostic::new(Kind::Type, self.span, message);
             self.found.push(wrong.or("hand it over after the block", "return take(tx)"));
         }
 
         if self.captured.contains(&slot) && !kept.ty.is_plain() {
             let message = "this callback must be callable more than once";
-            let wrong = crate::diagnostics::Diagnostic::new(
-                crate::diagnostics::Kind::Type,
-                self.span,
-                message,
-            );
+            let wrong = Diagnostic::new(Kind::Type, self.span, message);
             self.found.push(wrong.or("make a fresh value for each call", "clone(...)"));
         }
 
@@ -81,12 +74,12 @@ impl Flow<'_> {
 
     /// Whether an entered scope still needs this name or a handle copied from it.
     fn is_manager(&self, slot: Slot) -> bool {
-        let needs = |line: &crate::steps::Line| {
+        let needs = |line: &Line| {
             let does = match &line.step {
                 Step::Call { does, .. } | Step::Try { does, .. } => does,
                 _ => return false,
             };
-            if !matches!(does, crate::steps::Does::Method { name, .. } if name == "__exit__") {
+            if !matches!(does, Does::Method { name, .. } if name == "__exit__") {
                 return false;
             }
 

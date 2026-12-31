@@ -1,6 +1,7 @@
 //! Writing the helpers a file needs.
 
 use crate::backend::rust::helpers::pointers;
+use crate::backend::rust::helpers::references;
 use crate::backend::rust::helpers::table::source;
 use crate::backend::rust::helpers::used::used;
 use crate::backend::rust::text::Rust;
@@ -23,8 +24,8 @@ impl std::fmt::Display for At {
 }
 ";
 
-/// Writes the helpers that a file calls, and those that others have `asked` for. `name` is the `.crn` file that a stop names. Without one it names the
-/// line of the Rust that called the helper.
+/// Writes the helpers that a file calls, and those that others have `asked` for. `name` is the
+/// `.crn` file that a stop names. Without one it names the line of the Rust that called the helper.
 pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bool) {
     let source = |helper: Helper| pointers::source(helper).unwrap_or_else(|| source(helper));
     let needed = &used(&module.helpers, &module.asked, &out.text, source);
@@ -32,40 +33,26 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
     // The name stands inside a text that has braces of its own.
     let name =
         name.map(|name| name.escape_debug().to_string().replace('{', "{{").replace('}', "}}"));
+    let placed = |source: String| match &name {
+        Some(_) if has_copied => with_at(&source),
+        Some(name) => source.replace("{FILE}", name),
+        None => without_line(&source),
+    };
 
-    let mut sources: Vec<String> = needed
-        .iter()
-        .map(|helper| {
-            let source = without_head(source(*helper));
-            match &name {
-                Some(_) if has_copied => with_at(&source),
-                Some(name) => source.replace("{FILE}", name),
-                None => without_line(&source),
-            }
-        })
-        .collect();
-
+    let sources = needed.iter().map(|helper| placed(without_head(source(*helper))));
+    let mut sources: Vec<String> = sources.collect();
     if has_copied && name.is_some() && sources.iter().any(|source| source.contains("line: At")) {
         sources.insert(0, AT_PLACE.to_owned());
     }
 
-    let handles = super::references::definitions(module);
+    let handles = references::definitions(module);
     let mut all = pointers::definitions(out.pointers, &out.text, needed, &handles);
     if module.needs.contexts {
-        let owner = module
-            .context_owner
-            .clone()
-            .or_else(|| (module.depth > 0).then(|| vec!["super"; module.depth].join("::")));
-        let source = match owner {
-            Some(path) => {
-                format!("#[allow(unused_imports)]\npub use super::{path}::__crn_contexts::*;\n")
-            }
-            None => without_head(include_str!("sources/contexts.rs")),
-        };
-        all.push(source);
+        all.push(contexts(module));
     }
     all.extend(handles);
     all.append(&mut sources);
+
     if all.is_empty() {
         return;
     }
@@ -76,9 +63,21 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
     out.line(0, &format!("\n{mark}mod crn {{"), None);
     out.line(1, all.join("\n").trim_end(), None);
     out.line(0, "}", None);
+
     if module.needs.contexts {
         out.line(0, "#[doc(hidden)]\n#[allow(unused_imports)]\npub mod __crn_contexts { pub use super::crn::{Prior, LocalPrior, Recorded, Contexts, io_previous, io_failed, Pending, Cleanup, during, closed}; }", None);
         out.line(0, "#[allow(unused_imports)]\npub use crn::Contexts;", None);
+    }
+}
+
+/// What errors keep of those before them: its Rust, or the module of the project that has it.
+fn contexts(module: &Module) -> String {
+    let above = || (module.depth > 0).then(|| vec!["super"; module.depth].join("::"));
+    match module.context_owner.clone().or_else(above) {
+        Some(path) => {
+            format!("#[allow(unused_imports)]\npub use super::{path}::__crn_contexts::*;\n")
+        }
+        None => without_head(include_str!("sources/contexts.rs")),
     }
 }
 

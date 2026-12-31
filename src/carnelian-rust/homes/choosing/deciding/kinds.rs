@@ -1,7 +1,7 @@
 //! Which kind each slot is. It begins with what costs least, and goes back to a pointer wherever a line
 //! shows that this would not do.
 
-use crate::contracts::Effects;
+use crate::contracts::{Effects, Use};
 use crate::homes::choosing::borrowing::Borrowing;
 use crate::homes::choosing::graph::{backwards, Graph};
 use crate::homes::choosing::ranges::Blocks;
@@ -11,6 +11,7 @@ use crate::homes::held::{Homes, Kind, Layer};
 use crate::homes::lent::guests;
 use crate::homes::reach::Reach;
 use crate::steps::{Body, Kind as Holds, Line, Make, Shape, Slot, Step};
+use crate::types::Type;
 
 /// One function, while its kinds are decided.
 pub struct Deciding<'a> {
@@ -87,7 +88,7 @@ fn finds_in_enums(body: &Body, step: &Step, found: &mut [bool]) {
 fn taken(body: &Body, uses: &[Uses]) -> Vec<bool> {
     let mut taken = vec![false; body.slots.len()];
     for &(slot, want) in uses.iter().flat_map(|line| &line.wants) {
-        taken[slot] |= want == Want::Use(crate::contracts::Use::Take);
+        taken[slot] |= want == Want::Use(Use::Take);
     }
     taken
 }
@@ -209,7 +210,7 @@ impl<'a> Deciding<'a> {
     pub fn sources(&self, slot: Slot) -> Vec<From> {
         let of = |(line, from): &(usize, From)| match from {
             // Some owns its content, or keeps a handle. It cannot be a reference to the option.
-            From::Same(other) if matches!(&self.body.slots[slot].ty, crate::types::Type::Maybe(ty) if **ty == self.body.slots[*other].ty) => {
+            From::Same(other) if matches!(&self.body.slots[slot].ty, Type::Maybe(ty) if **ty == self.body.slots[*other].ty) => {
                 if !self.behind[*line][*other] && self.kinds[*other] == Kind::Own {
                     From::New
                 } else {

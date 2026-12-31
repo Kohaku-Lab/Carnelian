@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use crate::types::names::raising;
 use crate::types::{Foreign, Type};
 
 /// A type that a function or a class leaves open, such as the `T` of `list[T]`.
@@ -63,12 +64,7 @@ impl fmt::Display for Signature {
         if self.gives != Type::None {
             write!(out, " -> {}", self.gives)?;
         }
-
-        if !self.raises.is_empty() {
-            let errors: Vec<_> = self.raises.iter().map(|e| crate::types::short(e)).collect();
-            write!(out, " raise {}", errors.join(", "))?;
-        }
-        Ok(())
+        out.write_str(&raising(&self.raises))
     }
 }
 

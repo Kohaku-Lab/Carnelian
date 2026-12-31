@@ -70,7 +70,7 @@ fn edges(causes: &mut Causes, body: &Body, lines: &[Line]) {
     }
 }
 
-/// The first possible error that may hold a thread-local cause across this boundary.
+/// What is said of a job whose error may hold something that stays on one thread.
 pub(super) fn blocked(program: &Program, body: &Body, step: &Step) -> Option<String> {
     let Step::Try { error, .. } = step else { return None };
     let Kind::Error(errors) = &body.slots[*error].kind else { return None };

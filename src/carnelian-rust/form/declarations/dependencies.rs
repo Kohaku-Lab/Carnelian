@@ -3,10 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::declarations::file::File;
-use crate::form::rust::{Helper, Module, Standard, StmtKind};
+use crate::form::nicer::Nicer;
+use crate::form::rust::{Expr, Helper, Module, Standard, StmtKind};
+use crate::form::tidy::each_block;
 use crate::layout;
-use crate::program::{is_public, ExprKind, Program, Stmt};
+use crate::program::{is_public, ExprKind, Function, Program, Stmt};
 use crate::source::SourceFile;
+use crate::types::{Size, Type};
 
 /// A standard module defines a public union only if it is not shared with the outer file.
 pub(super) fn library(
@@ -50,9 +53,9 @@ fn imports(program: &Program, lines: &[Stmt], traits: &mut BTreeSet<String>) {
 }
 
 /// Whether this module exposes its parse error directly or through a callback.
-fn mentions_parse(function: &crate::program::Function) -> bool {
-    let mentions = |ty: &crate::types::Type| {
-        matches!(ty, crate::types::Type::Function(sig)
+fn mentions_parse(function: &Function) -> bool {
+    let mentions = |ty: &Type| {
+        matches!(ty, Type::Function(sig)
         if sig.raises.iter().any(|e| e == "ParseError"))
     };
     function.raises.iter().any(|e| e == "ParseError")
@@ -136,7 +139,7 @@ impl File<'_> {
 
 /// Short local aliases for repeated, closed callable types. References keep their indirection.
 fn aliases(module: &mut Module, source: &str) -> Vec<(String, String)> {
-    let locals = crate::form::nicer::Nicer::chosen().names;
+    let locals = Nicer::chosen().names;
     let mut counts = BTreeMap::<String, usize>::new();
     signatures(module, locals, |ty| {
         *counts.entry(ty.to_owned()).or_default() += 1;
@@ -159,7 +162,7 @@ pub(super) fn closed(ty: &str) -> bool {
     let names = signature.split([' ', '(', ')', ',', '<', '>', '-', '&']);
     names.filter(|word| !word.is_empty()).all(|name| {
         matches!(name, "bool" | "i64" | "f64" | "str" | "String" | "Vec" | "Option")
-            || crate::types::Size::named(name).is_some()
+            || Size::named(name).is_some()
     })
 }
 
@@ -201,11 +204,11 @@ fn signatures<'a>(
         }
 
         f.wrapped.iter_mut().for_each(&mut check);
-        crate::form::tidy::each_block(&mut f.body, &mut |lines| {
+        each_block(&mut f.body, &mut |lines| {
             for line in lines {
                 let StmtKind::Let { ty: Some(ty), value, .. } = &mut line.kind else { continue };
                 // An inline closure has no type annotation at its binding.
-                if !matches!(value, Some(crate::form::rust::Expr::Function { .. })) {
+                if !matches!(value, Some(Expr::Function { .. })) {
                     check(ty);
                 }
             }

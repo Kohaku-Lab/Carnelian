@@ -138,7 +138,7 @@ impl Checker {
         derives
     }
 
-    /// A template handle does not supply a stable hash or order.
+    /// Refuses `Hash` and an order for a class that holds a template.
     fn template_derives(&mut self, of: &str, written: &[Name]) {
         let needs_key = |name: &&Name| matches!(name.text.as_str(), "Hash" | "Ord" | "PartialOrd");
         let Some(one) = written.iter().find(needs_key) else { return };

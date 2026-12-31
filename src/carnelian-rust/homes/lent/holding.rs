@@ -1,8 +1,8 @@
 //! Which objects somebody has after a step, as objects of their own.
 
-use crate::contracts::Use;
+use crate::contracts::{Iteration, Use};
 use crate::homes::choosing::operation;
-use crate::steps::{Body, Does, Link, Seen, Slot, Step, Way};
+use crate::steps::{Body, Does, Kind, Link, Seen, Slot, Step, Way};
 use crate::types::builtins::Method;
 use crate::types::Type;
 
@@ -10,7 +10,7 @@ use crate::types::Type;
 /// program are only lent to it.
 pub fn held(body: &Body, step: &Step, stays: &dyn Fn(&Does, usize) -> bool) -> Vec<Slot> {
     match step {
-        Step::Name { into, .. } if body.slots[*into].kind == crate::steps::Kind::Walk => vec![],
+        Step::Name { into, .. } if body.slots[*into].kind == Kind::Walk => vec![],
         Step::Name { place, .. } if place.path.is_empty() => vec![place.root],
         Step::Put { place, from } => {
             let key = place.path.last().and_then(|link| match link {
@@ -42,7 +42,7 @@ fn keeps<'a>(
     move |at| match (does, &row) {
         (Does::Function { .. } | Does::Method { .. } | Does::Static { .. }, _) => !stays(does, at),
         (Does::New { .. }, _) | (Does::Value, None) => true,
-        (Does::Iterate(action), _) if at == 0 => *action == crate::contracts::Iteration::Widen,
+        (Does::Iterate(action), _) if at == 0 => *action == Iteration::Widen,
         (_, Some(row)) => matches!(row.use_of(at), Use::Keep | Use::Take),
         // What a crate does with it stands in the call.
         (_, None) => false,

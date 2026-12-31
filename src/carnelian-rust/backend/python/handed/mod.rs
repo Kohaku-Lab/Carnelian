@@ -88,8 +88,3 @@ pub fn near(out: &mut Rust, one: &PyNear) {
     out.line(0, "", None);
     out.line(1, &filled(NEAR, &[("TYPE", data), ("BINDING", &one.binding)]), None);
 }
-
-/// Whether things stand right in a list or a dict of this type.
-pub fn has_parts(ty: &Type) -> bool {
-    ty.has(&|ty| ty.has_own_parts())
-}

@@ -4,10 +4,11 @@ use crate::check::checker::Checker;
 use crate::check::crates::Written;
 use crate::check::declarations::{Choice, NEW};
 use crate::check::near::BUILTIN;
+use crate::check::values::calls::forms::replaced_method;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
-use crate::syntax::tree;
+use crate::syntax::{tree, write_value};
 use crate::types::builtins::Function;
 use crate::types::{Size, Type};
 
@@ -37,7 +38,7 @@ impl Checker {
             _ => {
                 let value = self.value(callee);
                 if matches!(value.ty.bare(), Type::Function(_)) {
-                    let name = crate::syntax::write_value(callee);
+                    let name = write_value(callee);
                     return self.call_value(value, &name, args, call);
                 }
                 self.wrong(Kind::Type, callee.span, "only a function can be called");
@@ -237,7 +238,7 @@ impl Checker {
             _ => return None,
         };
 
-        let (label, write) = crate::check::values::calls::forms::replaced_method(&ty, &name.text)?;
+        let (label, write) = replaced_method(&ty, &name.text)?;
         self.wrong_type(name.span, format!("{ty} has no `{}`", name.text), label, write.to_owned());
         Some(self.not_called(args))
     }

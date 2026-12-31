@@ -3,7 +3,7 @@
 use crate::check::checker::Head;
 use crate::program::{Const, Expr, Param};
 use crate::types::builtins::ERRORS;
-use crate::types::{Named, Type};
+use crate::types::{Named, Signature, Type};
 
 /// The word that leads to what a file stands in.
 const ABOVE: &str = "super";
@@ -69,7 +69,7 @@ pub fn moved_type(path: &str, ty: &Type) -> Type {
 }
 
 /// The errors of a callback or an iterator, including the defining module's parse error.
-fn move_errors(path: &str, one: &mut crate::types::Signature) {
+fn move_errors(path: &str, one: &mut Signature) {
     one.raises.iter_mut().for_each(|name| *name = moved(path, name));
     one.failure = one.failure.take().map(|name| match name.as_str() {
         "crn::ParseError" => format!("{path}::ParseError"),

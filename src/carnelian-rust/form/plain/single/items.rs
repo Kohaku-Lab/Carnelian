@@ -50,7 +50,7 @@ impl Plain<'_> {
 
     /// What a stop here says first.
     fn stop_text(&self) -> Expr {
-        Expr::Text(self.places.said(self.span).trim_end_matches(": ").to_owned())
+        Expr::Text(self.places.site(self.span))
     }
 
     /// Whether a thing knows of names for what stands in it.

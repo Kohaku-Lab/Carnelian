@@ -5,6 +5,7 @@
 //! - `variables`: what each slot is called, where it begins, and whether it needs `mut`
 //! - `flow`: steps with lines of their own, and the ways out of them
 //! - `single`: steps without lines of their own
+//! - `together`: calls that run at the same time, and the cancellation of them
 //! - `places`: where a stop says that it was
 //! - `copies`: what the lines copy, for `carnelian explain`
 //! - `reasons`: why they have to

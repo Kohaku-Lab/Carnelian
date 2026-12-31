@@ -7,7 +7,6 @@ use crate::diagnostics::Kind;
 use crate::program::{Exit, ExprKind, Handler, Rescue, Source, Stmt, StmtKind, Try};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::types::builtins::ERRORS;
 
 /// The name that stands for every error.
 const EVERY: &str = "Exception";
@@ -72,7 +71,7 @@ impl Checker {
         StmtKind::Try(Box::new(Try { number, body, handlers, finally }))
     }
 
-    /// A pause in the body or a handler can start a cancellation through `finally`.
+    /// Checks the `finally` of a `try` whose body or handlers have a `yield`.
     fn check_pauses(&mut self, body: &[Stmt], handlers: &[Handler], finally: &[Stmt]) {
         if self.yields.is_none() || finally.is_empty() {
             return;
@@ -82,7 +81,7 @@ impl Checker {
         }
     }
 
-    /// A suspended producer bypasses the handlers outside its cleanup on cancellation.
+    /// Sends the errors of a cleanup on to whoever closes the iterator.
     fn producer_cleanup(&mut self, lines: &[Stmt]) {
         for line in lines {
             for value in line.values() {
@@ -102,14 +101,14 @@ impl Checker {
         }
     }
 
-    /// A suspended walk releases its sources even if it never reaches the next item.
+    /// The same for the sources of a walk with a `yield` in it.
     pub fn producer_walk(&mut self, source: &Source, body: &[Stmt]) {
         if self.yields.is_some() && suspended(body).is_some() {
             self.close_source(source);
         }
     }
 
-    /// Each side of a combined walk can fail on its last release.
+    /// Sends on the errors of closing each source of a walk.
     fn close_source(&mut self, source: &Source) {
         match source {
             Source::Iter { of, fails: Some(f), .. } => {
@@ -122,7 +121,7 @@ impl Checker {
         }
     }
 
-    /// A handler inside the cleanup still catches its errors. One outside cannot.
+    /// Sends on errors of closing that no handler in the cleanup catches.
     fn close_errors(&mut self, exit: Exit, raises: &[String], how: &Rescue, span: Span) {
         let Exit::Try(number) = exit else { return };
         if !self.tries.iter().any(|one| one.number == number) {
@@ -267,12 +266,6 @@ impl Checker {
         }
         lines
     }
-
-    /// Whether a name is that of an error.
-    fn is_error_name(&self, name: &str) -> bool {
-        let local = self.errors.contains(&self.full(name)) || self.is_taken_error(name);
-        local || ERRORS.contains(&name)
-    }
 }
 
 /// What is known where all of these ways meet.
@@ -283,7 +276,7 @@ fn met(ways: Vec<State>) -> Option<State> {
     })
 }
 
-/// The first suspension nested inside a cleanup.
+/// The first `yield` in these lines, or in the blocks below them.
 fn suspended(lines: &[Stmt]) -> Option<Span> {
     lines.iter().find_map(|line| match line.kind {
         StmtKind::Yield(_) => Some(line.span),

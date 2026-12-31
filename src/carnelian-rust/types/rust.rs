@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::stdlib::ROOT;
+use crate::types::short;
 
 /// What kind of Rust item a user name stands for.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -121,7 +122,7 @@ pub fn reference(name: &str) -> String {
 
 /// The error type of a function or a producer, qualified by its class for a method.
 pub fn error_name(function: &str, class: Option<&str>) -> String {
-    let mut name = class.map(crate::types::short).unwrap_or_default().to_owned();
+    let mut name = class.map(short).unwrap_or_default().to_owned();
     for part in function.split('_') {
         let mut chars = part.chars();
         if let Some(first) = chars.next() {

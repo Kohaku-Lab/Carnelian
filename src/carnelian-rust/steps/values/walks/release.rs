@@ -7,7 +7,7 @@ use crate::steps::{Does, Line, Slot, Step};
 use crate::types::Type;
 
 impl Writer {
-    /// The releases from left to right, ready to nest in acquisition order.
+    /// A release for each iterator that a walk asks, from left to right.
     pub(super) fn releases(&mut self, walk: &Walk<'_>) -> Vec<(Slot, Vec<Line>)> {
         match walk {
             Walk::Next { walk, fails, .. } => {
@@ -29,7 +29,7 @@ impl Writer {
         }
     }
 
-    /// Each source has its own exit, so an error closing one still retires the others.
+    /// Puts a scope around a walk for each of its iterators.
     pub(super) fn walk_scope(&mut self, step: Step, cleanup: Vec<(Slot, Vec<Line>)>) {
         self.push(step);
         for (slot, closes) in cleanup.into_iter().rev() {

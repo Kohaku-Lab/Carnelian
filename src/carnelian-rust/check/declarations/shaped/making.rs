@@ -10,7 +10,7 @@ use crate::check::flow::given_everywhere;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::source::Span;
 use crate::syntax::tree::{
-    Arg, Class, Expr, ExprKind, Function, Item, Name, Param, Stmt, StmtKind, TypeName,
+    Arg, Class, Expr, ExprKind, Function, Item, MethodKind, Name, Param, Stmt, StmtKind, TypeName,
 };
 
 /// The name of the method that makes an object.
@@ -26,8 +26,7 @@ pub fn makers(checker: &mut Checker, items: &mut [Item]) {
             continue;
         };
         let Some(at) = class.methods.iter().position(|method| {
-            method.name.text == INIT
-                && method.method_kind == crate::syntax::tree::MethodKind::Instance
+            method.name.text == INIT && method.method_kind == MethodKind::Instance
         }) else {
             continue;
         };
@@ -158,7 +157,7 @@ fn not_whole(span: Span) -> Diagnostic {
     wrong.or("do this in a function that makes one", "def made(...):")
 }
 
-/// The type of a field for the name that has its value before there is an object. A name says no `own`.
+/// The type of a field, without `own`, for the name that has its value before there is an object.
 fn local_type(field: &Param) -> TypeName {
     TypeName { is_own: false, ..field.ty.clone() }
 }

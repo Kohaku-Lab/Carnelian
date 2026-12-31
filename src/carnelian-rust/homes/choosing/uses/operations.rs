@@ -1,6 +1,7 @@
 //! The contract shared by the caller's storage decisions and the Rust of an operation.
 
 use crate::contracts::{of_function, of_method, of_operator, Contract, Gives, Moves, Runs, Use};
+use crate::imports::Shape;
 use crate::program::{Comparison, Op};
 use crate::steps::{Body, Does, Seen, Slot};
 use crate::types::Type;
@@ -198,8 +199,8 @@ fn walk(first: &Type) -> Contract {
 }
 
 /// One step of a Rust iterator, including a possible error in its item.
-fn next(fails: bool, item: Option<&crate::imports::Shape>, first: &Type, gives: &Type) -> Contract {
-    let lends = matches!(item, Some(crate::imports::Shape::TypeRef(..)))
+fn next(fails: bool, item: Option<&Shape>, first: &Type, gives: &Type) -> Contract {
+    let lends = matches!(item, Some(Shape::TypeRef(..)))
         && gives.bare().foreign().is_some_and(|ty| !ty.is_clone);
     let from = match (lends, first.yields_owned()) {
         (true, _) => Gives::Part(0),

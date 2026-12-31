@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::types::Type;
+use crate::types::{Named, Type};
 
 /// A type of a crate, with what a program has to know about its values.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -47,8 +47,8 @@ impl Type {
 
 impl Foreign {
     /// The enum information used to check its variants in a pattern.
-    pub fn enum_name(&self) -> crate::types::Named {
-        crate::types::Named {
+    pub fn enum_name(&self) -> Named {
+        Named {
             name: self.path.clone(),
             members: vec![],
             is_plain: self.is_copy,

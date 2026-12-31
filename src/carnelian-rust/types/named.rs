@@ -6,7 +6,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use crate::syntax::tree::OWN;
-use crate::types::Type;
+use crate::types::{short, Type};
 
 /// A class has the same identity wherever its path points to the same declaration.
 #[derive(Clone, Debug)]
@@ -21,7 +21,7 @@ impl ClassName {
     /// The name assigned at the declaration, with the path used by this module.
     pub fn of(path: &str, is_error: bool, taken: &std::collections::HashSet<String>) -> Arc<Self> {
         use crate::types::rust::{choose, RustKind};
-        let rust = choose(crate::types::short(path), RustKind::Type, taken);
+        let rust = choose(short(path), RustKind::Type, taken);
         Arc::new(Self { path: path.to_owned(), is_error, rust })
     }
 }

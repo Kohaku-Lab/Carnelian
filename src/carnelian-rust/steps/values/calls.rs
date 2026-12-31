@@ -1,8 +1,8 @@
 //! Calls: what one does, and the slots that it does it with.
 
 use crate::program::{Expr, ExprKind, Piece, Spec};
-use crate::steps::writer::{own_result, Writer};
-use crate::steps::{Does, LentBy, Slot, Step, Way};
+use crate::steps::writer::Writer;
+use crate::steps::{Does, Slot, Step, Way};
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
@@ -31,36 +31,6 @@ fn viewed(args: &[Expr], from: usize) -> Vec<usize> {
 fn lent(args: &[Expr], from: usize) -> Vec<usize> {
     let args = args.iter().zip(from..);
     args.filter(|(arg, _)| matches!(arg.kind, ExprKind::Lend(_))).map(|(_, at)| at).collect()
-}
-
-/// What a call gives itself, with no pointer to it, if it does.
-pub fn gives_own(value: &Expr) -> Option<Type> {
-    use crate::program::Iteration::{Default, Next, Optional};
-
-    let own = match &value.kind {
-        ExprKind::Iterate(Default | Next | Optional, args) if args[0].ty.yields_owned() => {
-            return Some(value.ty.clone());
-        }
-        ExprKind::Method { method: Method::Pop, of, .. } if of.ty.has_own_parts() => {
-            return Some(value.ty.clone());
-        }
-        ExprKind::Call { gives_own, .. } | ExprKind::CallMethod { gives_own, .. } => gives_own,
-        ExprKind::CallStatic(one) => &one.gives_own,
-        _ => &None,
-    };
-    own_result(own)
-}
-
-/// The function that only lends what a call gives, if it does.
-pub fn lent_by(value: &Expr) -> Option<LentBy> {
-    let (name, lent) = match &value.kind {
-        ExprKind::Call { function, lent, .. } => (function, lent),
-        ExprKind::CallMethod { name, lent, .. } => (name, lent),
-        ExprKind::CallStatic(one) => (&one.name, &one.lent),
-        _ => return None,
-    };
-    let name = name.rsplit('.').next().unwrap_or_default().to_owned();
-    lent.as_ref().map(|lent| LentBy { name, is_list: lent.is_list })
 }
 
 impl Writer {

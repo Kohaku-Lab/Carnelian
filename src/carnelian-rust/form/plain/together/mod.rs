@@ -1,4 +1,11 @@
-//! Independent calls with a single point of return.
+//! Calls that run at the same time.
+//!
+//! - `threads`: calls without `await`, each on a thread but the last
+//! - `group`: calls with `await`, all on the thread of the caller
+//! - `batch`: a comprehension whose items are worked out at the same time
+//! - `errors`: what a row of it gives where one of its calls fails
+//! - `cancel`: how a function that waits is told to stop
+//! - `cleanup`, `draining`: errors of closing in a group, and in the rows of a comprehension
 
 mod batch;
 mod cancel;
@@ -19,17 +26,22 @@ use crate::steps::{Line, Slot};
 /// The group state of the function being written.
 #[derive(Default)]
 pub(super) struct Jobs {
+    /// The slots of callbacks that can go to another thread.
     pub threaded: BTreeSet<Slot>,
+    /// Whether a group can cancel the function.
     pub cooperative: bool,
+    /// Whether the lines at hand close a scope, where a cancellation does not reach.
     pub shielded: bool,
+    /// Whether they are those of a row of a comprehension.
     pub row: bool,
+    /// The case for the error of each call in a row, by its line.
     pub tags: HashMap<usize, String>,
     pub scope: Option<(String, String, String)>,
     pub joined: HashMap<usize, String>,
 }
 
 impl Jobs {
-    /// Which stored callbacks have a representation that can cross threads.
+    /// The state for a function, with its callbacks that can cross threads.
     pub fn new(program: &Program, name: &str, class: Option<&str>) -> Self {
         let threaded = program.threaded.get(&name_of(name, class)).cloned().unwrap_or_default();
         Self { threaded, ..Self::default() }

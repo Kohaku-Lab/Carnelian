@@ -6,7 +6,8 @@
 use crate::source::Span;
 use crate::syntax::tree::walk::expr::{visit_case, visit_expr, visit_pattern};
 use crate::syntax::tree::{
-    Case, Class, Expr, Function, Name, Param, Pattern, Stmt, StmtKind, TypeForm, TypeName,
+    Arm, Case, Class, Expr, Function, Handler, Name, Param, Pattern, Stmt, StmtKind, TypeForm,
+    TypeName, WithItem,
 };
 
 /// Callbacks invoked while walking a syntax tree mutably.
@@ -186,11 +187,7 @@ fn visit_for(
 }
 
 /// Walks a `with` statement mutably.
-fn visit_with(
-    items: &mut [crate::syntax::tree::WithItem],
-    body: &mut [Stmt],
-    visit: &mut impl VisitMut,
-) {
+fn visit_with(items: &mut [WithItem], body: &mut [Stmt], visit: &mut impl VisitMut) {
     for item in items {
         visit_expr(&mut item.value, visit);
         item.name.iter_mut().for_each(|n| visit.new_name(n));
@@ -201,7 +198,7 @@ fn visit_with(
 /// Walks a `try` statement mutably.
 fn visit_try(
     body: &mut [Stmt],
-    handlers: &mut [crate::syntax::tree::Handler],
+    handlers: &mut [Handler],
     otherwise: &mut [Stmt],
     finally: &mut [Stmt],
     visit: &mut impl VisitMut,
@@ -217,11 +214,7 @@ fn visit_try(
 }
 
 /// Walks a `match` statement mutably.
-fn visit_match(
-    subject: &mut Expr,
-    arms: &mut [crate::syntax::tree::Arm],
-    visit: &mut impl VisitMut,
-) {
+fn visit_match(subject: &mut Expr, arms: &mut [Arm], visit: &mut impl VisitMut) {
     visit_expr(subject, visit);
     for arm in arms {
         visit_case(&mut arm.case, visit);

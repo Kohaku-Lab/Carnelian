@@ -87,9 +87,7 @@ impl Checker {
         });
         let takes: Vec<Taken> = takes.collect();
 
-        let yields = gives.is_some_and(|one| {
-            matches!(one.form, crate::syntax::tree::TypeForm::Iteration { yields: true, .. })
-        });
+        let yields = gives.is_some_and(TypeName::yields);
         let mut gives = gives.map_or(Type::None, |one| self.type_of(one));
         let mut raises = raises;
         if let (true, Type::Iterator(iter)) = (yields, &mut gives) {

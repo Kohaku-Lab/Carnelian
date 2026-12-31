@@ -8,7 +8,7 @@ use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Held, Kind, Layer, Opened};
 use crate::homes::reach::{is_behind, is_object};
 use crate::steps::Slot;
-use crate::types::Type;
+use crate::types::{is_of_project, Type};
 
 /// The borrows of a function, by the kinds of now.
 pub struct Borrowing {
@@ -55,7 +55,7 @@ impl Borrowing {
             leads.any(|(root, is_inside)| {
                 let ty = &of.body.slots[*root].ty;
                 let data = matches!(ty, Type::Rust(one) if one.stored.is_empty())
-                    || matches!(ty, Type::Class(n, _) if crate::types::is_of_project(n));
+                    || matches!(ty, Type::Class(n, _) if is_of_project(n));
                 *is_inside && data || !is_inside && of.kinds[*root] == Kind::Own
             })
         };
@@ -248,7 +248,7 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
     let is_borrow = |slot: Slot| matches!(of.kinds[slot], Kind::View(_) | Kind::Change(_));
     let mut found = Vec::new();
     let is_alone = matches!(of.kinds[slot], Kind::Change(_)) && of.is_guess(slot);
-    // A producer walk owns its handle, even when it came from a borrowed cell.
+    // The handle of a walk over an iterator.
     let kept = &of.body.slots[slot];
     let carries = kept.ty.foreign().is_some_and(|one| one.borrows)
         || kept.kind == crate::steps::Kind::Walk && !matches!(kept.ty, Type::Iterator(_));
@@ -269,8 +269,8 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
             };
 
             for root in roots {
-                let own_option = of.kinds[root] == Kind::Own
-                    && matches!(of.body.slots[root].ty, crate::types::Type::Maybe(_));
+                let own_option =
+                    of.kinds[root] == Kind::Own && matches!(of.body.slots[root].ty, Type::Maybe(_));
                 let is_inside = is_inside && !own_option;
                 // A borrow of the data itself, or a second name for a borrow, is that borrow.
                 let is_data =

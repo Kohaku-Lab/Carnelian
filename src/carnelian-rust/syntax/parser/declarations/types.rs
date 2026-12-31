@@ -4,6 +4,7 @@ use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
 use crate::syntax::tree::{Generic, Name, TypeForm, TypeName};
+use crate::syntax::write_type;
 
 impl Parser {
     /// Reads a type, with the types in its brackets.
@@ -11,7 +12,7 @@ impl Parser {
         self.read_type(true)
     }
 
-    /// The outermost `raise` of a function result belongs to the function itself.
+    /// Reads a type. Unless it is `nested`, a `raise` behind it is left for the function.
     fn read_type(&mut self, nested: bool) -> Parsed<TypeName> {
         let mut first = self.single_type()?;
         if let TypeForm::Iteration { raises, grouped: false, .. } = &mut first.form {
@@ -103,14 +104,14 @@ impl Parser {
         Ok(ty)
     }
 
-    /// A result whose own errors cannot be confused with the function's errors.
+    /// The type behind the `->` of a function.
     pub fn result_type(&mut self) -> Parsed<TypeName> {
         let ty = self.given_type()?;
         if let TypeForm::Function { raises, grouped: false, .. } = &ty.form {
             if !raises.is_empty() {
                 let why = "`raise` could belong to this function or the one it returns";
                 let wrong = Diagnostic::new(Wrong::Syntax, ty.name.span, why);
-                let write = format!("-> ({})", crate::syntax::write_type(&ty));
+                let write = format!("-> ({})", write_type(&ty));
                 return self.fail(wrong.or("group the returned function type", write));
             }
         }
@@ -142,7 +143,7 @@ impl Parser {
 
         let next = |n: usize| self.tokens.get(self.at + n).map(|token| &token.kind);
         if let (Some(Kind::Word(error)), Some(Kind::Mark("," | ")"))) = (next(1), next(2)) {
-            let write = format!("({}, {error})", crate::syntax::write_type(&ty));
+            let write = format!("({}, {error})", write_type(&ty));
             let why = "multiple errors in a parameter need parentheses around the function type";
             let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, why);
             return self.fail(wrong.or("group the function type", write));

@@ -5,7 +5,7 @@ use crate::check::crates::Written;
 use crate::check::declarations::{BEFORE, BEGIN, ENTERED, GIVEN, LEFT, OPEN};
 use crate::check::flow::Binding;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Expr, ExprKind, StmtKind};
+use crate::program::{Expr, ExprKind, Iteration, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
@@ -118,11 +118,11 @@ impl Checker {
         false
     }
 
-    /// Closing the original manager, iterator or Rust resource on leaving `with`.
+    /// What runs at the end of a `with`: `__exit__`, or the end of an iterator or a Rust value.
     fn left(&mut self, held: &tree::Expr, said: &tree::Expr, span: Span) -> (ExprKind, Type) {
         let of = self.value(held);
         if matches!(of.ty, Type::Iterator(_)) {
-            return self.iterating(crate::program::Iteration::Close, vec![of], Type::None, span);
+            return self.iterating(Iteration::Close, vec![of], Type::None, span);
         }
         if let Some(head) = self.method_of(&of.ty, "__exit__") {
             return self.exit_call(of, head, span);

@@ -1,5 +1,7 @@
 //! What one operation does with what it gets, and how Rust writes it.
 
+use crate::types::{Signature, Type};
+
 /// What the caller does with a producer handle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Iteration {
@@ -111,30 +113,30 @@ impl Contract {
         Self { uses, moves, gives, shares, borrows, runs: &[], fails, rust }
     }
 
-    /// A manual request consumes its private handle, not other names for that iterator.
-    pub fn iteration(action: Iteration, first: &crate::types::Type) -> Self {
-        use Iteration::*;
+    /// A request to an iterator.
+    pub fn iteration(action: Iteration, first: &Type) -> Self {
         let gives = match action {
-            Close | Release => Gives::Nothing,
-            Next | Optional | Default if first.yields_owned() => Gives::New,
+            Iteration::Close | Iteration::Release => Gives::Nothing,
+            Iteration::Next | Iteration::Optional | Iteration::Default if first.yields_owned() => {
+                Gives::New
+            }
             _ => Gives::Pointer,
         };
 
         let row = Self::of("{iterate}").uses(&[Use::Keep]).gives(gives).runs(&[Runs::Calls]);
-        match first {
-            crate::types::Type::Iterator(one) if !one.raises.is_empty() && action != Widen => {
-                row.fails()
-            }
-            _ => row,
+        if first.is_fallible_iterator() && action != Iteration::Widen {
+            row.fails()
+        } else {
+            row
         }
     }
 
-    /// The two fresh lists in a template literal. Each list already keeps its items.
+    /// A template of its two lists.
     pub fn template() -> Self {
         Self::of("carnelian_std::Template::new({0}, {1})").uses(&[Use::Take]).gives(Gives::Shared)
     }
 
-    /// A read-only sequence lent by the template until its last use.
+    /// One of the two sequences of a template, which stay with it.
     pub fn sequence() -> Self {
         Self { borrows: vec![0], ..Self::of("").gives(Gives::Part(0)) }
     }
@@ -146,8 +148,8 @@ impl Contract {
         Self { uses, moves, gives: Gives::Nothing, ..Self::of(rust) }
     }
 
-    /// A function value runs user code and may retain any argument after the callee.
-    pub fn callback(signature: &crate::types::Signature) -> Self {
+    /// A call of a function value.
+    pub fn callback(signature: &Signature) -> Self {
         let call =
             Self::of("").uses(&[Use::Look, Use::Keep]).gives(Gives::Pointer).runs(&[Runs::Calls]);
         if signature.raises.is_empty() {

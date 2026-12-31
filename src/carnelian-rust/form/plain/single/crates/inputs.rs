@@ -4,6 +4,7 @@ use super::conversions::{has_handle, mapped};
 use crate::contracts::{crate_use, to_rust, Conversion, Use};
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper};
+use crate::homes::is_object;
 use crate::imports::{Closure, Shape};
 use crate::program::{self, ExprKind};
 use crate::steps::Slot;
@@ -148,7 +149,7 @@ impl Plain<'_> {
             return self.no_rust("a Rust vector without an element type");
         };
 
-        if matches!(shape, Shape::Open(_)) && crate::homes::is_object(item)
+        if matches!(shape, Shape::Open(_)) && is_object(item)
             || matches!(shape, Shape::OwnText | Shape::OwnBytes)
         {
             return value.receiver().method("to_vec", vec![]);

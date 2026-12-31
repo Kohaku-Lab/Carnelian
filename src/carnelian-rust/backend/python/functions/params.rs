@@ -56,15 +56,6 @@ pub fn given(param: &PyParam) -> String {
     }
 }
 
-/// The class that holds the objects of a Rust type. It stands in the binding of the file with that type.
-fn holder(rust: &str) -> String {
-    let own = rust.strip_prefix("super::").unwrap_or(rust);
-    match (own.contains("::"), rust.rsplit_once("::")) {
-        (true, Some((file, name))) => format!("{file}::python::{name}"),
-        _ => own.to_owned(),
-    }
-}
-
 /// `name: type`, as the function takes it from Python.
 pub fn taken(param: &PyParam, delayed: bool) -> String {
     let (name, rust) = (&param.name, &param.rust);
@@ -78,16 +69,14 @@ pub fn taken(param: &PyParam, delayed: bool) -> String {
     if delayed && later(param) {
         return format!("{name}: crn::Later<{rust}>");
     }
-    let class = holder(rust);
 
     match param.way {
-        Way::Value | Way::Look | Way::Maybe if param.is_given() => {
+        Way::Value | Way::Look if param.is_given() => {
             format!("{name}: crn::Given<{rust}>")
         }
-        Way::Value | Way::Look | Way::Maybe | Way::ChangedObject => format!("{name}: {rust}"),
+        Way::Value | Way::Look | Way::ChangedObject => format!("{name}: {rust}"),
         Way::Placed(_) => format!("{name}: crn::Handed<{rust}>"),
         Way::Text => format!("{name}: &str"),
-        Way::Object => format!("{name}: pyo3::PyRef<'_, {class}>"),
         Way::ChangedList => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyList>"),
         Way::ChangedDict => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyDict>"),
         Way::ChangedSet => format!("{name}: &pyo3::Bound<'_, pyo3::types::PySet>"),

@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Mode, Param};
+use crate::program::{Mode, Param, Passing};
 use crate::syntax::tree::{Function, Name, Op};
 use crate::types::Type;
 
@@ -124,9 +124,7 @@ fn is_written_like(row: &Row, of: &str, head: &Head, gives_itself: bool) -> bool
     let is_same = |one: &Param| one.ty.key() == Some(of) || matches!(one.ty, Type::Param(_));
     let is_other = !row.head.contains("other: Self") || head.params.first().is_some_and(is_same);
     let is_simple = |one: &Param| {
-        one.mode == Mode::Read
-            && one.default.is_none()
-            && one.passing == crate::program::Passing::Either
+        one.mode == Mode::Read && one.default.is_none() && one.passing == Passing::Either
     };
     let may_change = row.head.contains("mutable self") || head.receiver != Some(Mode::Mutable);
 

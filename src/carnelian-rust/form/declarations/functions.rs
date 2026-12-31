@@ -24,7 +24,7 @@ impl File<'_> {
         made
     }
 
-    /// Imported decorators may expect a different enum for the same set of errors.
+    /// The decorators above a function, and what converts between their errors and its own.
     fn decorators(
         &self,
         one: &program::Function,
@@ -51,7 +51,7 @@ impl File<'_> {
         }).collect()
     }
 
-    /// A second entry point for a call that an enclosing group can cancel.
+    /// The version of an async function that a group can cancel.
     pub fn cancellable(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
         let mut made = self.head(one, class);
         made.name = format!("__crn_wait_{}", made.name.trim_start_matches("r#"));
@@ -61,7 +61,7 @@ impl File<'_> {
         made.raises = false;
 
         (self.body)(one, class, &mut made, &mut self.helpers, &mut self.shown);
-        if self.program.cleanup.contains_key(&crate::homes::name_of(&one.name, class)) {
+        if self.program.cleanup.contains_key(&name_of(&one.name, class)) {
             made.params.push(rust::Param {
                 name: "__crn_cleanup".into(),
                 ty: "&std::cell::RefCell<Option<Box<dyn std::error::Error>>>".into(),
@@ -130,9 +130,12 @@ impl File<'_> {
     /// The public result, including the factory's own name for shared iteration errors.
     fn return_type(&self, one: &program::Function, error: Option<&str>) -> Option<String> {
         match (&one.gives, error) {
-            (Type::Function(sig), _) if self.program.producers.values().any(|n| *n == one.name) => {
+            (Type::Function(sig), _)
+                if self.program.threaded_makers.values().any(|n| *n == one.name) =>
+            {
                 Some(layout::thread_callback(sig))
             }
+
             (Type::Iterator(sig), Some(name)) if one.yields => {
                 let mut sig = sig.clone();
                 sig.failure = Some(name.to_owned());

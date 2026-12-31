@@ -19,7 +19,7 @@ impl Checker {
             one.can.stays = is_of_crate && is_only_lent(function, &one.name);
         }
 
-        let (mut params, (own, view)) = self.with_open(&generics, |checker| {
+        let (params, (own, view)) = self.with_open(&generics, |checker| {
             let gives = function.gives.as_ref().map(|written| {
                 let (own, view) = checker.result_type(written);
                 let gives = own.settled();
@@ -41,7 +41,7 @@ impl Checker {
         let (own, raises) = self.factory_result(function, own, &params);
         let gives = own.settled();
         let gives_own = (own != gives).then(|| Box::new(own.held().clone()));
-        self.owned_parameters(function, &gives, &mut params);
+        self.kept_callbacks(function, &gives, &params);
         let no_args = function.receiver.is_none() && function.params.is_empty();
         let test = no_args && function.name.text.starts_with("test_");
         let is_test = test && generics.is_empty() && gives == Type::None;
@@ -78,7 +78,7 @@ impl Checker {
         loop {
             self.found.truncate(found);
             self.left_out.clear();
-            self.missing_callbacks.clear();
+            self.callback_issues.clear();
             self.again = false;
 
             let lines = self.with_open(&head.generics, |checker| {

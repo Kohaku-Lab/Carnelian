@@ -159,7 +159,7 @@ fn invalid(
         }
 
         let moves = |(s, how): &(Slot, Want)| {
-            *s == root && matches!(how, Want::Use(Use::Change | Use::Take))
+            *s == root && matches!(how, Want::Use(how) if how.exclusive())
         };
         if using.wants.iter().any(moves) {
             return true;

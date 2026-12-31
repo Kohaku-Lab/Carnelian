@@ -3,7 +3,6 @@
 use std::collections::BTreeSet;
 
 use crate::backend::python::exports::outside;
-use crate::backend::python::handed::has_parts;
 use crate::backend::python::template::filled;
 use crate::backend::rust::Rust;
 use crate::form::rust::Binding;
@@ -24,7 +23,7 @@ pub fn values(out: &mut Rust, one: &Binding) {
         found.inside(param.ty.held());
     }
     let gives = one.all_functions().map(|one| &one.gives);
-    gives.filter(|ty| has_parts(ty)).for_each(|ty| found.inside(ty));
+    gives.filter(|ty| ty.holds_own_parts()).for_each(|ty| found.inside(ty));
 
     for (source, all) in [(VALUE, found.values), (KEY, found.keys)] {
         for ty in all {

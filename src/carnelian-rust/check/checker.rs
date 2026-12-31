@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use crate::check::crates::Taken;
 use crate::check::declarations::Contract;
-use crate::check::failing::{Catching, Caught};
-use crate::check::flow::{Binding, Entered, Loop, Mention, State};
+use crate::check::failing::{CallbackIssue, Catching, Caught};
+use crate::check::flow::{Binding, Entered, KnownPlace, Loop, Mention, State};
 use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
 use crate::check::statements::Empty;
@@ -18,8 +18,9 @@ use crate::program::{
     Const, CopiedSpan, Expr, ExprKind, MethodKind, Mode, Param, Role, VarId, Variable,
 };
 use crate::source::{SourceFile, Span};
+use crate::stdlib::Direction;
 use crate::syntax::tree;
-use crate::types::{Named, Type, TypeParam};
+use crate::types::{ClassName, Named, Type, TypeParam};
 
 /// Each cancellation failure, with its origin if it cannot carry earlier errors.
 pub type Cleanup = BTreeMap<String, Option<(Arc<SourceFile>, Span)>>;
@@ -73,7 +74,7 @@ pub struct Checker {
     pub shown: Vec<String>,
     /// The names of the classes, which are known before their heads are.
     pub classes: HashSet<String>,
-    pub class_names: HashMap<String, std::sync::Arc<crate::types::ClassName>>,
+    pub class_names: HashMap<String, std::sync::Arc<ClassName>>,
     /// The types that stand in the brackets of what is read, and those of each class.
     pub open: HashMap<String, TypeParam>,
     pub open_classes: HashMap<String, Vec<TypeParam>>,
@@ -93,7 +94,7 @@ pub struct Checker {
     pub own_blueprints: Vec<tree::Class>,
     /// Classes needing `any`, record conversions, cross-file `Repr`, type tests, or Serde collections.
     pub any_classes: BTreeSet<String>,
-    pub records: BTreeSet<(String, crate::stdlib::Direction)>,
+    pub records: BTreeSet<(String, Direction)>,
     pub repr_classes: BTreeSet<String>,
     pub shown_args: BTreeSet<Type>,
     pub tests_types: bool,
@@ -120,7 +121,7 @@ pub struct Checker {
     /// The alternatives and target of each `isinstance` test on a union.
     pub union_tests: HashMap<usize, (Vec<Type>, Type)>,
     /// Facts invalidated by the right side of a short-circuit condition.
-    pub invalidated: HashMap<usize, Vec<crate::check::flow::KnownPlace>>,
+    pub invalidated: HashMap<usize, Vec<KnownPlace>>,
     pub enums: HashMap<String, Named>,
     pub variants: HashMap<String, Vec<(String, Head)>>,
     /// The values that have a name in the whole file.
@@ -211,9 +212,10 @@ pub struct Checker {
     pub caught: Vec<Caught>,
     /// The first variable of the function in a function that is read. Those before it are not its own.
     pub sealed: Option<usize>,
-    /// The current callback and errors still waiting for a receiving signature.
+    /// Where the callback at hand stands.
     pub callback_site: Option<usize>,
-    pub missing_callbacks: HashMap<usize, Vec<crate::check::failing::Missing>>,
+    /// By that place, the errors of callbacks whose type is not known yet.
+    pub callback_issues: HashMap<usize, Vec<CallbackIssue>>,
     /// Where the first `return` of such a function stands, and what that gives.
     pub guessed: Option<(Span, Type)>,
     /// The variables that the loops at hand change while they go on, each with its name.

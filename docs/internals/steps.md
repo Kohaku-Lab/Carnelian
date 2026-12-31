@@ -11,7 +11,7 @@ happen is decided here and nowhere else.
 
 ## What a step is
 
-`steps/step.rs` has all of them. A `Body` is a list of slots and a list of lines. The variables of the function are the
+`steps/step/line.rs` has all of them. A `Body` is a list of slots and a list of lines. The variables of the function are the
 first slots, with the same numbers. Every other value gets a slot of its own, and a step only names slots.
 
 ```python
@@ -35,14 +35,70 @@ put t3.hp = t5
 | `Call`, `Try` | one thing (`Does`), which may fail in a `Try` |
 | `Choose`, `Open` | one of two ways, by a truth or by how a value is made |
 | `Loop`, `Scope`, `Catch` | lines that something leaves |
-| `Leave` | the only way out: behind a loop, to its next round, to the caller, to a `try`, or a stop |
+| `Leave` | goes [somewhere else](#ways-out) |
+| `Suspend` | gives an item of an iterator, and waits until somebody asks for the next one |
+| `Together` | calls that run [at the same time](#at-the-same-time), one for each line |
+| `Batch` | the same for each item of a comprehension |
 | `Rust` | lines of a `rust:` block, as they were written |
 
 A `Place` is a slot and the links from there: a field, a part of a tuple, an item, a key. The number or the key of a link
 is a slot too, so a place does not change while something else is worked out.
 
-A `Scope` has the lines `closes`, for `finally` and what is built on it. They stand there once. `form` writes them on every
-way out, after the value that leaves was worked out.
+A `Scope` has the lines `closes`, for `finally`, for what is built on it, and for the end of an iterator that a loop goes
+through (`values/walks/release.rs`). They stand there once, and run on every way out, after the value that leaves was worked
+out. How often `form` writes them is [its own question](form.md#closing-a-scope-once).
+
+## Ways out
+
+A `Way` says where a `Leave` goes:
+
+| `Way` | Goes | Runs `closes` |
+|---|---|---|
+| `Behind(n)`, `Again(n)` | behind a loop or a scope, or to the next round of a loop | yes |
+| `Caller` | to the caller, with a value | yes |
+| `Failed(exit)` | to a `try` or to the caller, with an error | yes |
+| `Cancelled` | out of the function, past every `except` | yes |
+| `Stop` | the program ends | no |
+| `Never` | nowhere: these lines are not reached | no |
+
+A scope can be left in three manners, and `__exit__(self, failed, error)` tells them apart:
+
+| The block | `failed`, `error` |
+|---|---|
+| came to its end, or left by `return`, `break` or `continue`, or handled its error itself | `False`, `None` |
+| left with an error | `True`, the error |
+| was cancelled | `True`, `None` |
+
+Nobody writes `Cancelled`. It can happen at a `Suspend`, when somebody closes the iterator, and at everything that waits,
+when another call of a group fails. `Step::waits` says what waits: an `await`, a `Together` whose calls do, a `Batch` that
+does. `Step::cancelled` gives the way out that such a step has beside the ones that stand there, and whoever follows all
+ways through a function has to ask for it.
+
+## At the same time
+
+A `together` block becomes the steps of all arguments, one `Together` with a call in each line, and then the names for the
+results. So nothing runs until every argument is there, and no name has a result before all of them have. Without `await` each
+call but the last gets a thread, and the last runs on that of the caller.
+
+A `Batch` has its `input` as a list that is complete before the first item is worked out. `params` are new slots for one
+item, and `work` puts one result `into` the list. The results keep the order of the items.
+
+`statements/cancel.rs` finds the functions that a group may cancel, directly or through others: `form` writes them a second
+time.
+
+## Iterators
+
+A function with a `yield` gives an iterator when it is called, and its lines run when somebody asks. `Does::Iterate` is a
+request to one:
+
+| `Iteration` | Means |
+|---|---|
+| `Next`, `Default`, `Optional` | `next(g)`, which stops at the end; `next(g, x)`; the item or `None` |
+| `Close` | `g.close()`, for every name of the iterator |
+| `Release` | a loop needs it no more. It ends if nobody else has it |
+| `Widen` | the same iterator, where more errors are allowed |
+
+A `for` keeps the iterator as a `Walk`, asks with `Does::Next`, and stands in a `Scope` that releases it.
 
 ## Easy to get wrong
 
@@ -53,7 +109,7 @@ way out, after the value that leaves was worked out.
 - **`op=` is a read, an operation and a `Put`** to the same container under the same number. `form` may join them later.
 - **A local function reads a name when it is called** if that name gets another value after the `def`. Such names are extra
   arguments (`closures/captures.rs`). Such a function cannot be passed on, and `homes` says so.
-- **`LetGo`** ends a name for something that stands right inside of a list. `done.rs` adds it behind the last use, once all
+- **`LetGo`** ends a name for something that stands right inside of something else: a list, a dict, a field or an enum. `done.rs` adds it behind the last use, once all
   other steps are written.
 
 Four operations are about who has a thing and not about the program: `HandsOver`, `Holds`, `Looks` and `LetGo`. They come
@@ -71,8 +127,8 @@ the part. A program in `tests/corpus/steps/` may have none.
 | a value | `values/`; `values/order.rs` if its parts are not worked out from left to right |
 | a line | `statements/` |
 | something that a loop goes through | `values/walks/` |
-| an operation | `Does` in `step.rs`, and then [its row](homes.md#contracts) |
-| a new kind of step | `step.rs`, `below.rs` for the lines and slots in it, `text.rs`, both walks of `homes`, `form/plain` |
+| an operation | `Does` in `step/does.rs`, and then [its row](homes.md#contracts) |
+| a new kind of step | `step/line.rs`, `below.rs` for the lines and slots in it and whether it can be cancelled, `text.rs`, `closures/renaming.rs`, `homes/flow.rs`, `homes/state.rs`, `homes/choosing/graph.rs`, `homes/choosing/uses/`, `homes/choosing/touching/`, `homes/lent/holding.rs`, `form/plain` |
 
 `carnelian::steps_text` gives the steps as text. `tests/corpus/steps/NAME.txt` holds that of `NAME.crn`, so a change of the
 order shows up there.

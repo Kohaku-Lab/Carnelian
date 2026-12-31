@@ -1,5 +1,6 @@
 //! What a function only borrows from its caller.
 //!
+//! - `cells`: lists that a function takes with pointers in them or without
 //! - `fixed`: what stands right in an enum, which never changes
 //! - `guests`: what is lent and knows of the names for its parts
 //! - `holding`: which objects somebody has afterwards, by what a step does
@@ -20,6 +21,7 @@ mod views;
 mod waiting;
 
 pub use cells::cells;
+pub use fixed::Fixed;
 pub use guests::guests;
 pub use holding::doubles;
 pub use staying::{lends, Lends};
@@ -29,24 +31,23 @@ use crate::homes::{Reach, Summaries};
 use crate::program::Program;
 use crate::steps::Body;
 
-/// Everything that would change right in an enum.
-pub fn fixed(program: &Program, bodies: &[(String, Body)]) -> Vec<Diagnostic> {
-    let changed = |(_, body): &(String, Body)| fixed::changed(body, &fixed::fixed(program, body));
-    bodies.iter().flat_map(changed).collect()
+/// For each function, what stands right in an enum, and everything that would change there.
+pub fn fixed(program: &Program, bodies: &[(String, Body)]) -> (Vec<Fixed>, Vec<Diagnostic>) {
+    let all: Vec<Fixed> = bodies.iter().map(|(_, body)| fixed::fixed(program, body)).collect();
+    let changed = bodies.iter().zip(&all).flat_map(|((_, body), one)| fixed::changed(body, one));
+    let changed = changed.collect();
+    (all, changed)
 }
 
 /// Everything that does not leave with its owner what is only lent.
 pub fn wrong(
-    program: &Program,
+    fixed: &[Fixed],
     bodies: &[(String, Body)],
     reach: &Reach,
     summaries: &Summaries,
     lends: &Lends,
 ) -> Vec<Diagnostic> {
-    let views = bodies.iter().flat_map(|(_, body)| {
-        let fixed = fixed::fixed(program, body);
-        views::kept(body, lends, &fixed)
-    });
+    let views = bodies.iter().zip(fixed).flat_map(|((_, body), one)| views::kept(body, lends, one));
     let twice = bodies.iter().flat_map(|(_, body)| twice::twice(body, reach, summaries));
     views.chain(twice).chain(waiting::waits(bodies, reach, summaries)).collect()
 }

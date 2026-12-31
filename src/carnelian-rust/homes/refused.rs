@@ -4,6 +4,7 @@ use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::owners::Owner;
 use crate::source::Span;
 use crate::steps::{Body, Slot};
+use crate::types::Type;
 
 /// The source of a Rust iterator cannot change while borrowed.
 pub fn walking(name: &str, span: Span) -> Diagnostic {
@@ -20,7 +21,7 @@ pub fn gone(name: &str, span: Span) -> Diagnostic {
 }
 
 /// A call would take an object that belongs to the caller.
-pub fn borrowed(name: &str, ty: &crate::types::Type, span: Span) -> Diagnostic {
+pub fn borrowed(name: &str, ty: &Type, span: Span) -> Diagnostic {
     let message = format!("`{name}` belongs to the caller and cannot be given away");
     Diagnostic::new(Kind::Type, span, message)
         .or("take it in the first line", format!("{name}: own {ty}"))
@@ -78,7 +79,7 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
     let span = if held { Span::new(given.site, given.site + name.len()) } else { span };
     let wrong = Diagnostic::new(Kind::Type, span, message);
     let wrong = wrong.or("say so in the first line", says).edit(site, "mutable ");
-    if held || given.ty.has(&|one| matches!(one, crate::types::Type::Iterator(_))) {
+    if held || given.ty.has(&|one| matches!(one, Type::Iterator(_))) {
         wrong
     } else {
         wrong.or(means, write)

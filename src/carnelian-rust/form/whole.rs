@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::diagnostics::Diagnostic;
 use crate::form::declarations::{self, Errors};
 use crate::form::detached::detached;
 use crate::form::nicer::Nicer;
@@ -10,16 +11,16 @@ use crate::form::plain::{still_there, Places, Plain};
 use crate::form::questions::{temporary, Known};
 use crate::form::rust::{self, Expr, Helper, StmtKind};
 use crate::form::updates::Updates;
-use crate::homes::{effects, homes, AllEffects, Reach};
+use crate::homes::{effects, homes, name_of, with_edits, AllEffects, Reach};
 use crate::layout;
 use crate::program::{self, Function, Program, Variable};
 use crate::source::SourceFile;
-use crate::steps::{gives_own, steps, Body};
+use crate::steps::{for_views, gives_own, steps, Body};
 
 /// What everything in a file needs to know about the program.
 struct Whole<'a> {
     program: &'a Program,
-    missing: RefCell<Vec<crate::diagnostics::Diagnostic>>,
+    missing: RefCell<Vec<Diagnostic>>,
     places: Places<'a>,
     reach: Reach,
     effects: AllEffects,
@@ -85,10 +86,7 @@ impl<'a> Whole<'a> {
 
         let bodies: Vec<(String, Body)> = program
             .all_functions()
-            .filter_map(|(one, class)| {
-                let name = class.map_or(one.name.clone(), |class| format!("{class}.{}", one.name));
-                Some((name, steps(one).ok()?))
-            })
+            .filter_map(|(one, class)| Some((name_of(&one.name, class), steps(one).ok()?)))
             .collect();
 
         let effects = effects(&bodies, &reach);
@@ -119,9 +117,9 @@ impl<'a> Whole<'a> {
 
         helpers: &mut BTreeSet<Helper>,
     ) -> BTreeSet<String> {
-        let called = crate::homes::name_of(&function.name, class);
+        let called = name_of(&function.name, class);
         let mixed = self.program.has_cells(&called);
-        let body = match crate::steps::for_views(function, mixed) {
+        let body = match for_views(function, mixed) {
             Ok(body) => body,
             Err(missing) => {
                 let issues =
@@ -131,7 +129,7 @@ impl<'a> Whole<'a> {
             }
         };
 
-        let decide = if self.nicer.updates { crate::homes::with_edits } else { homes };
+        let decide = if self.nicer.updates { with_edits } else { homes };
         let homes = decide(&body, &self.reach, &self.effects);
         let mut plain = Plain::new(
             self.program,

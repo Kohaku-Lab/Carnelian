@@ -155,7 +155,7 @@ impl Qualify<'_> {
         }
     }
 
-    /// The right-hand side still sees the old names.
+    /// An assignment to several names: its value, and then the names.
     fn unpacked(&mut self, target: &mut Expr, value: &mut Expr) {
         self.values([value]);
         self.locals.extend(target.leaves().into_iter().filter_map(Expr::name).map(str::to_owned));

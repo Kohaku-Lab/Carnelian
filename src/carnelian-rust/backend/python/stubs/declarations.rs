@@ -2,7 +2,7 @@
 
 use crate::backend::python::stubs::layout::{declarations, imports, match_args, signature};
 use crate::backend::python::stubs::literals::literal;
-use crate::form::rust::{Binding, Owns, Placing, PyClass, PyEnum, PyFunction, PyParam, Way};
+use crate::form::rust::{Binding, Placing, PyClass, PyEnum, PyFunction, PyParam, Way};
 use crate::program::MethodKind;
 use crate::program::Passing;
 use crate::types::Type;
@@ -172,12 +172,7 @@ fn method_lines<'a>(methods: impl Iterator<Item = &'a PyFunction>, of: &str) -> 
 
 /// A function, or a method of the class `of` at indentation `deep` that begins with `me`.
 fn function(one: &PyFunction, deep: usize, me: Option<&str>, of: Option<&str>) -> String {
-    let gives = match one.owns {
-        _ if one.gives.has_own_parts() => live(&one.gives),
-        Owns::Nothing => read(&one.gives),
-        Owns::Outside => outside(&one.gives),
-        Owns::All => own(&one.gives),
-    };
+    let gives = if one.gives.has_own_parts() { live(&one.gives) } else { own(&one.gives) };
 
     let mut args = params(&one.params, me);
     if one.name == "__exit__" {
@@ -261,14 +256,6 @@ fn read(ty: &Type) -> String {
         Type::List(item) => format!("{IMPORTED}Sequence[{}]", read(item)),
         Type::Set(item) => format!("{IMPORTED}Set[{}]", read(item)),
         Type::Dict(key, value) => format!("{IMPORTED}Mapping[{}, {}]", own(key), read(value)),
-        ty => with_parts(ty, read),
-    }
-}
-
-/// The type of a new list, dict or set with things in it that can only be looked at.
-fn outside(ty: &Type) -> String {
-    match ty {
-        Type::Maybe(inner) => format!("{} | None", outside(inner)),
         ty => with_parts(ty, read),
     }
 }

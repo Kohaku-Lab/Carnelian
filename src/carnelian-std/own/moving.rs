@@ -1,7 +1,8 @@
 //! What is asked before something moves: whether a name still stands for it, or for a part of it.
 //!
-//! Each of these gives the thing to change it, or stops at `line`. A name of Python does not stop it, and ends. Adding an item at the end of a list, or a
-//! key to a dict, moves nothing and needs none of them.
+//! Each of these gives the thing to change it, or stops at `line`. A name of Python does not stop
+//! it, and ends. Adding an item at the end of a list, or a key to a dict, moves nothing and needs
+//! none of them.
 
 use std::hash::Hash;
 use std::ops::Range;

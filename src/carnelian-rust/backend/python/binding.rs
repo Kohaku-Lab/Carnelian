@@ -18,9 +18,9 @@ const OBJECTS: [&str; 3] = [
 ];
 
 /// How a type of another file goes over.
-const NEAR: &str = include_str!("sources/near.rs");
+const NEAR: &str = include_str!("sources/near/object.rs");
 /// How the data of such an object comes over, for a parameter that takes a copy.
-const NEAR_DATA: &str = include_str!("sources/near_data.rs");
+const NEAR_DATA: &str = include_str!("sources/near/data.rs");
 /// Conversion of a distinct scalar.
 const DISTINCT: &str = include_str!("sources/distinct.rs");
 /// What every binding needs.

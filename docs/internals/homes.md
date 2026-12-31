@@ -13,11 +13,15 @@ It does two jobs, with the same steps:
 
 | Job | Entry | Says |
 |---|---|---|
-| checks the words of the program | `homes::check`, called after the check | a mistake where `mutable`, `view` or `own` does not hold |
+| checks the words of the program | `homes::check`, called after the check | a mistake where `mutable`, `view` or `own` does not hold, or where calls that run at the same time meet |
 | decides where the program says nothing | `homes::homes`, called by `form` | the `Homes` of a function; never a mistake |
 
 **What the program says holds. Where it says nothing, a guess must be proven. What cannot be proven is a pointer.** A wrong
 guess prints a wrong result, while a pointer that was not needed only costs time.
+
+`check` also leaves in the program what `form` has to know of all functions: which of them a group can cancel, which keep
+their inputs in an iterator, which errors and callbacks can go to another thread, and which parameters lose what stands in
+them (`Program::needs`, `causes`, `threaded`, `moved`).
 
 ## Contracts
 
@@ -36,14 +40,15 @@ guess prints a wrong result, while a pointer that was not needed only costs time
 | Rows for | Where |
 |---|---|
 | methods, functions and operators of the language | `contracts/builtins/` |
-| every other `Does` | `homes/choosing/uses/operations.rs` |
+| every other `Does` | `homes/choosing/uses/operations.rs`; those of iterators, templates and function values are made in `contracts/contract.rs` |
 | calls of a crate | made from the signature, `contracts/crates.rs` |
 | functions of the program | none: their first line says it, and `contracts/inferred.rs` what they touch |
 
 `Gives::Pointer` and `Gives::New` are easy to mix up. `team.pop()` gives a `Pointer`: the item leaves the list, but another
 name may still have it. Only something that the operation itself makes is `New`.
 
-`Contract::change` asks for `moves`. `Contract::of` is for what changes nothing, so every item stays where it is. An empty
+`Contract::change` asks for `moves`. `Contract::of` is for what moves nothing, so every item stays where it is. A request to an
+iterator is one of these, and `calls/giving.rs` knows that it changes the iterator. An empty
 `runs` promises that no method of the program runs, and nothing checks that.
 
 ## Kinds
@@ -58,11 +63,12 @@ name may still have it. Only something that the operation itself makes is `New`.
 | `Change(Data)` | `&mut Player` | `&mut Vec<i64>` |
 | `Own` | `Player` | `Vec<i64>` |
 | `Item` | a name for an `own Player` inside of a list, which the list knows of | |
-| `Value` | what never changes: numbers, texts, tuples, enums | |
+| `Value` | what never changes, or is a handle itself: numbers, texts, tuples, enums, iterators | |
 
 `layout` is the only place that turns a type and a kind into the text of a Rust type (`layout/types.rs`), and it also says
 what that type can do (`layout/abilities.rs`). An object in a field or in a list is always `Shared` where nothing is said.
-The Rust signature of a function follows from its first line alone, so a change in its lines never changes how others call it.
+The types in the Rust signature of a function follow from its first line alone. Its lines can only add to what an open type
+has to be: `'static` where an iterator keeps it, `Send` and `Sync` where it goes to another thread.
 
 `Held` says how a slot goes to one step: a borrow, one more pointer, a copy of a value, or the thing itself. `Kind::held` is
 the table for that. Its `None` means that this kind does not do here, and then a guess is given up.
@@ -78,7 +84,7 @@ A name for something inside of another thing, such as `best = team[0]`, can be a
 - nothing touches what it leads to, by the types: two objects of one type may be the same one
 - the variable that it comes from gets no other value
 - no code runs that nobody can see here: a function value, a method of a trait, `rust:`, the first use of a lazy constant,
-  an `await`
+  an `await`, a `yield`
 
 A name that changes what it leads to is an exclusive borrow: nothing else may use the whole thing meanwhile, by any of
 the names on the way there. That is how `for one in team: one.hp += 1` goes through a `list[own Player]`. Where somebody
@@ -93,7 +99,10 @@ The range goes from the borrow to the last use of all that depends on it, and ar
 
 `Homes` has more answers for `form`: `opened` (borrow once for these lines, or for a whole loop where that is safe), `quiet`
 (does not change while this loop runs), `edits` (this write can share a borrow with that read) and `guests` (only lent, and
-still knows of the names for its parts).
+still knows of the names for its parts), and `in_enums` (stands right in an enum).
+
+What stands right in an enum never changes, so a copy is as good as a borrow there, where a borrow does not last.
+`lent/fixed.rs` refuses every change of such a thing, under every name.
 
 ## Whether the words hold
 
@@ -120,7 +129,23 @@ the method above it is called (`calls/above.rs`).
 `lent/` finds what must stay with its owner: a `view` that something would keep, and an item of a `list[own T]` that would be
 in two places. It also refuses a call that surely gets one thing twice, lent and to change (`twice.rs`), and one that waits
 with a `view` of what others can reach (`waiting.rs`). Where two names only may lead to one thing, the program stops at the
-line that changes it.
+line that changes it. What stands right in an enum stays as it is (`fixed.rs`), and a sequence of a template stays with
+the template (`views/sequences.rs`).
+
+## Calls at the same time
+
+`together/` looks at the calls of a `Together` and at the lines of a `Batch`:
+
+| File | Question |
+|---|---|
+| `overlap.rs` | can two calls reach the same thing, and one of them changes it? By every name that may lead there |
+| `mod.rs`, `batch.rs` | can the arguments, the result and what a closure has go to another thread? A pointer cannot |
+| `callbacks.rs` | which stored functions go to another thread? A function that makes such a one is written twice |
+| `causes.rs` | which errors hold something, maybe through their causes, that stays on one thread? |
+| `contexts.rs` | which errors may meet while scopes are closed? The later one has to be able to keep the earlier one |
+
+A class with a pointer has none that counts for several threads, so it is refused by its type. Of an `own` value the thing
+itself goes over.
 
 ## Where to change something
 
@@ -129,6 +154,5 @@ line that changes it.
 | say what an operation does | its row. `calls/giving.rs` reads from there whose the result may be |
 | allow a borrow in more places | `choosing/borrowing.rs`, with a program for each way in which it could go wrong |
 | change what a word means | `flow.rs` or `lent/`, with the message in `refused.rs` |
+| say what may run at the same time | `together/`, with a program that is refused for each reason |
 | add a kind | `held.rs`, `choosing/guesses/`, `layout/types.rs`, `layout/abilities.rs`, `form/plain/single/given.rs` |
-
-What an operation gives is read from its row by `calls/giving.rs`.

@@ -7,7 +7,7 @@ use crate::source::Span;
 use crate::types::{said, short, Signature, Type};
 
 /// A callback error that can be explained once its destination is known.
-pub struct Missing {
+pub struct CallbackIssue {
     pub at: usize,
     pub span: Span,
     pub errors: Vec<String>,
@@ -25,7 +25,7 @@ pub enum Accepts<'a> {
 }
 
 impl Checker {
-    /// A named function with its own error declaration can be wrapped at the use site.
+    /// Says that a named function fails in a way that its place does not allow.
     pub fn named_callback_error(&mut self, value: &Expr, sig: &Signature, wanted: &Signature) {
         let ExprKind::Local(var) = value.kind else { return };
         let name = &self.vars[var].name;
@@ -35,8 +35,9 @@ impl Checker {
         let call = format!("lambda{space}{args}: {name}({args})");
 
         let errors = sig.raises.iter().filter(|e| !wanted.raises.contains(e)).cloned().collect();
-        let issue = Missing { at: self.found.len(), span: value.span, errors, call, inner: None };
-        self.missing_callbacks.entry(value.span.start).or_default().push(issue);
+        let issue =
+            CallbackIssue { at: self.found.len(), span: value.span, errors, call, inner: None };
+        self.callback_issues.entry(value.span.start).or_default().push(issue);
     }
 
     /// The parameter or field whose type supplied the callback signature.
@@ -46,7 +47,7 @@ impl Checker {
         param: &Param,
         value: &Expr,
     ) {
-        if self.missing_callbacks.is_empty() {
+        if self.callback_issues.is_empty() {
             return;
         }
         let name = &key.1;
@@ -68,9 +69,9 @@ impl Checker {
         self.callback_at(value, ty, place);
     }
 
-    /// Points at the receiving signature rather than the outer function's `raise`.
+    /// Says what is wrong with a callback at the place that receives it.
     pub fn callback_at(&mut self, value: &Expr, ty: &Type, place: Accepts<'_>) {
-        if self.missing_callbacks.is_empty() {
+        if self.callback_issues.is_empty() {
             return;
         }
 
@@ -97,7 +98,7 @@ impl Checker {
             _ => value.span.start,
         };
 
-        let Some(issues) = self.missing_callbacks.remove(&site) else { return };
+        let Some(issues) = self.callback_issues.remove(&site) else { return };
         let mut wider = (**sig).clone();
         for error in issues.iter().flat_map(|issue| &issue.errors) {
             if !wider.raises.contains(error) {
@@ -118,12 +119,12 @@ impl Checker {
 }
 
 impl Accepts<'_> {
-    /// The type to change, and the alternative that leaves every signature alone.
+    /// The message for it: the type to change, or what to write instead.
     fn explain(
         &self,
         sig: &Signature,
         wider: &Signature,
-        missing: &Missing,
+        missing: &CallbackIssue,
         function: &str,
     ) -> Diagnostic {
         let name = said(&missing.errors[0]);

@@ -20,7 +20,7 @@ impl Checker {
     pub fn field_for_python(&mut self, field: &Param, span: Span) {
         let is_reached = match field.ty.bare() {
             Type::Own(inner) => !field.boxed && has_fixed_keys(inner) && reaches(inner),
-            ty => !has_parts(ty),
+            ty => !ty.holds_own_parts(),
         };
         if is_reached {
             return;
@@ -38,7 +38,7 @@ impl Checker {
     /// Refuses the same in what a variant of an enum holds. Python has a copy of that.
     pub fn variant_for_python(&mut self, field: &Param, span: Span) {
         let is_object = matches!(field.ty.bare(), Type::Own(of) if is_object(of.bare()));
-        if is_object || has_parts(&field.ty) {
+        if is_object || field.ty.holds_own_parts() {
             self.out_of_reach(&field.name, &field.ty, span);
         }
     }
@@ -50,7 +50,7 @@ impl Checker {
             && (param.mode == Mode::Take || !matches!(ty, Type::Maybe(_)))
             && has_fixed_keys(ty)
             && reaches(ty);
-        let is_reached = !has_parts(ty) || is_whole;
+        let is_reached = !ty.holds_own_parts() || is_whole;
         if !is_reached {
             self.out_of_reach(&param.name, &param.ty, span);
         }
@@ -59,7 +59,7 @@ impl Checker {
     /// Refuses the same in a result.
     pub fn result_for_python(&mut self, name: &str, head: &Head, span: Span) {
         let gives = head.gives_own.as_deref().unwrap_or(&head.gives);
-        if has_parts(gives) && !(has_fixed_keys(gives) && reaches(gives)) {
+        if gives.holds_own_parts() && !(has_fixed_keys(gives) && reaches(gives)) {
             self.out_of_reach(name, gives, span);
         }
     }
@@ -86,20 +86,15 @@ fn reaches(ty: &Type) -> bool {
         Type::Own(inner) | Type::Maybe(inner) => reaches(inner),
         Type::List(item) | Type::Dict(_, item) => match &**item {
             Type::Own(inner) => reaches(inner),
-            item => !has_parts(item),
+            item => !item.holds_own_parts(),
         },
-        ty => !has_parts(ty),
+        ty => !ty.holds_own_parts(),
     }
 }
 
 /// Whether the keys of all dicts stay as they are, so that a value is found by its key again. An object can change.
 fn has_fixed_keys(ty: &Type) -> bool {
     !ty.has(&|one| matches!(one, Type::Dict(key, _) if key.has(&is_object)))
-}
-
-/// Whether a type has a list or a dict with things right in it, however far inside.
-fn has_parts(ty: &Type) -> bool {
-    ty.has(&|one| one.has_own_parts())
 }
 
 /// Whether this is an object of a class.

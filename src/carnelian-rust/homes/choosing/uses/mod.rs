@@ -1,4 +1,5 @@
 //! What one line does with each slot that it names, by the contract of what it does.
+//! `operations`: those of the language; `crates`: calls into a crate; `items`: what is opened or fresh.
 
 mod crates;
 mod items;
@@ -8,7 +9,10 @@ pub use items::alone;
 pub use operations::operation;
 
 use crate::contracts::{Contract, Gives, Runs, Use};
+use crate::homes::{is_behind, is_object, Reach};
+use crate::imports::Shape;
 use crate::steps::{Body, Does, Link, Make, Slot, Step, Way};
+use crate::types::{is_of_project, Type};
 
 /// What a line wants from a slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +54,7 @@ pub struct Uses {
 
 impl Uses {
     /// The source of a constructor result when the class definition is available.
-    pub(super) fn within(body: &Body, step: &Step, reach: &crate::homes::Reach) -> Self {
+    pub(super) fn within(body: &Body, step: &Step, reach: &Reach) -> Self {
         let mut usage = Self::of(body, step);
         let does = match step {
             Step::Call { does, into: Some(_), .. } | Step::Try { does, into: Some(_), .. } => does,
@@ -170,14 +174,14 @@ impl Uses {
     /// Something new, which keeps what it is made of.
     fn make(&mut self, body: &Body, into: Slot, what: &Make) {
         if let Make::Some(part) = what {
-            if crate::homes::is_behind(&body.slots[*part].ty) {
+            if is_behind(&body.slots[*part].ty) {
                 return self.names(into, *part);
             }
         }
 
         let parts = what.parts().into_iter();
-        let raw = matches!(what, Make::Variant { .. })
-            && matches!(body.slots[into].ty, crate::types::Type::Rust(_));
+        let raw =
+            matches!(what, Make::Variant { .. }) && matches!(body.slots[into].ty, Type::Rust(_));
         let how = if raw { Use::Take } else { Use::Keep };
         self.wants.extend(parts.map(|part| (part, Want::Use(how))));
 
@@ -210,8 +214,8 @@ impl Uses {
                 From::Anyone
             }
 
-            Does::New { class, .. } if class != crate::types::Type::TEMPLATE => {
-                let how = if crate::types::is_of_project(class) { Use::Take } else { Use::Keep };
+            Does::New { class, .. } if class != Type::TEMPLATE => {
+                let how = if is_of_project(class) { Use::Take } else { Use::Keep };
                 self.wants.extend(args.iter().map(|arg| (*arg, Want::Use(how))));
                 From::New
             }
@@ -219,12 +223,12 @@ impl Uses {
             Does::Value => self.callback(body, args),
 
             Does::Crate(call) => {
-                if matches!(call.gives, crate::imports::Shape::TypeMut(..)) {
+                if matches!(call.gives, Shape::TypeMut(..)) {
                     self.changed_part = into;
                 }
                 self.of_crate(body, call, args)
             }
-            Does::Contains if matches!(body.slots[args[1]].ty, crate::types::Type::Class(..)) => {
+            Does::Contains if matches!(body.slots[args[1]].ty, Type::Class(..)) => {
                 self.look(args[0]);
                 self.wants.push((args[1], Want::Pointer));
                 self.runs.extend([Runs::Equals, Runs::Hashes]);
@@ -244,7 +248,7 @@ impl Uses {
 
     /// A function value, followed by the arguments it receives.
     fn callback(&mut self, body: &Body, args: &[Slot]) -> From {
-        if let crate::types::Type::Function(signature) = &body.slots[args[0]].ty {
+        if let Type::Function(signature) = &body.slots[args[0]].ty {
             self.runs.extend(Contract::callback(signature).runs);
         }
         self.look(args[0]);
@@ -283,11 +287,7 @@ impl Uses {
 fn given(body: &Body, arg: Slot, is_view: bool, changes: bool, generic: bool) -> Want {
     // A class implements a Rust trait on its handle, not its data.
     let ty = &body.slots[arg].ty;
-    if is_view
-        && generic
-        && matches!(ty, crate::types::Type::Class(..))
-        && crate::homes::is_object(ty)
-    {
+    if is_view && generic && matches!(ty, Type::Class(..)) && is_object(ty) {
         return if changes { Want::Use(Use::Keep) } else { Want::Pointer };
     }
 

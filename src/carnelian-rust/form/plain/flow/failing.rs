@@ -1,5 +1,6 @@
 //! Calls that may fail, and the lines of a `try` with those of each `except`.
 
+use crate::form::inline::holds;
 use crate::form::plain::flow::errors::{tried, PARSE};
 use crate::form::plain::flow::lines::labelled;
 use crate::form::plain::flow::Frame;
@@ -7,7 +8,9 @@ use crate::form::plain::variables::How;
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, Helper, Stmt, StmtKind};
 use crate::imports::UNIT_ERROR;
+use crate::program::Exit;
 use crate::steps::{ends, Caught, Does, Line, Slot, Step, Way};
+use crate::types::Type;
 
 impl<'a> Plain<'a> {
     /// A call that may fail. Whatever it looks at is free again before anything else happens.
@@ -25,8 +28,7 @@ impl<'a> Plain<'a> {
         }
         if stops(failed, error) {
             let value = self.or_stops(does, error, made);
-            let needs_name =
-                |i: &Slot| !self.unread[*i] || self.body.slots[*i].ty != crate::types::Type::None;
+            let needs_name = |i: &Slot| !self.unread[*i] || self.body.slots[*i].ty != Type::None;
 
             return vec![match into.filter(needs_name) {
                 Some(into) => {
@@ -82,7 +84,12 @@ impl<'a> Plain<'a> {
     }
 
     /// The value of a call, or a stop that says the error.
-    fn or_stops(&mut self, does: &Does, error: Slot, made: Expr) -> Expr {
+    pub(in crate::form::plain) fn or_stops(
+        &mut self,
+        does: &Does,
+        error: Slot,
+        made: Expr,
+    ) -> Expr {
         let line = self.places.line(self.span);
         match does.itself() {
             Does::Crate(call) if self.errors_in(error).as_slice() == [UNIT_ERROR] => {
@@ -179,9 +186,8 @@ impl<'a> Plain<'a> {
         }
         let Step::Try { error: slot, failed, .. } = &body[at].step else { return None };
 
-        let [Line {
-            step: Step::Leave { to: Way::Failed(crate::program::Exit::Try(id)), with }, ..
-        }] = failed.as_slice()
+        let [Line { step: Step::Leave { to: Way::Failed(Exit::Try(id)), with }, .. }] =
+            failed.as_slice()
         else {
             return None;
         };
@@ -269,7 +275,7 @@ fn result(before: &mut Vec<Stmt>, subject: &Expr) -> Expr {
         Expr::Name(result),
     ) = (before.last(), subject)
     {
-        if name == result && !crate::form::inline::holds(call) {
+        if name == result && !holds(call) {
             let value = call.clone();
             before.pop();
             return value;

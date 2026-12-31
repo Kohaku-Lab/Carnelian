@@ -4,9 +4,10 @@ mod sources;
 
 use crate::check::checker::Checker;
 use crate::check::declarations::{GIVEN, LEFT};
+use crate::check::failing::CallbackIssue;
 use crate::check::values::fitting::known;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::imports::Shape;
+use crate::imports::{Shape, UNIT_ERROR};
 use crate::program::{Exit, Expr, ExprKind, Failing, Rescue};
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
@@ -55,11 +56,10 @@ impl Checker {
         // Something else may fail later: an item, or the end of what a `with` holds.
         let has_failing_items = is_source
             && (matches!(self.iteration(&value), Some((Shape::Fallible(..), ..)))
-                || matches!(&value.ty, Type::Iterator(one) if !one.raises.is_empty())
+                || value.ty.is_fallible_iterator()
                 || self.is_reader(&value.ty));
-        let ends_later = is_given
-            && (self.ends_with_writing(&value.ty)
-                || matches!(&value.ty, Type::Iterator(one) if !one.raises.is_empty()));
+        let ends_later =
+            is_given && (self.ends_with_writing(&value.ty) || value.ty.is_fallible_iterator());
         if is_left {
             self.only_new(found);
         }
@@ -90,7 +90,7 @@ impl Checker {
         })
     }
 
-    /// Iteration errors come from the next item or the release of the last handle.
+    /// What happens to the errors of a walk over an iterator.
     pub fn iteration_errors(&mut self, source: &tree::Expr, raises: &[String]) -> Option<Failing> {
         raises.first()?;
         if !self.rescues.is_empty() {
@@ -106,7 +106,7 @@ impl Checker {
         self.item_errors(source, &[self.name_of(error)])
     }
 
-    /// The handler at an iteration site covers the full set of item and close errors.
+    /// What a program says for the errors of the items and of the end of a walk.
     fn item_errors(&mut self, source: &tree::Expr, raises: &[String]) -> Option<Failing> {
         let how = match &source.kind {
             tree::ExprKind::Rescue { how, .. } => how,
@@ -120,11 +120,7 @@ impl Checker {
 
         let (how, exit) = match how {
             tree::Rescue::Pass => (Rescue::Pass, self.exit_for(raises, source.span)),
-            tree::Rescue::Stop => (Rescue::Stop, Exit::Caller),
-            tree::Rescue::Other(error) => {
-                let (error, exit) = self.other_error(error);
-                (Rescue::Other(Box::new(error)), exit)
-            }
+            how => self.rescue_action(how),
         };
         Some(Failing { errors: raises.to_vec(), how, exit })
     }
@@ -132,7 +128,7 @@ impl Checker {
     /// A call that may raise `raises`, with what the program says about that. `written` is how the
     /// program says the call.
     pub fn handled(&mut self, call: Expr, raises: &[String], written: &str) -> (ExprKind, Type) {
-        if raises == [crate::imports::UNIT_ERROR] && !self.stops_here() {
+        if raises == [UNIT_ERROR] && !self.stops_here() {
             self.mark_rescue_used();
             let message = "this Rust call can fail but gives no error to pass on".to_owned();
             self.wrong_type(call.span, message, "stop there", format!("{written} or stop"));
@@ -170,7 +166,7 @@ impl Checker {
         Some(Failing { errors: raises.to_vec(), how, exit })
     }
 
-    /// The caller of a callback may be a different function from the one around it.
+    /// Passes the errors of a call on, or notes them until the type of the callback is known.
     fn pass_call(&mut self, raises: &[String], span: Span, written: &str) -> Exit {
         let first = self.found.len();
         let exit = self.exit_for(raises, span);
@@ -180,8 +176,8 @@ impl Checker {
             for (at, error) in (first..self.found.len()).zip(missing) {
                 let call = written.to_owned();
                 let errors = vec![error.clone()];
-                let issue = crate::check::failing::Missing { at, span, errors, call, inner: None };
-                self.missing_callbacks.entry(site).or_default().push(issue);
+                let issue = CallbackIssue { at, span, errors, call, inner: None };
+                self.callback_issues.entry(site).or_default().push(issue);
             }
         }
         exit

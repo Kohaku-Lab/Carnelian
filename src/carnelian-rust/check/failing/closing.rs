@@ -2,18 +2,19 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Expr, ExprKind, Mode, Param};
+use crate::program::{Expr, ExprKind, Mode, Param, Rescue, Stmt, ON_EXIT};
 use crate::source::Span;
 use crate::syntax::tree::{Function, Passing, TypeForm};
+use crate::types::builtins::Function as Builtin;
 use crate::types::Type;
 
-/// The two declarations with which cleanup can run.
+/// The declaration that only closes.
 const SHORT: &str = "def __exit__(mutable self):";
 /// The declaration that asks about the exit.
 const LONG: &str = "def __exit__(mutable self, failed: bool, error: Exception | None):";
 
 impl Checker {
-    /// Only the borrowed error parameter of this method can name `Exception`.
+    /// The parameters of `__exit__`, of which one may be the borrowed error.
     pub fn exit_parameters(&mut self, method: &Function) -> Vec<Param> {
         let mut written = method.params.clone();
         let mut error = None;
@@ -33,7 +34,7 @@ impl Checker {
         params
     }
 
-    /// The two additional arguments occur together, in the order `failed, error`.
+    /// Checks the first line of `__exit__`: no arguments, or `failed` and `error`.
     pub fn exit_signature(&mut self, method: &Function, head: &Head) {
         let span = method.name.span;
         let valid = match head.params.as_slice() {
@@ -41,6 +42,7 @@ impl Checker {
             [flag, error] => flag.ty == Type::Bool && error.ty == Type::exception().or_none(),
             _ => false,
         };
+
         let ordinary = method.params.iter().all(|p| {
             p.default.is_none()
                 && p.passing == Passing::Either
@@ -78,38 +80,34 @@ impl Checker {
         }
     }
 
-    /// A borrowed exception may only be named, checked for None or shown.
-    pub fn check_exit_borrows(&mut self, lines: &[crate::program::Stmt]) {
-        use crate::types::builtins::Function;
+    /// Refuses everything but a name, a test for `None` and a text for the borrowed error.
+    pub fn check_exit_borrows(&mut self, lines: &[Stmt]) {
         for line in lines {
             for value in line.values() {
-                value.walk(&mut |expr| {
-                    if matches!(
-                        &expr.kind,
-                        ExprKind::IsNone { .. }
-                            | ExprKind::Known(_)
-                            | ExprKind::Builtin { function: Function::Str, .. }
-                    ) {
-                        return;
-                    }
-
-                    if let Some(error) =
-                        expr.children().iter().find(|child| child.ty.is_exception())
-                    {
-                        let message = "the error belongs to the caller".to_owned();
-                        self.wrong_type(
-                            error.span,
-                            message,
-                            "keep the message instead",
-                            "str(error)".to_owned(),
-                        );
-                    }
-                });
+                value.walk(&mut |part| self.check_exit_borrow(part));
             }
-
             for block in line.blocks() {
                 self.check_exit_borrows(block);
             }
+        }
+    }
+
+    /// The same for one value, without those in it.
+    fn check_exit_borrow(&mut self, value: &Expr) {
+        let is_looked_at = matches!(
+            &value.kind,
+            ExprKind::IsNone { .. }
+                | ExprKind::Known(_)
+                | ExprKind::Builtin { function: Builtin::Str, .. }
+        );
+        if is_looked_at {
+            return;
+        }
+
+        if let Some(error) = value.children().iter().find(|child| child.ty.is_exception()) {
+            let message = "the error belongs to the caller".to_owned();
+            let write = "str(error)".to_owned();
+            self.wrong_type(error.span, message, "keep the message instead", write);
         }
     }
 
@@ -120,7 +118,7 @@ impl Checker {
         };
         if let ExprKind::CallMethod { name, .. } = &mut call.kind {
             if head.params.len() == 2 {
-                *name = crate::program::ON_EXIT.to_owned();
+                *name = ON_EXIT.to_owned();
             }
         }
         if head.raises.is_empty() {
@@ -131,7 +129,7 @@ impl Checker {
         let kind = ExprKind::Handled {
             call: Box::new(call),
             raises: head.raises,
-            how: crate::program::Rescue::Pass,
+            how: Rescue::Pass,
             exit,
         };
         (kind, Type::None)

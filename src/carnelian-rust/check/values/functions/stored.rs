@@ -21,20 +21,15 @@ struct Stored<'a> {
 }
 
 impl Checker {
-    /// A Python export may call a fallible callback but may not expose it.
+    /// Says that a function value cannot go to Python or come from there.
     pub fn bad_python_callback(&mut self, span: Span) {
         let message = "a function value cannot cross Python".to_owned();
         let write = "export run to python".to_owned();
         self.wrong_type(span, message, "export the function that calls it", write);
     }
 
-    /// Only a concrete callback type may be kept by a factory or constructor.
-    pub fn owned_parameters(
-        &mut self,
-        function: &tree::Function,
-        result: &Type,
-        params: &mut [Param],
-    ) {
+    /// Checks that each callback that a function keeps, or gives in what it gives, can leave it.
+    pub fn kept_callbacks(&mut self, function: &tree::Function, result: &Type, params: &[Param]) {
         let factory = result.has(&|one| matches!(one, Type::Function(_)));
         let maker = function.name.text == "__init__";
 

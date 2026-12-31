@@ -1,7 +1,4 @@
-//! What stands right in an enum, which never changes.
-//!
-//! Such a value is copied wherever that costs less, with all that stands in it. Nobody can tell as long as nothing
-//! there changes. What it has a pointer to is shared, and may.
+//! What stands right in an enum, which never changes. What it has a pointer to may.
 
 use std::collections::BTreeMap;
 
@@ -9,7 +6,8 @@ use crate::contracts::Use;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::choosing::Uses;
 use crate::homes::lent::saying::said;
-use crate::program::{Program, Variant};
+use crate::homes::Want;
+use crate::program::{Param, Program, Variant};
 use crate::source::Span;
 use crate::steps::{Body, Kind as Holds, Line, Shape, Slot, Step};
 use crate::types::{short, Type};
@@ -55,7 +53,12 @@ fn finds(program: &Program, body: &Body, step: &Step, fixed: &mut Fixed) {
         Step::Open { shape: Shape::Variant { of, name }, parts, .. } => {
             for (at, slot) in parts.iter().enumerate() {
                 let Some(slot) = slot.filter(|slot| body.slots[*slot].is_part) else { continue };
-                let with_pointer = variant(program, of, name).map(|one| written(one, at));
+
+                let with_pointer = program
+                    .variants(of)
+                    .iter()
+                    .find(|one| one.name == *name)
+                    .map(|one| written(one, at));
                 fixed.insert(slot, (short(of).to_owned(), with_pointer.unwrap_or_default()));
             }
             return;
@@ -96,21 +99,15 @@ fn changes(body: &Body, step: &Step) -> Vec<Slot> {
         _ => Vec::new(),
     };
     let wants = Uses::of(body, step).wants.into_iter();
-    let changed = wants.filter(|(_, want)| matches!(want, crate::homes::Want::Use(Use::Change)));
+    let changed = wants.filter(|(_, want)| matches!(want, Want::Use(Use::Change)));
     let all = by_call.into_iter().chain(changed.map(|(slot, _)| slot));
     // To go on to the next item changes only the walk.
     all.filter(|slot| body.slots[*slot].kind != Holds::Walk).collect()
 }
 
-/// The variant of an enum with this name.
-fn variant<'a>(program: &'a Program, of: &str, name: &str) -> Option<&'a Variant> {
-    let mut all = program.enums.iter().chain(&program.other_enums);
-    all.find(|one| one.name == of)?.variants.iter().find(|one| one.name == name)
-}
-
 /// How a variant is written once its part at `at` is a pointer.
 fn written(one: &Variant, at: usize) -> String {
-    let part = |(place, part): (usize, &crate::program::Param)| match &part.ty {
+    let part = |(place, part): (usize, &Param)| match &part.ty {
         Type::Own(inner) if place == at => format!("{}: {}", part.name, pointers(inner)),
         ty => format!("{}: {ty}", part.name),
     };

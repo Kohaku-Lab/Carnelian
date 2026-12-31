@@ -49,6 +49,7 @@ impl Checker {
             self.wrong_type(written.name.span, message, "leave out `view`", format!("-> {ty}"));
             return (ty, View::None);
         }
+
         let is_small = seen.is_plain() && *seen != Type::Broken;
         let is_strange = is_list && matches!(seen, Type::Maybe(_));
         if !is_small && !is_strange {

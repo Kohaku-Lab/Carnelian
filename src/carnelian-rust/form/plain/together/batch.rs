@@ -45,7 +45,7 @@ impl<'a> Plain<'a> {
         lines
     }
 
-    /// A synchronous worker declares its own error type, independently of its caller's result.
+    /// The closure of a worker, with its own error type.
     fn worker(&self, pattern: String, item: Expr, into: usize, error: &str) -> Expr {
         let params = vec![pattern];
         let Type::List(ty) = &self.body.slots[into].ty else {
@@ -60,7 +60,7 @@ impl<'a> Plain<'a> {
         Expr::Function { params, gives, body }
     }
 
-    /// The whole row, including argument waits and failures, belongs to the job.
+    /// The lines for one row, with everything that it waits for.
     fn row(&mut self, work: &'a [Line], emit: &Line, waits: bool, error: &str) -> Expr {
         let outer = std::mem::replace(&mut self.jobs.cooperative, waits);
         let shield = std::mem::take(&mut self.jobs.shielded);
@@ -78,7 +78,7 @@ impl<'a> Plain<'a> {
         Expr::block(body, if waits { Expr::call("Some", result) } else { result })
     }
 
-    /// A future for each accepted binding. The closure runs only on admission.
+    /// The rows of an async comprehension, each a future.
     fn async_batch(
         &mut self,
         line: &'a Line,
@@ -113,7 +113,7 @@ impl<'a> Plain<'a> {
         }
     }
 
-    /// A row reports an error to the scheduler, not the surrounding handler.
+    /// What a row gives: its item, or the error of one of its calls.
     pub fn row_result(&mut self, into: Option<usize>, call: Expr) -> Vec<StmtKind> {
         let call = match self.jobs.tags.get(&self.number) {
             Some(tag) => call.method("map_err", vec![Expr::name(tag)]),

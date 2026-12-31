@@ -5,7 +5,7 @@ use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::steps::{Line, Step};
 
 impl<'a> Plain<'a> {
-    /// Literals put in temporary slots only to supply this call can stand right in the call.
+    /// Puts the literals of a call right into it.
     pub(super) fn literals(&self, job: &Line, call: &mut Expr, before: &mut Vec<Stmt>) {
         let Expr::Call { args, .. } = call else { return };
         for (at, arg) in args.iter_mut().enumerate() {
@@ -123,7 +123,7 @@ fn held(name: String, value: Expr) -> StmtKind {
     StmtKind::Let { mutable: false, name, ty: None, value: Some(value) }
 }
 
-/// A result that needs no conversion can have its final name at the join itself.
+/// The name for a joined result: its last one, if it needs no conversion.
 fn binding(outputs: &mut Vec<Stmt>, raw: String, preferred: Option<&str>) -> String {
     let Some(at) = outputs.iter().position(|stmt| {
         matches!(&stmt.kind, StmtKind::Let { value: Some(Expr::Name(value)), .. } if *value == raw)

@@ -1,4 +1,4 @@
-//! A template keeps its literal strings and the values between them separate.
+//! Templates: the texts between the values, and the values.
 
 use crate::check::checker::{Checker, Head};
 use crate::check::values::fitted;
@@ -31,7 +31,7 @@ impl Checker {
         self.heads.insert(Type::TEMPLATE.to_owned(), head);
     }
 
-    /// A template says which values it accepts between the strings.
+    /// The type `Template[V]` as it was written.
     pub fn template_type(&mut self, written: &TypeName) -> Type {
         let [item] = written.args.as_slice() else {
             let message = "a template says what its values are".to_owned();
@@ -149,7 +149,7 @@ impl Checker {
         ty
     }
 
-    /// A union or an optional already evaluated once can be widened when stored.
+    /// A value as one of the wider type of all values.
     fn in_template(&mut self, value: Expr, ty: &Type) -> Expr {
         let given = value.ty.bare();
         if let Some(wanted) = ty.bare().union() {

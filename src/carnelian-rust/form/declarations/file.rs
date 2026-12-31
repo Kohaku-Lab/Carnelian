@@ -96,7 +96,7 @@ impl File<'_> {
             if one.is_async && program.needs.cancellable.contains(&one.name) {
                 result.functions.push(self.cancellable(one, None));
             }
-            if let Some(name) = program.producers.get(&one.name) {
+            if let Some(name) = program.threaded_makers.get(&one.name) {
                 let mut copy = one.clone();
                 copy.name.clone_from(name);
                 result.functions.push(self.function(&copy, None));

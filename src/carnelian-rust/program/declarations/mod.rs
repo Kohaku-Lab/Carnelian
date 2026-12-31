@@ -2,17 +2,20 @@
 
 mod causes;
 mod fields;
+mod functions;
 mod needs;
 mod rounds;
 
 pub use causes::{Causes, Raised};
+pub use functions::{Default, Function, Param};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::program::{CopiedSpan, Expr, Lent, MethodKind, Mode, Passing, Stmt, Variable};
+use crate::program::{CopiedSpan, Expr, Variable};
 use crate::source::{SourceFile, Span};
-use crate::types::{Type, TypeParam};
+use crate::stdlib::Direction;
+use crate::types::{ClassName, Type, TypeParam};
 
 pub use needs::{handed, placed, CellView, Moved, MovedAt, Needs, Views};
 
@@ -39,7 +42,7 @@ pub struct Program {
     pub threaded: BTreeMap<String, BTreeSet<usize>>,
     pub thread_bounds: BTreeSet<String>,
     /// Private versions of functions returning those callbacks.
-    pub producers: BTreeMap<String, String>,
+    pub threaded_makers: BTreeMap<String, String>,
     /// The places of the parameters that stay with the caller, by the names of the functions.
     pub lends: BTreeMap<String, BTreeSet<usize>>,
     /// How each borrowed collection uses its cells.
@@ -56,7 +59,7 @@ pub struct Program {
     pub callback_errors: BTreeMap<Vec<String>, (String, Span)>,
     /// Classes needing `any`, record conversions, or cross-file `Repr`.
     pub any_classes: BTreeSet<String>,
-    pub records: BTreeSet<(String, crate::stdlib::Direction)>,
+    pub records: BTreeSet<(String, Direction)>,
     pub shown: BTreeSet<String>,
     /// The types used for `T: Shown` at call sites.
     pub shown_args: BTreeSet<Type>,
@@ -196,7 +199,7 @@ pub struct Variant {
 /// A class with its fields and methods.
 #[derive(Clone, Debug)]
 pub struct Class {
-    pub name: Arc<crate::types::ClassName>,
+    pub name: Arc<ClassName>,
     /// The text that says what it is for.
     pub doc: Option<String>,
     /// Whether it can be raised.
@@ -222,76 +225,6 @@ pub struct Class {
     pub methods: Vec<Function>,
     /// Where its name stands.
     pub span: Span,
-}
-
-/// A function and its body.
-#[derive(Clone, Debug, std::default::Default)]
-pub struct Function {
-    pub yields: bool,
-    pub is_async: bool,
-    pub name: String,
-    pub decorators: Vec<(String, Option<String>)>,
-    pub doc: Option<String>,
-    pub is_test: bool,
-    pub is_python: bool,
-    /// Whether others of Python run meanwhile, if the program says that.
-    pub releases: Option<bool>,
-    /// Whether they do, which the check works out for a function that Python may call.
-    pub detaches: bool,
-    pub generics: Vec<TypeParam>,
-    pub copied_types: BTreeSet<String>,
-    /// Whether it is an `__enter__` that gives the object itself.
-    pub gives_itself: bool,
-    /// Whether it is that of another class, and may be there without anybody calling it.
-    pub is_spare: bool,
-    /// The original method name when this is an internal copy made for a `super()` call.
-    pub above_of: Option<String>,
-    /// The trait of the program that a method is for.
-    pub contract: Option<String>,
-    /// Whether this method is an instance method, `@staticmethod`, or `@classmethod`.
-    pub method_kind: MethodKind,
-    /// What a method may do with its `self`.
-    pub receiver: Option<Mode>,
-    pub params: Vec<Param>,
-    /// The fields of the classes here that have their things themselves, without a pointer.
-    pub own_fields: Arc<BTreeSet<(String, String)>>,
-    /// Its variables; those of the parameters come first.
-    pub vars: Vec<Variable>,
-    pub gives: Type,
-    /// What it looks at, when it is a `view`.
-    pub lent: Option<Lent>,
-    /// For an `own` result, what the caller gets itself, with no pointer to it.
-    pub gives_own: Option<Box<Type>>,
-    /// The names of the errors it may raise.
-    pub raises: Vec<String>,
-    pub body: Vec<Stmt>,
-    pub span: Span,
-}
-
-/// What a function takes, or a class holds, under a name.
-#[derive(Clone, Debug)]
-pub struct Param {
-    pub mode: Mode,
-    pub passing: Passing,
-    pub name: String,
-    pub ty: Type,
-    /// Whether the type was left open, so that even a small value is lent.
-    pub is_open: bool,
-    /// Whether the first line says that this is only lent for as long as the function runs.
-    pub is_view: bool,
-    /// Whether this optional field breaks a recursive type cycle and is stored as `Option<Box<T>>`.
-    pub boxed: bool,
-    pub default: Option<Default>,
-    /// Where the program writes it, if it does.
-    pub span: Option<Span>,
-}
-
-/// The value when none is given.
-#[derive(Clone, Debug)]
-pub struct Default {
-    pub value: Expr,
-    /// How the program writes it.
-    pub written: String,
 }
 
 /// Whether other modules may use what has this name.

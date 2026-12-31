@@ -1,6 +1,8 @@
 //! Names that get a value.
 
 use crate::check::checker::Checker;
+use crate::check::declarations::is_entered;
+use crate::check::failing::Accepts;
 use crate::check::flow::Binding;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Role, StmtKind, VarId};
@@ -22,7 +24,7 @@ impl Checker {
             return self.discard(value);
         }
 
-        if crate::check::declarations::is_entered(value) {
+        if is_entered(value) {
             let held = self.assigned(&name.text, said.as_ref(), value);
             return self.name_entered(name, held);
         }
@@ -87,8 +89,8 @@ impl Checker {
             _ => None,
         };
 
-        if let Some(errors) = self.missing_callbacks.remove(&inner.span.start) {
-            self.missing_callbacks.insert(name.span.start, errors);
+        if let Some(errors) = self.callback_issues.remove(&inner.span.start) {
+            self.callback_issues.insert(name.span.start, errors);
         }
         let line = self.bind_value(name, before, ty, value);
         self.gets(&name.text, has_value);
@@ -232,7 +234,7 @@ impl Checker {
         };
         let value = self
             .expected(value, wanted, |given| format!("`{name}` is {wanted}, and this is {given}"));
-        self.callback_at(&value, wanted, crate::check::failing::Accepts::Name(name));
+        self.callback_at(&value, wanted, Accepts::Name(name));
         value
     }
 }

@@ -5,14 +5,15 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, StmtKind};
 use crate::homes::{Held, Home};
 use crate::layout;
+use crate::program::Class;
 use crate::steps::{Link, Slot};
-use crate::types::Type;
+use crate::types::{is_of_project, Type};
 
 impl Plain<'_> {
-    /// A displaced iterator can run its own cleanup. Install the replacement first.
+    /// Gives a name something new, and lets go of what it had after that.
     pub(super) fn rebind(&mut self, root: Slot, value: Expr) -> StmtKind {
         let ty = &self.body.slots[root].ty;
-        let fallible = matches!(ty, Type::Iterator(one) if !one.raises.is_empty());
+        let fallible = ty.is_fallible_iterator();
         if !fallible || !self.begins.begins_with(root, How::First) {
             return self.refill(root, value);
         }
@@ -33,9 +34,9 @@ impl Plain<'_> {
         StmtKind::Value(self.discard(old))
     }
 
-    /// A replaced dictionary entry is optional even when the value type isn't.
+    /// Lets go of what stood at a place before.
     pub(super) fn release_old(&self, ty: Option<&Type>, link: &Link, old: Expr) -> Expr {
-        if matches!(ty, Some(Type::Iterator(one)) if !one.raises.is_empty()) {
+        if ty.is_some_and(Type::is_fallible_iterator) {
             if matches!(link, Link::Key(_)) {
                 let body = self.discard(Expr::name("item"));
                 let close = Expr::Closure { params: vec!["item".into()], value: Box::new(body) };
@@ -46,9 +47,9 @@ impl Plain<'_> {
         Expr::call("drop", old)
     }
 
-    /// A passive release reports an error at the line that replaced the handle.
+    /// Lets go of an iterator, whose last error is reported with this line.
     pub(super) fn discard(&self, old: Expr) -> Expr {
-        let at = self.places.said(self.span).trim_end_matches(": ").to_owned();
+        let at = self.places.site(self.span);
         old.method("discard", vec![Expr::Text(at)])
     }
 
@@ -67,9 +68,7 @@ impl Plain<'_> {
         }
 
         let pointer = match ty {
-            Type::Class(class, _) if !crate::types::is_of_project(class) => {
-                of_class(&layout::shared)
-            }
+            Type::Class(class, _) if !is_of_project(class) => of_class(&layout::shared),
             _ => name,
         };
         let line = self.places.line(self.span);
@@ -78,7 +77,7 @@ impl Plain<'_> {
 
     /// The thing of a pointer that knows of the names for its parts.
     fn given_at(&self, pointer: Expr) -> Expr {
-        let at = self.places.said(self.span).trim_end_matches(": ").to_owned();
+        let at = self.places.site(self.span);
         let function = "carnelian_std::own::Given::given".to_owned();
         Expr::Call { function, args: vec![pointer, Expr::Text(at)] }
     }
@@ -87,7 +86,6 @@ impl Plain<'_> {
     fn has_own_fields(&self, ty: &Type) -> bool {
         let Type::Class(name, _) = ty else { return false };
         let mut all = self.program.classes.iter().chain(&self.program.others);
-        all.find(|one| one.name.path == name.path)
-            .is_some_and(|one| one.fields.iter().any(|field| matches!(field.ty, Type::Own(_))))
+        all.find(|one| one.name.path == name.path).is_some_and(Class::owns_parts)
     }
 }

@@ -36,22 +36,19 @@ pub struct Reach {
     pub(super) makers: HashSet<String>,
 }
 
-/// Standard types whose release has no callback of its own. Their contents are checked separately.
-fn passive(path: &str) -> bool {
-    matches!(
-        path,
-        "std::fs::File"
-            | "std::io::BufReader"
-            | "std::io::Cursor"
-            | "std::vec::Vec"
-            | "std::string::String"
-            | "std::ffi::OsString"
-            | "std::path::PathBuf"
-            | "std::time::Instant"
-            | "std::time::Duration"
-            | "std::time::SystemTime"
-    )
-}
+/// Standard types that run nothing at their end. What is in them is another question.
+const PASSIVE: [&str; 10] = [
+    "std::fs::File",
+    "std::io::BufReader",
+    "std::io::Cursor",
+    "std::vec::Vec",
+    "std::string::String",
+    "std::ffi::OsString",
+    "std::path::PathBuf",
+    "std::time::Instant",
+    "std::time::Duration",
+    "std::time::SystemTime",
+];
 
 /// Methods that run where nobody writes their names.
 const OWN_WAYS: [&str; 10] = [
@@ -134,7 +131,7 @@ impl Reach {
     pub fn runs_at_its_end(&self, ty: &Type) -> bool {
         self.contents(ty, true).iter().any(|one| match one {
             Type::Iterator(_) | Type::Any(..) | Type::Param(_) | Type::Function(_) => true,
-            Type::Rust(value) => !passive(&value.path),
+            Type::Rust(value) => !PASSIVE.contains(&value.path.as_str()),
             Type::Broken => true,
             Type::Class(name, _) => !self.parts.contains_key(&name.path),
             Type::Enum(one) => !self.parts.contains_key(&one.name),
@@ -206,7 +203,7 @@ impl Reach {
         self.contents(from, false)
     }
 
-    /// Values reachable through the type, including opaque generic arguments at destruction.
+    /// The types of everything in a value. With `dropping`, those that a Rust type hides count, too.
     fn contents(&self, from: &Type, dropping: bool) -> Vec<Type> {
         let mut open = vec![from.clone()];
         let mut seen: Vec<Type> = Vec::new();

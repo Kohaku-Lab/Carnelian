@@ -1,10 +1,14 @@
 //! One of several errors, as another function or a `try` has them.
 
+use crate::check::INIT;
+use crate::form::nicer::Nicer;
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, StmtKind};
+use crate::homes::name_of;
 use crate::layout::case_name;
 use crate::program::{Exit, Function};
 use crate::steps::{Does, Kind, Line, Slot};
+use crate::types::{Signature, Type};
 
 /// The error of the language that each file has a type of its own for.
 pub const PARSE: &str = "ParseError";
@@ -23,19 +27,16 @@ pub struct Raises {
 impl Raises {
     /// A function, or a method of `class`.
     pub fn of(function: &Function, class: Option<&str>) -> Self {
-        if let (true, crate::types::Type::Iterator(sig)) = (function.yields, &function.gives) {
+        if let (true, Type::Iterator(sig)) = (function.yields, &function.gives) {
             return Self::closure(sig);
         }
-        let name = match class {
-            Some(class) => format!("{class}.{}", function.name),
-            None => function.name.clone(),
-        };
+        let name = name_of(&function.name, class);
         let is_any = !function.raises.is_empty();
         Self { is_any, several: (function.raises.len() > 1).then_some(name), parse_in: None }
     }
 
     /// The error set of a function value.
-    pub fn closure(signature: &crate::types::Signature) -> Self {
+    pub fn closure(signature: &Signature) -> Self {
         let several = signature.failure.clone().filter(|_| signature.raises.len() > 1);
         let parse_in = signature
             .failure
@@ -53,15 +54,20 @@ impl Raises {
 }
 
 impl Plain<'_> {
+    /// Keeps which function the `error` of a call comes from, where the errors need that.
+    pub(in crate::form::plain) fn note_raised(&mut self, line: &Line, does: &Does, error: Slot) {
+        if let Some(name) = self.raised(line, does) {
+            self.raised_by.insert(error, name);
+        }
+    }
+
     /// The function or callback signature whose error type a call gives.
     pub fn raised(&self, line: &Line, does: &Does) -> Option<String> {
         match does.itself() {
-            Does::New { class, .. } => Some(format!("{class}.{}", crate::check::INIT)),
+            Does::New { class, .. } => Some(format!("{class}.{}", INIT)),
             Does::Iterate(_) | Does::Next { .. } | Does::Value => {
                 match &self.body.slots[line.step.arg(0)?].ty {
-                    crate::types::Type::Iterator(sig) | crate::types::Type::Function(sig) => {
-                        sig.failure.clone()
-                    }
+                    Type::Iterator(sig) | Type::Function(sig) => sig.failure.clone(),
                     _ => None,
                 }
             }
@@ -69,7 +75,7 @@ impl Plain<'_> {
             does => {
                 let name = does.name()?;
                 Some(match name.strip_suffix("::new") {
-                    Some(class) => format!("{class}.{}", crate::check::INIT),
+                    Some(class) => format!("{class}.{}", INIT),
                     None => name,
                 })
             }
@@ -83,7 +89,7 @@ impl Plain<'_> {
             return self.sends(one, value, exit);
         }
 
-        if matches!(exit, Exit::Caller) && crate::form::nicer::Nicer::chosen().questions {
+        if matches!(exit, Exit::Caller) && Nicer::chosen().questions {
             if let (Some(from), Some(to)) = (self.raised_by.get(&error), &self.raises.several) {
                 if let Some(convert) = self.errors.conversion(from, to) {
                     let converted = Expr::call(&convert, value);

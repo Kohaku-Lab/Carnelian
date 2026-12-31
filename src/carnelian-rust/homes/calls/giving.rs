@@ -3,12 +3,12 @@
 use std::collections::BTreeMap;
 
 use crate::check::moved_type;
-use crate::contracts::Gives;
+use crate::contracts::{Gives, Iteration};
 use crate::homes::choosing::operation;
 use crate::homes::flow::Flow;
 use crate::homes::owners::{Owned, Owner};
-use crate::program::ExprKind;
-use crate::steps::{Does, LentBy, Slot};
+use crate::program::{ExprKind, RustCall};
+use crate::steps::{Does, Kind, LentBy, Slot};
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
@@ -75,15 +75,8 @@ impl Summary {
 
 impl Flow<'_> {
     /// The inputs a crate changes, and those its iterator borrows.
-    fn of_crate(
-        &mut self,
-        into: Option<Slot>,
-        call: &crate::program::RustCall,
-        args: &[Slot],
-    ) -> Owned {
-        if let Some(slot) =
-            into.filter(|slot| matches!(self.body.slots[*slot].kind, crate::steps::Kind::Walk))
-        {
+    fn of_crate(&mut self, into: Option<Slot>, call: &RustCall, args: &[Slot]) -> Owned {
+        if let Some(slot) = into.filter(|slot| matches!(self.body.slots[*slot].kind, Kind::Walk)) {
             self.sources.insert(slot, call.looks_into.clone());
         }
 
@@ -153,8 +146,13 @@ impl Flow<'_> {
     fn of_row(&mut self, into: Option<Slot>, does: &Does, args: &[Slot]) -> Owned {
         let owned = self.any_of(args);
         let Some(row) = operation(self.body, does, args, into) else { return owned };
-        use crate::contracts::Iteration::{Close, Default, Next, Optional};
-        if row.changes() || matches!(does, Does::Iterate(Close | Default | Next | Optional)) {
+        let moves_on = matches!(
+            does,
+            Does::Iterate(
+                Iteration::Close | Iteration::Default | Iteration::Next | Iteration::Optional
+            )
+        );
+        if row.changes() || moves_on {
             self.changes(args[0]);
         }
 
@@ -171,7 +169,7 @@ impl Flow<'_> {
 
     /// The next item of a walk, whose sources stay as they are.
     fn steps_on(&mut self, args: &[Slot]) -> Owned {
-        if matches!(self.body.slots[args[0]].ty, crate::types::Type::Iterator(_)) {
+        if matches!(self.body.slots[args[0]].ty, Type::Iterator(_)) {
             self.changes(args[0]);
         }
         if let Some(sources) = self.sources.get(&args[0]) {

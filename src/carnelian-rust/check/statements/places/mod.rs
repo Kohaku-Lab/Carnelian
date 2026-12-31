@@ -6,6 +6,7 @@ mod updates;
 mod writeback;
 
 use crate::check::checker::Checker;
+use crate::check::failing::Accepts;
 use crate::check::values::as_it_is;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Role, StmtKind};
@@ -33,17 +34,17 @@ impl Checker {
             format!("`{}` is {ty}, and this is {given}", write_value(place))
         });
 
-        if !self.missing_callbacks.is_empty() {
+        if !self.callback_issues.is_empty() {
             let written = write_value(place);
 
             let receives = match &target.kind {
-                ExprKind::Index { .. } => crate::check::failing::Accepts::Item(true),
-                ExprKind::Field { of, name } => crate::check::failing::Accepts::Field(
+                ExprKind::Index { .. } => Accepts::Item(true),
+                ExprKind::Field { of, name } => Accepts::Field(
                     of.ty.key().unwrap_or(&written),
                     name,
                     !of.ty.key().is_some_and(|key| key.contains("::")),
                 ),
-                _ => crate::check::failing::Accepts::Name(&written),
+                _ => Accepts::Name(&written),
             };
             self.callback_at(&value, ty, receives);
         }

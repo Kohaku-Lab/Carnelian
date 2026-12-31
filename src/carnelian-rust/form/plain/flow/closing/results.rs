@@ -1,10 +1,10 @@
-//! A return or an error headed straight to the caller needs only the caller's result.
+//! A scope that is left only for the caller, closed by `crn::closed`.
 
 use crate::form::plain::flow::Frame;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::program::Exit;
-use crate::steps::{Line, Make, Step, Way};
+use crate::steps::{ends, Line, Make, Step, Way};
 
 impl<'a> Plain<'a> {
     /// A file, manager or final call that closes with one concrete error passed on to the caller.
@@ -65,7 +65,7 @@ impl<'a> Plain<'a> {
         Some(self.closed_result(way, body, inputs, last, &ty))
     }
 
-    /// All jumps outside the body are returns, or errors in the declared set.
+    /// Whether the body leaves only with a value or an error for the caller.
     fn only_returns(
         &self,
         lines: &[Line],
@@ -107,7 +107,7 @@ impl<'a> Plain<'a> {
         true
     }
 
-    /// A nested body can forward the result of closing straight to its enclosing block.
+    /// The body as a `Result`, given to `crn::closed` with what closes it.
     fn closed_result(
         &mut self,
         way: usize,
@@ -117,7 +117,7 @@ impl<'a> Plain<'a> {
         ty: &str,
     ) -> Vec<Stmt> {
         let label = format!("close{way}");
-        let through = !crate::steps::ends(body);
+        let through = !ends(body);
         self.frames.push(Frame::Result { label: label.clone(), through });
         let mut lines = self.lines(body);
         let mut out = self.keep_resources(&mut lines);
@@ -153,7 +153,7 @@ impl<'a> Plain<'a> {
         out
     }
 
-    /// The final call takes its prepared arguments, or the reason for a manager's exit.
+    /// The closing call, in a function that gets how the body ended.
     fn closing_call(&mut self, close: &Line, left: &str, observes: bool) -> Expr {
         let mut call = self.made(close);
         let params = if observes {
@@ -175,7 +175,7 @@ impl<'a> Plain<'a> {
         ])
     }
 
-    /// The return value or failure continues to its parent or the caller.
+    /// What follows a closed scope: the next line, or a way out of the scope around it.
     fn next_after(&mut self, closed: Expr, through: bool, has_return: bool) -> StmtKind {
         let outer = self.frames.iter().rev().find_map(|f| match f {
             Frame::Result { label, through } => Some((label, *through)),

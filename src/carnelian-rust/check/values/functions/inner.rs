@@ -39,7 +39,7 @@ impl Checker {
             (lines, None, checker.gives.clone())
         });
 
-        if let Some(missing) = self.missing_callbacks.get_mut(&span.start) {
+        if let Some(missing) = self.callback_issues.get_mut(&span.start) {
             for issue in missing {
                 issue.inner = Some(one.name.text.clone());
             }
@@ -119,7 +119,7 @@ impl Checker {
     /// Evaluates an untyped assignment value, rejecting bare `None` and void calls.
     pub fn assigned_untyped(&mut self, name: &str, value: &tree::Expr) -> Expr {
         let value = self.value(value);
-        if matches!(value.kind, crate::program::ExprKind::Nothing) {
+        if matches!(value.kind, ExprKind::Nothing) {
             let message = format!("nothing says what `{name}` is when it is not None");
             let write = format!("{name}: int | None = None");
             self.wrong_type(value.span, message, "say its type", write);

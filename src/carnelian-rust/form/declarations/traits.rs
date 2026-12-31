@@ -2,22 +2,23 @@
 
 use std::collections::BTreeSet;
 
-use crate::check::methods_name;
+use crate::check::{methods_name, INIT};
 use crate::form::declarations::file::File;
 use crate::form::declarations::functions::{bound, brackets};
+use crate::form::nicer::Nicer;
 use crate::form::rust;
-use crate::homes::Home;
+use crate::homes::{name_of, Home};
 use crate::layout;
 use crate::program::{self, is_public, Says};
 use crate::source::Span;
-use crate::types::TypeParam;
+use crate::types::{in_file, Type, TypeParam};
 
 /// A read-only text extension can be called on a slice as well as a String.
 pub fn on_str(one: &program::Added) -> bool {
-    one.ty == crate::types::Type::Str
+    one.ty == Type::Str
         && one.contract.is_none()
         && one.methods.iter().all(|f| f.receiver == Some(program::Mode::Read))
-        && crate::form::nicer::Nicer::chosen().texts
+        && Nicer::chosen().texts
 }
 
 impl File<'_> {
@@ -84,7 +85,7 @@ impl File<'_> {
                 of: layout::handle_name(&base.name),
                 is_shared: !base.is_error,
                 public: is_public(name),
-                defines: !crate::types::in_file(name),
+                defines: !in_file(name),
                 above: base.kept.iter().map(|t| layout::type_name(t)).collect(),
 
                 fields,
@@ -151,7 +152,7 @@ impl File<'_> {
                 None => {
                     made.public = is_public(&made.name);
                     own.push(made);
-                    let key = format!("{class}.{}", method.name);
+                    let key = name_of(&method.name, Some(class));
                     if method.is_async && self.program.needs.cancellable.contains(&key) {
                         let mut branch = self.cancellable(method, Some(class));
                         branch.public = is_public(&method.name);
@@ -184,7 +185,7 @@ fn in_family(method: &program::Function) -> bool {
         && method.above_of.is_none()
         && method.receiver.is_some()
         && method.generics.is_empty()
-        && method.name != crate::check::INIT
+        && method.name != INIT
         && !method.name.starts_with("__")
 }
 

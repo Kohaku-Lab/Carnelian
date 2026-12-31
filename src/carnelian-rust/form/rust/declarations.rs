@@ -1,6 +1,6 @@
 //! The types and functions of a file.
 
-use crate::form::rust::{Expr, Rounds, Stmt};
+use crate::form::rust::{Expr, Function, Rounds};
 use crate::source::Span;
 
 /// `struct name { fields }`, with a function `new` that takes a value for each field.
@@ -215,6 +215,7 @@ pub struct ErrorSet {
     pub cleanup: bool,
     pub public: bool,
     pub name: String,
+    /// The case for each error, and its type.
     pub errors: Vec<(String, String)>,
     /// The types of other files that are its `ParseError`, too.
     pub parses: Vec<String>,
@@ -251,50 +252,4 @@ impl Field {
             false => format!("{}: {}", self.name, self.local),
         }
     }
-}
-
-/// `fn name(params) -> gives { body }`.
-#[derive(Clone, Debug, Default)]
-pub struct Function {
-    pub producer: Option<(String, String)>,
-    pub is_async: bool,
-    pub decorators: Vec<String>,
-    /// The stored callback of a decorated function.
-    pub wrapped: Option<String>,
-    pub public: bool,
-    pub name: String,
-    pub written: String,
-    /// `<T: Clone>`, or nothing.
-    pub generics: String,
-    /// Open types whose contents this function copies.
-    pub apart: Vec<String>,
-    /// Whether it may be there without anybody calling it.
-    pub is_spare: bool,
-    pub doc: Option<String>,
-    /// The `&self` or `&mut self` of a method.
-    pub receiver: Option<&'static str>,
-    /// The object as a parameter, where a method takes it wherever it stands.
-    pub anywhere: Option<Param>,
-    pub params: Vec<Param>,
-    pub gives: Option<String>,
-    /// Whether what it gives is a `Result`.
-    pub raises: bool,
-    /// Whether a value may be replaced before anybody looks at it, because something could fail between.
-    pub is_replaced: bool,
-    /// Whether `cargo test` runs it.
-    pub is_test: bool,
-    /// Whether the function or any of its parameters or locals has an uppercase ASCII letter.
-    pub has_upper: bool,
-    /// Whether any generic type parameter does not start with an uppercase ASCII letter.
-    pub has_lower_type: bool,
-    pub body: Vec<Stmt>,
-    pub span: Span,
-}
-
-/// `[mut ]name: ty`.
-#[derive(Clone, Debug)]
-pub struct Param {
-    pub mutable: bool,
-    pub name: String,
-    pub ty: String,
 }

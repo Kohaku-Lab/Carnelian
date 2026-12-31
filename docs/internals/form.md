@@ -26,6 +26,8 @@ first.borrow_mut().hp = t17;
 | Part | About |
 |---|---|
 | `flow` | steps with lines in them, and the ways out |
+| `flow/closing` | scopes that are [closed once](#closing-a-scope-once) for all the ways out |
+| `together` | calls [at the same time](#calls-at-the-same-time), and the cancellation of them |
 | `single` | every other step; `given.rs` turns a `Held` into Rust |
 | `single/template.rs` | fills the holes of a row, such as `{0}` or `{line}` |
 | `single/operations` | the words in a row that depend on the types, such as `{compare}` or `{slice}` |
@@ -34,6 +36,76 @@ first.borrow_mut().hp = t17;
 `form/words` writes what goes through a whole type: `str`, `repr`, equality, order, hash and truth.
 
 What `plain` cannot write becomes a `todo!` for the whole function (`Plain::no_rust`).
+
+### Closing a scope once
+
+The closing lines of a scope stand once in the Rust, however many ways lead there. `flow/lines.rs` takes the first of these
+that does:
+
+| What closes, and how the body is left | Rust |
+|---|---|
+| a drop of something that runs nothing at its end | nothing. Rust drops it on every way out |
+| one call that may fail; the body only gives a value or an error to the caller | `crn::closed(left, ...)` (`results.rs`) |
+| anything; one way leads there | the value in a variable, the closing lines, the leaving (`single_close`) |
+| anything; several ways | the body is a block with a label, whose value says which way was taken (`scopes.rs`) |
+
+```rust
+let left = 'close1: {
+    for i in 0_i64..n {
+        if !out.give(i).await {
+            break 'close1 false;
+        }
+    }
+    true
+};
+println!("end {}", name);
+if !left {
+    return Ok(());
+}
+```
+
+The value of the block is a `bool`, an `Option` or a `Result` where two ways lead out of it (`Exits::shorten`), and an enum
+`AfterN` where more do. A name of the body whose end can be noticed is declared before the block, so that it is still there
+while the scope is closed. None of this has a name in `CARNELIAN_PLAIN`.
+
+### Errors that meet
+
+An error of the closing lines wins, and keeps the one that was under way. That is no cause. A cause is what the program says
+(`because`, `source()` in Rust), while the earlier errors stand in a field of their own, `__prior`, and `contexts()` goes
+through them from the latest to the first.
+
+- `crn::closed(left, close)` calls `close(failed, error)`. If that is well, `left` stays as it is.
+- `crn::during(closing, earlier)` puts the history of one error into another.
+- An `io::Error` has no fields for it, so `crn::io_failed` wraps it.
+
+`needs.contexts` is set when some scope of the project can be left with an error and fail while it is closed. Without that the
+fields and helpers are not written. The earlier errors stand behind an `Arc`. One that holds something of a single thread
+is behind an `Rc`, and only its name and text go into the history of an error that crosses threads (`crn::Recorded`).
+
+### Calls at the same time
+
+| File in `together/` | Writes |
+|---|---|
+| `threads.rs` | scoped threads behind a `crn::Gate`, which opens when all have started. They are joined in the order of the lines |
+| `group.rs` | futures that the calling task polls until all have ended. The first failure asks the others to stop |
+| `batch.rs`, `errors.rs` | `crn::workers`, or for a comprehension with `await` a future for each item; one error type for its calls |
+| `cancel.rs` | the calls in a function that a group can cancel |
+| `cleanup.rs`, `draining.rs` | which error leaves, when several fail while they are closed |
+
+A function that a group can cancel is written twice. The second one, `__crn_wait_NAME`, asks after each wait whether it is
+cancelled, gives an `Option` that is `None` then, and leaves an error of closing in `__crn_cleanup`. A future of a crate
+cannot be asked, so it is dropped.
+
+### Iterators
+
+The body of a function with a `yield` is an `async` block in `carnelian_std::Iterating::new(place, ...)`. Rust makes the state
+machine, and nothing runs it but `next`: there is no runtime. `out.give(item).await` puts the item down and pauses. It is `false`
+when somebody closed the iterator, and the function then leaves by the way `Cancelled`.
+
+All handles share one position. The last one that goes closes the iterator, and an error of that goes to standard error with
+its place, because nobody can get it. A loop releases its handle itself, so there the error comes to the loop.
+
+A loop over one iterator that needs no more than that is a `for` of Rust (`flow/closing/walks.rs`).
 
 ## The nicer ways
 
@@ -45,6 +117,10 @@ commas between several.
 | `loops` | `for one in team.iter()`, `while let`, `collect` | `homes.quiet`, then the Rust |
 | `updates` | one lookup for `d[k] += 1`, `push_str` | `homes.edits` |
 | `inline` | a value where it is used, if it is used once | the Rust |
+| `names` | no name that is there only for a while, `if let` for a `None` that is asked first | the Rust |
+| `borrows` | one borrow for lines that read the same object | the Rust |
+| `values` | no copy, block or conversion that says nothing | the Rust, and the types of names |
+| `texts` | texts inside of the template that says them | the Rust |
 | `questions` | `?`, and no `drop` right before a `return` | the Rust |
 | `cases` | `if` with `else`, `match` | the Rust |
 | `sorts` | a sort in place | the operation |
@@ -52,7 +128,8 @@ commas between several.
 | `constructors` | `Self { ... }` in a constructor that only fills fields | the program |
 
 The ways that work on steps are chosen before `plain` writes, and `plain` asks for them (`Sources`, `Updates`). The others
-change the finished lines.
+change the finished lines. Some do both: `questions`, `sorts`, `cases`, `names` and `texts` also choose what `plain` or
+`words` write in the first place. `questions` is off in a `__crn_wait_` function, where `?` would mean something else.
 
 A nicer way may not change the order of what can be seen, how often it happens, or what stops first. `print` borrows
 nothing and still cannot change places with another `print`. `inline/does.rs` answers that for a value: it does nothing,
@@ -66,7 +143,8 @@ only names things, looks, or acts. Whether Rust that a row wrote changes anythin
 | change the Rust of one operation | the `rust` of its row; no code in `form` |
 | add a word for a row | `plain/single/operations/` |
 | write a form of Rust that is not there yet | `rust/`, `rust/values/parts.rs`, `inline/does.rs`, `backend/rust/` |
-| add a helper | `rust/helpers.rs`, `rust/names.rs`, `backend/rust/helpers/table.rs` and its Rust in `sources/` |
+| add a helper | `rust/helpers/`, `backend/rust/helpers/table.rs` and its Rust in `sources/` |
+| change how a scope is closed | `plain/flow/closing/`, with a program for each way out of it |
 | add a nicer way | a folder in `form/`, a name in `nicer.rs`; [an example](README.md#a-nicer-way-to-write-something) |
 
 Two more things are made here for a whole file. `declarations/` writes classes, traits, constants and error types, whose

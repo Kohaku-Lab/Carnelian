@@ -3,7 +3,7 @@
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, Helper, StmtKind};
 use crate::imports::UNIT_ERROR;
-use crate::steps::{Does, Line, Slot, Step, Way};
+use crate::steps::{Line, Slot, Step, Way};
 
 /// Calls that may fail during one row, excluding handlers and nested workers.
 pub(super) fn sources<'a>(work: &'a [Line], found: &mut Vec<&'a Line>) {
@@ -50,7 +50,7 @@ impl<'a> Plain<'a> {
         (path != "crn").then(|| format!("{path}::ParseError"))
     }
 
-    /// A single error needs no wrapper. Several keep the site that supplied each error.
+    /// The error type of a row: the one of its only call, or an enum with a case for each.
     pub(super) fn row_errors(&mut self, sites: &[&Line], out: &mut Vec<StmtKind>) -> String {
         match sites {
             [] => return "std::convert::Infallible".into(),
@@ -83,13 +83,11 @@ impl<'a> Plain<'a> {
             let tag = self.jobs.tags.remove(&job.number).unwrap_or_default();
             let binding = self.names.of(*error).to_owned();
             let pattern = format!("Err({tag}({binding}))");
-            if let Some(name) = self.raised(job, does) {
-                self.raised_by.insert(*error, name);
-            }
+            self.note_raised(job, does, *error);
 
             let mut body = match failed.as_slice() {
                 [Line { step: Step::Leave { to: Way::Stop, .. }, .. }] => {
-                    let end = self.row_stop(does, *error, &binding);
+                    let end = self.or_stops(does, *error, Expr::call("Err", Expr::name(&binding)));
                     self.last(end)
                 }
                 _ => self.lines(failed),
@@ -107,18 +105,5 @@ impl<'a> Plain<'a> {
         }
         let takes = Some(self.takes(&[into]));
         StmtKind::Match { takes, subject: all, arms, at: None }
-    }
-
-    /// A stopped row reports the call that failed, not the collection site.
-    fn row_stop(&mut self, does: &Does, error: Slot, binding: &str) -> Expr {
-        let line = self.places.line(self.span);
-        let made = Expr::call("Err", Expr::name(binding));
-        if let Does::Crate(call) = does.itself() {
-            if self.errors_in(error).as_slice() == [UNIT_ERROR] {
-                let name = Expr::Text(call.written().to_owned());
-                return self.help(Helper::StopUnit, vec![made, name, line]);
-            }
-        }
-        self.help(Helper::Stop, vec![made, line])
     }
 }

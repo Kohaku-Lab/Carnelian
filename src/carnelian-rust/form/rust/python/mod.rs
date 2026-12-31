@@ -8,7 +8,7 @@ use crate::program::MethodKind;
 use crate::source::Span;
 use crate::types::Type;
 
-pub use params::{Owns, Placing, PyDefault, PyParam, Way};
+pub use params::{Placing, PyDefault, PyParam, Way};
 
 /// The classes, errors and functions that Python sees.
 #[derive(Clone, Debug)]
@@ -146,8 +146,6 @@ pub struct PyFunction {
     pub detached: Option<bool>,
     /// Whether what a method gives is its object.
     pub gives_itself: bool,
-    /// Whether that object could be in one of the arguments.
-    pub meets_itself: bool,
     pub params: Vec<PyParam>,
     pub gives: Type,
     /// Whether that is handed over without a pointer.
@@ -158,7 +156,6 @@ pub struct PyFunction {
     pub returns_handle: bool,
     /// The pointer that an object gets which the function hands over.
     pub handle: Option<String>,
-    pub owns: Owns,
     /// The Rust names of the errors it raises.
     pub raises: Vec<String>,
     /// The type for them when there are several.

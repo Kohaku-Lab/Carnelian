@@ -1,9 +1,9 @@
 //! Rust, as far as the compiler writes it.
 
 mod declarations;
+mod functions;
 mod helpers;
 mod module;
-mod names;
 mod parts;
 mod python;
 mod signs;
@@ -11,16 +11,17 @@ mod statements;
 mod values;
 
 pub use declarations::{
-    Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Function, Kinds, Param, Record,
-    RecordField, Struct, Union, Variant,
+    Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Kinds, Record, RecordField, Struct,
+    Union, Variant,
 };
+pub use functions::{Function, Param};
 pub use helpers::Helper;
 pub use module::{
     Copy, Detached, Entry, EntryParam, Failure, Module, Pointers, Rounds, Scan, Standard, Why,
 };
 pub use python::{
-    Binding, OnPlace, Owns, Placing, PyClass, PyConst, PyDefault, PyEnum, PyFunction, PyNear,
-    PyParam, PyVariant, Way,
+    Binding, OnPlace, Placing, PyClass, PyConst, PyDefault, PyEnum, PyFunction, PyNear, PyParam,
+    PyVariant, Way,
 };
 pub use signs::Sign;
 pub use statements::{Arm, Stmt, StmtKind};

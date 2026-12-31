@@ -1,6 +1,6 @@
 //! What a parameter or a field says by itself.
 
-use crate::program::{is_public, Class, ExprKind, Mode, Param, StmtKind};
+use crate::program::{is_public, Class, ExprKind, Mode, Param, Program, StmtKind, Variant};
 use crate::types::Type;
 
 impl Param {
@@ -27,6 +27,11 @@ impl Param {
 }
 
 impl Class {
+    /// Whether something stands right inside of its objects.
+    pub fn owns_parts(&self) -> bool {
+        self.fields.iter().any(|field| matches!(field.ty, Type::Own(_)))
+    }
+
     /// The record returned by a constructor that needs no handle for `self`.
     pub fn made_directly(&self) -> Option<&Type> {
         let last = self.maker.as_ref()?.body.last()?;
@@ -44,5 +49,13 @@ impl Class {
         let fields = self.fields.iter().enumerate();
         let hidden = fields.filter(|(_, field)| !self.is_error && field.is_hidden());
         hidden.map(|(at, _)| at).collect()
+    }
+}
+
+impl Program {
+    /// The variants of an enum, also of one from another file.
+    pub fn variants(&self, of: &str) -> &[Variant] {
+        let mut all = self.enums.iter().chain(&self.other_enums);
+        all.find(|one| one.name == of).map_or(&[], |one| &one.variants)
     }
 }

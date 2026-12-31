@@ -141,6 +141,11 @@ impl Type {
         }
     }
 
+    /// Whether it is an iterator whose items, or whose end, can fail.
+    pub fn is_fallible_iterator(&self) -> bool {
+        matches!(self, Type::Iterator(one) if !one.raises.is_empty())
+    }
+
     /// Whether advancing this iterator hands over the item itself.
     pub fn yields_owned(&self) -> bool {
         matches!(self, Type::Iterator(one) if matches!(one.gives, Type::Own(_)))

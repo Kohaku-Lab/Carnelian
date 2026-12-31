@@ -7,7 +7,7 @@ use crate::check::values::calls::widened;
 use crate::check::values::fitting::owning;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
-use crate::syntax::tree;
+use crate::syntax::{tree, write_value};
 use crate::types::{short, Size, Type};
 
 impl Checker {
@@ -242,14 +242,14 @@ impl Checker {
 
             tree::ExprKind::Bind { name, value } => {
                 let message = "`:=` must be the first value tested by `if` or `elif`".to_owned();
-                let line = format!("{} = {}", name.text, crate::syntax::write_value(value));
+                let line = format!("{} = {}", name.text, write_value(value));
                 self.wrong_type(span, message, "give it a line of its own", line);
                 self.broken()
             }
 
             tree::ExprKind::Unpacked { value, .. } => {
                 let message = "this call cannot unpack arguments here".to_owned();
-                self.wrong_type(span, message, "give one value", crate::syntax::write_value(value));
+                self.wrong_type(span, message, "give one value", write_value(value));
                 self.broken()
             }
 
@@ -266,7 +266,7 @@ impl Checker {
 
             tree::ExprKind::Generator(_) => {
                 let message = "for a lazy sequence use an inner `def` with `-> yield T`";
-                self.wrong(crate::diagnostics::Kind::Type, span, message);
+                self.wrong(Kind::Type, span, message);
                 self.broken()
             }
             tree::ExprKind::DictComprehension(one) => {

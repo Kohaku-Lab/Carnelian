@@ -5,7 +5,7 @@ use crate::check::crates::{traits_said, Written};
 use crate::check::values::calls::forms::form;
 use crate::contracts::changes;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind};
+use crate::program::{Expr, ExprKind, MethodKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
@@ -26,7 +26,7 @@ impl Checker {
         }
 
         if let Some(head) = self.method_of(&of.ty, &name.text) {
-            if head.method_kind != crate::program::MethodKind::Instance {
+            if head.method_kind != MethodKind::Instance {
                 return self.call_instance_associated(of, name, &head, how);
             }
             self.is_of_this_file(&of.ty, name);

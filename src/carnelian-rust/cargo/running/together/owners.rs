@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::together::{norm_path, relative, resolve_near};
+use crate::cargo::running::together::paths::{norm_path, relative, resolve_near};
 use crate::form::rust::Module;
 use crate::program::Program;
 use crate::source::SourceFile;

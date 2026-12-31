@@ -37,6 +37,11 @@ impl<'a> Places<'a> {
         format!("{}:{line}: ", file.name.replace('{', "{{").replace('}', "}}"))
     }
 
+    /// The place alone, as a text that a function gets.
+    pub fn site(&self, span: Span) -> String {
+        self.said(span).trim_end_matches(": ").to_owned()
+    }
+
     /// What stands in a part of the program.
     pub fn written(&self, span: Span) -> String {
         let (file, span) = self.origin(span);

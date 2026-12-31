@@ -111,21 +111,6 @@ pub fn property(field: &PyParam, name: &str) -> String {
     format!("crn::Route::write(&{route}, &{name}, py, &mut crn::Objects::default(), crn::Owns::Nothing)")
 }
 
-/// Checks that nothing that changes is given twice in a binding without shared handles.
-pub fn check_arguments(before: &mut Vec<String>, params: &[PyParam], itself: &str) {
-    for param in params {
-        for other in &param.meets {
-            let other = if other == "self" { itself } else { other };
-            let object = match param.passing {
-                Passing::Options => format!("{}.map(|d| d.as_any().as_unbound())", param.name),
-                _ if param.is_given() => format!("{}.object()", param.name),
-                _ => format!("Some({}.as_any().as_unbound())", param.name),
-            };
-            before.push(format!("crn::apart({object}, {other}.as_ptr())?;"));
-        }
-    }
-}
-
 /// The conversions of the arguments that share one table.
 pub fn prepare(one: &PyFunction, before: &mut Vec<String>, after: &mut Vec<String>) {
     let objects = free(one, "objects");
@@ -164,6 +149,5 @@ pub fn prepare(one: &PyFunction, before: &mut Vec<String>, after: &mut Vec<Strin
 pub fn result(one: &PyFunction, ran: &str, py: &str) -> String {
     let path = path(&one.gives, !one.returns_handle, false);
     let objects = free(one, "objects");
-    let owns = format!("crn::Owns::{:?}", one.owns);
-    format!("crn::Route::write(&{path}, &{ran}?, {py}, &mut {objects}, {owns})")
+    format!("crn::Route::write(&{path}, &{ran}?, {py}, &mut {objects}, crn::Owns::All)")
 }

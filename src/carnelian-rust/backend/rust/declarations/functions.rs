@@ -51,7 +51,7 @@ pub fn function(out: &mut Rust, deep: usize, one: &Function) {
     });
 }
 
-/// The inputs live in the suspended body until iteration finishes.
+/// Writes the body of a function that gives an iterator, with its inputs moved into it.
 fn producer(out: &mut Rust, deep: usize, one: &Function, output: &str, site: &str) {
     let origin = Some(one.span);
     let mut borrowed = Vec::new();

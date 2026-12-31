@@ -8,11 +8,9 @@
 mod apart;
 mod asking;
 mod closing;
-mod exits;
 mod known;
 
 pub use apart::temporary;
 pub use asking::{asking, handing};
 pub use closing::closing;
-pub use exits::{Exits, Route};
 pub use known::{quiet, Known};

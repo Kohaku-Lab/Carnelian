@@ -114,7 +114,7 @@ impl Checker {
         }
     }
 
-    /// `in` stops at the first equal item. Only the comparison repeats.
+    /// `item in g` for an iterator, up to the first equal item.
     fn search_iterator(&mut self, item: Expr, of: Expr, span: Span) -> ExprKind {
         let Type::Iterator(one) = &of.ty else { return ExprKind::Broken };
         let ty = one.gives.clone();

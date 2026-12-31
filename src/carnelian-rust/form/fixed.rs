@@ -46,9 +46,7 @@ pub fn passed_on(program: &Program, value: &program::Expr) -> Option<Expr> {
 /// One of an enum, with its parts by their names or their places.
 pub fn variant(program: &Program, of: &str, which: &str, parts: Vec<Expr>) -> Expr {
     let head = format!("{}::{}", layout::type_name(of), layout::variant_name(which));
-    let mut all = program.enums.iter().chain(&program.other_enums);
-    let variant = all.find(|one| one.name == of);
-    let variant = variant.and_then(|one| one.variants.iter().find(|one| one.name == which));
+    let variant = program.variants(of).iter().find(|one| one.name == which);
 
     let fields = variant.map_or(&[][..], |one| &one.parts);
     if fields.is_empty() {

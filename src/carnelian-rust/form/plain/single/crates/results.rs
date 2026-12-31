@@ -7,8 +7,9 @@ use crate::form::plain::Plain;
 use crate::form::rust::Expr;
 use crate::homes::{From, Home};
 use crate::imports::Shape;
+use crate::program::Iteration;
 use crate::steps::{Line, Slot};
-use crate::types::Type;
+use crate::types::{Signature, Type};
 
 impl Plain<'_> {
     /// One operation on a handle to a producing function.
@@ -16,20 +17,19 @@ impl Plain<'_> {
         &mut self,
         line: &Line,
         args: &[Slot],
-        action: crate::program::Iteration,
+        action: Iteration,
         into: Option<Slot>,
     ) -> Expr {
-        use crate::program::Iteration::*;
-        let site = Expr::Text(self.places.said(line.span).trim_end_matches(": ").to_owned());
+        let site = Expr::Text(self.places.site(line.span));
         let Type::Iterator(one) = &self.body.slots[args[0]].ty else { unreachable!() };
         let source = self.given(line, 0);
         let result = match action {
-            Next => source.method("required", vec![site]),
-            Default => source.method("or_default", vec![site, self.given(line, 1)]),
-            Optional => source.method("advance", vec![site]),
-            Close => source.method("close", vec![]),
-            Release => source.method("release", vec![]),
-            Widen => {
+            Iteration::Next => source.method("required", vec![site]),
+            Iteration::Default => source.method("or_default", vec![site, self.given(line, 1)]),
+            Iteration::Optional => source.method("advance", vec![site]),
+            Iteration::Close => source.method("close", vec![]),
+            Iteration::Release => source.method("release", vec![]),
+            Iteration::Widen => {
                 let Some(into) = into else { return source };
                 let Type::Iterator(to) = &self.body.slots[into].ty else { return source };
                 if one.failure == to.failure {
@@ -42,7 +42,7 @@ impl Plain<'_> {
 
         let mut result =
             if one.raises.is_empty() { result.method("unwrap", vec![]) } else { result };
-        if action == Optional && matches!(one.gives, Type::Maybe(_)) {
+        if action == Iteration::Optional && matches!(one.gives, Type::Maybe(_)) {
             result = if one.raises.is_empty() {
                 result.method("flatten", vec![])
             } else {
@@ -52,12 +52,8 @@ impl Plain<'_> {
         result
     }
 
-    /// Convert only an error, leaving the shared position and successful values untouched.
-    fn map_iterator_error(
-        &self,
-        from: &crate::types::Signature,
-        to: &crate::types::Signature,
-    ) -> String {
+    /// The function that turns the errors of one iterator into those of another.
+    fn map_iterator_error(&self, from: &Signature, to: &Signature) -> String {
         let Some(first) = &from.failure else { return "|never| match never {}".to_owned() };
         let target = to.failure.as_deref().expect("a wider set");
         let variant = |set: &str, error: &str| {
