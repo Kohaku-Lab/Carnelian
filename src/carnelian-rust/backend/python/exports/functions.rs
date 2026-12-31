@@ -44,7 +44,7 @@ impl Interface<'_> {
             gives: gives.clone(),
             returns_handle: home == Home::Shared && collection(gives),
             gives_rust: outside(gives, home),
-            kept: None,
+            handle: handle(gives, home),
             owns: Owns::All,
             raises,
             raises_as: raises_as.map(str::to_owned),
@@ -73,6 +73,12 @@ impl Interface<'_> {
     }
 }
 
+/// The pointer for an object that a function gives as plain data.
+fn handle(gives: &Type, home: Home) -> Option<String> {
+    let is_data = home == Home::Own && matches!(gives.bare(), Type::Class(..));
+    is_data.then(|| outside(gives.bare(), Home::Shared))
+}
+
 /// Whether the type itself is a collection that lives behind a shared handle.
 fn collection(ty: &Type) -> bool {
     matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_))
@@ -84,6 +90,7 @@ fn passing(one: &Param) -> Way {
         (Mode::Mutable, Type::List(_)) => Way::ChangedList,
         (Mode::Mutable, Type::Dict(..)) => Way::ChangedDict,
         (Mode::Mutable, Type::Set(_)) => Way::ChangedSet,
+        (Mode::Mutable, Type::Class(..)) if one.is_view => Way::ChangedObject,
         (Mode::Read, Type::Str) if one.default.is_none() => Way::Text,
         (Mode::Take, _) => Way::Value,
         _ if one.ty.is_plain() => Way::Value,

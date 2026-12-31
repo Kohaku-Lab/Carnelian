@@ -18,6 +18,8 @@ const OBJECTS: [&str; 3] = [
 
 /// How a type of another file goes over.
 const NEAR: &str = include_str!("sources/near.rs");
+/// How the data of such an object comes over, for a parameter that takes a copy.
+const NEAR_DATA: &str = include_str!("sources/near_data.rs");
 /// Conversion of a distinct scalar.
 const DISTINCT: &str = include_str!("sources/distinct.rs");
 /// What every binding needs.
@@ -46,6 +48,10 @@ pub mod python {
 ";
     out.line(0, head.trim_end(), None);
 
+    if one.has_own_fields {
+        out.line(1, "#[allow(unused_imports)]", None);
+        out.line(1, "use carnelian_std::own::At as _;", None);
+    }
     for of in &one.uses {
         out.line(1, "#[allow(unused_imports)]", None);
         out.line(1, &format!("use {of} as _;"), None);
@@ -164,6 +170,11 @@ fn near(out: &mut Rust, one: &PyNear) {
         out.line(0, "", None);
         let get = "{BINDING}::crn::FromPython::from_python(given)";
         let text = filled(NEAR, &[("GET", get), ("TYPE", &one.rust), ("BINDING", &one.binding)]);
+        out.line(1, &text, None);
+    }
+    if let Some(data) = &one.data {
+        out.line(0, "", None);
+        let text = filled(NEAR_DATA, &[("TYPE", data), ("BINDING", &one.binding)]);
         out.line(1, &text, None);
     }
 }

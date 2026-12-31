@@ -46,6 +46,7 @@ impl Checker {
         for (variant, (_, head)) in one.variants.iter().zip(&heads) {
             for (written, part) in variant.parts.iter().zip(&head.params) {
                 self.goes_to_python(&part.ty, written.ty.name.span);
+                self.field_for_python(part, written.ty.name.span);
                 self.python_param_name(&written.name);
             }
         }
@@ -87,6 +88,7 @@ impl Checker {
             let is_given = head.makes.is_none() && (head.is_error || !param.is_hidden());
             if is_public(&param.name) || is_given {
                 self.goes_to_python(&param.ty, field.ty.name.span);
+                self.field_for_python(param, field.ty.name.span);
             }
             if is_given && !head.is_error {
                 self.python_param_name(&field.name);
@@ -178,12 +180,14 @@ impl Checker {
 
         for (written, param) in function.params.iter().zip(&head.params) {
             self.goes_to_python(&param.ty, written.ty.name.span);
+            self.param_for_python(param, written.ty.name.span);
             self.python_param_name(&written.name);
             self.change_is_seen(param, written.name.span);
         }
 
         if let Some(gives) = &function.gives {
             self.goes_to_python(&head.gives, gives.name.span);
+            self.result_for_python(&function.name.text, head, gives.name.span);
         }
 
         for error in &function.raises {

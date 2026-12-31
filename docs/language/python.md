@@ -46,7 +46,8 @@ Files that import one another's types use the same Python class. An `export` lin
 
 `mutable` makes changes visible to the caller, as with `tea.count` above. It also works for lists and dicts.
 Two arguments can refer to the same list. Changes through one are visible through the other.
-A `view` cannot overlap a mutable argument; Python raises `ValueError` before the call.
+A `view` cannot overlap a mutable argument: Python raises `ValueError` before the call for a list, dict or set, and
+`RuntimeError` for an object.
 
 Python holds a handle to the Rust object. If `ann` is the team lead, changing `team.lead.hp` also changes
 `ann.hp`. Python may get another wrapper, so use `==`, not `is`. Use `copy.deepcopy` for a separate object.
@@ -61,6 +62,10 @@ print(tea.tags)  # ['green']
 
 `tea.tags.append("green")` would edit a copy, so it raises `TypeError`. Likewise, changing a list after passing
 it to a constructor does not change the object. A result marked `view` in Carnelian is an ordinary value in Python.
+
+An `own` field with values, such as `own list[int]`, or with a list of objects, `own list[Player]`, reads the same way.
+Python cannot reach yet an object that stands right in a field, a list or a dict, as in `lead: own Player` or
+`list[own Player]`: leave out that `own`, or begin the name of the field with `_` and give it a default.
 
 | In Carnelian | In Python |
 |---|---|

@@ -1,0 +1,60 @@
+"""Python cannot hold yet what stands right inside of something else. It reads values that never change."""
+
+export Spot, Player, Team, Held, Shape, shared, listed, counted, given, made, named, maker to python
+
+
+class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+
+
+class Team:
+    lead: own Player | None
+    spot: own Spot
+    all: own list[own Player]
+    by_name: own dict[str, own Player]
+    rows: list[own Player]
+    deep: own list[list[own Player]]
+    scores: own list[int]
+    friends: own list[Player]
+
+
+class Held:
+    count: int
+    _spot: own Spot
+
+
+enum Shape:
+    Of(spot: own Spot)
+    Many(all: own list[int])
+
+
+def shared(players: list[own Player]) -> int:
+    return len(players)
+
+
+def listed() -> own list[own Player]:
+    return [Player(1)]
+
+
+def counted(rows: view list[list[own Player]]) -> int:
+    return len(rows)
+
+
+def given(players: view list[own Player], one: own Player) -> int:
+    return players[0].hp + one.hp
+
+
+def made() -> own Player:
+    return Player(1)
+
+
+def named() -> own dict[str, own Player]:
+    return {"a": Player(1)}
+
+
+def maker(players: own list[own Player] | None) -> int:
+    return 0 if players is None else len(players)

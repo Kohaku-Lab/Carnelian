@@ -42,7 +42,9 @@ pub fn route(ty: &Type) -> String {
 /// The outer layer of an argument or result, with the ownership of its signature.
 fn path(ty: &Type, owned: bool, view: bool) -> String {
     match ty {
-        Type::Maybe(item) if count(item) != 0 => format!("crn::Optional({})", route(item)),
+        Type::Maybe(item) if count(item) != 0 => {
+            format!("crn::Optional({})", path(item, owned, view))
+        }
         Type::Tuple(parts) if count(ty) != 0 => {
             let all = parts.iter().map(|p| route(p) + ",").collect::<String>();
             format!("({all})")
@@ -62,6 +64,7 @@ fn contents(ty: &Type) -> String {
     match ty {
         Type::List(item) if count(item) != 0 => format!("crn::Rows({})", route(item)),
         Type::Dict(_, item) if count(item) != 0 => format!("crn::Entries({})", route(item)),
+        Type::Maybe(item) => format!("crn::Optional({})", contents(item)),
         _ => "crn::Leaf".to_owned(),
     }
 }

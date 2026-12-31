@@ -11,6 +11,7 @@ use crate::layout;
 use crate::program::{is_public, Class, Enum, Function, MethodKind, Program};
 use crate::source::SourceFile;
 use crate::stdlib::python_exception;
+use crate::types::Type;
 
 /// A Rust module with its Python exports, if any.
 pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> Module {
@@ -54,6 +55,7 @@ pub fn exports(
         functions: functions.map(|f| file.function(f, None)).collect(),
 
         near: imported(program),
+        has_own_fields: has_own_fields(program),
         uses: traits(program),
         distinct: Vec::new(),
         reads_numbers: module.helpers.contains(&Helper::ParseError),
@@ -62,6 +64,17 @@ pub fn exports(
 
     binding.distinct = scalars(&binding);
     Some(binding)
+}
+
+/// Whether something stands right inside of the objects of a class that Python has.
+fn has_own_fields(program: &Program) -> bool {
+    let mut classes = program.classes.iter().chain(&program.others).filter(|one| one.is_python);
+    classes.any(owns_parts)
+}
+
+/// Whether something stands right inside of its objects.
+fn owns_parts(one: &Class) -> bool {
+    one.fields.iter().any(|field| matches!(field.ty, Type::Own(_)))
 }
 
 /// The declarations needed by all the exports of a module.
@@ -131,6 +144,7 @@ impl Interface<'_> {
             fields: fields.collect(),
             maker,
             is_equal: one.is_equal,
+            owns_parts: owns_parts(one),
             methods,
             span: one.span,
         }

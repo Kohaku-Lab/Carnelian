@@ -3,7 +3,7 @@
 impl crn::FromPython for super::{DATA} {
     fn from_python(given: &pyo3::Bound<'_, pyo3::PyAny>) -> pyo3::PyResult<Self> {
         let wrapper = given.cast::<{HANDLE}>()?.try_borrow().map_err(|_| crn::is_twice())?;
-        let data = wrapper.value.try_borrow().map_err(|_| crn::is_twice())?;
+        let data = {LOOK};
         Ok(Clone::clone(&*data))
     }
 }

@@ -177,7 +177,11 @@ fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {
 fn handles(out: &mut Rust, one: &PyClass) {
     let text = filled(SHARED, &[("TYPE", &one.name)]);
 
-    let data = filled(DATA, &[("HANDLE", &one.name), ("DATA", &one.data)]);
+    let look = match one.owns_parts {
+        true => "wrapper.value.borrow()",
+        false => "wrapper.value.try_borrow().map_err(|_| crn::is_twice())?",
+    };
+    let data = filled(DATA, &[("HANDLE", &one.name), ("DATA", &one.data), ("LOOK", look)]);
     out.line(0, "", None);
     out.line(1, &text, Some(one.span));
     out.line(0, "", None);

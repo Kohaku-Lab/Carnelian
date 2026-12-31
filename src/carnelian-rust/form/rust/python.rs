@@ -19,6 +19,8 @@ pub struct Binding {
     pub uses: Vec<String>,
     /// Types of other files that have a binding.
     pub near: Vec<PyNear>,
+    /// Whether something stands right inside of an object that it meets.
+    pub has_own_fields: bool,
     /// Distinct types that go over as scalar values.
     pub distinct: Vec<String>,
     /// Whether a text can be no number, which is an error of its own.
@@ -55,6 +57,8 @@ pub struct PyClass {
     pub maker: Option<PyFunction>,
     /// Whether two of them can be compared.
     pub is_equal: bool,
+    /// Whether something stands right inside of it.
+    pub owns_parts: bool,
     pub methods: Vec<PyFunction>,
     pub span: Span,
 }
@@ -94,6 +98,8 @@ pub struct PyVariant {
 pub struct PyNear {
     /// Its name in Rust, from inside of the binding.
     pub rust: String,
+    /// The struct with the fields of a class, for a parameter that takes a copy.
+    pub data: Option<String>,
     /// The module that has the binding of its file.
     pub binding: String,
     pub is_error: bool,
@@ -127,8 +133,8 @@ pub struct PyFunction {
     pub gives_rust: String,
     /// A returned collection that must shed its handle before reattaching.
     pub returns_handle: bool,
-    /// What makes `one`, which the function only lends, a value of its own.
-    pub kept: Option<Expr>,
+    /// The pointer that an object gets which the function hands over.
+    pub handle: Option<String>,
     pub owns: Owns,
     /// The Rust names of the errors it raises.
     pub raises: Vec<String>,
@@ -182,7 +188,7 @@ pub enum Way {
     Maybe,
     /// As the object that Python has, to be read.
     Object,
-    /// As the object that Python has, to be changed.
+    /// As the object that Python has, lent to be changed.
     ChangedObject,
     /// As a value of its own that goes back into the list of Python.
     ChangedList,

@@ -70,10 +70,9 @@ pub fn taken(param: &PyParam, delayed: bool) -> String {
         Way::Value | Way::Look | Way::Maybe if param.is_given() => {
             format!("{name}: crn::Given<{rust}>")
         }
-        Way::Value | Way::Look | Way::Maybe => format!("{name}: {rust}"),
+        Way::Value | Way::Look | Way::Maybe | Way::ChangedObject => format!("{name}: {rust}"),
         Way::Text => format!("{name}: &str"),
         Way::Object => format!("{name}: pyo3::PyRef<'_, {class}>"),
-        Way::ChangedObject => format!("mut {name}: pyo3::PyRefMut<'_, {class}>"),
         Way::ChangedList => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyList>"),
         Way::ChangedDict => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyDict>"),
         Way::ChangedSet => format!("{name}: &pyo3::Bound<'_, pyo3::types::PySet>"),

@@ -1,0 +1,9 @@
+main.crn:41:13: type: two lines may both use `others`, and one changes it; run them in order
+   |
+41 |         b = await drop_first(others)
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^
+
+main.crn:46:13: type: two lines may both use `other`, and one changes it; run them in order
+   |
+46 |         d = await drop_in(other)
+   |             ^^^^^^^^^^^^^^^^^^^^

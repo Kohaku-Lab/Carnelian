@@ -5,7 +5,6 @@ use crate::backend::python::functions::params::{given, signature, taken};
 use crate::backend::python::functions::special::{
     as_asked, entered, is_special, more_params, other_result,
 };
-use crate::backend::rust::values::value;
 use crate::backend::rust::{doc, Rust};
 use crate::form::rust::{Owns, PyFunction, PyParam, Way};
 use crate::program::{MethodKind, Passing};
@@ -35,7 +34,7 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     let (before, after) = around(one);
     before.iter().for_each(|text| line(deep + 1, text));
 
-    let call = kept(one, call(one, class));
+    let call = with_handle(one, call(one, class));
     let mut ran = match one.detached {
         Some(numbered) => super::detached::run(one, &call, numbered),
         None if one.releases => format!("crn::run(|| {})", detached(one, call)),
@@ -81,15 +80,13 @@ fn detached(one: &PyFunction, mut call: String) -> String {
     format!("{}.detach(|| {call})", free(one, "py"))
 }
 
-/// A call whose result Python can keep, also where the function only lends it.
-fn kept(one: &PyFunction, call: String) -> String {
-    let Some(kept) = &one.kept else {
-        return call;
-    };
-    let kept = value(kept, 0);
-    match one.raises.is_empty() {
-        true => kept.replacen("one", &call, 1),
-        false => format!("{call}.map(|one| {kept})"),
+/// A call whose result has a pointer, so that Python can hold it.
+fn with_handle(one: &PyFunction, call: String) -> String {
+    let Some(handle) = &one.handle else { return call };
+    match (matches!(one.gives, Type::Maybe(_)), one.raises.is_empty()) {
+        (false, true) => format!("{handle}::from({call})"),
+        (true, true) | (false, false) => format!("{call}.map({handle}::from)"),
+        (true, false) => format!("{call}.map(|one| one.map({handle}::from))"),
     }
 }
 
@@ -213,7 +210,6 @@ fn argument(one: &PyFunction, param: &PyParam, before: &mut Vec<String>, after: 
 
     match param.way {
         Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
-        Way::ChangedObject => before.push(format!("let {name} = {name}.changed()?;")),
         Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
             let shared = !one.releases || one.detached.is_some();
             let change = if shared { "" } else { "mut " };
@@ -252,7 +248,8 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
             format!("{}.{method}()", given(param))
         }
 
-        Way::Text | Way::ChangedObject => param.name.clone(),
+        Way::Text => param.name.clone(),
+        Way::ChangedObject => format!("&mut {}.borrow_mut()", param.name),
         Way::Object if one.releases => param.name.clone(),
         Way::Object => format!("&{}.value", param.name),
 

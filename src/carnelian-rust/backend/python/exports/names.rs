@@ -16,6 +16,9 @@ pub fn outside(ty: &Type, home: Home) -> String {
         Type::Class(..) | Type::Enum(_) | Type::Distinct(..) => {
             return format!("super::{}", layout::rust(ty, home));
         }
+        Type::Maybe(inner) if home == Home::Own => {
+            return format!("Option<{}>", outside(inner, home));
+        }
         Type::Maybe(inner) => return format!("Option<{}>", part(inner)),
         Type::Tuple(parts) => {
             let parts = parts.iter().map(|p| part(p) + ",").collect::<String>();
@@ -64,16 +67,19 @@ pub fn constants(owner: &str, values: &[Const]) -> Vec<PyConst> {
 /// Bindings from other files that define the argument and result types of this file.
 pub fn imported(program: &Program) -> Vec<PyNear> {
     let classes = program.others.iter().filter(|c| c.is_python);
-    let classes = classes.map(|c| (layout::handle_name(&c.name), c.is_error));
+    let classes = classes.map(|c| {
+        let data = (!c.is_error).then(|| format!("super::{}", layout::data_name(&c.name)));
+        (layout::handle_name(&c.name), data, c.is_error)
+    });
     let enums = program.other_enums.iter().filter(|e| e.is_python);
-    let enums = enums.map(|e| (layout::type_name(&e.name), false));
+    let enums = enums.map(|e| (layout::type_name(&e.name), None, false));
 
     classes
         .chain(enums)
-        .filter_map(|(name, is_error)| {
+        .filter_map(|(name, data, is_error)| {
             let rust = format!("super::{name}");
             let (file, _) = rust.rsplit_once("::")?;
-            Some(PyNear { binding: format!("{file}::python"), rust, is_error })
+            Some(PyNear { binding: format!("{file}::python"), rust, data, is_error })
         })
         .collect()
 }

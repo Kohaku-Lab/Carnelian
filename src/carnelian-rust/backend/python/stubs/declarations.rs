@@ -128,7 +128,7 @@ fn enumeration(one: &PyEnum) -> String {
 fn field(one: &PyParam) -> String {
     let (name, ty) = (one.python(), read(&one.ty));
 
-    match one.ty.bare() {
+    match one.ty.bare().held().bare() {
         Type::List(_) | Type::Dict(..) | Type::Set(_) => format!(
             "    @property
     def {name}(self) -> {ty}: ...
@@ -213,7 +213,6 @@ fn taken(one: &PyParam) -> String {
         _ => {}
     }
     match (one.way, &one.ty) {
-        (_, Type::Maybe(inner)) => format!("{} | None", argument(inner)),
         (way, ty) if way.is_changed() => own(ty),
         (_, ty) => argument(ty),
     }
@@ -222,6 +221,8 @@ fn taken(one: &PyParam) -> String {
 /// The type of a value that a function takes and leaves as it is.
 fn argument(ty: &Type) -> String {
     match ty {
+        Type::Own(inner) => argument(inner),
+        Type::Maybe(inner) => format!("{} | None", argument(inner)),
         Type::List(item) => format!("{IMPORTED}Sequence[{}]", own(item)),
         Type::Set(item) => format!("{IMPORTED}Set[{}]", own(item)),
         ty => own(ty),

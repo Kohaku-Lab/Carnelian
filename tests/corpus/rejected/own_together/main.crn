@@ -1,0 +1,47 @@
+"""One line waits with a name for an item, while another one would move the items of the same list."""
+
+from rust.std.time import Duration
+from rust.tokio.time import sleep
+
+
+class Player:
+    hp: int
+
+
+class Shelf:
+    players: list[own Player]
+
+
+async def hold(mutable players: list[own Player]) -> int:
+    first = players[0]
+    await sleep(Duration.from_millis(50))
+    first.hp += 100
+    return first.hp
+
+
+async def drop_first(mutable players: list[own Player]) -> int:
+    await sleep(Duration.from_millis(10))
+    players.pop(0)
+    return len(players)
+
+
+async def hold_in(mutable shelf: Shelf) -> int:
+    return await hold(shelf.players)
+
+
+async def drop_in(mutable shelf: Shelf) -> int:
+    return await drop_first(shelf.players)
+
+
+async def main():
+    players: list[own Player] = [Player(1), Player(2)]
+    others = players
+    together:
+        a = await hold(players)
+        b = await drop_first(others)
+
+    one, other = Shelf(players), Shelf(players)
+    together:
+        c = await hold_in(one)
+        d = await drop_in(other)
+    print(a, b, c, d)
