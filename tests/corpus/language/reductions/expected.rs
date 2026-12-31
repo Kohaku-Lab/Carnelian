@@ -11,20 +11,23 @@ pub fn wide(a: u64, b: u64, c: u64, numbers: &[u64]) -> bool {
 }
 
 pub fn some(values: &crn::Shared<Vec<i64>>) -> crn::Shared<Vec<i64>> {
-    let t2: Vec<i64> = values.borrow().iter().copied().filter(|&n| vec![1, 2, 4].contains(&n)).collect();
+    let t2: Vec<i64> = values.borrow().iter().copied().filter(|&n| [1, 2, 4].contains(&n)).collect();
     crn::shared(t2)
 }
 
 pub fn joined(words: &[String], separator: &str) -> String {
-    let t3: Vec<String> = words.iter().map(String::as_str).filter(|&word| word != "skip").map(|word| word.to_owned()).collect();
-    t3.join(separator)
+    crn::join_text(words.iter().map(String::as_str).filter(|&word| word != "skip"), separator)
 }
 
 pub fn best(words: &[String]) -> String {
     let t3: Vec<String> = words.iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| w.to_owned()).collect();
-    let t12: Vec<i64> = t3.iter().map(|w| w.chars().count() as i64).collect();
-    let t20: i64 = crn::first_at(&t12, 17, |a, b| crn::order_any(b, a, 17));
-    crn::item(&t3, t20, 17).to_owned()
+    let mut t12: Option<(i64, i64)> = None;
+    for t18 in crn::range(0_i64, t3.len() as i64, 1_i64, 17) {
+        let w: &str = crn::item(&t3, t18, 17);
+        let t20: Option<(i64, i64)> = crn::best(t12, w.chars().count() as i64, t18, |a, b| crn::order_any(b, a, 17));
+        t12 = t20;
+    }
+    crn::item(&t3, crn::winner(t12, 17), 17).to_owned()
 }
 
 pub fn integers(words: &[String]) -> Result<i64, crn::ParseError> {
@@ -38,16 +41,15 @@ pub fn least(words: &[String]) -> Result<f64, crn::ParseError> {
 }
 
 pub fn selected() -> crn::Shared<Vec<String>> {
-    let t1: Vec<String> = vec!["".to_owned(), "a".to_owned(), "b".to_owned()].iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| w.to_owned()).collect();
+    let t1: Vec<String> = ["".to_owned(), "a".to_owned(), "b".to_owned()].iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| w.to_owned()).collect();
     crn::shared(t1)
 }
 
 pub fn combine(words: Vec<String>, suffix: &crn::Shared<Vec<String>>) -> crn::Shared<Vec<String>> {
     let words: Vec<String> = words;
-    let t5: Vec<String> = crn::slice(&*suffix.borrow(), 1, i64::MAX).to_vec();
     let t6: Vec<String> = {
         let mut joined = words;
-        joined.extend_from_slice(&t5);
+        joined.extend_from_slice(crn::slice(&*suffix.borrow(), 1, i64::MAX));
         joined
     };
     crn::shared(t6)
@@ -66,7 +68,7 @@ pub fn main() {
     let t84: f64 = crn::sum_floats(values.iter().copied());
     let t95: i64 = crn::sum(xs.borrow().iter().copied().filter(|&x| x < 0), 41);
     println!("{} {}", crn::float_text(t84), t95);
-    println!("{}", crn::sum(vec![9223372036854775807_i64, 1, -1].iter().copied(), 42));
+    println!("{}", crn::sum([9223372036854775807_i64, 1, -1].iter().copied(), 42));
     let words: crn::Shared<Vec<String>> = crn::shared(vec!["".to_owned(), "two".to_owned(), "skip".to_owned(), "one".to_owned(), "".to_owned()]);
     let t116: String = joined(&*words.borrow(), ":");
     let t117: String = best(&*words.borrow());
@@ -80,31 +82,16 @@ pub fn main() {
     let t130: crn::Shared<Vec<String>> = combine(crn::take_shared(selected(), 45), &words);
     let words = words.borrow();
     let t132: &str = crn::item(&*words, 1, 45);
-    let t136: bool = vec!["one".to_owned(), "two".to_owned()].iter().any(|entry| entry == t132);
+    let t136: bool = ["one".to_owned(), "two".to_owned()].iter().any(|entry| entry == t132);
     drop(words);
     println!("{} {}", crn::repr(&t130), crn::bool_text(t136));
     println!("{}", crn::stop(integers(&vec!["1".to_owned(), "".to_owned(), "3".to_owned()]), 46));
-    'done1: {
-        #[allow(dead_code)]
-        enum Failed1 {
-            ParseError(crn::ParseError),
-        }
-        let failed: Failed1 = 'tried1: {
-            let t145: Vec<String> = vec!["1".to_owned(), "oops".to_owned()];
-            let result = integers(&t145);
-            let t146 = match result {
-                Ok(value) => value,
-                Err(error147) => {
-                    break 'tried1 Failed1::ParseError(error147);
-                }
-            };
+    match integers(&vec!["1".to_owned(), "oops".to_owned()]) {
+        Ok(t146) => {
             println!("{}", t146);
-            break 'done1;
-        };
-        match failed {
-            Failed1::ParseError(_error148) => {
-                println!("not a number");
-            }
+        }
+        Err(_error148) => {
+            println!("not a number");
         }
     }
 }
@@ -123,6 +110,22 @@ mod crn {
         std::rc::Rc::into_inner(one).map(std::cell::RefCell::into_inner)
     }
 
+    /// The first item wins a tie. Each later key competes only with the winner so far.
+    pub fn best<K>(old: Option<(K, i64)>, key: K, at: i64, order: impl Fn(&K, &K) -> std::cmp::Ordering) -> Option<(K, i64)> {
+        if let Some((previous, _)) = &old {
+            if !order(&key, previous).is_lt() { return old; }
+        }
+        Some((key, at))
+    }
+
+    /// The winning position, or a stop where the empty input was given.
+    pub fn winner<K>(best: Option<(K, i64)>, line: u32) -> i64 {
+        match best {
+            Some((_, at)) => at,
+            None => panic!("main.crn:{line}: the list is empty"),
+        }
+    }
+
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
@@ -135,24 +138,6 @@ mod crn {
             Some(best) => best,
             None => panic!("main.crn:{line}: the list is empty"),
         }
-    }
-
-    /// The number of the first value that no other comes before, or a stop that names the line when there is none.
-    pub fn first_at<T>(
-        all: &[T],
-        line: u32,
-        order: impl Fn(&T, &T) -> std::cmp::Ordering,
-    ) -> i64 {
-        let mut best = 0;
-        for at in 1..all.len() {
-            if order(&all[at], &all[best]).is_lt() {
-                best = at;
-            }
-        }
-        if all.is_empty() {
-            panic!("main.crn:{line}: the list is empty");
-        }
-        best as i64
     }
 
     /// The shortest text that is read as the same float again.
@@ -245,6 +230,18 @@ mod crn {
         }
     }
 
+    /// Joins each piece to the preceding ones with the separator in between.
+    pub fn join_text(parts: impl IntoIterator<Item = impl AsRef<str>>, separator: &str) -> String {
+        let mut out = String::new();
+        for (at, part) in parts.into_iter().enumerate() {
+            if at != 0 {
+                out.push_str(separator);
+            }
+            out.push_str(part.as_ref());
+        }
+        out
+    }
+
     /// The order of two floats, or a stop that names the line when one is NaN.
     pub fn order(a: f64, b: f64, line: u32) -> std::cmp::Ordering {
         match a.partial_cmp(&b) {
@@ -310,6 +307,17 @@ mod crn {
             false => word.parse(),
         };
         number.map_err(|_| ParseError { message: format!("{text:?} does not fit into int") })
+    }
+
+    /// The ints from `from` up to `to`, or down to it, or a stop that names the line when the steps
+    /// are 0.
+    pub fn range(from: i64, to: i64, step: i64, line: u32) -> impl Iterator<Item = i64> {
+        if step == 0 {
+            panic!("main.crn:{line}: with steps of 0 this never ends");
+        }
+
+        let all = std::iter::successors(Some(from), move |at| at.checked_add(step));
+        all.take_while(move |at| if step > 0 { *at < to } else { *at > to })
     }
 
     /// A value as it is written in a program.
@@ -391,18 +399,80 @@ mod crn {
         }
     }
 
-    /// Whether a character is written as it is: all but controls, marks of format, private ones and
-    /// spaces other than the one between words.
+    /// Whether Python writes this character without an escape.
     fn is_printable(one: char) -> bool {
-        !matches!(one,
-            '\0'..='\u{1f}' | '\u{7f}'..='\u{a0}' | '\u{ad}' | '\u{600}'..='\u{605}' | '\u{61c}'
-            | '\u{6dd}' | '\u{70f}' | '\u{890}'..='\u{891}' | '\u{8e2}' | '\u{1680}' | '\u{180e}'
-            | '\u{2000}'..='\u{200f}' | '\u{2028}'..='\u{202f}' | '\u{205f}'..='\u{2064}'
-            | '\u{2066}'..='\u{206f}' | '\u{3000}' | '\u{e000}'..='\u{f8ff}' | '\u{feff}'
-            | '\u{fff9}'..='\u{fffb}' | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}'
-            | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0001}'
-            | '\u{e0020}'..='\u{e007f}' | '\u{f0000}'..='\u{ffffd}' | '\u{100000}'..='\u{10fffd}')
+        if one.is_ascii() {
+            return !one.is_ascii_control();
+        }
+        let code = one as u32;
+        let after = PRINTABLE.partition_point(|&(start, _)| start <= code);
+        let (mut start, lengths) = PRINTABLE[after - 1];
+
+        let mut shown = true;
+        let mut length = 0;
+
+        for &digit in lengths {
+            length = length * 16 + u32::from(digit.to_ascii_uppercase() - b'A');
+            if digit.is_ascii_uppercase() {
+                start += length;
+                if code < start {
+                    return shown;
+                }
+                shown = !shown;
+                length = 0;
+            }
+        }
+        shown
     }
+
+    /// Python 3.13 printable runs (Unicode 15.1.0), from scripts/printable.py.
+    const PRINTABLE: &[(u32, &[u8])] = &[
+        (32, b"fPcCMBcmKCGEHBBBbEBbiNBcGCdCCDBdHIbLEGbBbGBmA"),
+        (1758, b"dACdLCgFOdLCdBCPBbMCBBLFbPJeKBkBBICCCbGBH"),
+        (2482, b"BDECJCCCEIBECBFCbJCDBGECCbGBHBCBC"),
+        (2616, b"CCBBFECCDDBHEBBHbBKDBJBDBbGBHBCBF"),
+        (2748, b"KBDBDCBPECMHHBDBICCCbGBHBCBFCJCC"),
+        (2891, b"DHDECBFCbCKCBGDDBEDCBBBCDCDDDMEF"),
+        (3014, b"DBECBGBObFFNBDBbHBbACJBDBEHCBDCBCE"),
+        (3174, b"KHbGBDBbHBKBFCJBDBEHCGCBECKBDMNBD"),
+        (3346, b"dDBDBGEbACbKBDBbCDbIBJBBCHDBEGBBBIGK"),
+        (3570, b"DMdKEbNcFCBBBFBbIBBBbHCFBBBHBKCEcAeIBcE"),
+        (3953, b"cHBcEBPBNcFmGBBFBCbhJBECHBBBECcJBECcBBE"),
+        (4792, b"HBBBECPBdJBECeDCcADbKGfGCGCciABbMDfJHbGJbI"),
+        (5952, b"bEMNBDBCMfOCKGKGOBLGfJHcLFeGKbPBMEMEB"),
+        (6468, b"cKCFLcMEbKGLDdOCeBBbNCLGKGOCbPdBeNDcPBhEIdM"),
+        (7227, b"PDdMHcLCLIcLFcbGCGCcGCGCIBBBBBBBbPCdFBP"),
+        (8134, b"OCGBbDCDBJbBbIIcPbBCCbLBNDcBPcBPiMEcjHbJLbFhbE"),
+        (11126, b"cABbfNFcNBBFBCdIHCObIJHBHBHBHBHBHBHBH"),
+        (11744, b"hOcCbKBfJMnGbKbABdPBfGCgHFcLBfOBfELdABhcgNDdHJbfMbElI"),
+        (42752, b"mLFCBBBFbIdLDKGdIIeGIMGhELbODeOBLEcBBdHJO"),
+        (43600, b"KCgHbIbMKGCGCGJHBHBdMEhOCKGclkEMbHEdBcbaEbgOCgK"),
+        (64256, b"HMFFbKBFBBBCBCBhNbAblNCdGHBcAcKGdDBbDBEEF"),
+        (65142, b"iHElODGCGCGCDDHBHNCCMBbKBbDBCBPCOcChL"),
+        (65792, b"DEcNDfIBNDBcPcOiCbNDdBPbMEcEJbOFcLFbOBcFEOcKjO"),
+        (66720, b"KGcEEcEEcIIdELMBPBHBCBLBPBHBCeDbdHJbGKI"),
+        (67456, b"GBcKBJeFGCBBcMBCDBCbHBeIIJdAbDBCFcBDbLFB"),
+        (67968, b"dIEbECdCBCFIBDBbNCDEKHJHeAcAcHEMJdGDbNCbL"),
+        (68472, b"bKHEMHfAeJdHdDNdDHcOIKbcGbPBcKBDCCeLcLIcKbGbKcGbM"),
+        (69600, b"bHJeOEcEJdOBFNbJHKGdFBbCIcHJgABbELbCBcPdOHBB"),
+        (70282, b"EBPBLGdLFKGEBICCCbGBHBCBFBKCCCDCB"),
+        (70487, b"BFHCHDFiLfMBFbOeIIKkGdGCcGcCeFLKGNbDdKGKdGbL"),
+        (71453, b"PEbHlJdMgEfDMICBCIBCBbOBCCMJKeGICcOCLbLeI"),
+        (72272, b"fDNeJHKpGJBcNBOKbNDcACbGBOeJHBCBcMDBBCBJ"),
+        (73040, b"KGGBCBcFBCBGHKbdGbJHbBBcJDbMfGBPdCNdjLgGgPBF"),
+        (74880, b"mEkeMgDNedAbAbGpkKceHcblJcdJHbPBKEfBBKGbOCGKeGKKBHBbF"),
+        (93053, b"bDclAfLgFeLEdJHbBeAFLCObhpIIenGcKJccoHEBHBCBbcDPBbND"),
+        (110933, b"BOEIbiMjaEgLFNDJHKCEbcgAcOCbHJhEdMpGKcHCeKIhAbFeG"),
+        (119488, b"bEMbEMfHJbJiHfFBeHBCCBCCCEBMBBBHBeBBECI"),
+        (120086, b"HBbMBEBFBBDHBbfECbcECclOPFBPefAbPGGnFHBbBCH"),
+        (122915, b"CBFFdOcBBhAcNDOCKECbeAbPbBdKFBbnAcKcoGHBEBCBP"),
+        (124928, b"mFCbAcJeMEKECdbBeEeMdNmCEBbLBCBBCBBKBEBBBB"),
+        (126530, b"BEBBBBBBDBCBBCBBBBBBBBBBCBBCEBH"),
+        (126580, b"EBEBBBKBbBFDBFBbBdECbaOcMEgEMPCPBPBcFKkO"),
+        (127462, b"bNNcMEJHCOGjKdnIEbBDNDhHEfPGMEBPMEdIIKGcI"),
+        (129168, b"bOCCeObfEMOCNDJHcOBHIOEJHJHjDBdHcFKeaGkgoAcAbadK"),
+        (177984, b"nOCbgiCObndBPcgOjkCcbOfoCbdeLFbagAknnfApA"),
+    ];
 
     /// The items from `from` up to `to`, each counted from the end when it is negative.
     pub fn slice<T>(all: &[T], from: i64, to: i64) -> &[T] {

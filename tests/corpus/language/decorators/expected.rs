@@ -19,7 +19,7 @@ pub fn advance(x: i64) -> i64 {
         (crn::int(x) + 1_i64).at(11)
     }
     std::thread_local! {
-        static WRAPPED: std::rc::Rc<dyn Fn(i64) -> i64> = self::twice(&(std::rc::Rc::new(original) as std::rc::Rc<dyn Fn(i64) -> i64>));
+        static WRAPPED: Callback1 = self::twice(&(std::rc::Rc::new(original) as Callback1));
     }
     WRAPPED.with(|call| call(x))
 }

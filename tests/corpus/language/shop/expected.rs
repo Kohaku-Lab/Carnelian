@@ -20,10 +20,8 @@ impl ItemRef {
     }
 
     pub fn add(&self, n: i64) {
-        {
-            let count = &mut self.borrow_mut().count;
-            *count = (crn::int(*count) + n).at(6);
-        }
+        let count = &mut self.borrow_mut().count;
+        *count = (crn::int(*count) + n).at(6);
     }
 
     pub fn label(&self) -> String {
@@ -45,11 +43,8 @@ pub fn restock(items: &mut Vec<ItemRef>, n: i64) {
 pub fn count(words: &[String]) -> carnelian_std::Dict<String, i64> {
     let mut counts: carnelian_std::Dict<String, i64> = carnelian_std::Dict::new();
     for word in words.iter().map(String::as_str) {
-        {
-            let table = &mut counts;
-            let entry = table.get_or_insert_ref(word, 0);
-            *entry = (crn::int(*entry) + 1_i64).at(21);
-        }
+        let entry = counts.get_or_insert_ref(word, 0);
+        *entry = (crn::int(*entry) + 1_i64).at(21);
     }
     counts
 }

@@ -33,8 +33,10 @@ impl TallyRef {
 }
 
 impl carnelian_std::Apart for Tally {
-    fn apart(&self) -> Self {
-        Self { counts: carnelian_std::Apart::apart(&self.counts) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            counts: carnelian_std::Apart::apart_in(&self.counts, copies),
+        }
     }
 }
 
@@ -122,9 +124,9 @@ pub fn tallied(words: &[String]) -> String {
     let _t21: Option<i64> = same.borrow_mut().remove("b");
     drop(tally_);
     let t24: Option<i64> = tally.borrow().counts.borrow().get("a").map(|one| *one);
-    let t25: String = crn::repr(&t24).to_string();
+    let t25: String = crn::repr(&t24);
     let t28: Option<i64> = tally.borrow().counts.borrow().get("b").map(|one| *one);
-    let t29: String = crn::repr(&t28).to_string();
+    let t29: String = crn::repr(&t28);
     let t31: i64 = crn::count(tally.borrow().counts.borrow().len(), 65);
     format!("{} {} {} {}", t25, t29, t31.to_string().as_str(), crn::count(more.len(), 65))
 }
@@ -132,7 +134,7 @@ pub fn tallied(words: &[String]) -> String {
 pub fn before_and_after() -> String {
     let mut names = std::collections::HashMap::<i64, String>::new();
     let _t5: Option<String> = names.insert(1, "Ann".to_owned());
-    let first: Option<String> = names.get(&1_i64).map(|one| one.as_str().to_owned()).clone();
+    let first: Option<String> = names.get(&1_i64).map(|one| one.as_str().to_owned());
     let _t11: Option<String> = names.insert(1, "Bo".to_owned());
     let t12: String = first.as_deref().unwrap_or("None").to_string();
     let t15 = &names.get(&1_i64).map(|one| one.as_str().to_owned());
@@ -184,12 +186,12 @@ pub fn inside(folder: &str, name: &str) -> String {
     let t5 = std::path::PathBuf::from(folder);
     let path = t5.join(name);
     let last = &(&path).file_name();
-    let known: Option<String> = if last.is_some() {
-        let t11 = last.as_ref().unwrap_or_else(|| crn::nothing(100));
+    let known: Option<String> = if let Some(found) = last.as_ref() {
+        let t11 = found;
         let t12 = &t11.to_str().map(|one| one.to_owned());
         t12.clone()
     } else { None };
-    format!("{} {} {} {}", known.as_deref().unwrap_or("None").to_string().as_str(), crn::bool_text(path.exists()).to_string().as_str(), crn::bool_text(path.is_dir()).to_string().as_str(), crn::bool_text(((&path).to_string_lossy()).into_owned().ends_with(name)))
+    format!("{} {} {} {}", known.as_deref().unwrap_or("None").to_string().as_str(), crn::bool_text(path.exists()), crn::bool_text(path.is_dir()), crn::bool_text(((&path).to_string_lossy()).into_owned().ends_with(name)))
 }
 
 pub fn appended(path: &str, line: &str) -> Result<(), std::io::Error> {
@@ -277,9 +279,29 @@ mod crn {
     }
 
     impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
-        /// A handle that shares nothing with this one.
-        fn apart(&self) -> Self {
-            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for Ref<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 

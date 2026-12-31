@@ -23,8 +23,7 @@ impl NodeRef {
 
     pub fn append_end(&self, value: i64) {
         if self.borrow().next.is_none() {
-            let t4: Option<NodeRef> = None;
-            self.borrow_mut().next = Some(NodeRef::new(value, t4));
+            self.borrow_mut().next = Some(NodeRef::new(value, None));
         } else {
             let t7: NodeRef = self.borrow().next.clone().unwrap_or_else(|| crn::nothing(12));
             t7.append_end(value);
@@ -85,41 +84,30 @@ impl crn::Repr for NodeRef {
     }
 }
 
-impl Node {
-    fn __crn_copy(&self, source: Option<&NodeRef>) -> NodeRef {
-        let node = |_source: &Self| Self { value: carnelian_std::Apart::apart(&_source.value), next: None };
-        let root = NodeRef::from(node(self));
-        let mut copies = std::collections::HashMap::new();
-        if let Some(source) = source {
-            copies.insert(crn::place(source), root.clone());
-        }
-        let mut work = Vec::new();
-        let mut link = |child: &NodeRef, work: &mut Vec<_>| {
-            copies.entry(crn::place(child)).or_insert_with(|| {
-                let copy = NodeRef::from(node(&child.borrow()));
-                work.push((child.clone(), copy.clone()));
-                copy
-            }).clone()
-        };
-        root.borrow_mut().next = self.next.as_ref().map(|child| link(child, &mut work));
-        while let Some((source, copy)) = work.pop() {
-            let source = source.borrow();
-            let mut copy = copy.borrow_mut();
-            copy.next = source.next.as_ref().map(|child| link(child, &mut work));
-        }
-        root
-    }
-}
-
 impl carnelian_std::Apart for Node {
-    fn apart(&self) -> Self {
-        crn::alone(self.__crn_copy(None).0).expect("a fresh root")
-    }
-}
+    const GOES_ROUND: bool = true;
 
-impl carnelian_std::Apart for NodeRef {
-    fn apart(&self) -> Self {
-        self.borrow().__crn_copy(Some(self))
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            value: carnelian_std::Apart::apart_in(&self.value, copies),
+            next: carnelian_std::Apart::apart_in(&self.next, copies),
+        }
+    }
+
+    fn begin(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            value: carnelian_std::Apart::begin(&self.value, copies),
+            next: carnelian_std::Apart::begin(&self.next, copies),
+        }
+    }
+
+    fn finish(&self, copies: &mut carnelian_std::Copies) -> impl FnOnce(&mut Self) {
+        let made0 = carnelian_std::Apart::rest(&self.next, copies);
+        move |copy| {
+            if let Some(made) = made0 {
+                copy.next = made;
+            }
+        }
     }
 }
 
@@ -149,11 +137,10 @@ impl LinkedListRef {
     }
 
     pub fn pop_front(&self) -> Option<i64> {
-        if self.borrow().head.is_none() {
-            return None;
-        }
         let self_ = self.borrow();
-        let t6: &NodeRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(24));
+        let Some(t6) = &self_.head else {
+            return None;
+        };
         let val: i64 = t6.borrow().value;
         drop(self_);
         let t8: Option<NodeRef> = self.borrow().head.clone();
@@ -167,11 +154,10 @@ impl LinkedListRef {
     pub fn total(&self) -> i64 {
         let mut out: i64 = 0;
         let mut cur: Option<NodeRef> = self.borrow().head.clone();
-        while cur.is_some() {
-            let t6: &NodeRef = cur.as_ref().unwrap_or_else(|| crn::nothing(32));
-            let t7: i64 = t6.borrow().value;
+        while let Some(found) = cur.as_ref() {
+            let t7: i64 = found.borrow().value;
             out = (crn::int(out) + t7).at(32);
-            let t9: NodeRef = cur.as_ref().unwrap_or_else(|| crn::nothing(33)).clone();
+            let t9: NodeRef = found.clone();
             let t9 = t9.borrow();
             cur = t9.next.clone();
         }
@@ -186,14 +172,10 @@ impl Default for LinkedList {
 }
 
 impl carnelian_std::Apart for LinkedList {
-    fn apart(&self) -> Self {
-        Self { head: carnelian_std::Apart::apart(&self.head) }
-    }
-}
-
-impl carnelian_std::Apart for LinkedListRef {
-    fn apart(&self) -> Self {
-        Self::from(carnelian_std::Apart::apart(&*self.borrow()))
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            head: carnelian_std::Apart::apart_in(&self.head, copies),
+        }
     }
 }
 
@@ -266,58 +248,49 @@ impl PartialEq for Tree {
     }
 }
 
-impl Tree {
-    fn __crn_copy(&self, source: Option<&TreeRef>) -> TreeRef {
-        let node = |_source: &Self| Self { value: carnelian_std::Apart::apart(&_source.value), left: None, right: None };
-        let root = TreeRef::from(node(self));
-        let mut copies = std::collections::HashMap::new();
-        if let Some(source) = source {
-            copies.insert(crn::place(source), root.clone());
-        }
-        let mut work = Vec::new();
-        let mut link = |child: &TreeRef, work: &mut Vec<_>| {
-            copies.entry(crn::place(child)).or_insert_with(|| {
-                let copy = TreeRef::from(node(&child.borrow()));
-                work.push((child.clone(), copy.clone()));
-                copy
-            }).clone()
-        };
-        root.borrow_mut().left = self.left.as_ref().map(|child| link(child, &mut work));
-        root.borrow_mut().right = self.right.as_ref().map(|child| link(child, &mut work));
-        while let Some((source, copy)) = work.pop() {
-            let source = source.borrow();
-            let mut copy = copy.borrow_mut();
-            copy.left = source.left.as_ref().map(|child| link(child, &mut work));
-            copy.right = source.right.as_ref().map(|child| link(child, &mut work));
-        }
-        root
-    }
-}
-
 impl carnelian_std::Apart for Tree {
-    fn apart(&self) -> Self {
-        crn::alone(self.__crn_copy(None).0).expect("a fresh root")
-    }
-}
+    const GOES_ROUND: bool = true;
 
-impl carnelian_std::Apart for TreeRef {
-    fn apart(&self) -> Self {
-        self.borrow().__crn_copy(Some(self))
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            value: carnelian_std::Apart::apart_in(&self.value, copies),
+            left: carnelian_std::Apart::apart_in(&self.left, copies),
+            right: carnelian_std::Apart::apart_in(&self.right, copies),
+        }
+    }
+
+    fn begin(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            value: carnelian_std::Apart::begin(&self.value, copies),
+            left: carnelian_std::Apart::begin(&self.left, copies),
+            right: carnelian_std::Apart::begin(&self.right, copies),
+        }
+    }
+
+    fn finish(&self, copies: &mut carnelian_std::Copies) -> impl FnOnce(&mut Self) {
+        let made0 = carnelian_std::Apart::rest(&self.left, copies);
+        let made1 = carnelian_std::Apart::rest(&self.right, copies);
+        move |copy| {
+            if let Some(made) = made0 {
+                copy.left = made;
+            }
+            if let Some(made) = made1 {
+                copy.right = made;
+            }
+        }
     }
 }
 
 pub fn build_skewed(n: i64) -> Option<TreeRef> {
     let mut cur: Option<TreeRef> = None;
     for i in 0_i64..n {
-        let t8: Option<TreeRef> = None;
-        cur = Some(TreeRef::from(Tree::new(i, cur, t8)));
+        cur = Some(TreeRef::from(Tree::new(i, cur, None)));
     }
     cur
 }
 
 pub fn main() {
-    let t8: Option<NodeRef> = None;
-    let items: LinkedListRef = LinkedListRef::new(t8);
+    let items: LinkedListRef = LinkedListRef::new(None);
     for i in 0_i64..100000_i64 {
         items.push_front(i);
     }
@@ -329,8 +302,7 @@ pub fn main() {
     println!("{} {} {} {}", t18, crn::bool_text(same), crn::repr(&first), crn::bool_text(t19));
     let skewed: Option<TreeRef> = build_skewed(20000_i64);
     let skewed_copy: Option<TreeRef> = carnelian_std::Apart::apart(&skewed);
-    let t24: Option<NodeRef> = None;
-    let small: NodeRef = NodeRef::new(1_i64, t24);
+    let small: NodeRef = NodeRef::new(1_i64, None);
     small.append_end(2);
     println!("{} {}", crn::bool_text(skewed == skewed_copy), crn::repr(&small));
 }
@@ -385,6 +357,33 @@ mod crn {
         /// Show the data behind the handle.
         fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
             std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for Ref<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 

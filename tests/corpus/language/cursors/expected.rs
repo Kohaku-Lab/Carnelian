@@ -28,8 +28,7 @@ impl NodeRef {
             let t5: NodeRef = cur.borrow().next.clone().unwrap_or_else(|| crn::nothing(8));
             cur = t5;
         }
-        let t7: Option<NodeRef> = None;
-        cur.borrow_mut().next = Some(NodeRef::new(value, t7));
+        cur.borrow_mut().next = Some(NodeRef::new(value, None));
     }
 
     pub fn reverse_tail(&self) {
@@ -104,16 +103,13 @@ impl ChainRef {
         let t4: NodeRef = NodeRef::new(value, self_.head.clone());
         drop(self_);
         self.borrow_mut().head = Some(t4);
-        {
-            let size = &mut self.borrow_mut().size;
-            *size = (crn::int(*size) + 1_i64).at(27);
-        }
+        let size = &mut self.borrow_mut().size;
+        *size = (crn::int(*size) + 1_i64).at(27);
     }
 
     pub fn push_back(&self, value: i64) {
         if self.borrow().head.is_none() {
-            let t7: Option<NodeRef> = None;
-            self.borrow_mut().head = Some(NodeRef::new(value, t7));
+            self.borrow_mut().head = Some(NodeRef::new(value, None));
             {
                 let size = &mut self.borrow_mut().size;
                 *size = (crn::int(*size) + 1_i64).at(32);
@@ -125,24 +121,18 @@ impl ChainRef {
             let t16: NodeRef = cur.borrow().next.clone().unwrap_or_else(|| crn::nothing(36));
             cur = t16;
         }
-        let t18: Option<NodeRef> = None;
-        cur.borrow_mut().next = Some(NodeRef::new(value, t18));
-        {
-            let size = &mut self.borrow_mut().size;
-            *size = (crn::int(*size) + 1_i64).at(38);
-        }
+        cur.borrow_mut().next = Some(NodeRef::new(value, None));
+        let size = &mut self.borrow_mut().size;
+        *size = (crn::int(*size) + 1_i64).at(38);
     }
 
     pub fn turn_local(&self) {
         let mut before: Option<NodeRef> = None;
         let mut at: Option<NodeRef> = self.borrow().head.clone();
-        while at.is_some() {
-            let t7: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(44)).clone();
-            let after: Option<NodeRef> = t7.borrow().next.clone();
-            let t9: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(45)).clone();
-            t9.borrow_mut().next = before;
-            let t10: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(46));
-            before = Some(t10.clone());
+        while let Some(found) = at.as_ref() {
+            let after: Option<NodeRef> = found.clone().borrow().next.clone();
+            found.clone().borrow_mut().next = before;
+            before = Some(found.clone());
             at = after;
         }
         self.borrow_mut().head = before;
@@ -188,11 +178,9 @@ impl ChainRef {
         let mut small: Option<NodeRef> = None;
         let mut large: Option<NodeRef> = None;
         let mut at: Option<NodeRef> = self.borrow().head.clone();
-        while at.is_some() {
-            let t10: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(78)).clone();
-            let after: Option<NodeRef> = t10.borrow().next.clone();
-            let t12: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(79));
-            if t12.borrow().value < pivot {
+        while let Some(found) = at.as_ref() {
+            let after: Option<NodeRef> = found.clone().borrow().next.clone();
+            if found.borrow().value < pivot {
                 let t15: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(80)).clone();
                 t15.borrow_mut().next = small;
                 let t16: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(81));
@@ -210,11 +198,10 @@ impl ChainRef {
     }
 
     pub fn first(&self) -> i64 {
-        if self.borrow().head.is_none() {
-            return -1;
-        }
         let self_ = self.borrow();
-        let t5: &NodeRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(92));
+        let Some(t5) = &self_.head else {
+            return -1;
+        };
         let t6: i64 = t5.borrow().value;
         drop(self_);
         t6
@@ -264,18 +251,14 @@ impl TreeRef {
         loop {
             if value < cur.borrow().value {
                 if cur.borrow().left.is_none() {
-                    let t7: Option<TreeRef> = None;
-                    let t8: Option<TreeRef> = None;
-                    cur.borrow_mut().left = Some(TreeRef::new(value, t7, t8));
+                    cur.borrow_mut().left = Some(TreeRef::new(value, None, None));
                     return;
                 }
                 let t11: TreeRef = cur.borrow().left.clone().unwrap_or_else(|| crn::nothing(144));
                 cur = t11;
             } else {
                 if cur.borrow().right.is_none() {
-                    let t15: Option<TreeRef> = None;
-                    let t16: Option<TreeRef> = None;
-                    cur.borrow_mut().right = Some(TreeRef::new(value, t15, t16));
+                    cur.borrow_mut().right = Some(TreeRef::new(value, None, None));
                     return;
                 }
                 let t19: TreeRef = cur.borrow().right.clone().unwrap_or_else(|| crn::nothing(149));
@@ -357,13 +340,10 @@ pub fn reverse_built(n: i64) -> Option<NodeRef> {
         head = Some(NodeRef::new(i, head));
     }
     let mut before: Option<NodeRef> = None;
-    while head.is_some() {
-        let t14: NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(109)).clone();
-        let rest: Option<NodeRef> = t14.borrow().next.clone();
-        let t16: NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(110)).clone();
-        t16.borrow_mut().next = before;
-        let t17: &NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(111));
-        before = Some(t17.clone());
+    while let Some(found) = head.as_ref() {
+        let rest: Option<NodeRef> = found.clone().borrow().next.clone();
+        found.clone().borrow_mut().next = before;
+        before = Some(found.clone());
         head = rest;
     }
     before
@@ -374,11 +354,9 @@ pub fn parted(head: Option<Node>, pivot: i64) -> (Option<NodeRef>, Option<NodeRe
     let mut small: Option<NodeRef> = None;
     let mut large: Option<NodeRef> = None;
     let mut at: Option<NodeRef> = head;
-    while at.is_some() {
-        let t11: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(121)).clone();
-        let rest: Option<NodeRef> = t11.borrow().next.clone();
-        let t13: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(122));
-        if t13.borrow().value < pivot {
+    while let Some(found) = at.as_ref() {
+        let rest: Option<NodeRef> = found.clone().borrow().next.clone();
+        if found.borrow().value < pivot {
             let t16: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(123)).clone();
             t16.borrow_mut().next = small;
             let t17: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(124));
@@ -395,13 +373,11 @@ pub fn parted(head: Option<Node>, pivot: i64) -> (Option<NodeRef>, Option<NodeRe
 }
 
 pub fn main() {
-    let t13: Option<NodeRef> = None;
-    let empty: ChainRef = ChainRef::new(t13, 0_i64);
+    let empty: ChainRef = ChainRef::new(None, 0_i64);
     empty.turn_local();
     empty.turn_field();
     println!("{} {}", empty.first(), crn::bool_text(reverse_built(0_i64).is_none()));
-    let t20: Option<NodeRef> = None;
-    let chain: ChainRef = ChainRef::new(t20, 0_i64);
+    let chain: ChainRef = ChainRef::new(None, 0_i64);
     for i in 0_i64..100000_i64 {
         chain.push_front(i);
     }
@@ -412,22 +388,19 @@ pub fn main() {
     println!("{} {}", chain.first(), chain.last());
     let dropped: i64 = chain.remove_even();
     println!("{} {} {}", dropped, chain.first(), chain.last());
-    let t36: Option<NodeRef> = None;
-    let part: ChainRef = ChainRef::new(t36, 0_i64);
-    for v in vec![5, 1, 8, 2].iter().copied() {
+    let part: ChainRef = ChainRef::new(None, 0_i64);
+    for v in [5, 1, 8, 2].iter().copied() {
         part.push_back(v);
     }
     let big: Option<NodeRef> = part.partition(5);
     println!("{} {}", part.first(), crn::bool_text(big.is_some()));
-    let t59: Option<NodeRef> = None;
-    let t70: (Option<NodeRef>, Option<NodeRef>) = parted(Some(Node::new(5_i64, Some(NodeRef::new(1_i64, Some(NodeRef::new(8_i64, Some(NodeRef::new(2_i64, t59)))))))), 5_i64);
+    let t70: (Option<NodeRef>, Option<NodeRef>) = parted(Some(Node::new(5_i64, Some(NodeRef::new(1_i64, Some(NodeRef::new(8_i64, Some(NodeRef::new(2_i64, None)))))))), 5_i64);
     let lo: &Option<NodeRef> = &t70.0;
     let hi: &Option<NodeRef> = &t70.1;
     let t73: bool = lo.is_some();
     let t74: bool = hi.is_some();
     println!("{} {}", crn::bool_text(t73), crn::bool_text(t74));
-    let t75: Option<NodeRef> = None;
-    let small: ChainRef = ChainRef::new(t75, 0_i64);
+    let small: ChainRef = ChainRef::new(None, 0_i64);
     small.push_back(1);
     small.push_back(2);
     small.push_back(3);
@@ -435,21 +408,15 @@ pub fn main() {
     let t81: i64 = small.borrow().size;
     println!("{} {} {}", t81, small.first(), small.last());
     let head: Option<NodeRef> = reverse_built(3_i64);
-    if head.is_some() {
-        let t87: NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(200)).clone();
-        t87.append_tail(4);
-        let t89: NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(201)).clone();
-        t89.reverse_tail();
-        let t90: &NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(202));
-        let t91: i64 = t90.borrow().value;
-        let t92: &NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(202));
-        let t94: bool = t92.borrow().next.is_some();
+    if let Some(found) = head.as_ref() {
+        found.clone().append_tail(4);
+        found.clone().reverse_tail();
+        let t91: i64 = found.borrow().value;
+        let t94: bool = found.borrow().next.is_some();
         println!("{} {}", t91, crn::bool_text(t94));
     }
-    let t96: Option<TreeRef> = None;
-    let t97: Option<TreeRef> = None;
-    let tree: TreeRef = TreeRef::new(5_i64, t96, t97);
-    for v in vec![3, 7, 1, 9, 4].iter().copied() {
+    let tree: TreeRef = TreeRef::new(5_i64, None, None);
+    for v in [3, 7, 1, 9, 4].iter().copied() {
         tree.insert(v);
     }
     println!("{} {}", tree.leftmost(), tree.rightmost());

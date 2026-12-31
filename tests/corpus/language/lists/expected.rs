@@ -24,8 +24,11 @@ impl TeamRef {
 }
 
 impl carnelian_std::Apart for Team {
-    fn apart(&self) -> Self {
-        Self { name: carnelian_std::Apart::apart(&self.name), members: carnelian_std::Apart::apart(&self.members) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            name: carnelian_std::Apart::apart_in(&self.name, copies),
+            members: carnelian_std::Apart::apart_in(&self.members, copies),
+        }
     }
 }
 
@@ -57,8 +60,12 @@ impl MemberRef {
 }
 
 impl carnelian_std::Apart for Member {
-    fn apart(&self) -> Self {
-        Self { name: carnelian_std::Apart::apart(&self.name), age: carnelian_std::Apart::apart(&self.age), _notes: carnelian_std::Apart::apart(&self._notes) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            name: carnelian_std::Apart::apart_in(&self.name, copies),
+            age: carnelian_std::Apart::apart_in(&self.age, copies),
+            _notes: carnelian_std::Apart::apart_in(&self._notes, copies),
+        }
     }
 }
 
@@ -73,8 +80,7 @@ pub fn by_name(teams: &[TeamRef], reverse: bool) -> Vec<MemberRef> {
     for m in crn::item(teams, 0, 20).borrow().members.iter() {
         first.push(m.clone());
     }
-    let t17: Vec<String> = first.iter().map(|m| m.borrow().name.clone()).collect();
-    crn::sort_by_keys(&mut first, t17, |left, right| if reverse { crn::order_any(right, left, 21) } else { crn::order_any(left, right, 21) });
+    crn::sort_by_key(&mut first, |m| m.borrow().name.clone(), |left, right| if reverse { crn::order_any(right, left, 21) } else { crn::order_any(left, right, 21) });
     first
 }
 
@@ -94,7 +100,7 @@ pub fn pairs(numbers: &[i64]) -> Vec<Vec<i64>> {
 }
 
 pub fn flat(rows: &[Vec<i64>]) -> Vec<i64> {
-    let mut own: Vec<crn::Shared<Vec<i64>>> = rows.iter().map(|row| crn::shared(row.iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>())).collect();
+    let mut own: Vec<crn::Shared<Vec<i64>>> = rows.iter().map(|row| crn::shared(carnelian_std::Copies::of_all(row))).collect();
     let t14: Vec<i64> = own.iter().map(|row| {
         let t22: i64 = *crn::item(&*row.borrow(), 0, 39);
         let t24: i64 = *crn::item(&*row.borrow(), -1, 39);
@@ -210,9 +216,29 @@ mod crn {
     }
 
     impl<T: carnelian_std::Apart> carnelian_std::Apart for OwnRef<T> {
-        /// A handle that shares nothing with this one.
-        fn apart(&self) -> Self {
-            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for OwnRef<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 
@@ -307,6 +333,17 @@ mod crn {
         };
 
         all.get(place(from)..place(to)).unwrap_or(&[])
+    }
+
+    /// Reads each key once, in the original order, and keeps it beside the value.
+    pub fn sort_by_key<T, K>(
+        all: &mut Vec<T>,
+        key: impl Fn(&T) -> K,
+        order: impl Fn(&K, &K) -> std::cmp::Ordering,
+    ) {
+        let mut pairs: Vec<_> = all.drain(..).map(|one| (key(&one), one)).collect();
+        pairs.sort_by(|a, b| order(&a.0, &b.0));
+        all.extend(pairs.into_iter().map(|pair| pair.1));
     }
 
     /// Puts a list in the order of its keys. Items with equal keys stay as they were.

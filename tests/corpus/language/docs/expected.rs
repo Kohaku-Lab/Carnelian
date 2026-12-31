@@ -26,10 +26,8 @@ impl WordRef {
 
     /// Counts it once more.
     pub fn more(&self) {
-        {
-            let count = &mut self.borrow_mut().count;
-            *count = (crn::int(*count) + 1_i64).at(15);
-        }
+        let count = &mut self.borrow_mut().count;
+        *count = (crn::int(*count) + 1_i64).at(15);
     }
 }
 
@@ -77,10 +75,7 @@ impl std::error::Error for NoWords {
 /// one | two
 /// ```
 pub fn words(text: &str) -> Result<Vec<WordRef>, NoWords> {
-    let mut found: Vec<WordRef> = Vec::new();
-    for part in crn::words(text) {
-        found.push(WordRef::from(Word::new(part.to_owned(), 1_i64)));
-    }
+    let found: Vec<WordRef> = crn::words(text).into_iter().map(|part| WordRef::from(Word::new(part.to_owned(), 1_i64))).collect();
     if found.is_empty() {
         return Err(NoWords::new("".to_owned()));
     }

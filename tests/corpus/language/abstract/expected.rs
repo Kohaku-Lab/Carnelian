@@ -17,20 +17,23 @@ pub trait Rule: std::fmt::Debug + RuleApart + 'static {
 
 /// An independent copy of any `Rule`.
 pub trait RuleApart {
-    /// The copy.
-    fn apart_rule(&self) -> std::rc::Rc<dyn Rule>;
+    /// The copy, as a part of a larger one.
+    fn apart_rule(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn Rule>;
 }
 
 impl<T: Rule + carnelian_std::Apart> RuleApart for T {
-    fn apart_rule(&self) -> std::rc::Rc<dyn Rule> {
-        std::rc::Rc::new(carnelian_std::Apart::apart(self))
+    fn apart_rule(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn Rule> {
+        std::rc::Rc::new(carnelian_std::Apart::apart_in(self, copies))
     }
 }
 
 impl carnelian_std::ApartRc for dyn Rule {
-    /// A separate object of the same kind.
-    fn apart_rc(&self) -> std::rc::Rc<Self> {
-        self.apart_rule()
+    /// A separate object of the same kind, which is the same one wherever this one is.
+    fn apart_rc(
+        this: &std::rc::Rc<Self>,
+        copies: &mut carnelian_std::Copies,
+    ) -> std::rc::Rc<Self> {
+        copies.once(&**this, |copies| this.apart_rule(copies))
     }
 }
 
@@ -59,8 +62,10 @@ impl LimitRef {
 }
 
 impl carnelian_std::Apart for Limit {
-    fn apart(&self) -> Self {
-        Self { most: carnelian_std::Apart::apart(&self.most) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            most: carnelian_std::Apart::apart_in(&self.most, copies),
+        }
     }
 }
 
@@ -91,9 +96,7 @@ impl LooseRef {
     }
 
     pub fn bound(&self) -> i64 {
-        let t1: i64 = self._limit_bound();
-        let t2: i64 = self.borrow().extra;
-        (crn::int(t1) + t2).at(32)
+        (crn::int(self._limit_bound()) + self.borrow().extra).at(32)
     }
 
     fn _limit_bound(&self) -> i64 {
@@ -102,8 +105,11 @@ impl LooseRef {
 }
 
 impl carnelian_std::Apart for Loose {
-    fn apart(&self) -> Self {
-        Self { most: carnelian_std::Apart::apart(&self.most), extra: carnelian_std::Apart::apart(&self.extra) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            most: carnelian_std::Apart::apart_in(&self.most, copies),
+            extra: carnelian_std::Apart::apart_in(&self.extra, copies),
+        }
     }
 }
 
@@ -148,8 +154,12 @@ impl<T: Clone> StackRef<T> {
 }
 
 impl<T: Clone + carnelian_std::Apart> carnelian_std::Apart for Stack<T> {
-    fn apart(&self) -> Self {
-        Self { items: carnelian_std::Apart::apart(&self.items) }
+    const GOES_ROUND: bool = T::GOES_ROUND;
+
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            items: carnelian_std::Apart::apart_in(&self.items, copies),
+        }
     }
 }
 
@@ -176,9 +186,9 @@ impl CounterRef {
     }
 
     pub fn add(&self, word: &str) {
-        let t4: i64 = self.borrow().counts.borrow().get(word).cloned().unwrap_or(0_i64);
-        let t6: i64 = (crn::int(t4) + 1_i64).at(60);
         let self_ = self.borrow();
+        let t4: i64 = self_.counts.borrow().get(word).cloned().unwrap_or(0_i64);
+        let t6: i64 = (crn::int(t4) + 1_i64).at(60);
         self_.counts.borrow_mut().insert(word.to_owned(), t6);
     }
 
@@ -192,8 +202,11 @@ impl CounterRef {
 }
 
 impl carnelian_std::Apart for Counter {
-    fn apart(&self) -> Self {
-        Self { name: carnelian_std::Apart::apart(&self.name), counts: carnelian_std::Apart::apart(&self.counts) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            name: carnelian_std::Apart::apart_in(&self.name, copies),
+            counts: carnelian_std::Apart::apart_in(&self.counts, copies),
+        }
     }
 }
 
@@ -211,20 +224,23 @@ pub trait AnyLimit: Rule + std::fmt::Debug + AnyLimitApart + 'static {
 
 /// An independent copy of any `AnyLimit`.
 pub trait AnyLimitApart {
-    /// The copy.
-    fn apart_any_limit(&self) -> std::rc::Rc<dyn AnyLimit>;
+    /// The copy, as a part of a larger one.
+    fn apart_any_limit(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn AnyLimit>;
 }
 
 impl<T: AnyLimit + carnelian_std::Apart> AnyLimitApart for T {
-    fn apart_any_limit(&self) -> std::rc::Rc<dyn AnyLimit> {
-        std::rc::Rc::new(carnelian_std::Apart::apart(self))
+    fn apart_any_limit(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn AnyLimit> {
+        std::rc::Rc::new(carnelian_std::Apart::apart_in(self, copies))
     }
 }
 
 impl carnelian_std::ApartRc for dyn AnyLimit {
-    /// A separate object of the same kind.
-    fn apart_rc(&self) -> std::rc::Rc<Self> {
-        self.apart_any_limit()
+    /// A separate object of the same kind, which is the same one wherever this one is.
+    fn apart_rc(
+        this: &std::rc::Rc<Self>,
+        copies: &mut carnelian_std::Copies,
+    ) -> std::rc::Rc<Self> {
+        copies.once(&**this, |copies| this.apart_any_limit(copies))
     }
 }
 
@@ -327,9 +343,29 @@ mod crn {
     }
 
     impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
-        /// A handle that shares nothing with this one.
-        fn apart(&self) -> Self {
-            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for Ref<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 
@@ -387,9 +423,29 @@ mod crn {
     }
 
     impl<T: carnelian_std::Apart> carnelian_std::Apart for OwnRef<T> {
-        /// A handle that shares nothing with this one.
-        fn apart(&self) -> Self {
-            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for OwnRef<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 

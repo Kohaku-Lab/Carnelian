@@ -35,39 +35,45 @@ impl std::error::Error for Bad {
 
 pub fn save(path: &str, words: &[String]) -> Result<(), std::io::Error> {
     let mut held = crn::open_to(path, false)?;
-    {
+    let failure = 'close1: {
         for word in words.iter().map(String::as_str) {
             let t15: String = word.to_owned() + "\n";
             let result = crn::write(&mut held, &t15);
             let _t16 = match result {
                 Ok(value) => value,
-                Err(given) => {
-                    let _t19 = crn::close(held)?;
-                    return Err(given);
+                Err(error17) => {
+                    break 'close1 Some(error17);
                 }
             };
         }
-        let _t19 = crn::close(held)?;
+        None
+    };
+    let _t19 = crn::close(held)?;
+    match failure {
+        Some(value) => return Err(value),
+        None => {}
     }
     Ok(())
 }
 
 pub fn more(path: &str, word: &str) -> Result<(), Bad> {
     let mut held = crn::open_to(path, true).map_err(|error| Bad::new(path.to_owned()).because(error))?;
-    {
+    let failure = 'close1: {
         let result = crn::write(&mut held, word);
         let _t8 = match result {
             Ok(value) => value,
             Err(error9) => {
-                let t10: Bad = Bad::new(path.to_owned());
-                let given = t10.because(error9);
-                let t12 = held;
-                let _t13 = crn::close(t12).map_err(|error| Bad::new(path.to_owned()).because(error))?;
-                return Err(given);
+                let t11: Bad = Bad::new(path.to_owned()).because(error9);
+                break 'close1 Some(t11);
             }
         };
-        let t12 = held;
-        let _t13 = crn::close(t12).map_err(|error| Bad::new(path.to_owned()).because(error))?;
+        None
+    };
+    let t12 = held;
+    let _t13 = crn::close(t12).map_err(|error| Bad::new(path.to_owned()).because(error))?;
+    match failure {
+        Some(value) => return Err(value),
+        None => {}
     }
     Ok(())
 }
@@ -99,50 +105,38 @@ pub fn copied(source: &str, target: &str) -> Result<(), std::io::Error> {
     let mut held = crn::open(source)?;
     {
         let mut held2 = crn::open_to(target, false)?;
-        {
+        let failure = 'close2: {
             let result = crn::read(&mut held);
             let t10 = match result {
                 Ok(value) => value,
-                Err(given) => {
-                    let result = crn::close(held2);
-                    let _t15 = match result {
-                        Ok(value) => value,
-                        Err(error16) => {
-                            let given = error16;
-                            std::mem::drop(held);
-                            return Err(given);
-                        }
-                    };
-                    std::mem::drop(held);
-                    return Err(given);
+                Err(error11) => {
+                    break 'close2 Some(error11);
                 }
             };
             let result = crn::write(&mut held2, &t10);
             let _t12 = match result {
                 Ok(value) => value,
-                Err(given) => {
-                    let result = crn::close(held2);
-                    let _t15 = match result {
-                        Ok(value) => value,
-                        Err(error16) => {
-                            let given = error16;
-                            std::mem::drop(held);
-                            return Err(given);
-                        }
-                    };
-                    std::mem::drop(held);
-                    return Err(given);
+                Err(error13) => {
+                    break 'close2 Some(error13);
                 }
             };
-            let result = crn::close(held2);
-            let _t15 = match result {
-                Ok(value) => value,
-                Err(error16) => {
-                    let given = error16;
-                    std::mem::drop(held);
-                    return Err(given);
-                }
-            };
+            None
+        };
+        let result = crn::close(held2);
+        let _t15 = match result {
+            Ok(value) => value,
+            Err(given) => {
+                std::mem::drop(held);
+                return Err(given);
+            }
+        };
+        match failure {
+            Some(value) => {
+                let given = value;
+                std::mem::drop(held);
+                return Err(given);
+            }
+            None => {}
         }
         std::mem::drop(held)
     };
@@ -165,11 +159,8 @@ pub fn two_parts(path: &str) -> Result<String, std::io::Error> {
     let mut held = crn::open(path)?;
     let first: crn::Shared<Vec<String>> = head(&mut held, 1_i64)?;
     let rest: String = crn::read(&mut held)?;
-    let t13: String = crn::repr(&first).to_string();
-    let mut t14: Vec<String> = Vec::new();
-    for line in crn::words(&rest) {
-        t14.push(line.to_owned());
-    }
+    let t13: String = crn::repr(&first);
+    let t14: Vec<String> = crn::words(&rest).into_iter().map(|line| line.to_owned()).collect();
     Ok(format!("{} {}", t13, crn::repr(&t14)))
 }
 
@@ -204,17 +195,21 @@ pub fn tried(path: &str) -> String {
 
 pub fn by_rust(path: &std::path::PathBuf) -> Result<(), std::io::Error> {
     let mut held = std::fs::File::create(path)?;
-    {
+    let failure = 'close1: {
         let t6: &[u8] = b"raw".as_slice();
         let result = std::io::Write::write_all(&mut held, t6);
         let _t7 = match result {
             Ok(value) => value,
-            Err(given) => {
-                let _t10 = crn::close(held)?;
-                return Err(given);
+            Err(error8) => {
+                break 'close1 Some(error8);
             }
         };
-        let _t10 = crn::close(held)?;
+        None
+    };
+    let _t10 = crn::close(held)?;
+    match failure {
+        Some(value) => return Err(value),
+        None => {}
     }
     let mut held2 = crn::open(path)?;
     println!("{}", crn::read(&mut held2)?.as_str());
@@ -224,19 +219,23 @@ pub fn by_rust(path: &std::path::PathBuf) -> Result<(), std::io::Error> {
 
 pub fn filled(path: &std::path::PathBuf, words: &[String]) -> Result<(), std::io::Error> {
     let mut held = std::io::BufWriter::new(std::fs::File::create(path)?);
-    {
+    let failure = 'close1: {
         for word in words.iter().map(String::as_str) {
             let t16: Vec<u8> = word.as_bytes().to_vec();
             let result = std::io::Write::write_all(&mut held, &t16);
             let _t17 = match result {
                 Ok(value) => value,
-                Err(given) => {
-                    let _t20 = crn::close(held)?;
-                    return Err(given);
+                Err(error18) => {
+                    break 'close1 Some(error18);
                 }
             };
         }
-        let _t20 = crn::close(held)?;
+        None
+    };
+    let _t20 = crn::close(held)?;
+    match failure {
+        Some(value) => return Err(value),
+        None => {}
     }
     Ok(())
 }
@@ -322,28 +321,28 @@ pub fn full(path: &str) -> String {
                 }
             };
             let mut held = t2;
-            {
+            let failure = 'close1: {
                 let result = crn::write(&mut held, "lost");
                 let _t6 = match result {
                     Ok(value) => value,
-                    Err(given) => {
-                        let result = crn::close(held);
-                        let _t9 = match result {
-                            Ok(value) => value,
-                            Err(error10) => {
-                                break 'tried1 Failed1::IoError(error10);
-                            }
-                        };
-                        break 'tried1 Failed1::IoError(given);
+                    Err(error7) => {
+                        break 'close1 Some(error7);
                     }
                 };
-                let result = crn::close(held);
-                let _t9 = match result {
-                    Ok(value) => value,
-                    Err(error10) => {
-                        break 'tried1 Failed1::IoError(error10);
-                    }
-                };
+                None
+            };
+            let result = crn::close(held);
+            let _t9 = match result {
+                Ok(value) => value,
+                Err(error10) => {
+                    break 'tried1 Failed1::IoError(error10);
+                }
+            };
+            match failure {
+                Some(value) => {
+                    break 'tried1 Failed1::IoError(value);
+                }
+                None => {}
             }
             break 'done1;
         };
@@ -377,96 +376,77 @@ pub fn found(path: &str, other: &str, word: &str) -> String {
                 }
             };
             let mut held2 = t16;
-            let mut t19 = crn::lines(&mut held);
-            loop {
-                let result = t19.next().transpose();
-                let t20 = match result {
-                    Ok(value) => value,
-                    Err(given) => {
-                        let result = crn::close(held2);
-                        let _t36 = match result {
-                            Ok(value) => value,
-                            Err(error37) => {
-                                let given = error37;
-                                std::mem::drop(held);
-                                break 'tried1 Failed1::IoError(given);
-                            }
-                        };
-                        std::mem::drop(held);
-                        break 'tried1 Failed1::IoError(given);
-                    }
-                };
-                let Some(t22) = &t20 else {
-                    break;
-                };
-                let line: &str = t22;
-                if again == 0 {
-                    continue;
-                }
-                if crn::strip(line) == word {
-                    break;
-                }
-                let result = crn::write(&mut held2, line);
-                let _t27 = match result {
-                    Ok(value) => value,
-                    Err(given) => {
-                        let result = crn::close(held2);
-                        let _t36 = match result {
-                            Ok(value) => value,
-                            Err(error37) => {
-                                let given = error37;
-                                std::mem::drop(held);
-                                break 'tried1 Failed1::IoError(given);
-                            }
-                        };
-                        std::mem::drop(held);
-                        break 'tried1 Failed1::IoError(given);
-                    }
-                };
+            enum After3<T0, T1, T2> {
+                Error(T0),
+                Continue(T1),
+                Return(T2),
             }
-            if again == 1 {
-                let result = crn::close(held2);
-                let _t36 = match result {
-                    Ok(value) => value,
-                    Err(error37) => {
-                        let given = error37;
-                        std::mem::drop(held);
-                        break 'tried1 Failed1::IoError(given);
-                    }
-                };
-                std::mem::drop(held);
-                continue 'way1;
-            }
-            let t31: String = again.to_string();
-            let result = crn::read(&mut held);
-            let t32 = match result {
-                Ok(value) => value,
-                Err(given) => {
-                    let result = crn::close(held2);
-                    let _t36 = match result {
+            let next = 'close3: {
+                let mut t19 = crn::lines(&mut held);
+                loop {
+                    let result = t19.next().transpose();
+                    let t20 = match result {
                         Ok(value) => value,
-                        Err(error37) => {
-                            let given = error37;
-                            std::mem::drop(held);
-                            break 'tried1 Failed1::IoError(given);
+                        Err(error21) => {
+                            break 'close3 After3::Error(error21);
                         }
                     };
-                    std::mem::drop(held);
-                    break 'tried1 Failed1::IoError(given);
+                    let Some(t22) = &t20 else {
+                        break;
+                    };
+                    let line: &str = t22;
+                    if again == 0 {
+                        continue;
+                    }
+                    if crn::strip(line) == word {
+                        break;
+                    }
+                    let result = crn::write(&mut held2, line);
+                    let _t27 = match result {
+                        Ok(value) => value,
+                        Err(error28) => {
+                            break 'close3 After3::Error(error28);
+                        }
+                    };
                 }
+                if again == 1 {
+                    break 'close3 After3::Continue(());
+                }
+                let t31: String = again.to_string();
+                let result = crn::read(&mut held);
+                let t32 = match result {
+                    Ok(value) => value,
+                    Err(error33) => {
+                        break 'close3 After3::Error(error33);
+                    }
+                };
+                let t34: String = format!("{} {}", t31, t32.as_str());
+                break 'close3 After3::Return(t34);
             };
-            let given = format!("{} {}", t31, t32.as_str());
             let result = crn::close(held2);
             let _t36 = match result {
                 Ok(value) => value,
-                Err(error37) => {
-                    let given = error37;
+                Err(given) => {
                     std::mem::drop(held);
                     break 'tried1 Failed1::IoError(given);
                 }
             };
-            std::mem::drop(held);
-            return given;
+            match next {
+                After3::Error(value) => {
+                    let given = value;
+                    std::mem::drop(held);
+                    break 'tried1 Failed1::IoError(given);
+                }
+                After3::Continue(_) => {
+                    std::mem::drop(held);
+                    continue 'way1;
+                }
+                After3::Return(value_) => {
+                    let given = value_;
+                    std::mem::drop(held);
+                    return given;
+                }
+            }
         };
         match failed {
             Failed1::IoError(error38) => {
@@ -549,45 +529,97 @@ mod crn {
 
     /// Each line that is left, with `\n` for its line end.
     pub fn lines<F: std::io::BufRead>(file: &mut F) -> Lines<'_, F> {
-        Lines { file, found: std::collections::VecDeque::new() }
+        Lines { file, plain: 0 }
     }
 
-    /// A file borrowed until the last read, with any more lines that ended in a single `\r`.
+    /// A file borrowed up to the end of each line returned.
     pub struct Lines<'a, F> {
         file: &'a mut F,
-        found: std::collections::VecDeque<String>,
+        /// Bytes of complete LF lines in the current buffer.
+        plain: usize,
     }
 
     impl<F: std::io::BufRead> Iterator for Lines<'_, F> {
         type Item = std::io::Result<String>;
 
         /// The next line, the end of the file, or the error that stopped the read.
+        #[inline]
         fn next(&mut self) -> Option<Self::Item> {
-            if self.found.is_empty() {
-                let mut line = String::new();
-
-                match self.file.read_line(&mut line) {
-                    Ok(0) => return None,
-                    Ok(_) if !line.as_bytes().contains(&b'\r') => return Some(Ok(line)),
-                    Ok(_) if trim_crlf(&mut line) => return Some(Ok(line)),
-                    Ok(_) => line = line.replace("\r\n", "\n").replace('\r', "\n"),
-                    Err(error) => return Some(Err(error)),
-                }
-                self.found.extend(line.split_inclusive('\n').map(String::from));
+            if self.plain == 0 {
+                return self.line().transpose();
             }
 
-            self.found.pop_front().map(Ok)
+            let mut line = String::new();
+            match self.file.read_line(&mut line) {
+                Ok(count) => {
+                    self.plain -= count;
+                    Some(Ok(line))
+                }
+                Err(error) => {
+                    self.plain = 0;
+                    Some(Err(error))
+                }
+            }
         }
     }
 
-    /// Normalizes a single trailing `\r\n` in place when there is no earlier `\r`.
-    fn trim_crlf(line: &mut String) -> bool {
-        if !line.ends_with("\r\n") || line.as_bytes()[..line.len() - 2].contains(&b'\r') {
-            return false;
+    impl<F: std::io::BufRead> Lines<'_, F> {
+        /// Takes just one line, even if the following line is already in the buffer.
+        fn line(&mut self) -> std::io::Result<Option<String>> {
+            let mut bytes = Vec::new();
+            loop {
+                let block = match self.file.fill_buf() {
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    other => other?,
+                };
+                if block.is_empty() {
+                    if bytes.is_empty() {
+                        return Ok(None);
+                    }
+                    break;
+                }
+
+                let prefix = if block.contains(&b'\r') {
+                    block.split(|&b| b == b'\r').next().unwrap_or_default()
+                } else {
+                    block
+                };
+                self.plain = prefix.iter().rposition(|&b| b == b'\n').map_or(0, |at| at + 1);
+                if self.plain > 0 {
+                    self.plain -= self.file.read_until(b'\n', &mut bytes)?;
+                    break;
+                }
+
+                let count = prefix.len();
+                if count < block.len() {
+                    bytes.extend_from_slice(&block[..=count]);
+                    *bytes.last_mut().unwrap() = b'\n';
+                    self.file.consume(count + 1);
+                    self.after_cr()?;
+                    break;
+                }
+                bytes.extend_from_slice(block);
+                self.file.consume(count);
+            }
+
+            String::from_utf8(bytes)
+                .map(Some)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.utf8_error()))
         }
-        line.truncate(line.len() - 2);
-        line.push('\n');
-        true
+
+        /// The LF of a CRLF pair may begin the next buffer.
+        fn after_cr(&mut self) -> std::io::Result<()> {
+            loop {
+                let block = match self.file.fill_buf() {
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    other => other?,
+                };
+                if block.first() == Some(&b'\n') {
+                    self.file.consume(1);
+                }
+                return Ok(());
+            }
+        }
     }
 
     /// A file, to read it.
@@ -684,18 +716,80 @@ mod crn {
         }
     }
 
-    /// Whether a character is written as it is: all but controls, marks of format, private ones and
-    /// spaces other than the one between words.
+    /// Whether Python writes this character without an escape.
     fn is_printable(one: char) -> bool {
-        !matches!(one,
-            '\0'..='\u{1f}' | '\u{7f}'..='\u{a0}' | '\u{ad}' | '\u{600}'..='\u{605}' | '\u{61c}'
-            | '\u{6dd}' | '\u{70f}' | '\u{890}'..='\u{891}' | '\u{8e2}' | '\u{1680}' | '\u{180e}'
-            | '\u{2000}'..='\u{200f}' | '\u{2028}'..='\u{202f}' | '\u{205f}'..='\u{2064}'
-            | '\u{2066}'..='\u{206f}' | '\u{3000}' | '\u{e000}'..='\u{f8ff}' | '\u{feff}'
-            | '\u{fff9}'..='\u{fffb}' | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}'
-            | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0001}'
-            | '\u{e0020}'..='\u{e007f}' | '\u{f0000}'..='\u{ffffd}' | '\u{100000}'..='\u{10fffd}')
+        if one.is_ascii() {
+            return !one.is_ascii_control();
+        }
+        let code = one as u32;
+        let after = PRINTABLE.partition_point(|&(start, _)| start <= code);
+        let (mut start, lengths) = PRINTABLE[after - 1];
+
+        let mut shown = true;
+        let mut length = 0;
+
+        for &digit in lengths {
+            length = length * 16 + u32::from(digit.to_ascii_uppercase() - b'A');
+            if digit.is_ascii_uppercase() {
+                start += length;
+                if code < start {
+                    return shown;
+                }
+                shown = !shown;
+                length = 0;
+            }
+        }
+        shown
     }
+
+    /// Python 3.13 printable runs (Unicode 15.1.0), from scripts/printable.py.
+    const PRINTABLE: &[(u32, &[u8])] = &[
+        (32, b"fPcCMBcmKCGEHBBBbEBbiNBcGCdCCDBdHIbLEGbBbGBmA"),
+        (1758, b"dACdLCgFOdLCdBCPBbMCBBLFbPJeKBkBBICCCbGBH"),
+        (2482, b"BDECJCCCEIBECBFCbJCDBGECCbGBHBCBC"),
+        (2616, b"CCBBFECCDDBHEBBHbBKDBJBDBbGBHBCBF"),
+        (2748, b"KBDBDCBPECMHHBDBICCCbGBHBCBFCJCC"),
+        (2891, b"DHDECBFCbCKCBGDDBEDCBBBCDCDDDMEF"),
+        (3014, b"DBECBGBObFFNBDBbHBbACJBDBEHCBDCBCE"),
+        (3174, b"KHbGBDBbHBKBFCJBDBEHCGCBECKBDMNBD"),
+        (3346, b"dDBDBGEbACbKBDBbCDbIBJBBCHDBEGBBBIGK"),
+        (3570, b"DMdKEbNcFCBBBFBbIBBBbHCFBBBHBKCEcAeIBcE"),
+        (3953, b"cHBcEBPBNcFmGBBFBCbhJBECHBBBECcJBECcBBE"),
+        (4792, b"HBBBECPBdJBECeDCcADbKGfGCGCciABbMDfJHbGJbI"),
+        (5952, b"bEMNBDBCMfOCKGKGOBLGfJHcLFeGKbPBMEMEB"),
+        (6468, b"cKCFLcMEbKGLDdOCeBBbNCLGKGOCbPdBeNDcPBhEIdM"),
+        (7227, b"PDdMHcLCLIcLFcbGCGCcGCGCIBBBBBBBbPCdFBP"),
+        (8134, b"OCGBbDCDBJbBbIIcPbBCCbLBNDcBPcBPiMEcjHbJLbFhbE"),
+        (11126, b"cABbfNFcNBBFBCdIHCObIJHBHBHBHBHBHBHBH"),
+        (11744, b"hOcCbKBfJMnGbKbABdPBfGCgHFcLBfOBfELdABhcgNDdHJbfMbElI"),
+        (42752, b"mLFCBBBFbIdLDKGdIIeGIMGhELbODeOBLEcBBdHJO"),
+        (43600, b"KCgHbIbMKGCGCGJHBHBdMEhOCKGclkEMbHEdBcbaEbgOCgK"),
+        (64256, b"HMFFbKBFBBBCBCBhNbAblNCdGHBcAcKGdDBbDBEEF"),
+        (65142, b"iHElODGCGCGCDDHBHNCCMBbKBbDBCBPCOcChL"),
+        (65792, b"DEcNDfIBNDBcPcOiCbNDdBPbMEcEJbOFcLFbOBcFEOcKjO"),
+        (66720, b"KGcEEcEEcIIdELMBPBHBCBLBPBHBCeDbdHJbGKI"),
+        (67456, b"GBcKBJeFGCBBcMBCDBCbHBeIIJdAbDBCFcBDbLFB"),
+        (67968, b"dIEbECdCBCFIBDBbNCDEKHJHeAcAcHEMJdGDbNCbL"),
+        (68472, b"bKHEMHfAeJdHdDNdDHcOIKbcGbPBcKBDCCeLcLIcKbGbKcGbM"),
+        (69600, b"bHJeOEcEJdOBFNbJHKGdFBbCIcHJgABbELbCBcPdOHBB"),
+        (70282, b"EBPBLGdLFKGEBICCCbGBHBCBFBKCCCDCB"),
+        (70487, b"BFHCHDFiLfMBFbOeIIKkGdGCcGcCeFLKGNbDdKGKdGbL"),
+        (71453, b"PEbHlJdMgEfDMICBCIBCBbOBCCMJKeGICcOCLbLeI"),
+        (72272, b"fDNeJHKpGJBcNBOKbNDcACbGBOeJHBCBcMDBBCBJ"),
+        (73040, b"KGGBCBcFBCBGHKbdGbJHbBBcJDbMfGBPdCNdjLgGgPBF"),
+        (74880, b"mEkeMgDNedAbAbGpkKceHcblJcdJHbPBKEfBBKGbOCGKeGKKBHBbF"),
+        (93053, b"bDclAfLgFeLEdJHbBeAFLCObhpIIenGcKJccoHEBHBCBbcDPBbND"),
+        (110933, b"BOEIbiMjaEgLFNDJHKCEbcgAcOCbHJhEdMpGKcHCeKIhAbFeG"),
+        (119488, b"bEMbEMfHJbJiHfFBeHBCCBCCCEBMBBBHBeBBECI"),
+        (120086, b"HBbMBEBFBBDHBbfECbcECclOPFBPefAbPGGnFHBbBCH"),
+        (122915, b"CBFFdOcBBhAcNDOCKECbeAbPbBdKFBbnAcKcoGHBEBCBP"),
+        (124928, b"mFCbAcJeMEKECdbBeEeMdNmCEBbLBCBBCBBKBEBBBB"),
+        (126530, b"BEBBBBBBDBCBBCBBBBBBBBBBCBBCEBH"),
+        (126580, b"EBEBBBKBbBFDBFBbBdECbaOcMEgEMPCPBPBcFKkO"),
+        (127462, b"bNNcMEJHCOGjKdnIEbBDNDhHEfPGMEBPMEdIIKGcI"),
+        (129168, b"bOCCeObfEMOCNDJHcOBHIOEJHJHjDBdHcFKeaGkgoAcAbadK"),
+        (177984, b"nOCbgiCObndBPcgOjkCcbOfoCbdeLFbagAknnfApA"),
+    ];
 
     /// A text without the space at both ends.
     pub fn strip(text: &str) -> &str {

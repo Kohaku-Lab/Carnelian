@@ -23,8 +23,11 @@ impl PointRef {
 }
 
 impl carnelian_std::Apart for Point {
-    fn apart(&self) -> Self {
-        Self { x: carnelian_std::Apart::apart(&self.x), y: carnelian_std::Apart::apart(&self.y) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            x: carnelian_std::Apart::apart_in(&self.x, copies),
+            y: carnelian_std::Apart::apart_in(&self.y, copies),
+        }
     }
 }
 
@@ -119,7 +122,7 @@ pub fn byte_at(text: &str, at: i64) -> Result<i64, ByteAtError> {
 }
 
 pub fn moved(points: &[Point]) -> f64 {
-    let mut own: Vec<Point> = points.iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>();
+    let mut own: Vec<Point> = carnelian_std::Copies::of_all(points);
     move_all(&mut own, 1.0_f64);
     let first = crn::item(&own, 0, 39);
     energy(&vec![first.x, first.y])
@@ -209,9 +212,29 @@ mod crn {
     }
 
     impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
-        /// A handle that shares nothing with this one.
-        fn apart(&self) -> Self {
-            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for Ref<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 

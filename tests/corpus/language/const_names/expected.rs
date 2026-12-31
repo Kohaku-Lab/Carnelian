@@ -47,10 +47,9 @@ impl Default for Port {
 
 pub fn capped(size: i64) -> i64 {
     if size < LIMIT { size } else {
-        let t4: i64 = LIMIT;
         let t5: crn::Shared<Vec<String>> = TAGS.with(|one| (**one).clone());
         let t6: i64 = t5.borrow().len() as i64;
-        (crn::int(t4) + t6).at(13)
+        (crn::int(LIMIT) + t6).at(13)
     }
 }
 

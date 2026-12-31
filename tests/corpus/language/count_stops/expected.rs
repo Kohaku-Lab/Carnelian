@@ -28,31 +28,23 @@ impl BoxedRef {
 }
 
 pub fn count_div(xs: &[i64]) -> i64 {
-    let t2: Vec<i64> = xs.iter().copied().map(|i| (crn::int(10_i64) / i).at(14)).collect();
-    t2.len() as i64
+    xs.iter().copied().map(|i| (crn::int(10_i64) / i).at(14)).count() as i64
 }
 
 pub fn count_index(words: &[String], n: i64) -> i64 {
-    let mut t3: Vec<String> = Vec::new();
-    for i in 0_i64..n {
-        t3.push(crn::item(words, i, 18).to_owned());
-    }
-    t3.len() as i64
+    (0_i64..n).map(|i| crn::item(words, i, 18)).count() as i64
 }
 
 pub fn count_key(prices: &carnelian_std::Dict<String, i64>, keys: &[String]) -> i64 {
-    let t3: Vec<i64> = keys.iter().map(String::as_str).map(|k| *crn::entry(prices, k, 22)).collect();
-    t3.len() as i64
+    keys.iter().map(String::as_str).map(|k| *crn::entry(prices, k, 22)).count() as i64
 }
 
 pub fn count_overflow(xs: &[i64]) -> i64 {
-    let t2: Vec<i64> = xs.iter().copied().map(|x| (crn::int(x) + 1_i64).at(26)).collect();
-    t2.len() as i64
+    xs.iter().copied().map(|x| (crn::int(x) + 1_i64).at(26)).count() as i64
 }
 
 pub fn count_quiet(xs: &[i64]) -> i64 {
-    let t2: Vec<i64> = xs.iter().copied().filter(|&x| x > 0).collect();
-    t2.len() as i64
+    xs.iter().copied().filter(|&x| x > 0).count() as i64
 }
 
 pub fn read_const(items: &[Boxed], at: i64) -> i64 {

@@ -52,40 +52,28 @@ pub fn first_number(text: &str) -> Result<i64, NoNumber> {
 
 pub fn words(text: &str) -> Vec<String> {
     let word = crn::stop(regex::Regex::new("[a-z]+"), 18);
-    let mut t6: Vec<String> = Vec::new();
-    'way2: {
-        let mut t8 = (&word).find_iter(text);
-        loop {
-            let t9: Option<regex::Match<'_>> = t8.next();
-            let Some(t10) = &t9 else {
-                break;
-            };
-            let found = t10;
-            t6.push(found.as_str().to_owned());
-        }
-        break 'way2;
-    }
-    t6
+    (&word).find_iter(text).into_iter().map(|t9| {
+        let found = &t9;
+        found.as_str().to_owned()
+    }).collect()
 }
 
 /// The year of a date such as `2026-12-29`.
 pub fn year(text: &str) -> Option<String> {
     let date = crn::stop(regex::Regex::new("(?P<year>[0-9]{4})-([0-9]{2})-([0-9]{2})"), 24);
     let parts = &date.captures(text);
-    if parts.is_none() {
+    let Some(found) = parts.as_ref() else {
         return None;
-    }
-    let t11 = parts.as_ref().unwrap_or_else(|| crn::nothing(29));
-    let year: Option<regex::Match<'_>> = t11.name("year");
-    let t14 = parts.as_ref().unwrap_or_else(|| crn::nothing(30));
-    let month: Option<regex::Match<'_>> = t14.get(crn::fit::<usize>(2, 30));
+    };
+    let year: Option<regex::Match<'_>> = found.name("year");
+    let month: Option<regex::Match<'_>> = found.get(crn::fit::<usize>(2, 30));
     if year.is_none() || month.is_none() {
         return None;
     }
     let t21 = year.as_ref().unwrap_or_else(|| crn::nothing(33));
-    let t23: String = t21.as_str().to_owned().as_str().to_string();
+    let t23: String = t21.as_str().to_string();
     let t24 = month.as_ref().unwrap_or_else(|| crn::nothing(33));
-    let t26: String = t24.as_str().to_owned().as_str().to_string();
+    let t26: String = t24.as_str().to_string();
     let t27 = year.as_ref().unwrap_or_else(|| crn::nothing(33));
     let t29: String = crn::count(t27.start(), 33).to_string();
     let t30 = month.as_ref().unwrap_or_else(|| crn::nothing(33));
@@ -101,14 +89,8 @@ pub fn pattern(words: &[String]) -> Result<regex::Regex, regex::Error> {
 pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
     let mut total: i64 = 0;
     'way2: {
-        let t5 = pattern;
-        let mut t6 = t5.find_iter(text);
-        loop {
-            let t7: Option<regex::Match<'_>> = t6.next();
-            let Some(t8) = &t7 else {
-                break;
-            };
-            let found = t8;
+        for t7 in pattern.find_iter(text) {
+            let found = &t7;
             total = (crn::int(total) + crn::count(found.len(), 45)).at(45);
         }
         break 'way2;
@@ -119,20 +101,10 @@ pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
 pub fn longest(pattern: &regex::Regex, text: &str) -> String {
     let mut best: String = "".to_owned();
     'way2: {
-        let t6 = pattern;
-        let mut t7 = t6.find_iter(text);
-        let mut t9: i64 = 0;
-        loop {
-            let t10: Option<regex::Match<'_>> = t7.next();
-            let Some(t11) = &t10 else {
-                break;
-            };
-            let t12: i64 = t9;
-            t9 = (crn::int(t9) + 1_i64).at(51);
-            let at: i64 = t12;
-            let found = t11;
+        for (at, t10) in (0_i64..).zip(pattern.find_iter(text)) {
+            let found = &t10;
             if crn::count(found.len(), 52) > (best.chars().count() as i64) {
-                best = format!("{} ({})", found.as_str().to_owned().as_str(), at);
+                best = format!("{} ({})", found.as_str(), at);
             }
         }
         break 'way2;
@@ -141,10 +113,7 @@ pub fn longest(pattern: &regex::Regex, text: &str) -> String {
 }
 
 pub fn shown(found: &Option<regex::Match<'_>>) -> String {
-    if found.is_some() {
-        let t3 = found.as_ref().unwrap_or_else(|| crn::nothing(58));
-        t3.as_str().to_owned()
-    } else { "nothing".to_owned() }
+    if let Some(found_) = found.as_ref() { found_.as_str().to_owned() } else { "nothing".to_owned() }
 }
 
 /// What is found from the byte `at` on.
@@ -157,20 +126,10 @@ pub fn later(pattern: &regex::Regex, text: &str, at: i64) -> String {
 
 pub fn pieces(text: &str) -> Vec<String> {
     let comma = crn::stop(regex::Regex::new(" *, *"), 70);
-    let mut t6: Vec<String> = Vec::new();
-    'way2: {
-        let mut t8 = (&comma).split(text);
-        loop {
-            let t9: Option<String> = t8.next().map(|one| one.to_owned());
-            let Some(t10) = &t9 else {
-                break;
-            };
-            let one: &str = t10;
-            t6.push(one.to_owned());
-        }
-        break 'way2;
-    }
-    t6
+    (&comma).split(text).into_iter().map(|t9| {
+        let one: &str = &t9.to_owned();
+        one.to_owned()
+    }).collect()
 }
 
 pub fn any_of(patterns: &crn::Shared<Vec<regex::Regex>>, text: &str) -> bool {
@@ -181,7 +140,7 @@ pub fn tell(wrong: &str) -> Result<String, regex::Error> {
     let t5: Vec<String> = vec!["a.b".to_owned(), "c".to_owned()];
     let made = pattern(&t5)?;
     let both: crn::Shared<Vec<regex::Regex>> = crn::shared(vec![made.clone(), regex::Regex::new(wrong)?]);
-    Ok(format!("{} {} {}", count(&made, "a.b axb c").to_string().as_str(), crn::bool_text(any_of(&both, "zz")).to_string().as_str(), longest(&made, "c a.b").as_str()))
+    Ok(format!("{} {} {}", count(&made, "a.b axb c").to_string().as_str(), crn::bool_text(any_of(&both, "zz")), longest(&made, "c a.b").as_str()))
 }
 
 /// The text with stars for what is found. `replace_all` takes many kinds of things, so it is called in Rust.
@@ -194,9 +153,8 @@ pub fn kept(word: &regex::Regex, start: &str) -> Vec<String> {
     let text: String = start.to_owned() + "!";
     let found = &word.find(&text);
     let mut out: Vec<String> = vec![text.clone()];
-    if found.is_some() {
-        let t12 = found.as_ref().unwrap_or_else(|| crn::nothing(96));
-        out.push(t12.as_str().to_owned());
+    if let Some(found) = found.as_ref() {
+        out.push(found.as_str().to_owned());
     }
     let again = found;
     let text: &str = "another";
@@ -210,14 +168,8 @@ pub fn first_line(word: &regex::Regex, lines: &[String]) -> String {
     for line in lines.iter().map(String::as_str) {
         let looked: String = line.to_owned() + ".";
         'way3: {
-            let t14 = word;
-            let mut t15 = t14.find_iter(&looked);
-            loop {
-                let t16: Option<regex::Match<'_>> = t15.next();
-                let Some(t17) = &t16 else {
-                    break;
-                };
-                let found = t17;
+            for t16 in word.find_iter(&looked) {
+                let found = &t16;
                 if crn::count(found.start(), 110) > 0 {
                     return looked.clone();
                 }
@@ -399,18 +351,80 @@ mod crn {
         }
     }
 
-    /// Whether a character is written as it is: all but controls, marks of format, private ones and
-    /// spaces other than the one between words.
+    /// Whether Python writes this character without an escape.
     fn is_printable(one: char) -> bool {
-        !matches!(one,
-            '\0'..='\u{1f}' | '\u{7f}'..='\u{a0}' | '\u{ad}' | '\u{600}'..='\u{605}' | '\u{61c}'
-            | '\u{6dd}' | '\u{70f}' | '\u{890}'..='\u{891}' | '\u{8e2}' | '\u{1680}' | '\u{180e}'
-            | '\u{2000}'..='\u{200f}' | '\u{2028}'..='\u{202f}' | '\u{205f}'..='\u{2064}'
-            | '\u{2066}'..='\u{206f}' | '\u{3000}' | '\u{e000}'..='\u{f8ff}' | '\u{feff}'
-            | '\u{fff9}'..='\u{fffb}' | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}'
-            | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0001}'
-            | '\u{e0020}'..='\u{e007f}' | '\u{f0000}'..='\u{ffffd}' | '\u{100000}'..='\u{10fffd}')
+        if one.is_ascii() {
+            return !one.is_ascii_control();
+        }
+        let code = one as u32;
+        let after = PRINTABLE.partition_point(|&(start, _)| start <= code);
+        let (mut start, lengths) = PRINTABLE[after - 1];
+
+        let mut shown = true;
+        let mut length = 0;
+
+        for &digit in lengths {
+            length = length * 16 + u32::from(digit.to_ascii_uppercase() - b'A');
+            if digit.is_ascii_uppercase() {
+                start += length;
+                if code < start {
+                    return shown;
+                }
+                shown = !shown;
+                length = 0;
+            }
+        }
+        shown
     }
+
+    /// Python 3.13 printable runs (Unicode 15.1.0), from scripts/printable.py.
+    const PRINTABLE: &[(u32, &[u8])] = &[
+        (32, b"fPcCMBcmKCGEHBBBbEBbiNBcGCdCCDBdHIbLEGbBbGBmA"),
+        (1758, b"dACdLCgFOdLCdBCPBbMCBBLFbPJeKBkBBICCCbGBH"),
+        (2482, b"BDECJCCCEIBECBFCbJCDBGECCbGBHBCBC"),
+        (2616, b"CCBBFECCDDBHEBBHbBKDBJBDBbGBHBCBF"),
+        (2748, b"KBDBDCBPECMHHBDBICCCbGBHBCBFCJCC"),
+        (2891, b"DHDECBFCbCKCBGDDBEDCBBBCDCDDDMEF"),
+        (3014, b"DBECBGBObFFNBDBbHBbACJBDBEHCBDCBCE"),
+        (3174, b"KHbGBDBbHBKBFCJBDBEHCGCBECKBDMNBD"),
+        (3346, b"dDBDBGEbACbKBDBbCDbIBJBBCHDBEGBBBIGK"),
+        (3570, b"DMdKEbNcFCBBBFBbIBBBbHCFBBBHBKCEcAeIBcE"),
+        (3953, b"cHBcEBPBNcFmGBBFBCbhJBECHBBBECcJBECcBBE"),
+        (4792, b"HBBBECPBdJBECeDCcADbKGfGCGCciABbMDfJHbGJbI"),
+        (5952, b"bEMNBDBCMfOCKGKGOBLGfJHcLFeGKbPBMEMEB"),
+        (6468, b"cKCFLcMEbKGLDdOCeBBbNCLGKGOCbPdBeNDcPBhEIdM"),
+        (7227, b"PDdMHcLCLIcLFcbGCGCcGCGCIBBBBBBBbPCdFBP"),
+        (8134, b"OCGBbDCDBJbBbIIcPbBCCbLBNDcBPcBPiMEcjHbJLbFhbE"),
+        (11126, b"cABbfNFcNBBFBCdIHCObIJHBHBHBHBHBHBHBH"),
+        (11744, b"hOcCbKBfJMnGbKbABdPBfGCgHFcLBfOBfELdABhcgNDdHJbfMbElI"),
+        (42752, b"mLFCBBBFbIdLDKGdIIeGIMGhELbODeOBLEcBBdHJO"),
+        (43600, b"KCgHbIbMKGCGCGJHBHBdMEhOCKGclkEMbHEdBcbaEbgOCgK"),
+        (64256, b"HMFFbKBFBBBCBCBhNbAblNCdGHBcAcKGdDBbDBEEF"),
+        (65142, b"iHElODGCGCGCDDHBHNCCMBbKBbDBCBPCOcChL"),
+        (65792, b"DEcNDfIBNDBcPcOiCbNDdBPbMEcEJbOFcLFbOBcFEOcKjO"),
+        (66720, b"KGcEEcEEcIIdELMBPBHBCBLBPBHBCeDbdHJbGKI"),
+        (67456, b"GBcKBJeFGCBBcMBCDBCbHBeIIJdAbDBCFcBDbLFB"),
+        (67968, b"dIEbECdCBCFIBDBbNCDEKHJHeAcAcHEMJdGDbNCbL"),
+        (68472, b"bKHEMHfAeJdHdDNdDHcOIKbcGbPBcKBDCCeLcLIcKbGbKcGbM"),
+        (69600, b"bHJeOEcEJdOBFNbJHKGdFBbCIcHJgABbELbCBcPdOHBB"),
+        (70282, b"EBPBLGdLFKGEBICCCbGBHBCBFBKCCCDCB"),
+        (70487, b"BFHCHDFiLfMBFbOeIIKkGdGCcGcCeFLKGNbDdKGKdGbL"),
+        (71453, b"PEbHlJdMgEfDMICBCIBCBbOBCCMJKeGICcOCLbLeI"),
+        (72272, b"fDNeJHKpGJBcNBOKbNDcACbGBOeJHBCBcMDBBCBJ"),
+        (73040, b"KGGBCBcFBCBGHKbdGbJHbBBcJDbMfGBPdCNdjLgGgPBF"),
+        (74880, b"mEkeMgDNedAbAbGpkKceHcblJcdJHbPBKEfBBKGbOCGKeGKKBHBbF"),
+        (93053, b"bDclAfLgFeLEdJHbBeAFLCObhpIIenGcKJccoHEBHBCBbcDPBbND"),
+        (110933, b"BOEIbiMjaEgLFNDJHKCEbcgAcOCbHJhEdMpGKcHCeKIhAbFeG"),
+        (119488, b"bEMbEMfHJbJiHfFBeHBCCBCCCEBMBBBHBeBBECI"),
+        (120086, b"HBbMBEBFBBDHBbfECbcECclOPFBPefAbPGGnFHBbBCH"),
+        (122915, b"CBFFdOcBBhAcNDOCKECbeAbPbBdKFBbnAcKcoGHBEBCBP"),
+        (124928, b"mFCbAcJeMEKECdbBeEeMdNmCEBbLBCBBCBBKBEBBBB"),
+        (126530, b"BEBBBBBBDBCBBCBBBBBBBBBBCBBCEBH"),
+        (126580, b"EBEBBBKBbBFDBFBbBdECbaOcMEgEMPCPBPBcFKkO"),
+        (127462, b"bNNcMEJHCOGjKdnIEbBDNDhHEfPGMEBPMEdIIKGcI"),
+        (129168, b"bOCCeObfEMOCNDJHcOBHIOEJHJHjDBdHcFKeaGkgoAcAbadK"),
+        (177984, b"nOCbgiCObndBPcgOjkCcbOfoCbdeLFbagAknnfApA"),
+    ];
 
     /// The value, or a stop that names the line, the error and what caused it.
     pub fn stop<T, E: std::error::Error>(result: Result<T, E>, line: u32) -> T {

@@ -57,8 +57,12 @@ impl EventRef {
 }
 
 impl carnelian_std::Apart for Event {
-    fn apart(&self) -> Self {
-        Self { name: carnelian_std::Apart::apart(&self.name), tags: carnelian_std::Apart::apart(&self.tags), after: carnelian_std::Apart::apart(&self.after) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            name: carnelian_std::Apart::apart_in(&self.name, copies),
+            tags: carnelian_std::Apart::apart_in(&self.tags, copies),
+            after: carnelian_std::Apart::apart_in(&self.after, copies),
+        }
     }
 }
 
@@ -105,11 +109,11 @@ impl QueueRef {
     /// What the first one is called.
     pub fn title(&self) -> String {
         let first: Option<EventRef> = self.first();
-        if first.is_none() { "nothing".to_owned() } else {
-            let t6: &EventRef = first.as_ref().unwrap_or_else(|| crn::nothing(39));
+        if let Some(found) = first.as_ref() {
+            let t6: &EventRef = found;
             let t6 = t6.borrow();
             t6.name.clone()
-        }
+        } else { "nothing".to_owned() }
     }
 
     /// The one with a name.
@@ -137,8 +141,7 @@ impl QueueRef {
         let self_ = self.borrow();
         for (at, one) in (0_i64..).zip(self_.events.borrow().iter()) {
             if one.borrow().name.as_str() == first {
-                let t25: Vec<EventRef> = crn::slice(&*self_.events.borrow(), at, i64::MAX).to_vec();
-                found.extend_from_slice(&t25);
+                found.extend_from_slice(crn::slice(&*self_.events.borrow(), at, i64::MAX));
                 break;
             }
             crn::insert(&mut others, 0_i64, one.clone());
@@ -168,8 +171,7 @@ impl QueueRef {
                 }
             }
         }
-        let t36: Vec<String> = self.titles().borrow().to_vec();
-        tags.extend_from_slice(&t36);
+        tags.extend_from_slice(&*self.titles().borrow());
         let t38: Vec<String> = vec!["end".to_owned()];
         let t39: Vec<String> = {
             let mut joined = tags;
@@ -196,8 +198,11 @@ impl QueueRef {
 }
 
 impl carnelian_std::Apart for Queue {
-    fn apart(&self) -> Self {
-        Self { events: carnelian_std::Apart::apart(&self.events), names: carnelian_std::Apart::apart(&self.names) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            events: carnelian_std::Apart::apart_in(&self.events, copies),
+            names: carnelian_std::Apart::apart_in(&self.names, copies),
+        }
     }
 }
 
@@ -232,9 +237,7 @@ pub fn filled() -> QueueRef {
     let t1: Vec<EventRef> = Vec::new();
     let t2: carnelian_std::Dict<String, EventRef> = carnelian_std::Dict::new();
     let queue: QueueRef = QueueRef::new(crn::shared(t1), crn::shared(t2));
-    let t7: Vec<String> = vec!["now".to_owned(), "wet".to_owned()];
-    let t8: Option<String> = None;
-    queue.put(&EventRef::new("wash".to_owned(), crn::shared(t7), t8));
+    queue.put(&EventRef::new("wash".to_owned(), crn::shared(vec!["now".to_owned(), "wet".to_owned()]), None));
     let t12: Vec<String> = vec!["dry".to_owned()];
     let t14: Option<String> = Some("wash".to_owned());
     queue.put(&EventRef::new("dry".to_owned(), crn::shared(t12), t14));
@@ -287,17 +290,12 @@ pub fn keeps() -> Vec<String> {
     let queue: QueueRef = filled();
     let title: String = queue.title();
     let names: crn::Shared<Vec<String>> = queue.titles();
-    let t12: Vec<String> = vec!["hot".to_owned()];
-    let t13: Option<String> = None;
-    queue.put(&EventRef::new("iron".to_owned(), crn::shared(t12), t13));
+    queue.put(&EventRef::new("iron".to_owned(), crn::shared(vec!["hot".to_owned()]), None));
     let t15: i64 = names.borrow().len() as i64;
     let t16: String = t15.to_string();
     let t18: i64 = queue.titles().borrow().len() as i64;
     let mut out: Vec<String> = vec![title, t16, t18.to_string()];
-    let t22: Option<EventRef> = queue.called("dry");
-    if t22.is_none() {
-        out.push("gone".to_owned());
-    } else if let Some(t25) = &t22 {
+    if let Some(t25) = &queue.called("dry") {
         let event: &EventRef = t25;
         let event = event.borrow();
         let value = &event.after;
@@ -309,7 +307,7 @@ pub fn keeps() -> Vec<String> {
         out.push(t27.to_owned());
         drop(event);
     } else {
-        unreachable!();
+        out.push("gone".to_owned());
     }
     let last: EventRef = crn::stop(queue.last(), 152);
     let last = last.borrow();
@@ -335,11 +333,11 @@ pub fn opens() -> Vec<String> {
     let t30: Vec<String> = vec!["y".to_owned(), "z".to_owned()];
     let texts: crn::Shared<Vec<String>> = firsts(&crn::shared(vec![crn::shared(t27), crn::shared(t30)]));
     let tags: Option<crn::Shared<Vec<String>>> = tags_of(&filled().borrow().events, "fold");
-    let found: String = if tags.is_none() { "none".to_owned() } else {
-        let t40: &crn::Shared<Vec<String>> = tags.as_ref().unwrap_or_else(|| crn::nothing(166));
+    let found: String = if let Some(found_) = tags.as_ref() {
+        let t40: &crn::Shared<Vec<String>> = found_;
         let t40 = t40.borrow();
         crn::item(&*t40, 0, 166).to_owned()
-    };
+    } else { "none".to_owned() };
     let t45: String = (crn::int(one) + 1_i64).at(167).to_string();
     let t46: i64 = crn::sum(&*rows.borrow(), 167);
     return vec![t45, word, t46.to_string(), texts.borrow().join(""), found];
@@ -394,9 +392,29 @@ mod crn {
     }
 
     impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
-        /// A handle that shares nothing with this one.
-        fn apart(&self) -> Self {
-            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for Ref<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 

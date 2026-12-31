@@ -100,35 +100,30 @@ pub fn main() {
     let t2: i64 = SMALL as i64;
     let t3: crn::Shared<Vec<u8>> = BYTES.with(|one| (**one).clone());
     let t5: i64 = LOWEST as i64;
-    let t6: Option<u8> = MAYBE;
-    let t7: Signal = FIRST;
-    println!("{} {} {} {} {}", t2, crn::repr(&t3), t5, crn::repr(&t6), crn::repr(&t7));
+    println!("{} {} {} {} {}", t2, crn::repr(&t3), t5, crn::repr(&MAYBE), crn::repr(&FIRST));
     let t9: f64 = TENTH as f64;
-    let t10: f64 = WIDE;
     let t14: bool = WIDE == TENTH as f64;
     let t17: bool = tenth() == TENTH;
     let t20: bool = AGAIN == TENTH;
-    println!("{} {} {} {} {}", crn::float_text(t9), crn::float_text(t10), crn::bool_text(t14), crn::bool_text(t17), crn::bool_text(t20));
+    println!("{} {} {} {} {}", crn::float_text(t9), crn::float_text(WIDE), crn::bool_text(t14), crn::bool_text(t17), crn::bool_text(t20));
     let t22: f64 = BELOW as f64;
     let t24: f64 = f64::abs(-1.5_f64);
     let t28: f64 = -crn::power(2.5_f64, 2.0_f64, 51);
     let t31: f64 = crn::first(&[-0.5, -1.5], 51, |a, b| crn::order(*b, *a, 51)).clone();
     println!("{} {} {} {}", crn::float_text(t22), crn::float_text(t24), crn::float_text(t28), crn::float_text(t31));
     let t33: f64 = WHOLE as f64;
-    let t34: f64 = SUM;
     let t41: bool = SUM == ((TENTH as f64) + (WHOLE as f64));
     let t45: bool = (MOST as f64) > 3.3e38;
-    println!("{} {} {} {}", crn::float_text(t33), crn::float_text(t34), crn::bool_text(t41), crn::bool_text(t45));
+    println!("{} {} {} {}", crn::float_text(t33), crn::float_text(SUM), crn::bool_text(t41), crn::bool_text(t45));
     let t49: State = State::new(7_i64, crn::fit::<u16>(80, 54));
     let t53: State = State::new(1_i64, crn::fit::<u16>(443, 54));
-    for state in vec![StateRef::from(t49), StateRef::from(t53)].iter() {
-        let t62: u64 = state.borrow().bits;
-        let t63: i64 = crn::count(t62, 55);
-        let t65: f64 = state.borrow().ratio as f64;
-        let t67: i64 = state.borrow().step as i64;
-        let t68: Option<u64> = state.borrow().limit;
-        let t70: i64 = state.borrow().port as i64;
+    for state in [StateRef::from(t49), StateRef::from(t53)].iter() {
         let state = state.borrow();
+        let t63: i64 = crn::count(state.bits, 55);
+        let t65: f64 = state.ratio as f64;
+        let t67: i64 = state.step as i64;
+        let t68: Option<u64> = state.limit;
+        let t70: i64 = state.port as i64;
         let t71: &crn::Shared<Vec<u8>> = &state.parts;
         println!("{} {} {} {} {} {}", t63, crn::float_text(t65), t67, crn::repr(&t68), t70, crn::repr(t71));
     }

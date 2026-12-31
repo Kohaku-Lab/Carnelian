@@ -2,39 +2,47 @@
 
 //! Callbacks whose lifetime exceeds the function that made them.
 
-type Callback1 = std::rc::Rc<dyn Fn(i64) -> i64>;
+type Callback1 = std::rc::Rc<dyn Fn(&str) -> String>;
+
+type Callback2 = std::rc::Rc<dyn Fn(&str) -> i64>;
+
+type Callback3 = std::rc::Rc<dyn Fn() -> i64>;
+
+type Callback4 = std::rc::Rc<dyn Fn() -> u64>;
+
+type Callback5 = std::rc::Rc<dyn Fn(i64) -> i64>;
 
 #[derive(Clone)]
 pub struct Handler {
-    pub run: std::rc::Rc<dyn Fn(&str) -> i64>,
+    pub run: Callback2,
 }
 
 pub type HandlerRef = crn::Ref<Handler>;
 
 impl Handler {
-    pub fn new(run: std::rc::Rc<dyn Fn(&str) -> i64>) -> Self {
+    pub fn new(run: Callback2) -> Self {
         Self { run }
     }
 }
 
 impl HandlerRef {
-    pub fn new(run: std::rc::Rc<dyn Fn(&str) -> i64>) -> Self {
+    pub fn new(run: Callback2) -> Self {
         Handler::new(run).into()
     }
 
     pub fn apply(&self, value: &str) -> i64 {
-        let t2: std::rc::Rc<dyn Fn(&str) -> i64> = self.borrow().run.clone();
+        let t2: Callback2 = self.borrow().run.clone();
         t2(value)
     }
 }
 
-pub fn adder(n: i64) -> Callback1 {
+pub fn adder(n: i64) -> Callback5 {
     std::rc::Rc::new(move |x: i64| -> i64 {
         (crn::int(x) + n).at(12)
     })
 }
 
-pub fn capture(text: &str) -> std::rc::Rc<dyn Fn(&str) -> String> {
+pub fn capture(text: &str) -> Callback1 {
     let text = text.to_owned();
     std::rc::Rc::new(move |suffix: &str| -> String {
         let text = text.as_str();
@@ -42,8 +50,8 @@ pub fn capture(text: &str) -> std::rc::Rc<dyn Fn(&str) -> String> {
     })
 }
 
-pub fn twice(f: &Callback1) -> Callback1 {
-    let both: std::rc::Rc<dyn Fn(i64) -> i64> = {
+pub fn twice(f: &Callback5) -> Callback5 {
+    let both: Callback5 = {
         let f = f.clone();
         std::rc::Rc::new(move |n: i64| -> i64 {
             let f = &f;
@@ -54,16 +62,16 @@ pub fn twice(f: &Callback1) -> Callback1 {
     both
 }
 
-pub fn sizes() -> std::rc::Rc<dyn Fn() -> u64> {
+pub fn sizes() -> Callback4 {
     let n: u64 = crn::fit::<u64>(7, 27);
     std::rc::Rc::new(move || -> u64 {
         n
     })
 }
 
-pub fn fixed() -> std::rc::Rc<dyn Fn() -> i64> {
+pub fn fixed() -> Callback3 {
     let n: i64 = 7;
-    let give: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+    let give: Callback3 = std::rc::Rc::new(move || -> i64 {
         n
     });
     give
@@ -71,34 +79,34 @@ pub fn fixed() -> std::rc::Rc<dyn Fn() -> i64> {
 
 pub fn main() {
     let n: i64 = 7;
-    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    let mut fs: Vec<Callback3> = Vec::new();
     for _i in 0_i64..2_i64 {
-        let t12: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+        let t12: Callback3 = std::rc::Rc::new(move || -> i64 {
             n
         });
         fs.push(t12);
     }
-    let t14: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+    let t14: Callback3 = std::rc::Rc::new(move || -> i64 {
         7
     });
     fs.push(t14);
     let t17: i64 = crn::item(&fs, 0, 46)();
     let t20: i64 = crn::item(&fs, 1, 46)();
     let t23: i64 = crn::item(&fs, 2, 46)();
-    let t24: std::rc::Rc<dyn Fn() -> i64> = fixed();
+    let t24: Callback3 = fixed();
     let t25: i64 = t24();
-    let t26: std::rc::Rc<dyn Fn() -> u64> = sizes();
+    let t26: Callback4 = sizes();
     println!("{} {} {} {} {}", t17, t20, t23, t25, crn::count(t26(), 46));
-    let t30: std::rc::Rc<dyn Fn(&str) -> i64> = std::rc::Rc::new(move |word: &str| -> i64 {
+    let t30: Callback2 = std::rc::Rc::new(move |word: &str| -> i64 {
         word.chars().count() as i64
     });
     let handler: HandlerRef = HandlerRef::new(t30);
-    let t32: std::rc::Rc<dyn Fn(&str) -> i64> = handler.borrow().run.clone();
+    let t32: Callback2 = handler.borrow().run.clone();
     println!("{} {}", t32("example"), handler.apply("abc"));
-    let t38: std::rc::Rc<dyn Fn(i64) -> i64> = adder(3_i64);
-    let t39: std::rc::Rc<dyn Fn(i64) -> i64> = twice(&t38);
+    let t38: Callback5 = adder(3_i64);
+    let t39: Callback5 = twice(&t38);
     println!("{}", t39(1));
-    let t43: std::rc::Rc<dyn Fn(&str) -> String> = capture("begin");
+    let t43: Callback1 = capture("begin");
     println!("{}", t43("ning").as_str());
 }
 

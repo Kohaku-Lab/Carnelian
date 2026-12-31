@@ -67,15 +67,17 @@ impl PointRef {
     }
 
     pub fn total(&self) -> i64 {
-        let t1: i64 = self.borrow().x;
-        let t2: i64 = self.borrow().y;
-        (crn::int(t1) + t2).at(9)
+        let self_ = self.borrow();
+        (crn::int(self_.x) + self_.y).at(9)
     }
 }
 
 impl carnelian_std::Apart for Point {
-    fn apart(&self) -> Self {
-        Self { x: carnelian_std::Apart::apart(&self.x), y: carnelian_std::Apart::apart(&self.y) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            x: carnelian_std::Apart::apart_in(&self.x, copies),
+            y: carnelian_std::Apart::apart_in(&self.y, copies),
+        }
     }
 }
 
@@ -101,34 +103,29 @@ impl LineRef {
 }
 
 impl carnelian_std::Apart for Line {
-    fn apart(&self) -> Self {
-        Self { start: carnelian_std::Apart::apart(&self.start), end: carnelian_std::Apart::apart(&self.end), label: carnelian_std::Apart::apart(&self.label) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            start: carnelian_std::Apart::apart_in(&self.start, copies),
+            end: carnelian_std::Apart::apart_in(&self.end, copies),
+            label: carnelian_std::Apart::apart_in(&self.label, copies),
+        }
     }
 }
 
 /// Reads immutable objects and changes a separate copy.
 pub fn main() {
     let t1: PointRef = CENTER.with(|one| (**one).clone());
-    let t2: i64 = t1.borrow().x;
-    let t3: PointRef = CENTER.with(|one| (**one).clone());
-    let t4: i64 = t3.borrow().y;
-    println!("{} {}", t2, t4);
+    println!("{} {}", t1.borrow().x, t1.borrow().y);
     let t5: PointRef = UP.with(|one| (**one).clone());
-    let t6: i64 = t5.borrow().x;
-    let t7: PointRef = UP.with(|one| (**one).clone());
-    let t8: i64 = t7.borrow().y;
-    println!("{} {}", t6, t8);
+    println!("{} {}", t5.borrow().x, t5.borrow().y);
     let t9: LineRef = ROAD.with(|one| (**one).clone());
     let t11: i64 = t9.borrow().start.borrow().x;
-    let t12: LineRef = ROAD.with(|one| (**one).clone());
-    let t14: i64 = t12.borrow().end.borrow().y;
+    let t14: i64 = t9.borrow().end.borrow().y;
     println!("{} {}", t11, t14);
-    let t15: LineRef = ROAD.with(|one| (**one).clone());
-    println!("{}", t15.borrow().label.as_str());
+    println!("{}", t9.borrow().label.as_str());
     let t17: PointRef = CENTER.with(|one| (**one).clone());
     println!("{}", t17.total());
-    let t19: PointRef = UP.with(|one| (**one).clone());
-    let own: PointRef = PointRef::from(carnelian_std::Apart::apart(&*t19.borrow()));
+    let own: PointRef = PointRef::from(carnelian_std::Apart::apart(&*t5.borrow()));
     own.borrow_mut().x = 100;
     let t22: i64 = own.total();
     let t23: PointRef = UP.with(|one| (**one).clone());
@@ -184,9 +181,29 @@ mod crn {
     }
 
     impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
-        /// A handle that shares nothing with this one.
-        fn apart(&self) -> Self {
-            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for Ref<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 

@@ -23,8 +23,7 @@ impl UserRef {
 
 pub fn top_names(users: &[UserRef], limit: i64) -> Vec<String> {
     let mut active: Vec<UserRef> = users.iter().filter(|&u| u.borrow().active).map(|u| u.clone()).collect();
-    let t17: Vec<f64> = active.iter().map(|u| u.borrow().score).collect();
-    crn::sort_by_keys(&mut active, t17, |a, b| crn::order(*b, *a, 9));
+    crn::sort_by_key(&mut active, |u| u.borrow().score, |a, b| crn::order(*b, *a, 9));
     crn::slice(&active, 0, limit).iter().map(|u| u.borrow().name.clone()).collect()
 }
 
@@ -95,13 +94,13 @@ mod crn {
         all.get(place(from)..place(to)).unwrap_or(&[])
     }
 
-    /// Puts a list in the order of its keys. Items with equal keys stay as they were.
-    pub fn sort_by_keys<T, K>(
+    /// Reads each key once, in the original order, and keeps it beside the value.
+    pub fn sort_by_key<T, K>(
         all: &mut Vec<T>,
-        keys: Vec<K>,
+        key: impl Fn(&T) -> K,
         order: impl Fn(&K, &K) -> std::cmp::Ordering,
     ) {
-        let mut pairs: Vec<(K, T)> = keys.into_iter().zip(all.drain(..)).collect();
+        let mut pairs: Vec<_> = all.drain(..).map(|one| (key(&one), one)).collect();
         pairs.sort_by(|a, b| order(&a.0, &b.0));
         all.extend(pairs.into_iter().map(|pair| pair.1));
     }

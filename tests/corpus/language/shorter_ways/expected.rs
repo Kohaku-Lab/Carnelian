@@ -91,10 +91,12 @@ impl RankRef {
 
 impl PartialOrd for RankRef {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(match (self.is_less(other), other.is_less(self)) {
-            (true, _) => std::cmp::Ordering::Less,
-            (_, true) => std::cmp::Ordering::Greater,
-            _ => std::cmp::Ordering::Equal,
+        Some(if self == other {
+            std::cmp::Ordering::Equal
+        } else if self.is_less(other) {
+            std::cmp::Ordering::Less
+        } else {
+            std::cmp::Ordering::Greater
         })
     }
 
@@ -256,16 +258,13 @@ pub fn twice(rows: &crn::Shared<Vec<crn::Shared<Vec<i64>>>>) -> crn::Shared<Vec<
 pub fn sorting(turned: bool) {
     let mut pairs: Vec<(String, i64)> = vec![("b".to_owned(), 2), ("a".to_owned(), 2), ("c".to_owned(), 1), ("d".to_owned(), 3)];
     let mut t22: Vec<(String, i64)> = pairs.to_vec();
-    let t23: Vec<i64> = t22.iter().map(|one| one.1).collect();
-    crn::sort_by_keys(&mut t22, t23, std::cmp::Ord::cmp);
+    crn::sort_by_key(&mut t22, |one| one.1, std::cmp::Ord::cmp);
     println!("{}", crn::repr(&t22));
     let mut t31: Vec<(String, i64)> = pairs.to_vec();
-    let t33: Vec<i64> = t31.iter().map(|one| one.1).collect();
-    crn::sort_by_keys(&mut t31, t33, |a, b| crn::order_any(b, a, 81));
+    crn::sort_by_key(&mut t31, |one| one.1, |a, b| crn::order_any(b, a, 81));
     println!("{}", crn::repr(&t31));
     let mut t41: Vec<(String, i64)> = pairs.to_vec();
-    let t42: Vec<i64> = t41.iter().map(|one| one.1).collect();
-    crn::sort_by_keys(&mut t41, t42, |left, right| if turned { crn::order_any(right, left, 82) } else { crn::order_any(left, right, 82) });
+    crn::sort_by_key(&mut t41, |one| one.1, |left, right| if turned { crn::order_any(right, left, 82) } else { crn::order_any(left, right, 82) });
     println!("{}", crn::repr(&t41));
     println!("{}", crn::repr(&pairs));
     pairs.sort();
@@ -283,7 +282,7 @@ pub fn sorting(turned: bool) {
     let mut ranks: Vec<RankRef> = vec![RankRef::from(t58), RankRef::from(t61)];
     {
         let mut sorting = std::mem::take(&mut ranks);
-        sorting.sort_by(|a, b| crn::order_any(a, b, 96));
+        crn::by_less(&mut sorting, false, |a, b| a < b);
         crn::move_all(&mut sorting, &mut ranks, 96)
     };
     let t63: Vec<String> = ranks.iter().map(|one| one.borrow().name.clone()).collect();
@@ -293,52 +292,26 @@ pub fn sorting(turned: bool) {
 pub fn main() {
     try_all(&crn::shared(vec!["4".to_owned(), "x".to_owned(), "".to_owned()]));
     let said: crn::Shared<Vec<String>> = crn::shared(vec!["!".to_owned()]);
-    for text in vec!["7".to_owned(), "q".to_owned()].iter().map(String::as_str) {
-        'done1: {
-            enum Failed1 {
-                Worse(Worse),
-            }
-            let failed: Failed1 = 'tried1: {
-                let result = told(&said, text);
-                let t21 = match result {
-                    Ok(value) => value,
-                    Err(error22) => {
-                        break 'tried1 Failed1::Worse(error22);
-                    }
-                };
+    for text in ["7".to_owned(), "q".to_owned()].iter().map(String::as_str) {
+        match told(&said, text) {
+            Ok(t21) => {
                 println!("{}", t21);
-                break 'done1;
-            };
-            match failed {
-                Failed1::Worse(error) => {
-                    println!("worse {} {}", error.text.as_str(), crn::repr(&said));
-                }
+            }
+            Err(error) => {
+                println!("worse {} {}", error.text.as_str(), crn::repr(&said));
             }
         }
     }
     let t29: Vec<String> = vec!["1".to_owned(), "skip".to_owned(), "3".to_owned()];
     let t33: Vec<String> = vec!["2".to_owned(), "stop".to_owned(), "x".to_owned()];
     let t36: Vec<String> = vec!["1".to_owned(), "x".to_owned()];
-    for texts in vec![crn::shared(t29), crn::shared(t33), crn::shared(t36)].iter() {
-        'done2: {
-            enum Failed2 {
-                Bad(Bad),
-            }
-            let failed: Failed2 = 'tried2: {
-                let result = numbered(texts);
-                let t45 = match result {
-                    Ok(value) => value,
-                    Err(error46) => {
-                        break 'tried2 Failed2::Bad(error46);
-                    }
-                };
+    for texts in [crn::shared(t29), crn::shared(t33), crn::shared(t36)].iter() {
+        match numbered(texts) {
+            Ok(t45) => {
                 println!("{}", t45);
-                break 'done2;
-            };
-            match failed {
-                Failed2::Bad(error) => {
-                    println!("bad {} {}", error.text.as_str(), error.at);
-                }
+            }
+            Err(error) => {
+                println!("bad {} {}", error.text.as_str(), error.at);
             }
         }
     }
@@ -507,6 +480,68 @@ mod crn {
         }
     }
 
+    /// The first run and binary insertions keep comparisons observable on short inputs.
+    pub fn by_less<T>(items: &mut [T], reverse: bool, less: impl Fn(&T, &T) -> bool) {
+        if reverse { items.reverse(); }
+        if items.len() >= 64 {
+            by_position(items, less);
+        } else {
+            let first = run(items, &less);
+            for end in first..items.len() {
+                let (mut low, mut high) = (0, end);
+                while low < high {
+                    let mid = (low + high) / 2;
+                    if less(&items[end], &items[mid]) { high = mid; } else { low = mid + 1; }
+                }
+
+                items[low..=end].rotate_right(1);
+            }
+        }
+        if reverse { items.reverse(); }
+    }
+
+    /// A later item comes first only when it is strictly smaller.
+    fn by_position<T>(items: &mut [T], less: impl Fn(&T, &T) -> bool) {
+        let mut from: Vec<_> = (0..items.len()).collect();
+        from.sort_unstable_by(|&a, &b| {
+            let order = a.cmp(&b);
+            if a != b && less(&items[a.max(b)], &items[a.min(b)]) { order.reverse() } else { order }
+        });
+
+        for start in 0..from.len() {
+            let mut at = start;
+            while from[at] != start {
+                let next = std::mem::replace(&mut from[at], at);
+                items.swap(at, next);
+                at = next;
+            }
+            from[at] = at;
+        }
+    }
+
+    /// The length of the initial ordered stretch, with equal parts in their original order.
+    fn run<T>(items: &mut [T], less: impl Fn(&T, &T) -> bool) -> usize {
+        let mut n = 1;
+        while n < items.len() && !less(&items[n], &items[n - 1]) { n += 1; }
+        if n >= items.len() || (n > 1 && less(&items[0], &items[n - 1])) { return n; }
+        items[..n].reverse();
+
+        let mut equal = n;
+        n += 1;
+        while n < items.len() {
+            if less(&items[n], &items[n - 1]) {
+                items[equal..n].reverse();
+                equal = n;
+            } else if less(&items[n - 1], &items[n]) { break; }
+            n += 1;
+        }
+
+        items[equal..n].reverse();
+        items[..n].reverse();
+        while n < items.len() && !less(&items[n], &items[n - 1]) { n += 1; }
+        n
+    }
+
     /// A text could not be read as what it should be.
     #[derive(Debug)]
     pub struct ParseError {
@@ -625,18 +660,80 @@ mod crn {
         }
     }
 
-    /// Whether a character is written as it is: all but controls, marks of format, private ones and
-    /// spaces other than the one between words.
+    /// Whether Python writes this character without an escape.
     fn is_printable(one: char) -> bool {
-        !matches!(one,
-            '\0'..='\u{1f}' | '\u{7f}'..='\u{a0}' | '\u{ad}' | '\u{600}'..='\u{605}' | '\u{61c}'
-            | '\u{6dd}' | '\u{70f}' | '\u{890}'..='\u{891}' | '\u{8e2}' | '\u{1680}' | '\u{180e}'
-            | '\u{2000}'..='\u{200f}' | '\u{2028}'..='\u{202f}' | '\u{205f}'..='\u{2064}'
-            | '\u{2066}'..='\u{206f}' | '\u{3000}' | '\u{e000}'..='\u{f8ff}' | '\u{feff}'
-            | '\u{fff9}'..='\u{fffb}' | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}'
-            | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0001}'
-            | '\u{e0020}'..='\u{e007f}' | '\u{f0000}'..='\u{ffffd}' | '\u{100000}'..='\u{10fffd}')
+        if one.is_ascii() {
+            return !one.is_ascii_control();
+        }
+        let code = one as u32;
+        let after = PRINTABLE.partition_point(|&(start, _)| start <= code);
+        let (mut start, lengths) = PRINTABLE[after - 1];
+
+        let mut shown = true;
+        let mut length = 0;
+
+        for &digit in lengths {
+            length = length * 16 + u32::from(digit.to_ascii_uppercase() - b'A');
+            if digit.is_ascii_uppercase() {
+                start += length;
+                if code < start {
+                    return shown;
+                }
+                shown = !shown;
+                length = 0;
+            }
+        }
+        shown
     }
+
+    /// Python 3.13 printable runs (Unicode 15.1.0), from scripts/printable.py.
+    const PRINTABLE: &[(u32, &[u8])] = &[
+        (32, b"fPcCMBcmKCGEHBBBbEBbiNBcGCdCCDBdHIbLEGbBbGBmA"),
+        (1758, b"dACdLCgFOdLCdBCPBbMCBBLFbPJeKBkBBICCCbGBH"),
+        (2482, b"BDECJCCCEIBECBFCbJCDBGECCbGBHBCBC"),
+        (2616, b"CCBBFECCDDBHEBBHbBKDBJBDBbGBHBCBF"),
+        (2748, b"KBDBDCBPECMHHBDBICCCbGBHBCBFCJCC"),
+        (2891, b"DHDECBFCbCKCBGDDBEDCBBBCDCDDDMEF"),
+        (3014, b"DBECBGBObFFNBDBbHBbACJBDBEHCBDCBCE"),
+        (3174, b"KHbGBDBbHBKBFCJBDBEHCGCBECKBDMNBD"),
+        (3346, b"dDBDBGEbACbKBDBbCDbIBJBBCHDBEGBBBIGK"),
+        (3570, b"DMdKEbNcFCBBBFBbIBBBbHCFBBBHBKCEcAeIBcE"),
+        (3953, b"cHBcEBPBNcFmGBBFBCbhJBECHBBBECcJBECcBBE"),
+        (4792, b"HBBBECPBdJBECeDCcADbKGfGCGCciABbMDfJHbGJbI"),
+        (5952, b"bEMNBDBCMfOCKGKGOBLGfJHcLFeGKbPBMEMEB"),
+        (6468, b"cKCFLcMEbKGLDdOCeBBbNCLGKGOCbPdBeNDcPBhEIdM"),
+        (7227, b"PDdMHcLCLIcLFcbGCGCcGCGCIBBBBBBBbPCdFBP"),
+        (8134, b"OCGBbDCDBJbBbIIcPbBCCbLBNDcBPcBPiMEcjHbJLbFhbE"),
+        (11126, b"cABbfNFcNBBFBCdIHCObIJHBHBHBHBHBHBHBH"),
+        (11744, b"hOcCbKBfJMnGbKbABdPBfGCgHFcLBfOBfELdABhcgNDdHJbfMbElI"),
+        (42752, b"mLFCBBBFbIdLDKGdIIeGIMGhELbODeOBLEcBBdHJO"),
+        (43600, b"KCgHbIbMKGCGCGJHBHBdMEhOCKGclkEMbHEdBcbaEbgOCgK"),
+        (64256, b"HMFFbKBFBBBCBCBhNbAblNCdGHBcAcKGdDBbDBEEF"),
+        (65142, b"iHElODGCGCGCDDHBHNCCMBbKBbDBCBPCOcChL"),
+        (65792, b"DEcNDfIBNDBcPcOiCbNDdBPbMEcEJbOFcLFbOBcFEOcKjO"),
+        (66720, b"KGcEEcEEcIIdELMBPBHBCBLBPBHBCeDbdHJbGKI"),
+        (67456, b"GBcKBJeFGCBBcMBCDBCbHBeIIJdAbDBCFcBDbLFB"),
+        (67968, b"dIEbECdCBCFIBDBbNCDEKHJHeAcAcHEMJdGDbNCbL"),
+        (68472, b"bKHEMHfAeJdHdDNdDHcOIKbcGbPBcKBDCCeLcLIcKbGbKcGbM"),
+        (69600, b"bHJeOEcEJdOBFNbJHKGdFBbCIcHJgABbELbCBcPdOHBB"),
+        (70282, b"EBPBLGdLFKGEBICCCbGBHBCBFBKCCCDCB"),
+        (70487, b"BFHCHDFiLfMBFbOeIIKkGdGCcGcCeFLKGNbDdKGKdGbL"),
+        (71453, b"PEbHlJdMgEfDMICBCIBCBbOBCCMJKeGICcOCLbLeI"),
+        (72272, b"fDNeJHKpGJBcNBOKbNDcACbGBOeJHBCBcMDBBCBJ"),
+        (73040, b"KGGBCBcFBCBGHKbdGbJHbBBcJDbMfGBPdCNdjLgGgPBF"),
+        (74880, b"mEkeMgDNedAbAbGpkKceHcblJcdJHbPBKEfBBKGbOCGKeGKKBHBbF"),
+        (93053, b"bDclAfLgFeLEdJHbBeAFLCObhpIIenGcKJccoHEBHBCBbcDPBbND"),
+        (110933, b"BOEIbiMjaEgLFNDJHKCEbcgAcOCbHJhEdMpGKcHCeKIhAbFeG"),
+        (119488, b"bEMbEMfHJbJiHfFBeHBCCBCCCEBMBBBHBeBBECI"),
+        (120086, b"HBbMBEBFBBDHBbfECbcECclOPFBPefAbPGGnFHBbBCH"),
+        (122915, b"CBFFdOcBBhAcNDOCKECbeAbPbBdKFBbnAcKcoGHBEBCBP"),
+        (124928, b"mFCbAcJeMEKECdbBeEeMdNmCEBbLBCBBCBBKBEBBBB"),
+        (126530, b"BEBBBBBBDBCBBCBBBBBBBBBBCBBCEBH"),
+        (126580, b"EBEBBBKBbBFDBFBbBdECbaOcMEgEMPCPBPBcFKkO"),
+        (127462, b"bNNcMEJHCOGjKdnIEbBDNDhHEfPGMEBPMEdIIKGcI"),
+        (129168, b"bOCCeObfEMOCNDJHcOBHIOEJHJHjDBdHcFKeaGkgoAcAbadK"),
+        (177984, b"nOCbgiCObndBPcgOjkCcbOfoCbdeLFbagAknnfApA"),
+    ];
 
     macro_rules! tuples {
         ($($($part:ident $at:tt)*;)*) => {$(
@@ -665,13 +762,13 @@ mod crn {
         A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7;
     }
 
-    /// Puts a list in the order of its keys. Items with equal keys stay as they were.
-    pub fn sort_by_keys<T, K>(
+    /// Reads each key once, in the original order, and keeps it beside the value.
+    pub fn sort_by_key<T, K>(
         all: &mut Vec<T>,
-        keys: Vec<K>,
+        key: impl Fn(&T) -> K,
         order: impl Fn(&K, &K) -> std::cmp::Ordering,
     ) {
-        let mut pairs: Vec<(K, T)> = keys.into_iter().zip(all.drain(..)).collect();
+        let mut pairs: Vec<_> = all.drain(..).map(|one| (key(&one), one)).collect();
         pairs.sort_by(|a, b| order(&a.0, &b.0));
         all.extend(pairs.into_iter().map(|pair| pair.1));
     }

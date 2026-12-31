@@ -76,51 +76,31 @@ impl OrderRef {
 }
 
 pub fn key(item: &OrderOrUser) -> IntOrStr {
-    'way2: {
-        let t2 = match item {
-            OrderOrUser::User(part2) => part2,
-            _ => {
-                break 'way2;
-            }
-        };
-        let t2 = t2.borrow();
-        let value = &t2.key;
-        return value.clone();
-    }
-    'way3: {
-        if !matches!(item, OrderOrUser::Order(_)) {
-            break 'way3;
+    match item {
+        OrderOrUser::User(t2) => {
+            let t2 = t2.borrow();
+            let value = &t2.key;
+            return value.clone();
         }
-        return IntOrStr::Int((match &item { OrderOrUser::Order(part) => part, _ => unreachable!() }).borrow().number);
+        OrderOrUser::Order(part) => return IntOrStr::Int(part.borrow().number),
     }
-    unreachable!();
 }
 
 pub fn same(item: &OrderOrUser) -> bool {
-    'way2: {
-        if !matches!(item, OrderOrUser::User(_)) {
-            break 'way2;
+    match item {
+        OrderOrUser::User(part) => return part.borrow().key == IntOrStr::Str("tea".to_owned()),
+        OrderOrUser::Order(t7) => {
+            let number: i64 = t7.borrow().number;
+            return number == 5;
         }
-        return (match &item { OrderOrUser::User(part) => part, _ => unreachable!() }).borrow().key == IntOrStr::Str("tea".to_owned());
     }
-    'way3: {
-        let t7 = match item {
-            OrderOrUser::Order(part7) => part7,
-            _ => {
-                break 'way3;
-            }
-        };
-        let number: i64 = t7.borrow().number;
-        return number == 5;
-    }
-    unreachable!();
 }
 
 pub fn next_id(x: &IntOrStr) -> IntOrStr {
-    if matches!(x, IntOrStr::Int(..)) {
-        return IntOrStr::Int((crn::int(*(match &x { IntOrStr::Int(part) => part, _ => unreachable!() })) + 1_i64).at(30));
+    match &x {
+        IntOrStr::Int(part) => return IntOrStr::Int((crn::int(*part) + 1_i64).at(30)),
+        IntOrStr::Str(part) => return IntOrStr::Str(part.to_uppercase()),
     }
-    IntOrStr::Str((match &x { IntOrStr::Str(part) => part, _ => unreachable!() }).to_uppercase())
 }
 
 mod crn {

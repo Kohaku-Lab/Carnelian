@@ -161,6 +161,15 @@ impl From<SoldOut> for OrderAgainError {
     }
 }
 
+impl From<OrderError_> for OrderAgainError {
+    fn from(error: OrderError_) -> Self {
+        match error {
+            OrderError_::OrderError(error) => OrderAgainError::OrderError(error),
+            OrderError_::SoldOut(error) => OrderAgainError::SoldOut(error),
+        }
+    }
+}
+
 pub fn order(n: i64) -> Result<i64, OrderError_> {
     if n > 2 {
         return Err(OrderError_::OrderError(OrderError::new("too many".to_owned())));
@@ -172,17 +181,7 @@ pub fn order(n: i64) -> Result<i64, OrderError_> {
 }
 
 pub fn order_again(n: i64) -> Result<i64, OrderAgainError> {
-    let result = order(n);
-    let t1 = match result {
-        Ok(value) => value,
-        Err(error2) => {
-            match error2 {
-                OrderError_::OrderError(error) => return Err(OrderAgainError::OrderError(error)),
-                OrderError_::SoldOut(error) => return Err(OrderAgainError::SoldOut(error)),
-            }
-        }
-    };
-    Ok(t1)
+    Ok(order(n)?)
 }
 
 pub fn names(one: &NewRef) -> crn::Shared<Vec<String>> {

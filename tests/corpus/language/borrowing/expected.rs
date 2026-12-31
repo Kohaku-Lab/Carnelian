@@ -24,8 +24,11 @@ impl MemberRef {
 }
 
 impl carnelian_std::Apart for Member {
-    fn apart(&self) -> Self {
-        Self { name: carnelian_std::Apart::apart(&self.name), age: carnelian_std::Apart::apart(&self.age) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            name: carnelian_std::Apart::apart_in(&self.name, copies),
+            age: carnelian_std::Apart::apart_in(&self.age, copies),
+        }
     }
 }
 
@@ -49,8 +52,10 @@ impl TeamRef {
 }
 
 impl carnelian_std::Apart for Team {
-    fn apart(&self) -> Self {
-        Self { members: carnelian_std::Apart::apart(&self.members) }
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
+        Self {
+            members: carnelian_std::Apart::apart_in(&self.members, copies),
+        }
     }
 }
 
@@ -102,8 +107,7 @@ pub fn nested(teams: &[TeamRef]) -> Vec<Vec<String>> {
 pub fn part_of_a_view(team: &TeamRef) -> Vec<String> {
     let mut members: Vec<MemberRef> = team.borrow().members.to_vec();
     let names: Vec<String> = crn::slice(&members, 1, i64::MAX).iter().map(|m| m.borrow().name.clone()).collect();
-    let t28: Vec<i64> = members.iter().map(|m| m.borrow().age).collect();
-    crn::sort_by_keys(&mut members, t28, std::cmp::Ord::cmp);
+    crn::sort_by_key(&mut members, |m| m.borrow().age, std::cmp::Ord::cmp);
     names
 }
 
@@ -173,9 +177,29 @@ mod crn {
     }
 
     impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
-        /// A handle that shares nothing with this one.
-        fn apart(&self) -> Self {
-            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for Ref<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 
@@ -233,9 +257,29 @@ mod crn {
     }
 
     impl<T: carnelian_std::Apart> carnelian_std::Apart for OwnRef<T> {
-        /// A handle that shares nothing with this one.
-        fn apart(&self) -> Self {
-            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        const GOES_ROUND: bool = T::GOES_ROUND;
+
+        /// A handle to the copy, which other handles may have by now.
+        fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Pointer for OwnRef<T> {
+        type Inside = T;
+
+        /// A handle to a new object.
+        fn begun(data: T) -> Self { Self::from(data) }
+
+        /// The number of handles.
+        fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+        /// Look at the data.
+        fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+            carnelian_std::Pointer::look(&self.0, with)
+        }
+
+        /// Change the data.
+        fn change(&self, with: impl FnOnce(&mut T)) {
+            carnelian_std::Pointer::change(&self.0, with)
         }
     }
 
@@ -312,6 +356,17 @@ mod crn {
         };
 
         all.get(place(from)..place(to)).unwrap_or(&[])
+    }
+
+    /// Reads each key once, in the original order, and keeps it beside the value.
+    pub fn sort_by_key<T, K>(
+        all: &mut Vec<T>,
+        key: impl Fn(&T) -> K,
+        order: impl Fn(&K, &K) -> std::cmp::Ordering,
+    ) {
+        let mut pairs: Vec<_> = all.drain(..).map(|one| (key(&one), one)).collect();
+        pairs.sort_by(|a, b| order(&a.0, &b.0));
+        all.extend(pairs.into_iter().map(|pair| pair.1));
     }
 
     /// Puts a list in the order of its keys. Items with equal keys stay as they were.

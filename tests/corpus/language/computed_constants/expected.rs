@@ -92,9 +92,9 @@ pub fn text() -> String {
 
 pub fn main() {
     println!("first");
-    println!("{} {} {} {}", TEXT.clone().as_str(), *MORE, TEXT.clone().as_str(), *NUMBER);
+    println!("{} {} {} {}", TEXT.as_str(), *MORE, TEXT.as_str(), *NUMBER);
     let child: Child = Child::new(base_default_amount(), child_default_label());
-    println!("{} {} {} {} {}", child.amount, child.label.as_str(), *BaseRef::VALUE(), *ChildRef::VALUE(), ChildRef::LABEL().clone().as_str());
+    println!("{} {} {} {} {}", child.amount, child.label.as_str(), *BaseRef::VALUE(), *ChildRef::VALUE(), ChildRef::LABEL().as_str());
 }
 
 pub fn base_default_amount() -> i64 {

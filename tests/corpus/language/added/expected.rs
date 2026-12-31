@@ -32,8 +32,7 @@ impl TallyRef {
     pub fn enter(&self) {}
 
     pub fn exit(&self) {
-        let t2: i64 = self.borrow().count;
-        println!("counted {}", t2);
+        println!("counted {}", self.borrow().count);
     }
 }
 
@@ -55,13 +54,13 @@ impl IntMethods for i64 {
     }
 }
 
-/// What this file adds to `String`.
+/// What this file adds to `str`.
 trait StrMethods {
     fn loud(&self) -> String;
     fn first_word(&self) -> String;
 }
 
-impl StrMethods for String {
+impl StrMethods for str {
     fn loud(&self) -> String {
         self.to_uppercase() + "!"
     }
@@ -97,10 +96,8 @@ impl FloatMethods for f64 {
         let tally: TallyRef = held.clone();
         while rest > 1.0 {
             rest = crn::divide(rest, 2.0_f64, 60);
-            {
-                let count = &mut tally.borrow_mut().count;
-                *count = (crn::int(*count) + 1_i64).at(61);
-            }
+            let count = &mut tally.borrow_mut().count;
+            *count = (crn::int(*count) + 1_i64).at(61);
         }
         let given = tally.borrow().count;
         held.exit();
@@ -126,7 +123,7 @@ pub fn main() {
     let t14: i64 = n.plus(1).plus(2);
     println!("{} {} {}", crn::bool_text(t7), crn::bool_text(t10), t14);
     let text: &str = "two words";
-    println!("{} {} {}", text.to_owned().loud().as_str(), "x".to_owned().loud().as_str(), text.to_owned().first_word().loud().as_str());
+    println!("{} {} {}", <str as StrMethods>::loud(text).as_str(), <str as StrMethods>::loud("x").as_str(), <str as StrMethods>::loud(&<str as StrMethods>::first_word(text)).as_str());
     let t21: std::rc::Rc<dyn Shape> = std::rc::Rc::<i64>::new(n) as std::rc::Rc<dyn Shape>;
     let t22: std::rc::Rc<dyn Shape> = std::rc::Rc::new(text.to_owned()) as std::rc::Rc<dyn Shape>;
     let t24: std::rc::Rc<dyn Shape> = std::rc::Rc::<i64>::new(3_i64) as std::rc::Rc<dyn Shape>;
@@ -138,8 +135,8 @@ pub fn main() {
     let t37: f64 = n.twice();
     let t38: f64 = text.to_owned().twice();
     println!("{} {}", crn::float_text(t37), crn::float_text(t38));
-    for word in vec!["a b".to_owned(), "c".to_owned()].iter().map(String::as_str) {
-        println!("{} {}", word.to_owned().loud().as_str(), word.to_owned().first_word().as_str());
+    for word in ["a b".to_owned(), "c".to_owned()].iter().map(String::as_str) {
+        println!("{} {}", <str as StrMethods>::loud(word).as_str(), <str as StrMethods>::first_word(word).as_str());
     }
 }
 

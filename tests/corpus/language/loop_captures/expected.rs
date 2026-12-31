@@ -2,10 +2,14 @@
 
 //! Every loop iteration has its own bindings for the callbacks it makes.
 
-pub fn late() -> Vec<std::rc::Rc<dyn Fn(i64) -> i64>> {
-    let mut t11: Vec<std::rc::Rc<dyn Fn(i64) -> i64>> = Vec::new();
+type Callback1 = std::rc::Rc<dyn Fn() -> i64>;
+
+type Callback2 = std::rc::Rc<dyn Fn(i64) -> i64>;
+
+pub fn late() -> Vec<Callback2> {
+    let mut t11: Vec<Callback2> = Vec::new();
     for i in 0_i64..3_i64 {
-        let t10: std::rc::Rc<dyn Fn(i64) -> i64> = std::rc::Rc::new(move |x: i64| -> i64 {
+        let t10: Callback2 = std::rc::Rc::new(move |x: i64| -> i64 {
             (crn::int(x) + i).at(5)
         });
         t11.push(t10);
@@ -14,10 +18,10 @@ pub fn late() -> Vec<std::rc::Rc<dyn Fn(i64) -> i64>> {
 }
 
 pub fn loop_local() {
-    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    let mut fs: Vec<Callback1> = Vec::new();
     for i in 0_i64..3_i64 {
         let n: i64 = (crn::int(i) * 2_i64).at(11);
-        let t11: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+        let t11: Callback1 = std::rc::Rc::new(move || -> i64 {
             n
         });
         fs.push(t11);
@@ -26,11 +30,11 @@ pub fn loop_local() {
 }
 
 pub fn while_local() {
-    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    let mut fs: Vec<Callback1> = Vec::new();
     let mut i: i64 = 0;
     while i < 3 {
         let n: i64 = (crn::int(i) * 2_i64).at(20);
-        let t9: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+        let t9: Callback1 = std::rc::Rc::new(move || -> i64 {
             n
         });
         fs.push(t9);
@@ -40,10 +44,10 @@ pub fn while_local() {
 }
 
 pub fn loop_def() {
-    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    let mut fs: Vec<Callback1> = Vec::new();
     for i in 0_i64..3_i64 {
         let n: i64 = (crn::int(i) * 2_i64).at(29);
-        let give: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+        let give: Callback1 = std::rc::Rc::new(move || -> i64 {
             n
         });
         fs.push(give);
@@ -52,11 +56,11 @@ pub fn loop_def() {
 }
 
 pub fn loop_pair() {
-    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    let mut fs: Vec<Callback1> = Vec::new();
     for (i, word) in (0_i64..).zip(vec!["a".to_owned(), "bb".to_owned(), "ccc".to_owned()].iter().map(String::as_str)) {
         let a: i64 = word.chars().count() as i64;
         let b: i64 = i;
-        let t26: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+        let t26: Callback1 = std::rc::Rc::new(move || -> i64 {
             (crn::int((crn::int(a) * 10_i64).at(42)) + b).at(42)
         });
         fs.push(t26);
@@ -65,18 +69,18 @@ pub fn loop_pair() {
 }
 
 pub fn nested() {
-    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    let mut fs: Vec<Callback1> = Vec::new();
     for i in 0_i64..3_i64 {
         let n: i64 = (crn::int(i) * 2_i64).at(49);
         for j in 0_i64..2_i64 {
-            let t19: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+            let t19: Callback1 = std::rc::Rc::new(move || -> i64 {
                 (crn::int(n) + j).at(51)
             });
             fs.push(t19);
         }
     }
     let mut t20: Vec<i64> = Vec::new();
-    let t21: Vec<std::rc::Rc<dyn Fn() -> i64>> = fs;
+    let t21: Vec<Callback1> = fs;
     for f in t21.iter() {
         t20.push(f());
     }
@@ -90,14 +94,14 @@ pub fn main() {
     loop_pair();
     nested();
     let mut t3: Vec<i64> = Vec::new();
-    let t5: Vec<std::rc::Rc<dyn Fn(i64) -> i64>> = late();
+    let t5: Vec<Callback2> = late();
     for f in t5.iter() {
         t3.push(f(1));
     }
     println!("{}", crn::repr(&t3));
-    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    let mut fs: Vec<Callback1> = Vec::new();
     for i in 0_i64..3_i64 {
-        let t21: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+        let t21: Callback1 = std::rc::Rc::new(move || -> i64 {
             i
         });
         fs.push(t21);

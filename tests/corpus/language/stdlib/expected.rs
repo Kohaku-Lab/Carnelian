@@ -297,7 +297,7 @@ impl std::error::Error for UrlError {
 /// The text with a percent sign for all but letters, digits and `-._~`. A `/` gets one, too.
 pub fn percent_encode(text: &str) -> String {
     let mut made: Vec<i64> = Vec::new();
-    for byte in text.as_bytes().to_vec().iter().map(|&b| i64::from(b)).collect::<Vec<_>>().iter().copied() {
+    for byte in text.bytes().map(i64::from) {
         if _stays(byte) {
             made.push(byte);
         } else {
@@ -359,12 +359,11 @@ pub fn parse_query(query: &str) -> Result<crn::Shared<Vec<(String, String)>>, Ur
 
 /// The query for names and values, with `%20` for a space.
 pub fn encode_query(pairs: &crn::Shared<Vec<(String, String)>>) -> String {
-    let t5: Vec<String> = pairs.borrow().iter().map(|t10| {
+    crn::join_text(pairs.borrow().iter().map(|t10| {
         let name: &str = t10.0.as_str();
         let value: &str = t10.1.as_str();
         format!("{}={}", percent_encode(name).as_str().to_string().as_str(), percent_encode(value).as_str())
-    }).collect();
-    t5.join("&")
+    }), "&")
 }
 
 /// Whether a byte needs no percent sign.
@@ -378,7 +377,7 @@ fn _stays(byte: i64) -> bool {
         let t15: bool = 48 <= byte && byte <= 57;
         t15
     });
-    return t14 || vec![45, 46, 95, 126].contains(&byte);
+    return t14 || [45, 46, 95, 126].contains(&byte);
 }
 
 mod crn {
@@ -462,6 +461,18 @@ mod crn {
         }
     }
 
+    /// Joins each piece to the preceding ones with the separator in between.
+    pub fn join_text(parts: impl IntoIterator<Item = impl AsRef<str>>, separator: &str) -> String {
+        let mut out = String::new();
+        for (at, part) in parts.into_iter().enumerate() {
+            if at != 0 {
+                out.push_str(separator);
+            }
+            out.push_str(part.as_ref());
+        }
+        out
+    }
+
     /// Stops because the value on this line is empty, zero or False.
     pub fn nothing(line: u32) -> ! {
         panic!("std/encoding/url.crn:{line}: there is nothing here")
@@ -486,12 +497,7 @@ mod crn {
         if b < 0 {
             return Err("a negative number of steps");
         }
-        let factor = u32::try_from(b).ok().and_then(|b| 1i64.checked_shl(b)).filter(|one| *one > 0);
-        match (a, factor) {
-            (0, _) => Ok(0),
-            (_, Some(factor)) => a.checked_mul(factor).ok_or(TOO_LARGE),
-            (_, None) => Err(TOO_LARGE),
-        }
+        i64::try_from(i128::from(a) << b.min(64)).map_err(|_| TOO_LARGE)
     }
 
     /// `a >> b`.
@@ -769,10 +775,12 @@ impl std::hash::Hash for DurationRef {
 
 impl PartialOrd for DurationRef {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(match (self.is_less(other), other.is_less(self)) {
-            (true, _) => std::cmp::Ordering::Less,
-            (_, true) => std::cmp::Ordering::Greater,
-            _ => std::cmp::Ordering::Equal,
+        Some(if self == other {
+            std::cmp::Ordering::Equal
+        } else if self.is_less(other) {
+            std::cmp::Ordering::Less
+        } else {
+            std::cmp::Ordering::Greater
         })
     }
 
@@ -869,10 +877,12 @@ impl std::hash::Hash for InstantRef {
 
 impl PartialOrd for InstantRef {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(match (self.is_less(other), other.is_less(self)) {
-            (true, _) => std::cmp::Ordering::Less,
-            (_, true) => std::cmp::Ordering::Greater,
-            _ => std::cmp::Ordering::Equal,
+        Some(if self == other {
+            std::cmp::Ordering::Equal
+        } else if self.is_less(other) {
+            std::cmp::Ordering::Less
+        } else {
+            std::cmp::Ordering::Greater
         })
     }
 
@@ -1054,9 +1064,18 @@ mod crn {
         fn hashed(&self) -> i64;
     }
 
+    /// The modulus of Python integer hashes on a 64-bit machine.
+    const MODULUS: i64 = (1 << 61) - 1;
+
+    impl Hashed for u64 {
+        fn hashed(&self) -> i64 {
+            (*self % MODULUS as u64) as i64
+        }
+    }
+
     impl Hashed for i64 {
         fn hashed(&self) -> i64 {
-            match *self % ((1 << 61) - 1) {
+            match *self % MODULUS {
                 -1 => -2,
                 number => number,
             }
