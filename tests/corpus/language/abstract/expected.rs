@@ -43,7 +43,7 @@ pub struct Limit {
     pub most: i64,
 }
 
-pub type LimitRef = crn::Ref<Limit>;
+pub type LimitSelf = crn::Ref<Limit>;
 
 impl Limit {
     pub fn new(most: i64) -> Self {
@@ -55,9 +55,20 @@ impl LimitRef {
     pub fn new(most: i64) -> Self {
         Limit::new(most).into()
     }
+}
 
+impl LimitSelf {
     pub fn bound(&self) -> i64 {
         self.borrow().most
+    }
+}
+
+impl crn::Repr for Limit {
+    fn write(&self, out: &mut String) {
+        *out += "Limit(";
+        *out += "most=";
+        crn::Repr::write(&self.most, out);
+        *out += ")";
     }
 }
 
@@ -69,16 +80,27 @@ impl carnelian_std::Apart for Limit {
     }
 }
 
-impl Rule for LimitRef {
+impl Rule for LimitSelf {
     fn allows(&self, value: i64) -> bool {
         value <= self.bound()
     }
 }
 
+carnelian_std::family! {
+    pub LimitRef = AnyLimitKind of Limit, LimitSelf: equal {
+        pub fn bound(&self) -> i64;
+    }
+    for Rule {
+        fn allows(&self, value: i64) -> bool;
+    }
+}
+
+carnelian_std::kind! { LimitSelf of Limit, LimitRef: shown, equal, copied; }
+
 /// Lets a few more pass.
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Loose {
-    pub(crate) limit: Limit,
+    pub limit: Limit,
     pub extra: i64,
 }
 
@@ -104,6 +126,17 @@ impl LooseRef {
     }
 }
 
+impl crn::Repr for Loose {
+    fn write(&self, out: &mut String) {
+        *out += "Loose(";
+        *out += "most=";
+        crn::Repr::write(&self.limit.most, out);
+        *out += ", extra=";
+        crn::Repr::write(&self.extra, out);
+        *out += ")";
+    }
+}
+
 impl carnelian_std::Apart for Loose {
     fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
         Self {
@@ -117,6 +150,16 @@ impl Rule for LooseRef {
     #[allow(dead_code)]
     fn allows(&self, value: i64) -> bool {
         value <= self.bound()
+    }
+}
+
+carnelian_std::kind! {
+    LooseRef of Loose: shown, equal, copied;
+    in LimitRef = AnyLimitKind as Limit, by limit {
+        fn bound(&self) -> i64;
+    }
+    for Rule {
+        fn allows(&self, value: i64) -> bool;
     }
 }
 
@@ -216,52 +259,6 @@ impl std::fmt::Display for CounterRef {
     }
 }
 
-/// What every kind of `LimitRef` can do.
-pub trait AnyLimit: Rule + std::fmt::Debug + AnyLimitApart + 'static {
-    fn most(&self) -> i64;
-    fn bound(&self) -> i64;
-}
-
-/// An independent copy of any `AnyLimit`.
-pub trait AnyLimitApart {
-    /// The copy, as a part of a larger one.
-    fn apart_any_limit(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn AnyLimit>;
-}
-
-impl<T: AnyLimit + carnelian_std::Apart> AnyLimitApart for T {
-    fn apart_any_limit(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn AnyLimit> {
-        std::rc::Rc::new(carnelian_std::Apart::apart_in(self, copies))
-    }
-}
-
-impl carnelian_std::ApartRc for dyn AnyLimit {
-    /// A separate object of the same kind, which is the same one wherever this one is.
-    fn apart_rc(
-        this: &std::rc::Rc<Self>,
-        copies: &mut carnelian_std::Copies,
-    ) -> std::rc::Rc<Self> {
-        copies.once(&**this, |copies| this.apart_any_limit(copies))
-    }
-}
-
-impl AnyLimit for LimitRef {
-    fn most(&self) -> i64 {
-        self.borrow().most
-    }
-    fn bound(&self) -> i64 {
-        LimitRef::bound(self)
-    }
-}
-
-impl AnyLimit for LooseRef {
-    fn most(&self) -> i64 {
-        self.borrow().limit.most
-    }
-    fn bound(&self) -> i64 {
-        LooseRef::bound(self)
-    }
-}
-
 /// The largest item, if there is one.
 pub fn largest<T: Clone + PartialOrd>(items: &[T]) -> Option<T> {
     if items.is_empty() {
@@ -288,10 +285,11 @@ pub fn count(rules: &[std::rc::Rc<dyn Rule>], value: i64) -> i64 {
 }
 
 /// The bound of every kind of limit.
-pub fn bounds(limits: &[std::rc::Rc<dyn AnyLimit>]) -> Vec<i64> {
+pub fn bounds(limits: &[LimitRef]) -> Vec<i64> {
     limits.iter().map(|limit| limit.bound()).collect()
 }
 
+#[allow(dead_code)]
 mod crn {
     /// One object that several names hold.
     pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
@@ -307,6 +305,18 @@ mod crn {
     }
 
     pub use carnelian_std::own::plain as own;
+
+    /// The cell of an object.
+    pub type Slot<T> = std::cell::RefCell<T>;
+
+    /// A pointer to an object.
+    pub type Counted<K> = std::rc::Rc<K>;
+
+    carnelian_std::handles!(Ref of Slot);
+
+    impl<K: ?Sized + kin::Member, T: 'static> Repr for Kin<K, T> {
+        fn write(&self, out: &mut String) { kin::Handled::member(self).write(out); }
+    }
 
     /// A handle to an object shared by all its names.
     #[derive(Eq, Default)]
@@ -510,6 +520,31 @@ mod crn {
         match usize::try_from(place).ok().and_then(|place| all.get(place)) {
             Some(item) => item,
             None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
+        }
+    }
+
+    /// A value as it is written in a program.
+    pub fn repr<T: Repr + ?Sized>(value: &T) -> String {
+        let mut out = String::new();
+        value.write(&mut out);
+        out
+    }
+
+    /// What can be written as in a program.
+    pub trait Repr {
+        /// Adds the value to a text.
+        fn write(&self, out: &mut String);
+    }
+
+    impl<T: Repr + ?Sized> Repr for &T {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
+
+    impl Repr for i64 {
+        fn write(&self, out: &mut String) {
+            *out += &self.to_string();
         }
     }
 

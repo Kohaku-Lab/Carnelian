@@ -32,6 +32,12 @@ impl HandlerRef {
     }
 }
 
+impl std::fmt::Debug for Handler {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str("Handler")
+    }
+}
+
 pub fn adder(n: i64) -> Callback3 {
     std::rc::Rc::new(move |x: i64| -> i64 {
         (crn::int(x) + n).at(12)

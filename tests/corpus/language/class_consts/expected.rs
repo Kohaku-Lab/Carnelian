@@ -52,7 +52,7 @@ impl Default for Base {
 
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Child {
-    pub(crate) base: Base,
+    pub base: Base,
     pub n: i64,
 }
 
@@ -93,7 +93,7 @@ impl Default for Child {
 
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Grandchild {
-    pub(crate) child: Child,
+    pub child: Child,
 }
 
 pub type GrandchildRef = crn::Ref<Grandchild>;

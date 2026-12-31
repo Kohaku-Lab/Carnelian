@@ -45,7 +45,7 @@ impl Default for Base {
 
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Child {
-    pub(crate) base: Base,
+    pub base: Base,
     pub label: String,
 }
 
