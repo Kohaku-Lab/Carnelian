@@ -20,6 +20,8 @@ pub struct CellView {
     pub collections: BTreeSet<usize>,
     pub forwarded: BTreeSet<CellId>,
     pub kept: Option<(String, usize, String)>,
+    /// The function and the line that is right for one kind of cells only, and why.
+    pub unfit: Option<(String, usize, &'static str)>,
 }
 
 /// What a parameter loses of the things that stand right in it.

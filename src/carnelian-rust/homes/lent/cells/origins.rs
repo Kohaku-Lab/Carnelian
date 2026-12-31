@@ -77,10 +77,13 @@ fn mutations(body: &Body, lines: &[&Line], view: &mut CellView) {
     }
 
     for line in lines.iter().rev() {
-        if let Step::Name { into, place } = &line.step {
-            if changes.contains(into) && place.path.is_empty() {
-                changes.insert(place.root);
-            }
+        let (into, from) = match &line.step {
+            Step::Name { into, place } if place.path.is_empty() => (*into, place.root),
+            Step::Put { place, from } if place.path.is_empty() => (place.root, *from),
+            _ => continue,
+        };
+        if changes.contains(&into) && view.items.contains(&from) {
+            changes.insert(from);
         }
     }
     view.changes = changes;

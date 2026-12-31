@@ -21,9 +21,11 @@ mod touching;
 mod uses;
 
 use crate::contracts::{settle, Effects};
-use crate::homes::held::Homes;
+use crate::homes::held::{Homes, Kind, Layer};
 use crate::homes::reach::Reach;
-use crate::steps::{Body, Line};
+use crate::program::CellView;
+use crate::source::Span;
+use crate::steps::{Body, Line, Slot};
 
 pub use graph::{backwards, Graph};
 pub use touching::AllEffects;
@@ -61,6 +63,24 @@ fn collect(
 /// Decides how each thing of a function is had, with what the functions that it calls may do.
 pub fn homes(body: &Body, reach: &Reach, all: &AllEffects) -> Homes {
     deciding::Deciding::new(body, reach, all).decide(false)
+}
+
+/// Where the plain borrows of these cells of something lent would not last, if there is such a place.
+pub fn too_long(body: &Body, reach: &Reach, view: &CellView) -> Option<Span> {
+    let mut deciding = deciding::Deciding::new(body, reach, &AllEffects::default());
+    let is_named = |slot: &&Slot| deciding.fills[**slot].iter().all(|(_, from)| *from != From::New);
+    let items: Vec<Slot> = view.items.iter().filter(is_named).copied().collect();
+
+    for &slot in &items {
+        let is_changed = view.changes.contains(&slot);
+        deciding.kinds[slot] =
+            if is_changed { Kind::Change(Layer::Data) } else { Kind::View(Layer::Data) };
+    }
+    let borrowing = borrowing::Borrowing::new(&deciding);
+
+    let wrong = items.into_iter().find(|slot| !borrowing.stays(&deciding, *slot))?;
+    let (line, _) = deciding.fills[wrong].first()?;
+    Some(deciding.lines[*line].span)
 }
 
 /// The same decisions, including the places where two accesses can be one.

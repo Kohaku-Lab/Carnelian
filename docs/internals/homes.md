@@ -106,6 +106,13 @@ something cannot see those of its callers. `moves.rs` notes for each parameter w
 also through further calls, and the caller asks before the call. It asks for any name in the argument, however deep:
 which place will move is known only while the function runs.
 
+The first variables of a function are its parameters, in their order: a summary names a parameter by that number, and
+a caller its argument.
+
+A `view list[Player]` that somebody calls with a `list[own Player]` takes both (`lent/cells/`). Its items are plain
+borrows, so `fitting.rs` asks whether these would last, and whether a line needs to know what the items are. The call
+then says which line that is.
+
 What a call gives, keeps and changes is its `Summary`. The summaries of a file are worked out until nothing new is found, so
 functions can call each other in a circle. They go to the files that import it. Whatever a method does may also happen where
 the method above it is called (`calls/above.rs`).

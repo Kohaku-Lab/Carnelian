@@ -139,16 +139,16 @@ impl<'a> Plain<'a> {
             errors,
             places,
             helpers,
+
             names: Names::new(program, (function, is_me), body, &unread),
+            changing: changing(body, homes, &begins, &cells),
             anywhere,
             cells,
             fresh,
-
             parses: BTreeSet::new(),
             shown_types: BTreeSet::new(),
             temporary: HashSet::new(),
             auto_borrow: HashSet::new(),
-            changing: changing(body, homes, &begins),
             unread,
             replaced,
             begins,

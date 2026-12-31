@@ -1,9 +1,10 @@
 //! A caller can supply either kind of cell to a view that leaves every cell with its owner.
 
 use crate::diagnostics::{Diagnostic, Kind};
+use crate::homes::lent::cells::fitting::unfit;
 use crate::homes::lent::cells::origins::{origins, retained};
 use crate::homes::lent::Lends;
-use crate::homes::Graph;
+use crate::homes::{Graph, Reach};
 use crate::program::{CellView, Program, Views};
 use crate::source::{SourceFile, Span};
 use crate::steps::{Body, Line, Slot, Step};
@@ -23,6 +24,7 @@ pub fn cells(
     file: &SourceFile,
     bodies: &[(String, Body)],
     lends: &Lends,
+    reach: &Reach,
 ) -> Vec<Diagnostic> {
     let mut through = Vec::new();
     let mut calls = Vec::new();
@@ -48,6 +50,7 @@ pub fn cells(
                 view.generic = true;
             } else {
                 retained(body, &graph.lines, &mut view, file, lends);
+                unfit(body, &graph.lines, &mut view, reach, file);
             }
 
             let lends_it = lends.get(name).is_some_and(|l| l.contains(&at));
@@ -104,8 +107,13 @@ fn forward(views: &mut Views, edges: &[(String, usize, String, usize)]) {
             view.forwarded.insert(other.id);
             view.forwarded.extend(other.forwarded);
             changed |= count != view.forwarded.len();
+
             if view.kept.is_none() && other.kept.is_some() {
                 view.kept = other.kept;
+                changed = true;
+            }
+            if view.unfit.is_none() && other.unfit.is_some() {
+                view.unfit = other.unfit;
                 changed = true;
             }
         }
@@ -125,6 +133,16 @@ fn request(program: &mut Program, call: Passing, ty: &Type) -> Option<Diagnostic
         return Some(
             wrong
                 .or("copy the item there", format!("clone({what})"))
+                .or("let the collection have pointers", ty.with_pointers().to_string()),
+        );
+    }
+
+    if let Some((who, line, why)) = view.unfit.as_ref().filter(|_| !view.generic) {
+        let message = format!("`{who}` cannot have this {ty} so far: line {line} {why}");
+        let wrong = Diagnostic::new(Kind::Type, call.span, message);
+        return Some(
+            wrong
+                .or("say so in its first line", format!("view {ty}"))
                 .or("let the collection have pointers", ty.with_pointers().to_string()),
         );
     }

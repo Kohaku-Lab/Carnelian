@@ -193,7 +193,8 @@ impl Checker {
         let is_rust = matches!(function.body.as_slice(), [one] if matches!(one.kind, tree::StmtKind::Rust(_)));
         let is_shared = !is_rust;
 
-        let mut lines = Vec::new();
+        // The variables of a function begin with its parameters, in their order.
+        let mut copied = Vec::new();
         for (param, written) in head.params.iter().zip(&function.params) {
             let (name, mode) = (&written.name, param.mode);
             let var = self.parameter(name, param.ty.clone(), Role::Param(mode), mode);
@@ -202,11 +203,12 @@ impl Checker {
             let is_lent = param.is_view && param.ty.is_lent_as_place(mode);
 
             if is_shared && (is_own || is_lent) || self.apart.contains(&name.span.start) {
-                let kind = self.own_copy(name, var);
-                lines.push(Stmt { kind, span: name.span });
+                copied.push((name, var));
             }
         }
-        lines
+
+        let copied = copied.into_iter();
+        copied.map(|(name, var)| Stmt { kind: self.own_copy(name, var), span: name.span }).collect()
     }
 
     /// A variable for something that the function is given.

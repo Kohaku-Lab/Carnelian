@@ -42,7 +42,7 @@ pub fn itself(value: &Expr) -> Does {
             "to_owned" | "to_vec" | "clone" | "as_str" | "as_slice" | "as_ref" | "len" => {
                 Does::Names
             }
-            "borrow" => Does::Looks,
+            "borrow" | "read_cell" => Does::Looks,
             _ => Does::Acts,
         },
         Expr::Call { function, .. } if function == "Some" => Does::Names,
@@ -160,10 +160,15 @@ pub fn may_stop(value: &Expr) -> bool {
     (itself && !is_some) || value.parts().is_none_or(|parts| parts.into_iter().any(may_stop))
 }
 
+/// Whether a method opens a thing to change it.
+fn is_opening(name: &str) -> bool {
+    matches!(name, "borrow_mut" | "write_cell")
+}
+
 /// Whether this opens something to change it, itself or by asking for what may move.
 fn is_changed(value: &Expr) -> bool {
     match value {
-        Expr::Method { name, .. } => name == "borrow_mut",
+        Expr::Method { name, .. } => is_opening(name),
         Expr::Call { function, .. } => function.starts_with("carnelian_std::own::moving::"),
         _ => false,
     }
@@ -176,8 +181,9 @@ pub fn only_names(value: &Expr) -> bool {
 
 /// Whether a value keeps something open until its line is over.
 pub fn holds(value: &Expr) -> bool {
-    let is_open =
-        is_changed(value) || matches!(value, Expr::Method { name, .. } if name == "borrow");
+    let is_look =
+        matches!(value, Expr::Method { name, .. } if name == "borrow" || name == "read_cell");
+    let is_open = is_changed(value) || is_look;
     is_open || value.parts().is_none_or(|parts| parts.into_iter().any(holds))
 }
 
@@ -199,7 +205,7 @@ pub fn changes_any(value: &Expr, other: &Expr) -> bool {
     count_value(other, &mut names);
     let changed = match value {
         Expr::BorrowMut(inner) => Some(&**inner),
-        Expr::Method { on, name, .. } if itself(value) == Does::Acts && name != "borrow_mut" => {
+        Expr::Method { on, name, .. } if itself(value) == Does::Acts && !is_opening(name) => {
             Some(&**on)
         }
         _ => None,

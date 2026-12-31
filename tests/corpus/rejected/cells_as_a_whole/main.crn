@@ -1,0 +1,59 @@
+"""What a function cannot do yet where its caller says whether the items stand in the list or behind pointers."""
+
+
+class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+    at: own Spot
+
+    def __lt__(self, other: Player) -> bool:
+        return self.hp < other.hp
+
+
+def in_order(mutable team: view list[Player]):
+    team.sort()
+
+
+def has_first(team: view list[Player]) -> bool:
+    return team[0] in team
+
+
+def shown(team: view list[Player]) -> str:
+    return f"{team}"
+
+
+def leaves(mutable team: view list[Player]):
+    team.remove(team[0])
+
+
+def heals_all(mutable team: view list[Player]):
+    first = team[0]
+    team[1].hp += 1
+    first.hp += 1
+
+
+def goes_on(mutable team: view list[Player]):
+    heals_all(team)
+
+
+def goes_away(mutable team: view list[Player]):
+    at = team[0].at
+    at.x += 1
+
+
+def main():
+    team: list[own Player] = [Player(1, Spot(1)), Player(2, Spot(2))]
+    in_order(team)
+    print(has_first(team))
+    print(shown(team))
+    leaves(team)
+    heals_all(team)
+    goes_on(team)
+    goes_away(team)
+
+    others = [Player(1, Spot(1)), Player(2, Spot(2))]
+    in_order(others)
+    heals_all(others)

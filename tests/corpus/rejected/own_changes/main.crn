@@ -97,3 +97,60 @@ def of_team(team: Team):
     team.all[0].hp = 1
     best = team.best
     best.hurt()
+
+
+def after_an_object(player: view Player, team: list[own Player]):
+    team[0].hp = player.hp
+
+
+def add_all(player: view Player, mutable others: view list[own Player]):
+    others[0].hp += player.hp
+
+
+def through_a_call(player: view Player, team: view list[own Player]):
+    add_all(player, team)
+
+
+class Coach:
+    name: str
+
+    def by_method(self, team: list[own Player]):
+        team[0].hp = 9
+
+    def by_method_after(self, player: view Player, team: view list[own Player]):
+        team[0].hp = player.hp
+
+    def by_method_through(self, player: view Player, team: view list[own Player]):
+        add_all(player, team)
+        self.train(player, team)
+
+    def train(self, player: view Player, mutable team: view list[own Player]):
+        team[0].hp += player.hp
+
+    def first(self, player: view Player, players: list[Player]) -> Player:
+        return players[0]
+
+    def of_what_a_method_gives(self, player: view Player, players: list[Player]):
+        self.first(player, players).hp = 9
+
+
+def first_after(player: view Player, players: list[Player]) -> Player:
+    return players[0]
+
+
+def of_what_a_call_gives(player: view Player, players: list[Player]):
+    first_after(player, players).hp = 9
+
+
+class Bench:
+    players: list[Player]
+
+
+def sits(guest: view Player, player: Player, mutable bench: Bench):
+    bench.players.append(player)
+
+
+def of_what_a_call_keeps(guest: view Player, player: Player):
+    bench = Bench([])
+    sits(guest, player, bench)
+    bench.players[0].hp = 9

@@ -871,7 +871,19 @@ def main():
     ],
     ids=["item", "in_item", "each", "other_name", "field", "in_field", "entry", "in_entry"],
 )
-@pytest.mark.parametrize("call", ["move(team)", "hand_on(team)"], ids=["call", "through"])
+@pytest.mark.parametrize(
+    "call",
+    [
+        "move(team)",
+        "hand_on(team)",
+        "move(teams[0])",
+        "after(team.best, team)",
+        "coach.move(team)",
+        "coach.after(team.best, team)",
+        "coach.hand_on(team.best, team)",
+    ],
+    ids=["call", "through", "item", "after", "method", "method_after", "method_through"],
+)
 def test_a_loan_of_an_object_cannot_redirect_a_name(
     tmp_path: Path, fixed_folder: Path, name, action, call
 ):
@@ -900,10 +912,27 @@ def hand_on(mutable team: view Team):
     move(team)
 
 
+def after(player: view Player, mutable team: view Team):
+    {action}
+
+
+class Coach:
+    name: str
+
+    def move(self, mutable team: view Team):
+        {action.replace("    ", "        ")}
+
+    def after(self, player: view Player, mutable team: view Team):
+        {action.replace("    ", "        ")}
+
+    def hand_on(self, player: view Player, mutable team: view Team):
+        after(player, team)
+
+
 def main():
     all: list[own Player] = [Player(1, Spot(1)), Player(2, Spot(2))]
     teams: list[own Team] = [Team(all, {{'a': Player(3, Spot(3))}}, Player(4, Spot(4)))]
-    team = teams[0]
+    team, coach = teams[0], Coach('ann')
     held = {name}
     {call}
     print(held)

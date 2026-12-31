@@ -209,7 +209,9 @@ pub fn opens_own(value: &Expr, own: &HashSet<String>) -> bool {
         // What a function opens it closes itself.
         Expr::Closure { .. } | Expr::Function { .. } | Expr::Stored { .. } => false,
 
-        Expr::Method { on, name, .. } if name == "borrow" || name == "borrow_mut" => {
+        Expr::Method { on, name, .. }
+            if matches!(name.as_str(), "borrow" | "borrow_mut" | "read_cell" | "write_cell") =>
+        {
             times_in(on, own) || opens_own(on, own)
         }
 

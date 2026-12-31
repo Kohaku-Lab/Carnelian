@@ -202,7 +202,12 @@ pub(super) fn touched(of: &Deciding, slot: Slot, range: Range, alone: Option<Slo
                 let gives_name =
                     alone.is_some_and(|who| uses.fills.iter().any(|(one, _)| *one == who));
                 let mut wants = uses.wants.iter().filter(|(one, _)| *one == slot);
-                !gives_name && wants.any(|(_, want)| alone.is_some() || !is_look(want))
+                // A name that can change a part needs the whole thing alone as well.
+                let is_open = uses.fills.iter().any(|(into, from)| {
+                    matches!(of.kinds[*into], Kind::Change(_))
+                        && matches!(from, From::Inside(roots) if roots.contains(&slot))
+                });
+                !gives_name && (is_open || wants.any(|(_, want)| alone.is_some() || !is_look(want)))
             };
             lines.any(changes) || of.blocks.rust.iter().any(|line| range.has(*line))
         }

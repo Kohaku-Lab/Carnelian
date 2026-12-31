@@ -637,7 +637,8 @@ def restocked(names: view list[str]) -> own list[own Item]:
 
 A function with a `view list[Item]` takes a `list[own Item]` as well if it leaves the items with the list.
 It can read `items[0].count` or, with `mutable`, change it. To give the first item back, return `clone(items[0])`.
-The same goes for the values of a `view dict[str, Item]`. A plain `list[Item]` is one that the function may keep,
+The same goes for the values of a `view dict[str, Item]`. Such a function cannot yet use the list as a whole, as
+`items.sort()` or `f"{items}"` do, or change one item while another has a name; write `view list[own Item]` for that. A plain `list[Item]` is one that the function may keep,
 so it does not take a `list[own Item]`.
 
 ## Speed

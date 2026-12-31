@@ -25,7 +25,7 @@ mod refused;
 mod state;
 
 pub use choosing::{
-    backwards, effects, homes, operation, with_edits, AllEffects, From, Graph, Uses, Want,
+    backwards, effects, homes, operation, too_long, with_edits, AllEffects, From, Graph, Uses, Want,
 };
 pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 
@@ -91,7 +91,7 @@ pub fn check(
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
     let lends = lent::lends(program, &bodies, &above);
     let lent = lent::wrong(&bodies, &reach, &summaries, &lends);
-    let cells = lent::cells(program, file, &bodies, &lends);
+    let cells = lent::cells(program, file, &bodies, &lends, &reach);
     program.moved = moves::moved(&summaries);
     let found = found.chain(lent).chain(cells).chain(unsupported);
     let found = found.chain(unknown(program, &summaries, far)).collect();

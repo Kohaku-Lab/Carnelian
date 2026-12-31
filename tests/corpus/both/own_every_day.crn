@@ -1,0 +1,213 @@
+"""How somebody would write a program about a list that has its things itself."""
+
+
+class Card:
+    name: str
+    power: int
+    marks: list[str]
+
+    def grow(mutable self, by: int) -> int:
+        self.power += by
+        return self.power
+
+    def beats(self, other: Card) -> bool:
+        return self.power > other.power
+
+
+def deck() -> own list[own Card]:
+    return [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, []), Card("dog", 7, [])]
+
+
+def show(cards: view list[own Card]):
+    print(" ".join([f"{card.name}{card.power}" for card in cards]))
+
+
+def name_then_change_another(at: int):
+    cards = deck()
+    first = cards[0]
+    cards[at].power += 10
+    print(first.power, cards[at].power)
+    first.power += 1
+    cards[at].marks.append("seen")
+    print(cards[0].power, len(first.marks))
+    show(cards)
+
+
+def look_at_first(at: int):
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    first = cards[0]
+    cards[at].power += 10
+    print(first.power)
+
+
+def look_at_marks(at: int):
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    marks = cards[0].marks
+    cards[at].power += 10
+    print(len(marks), [card.power for card in cards])
+
+
+def raise_power(mutable card: view Card):
+    card.power += 1
+
+
+def look_after_lending(at: int):
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    first = cards[0]
+    raise_power(cards[at])
+    print(first.power, first.name)
+
+
+def look_after_a_name(at: int):
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    first = cards[0]
+    other = cards[at]
+    other.power += first.power
+    print(first.power, other.power)
+
+
+def look_after_new(at: int):
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    last = cards[-1]
+    cards[at].name = "new"
+    print(last.name, last.power)
+
+
+def look_after_a_loop():
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    first = cards[0]
+    for card in cards:
+        card.power += 1
+    print(first.power)
+
+
+def best_by_power():
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    best = cards[0]
+    for card in cards:
+        if card.power > best.power:
+            best = card
+    cards[0].power = 20
+    print(best.name, best.power)
+
+
+def one_after_the_other():
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    for i in range(1, len(cards)):
+        before = cards[i - 1]
+        cards[i].power += before.power
+    print([card.power for card in cards])
+
+
+def two_at_once(one: int, other: int):
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    left, right = cards[one], cards[other]
+    left.power += right.power
+    right.power -= 1
+    print(left.power, right.power, left.beats(right))
+    show(cards)
+
+
+def best_so_far():
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    best = cards[0]
+    for card in cards:
+        if card.beats(best):
+            best = card
+    best.power += 1
+    best.marks.append("best")
+    print(best.name, best.power, [len(card.marks) for card in cards])
+
+    at = 0
+    for i, card in enumerate(cards):
+        if card.power < cards[at].power:
+            at = i
+    cards[at].grow(5)
+    show(cards)
+
+
+def swaps():
+    cards = deck()
+    cards[0], cards[2] = cards[2], cards[0]
+    show(cards)
+
+    for i in range(len(cards)):
+        for j in range(i + 1, len(cards)):
+            if cards[j].beats(cards[i]):
+                cards[i], cards[j] = cards[j], cards[i]
+    show(cards)
+
+
+def neighbours():
+    cards: list[own Card] = [Card("ace", 4, []), Card("bee", 9, []), Card("cat", 2, [])]
+    for i in range(1, len(cards)):
+        before, card = cards[i - 1], cards[i]
+        if card.beats(before):
+            card.power -= before.power
+        else:
+            before.marks.append(card.name)
+    show(cards)
+    print([card.marks for card in cards])
+
+    for card in cards:
+        for other in cards:
+            if other.beats(card):
+                card.marks.append(other.name)
+    print([len(card.marks) for card in cards])
+
+
+def name_then_call(at: int):
+    cards = deck()
+    card = cards[at]
+    print(card.grow(3), cards[at].grow(3), card.power)
+    marks = card.marks
+    marks.append("a")
+    print(cards[at].marks, card.beats(cards[1]))
+    cards.append(Card("eel", card.power, ["new"]))
+    card.grow(1)
+    print(card.power, cards[-1].power, len(cards))
+
+
+def take_and_put():
+    cards = deck()
+    top = cards.pop()
+    top.grow(1)
+    cards.insert(0, top)
+    weak = [i for i, card in enumerate(cards) if card.power < 5]
+    for i in reversed(weak):
+        cards.pop(i)
+    show(cards)
+    cards.sort(key=lambda card: card.name)
+    show(cards)
+
+
+def by_name():
+    named: dict[str, own Card] = {card.name: clone(card) for card in deck()}
+    ace, bee = named["ace"], named["bee"]
+    ace.power += bee.power
+    for name, card in named.items():
+        if card.beats(ace):
+            print(name)
+        card.power += len(name)
+    named["cat"].grow(1)
+    print(ace.power, bee.power, named["cat"].power)
+
+
+def main():
+    for at in range(3):
+        name_then_change_another(at)
+        look_at_first(at)
+        look_at_marks(at)
+        look_after_lending(at)
+        look_after_a_name(at)
+        look_after_new(at)
+        two_at_once(at, 1)
+        name_then_call(at)
+    look_after_a_loop()
+    best_by_power()
+    one_after_the_other()
+    best_so_far()
+    swaps()
+    neighbours()
+    take_and_put()
+    by_name()

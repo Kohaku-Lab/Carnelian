@@ -45,6 +45,25 @@ def heal(mutable team: view Team):
     team.all.append(new(9))
 
 
+class Coach:
+    name: str
+    wins: own list[int]
+
+    def swap(self, player: view Player, mutable team: view list[own Player]):
+        team[0], team[-1] = team[-1], team[0]
+        team[0].hp += player.hp
+
+    def train(mutable self, player: view Player, mutable team: view Team, by: int):
+        self.wins.append(player.hp)
+        self.swap(player, team.all)
+        team.best = new(by)
+
+
+def after(player: view Player, mutable team: view list[own Player], mutable log: list[int]):
+    log.append(player.hp)
+    team.reverse()
+
+
 def main():
     team = Team([new(1), new(2)], {"a": new(3), "b": new(4)}, new(5))
     first, best, bag = team.all[0], team.best, team.all[0].bag
@@ -58,3 +77,9 @@ def main():
     second, spot = team.all[0], team.all[0].at
     second.hp += 10
     print(second.hp, spot.x, team.best.hp, list(team.named.keys()))
+
+    coach, log = Coach("ann", []), [0]
+    guest: list[own Player] = [new(30)]
+    coach.train(guest[0], team, 6)
+    after(guest[0], team.all, log)
+    print(coach.wins, log, team.best.hp, [one.hp for one in team.all])

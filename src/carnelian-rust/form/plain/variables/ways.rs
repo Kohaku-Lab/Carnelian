@@ -1,5 +1,7 @@
 //! What is true of the variables on every way through a function.
 
+use std::collections::BTreeMap;
+
 use crate::form::plain::variables::begins::{params, Begins};
 use crate::form::plain::variables::seen::{fills, uses};
 use crate::homes::{backwards, Graph, Held, Home, Homes};
@@ -7,7 +9,12 @@ use crate::steps::{Body, Slot, Step};
 
 /// For each slot, whether its variable needs `mut`: it gets a value where it may have one already, or
 /// somebody borrows it to change what it has itself.
-pub fn changing(body: &Body, homes: &Homes, begins: &Begins) -> Vec<bool> {
+pub fn changing(
+    body: &Body,
+    homes: &Homes,
+    begins: &Begins,
+    cells: &BTreeMap<Slot, bool>,
+) -> Vec<bool> {
     let graph = Graph::new(body);
     let count = body.slots.len();
     let mut changing = vec![false; count];
@@ -16,6 +23,7 @@ pub fn changing(body: &Body, homes: &Homes, begins: &Begins) -> Vec<bool> {
         let has_it = matches!(homes.kinds[*slot], Home::Own | Home::Value);
         changing[*slot] |= *held == Held::BorrowMut && has_it;
     }
+    taken_out(&graph, cells).for_each(|slot| changing[slot] = true);
 
     // Which variables may have a value before each line.
     let mut there = vec![vec![false; count]; graph.lines.len()];
@@ -53,6 +61,17 @@ pub fn changing(body: &Body, homes: &Homes, begins: &Begins) -> Vec<bool> {
         }
     }
     changing
+}
+
+/// The cells that change after they came out of their list, where they are no borrow any more.
+fn taken_out<'a>(
+    graph: &'a Graph,
+    cells: &'a BTreeMap<Slot, bool>,
+) -> impl Iterator<Item = Slot> + 'a {
+    graph.lines.iter().filter_map(|line| match &line.step {
+        Step::Call { into: Some(slot), .. } if cells.get(slot) == Some(&true) => Some(*slot),
+        _ => None,
+    })
 }
 
 /// Whether a line behind a step is where it goes when nothing comes of it.

@@ -158,3 +158,66 @@ main.crn:99:5: type: `best` may be in `team`, which belongs to the caller, who w
    |     ^^^^^^^^^^^
    = say so in the first line: mutable team: Team
    = change one of your own:   own = clone(best)
+
+main.crn:103:5: type: `team` belongs to the caller, who would see the change
+    |
+103 |     team[0].hp = player.hp
+    |     ^^^^^^^^^^^^^^^^^^^^^^
+    = say so in the first line: mutable team: list[own Player]
+    = change one of your own:   own = clone(team)
+
+main.crn:111:5: type: `team` belongs to the caller, who would see the change
+    |
+111 |     add_all(player, team)
+    |     ^^^^^^^^^^^^^^^^^^^^^
+    = say so in the first line: mutable team: view list[own Player]
+    = change one of your own:   own = clone(team)
+
+main.crn:118:9: type: `team` belongs to the caller, who would see the change
+    |
+118 |         team[0].hp = 9
+    |         ^^^^^^^^^^^^^^
+    = say so in the first line: mutable team: list[own Player]
+    = change one of your own:   own = clone(team)
+
+main.crn:121:9: type: `team` belongs to the caller, who would see the change
+    |
+121 |         team[0].hp = player.hp
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    = say so in the first line: mutable team: view list[own Player]
+    = change one of your own:   own = clone(team)
+
+main.crn:124:9: type: `team` belongs to the caller, who would see the change
+    |
+124 |         add_all(player, team)
+    |         ^^^^^^^^^^^^^^^^^^^^^
+    = say so in the first line: mutable team: view list[own Player]
+    = change one of your own:   own = clone(team)
+
+main.crn:125:9: type: `team` belongs to the caller, who would see the change
+    |
+125 |         self.train(player, team)
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^
+    = say so in the first line: mutable team: view list[own Player]
+    = change one of your own:   own = clone(team)
+
+main.crn:134:9: type: `players` belongs to the caller, who would see the change
+    |
+134 |         self.first(player, players).hp = 9
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = say so in the first line: mutable players: list[Player]
+    = change one of your own:   own = clone(players)
+
+main.crn:142:5: type: `players` belongs to the caller, who would see the change
+    |
+142 |     first_after(player, players).hp = 9
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = say so in the first line: mutable players: list[Player]
+    = change one of your own:   own = clone(players)
+
+main.crn:156:5: type: `player` belongs to the caller, who would see the change
+    |
+156 |     bench.players[0].hp = 9
+    |     ^^^^^^^^^^^^^^^^^^^^^^^
+    = say so in the first line: mutable player: Player
+    = change one of your own:   own = clone(player)

@@ -1,0 +1,48 @@
+main.crn:49:5: type: `in_order` cannot have this list[own Player] so far: line 17 looks at all of its items at once
+   |
+49 |     in_order(team)
+   |     ^^^^^^^^^^^^^^
+   = say so in its first line:         view list[own Player]
+   = let the collection have pointers: list[Player]
+
+main.crn:50:11: type: `has_first` cannot have this list[own Player] so far: line 21 looks at all of its items at once
+   |
+50 |     print(has_first(team))
+   |           ^^^^^^^^^^^^^^^
+   = say so in its first line:         view list[own Player]
+   = let the collection have pointers: list[Player]
+
+main.crn:51:11: type: `shown` cannot have this list[own Player] so far: line 25 looks at all of its items at once
+   |
+51 |     print(shown(team))
+   |           ^^^^^^^^^^^
+   = say so in its first line:         view list[own Player]
+   = let the collection have pointers: list[Player]
+
+main.crn:52:5: type: `leaves` cannot have this list[own Player] so far: line 29 looks at all of its items at once
+   |
+52 |     leaves(team)
+   |     ^^^^^^^^^^^^
+   = say so in its first line:         view list[own Player]
+   = let the collection have pointers: list[Player]
+
+main.crn:53:5: type: `heals_all` cannot have this list[own Player] so far: line 33 has a name for an item while others change
+   |
+53 |     heals_all(team)
+   |     ^^^^^^^^^^^^^^^
+   = say so in its first line:         view list[own Player]
+   = let the collection have pointers: list[Player]
+
+main.crn:54:5: type: `heals_all` cannot have this list[own Player] so far: line 33 has a name for an item while others change
+   |
+54 |     goes_on(team)
+   |     ^^^^^^^^^^^^^
+   = say so in its first line:         view list[own Player]
+   = let the collection have pointers: list[Player]
+
+main.crn:55:5: type: `goes_away` cannot have this list[own Player] so far: line 43 changes a part of an item under a name
+   |
+55 |     goes_away(team)
+   |     ^^^^^^^^^^^^^^^
+   = say so in its first line:         view list[own Player]
+   = let the collection have pointers: list[Player]
