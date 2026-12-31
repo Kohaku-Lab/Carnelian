@@ -1,0 +1,48 @@
+main.crn:6:5: type: `Node` would stand right inside of itself, without end: Node.next → Node
+  |
+6 |     next: own Node | None
+  |     ^^^^
+  = have a pointer to it:    next: Node | None
+  = hold any number of them: next: own list[own Node]
+
+main.crn:10:5: type: `Box` would stand right inside of itself, without end: Box.inside → Box
+   |
+10 |     inside: own Box
+   |     ^^^^^^
+   = have a pointer to it:    inside: Box | None
+   = hold any number of them: inside: own list[own Box]
+
+main.crn:14:5: type: `Tree` would stand right inside of itself, without end: Tree.left → Tree
+   |
+14 |     left: own Tree | None
+   |     ^^^^
+   = have a pointer to it:    left: Tree | None
+   = hold any number of them: left: own list[own Tree]
+
+main.crn:15:5: type: `Tree` would stand right inside of itself, without end: Tree.right → Tree
+   |
+15 |     right: own Tree | None
+   |     ^^^^^
+   = have a pointer to it:    right: Tree | None
+   = hold any number of them: right: own list[own Tree]
+
+main.crn:19:5: type: `Road` would stand right inside of itself, without end: Road.town → Town.square → Square.road → Road
+   |
+19 |     town: own Town | None
+   |     ^^^^
+   = have a pointer to it:    town: Town | None
+   = hold any number of them: town: own list[own Town]
+
+main.crn:31:11: type: `Shape` would stand right inside of itself, without end: Shape.Group.all → Picture.shape → Shape
+   |
+31 |     Group(all: own Picture)
+   |           ^^^
+   = have a pointer to it:    all: Picture | None
+   = hold any number of them: all: own list[own Picture]
+
+main.crn:40:5: type: `Dog` would stand right inside of itself, without end: Dog.child → Dog
+   |
+40 |     child: own Dog | None
+   |     ^^^^^
+   = have a pointer to it:    child: Dog | None
+   = hold any number of them: child: own list[own Dog]
