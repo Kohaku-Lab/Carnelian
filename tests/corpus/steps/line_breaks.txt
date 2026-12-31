@@ -1,0 +1,54 @@
+parts
+call t6 = crate Open(path)
+failed error7:
+  leave failed to the caller with error7
+name with.held = t6
+make t8 = Nothing
+scope 1:
+  call walk9 = crate Lines(with.held)
+  loop 2:
+    call t10 = Next(walk9)
+    failed error11:
+      leave failed to the caller with error11
+    open t10 as Some(t12), or
+      leave behind 2
+    name first = t12
+    make t13 = [first]
+    call Builtin(Print)(t13)
+    leave behind 2
+  call t14 = crate Read(with.held)
+  failed error15:
+    leave failed to the caller with error15
+  make t16 = [t14]
+  call Builtin(Print)(t16)
+at last:
+  call crate Drop(with.held)
+call t17 = crate Open(path)
+failed error18:
+  leave failed to the caller with error18
+name with.held2 = t17
+make t19 = Nothing
+scope 3:
+  call walk20 = crate Lines(with.held2)
+  loop 4:
+    call t21 = Next(walk20)
+    failed error22:
+      leave failed to the caller with error22
+    open t21 as Some(t23), or
+      leave behind 4
+    name start = t23
+    make t24 = [start]
+    call Builtin(Print)(t24)
+    leave behind 4
+  call walk25 = crate Lines(with.held2)
+  loop 5:
+    call t26 = Next(walk25)
+    failed error27:
+      leave failed to the caller with error27
+    open t26 as Some(t28), or
+      leave behind 5
+    name rest = t28
+    make t29 = [rest]
+    call Builtin(Print)(t29)
+at last:
+  call crate Drop(with.held2)

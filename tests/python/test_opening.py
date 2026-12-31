@@ -74,3 +74,30 @@ def test_python_and_rust_use_a_file_in_the_same_way():
             as_python(text).main()
     assert ran.stdout.splitlines() == said.getvalue().splitlines()
     assert "banana" in ran.stdout and ran.stdout.endswith("not there\n")
+
+
+def test_break_leaves_the_next_line_for_the_file(tmp_path: Path):
+    """Read again after a break, including when CR and LF span two buffers."""
+    source = Path(__file__).resolve().parents[1] / "corpus/steps/line_breaks.crn"
+    program = as_python(source.read_text(encoding="utf-8"))
+    main = 'fn main() { made::parts("lines").unwrap(); }'
+    rust = f"pub mod made {{\n{to_rust(source)}}}\n{main}\n"
+    binary = build("line_breaks", {"line_breaks": rust})["line_breaks"]
+    path = tmp_path / "lines"
+    for data in [
+        b"",
+        b"a\rb\r",
+        b"a\r\nb\r\n",
+        b"a\rb\rc\nz\n",
+        b"\n\n\r\r\nlast",
+        b"a" * 8191 + b"\r\nb\rc",
+        b"a" * 8191 + b"\rb\nc",
+        b"a" * 8191 + "字\r\nb".encode(),
+    ]:
+        path.write_bytes(data)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            program.parts(str(path))
+        ran = subprocess.run([binary], cwd=tmp_path, capture_output=True, encoding="utf-8")
+        assert ran.returncode == 0, ran.stderr
+        assert ran.stdout == out.getvalue()

@@ -1,0 +1,15 @@
+"""Leaving an iterator leaves the next line with the file."""
+
+
+def parts(path: str) raise IoError:
+    with (open(path, encoding="utf-8") or raise) as file:
+        for first in file or raise:
+            print([first])
+            break
+        print([file.read() or raise])
+    with (open(path, encoding="utf-8") or raise) as file:
+        for start in file or raise:
+            print([start])
+            break
+        for rest in file or raise:
+            print([rest])
