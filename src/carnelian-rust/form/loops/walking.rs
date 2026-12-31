@@ -127,7 +127,7 @@ fn iterator(lines: &mut Vec<Stmt>, at: usize) -> bool {
     let body = std::iter::once(inner).chain(rest.iter().cloned()).collect();
     let (label, pattern, source) = (label.clone(), next.clone(), all.clone());
     lines[at].kind =
-        StmtKind::For { label, pattern, source, is_slice: false, is_iterator: false, body };
+        StmtKind::For { label, pattern, source, is_slice: false, is_iterator: true, body };
     lines.remove(begins);
     true
 }

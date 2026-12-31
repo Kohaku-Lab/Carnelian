@@ -6,20 +6,20 @@ use crate::form::inline::does::{changes_any, does, gives_away, holds, may_stop, 
 use crate::form::inline::finding::{find, finds};
 use crate::form::inline::keeping::lets_hold;
 use crate::form::inline::said::{count_value, said_once};
-use crate::form::plain::Places;
+use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// Puts values where they are used, in the lines of a function. `temporary` are the names that no program says.
-pub fn inline(lines: &mut Vec<Stmt>, temporary: &HashSet<String>, places: Places) {
+pub fn inline(lines: &mut Vec<Stmt>, temporary: &HashSet<String>, plain: &Plain) {
     let once = said_once(lines, temporary);
-    block(lines, &once, places);
+    block(lines, &once, plain);
 }
 
 /// The lines of one block, from the last to the first, so that what is put into a line can go on with it.
-fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>, places: Places) {
+fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>, plain: &Plain) {
     for line in lines.iter_mut() {
-        line.kind.blocks_mut().into_iter().for_each(|below| block(below, once, places));
-        line.kind.values_mut().into_iter().for_each(|value| inside(value, once, places));
+        line.kind.blocks_mut().into_iter().for_each(|below| block(below, once, plain));
+        line.kind.values_mut().into_iter().for_each(|value| inside(value, once, plain));
     }
 
     let mut at = lines.len();
@@ -43,22 +43,26 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>, places: Places) {
             continue;
         };
 
-        if !places.same_line(lines[at].span, lines[user].span)
+        if !plain.places.same_line(lines[at].span, lines[user].span)
             && (does(value) == Does::Acts || may_stop(value))
         {
             continue;
         }
+
         let taken = lines.remove(at);
         if let StmtKind::Let { name, value: Some(value), .. } = taken.kind {
+            let borrowed = matches!(&value, Expr::Borrow(of) if matches!(**of, Expr::Name(_)));
+            let auto = borrowed && plain.auto_borrow.contains(&name);
+            let value = if auto { value.receiver() } else { value };
             put(&mut lines[user - 1].kind, &name, value);
         }
     }
 }
 
 /// The blocks that stand in a value.
-fn inside(value: &mut Expr, once: &HashSet<String>, places: Places) {
-    value.change_lines(|lines| block(lines, once, places));
-    value.all_parts_mut().into_iter().for_each(|part| inside(part, once, places));
+fn inside(value: &mut Expr, once: &HashSet<String>, plain: &Plain) {
+    value.change_lines(|lines| block(lines, once, plain));
+    value.all_parts_mut().into_iter().for_each(|part| inside(part, once, plain));
 }
 
 /// Whether a value can stand where a line uses its name.

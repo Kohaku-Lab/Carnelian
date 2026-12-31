@@ -54,6 +54,18 @@ def test_a_case_opens_what_it_checked_only_while_it_cannot_change(plain, monkeyp
     assert ("while let Some(" in local) == (not plain)
 
 
+@pytest.mark.parametrize("plain", ["", "last"])
+def test_final_arms_give_values_unless_they_keep_a_local_open(plain, monkeypatch):
+    """Only a return whose temporary borrow ends before the arm does must stay explicit."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    language = STEPS.parent / "language"
+    unions = to_rust(language / "unions/main.crn")
+    key, rest = unions.split("pub fn key(", 1)[1].split("pub fn same(", 1)
+    assert ("return value.clone();" in key) == bool(plain)
+    assert "return IntOrStr::Int(part.borrow().number)" in key
+    assert ("return " in rest.split("pub fn next_id(", 1)[1].split("mod crn")[0]) == bool(plain)
+
+
 @pytest.mark.parametrize("plain", ["", "loops", "all"])
 def test_only_exclusive_items_can_share_a_mutable_list_borrow(plain, monkeypatch):
     """A second name may access the same list while one item changes."""

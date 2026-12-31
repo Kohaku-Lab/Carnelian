@@ -46,6 +46,11 @@ fn at_end(lines: &mut Vec<Stmt>, own: &HashSet<String>) {
             at_end(body, own);
             at_end(otherwise, own);
         }
+        StmtKind::Match { takes: None, arms, .. } => {
+            for arm in arms {
+                at_end(&mut arm.body, own);
+            }
+        }
         _ => {}
     }
 }

@@ -75,9 +75,14 @@ impl Plain<'_> {
             }
 
             RustName::Method(name) => {
-                if args.is_empty() {
-                    return self.no_rust("a missing Rust receiver");
+                let Some(on) = args.first() else { return self.no_rust("a missing Rust receiver") };
+                let ty = call.of.as_ref().and_then(|of| of.ty.foreign());
+                if call.receiver == Some(Receiver::Looks) && ty.is_some_and(|ty| !ty.is_copy) {
+                    if let Expr::Name(name) = on {
+                        self.auto_borrow.insert(name.clone());
+                    }
                 }
+
                 let method = format!("{}{types}", layout::name(name));
                 return args.remove(0).receiver().method(&method, args);
             }

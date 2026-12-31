@@ -95,20 +95,20 @@ impl Nicer {
         }
         self.in_heads(lines);
         if self.inline {
-            inline(lines, temporary, places);
+            inline(lines, temporary, plain);
         }
 
         if self.values {
             owned(lines, temporary);
         }
-        self.in_cases(lines, temporary, places, plain);
+        self.in_cases(lines, temporary, plain);
         self.through(lines, temporary, places, known);
         if self.inline {
             leftover(lines, temporary);
-            inline(lines, temporary, places);
+            inline(lines, temporary, plain);
             naming(lines, temporary);
         }
-        self.shorter(lines, temporary, known, places);
+        self.shorter(lines, temporary, known, plain);
 
         if self.questions {
             handing(lines, known);
@@ -132,13 +132,7 @@ impl Nicer {
     }
 
     /// What a case asks stands in one line now, and what it does may still become shorter.
-    fn in_cases(
-        self,
-        lines: &mut Vec<Stmt>,
-        temporary: &HashSet<String>,
-        places: Places,
-        plain: &mut Plain,
-    ) {
+    fn in_cases(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>, plain: &mut Plain) {
         if !self.cases {
             return;
         }
@@ -149,7 +143,7 @@ impl Nicer {
         narrow(lines, &once, plain);
         if self.inline {
             naming(lines, temporary);
-            inline(lines, temporary, places);
+            inline(lines, temporary, plain);
         }
     }
 
@@ -189,8 +183,9 @@ impl Nicer {
         lines: &mut Vec<Stmt>,
         temporary: &HashSet<String>,
         known: &Known,
-        places: Places,
+        plain: &Plain,
     ) {
+        let places = plain.places;
         if self.names {
             names(lines, temporary, places);
             nothing(lines, temporary, &known.typed);
@@ -200,7 +195,7 @@ impl Nicer {
             borrows(lines, temporary);
         }
         if self.names && self.inline {
-            inline(lines, temporary, places);
+            inline(lines, temporary, plain);
             names(lines, temporary, places);
         }
 

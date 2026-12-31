@@ -34,6 +34,8 @@ pub struct Plain<'a> {
 
     /// Names that no program says, for values that wait until something else is done.
     pub temporary: HashSet<String>,
+    /// Receivers of crate methods that take `&self` by the dot call itself.
+    pub auto_borrow: HashSet<String>,
     pub(super) begins: Begins,
     /// By the number of the slot.
     pub(super) changing: Vec<bool>,
@@ -124,6 +126,7 @@ impl<'a> Plain<'a> {
             parses: BTreeSet::new(),
             shown_types: BTreeSet::new(),
             temporary: HashSet::new(),
+            auto_borrow: HashSet::new(),
             changing: changing(body, homes, &begins),
             unread,
             replaced,
