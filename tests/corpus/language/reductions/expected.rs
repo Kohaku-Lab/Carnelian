@@ -5,186 +5,154 @@
 pub use crn::ParseError;
 
 pub fn wide(a: u64, b: u64, c: u64, numbers: &[u64]) -> bool {
-    a < b && b <= c && numbers.contains(&b) && c != a
+    let t6: bool = a < b && b <= c;
+    let t5: bool = t6 && numbers.iter().any(|entry| entry == &b);
+    return t5 && c != a;
 }
 
-pub fn some(values: &[i64]) -> Vec<i64> {
-    values.iter().copied().filter(|&n| [1, 2, 4].contains(&n)).collect()
+pub fn some(values: &crn::Shared<Vec<i64>>) -> crn::Shared<Vec<i64>> {
+    let t2: Vec<i64> = values.borrow().iter().copied().filter(|&n| vec![1, 2, 4].contains(&n)).collect();
+    crn::shared(t2)
 }
 
 pub fn joined(words: &[String], separator: &str) -> String {
-    let mut joined = String::new();
-    let mut first = true;
-    for word in words {
-        if word != "skip" {
-            if !first {
-                joined.push_str(separator);
-            }
-            first = false;
-            joined.push_str(word);
-        }
-    }
-    joined
+    let t3: Vec<String> = words.iter().map(String::as_str).filter(|&word| word != "skip").map(|word| word.to_owned()).collect();
+    t3.join(separator)
 }
 
 pub fn best(words: &[String]) -> String {
-    ({
-        let mut best = crn::best::<&String>();
-        for w in words {
-            if !w.is_empty() {
-                best.consider(w, |&a, &b| (b.chars().count() as i64).cmp(&(a.chars().count() as i64)));
-            }
-        }
-        best.finish(17)
-    }).clone()
+    let t3: Vec<String> = words.iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| w.to_owned()).collect();
+    let t12: Vec<i64> = t3.iter().map(|w| w.chars().count() as i64).collect();
+    let t20: i64 = crn::first_at(&t12, 17, |a, b| crn::order_any(b, a, 17));
+    crn::item(&t3, t20, 17).to_owned()
 }
 
-pub fn integers(words: &[String]) -> Result<i64, ParseError> {
-    let mut total = crn::total();
-    for w in words {
-        if !w.is_empty() {
-            total.add(crn::parse_int(w)?);
-        }
-    }
-    Ok(total.finish(21))
+pub fn integers(words: &[String]) -> Result<i64, crn::ParseError> {
+    let t2: Vec<i64> = words.iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| crn::parse_int(w)).collect::<Result<_, _>>()?;
+    Ok(crn::sum(&t2, 21))
 }
 
-pub fn least(words: &[String]) -> Result<f64, ParseError> {
-    let mut best = crn::best::<f64>();
-    for w in words {
-        best.consider(crn::parse_float(w)?, |&a, &b| a.partial_cmp(&b));
-    }
-    Ok(best.finish(25))
+pub fn least(words: &[String]) -> Result<f64, crn::ParseError> {
+    let t2: Vec<f64> = words.iter().map(String::as_str).map(|w| crn::parse_float(w)).collect::<Result<_, _>>()?;
+    Ok(crn::first(&t2, 25, |a, b| crn::order(*a, *b, 25)).clone())
 }
 
-pub fn selected() -> Vec<String> {
-    let mut out = Vec::new();
-    for w in [String::new(), "a".to_owned(), "b".to_owned()] {
-        if !w.is_empty() {
-            out.push(w);
-        }
-    }
-    out
+pub fn selected() -> crn::Shared<Vec<String>> {
+    let t1: Vec<String> = vec!["".to_owned(), "a".to_owned(), "b".to_owned()].iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| w.to_owned()).collect();
+    crn::shared(t1)
 }
 
-pub fn combine(words: Vec<String>, suffix: &[String]) -> Vec<String> {
-    let mut joined = words;
-    joined.extend_from_slice(crn::slice(suffix, 1, i64::MAX));
-    joined
+pub fn combine(words: Vec<String>, suffix: &crn::Shared<Vec<String>>) -> crn::Shared<Vec<String>> {
+    let words: Vec<String> = words;
+    let t5: Vec<String> = crn::slice(&*suffix.borrow(), 1, i64::MAX).to_vec();
+    let t6: Vec<String> = {
+        let mut joined = words;
+        joined.extend_from_slice(&t5);
+        joined
+    };
+    crn::shared(t6)
 }
 
 pub fn main() {
-    let xs = some(&[1, 2, 3, 4]);
-    println!("{} {} {} {}", crn::repr(&xs), {
-        let mut total = crn::total();
-        for &x in &xs {
-            total.add((crn::int(x) * x).at(38));
+    let xs: crn::Shared<Vec<i64>> = some(&crn::shared(vec![1, 2, 3, 4]));
+    let t27: i64 = crn::sum(xs.borrow().iter().copied().map(|x| (crn::int(x) * x).at(38)), 38);
+    let t38: i64 = crn::first(xs.borrow().iter().copied().filter(|&x| x > 1), 38, |a, b| a.cmp(&b));
+    let t47: i64 = crn::first(xs.borrow().iter().copied(), 38, |a, b| b.cmp(&a));
+    println!("{} {} {} {}", crn::repr(&xs), t27, t38, t47);
+    let t48: bool = xs.borrow().iter().copied().any(|x| x == 1);
+    let t60: bool = xs.borrow().iter().copied().all(|x| x < 5);
+    println!("{} {}", crn::bool_text(t48), crn::bool_text(t60));
+    let values: Vec<f64> = vec![1e16, 1.0, -1e16];
+    let t84: f64 = crn::sum_floats(values.iter().copied());
+    let t95: i64 = crn::sum(xs.borrow().iter().copied().filter(|&x| x < 0), 41);
+    println!("{} {}", crn::float_text(t84), t95);
+    println!("{}", crn::sum(vec![9223372036854775807_i64, 1, -1].iter().copied(), 42));
+    let words: crn::Shared<Vec<String>> = crn::shared(vec!["".to_owned(), "two".to_owned(), "skip".to_owned(), "one".to_owned(), "".to_owned()]);
+    let t116: String = joined(&*words.borrow(), ":");
+    let t117: String = best(&*words.borrow());
+    let mut t119: Vec<String> = Vec::new();
+    let words_ = words.borrow();
+    for word in words_.iter().map(String::as_str) {
+        t119.push(word.to_owned());
+    }
+    drop(words_);
+    println!("{} {} {}", t116, t117, t119.join("").as_str());
+    let t130: crn::Shared<Vec<String>> = combine(crn::take_shared(selected(), 45), &words);
+    let words = words.borrow();
+    let t132: &str = crn::item(&*words, 1, 45);
+    let t136: bool = vec!["one".to_owned(), "two".to_owned()].iter().any(|entry| entry == t132);
+    drop(words);
+    println!("{} {}", crn::repr(&t130), crn::bool_text(t136));
+    println!("{}", crn::stop(integers(&vec!["1".to_owned(), "".to_owned(), "3".to_owned()]), 46));
+    'done1: {
+        #[allow(dead_code)]
+        enum Failed1 {
+            ParseError(crn::ParseError),
         }
-        total.finish(38)
-    }, {
-        let mut best_ = crn::best::<i64>();
-        for &x in &xs {
-            if x > 1 {
-                best_.consider(x, |&a, &b| a.cmp(&b));
+        let failed: Failed1 = 'tried1: {
+            let t145: Vec<String> = vec!["1".to_owned(), "oops".to_owned()];
+            let result = integers(&t145);
+            let t146 = match result {
+                Ok(value) => value,
+                Err(error147) => {
+                    break 'tried1 Failed1::ParseError(error147);
+                }
+            };
+            println!("{}", t146);
+            break 'done1;
+        };
+        match failed {
+            Failed1::ParseError(_error148) => {
+                println!("not a number");
             }
         }
-        best_.finish(38)
-    }, {
-        let mut best_ = crn::best::<i64>();
-        for &x in &xs {
-            best_.consider(x, |&a, &b| b.cmp(&a));
-        }
-        best_.finish(38)
-    });
-    println!("{} {}", crn::bool_text(xs.iter().any(|&x| x == 1)), crn::bool_text(xs.iter().all(|&x| x < 5)));
-    let values = vec![1e16, 1.0, -1e16];
-    println!("{} {}", crn::float_text({
-        let mut total = crn::total_floats();
-        for &x in &values {
-            total.add(x);
-        }
-        total.finish()
-    }), {
-        let mut total = crn::total();
-        for &x in &xs {
-            if x < 0 {
-                total.add(x);
-            }
-        }
-        total.finish(41)
-    });
-    println!("{}", {
-        let mut total = crn::total();
-        for &x in &[9223372036854775807, 1, -1] {
-            total.add(x);
-        }
-        total.finish(42)
-    });
-    let words = vec![String::new(), "two".to_owned(), "skip".to_owned(), "one".to_owned(), String::new()];
-    println!("{} {} {}", joined(&words, ":"), best(&words), {
-        let mut joined_ = String::new();
-        for word in &words {
-            joined_.push_str(word);
-        }
-        joined_
-    });
-    println!("{} {}", crn::repr(&combine(selected(), &words)), crn::bool_text(["one", "two"].contains(&crn::item(&words, 1, 45).as_str())));
-    println!("{}", crn::stop(integers(&["1".to_owned(), String::new(), "3".to_owned()]), 46));
-    let failed = 'tried1: {
-        println!("{}", match integers(&["1".to_owned(), "oops".to_owned()]) {
-            Ok(value) => value,
-            Err(error) => break 'tried1 Some(error),
-        });
-        None
-    };
-    if failed.is_some() {
-        println!("not a number");
     }
 }
 
 mod crn {
-    /// The first of the best items so far, and whether any comparison failed.
-    pub struct Best<T> {
-        item: Option<T>,
-        unordered: bool,
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
     }
 
-    /// Begins a search for a minimum or a maximum.
-    pub fn best<T>() -> Best<T> {
-        Best { item: None, unordered: false }
-    }
-
-    impl<T> Best<T> {
-        /// Keeps the next item only if it comes before the current one.
-        pub fn consider<R>(&mut self, item: T, order: impl Fn(&T, &T) -> R)
-        where
-            R: Into<Option<std::cmp::Ordering>>,
-        {
-            if let Some(old) = &self.item {
-                match order(&item, old).into() {
-                    Some(value) if value.is_lt() => {}
-                    Some(_) => return,
-                    None => self.unordered = true,
-                }
-            }
-            self.item = Some(item);
-        }
-
-        /// Gives the best item, or stops if the items had no order or there were none.
-        pub fn finish(self, line: u32) -> T {
-            if self.unordered {
-                panic!("main.crn:{line}: NaN has no order");
-            }
-            match self.item {
-                Some(item) => item,
-                None => panic!("main.crn:{line}: the list is empty"),
-            }
-        }
+    /// Gives what an object holds, if this is its only name.
+    pub fn alone<T>(one: Shared<T>) -> Option<T> {
+        std::rc::Rc::into_inner(one).map(std::cell::RefCell::into_inner)
     }
 
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
+    }
+
+    /// The first value that no other comes before, or a stop that names the line when there is none.
+    pub fn first<T: Copy>(all: impl IntoIterator<Item = T>, line: u32, order: impl Fn(T, T) -> std::cmp::Ordering) -> T {
+        let best = all.into_iter().reduce(|best, one| if order(one, best).is_lt() { one } else { best });
+        match best {
+            Some(best) => best,
+            None => panic!("main.crn:{line}: the list is empty"),
+        }
+    }
+
+    /// The number of the first value that no other comes before, or a stop that names the line when there is none.
+    pub fn first_at<T>(
+        all: &[T],
+        line: u32,
+        order: impl Fn(&T, &T) -> std::cmp::Ordering,
+    ) -> i64 {
+        let mut best = 0;
+        for at in 1..all.len() {
+            if order(&all[at], &all[best]).is_lt() {
+                best = at;
+            }
+        }
+        if all.is_empty() {
+            panic!("main.crn:{line}: the list is empty");
+        }
+        best as i64
     }
 
     /// The shortest text that is read as the same float again.
@@ -274,6 +242,22 @@ mod crn {
         match usize::try_from(place).ok().and_then(|place| all.get(place)) {
             Some(item) => item,
             None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
+        }
+    }
+
+    /// The order of two floats, or a stop that names the line when one is NaN.
+    pub fn order(a: f64, b: f64, line: u32) -> std::cmp::Ordering {
+        match a.partial_cmp(&b) {
+            Some(order) => order,
+            None => panic!("main.crn:{line}: NaN has no order"),
+        }
+    }
+
+    /// Compares two values, of which neither may be NaN.
+    pub fn order_any<T: PartialOrd + ?Sized>(left: &T, right: &T, line: u32) -> std::cmp::Ordering {
+        match left.partial_cmp(right) {
+            Some(order) => order,
+            None => panic!("main.crn:{line}: NaN has no order"),
         }
     }
 
@@ -372,6 +356,12 @@ mod crn {
         }
     }
 
+    impl<T: Repr> Repr for Shared<T> {
+        fn write(&self, out: &mut String) {
+            self.borrow().write(out);
+        }
+    }
+
     impl Repr for String {
         fn write(&self, out: &mut String) {
             self.as_str().write(out);
@@ -446,52 +436,33 @@ mod crn {
         text.trim_matches(|one: char| one.is_whitespace() || ('\x1c'..='\x1f').contains(&one))
     }
 
-    /// The sum so far.
-    pub struct Total(i128);
-
-    /// Begins a sum at zero.
-    pub fn total() -> Total {
-        Total(0)
-    }
-
-    impl Total {
-        /// Adds another term.
-        pub fn add(&mut self, term: i64) {
-            self.0 += i128::from(term);
-        }
-
-        /// Gives the sum or stops if it does not fit.
-        pub fn finish(self, line: u32) -> i64 {
-            match i64::try_from(self.0) {
-                Ok(value) => value,
-                Err(_) => panic!("main.crn:{line}: the result does not fit into int"),
-            }
+    /// The sum of ints, or a stop that names the line when it does not fit.
+    pub fn sum(all: impl IntoIterator<Item = impl std::borrow::Borrow<i64>>, line: u32) -> i64 {
+        let sum: i128 = all.into_iter().map(|one| i128::from(*one.borrow())).sum();
+        match i64::try_from(sum) {
+            Ok(sum) => sum,
+            Err(_) => panic!("main.crn:{line}: the result does not fit into int"),
         }
     }
 
-    /// The sum so far and its correction.
-    pub struct FloatTotal {
-        sum: f64,
-        lost: f64,
-    }
+    /// The sum of floats, with what each step loses added at the end.
+    pub fn sum_floats(all: impl IntoIterator<Item = impl std::borrow::Borrow<f64>>) -> f64 {
+        let (mut sum, mut lost) = (0.0_f64, 0.0_f64);
 
-    /// Begins a sum at zero.
-    pub fn total_floats() -> FloatTotal {
-        FloatTotal { sum: 0.0, lost: 0.0 }
-    }
-
-    impl FloatTotal {
-        /// Adds a term and keeps the difference from its rounded sum.
-        pub fn add(&mut self, term: f64) {
-            let sum = self.sum;
-            let next = sum + term;
-            self.lost += if sum.abs() >= term.abs() { (sum - next) + term } else { (term - next) + sum };
-            self.sum = next;
+        for one in all {
+            let one = *one.borrow();
+            let next = sum + one;
+            lost += if sum.abs() >= one.abs() { (sum - next) + one } else { (one - next) + sum };
+            sum = next;
         }
+        if lost.is_finite() { sum + lost } else { sum }
+    }
 
-        /// Gives the corrected sum.
-        pub fn finish(self) -> f64 {
-            if self.lost.is_finite() { self.sum + self.lost } else { self.sum }
+    /// Gives a thing itself, and stops where another name still has it.
+    pub fn take_shared<T>(value: Shared<T>, line: u32) -> T {
+        match alone(value) {
+            Some(inside) => inside,
+            None => panic!("main.crn:{line}: this is given away, and something else still has it"),
         }
     }
 }

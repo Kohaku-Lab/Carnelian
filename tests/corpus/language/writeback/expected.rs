@@ -2,24 +2,36 @@
 
 //! Appending directly and through an immediately written-back temporary.
 
-pub fn add(groups: &mut carnelian_std::Dict<String, Vec<i64>>, key: &str, value: i64) {
-    groups.get_or_insert_ref_with(key, Vec::new).push(value);
+pub fn add(groups: &mut carnelian_std::Dict<String, crn::Shared<Vec<i64>>>, key: &str, value: i64) {
+    let t4: crn::Shared<Vec<i64>> = groups.get_or_insert_ref_with(key, || crn::shared(Vec::new())).clone();
+    t4.borrow_mut().push(value);
 }
 
 pub fn main() {
-    let mut groups: carnelian_std::Dict<String, Vec<i64>> = carnelian_std::Dict::new();
-    for key in ["a".to_owned(), "b".to_owned(), "a".to_owned()] {
-        add(&mut groups, &key, 3);
+    let mut groups: carnelian_std::Dict<String, crn::Shared<Vec<i64>>> = carnelian_std::Dict::new();
+    for key in vec!["a".to_owned(), "b".to_owned(), "a".to_owned()].iter().map(String::as_str) {
+        add(&mut groups, key, 3_i64);
     }
-    groups.get_or_insert_ref_with("b", Vec::new).push(42);
-    groups.get_or_insert_ref_with("c", Vec::new).push(8);
+    let t18: crn::Shared<Vec<i64>> = groups.get_or_insert_ref_with("b", || crn::shared(Vec::new())).clone();
+    t18.borrow_mut().push(42_i64);
+    let t22: crn::Shared<Vec<i64>> = groups.get_or_insert_ref_with("c", || crn::shared(Vec::new())).clone();
+    t22.borrow_mut().push(8_i64);
     println!("{}", crn::repr(&groups));
-    let mut index = carnelian_std::Dict::from([(2, vec!["a".to_owned()])]);
-    index.get_or_insert_with(2, Vec::new).push("b".to_owned());
+    let mut index: carnelian_std::Dict<i64, crn::Shared<Vec<String>>> = carnelian_std::Dict::from([(2, crn::shared(vec!["a".to_owned()]))]);
+    let t30: crn::Shared<Vec<String>> = index.get_or_insert_ref_with(&2_i64, || crn::shared(Vec::new())).clone();
+    t30.borrow_mut().push("b".to_owned());
     println!("{}", crn::repr(&index));
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
     /// A value as it is written in a program.
     pub fn repr<T: Repr + ?Sized>(value: &T) -> String {
         let mut out = String::new();
@@ -76,6 +88,12 @@ mod crn {
     impl<T: Repr> Repr for Vec<T> {
         fn write(&self, out: &mut String) {
             self.as_slice().write(out);
+        }
+    }
+
+    impl<T: Repr> Repr for Shared<T> {
+        fn write(&self, out: &mut String) {
+            self.borrow().write(out);
         }
     }
 

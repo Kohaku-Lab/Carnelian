@@ -5,19 +5,19 @@ pub fn add(a: i64, b: i64) -> i64 {
 }
 
 pub fn area(width: i64, height: i64) -> i64 {
-    (crn::int(_twice(width)) * (crn::int(height) - 1) + add((-crn::int(width)).at(7), 3)).at(7)
+    (crn::int((crn::int(_twice(width)) * (crn::int(height) - 1_i64).at(7)).at(7)) + add((-crn::int(width)).at(7), 3_i64)).at(7)
 }
 
 fn _twice(r#type: i64) -> i64 {
-    (crn::int(r#type) * 2).at(11)
+    (crn::int(r#type) * 2_i64).at(11)
 }
 
 pub fn nothing(count: i64) {
-    add(count, 1);
+    let _t2: i64 = add(count, 1_i64);
 }
 
 pub fn lowest() -> i64 {
-    -9223372036854775808
+    -9223372036854775808_i64
 }
 
 mod crn {

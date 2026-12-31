@@ -12,86 +12,71 @@ pub static TEXT: std::sync::LazyLock<String> = std::sync::LazyLock::new(text);
 
 pub static MORE: std::sync::LazyLock<i64> = std::sync::LazyLock::new(|| (crn::int(*NUMBER) + TWICE).at(7));
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Base {
     pub amount: i64,
 }
 
-impl Base {
-    pub fn value() -> &'static i64 {
-        static VALUE: std::sync::LazyLock<i64> = std::sync::LazyLock::new(once);
-        &VALUE
-    }
+pub type BaseRef = crn::Ref<Base>;
 
+impl Base {
     pub fn new(amount: i64) -> Self {
         Self { amount }
     }
 }
 
+impl BaseRef {
+    pub fn new(amount: i64) -> Self {
+        Base::new(amount).into()
+    }
+    #[allow(non_snake_case)]
+    pub fn VALUE() -> &'static i64 {
+        static VALUE: std::sync::LazyLock<i64> = std::sync::LazyLock::new(once);
+        &VALUE
+    }
+
+}
+
 impl Default for Base {
     fn default() -> Self {
-        Self::new(*Base::value())
+        Self::new(base_default_amount())
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Child {
     pub amount: i64,
     pub label: String,
 }
 
+pub type ChildRef = crn::Ref<Child>;
+
 impl Child {
-    pub fn value() -> &'static i64 {
-        Base::value()
-    }
-
-    pub fn label() -> &'static String {
-        static VALUE: std::sync::LazyLock<String> = std::sync::LazyLock::new(text);
-        &VALUE
-    }
-
     pub fn new(amount: i64, label: String) -> Self {
         Self { amount, label }
     }
 }
 
+impl ChildRef {
+    pub fn new(amount: i64, label: String) -> Self {
+        Child::new(amount, label).into()
+    }
+    #[allow(non_snake_case)]
+    pub fn VALUE() -> &'static i64 {
+        BaseRef::VALUE()
+    }
+
+    #[allow(non_snake_case)]
+    pub fn LABEL() -> &'static String {
+        static VALUE: std::sync::LazyLock<String> = std::sync::LazyLock::new(text);
+        &VALUE
+    }
+
+}
+
 impl Default for Child {
     fn default() -> Self {
-        Self::new(*Base::value(), Child::label().clone())
-    }
-}
-
-/// What every kind of `Base` can do.
-pub trait AnyBase: std::fmt::Debug + AnyBaseCopy + 'static {
-    fn amount(&self) -> i64;
-}
-
-/// Lets a `Box` of any `AnyBase` be copied.
-pub trait AnyBaseCopy {
-    fn boxed_any_base(&self) -> Box<dyn AnyBase>;
-}
-
-impl<T: AnyBase + Clone> AnyBaseCopy for T {
-    fn boxed_any_base(&self) -> Box<dyn AnyBase> {
-        Box::new(self.clone())
-    }
-}
-
-impl Clone for Box<dyn AnyBase> {
-    fn clone(&self) -> Self {
-        self.as_ref().boxed_any_base()
-    }
-}
-
-impl AnyBase for Base {
-    fn amount(&self) -> i64 {
-        self.amount
-    }
-}
-
-impl AnyBase for Child {
-    fn amount(&self) -> i64 {
-        self.amount
+        Self::new(base_default_amount(), child_default_label())
     }
 }
 
@@ -107,12 +92,67 @@ pub fn text() -> String {
 
 pub fn main() {
     println!("first");
-    println!("{} {} {} {}", *TEXT, *MORE, *TEXT, *NUMBER);
-    let child = Child::new(*Base::value(), Child::label().clone());
-    println!("{} {} {} {} {}", child.amount, child.label, *Base::value(), *Child::value(), Child::label());
+    println!("{} {} {} {}", TEXT.clone().as_str(), *MORE, TEXT.clone().as_str(), *NUMBER);
+    let child: Child = Child::new(base_default_amount(), child_default_label());
+    println!("{} {} {} {} {}", child.amount, child.label.as_str(), *BaseRef::VALUE(), *ChildRef::VALUE(), ChildRef::LABEL().clone().as_str());
+}
+
+pub fn base_default_amount() -> i64 {
+    *BaseRef::VALUE()
+}
+
+pub fn child_default_label() -> String {
+    ChildRef::LABEL().clone()
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 

@@ -11,11 +11,7 @@ pub struct Bad {
 
 impl Bad {
     pub fn new(text: String, at: i64) -> Self {
-        Self {
-            text,
-            at,
-            cause: None,
-        }
+        Self { text, at, cause: None }
     }
 
     /// The same error with what caused it.
@@ -28,7 +24,7 @@ impl Bad {
 
 impl std::fmt::Display for Bad {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(out, "Bad(text={:?}, at={:?})", self.text, self.at)
+        write!(out, "Bad(text={}, at={:?})", crn::repr(&self.text), self.at)
     }
 }
 
@@ -59,7 +55,7 @@ impl Worse {
 
 impl std::fmt::Display for Worse {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(out, "Worse(text={:?})", self.text)
+        write!(out, "Worse(text={})", crn::repr(&self.text))
     }
 }
 
@@ -69,37 +65,13 @@ impl std::error::Error for Worse {
     }
 }
 
-#[derive(Eq, Clone, PartialEq)]
-pub struct RankRef(crn::Shared<Rank>);
-
-impl std::ops::Deref for RankRef {
-    type Target = crn::Shared<Rank>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl From<Rank> for RankRef {
-    fn from(data: Rank) -> Self {
-        Self(crn::shared(data))
-    }
-}
-
-impl std::fmt::Debug for RankRef
-where
-    Rank: std::fmt::Debug,
-{
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Debug::fmt(&*self.0.borrow(), out)
-    }
-}
-
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Rank {
     pub name: String,
     pub level: i64,
 }
+
+pub type RankRef = crn::Ref<Rank>;
 
 impl Rank {
     pub fn new(name: String, level: i64) -> Self {
@@ -113,7 +85,7 @@ impl RankRef {
     }
 
     pub fn is_less(&self, other: &RankRef) -> bool {
-        return self.borrow().level < other.borrow().level;
+        self.borrow().level < other.borrow().level
     }
 }
 
@@ -175,7 +147,7 @@ pub fn number(text: &str) -> Result<i64, Bad> {
     let result = crn::parse_int(text);
     let t1 = match result {
         Ok(value) => value,
-        Err(error2) => return Err(Bad::new(text.to_owned(), 0).because(error2)),
+        Err(error2) => return Err(Bad::new(text.to_owned(), 0_i64).because(error2)),
     };
     Ok(t1)
 }
@@ -198,9 +170,9 @@ pub fn told(said: &crn::Shared<Vec<String>>, text: &str) -> Result<i64, Worse> {
         Ok(value) => value,
         Err(error4) => {
             let t6: String = "not ".to_owned() + text;
-            let said_ = said.borrow();
-            let t9: String = t6 + crn::item(&*said_, 0, 37);
-            drop(said_);
+            let said = said.borrow();
+            let t9: String = t6 + crn::item(&*said, 0, 37);
+            drop(said);
             return Err(Worse::new(t9).because(error4));
         }
     };
@@ -211,25 +183,14 @@ pub fn told(said: &crn::Shared<Vec<String>>, text: &str) -> Result<i64, Worse> {
 
 pub fn numbered(texts: &crn::Shared<Vec<String>>) -> Result<i64, Bad> {
     let mut total: i64 = 0;
-    let mut t6: i64 = 0;
-    let mut t8: i64 = 1;
-    while t6 < (texts.borrow().len() as i64) {
-        let texts_ = texts.borrow();
-        let t11: &str = crn::item(&*texts_, t6, 44);
-        t6 = (crn::int(t6) + 1_i64).at(44);
-        let t14: i64 = t8;
-        t8 = (crn::int(t8) + 1_i64).at(44);
-        let at: i64 = t14;
-        let text: &str = t11;
+    for (at, text) in (1_i64..).zip(texts.borrow().iter().map(String::as_str)) {
         if text == "skip" {
             continue;
         }
         if text == "stop" {
             break;
         }
-        let t21 =
-            crn::parse_int(text).map_err(|error| Bad::new(text.to_owned(), at).because(error))?;
-        drop(texts_);
+        let t21 = crn::parse_int(text).map_err(|error| Bad::new(text.to_owned(), at).because(error))?;
         total = (crn::int(total) + (crn::int(at) * t21).at(49)).at(49);
     }
     Ok(total)
@@ -246,17 +207,19 @@ pub fn try_all(texts: &crn::Shared<Vec<String>>) {
                 let result = either(text);
                 let t11 = match result {
                     Ok(value) => value,
-                    Err(error12) => match error12 {
-                        EitherError::Bad(error) => {
-                            break 'tried1 Failed1::Bad(error);
+                    Err(error12) => {
+                        match error12 {
+                            EitherError::Bad(error) => {
+                                break 'tried1 Failed1::Bad(error);
+                            }
+                            EitherError::Worse(error) => {
+                                break 'tried1 Failed1::Worse(error);
+                            }
                         }
-                        EitherError::Worse(error) => {
-                            break 'tried1 Failed1::Worse(error);
-                        }
-                    },
+                    }
                 };
-                let result_ = same(text);
-                let t13 = match result_ {
+                let result = same(text);
+                let t13 = match result {
                     Ok(value) => value,
                     Err(error14) => {
                         break 'tried1 Failed1::Bad(error14);
@@ -267,10 +230,10 @@ pub fn try_all(texts: &crn::Shared<Vec<String>>) {
             };
             match failed {
                 Failed1::Bad(error) => {
-                    println!("{} {} {}", "bad", error.text.as_str(), error.at);
+                    println!("bad {} {}", error.text.as_str(), error.at);
                 }
-                Failed1::Worse(error_) => {
-                    println!("{} {}", "worse", error_.text.as_str());
+                Failed1::Worse(error) => {
+                    println!("worse {}", error.text.as_str());
                 }
             }
         }
@@ -278,78 +241,36 @@ pub fn try_all(texts: &crn::Shared<Vec<String>>) {
 }
 
 pub fn fill(words: &crn::Shared<Vec<String>>) -> crn::Shared<Vec<String>> {
-    let mut found: Vec<String> = Vec::new();
-    let mut t6: i64 = 0;
-    let mut t8: i64 = 0;
-    while t6 < (words.borrow().len() as i64) {
-        let words_ = words.borrow();
-        let t11: &str = crn::item(&*words_, t6, 65);
-        t6 = (crn::int(t6) + 1_i64).at(65);
-        let t14: i64 = t8;
-        t8 = (crn::int(t8) + 1_i64).at(65);
-        let at: i64 = t14;
-        let word: &str = t11;
-        let t17: String = format!("{}:{}", at, word);
-        drop(words_);
-        found.push(t17);
-    }
+    let mut found: Vec<String> = (0_i64..).zip(words.borrow().iter().map(String::as_str)).map(|(at, word)| format!("{}:{}", at, word)).collect();
     found.push("end".to_owned());
     crn::shared(found)
 }
 
 pub fn twice(rows: &crn::Shared<Vec<crn::Shared<Vec<i64>>>>) -> crn::Shared<Vec<i64>> {
-    let counts: Vec<i64> = rows
-        .borrow()
-        .iter()
-        .map(|row| {
-            let t13: i64 = row.borrow().len() as i64;
-            t13
-        })
-        .collect();
-    let mut t14: Vec<i64> = Vec::new();
-    for count in counts.iter().copied() {
-        t14.push((crn::int(count) * 2_i64).at(73));
-    }
-    let more: Vec<i64> = t14;
+    let counts: Vec<i64> = rows.borrow().iter().map(|row| row.borrow().len() as i64).collect();
+    let more: Vec<i64> = counts.iter().copied().map(|count| (crn::int(count) * 2_i64).at(73)).collect();
     println!("{} {}", crn::repr(&counts), crn::repr(&more));
     crn::shared(counts)
 }
 
 pub fn sorting(turned: bool) {
-    let mut pairs: Vec<(String, i64)> = vec![
-        ("b".to_owned(), 2),
-        ("a".to_owned(), 2),
-        ("c".to_owned(), 1),
-        ("d".to_owned(), 3),
-    ];
+    let mut pairs: Vec<(String, i64)> = vec![("b".to_owned(), 2), ("a".to_owned(), 2), ("c".to_owned(), 1), ("d".to_owned(), 3)];
     let mut t22: Vec<(String, i64)> = pairs.to_vec();
     let t23: Vec<i64> = t22.iter().map(|one| one.1).collect();
     crn::sort_by_keys(&mut t22, t23, std::cmp::Ord::cmp);
     println!("{}", crn::repr(&t22));
     let mut t31: Vec<(String, i64)> = pairs.to_vec();
-    let t33: Vec<i64> = t31.iter().map(|one_| one_.1).collect();
+    let t33: Vec<i64> = t31.iter().map(|one| one.1).collect();
     crn::sort_by_keys(&mut t31, t33, |a, b| crn::order_any(b, a, 81));
     println!("{}", crn::repr(&t31));
     let mut t41: Vec<(String, i64)> = pairs.to_vec();
-    let t42: Vec<i64> = t41.iter().map(|one__| one__.1).collect();
-    crn::sort_by_keys(&mut t41, t42, |left, right| {
-        if turned {
-            crn::order_any(right, left, 82)
-        } else {
-            crn::order_any(left, right, 82)
-        }
-    });
+    let t42: Vec<i64> = t41.iter().map(|one| one.1).collect();
+    crn::sort_by_keys(&mut t41, t42, |left, right| if turned { crn::order_any(right, left, 82) } else { crn::order_any(left, right, 82) });
     println!("{}", crn::repr(&t41));
     println!("{}", crn::repr(&pairs));
     pairs.sort();
     println!("{}", crn::repr(&pairs));
-    pairs.sort_by(|left_, right_| {
-        if turned {
-            crn::order_any(right_, left_, 87)
-        } else {
-            crn::order_any(left_, right_, 87)
-        }
-    });
+    pairs.sort_by(|left, right| if turned { crn::order_any(right, left, 87) } else { crn::order_any(left, right, 87) });
     println!("{}", crn::repr(&pairs));
     let prices: crn::Shared<Vec<f64>> = crn::shared(vec![2.5, 0.5, 1.5]);
     let other: crn::Shared<Vec<f64>> = prices.clone();
@@ -357,35 +278,22 @@ pub fn sorting(turned: bool) {
     let mut t55: Vec<f64> = prices.borrow().to_vec();
     t55.sort_by(|a, b| crn::order(*a, *b, 93));
     println!("{} {}", crn::repr(&other), crn::repr(&t55));
-    let t58: Rank = Rank::new("x".to_owned(), 2);
-    let t61: Rank = Rank::new("y".to_owned(), 1);
+    let t58: Rank = Rank::new("x".to_owned(), 2_i64);
+    let t61: Rank = Rank::new("y".to_owned(), 1_i64);
     let mut ranks: Vec<RankRef> = vec![RankRef::from(t58), RankRef::from(t61)];
     {
         let mut sorting = std::mem::take(&mut ranks);
         sorting.sort_by(|a, b| crn::order_any(a, b, 96));
         crn::move_all(&mut sorting, &mut ranks, 96)
     };
-    let t63: Vec<String> = ranks
-        .iter()
-        .map(|one___| {
-            let one____ = one___.borrow();
-            one____.name.as_str().to_owned()
-        })
-        .collect();
+    let t63: Vec<String> = ranks.iter().map(|one| one.borrow().name.clone()).collect();
     println!("{}", crn::repr(&t63));
 }
 
 pub fn main() {
-    try_all(&crn::shared(vec![
-        "4".to_owned(),
-        "x".to_owned(),
-        "".to_owned(),
-    ]));
+    try_all(&crn::shared(vec!["4".to_owned(), "x".to_owned(), "".to_owned()]));
     let said: crn::Shared<Vec<String>> = crn::shared(vec!["!".to_owned()]);
-    for text in vec!["7".to_owned(), "q".to_owned()]
-        .iter()
-        .map(String::as_str)
-    {
+    for text in vec!["7".to_owned(), "q".to_owned()].iter().map(String::as_str) {
         'done1: {
             enum Failed1 {
                 Worse(Worse),
@@ -403,7 +311,7 @@ pub fn main() {
             };
             match failed {
                 Failed1::Worse(error) => {
-                    println!("{} {} {}", "worse", error.text.as_str(), crn::repr(&said));
+                    println!("worse {} {}", error.text.as_str(), crn::repr(&said));
                 }
             }
         }
@@ -416,9 +324,9 @@ pub fn main() {
             enum Failed2 {
                 Bad(Bad),
             }
-            let failed_: Failed2 = 'tried2: {
-                let result_ = numbered(texts);
-                let t45 = match result_ {
+            let failed: Failed2 = 'tried2: {
+                let result = numbered(texts);
+                let t45 = match result {
                     Ok(value) => value,
                     Err(error46) => {
                         break 'tried2 Failed2::Bad(error46);
@@ -427,9 +335,9 @@ pub fn main() {
                 println!("{}", t45);
                 break 'done2;
             };
-            match failed_ {
-                Failed2::Bad(error_) => {
-                    println!("{} {} {}", "bad", error_.text.as_str(), error_.at);
+            match failed {
+                Failed2::Bad(error) => {
+                    println!("bad {} {}", error.text.as_str(), error.at);
                 }
             }
         }
@@ -440,14 +348,7 @@ pub fn main() {
     let t58: Vec<i64> = vec![1];
     let t59: Vec<i64> = Vec::new();
     let t62: Vec<i64> = vec![2, 3];
-    println!(
-        "{}",
-        crn::repr(&twice(&crn::shared(vec![
-            crn::shared(t58),
-            crn::shared(t59),
-            crn::shared(t62)
-        ])))
-    );
+    println!("{}", crn::repr(&twice(&crn::shared(vec![crn::shared(t58), crn::shared(t59), crn::shared(t62)]))));
     sorting(true);
     sorting(false);
 }
@@ -461,6 +362,45 @@ mod crn {
         std::rc::Rc::new(std::cell::RefCell::new(value))
     }
 
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// The shortest text that is read as the same float again.
     pub fn float_text(number: f64) -> String {
         if !number.is_finite() {
@@ -470,9 +410,7 @@ mod crn {
         // As few digits as are needed. Of two texts that are as near, the last digit is even.
         let mut text = format!("{number:e}");
         let count = text.bytes().filter(u8::is_ascii_digit).count();
-        let end = text.find('e').map_or(0, |at| {
-            text[at..].bytes().filter(u8::is_ascii_digit).count()
-        });
+        let end = text.find('e').map_or(0, |at| text[at..].bytes().filter(u8::is_ascii_digit).count());
         let even = format!("{number:.*e}", count - end - 1);
         if even.parse() == Ok(number) {
             text = even;
@@ -540,9 +478,7 @@ mod crn {
         type Output = Int;
 
         fn neg(self) -> Int {
-            Int(self
-                .0
-                .and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
+            Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
     }
 
@@ -551,10 +487,7 @@ mod crn {
         let place = if at < 0 { at + all.len() as i64 } else { at };
         match usize::try_from(place).ok().and_then(|place| all.get(place)) {
             Some(item) => item,
-            None => panic!(
-                "main.crn:{line}: there is no item {at} in a list of {}",
-                all.len()
-            ),
+            None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
         }
     }
 
@@ -593,22 +526,18 @@ mod crn {
         let word = strip(text);
         let digits = word.strip_prefix(['+', '-']).unwrap_or(word);
 
-        let is_int = digits
-            .split('_')
-            .all(|part| !part.is_empty() && part.bytes().all(|one| one.is_ascii_digit()));
+        let is_int = digits.split('_').all(|part| {
+            !part.is_empty() && part.bytes().all(|one| one.is_ascii_digit())
+        });
         if !is_int {
-            return Err(ParseError {
-                message: format!("{text:?} is no int"),
-            });
+            return Err(ParseError { message: format!("{text:?} is no int") });
         }
 
         let number = match word.contains('_') {
             true => word.replace('_', "").parse(),
             false => word.parse(),
         };
-        number.map_err(|_| ParseError {
-            message: format!("{text:?} does not fit into int"),
-        })
+        number.map_err(|_| ParseError { message: format!("{text:?} does not fit into int") })
     }
 
     /// A value as it is written in a program.
@@ -675,11 +604,7 @@ mod crn {
 
     impl Repr for str {
         fn write(&self, out: &mut String) {
-            let quote = if self.contains('\'') && !self.contains('"') {
-                '"'
-            } else {
-                '\''
-            };
+            let quote = if self.contains('\'') && !self.contains('"') { '"' } else { '\'' };
 
             out.push(quote);
             for one in self.chars() {

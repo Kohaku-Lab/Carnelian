@@ -8,16 +8,30 @@ pub struct Point {
     pub y: f64,
 }
 
+pub type PointRef = crn::Ref<Point>;
+
 impl Point {
     pub fn new(x: f64, y: f64) -> Self {
         Self { x, y }
     }
 }
 
-#[derive(Debug)]
+impl PointRef {
+    pub fn new(x: f64, y: f64) -> Self {
+        Point::new(x, y).into()
+    }
+}
+
+impl carnelian_std::Apart for Point {
+    fn apart(&self) -> Self {
+        Self { x: carnelian_std::Apart::apart(&self.x), y: carnelian_std::Apart::apart(&self.y) }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct OutOfRange {
     pub at: i64,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl OutOfRange {
@@ -27,8 +41,8 @@ impl OutOfRange {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
@@ -48,7 +62,7 @@ impl std::error::Error for OutOfRange {
 #[derive(Debug)]
 pub enum ByteAtError {
     OutOfRange(OutOfRange),
-    ParseError(ParseError),
+    ParseError(crn::ParseError),
 }
 
 impl std::fmt::Display for ByteAtError {
@@ -75,8 +89,8 @@ impl From<OutOfRange> for ByteAtError {
     }
 }
 
-impl From<ParseError> for ByteAtError {
-    fn from(error: ParseError) -> Self {
+impl From<crn::ParseError> for ByteAtError {
+    fn from(error: crn::ParseError) -> Self {
         ByteAtError::ParseError(error)
     }
 }
@@ -105,10 +119,10 @@ pub fn byte_at(text: &str, at: i64) -> Result<i64, ByteAtError> {
 }
 
 pub fn moved(points: &[Point]) -> f64 {
-    let mut own = points.to_vec();
-    move_all(&mut own, 1.0);
-    let _ = crn::item(&own, 0, 39);
-    energy(&[crn::item(&own, 0, 40).x, crn::item(&own, 0, 40).y])
+    let mut own: Vec<Point> = points.iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>();
+    move_all(&mut own, 1.0_f64);
+    let first = crn::item(&own, 0, 39);
+    energy(&vec![first.x, first.y])
 }
 
 /// A text of Rust keeps every space, also at the end of a line.
@@ -125,6 +139,82 @@ c
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
+    impl<T> From<Ref<T>> for Shared<T> {
+        /// The shared pointer without the handle.
+        fn from(object: Ref<T>) -> Self { object.0 }
+    }
+
+    impl<T> carnelian_std::own::At<T> for Ref<T> {
+        /// The data to read.
+        fn borrow(&self) -> carnelian_std::own::Looking<'_, T> {
+            carnelian_std::own::At::borrow(&self.0)
+        }
+
+        /// The data to change.
+        fn borrow_mut(&self) -> carnelian_std::own::Changing<'_, T> {
+            carnelian_std::own::At::borrow_mut(&self.0)
+        }
+
+        /// The position of this object.
+        fn trail(&self) -> Option<carnelian_std::own::Trail<'_>> {
+            carnelian_std::own::At::trail(&self.0)
+        }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
+        /// A handle that shares nothing with this one.
+        fn apart(&self) -> Self {
+            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        }
+    }
+
     /// An item, counted from the end when `at` is negative, or a stop that names the line.
     pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {
         let place = if at < 0 { at + all.len() as i64 } else { at };

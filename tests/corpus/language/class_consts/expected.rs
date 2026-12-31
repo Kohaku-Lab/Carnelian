@@ -4,183 +4,258 @@
 
 pub const A: i64 = 1;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Base {
 }
 
+pub type BaseRef = crn::Ref<Base>;
+
 impl Base {
-    pub const A: i64 = 2;
-
-    pub const B: i64 = 6;
-
-    pub fn tags() -> &'static Vec<String> {
-        static VALUE: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| vec!["a".to_owned(), "b".to_owned()]);
-        &VALUE
-    }
-
     pub fn new() -> Self {
         Self {}
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+impl BaseRef {
+    pub fn new() -> Self {
+        Base::new().into()
+    }
+    pub const A: i64 = 2;
+
+    pub const B: i64 = 6;
+
+    #[allow(non_snake_case)]
+    pub fn TAGS() -> crn::Shared<Vec<String>> {
+        std::thread_local! {
+            static VALUE: std::mem::ManuallyDrop<crn::Shared<Vec<String>>> = {
+                {
+                    static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+
+                    let here = std::thread::current().id();
+                    if *OWNER.get_or_init(|| here) != here {
+                        panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
+                    }
+                }
+                std::mem::ManuallyDrop::new(crn::shared(vec!["a".to_owned(), "b".to_owned()]))
+            };
+        }
+        VALUE.with(|value| <crn::Shared<Vec<String>>>::clone(value))
+    }
+
+}
+
+impl Default for Base {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Child {
     pub n: i64,
 }
 
+pub type ChildRef = crn::Ref<Child>;
+
 impl Child {
-    pub const A: i64 = Base::A;
+    pub fn new(n: i64) -> Self {
+        Self { n }
+    }
+}
 
-    pub const B: i64 = Base::B;
+impl ChildRef {
+    pub fn new(n: i64) -> Self {
+        Child::new(n).into()
+    }
+    pub const A: i64 = BaseRef::A;
 
-    pub fn tags() -> &'static Vec<String> {
-        Base::tags()
+    pub const B: i64 = BaseRef::B;
+
+    #[allow(non_snake_case)]
+    pub fn TAGS() -> crn::Shared<Vec<String>> {
+        BaseRef::TAGS()
     }
 
     pub const DOUBLE: i64 = 4;
 
-    pub fn new(n: i64) -> Self {
-        Self { n }
-    }
 
     pub fn more(&self, x: i64) -> (i64, i64, i64) {
-        (x, A, Child::A)
+        (x, A, ChildRef::A)
     }
 }
 
 impl Default for Child {
     fn default() -> Self {
-        Self::new(Child::A)
+        Self::new(child_default_n())
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Grandchild {
     pub n: i64,
 }
 
+pub type GrandchildRef = crn::Ref<Grandchild>;
+
 impl Grandchild {
-    pub const DOUBLE: i64 = Child::DOUBLE;
+    pub fn new(n: i64) -> Self {
+        Self { n }
+    }
+}
 
-    pub const B: i64 = Child::B;
+impl GrandchildRef {
+    pub fn new(n: i64) -> Self {
+        Grandchild::new(n).into()
+    }
+    pub const DOUBLE: i64 = ChildRef::DOUBLE;
 
-    pub fn tags() -> &'static Vec<String> {
-        Child::tags()
+    pub const B: i64 = ChildRef::B;
+
+    #[allow(non_snake_case)]
+    pub fn TAGS() -> crn::Shared<Vec<String>> {
+        ChildRef::TAGS()
     }
 
     pub const A: i64 = 5;
 
-    pub fn new(n: i64) -> Self {
-        Self { n }
-    }
 
+    #[allow(dead_code)]
     pub fn more(&self, x: i64) -> (i64, i64, i64) {
-        (x, A, Grandchild::A)
+        (x, A, GrandchildRef::A)
     }
 }
 
 impl Default for Grandchild {
     fn default() -> Self {
-        Self::new(Child::A)
-    }
-}
-
-/// What every kind of `Base` can do.
-pub trait AnyBase: std::fmt::Debug + AnyBaseCopy + 'static {
-}
-
-/// Lets a `Box` of any `AnyBase` be copied.
-pub trait AnyBaseCopy {
-    fn boxed_any_base(&self) -> Box<dyn AnyBase>;
-}
-
-impl<T: AnyBase + Clone> AnyBaseCopy for T {
-    fn boxed_any_base(&self) -> Box<dyn AnyBase> {
-        Box::new(self.clone())
-    }
-}
-
-impl Clone for Box<dyn AnyBase> {
-    fn clone(&self) -> Self {
-        self.as_ref().boxed_any_base()
-    }
-}
-
-impl AnyBase for Base {
-}
-
-impl AnyBase for Child {
-}
-
-impl AnyBase for Grandchild {
-}
-
-/// What every kind of `Child` can do.
-pub trait AnyChild: std::fmt::Debug + AnyChildCopy + 'static {
-    fn n(&self) -> i64;
-    fn more(&self, x: i64) -> (i64, i64, i64);
-}
-
-/// Lets a `Box` of any `AnyChild` be copied.
-pub trait AnyChildCopy {
-    fn boxed_any_child(&self) -> Box<dyn AnyChild>;
-}
-
-impl<T: AnyChild + Clone> AnyChildCopy for T {
-    fn boxed_any_child(&self) -> Box<dyn AnyChild> {
-        Box::new(self.clone())
-    }
-}
-
-impl Clone for Box<dyn AnyChild> {
-    fn clone(&self) -> Self {
-        self.as_ref().boxed_any_child()
-    }
-}
-
-impl AnyChild for Child {
-    fn n(&self) -> i64 {
-        self.n
-    }
-    fn more(&self, x: i64) -> (i64, i64, i64) {
-        Child::more(self, x)
-    }
-}
-
-impl AnyChild for Grandchild {
-    fn n(&self) -> i64 {
-        self.n
-    }
-    fn more(&self, x: i64) -> (i64, i64, i64) {
-        Grandchild::more(self, x)
+        Self::new(child_default_n())
     }
 }
 
 #[cfg(test)]
 #[test]
 pub fn test_class_body_const_scope() {
-    crn::check(&Base::B, &6_i64, |a, b| a == b, "main.crn:25: assert Base.B == 6");
-    crn::check(&Child::A, &2_i64, |a, b| a == b, "main.crn:26: assert Child.A == 2");
-    crn::check(&Child::DOUBLE, &4_i64, |a, b| a == b, "main.crn:27: assert Child.DOUBLE == 4");
-    crn::check(Child::tags().as_slice(), vec!["a".to_owned(), "b".to_owned()].as_slice(), |a, b| a == b, "main.crn:28: assert Child.TAGS == [\"a\", \"b\"]");
-    let child = Child::new(Child::A);
-    crn::check(&child.n, &2_i64, |a, b| a == b, "main.crn:30: assert child.n == 2");
-    crn::check(&child.more(Child::A), &(2, 1, 2), |a, b| a == b, "main.crn:31: assert child.more() == (2, 1, 2)");
-    crn::check(&Grandchild::new(Child::A).n, &2_i64, |a, b| a == b, "main.crn:32: assert Grandchild().n == 2");
-    crn::check(&Grandchild::new(Child::A).more(Child::A), &(2, 1, 5), |a, b| a == b, "main.crn:33: assert Grandchild().more() == (2, 1, 5)");
+    let t1: i64 = BaseRef::B;
+    let t2: i64 = 6;
+    assert!(
+        t1 == t2,
+        "main.crn:25: assert Base.B == 6\n  left = {}, right = {}",
+        crn::repr(&t1),
+        crn::repr(&t2),
+    );
+    let t6: i64 = ChildRef::A;
+    let t7: i64 = 2;
+    assert!(
+        t6 == t7,
+        "main.crn:26: assert Child.A == 2\n  left = {}, right = {}",
+        crn::repr(&t6),
+        crn::repr(&t7),
+    );
+    let t11: i64 = ChildRef::DOUBLE;
+    let t12: i64 = 4;
+    assert!(
+        t11 == t12,
+        "main.crn:27: assert Child.DOUBLE == 4\n  left = {}, right = {}",
+        crn::repr(&t11),
+        crn::repr(&t12),
+    );
+    let t16: crn::Shared<Vec<String>> = ChildRef::TAGS();
+    let t19: Vec<String> = vec!["a".to_owned(), "b".to_owned()];
+    assert!(
+        *t16.borrow() == t19,
+        "main.crn:28: assert Child.TAGS == [\"a\", \"b\"]\n  left = {}, right = {}",
+        crn::repr(&t16),
+        crn::repr(&t19),
+    );
+    let child: ChildRef = ChildRef::new(child_default_n());
+    let t25: i64 = child.borrow().n;
+    let t26: i64 = 2;
+    assert!(
+        t25 == t26,
+        "main.crn:30: assert child.n == 2\n  left = {}, right = {}",
+        crn::repr(&t25),
+        crn::repr(&t26),
+    );
+    let t31: (i64, i64, i64) = child.more(child_more_default_x());
+    let t35: (i64, i64, i64) = (2, 1, 2);
+    assert!(
+        t31 == t35,
+        "main.crn:31: assert child.more() == (2, 1, 2)\n  left = {}, right = {}",
+        crn::repr(&t31),
+        crn::repr(&t35),
+    );
+    let t41: i64 = Grandchild::new(child_default_n()).n;
+    let t42: i64 = 2;
+    assert!(
+        t41 == t42,
+        "main.crn:32: assert Grandchild().n == 2\n  left = {}, right = {}",
+        crn::repr(&t41),
+        crn::repr(&t42),
+    );
+    let t49: (i64, i64, i64) = GrandchildRef::new(child_default_n()).more(child_more_default_x());
+    let t53: (i64, i64, i64) = (2, 1, 5);
+    assert!(
+        t49 == t53,
+        "main.crn:33: assert Grandchild().more() == (2, 1, 5)\n  left = {}, right = {}",
+        crn::repr(&t49),
+        crn::repr(&t53),
+    );
+}
+
+pub fn child_default_n() -> i64 {
+    ChildRef::A
+}
+
+pub fn child_more_default_x() -> i64 {
+    ChildRef::A
 }
 
 #[allow(dead_code)]
 mod crn {
-    /// Check a pair and show both values if the comparison fails.
-    #[track_caller]
-    pub fn check<A: Repr + ?Sized, B: Repr + ?Sized>(
-        left: &A,
-        right: &B,
-        holds: impl FnOnce(&A, &B) -> bool,
-        line: &str,
-    ) {
-        assert!(holds(left, right), "{line}\n  left = {}, right = {}", repr(left), repr(right));
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
     }
 
     /// A value as it is written in a program.
@@ -224,6 +299,12 @@ mod crn {
     impl<T: Repr> Repr for Vec<T> {
         fn write(&self, out: &mut String) {
             self.as_slice().write(out);
+        }
+    }
+
+    impl<T: Repr> Repr for Shared<T> {
+        fn write(&self, out: &mut String) {
+            self.borrow().write(out);
         }
     }
 

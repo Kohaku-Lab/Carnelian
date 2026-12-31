@@ -1,10 +1,12 @@
 // Made by Carnelian from main.crn. Change that file, not this one.
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Pair {
     pub first: i64,
     pub second: String,
 }
+
+pub type PairRef = crn::Ref<Pair>;
 
 impl Pair {
     pub fn new(first: i64, second: String) -> Self {
@@ -12,25 +14,78 @@ impl Pair {
     }
 }
 
+impl PairRef {
+    pub fn new(first: i64, second: String) -> Self {
+        Pair::new(first, second).into()
+    }
+}
+
 pub fn one(number: i64) -> i64 {
-    (crn::int(number) + 1).at(7)
+    (crn::int(number) + 1_i64).at(7)
 }
 
 pub fn text() -> String {
     "t".to_owned()
 }
 
-pub fn written_order(numbers: &[i64]) -> Pair {
-    let second = text();
-    let first = one(*crn::item(numbers, 0, 16));
-    Pair::new(first, second)
+pub fn written_order(numbers: &[i64]) -> PairRef {
+    let second: String = text();
+    let first: i64 = one(*crn::item(numbers, 0, 16));
+    PairRef::from(Pair::new(first, second))
 }
 
-pub fn nothing_to_wait_for(n: i64) -> Pair {
-    Pair::new(one(n), "s".to_owned())
+pub fn nothing_to_wait_for(n: i64) -> PairRef {
+    PairRef::from(Pair::new(one(n), "s".to_owned()))
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 

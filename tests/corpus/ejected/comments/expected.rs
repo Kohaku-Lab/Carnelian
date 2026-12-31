@@ -11,23 +11,31 @@ pub struct Item {
     pub count: i64,
 }
 
+pub type ItemRef = crn::Ref<Item>;
+
 impl Item {
     pub fn new(price: f64, count: i64) -> Self {
         Self { price, count }
+    }
+}
+
+impl ItemRef {
+    pub fn new(price: f64, count: i64) -> Self {
+        Item::new(price, count).into()
     }
 
     // All of them together.
     pub fn value(&self) -> f64 {
         // A comment above a line.
-        self.price * self.count as f64
+        self.borrow().price * (self.borrow().count as f64)
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct NoPrice {
     // What it was asked for.
     pub name: String,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl NoPrice {
@@ -37,30 +45,21 @@ impl NoPrice {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
 
 impl std::fmt::Display for NoPrice {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(&crn::repr(self))
+        write!(out, "NoPrice(name={})", crn::repr(&self.name))
     }
 }
 
 impl std::error::Error for NoPrice {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
-
-impl crn::Repr for NoPrice {
-    fn write(&self, out: &mut String) {
-        *out += "NoPrice(";
-        *out += "name=";
-        crn::Repr::write(&self.name, out);
-        *out += ")";
     }
 }
 
@@ -76,9 +75,9 @@ pub fn sign(at: i64) -> String {
     }
 }
 
-pub fn sum_of(items: &[Item]) -> f64 {
-    let mut total = 0.0;
-    for item in items {
+pub fn sum_of(items: &crn::Shared<Vec<ItemRef>>) -> f64 {
+    let mut total: f64 = 0.0;
+    for item in items.borrow().iter() {
         total = total + item.value();
     }
     // At the end of a loop.
@@ -86,12 +85,12 @@ pub fn sum_of(items: &[Item]) -> f64 {
     // At the end of a function.
 }
 
-pub fn written(names: &[String], at: i64) -> String {
-    let text = "# this is no comment";
+pub fn written(names: &crn::Shared<Vec<String>>, at: i64) -> String {
+    let text: &str = "# this is no comment";
+    let names_of: Vec<String> = names.borrow().to_vec();
     // as it is
-    let names_of = names.iter().collect::<Vec<_>>();
     // The last word.
-    format!("{}{text}", *crn::item(&names_of, at))
+    crn::item(&names_of, at).to_owned() + text
 }
 
 pub fn own(count: i64) -> i64 {
@@ -100,6 +99,45 @@ pub fn own(count: i64) -> i64 {
 }
 
 mod crn {
+    #[cfg(feature = "python")]
+    pub use carnelian_std::shared::python::{Shared, shared, place};
+    #[cfg(not(feature = "python"))]
+    pub use carnelian_std::shared::plain::{Shared, shared, place};
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// An item, counted from the end when `at` is negative, or a stop that names the line.
     #[track_caller]
     pub fn item<T>(all: &[T], at: i64) -> &T {
@@ -182,6 +220,7 @@ pub mod python {
 
     /// Adds the classes, errors and functions of this file.
     pub fn add_to(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {
+        carnelian_std::shared::python::own(module.py())?;
         module.add_function(pyo3::wrap_pyfunction!(call_sign, module)?)?;
         Ok(())
     }
@@ -566,6 +605,25 @@ pub mod python {
                 return false;
             };
             items.flatten().any(|one| holds_it(&one, object))
+        }
+        pub use carnelian_std::shared::python::{shared, Shared};
+        pub use self::shared as held;
+
+        /// The address of a collection retained by this call.
+        fn place<T>(value: &Shared<T>) -> usize {
+            carnelian_std::shared::python::place(value) as usize
+        }
+
+        impl<T: FromPython> FromPython for Shared<T> {
+            fn from_python(given: &Bound<'_, PyAny>) -> PyResult<Self> {
+                Ok(held(T::from_python(given)?))
+            }
+        }
+
+        impl<T: ToPython> ToPython for Shared<T> {
+            fn to_python(&self, py: Python<'_>, owns: Owns) -> PyResult<Py<PyAny>> {
+                self.borrow().to_python(py, owns)
+            }
         }
     }
 }

@@ -2,46 +2,38 @@
 
 //! Methods that types of the language get.
 
-pub trait Shape: std::fmt::Debug + ShapeCopy + 'static {
+pub trait Shape: std::fmt::Debug + 'static {
     fn area(&self) -> f64;
 
     fn twice(&self) -> f64 {
-        self.area() * 2.0
+        self.area() * 2.0_f64
     }
 }
 
-/// Lets a `Box` of any `Shape` be copied.
-pub trait ShapeCopy {
-    fn boxed_shape(&self) -> Box<dyn Shape>;
-}
-
-impl<T: Shape + Clone> ShapeCopy for T {
-    fn boxed_shape(&self) -> Box<dyn Shape> {
-        Box::new(self.clone())
-    }
-}
-
-impl Clone for Box<dyn Shape> {
-    fn clone(&self) -> Self {
-        self.as_ref().boxed_shape()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Tally {
     pub count: i64,
 }
+
+pub type TallyRef = crn::Ref<Tally>;
 
 impl Tally {
     pub fn new(count: i64) -> Self {
         Self { count }
     }
+}
+
+impl TallyRef {
+    pub fn new(count: i64) -> Self {
+        Tally::new(count).into()
+    }
 
     #[allow(dead_code)]
-    pub fn enter(&mut self) {}
+    pub fn enter(&self) {}
 
-    pub fn exit(&mut self) {
-        println!("counted {}", self.count);
+    pub fn exit(&self) {
+        let t2: i64 = self.borrow().count;
+        println!("counted {}", t2);
     }
 }
 
@@ -53,11 +45,13 @@ trait IntMethods {
 
 impl IntMethods for i64 {
     fn is_even(&self) -> bool {
-        i64::rem_euclid(*self, 2) == 0
+        let this = *self;
+        (crn::int(this) % 2_i64).at(13) == 0
     }
 
     fn plus(&self, other: i64) -> i64 {
-        (crn::int(*self) + other).at(16)
+        let this = *self;
+        (crn::int(this) + other).at(16)
     }
 }
 
@@ -69,23 +63,24 @@ trait StrMethods {
 
 impl StrMethods for String {
     fn loud(&self) -> String {
-        format!("{}!", self.to_uppercase())
+        self.to_uppercase() + "!"
     }
 
     fn first_word(&self) -> String {
-        crn::piece(&crn::cut(self, " ", 24), 0, 24).to_owned()
+        crn::item(&crn::split_n(self, Some(" ".to_owned()).as_deref(), -1, false, 24), 0, 24).to_owned()
     }
 }
 
 impl Shape for i64 {
     fn area(&self) -> f64 {
-        (crn::int(*self) * *self).at(29) as f64
+        let this = *self;
+        (crn::int(this) * this).at(29) as f64
     }
 }
 
 impl Shape for String {
     fn area(&self) -> f64 {
-        self.chars().count() as i64 as f64
+        (self.chars().count() as i64) as f64
     }
 }
 
@@ -95,85 +90,104 @@ trait FloatMethods {
 }
 
 impl FloatMethods for f64 {
-    #[allow(unused_assignments)]
     fn halves(&self) -> i64 {
-        let mut rest = *self;
-        let mut held = Tally::new(0);
-        let left: i64 = 'left1: {
-            while rest > 1.0 {
-                rest = crn::divide(rest, 2.0, 60);
-                held.count = (crn::int(held.count) + 1).at(61);
+        let this = *self;
+        let mut rest: f64 = this;
+        let held: TallyRef = TallyRef::new(0_i64);
+        let tally: TallyRef = held.clone();
+        while rest > 1.0 {
+            rest = crn::divide(rest, 2.0_f64, 60);
+            {
+                let count = &mut tally.borrow_mut().count;
+                *count = (crn::int(*count) + 1_i64).at(61);
             }
-            break 'left1 held.count;
-        };
+        }
+        let given = tally.borrow().count;
         held.exit();
-        left
+        given
     }
 }
 
-pub fn areas(shapes: &[Box<dyn Shape>]) -> Vec<f64> {
+pub fn areas(shapes: &[std::rc::Rc<dyn Shape>]) -> Vec<f64> {
     shapes.iter().map(|shape| shape.area()).collect()
 }
 
 pub fn largest<T: Clone + Shape>(items: &[T]) -> f64 {
-    let mut best = crn::best::<f64>();
-    for item in items {
-        best.consider(item.area(), |&a, &b| b.partial_cmp(&a));
-    }
-    best.finish(42)
+    let t2: Vec<f64> = items.iter().map(|item| item.area()).collect();
+    crn::first(&t2, 42, |a, b| crn::order(*b, *a, 42)).clone()
 }
 
 pub fn main() {
-    let eight = 8.0;
-    println!("{}", FloatMethods::halves(&eight));
-    let n = 4;
-    println!("{} {} {}", crn::bool_text(IntMethods::is_even(&n)), crn::bool_text(IntMethods::is_even(&IntMethods::plus(&n, 3))), IntMethods::plus(&IntMethods::plus(&n, 1), 2));
-    let text = "two words";
-    println!("{} {} {}", StrMethods::loud(&text.to_owned()), StrMethods::loud(&"x".to_owned()), StrMethods::loud(&StrMethods::first_word(&text.to_owned())));
-    println!("{} {} {}", crn::repr(&areas(&[Box::new(n) as Box<dyn Shape>, Box::new(text.to_owned()) as Box<dyn Shape>, Box::new(3_i64) as Box<dyn Shape>])), crn::float_text(largest::<i64>(&[1, 2, 3])), crn::float_text(largest(&["a".to_owned(), "bcd".to_owned()])));
-    println!("{} {}", crn::float_text(n.twice()), crn::float_text(text.to_owned().twice()));
-    for word in ["a b".to_owned(), "c".to_owned()] {
-        println!("{} {}", StrMethods::loud(&word), StrMethods::first_word(&word));
+    let eight: f64 = 8.0;
+    println!("{}", eight.halves());
+    let n: i64 = 4;
+    let t7: bool = n.is_even();
+    let t10: bool = n.plus(3).is_even();
+    let t14: i64 = n.plus(1).plus(2);
+    println!("{} {} {}", crn::bool_text(t7), crn::bool_text(t10), t14);
+    let text: &str = "two words";
+    println!("{} {} {}", text.to_owned().loud().as_str(), "x".to_owned().loud().as_str(), text.to_owned().first_word().loud().as_str());
+    let t21: std::rc::Rc<dyn Shape> = std::rc::Rc::<i64>::new(n) as std::rc::Rc<dyn Shape>;
+    let t22: std::rc::Rc<dyn Shape> = std::rc::Rc::new(text.to_owned()) as std::rc::Rc<dyn Shape>;
+    let t24: std::rc::Rc<dyn Shape> = std::rc::Rc::<i64>::new(3_i64) as std::rc::Rc<dyn Shape>;
+    let t25: Vec<std::rc::Rc<dyn Shape>> = vec![t21, t22, t24];
+    let t27: Vec<f64> = areas(&t25);
+    let t32: f64 = largest(&vec![1, 2, 3]);
+    let t36: f64 = largest(&vec!["a".to_owned(), "bcd".to_owned()]);
+    println!("{} {} {}", crn::repr(&t27), crn::float_text(t32), crn::float_text(t36));
+    let t37: f64 = n.twice();
+    let t38: f64 = text.to_owned().twice();
+    println!("{} {}", crn::float_text(t37), crn::float_text(t38));
+    for word in vec!["a b".to_owned(), "c".to_owned()].iter().map(String::as_str) {
+        println!("{} {}", word.to_owned().loud().as_str(), word.to_owned().first_word().as_str());
     }
 }
 
 mod crn {
-    /// The first of the best items so far, and whether any comparison failed.
-    pub struct Best<T> {
-        item: Option<T>,
-        unordered: bool,
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
     }
 
-    /// Begins a search for a minimum or a maximum.
-    pub fn best<T>() -> Best<T> {
-        Best { item: None, unordered: false }
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
     }
 
-    impl<T> Best<T> {
-        /// Keeps the next item only if it comes before the current one.
-        pub fn consider<R>(&mut self, item: T, order: impl Fn(&T, &T) -> R)
-        where
-            R: Into<Option<std::cmp::Ordering>>,
-        {
-            if let Some(old) = &self.item {
-                match order(&item, old).into() {
-                    Some(value) if value.is_lt() => {}
-                    Some(_) => return,
-                    None => self.unordered = true,
-                }
-            }
-            self.item = Some(item);
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
         }
+    }
 
-        /// Gives the best item, or stops if the items had no order or there were none.
-        pub fn finish(self, line: u32) -> T {
-            if self.unordered {
-                panic!("main.crn:{line}: NaN has no order");
-            }
-            match self.item {
-                Some(item) => item,
-                None => panic!("main.crn:{line}: the list is empty"),
-            }
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
         }
     }
 
@@ -182,20 +196,21 @@ mod crn {
         if value { "True" } else { "False" }
     }
 
-    /// What stands between every `between`, or a stop that names the line when that is empty.
-    pub fn cut<'a>(text: &'a str, between: &str, line: u32) -> Vec<&'a str> {
-        if between.is_empty() {
-            panic!("main.crn:{line}: there is nothing to split at");
-        }
-        text.split(between).collect()
-    }
-
     /// `a / b`, or a stop that names the line when `b` is 0.
     pub fn divide(a: f64, b: f64, line: u32) -> f64 {
         if b == 0.0 {
             panic!("main.crn:{line}: division by zero");
         }
         a / b
+    }
+
+    /// The first value that no other comes before, or a stop that names the line when there is none.
+    pub fn first<T: Copy>(all: impl IntoIterator<Item = T>, line: u32, order: impl Fn(T, T) -> std::cmp::Ordering) -> T {
+        let best = all.into_iter().reduce(|best, one| if order(one, best).is_lt() { one } else { best });
+        match best {
+            Some(best) => best,
+            None => panic!("main.crn:{line}: the list is empty"),
+        }
     }
 
     /// The shortest text that is read as the same float again.
@@ -279,6 +294,46 @@ mod crn {
         }
     }
 
+    /// `a / b`, rounded down.
+    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
+        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
+    }
+
+    /// What is left of `a` after that, which has the sign of `b`.
+    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let rest = a.wrapping_rem(b);
+        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
+    }
+
+    steps! {
+        Div div whole_part;
+        Rem rem rest;
+    }
+
+    /// An item, counted from the end when `at` is negative, or a stop that names the line.
+    pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {
+        let place = if at < 0 { at + all.len() as i64 } else { at };
+        match usize::try_from(place).ok().and_then(|place| all.get(place)) {
+            Some(item) => item,
+            None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
+        }
+    }
+
+    /// The order of two floats, or a stop that names the line when one is NaN.
+    pub fn order(a: f64, b: f64, line: u32) -> std::cmp::Ordering {
+        match a.partial_cmp(&b) {
+            Some(order) => order,
+            None => panic!("main.crn:{line}: NaN has no order"),
+        }
+    }
+
     /// A value as it is written in a program.
     pub fn repr<T: Repr + ?Sized>(value: &T) -> String {
         let mut out = String::new();
@@ -323,12 +378,92 @@ mod crn {
         }
     }
 
-    /// A piece, counted from the end when `at` is negative, or a stop that names the line.
-    pub fn piece<'a>(all: &[&'a str], at: i64, line: u32) -> &'a str {
-        let place = if at < 0 { at + all.len() as i64 } else { at };
-        match usize::try_from(place).ok().and_then(|place| all.get(place)) {
-            Some(piece) => piece,
-            None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
+    impl<T: Repr> Repr for Shared<T> {
+        fn write(&self, out: &mut String) {
+            self.borrow().write(out);
         }
+    }
+
+    /// Splits `text` at `between` (or whitespace when `None`), at most `max` times.
+    pub fn split_n(
+        text: &str,
+        between: Option<&str>,
+        max: i64,
+        from_right: bool,
+        line: u32,
+    ) -> Vec<String> {
+        let Some(sep) = between else {
+            return split_space_n(text, max, from_right);
+        };
+
+        if sep.is_empty() {
+            panic!("main.crn:{line}: there is nothing to split at");
+        }
+
+        let limit = usize::try_from(max).map_or(usize::MAX, |max| max.saturating_add(1));
+        if !from_right {
+            return text.splitn(limit, sep).map(String::from).collect();
+        }
+        let mut out: Vec<String> = text.rsplitn(limit, sep).map(String::from).collect();
+        out.reverse();
+        out
+    }
+
+    /// Splits `text` on runs of whitespace from either side, at most `max` times.
+    fn split_space_n(text: &str, max: i64, from_right: bool) -> Vec<String> {
+        if max < 0 {
+            return words(text).into_iter().map(String::from).collect();
+        }
+
+        let is_space = |one: char| one.is_whitespace() || ('\x1c'..='\x1f').contains(&one);
+        let mut out = Vec::new();
+        let mut left = if from_right {
+            text.trim_end_matches(is_space)
+        } else {
+            text.trim_start_matches(is_space)
+        };
+
+        for _ in 0..max {
+            let found = if from_right { left.rfind(is_space) } else { left.find(is_space) };
+            let Some(at) = found else { break };
+
+            if from_right {
+                let len = left[at..].chars().next().map_or(1, char::len_utf8);
+                out.push(left[at + len..].to_owned());
+                left = left[..at].trim_end_matches(is_space);
+            } else {
+                out.push(left[..at].to_owned());
+                left = left[at..].trim_start_matches(is_space);
+            }
+        }
+
+        if !left.is_empty() {
+            out.push(left.to_owned());
+        }
+        if from_right {
+            out.reverse();
+        }
+        out
+    }
+
+    /// The pieces of a text between its space.
+    pub fn words(text: &str) -> Vec<&str> {
+        let is_space = |one: char| match one {
+            '\t'..='\r' | '\x1c'..=' ' => true,
+            _ => one > '\x7f' && one.is_whitespace(),
+        };
+
+        // Most lines have no more words than there is room for here.
+        let (mut found, mut from) = (Vec::with_capacity(8), 0);
+        for (at, one) in text.char_indices().filter(|(_, one)| is_space(*one)) {
+            if from < at {
+                found.push(&text[from..at]);
+            }
+            from = at + one.len_utf8();
+        }
+        if from < text.len() {
+            found.push(&text[from..]);
+        }
+        found
     }
 }

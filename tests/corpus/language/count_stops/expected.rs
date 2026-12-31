@@ -2,17 +2,25 @@
 
 //! Comprehensions counted with len() still evaluate elements that may stop.
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Boxed {
     pub value: i64,
 }
 
-impl Boxed {
-    pub const TAG: i64 = 7;
+pub type BoxedRef = crn::Ref<Boxed>;
 
+impl Boxed {
     pub fn new(value: i64) -> Self {
         Self { value }
     }
+}
+
+impl BoxedRef {
+    pub fn new(value: i64) -> Self {
+        Boxed::new(value).into()
+    }
+    pub const TAG: i64 = 7;
+
 
     pub fn make() -> i64 {
         9
@@ -20,62 +28,113 @@ impl Boxed {
 }
 
 pub fn count_div(xs: &[i64]) -> i64 {
-    let mut count = 0_i64;
-    for &i in xs {
-        let _ = (crn::int(10) / i).at(14);
-        count = count + 1;
-    }
-    count
+    let t2: Vec<i64> = xs.iter().copied().map(|i| (crn::int(10_i64) / i).at(14)).collect();
+    t2.len() as i64
 }
 
 pub fn count_index(words: &[String], n: i64) -> i64 {
-    let mut count = 0_i64;
-    for i in 0..n {
-        let _ = crn::item(words, i, 18);
-        count = count + 1;
+    let mut t3: Vec<String> = Vec::new();
+    for i in 0_i64..n {
+        t3.push(crn::item(words, i, 18).to_owned());
     }
-    count
+    t3.len() as i64
 }
 
 pub fn count_key(prices: &carnelian_std::Dict<String, i64>, keys: &[String]) -> i64 {
-    let mut count = 0_i64;
-    for k in keys {
-        let _ = *crn::entry(prices, k.as_str(), 22);
-        count = count + 1;
-    }
-    count
+    let t3: Vec<i64> = keys.iter().map(String::as_str).map(|k| *crn::entry(prices, k, 22)).collect();
+    t3.len() as i64
 }
 
 pub fn count_overflow(xs: &[i64]) -> i64 {
-    let mut count = 0_i64;
-    for &x in xs {
-        let _ = (crn::int(x) + 1).at(26);
-        count = count + 1;
-    }
-    count
+    let t2: Vec<i64> = xs.iter().copied().map(|x| (crn::int(x) + 1_i64).at(26)).collect();
+    t2.len() as i64
 }
 
 pub fn count_quiet(xs: &[i64]) -> i64 {
-    let mut count = 0_i64;
-    for &x in xs {
-        if x > 0 {
-            count = count + 1;
-        }
-    }
-    count
+    let t2: Vec<i64> = xs.iter().copied().filter(|&x| x > 0).collect();
+    t2.len() as i64
 }
 
 pub fn read_const(items: &[Boxed], at: i64) -> i64 {
-    let _ = crn::item(items, at, 34);
-    Boxed::TAG
+    let _owner = crn::item(items, at, 34);
+    BoxedRef::TAG
 }
 
 pub fn call_static(items: &[Boxed], at: i64) -> i64 {
-    let _ = crn::item(items, at, 38);
-    Boxed::make()
+    let _owner = crn::item(items, at, 38);
+    BoxedRef::make()
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
+    impl<T> From<Ref<T>> for Shared<T> {
+        /// The shared pointer without the handle.
+        fn from(object: Ref<T>) -> Self { object.0 }
+    }
+
+    impl<T> carnelian_std::own::At<T> for Ref<T> {
+        /// The data to read.
+        fn borrow(&self) -> carnelian_std::own::Looking<'_, T> {
+            carnelian_std::own::At::borrow(&self.0)
+        }
+
+        /// The data to change.
+        fn borrow_mut(&self) -> carnelian_std::own::Changing<'_, T> {
+            carnelian_std::own::At::borrow_mut(&self.0)
+        }
+
+        /// The position of this object.
+        fn trail(&self) -> Option<carnelian_std::own::Trail<'_>> {
+            carnelian_std::own::At::trail(&self.0)
+        }
+    }
+
     /// The value for a key, or a stop that names the line.
     pub fn entry<'a, K, V, Q>(all: &'a carnelian_std::Dict<K, V>, key: &Q, line: u32) -> &'a V
     where

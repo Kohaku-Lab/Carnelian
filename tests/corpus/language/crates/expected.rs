@@ -2,10 +2,10 @@
 
 //! Finds things in texts with the crate `regex`.
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct NoNumber {
     pub text: String,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl NoNumber {
@@ -15,15 +15,15 @@ impl NoNumber {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
 
 impl std::fmt::Display for NoNumber {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(&crn::repr(self))
+        write!(out, "NoNumber(text={})", crn::repr(&self.text))
     }
 }
 
@@ -33,94 +33,155 @@ impl std::error::Error for NoNumber {
     }
 }
 
-impl crn::Repr for NoNumber {
-    fn write(&self, out: &mut String) {
-        *out += "NoNumber(";
-        *out += "text=";
-        crn::Repr::write(&self.text, out);
-        *out += ")";
-    }
-}
-
 /// The first number in a text.
 pub fn first_number(text: &str) -> Result<i64, NoNumber> {
     let digits = crn::stop(regex::Regex::new("[0-9]+"), 12);
-    let found = {
-        let value = digits.find(text);
-        if let Some(value) = value { value } else { return Err(NoNumber::new(text.to_owned())) }
-    };
-    crn::parse_int(found.as_str()).map_err(|cause| NoNumber::new(text.to_owned()).because(cause))
+    let value = &digits.find(text);
+    let t9: bool = value.is_some();
+    let found;
+    if t9 {
+        let t10 = value.as_ref().unwrap_or_else(|| crn::nothing(13));
+        found = t10;
+    } else {
+        return Err(NoNumber::new(text.to_owned()));
+    }
+    let t13: String = found.as_str().to_owned();
+    let t14 = crn::parse_int(&t13).map_err(|error| NoNumber::new(text.to_owned()).because(error))?;
+    Ok(t14)
 }
 
 pub fn words(text: &str) -> Vec<String> {
     let word = crn::stop(regex::Regex::new("[a-z]+"), 18);
-    word.find_iter(text).map(|found| found.as_str().to_owned()).collect()
+    let mut t6: Vec<String> = Vec::new();
+    'way2: {
+        let mut t8 = (&word).find_iter(text);
+        loop {
+            let t9: Option<regex::Match<'_>> = t8.next();
+            let Some(t10) = &t9 else {
+                break;
+            };
+            let found = t10;
+            t6.push(found.as_str().to_owned());
+        }
+        break 'way2;
+    }
+    t6
 }
 
 /// The year of a date such as `2026-12-29`.
 pub fn year(text: &str) -> Option<String> {
     let date = crn::stop(regex::Regex::new("(?P<year>[0-9]{4})-([0-9]{2})-([0-9]{2})"), 24);
-    let parts = date.captures(text);
-    let Some(parts) = parts.as_ref() else {
+    let parts = &date.captures(text);
+    if parts.is_none() {
         return None;
-    };
-    let year = parts.name("year");
-    let month = parts.get(2);
+    }
+    let t11 = parts.as_ref().unwrap_or_else(|| crn::nothing(29));
+    let year: Option<regex::Match<'_>> = t11.name("year");
+    let t14 = parts.as_ref().unwrap_or_else(|| crn::nothing(30));
+    let month: Option<regex::Match<'_>> = t14.get(crn::fit::<usize>(2, 30));
     if year.is_none() || month.is_none() {
         return None;
     }
-    Some(format!("{}/{} at {} to {}", year.as_ref().unwrap().as_str(), month.as_ref().unwrap().as_str(), crn::count(year.as_ref().unwrap().start(), 33), crn::count(month.as_ref().unwrap().end(), 33)))
+    let t21 = year.as_ref().unwrap_or_else(|| crn::nothing(33));
+    let t23: String = t21.as_str().to_owned().as_str().to_string();
+    let t24 = month.as_ref().unwrap_or_else(|| crn::nothing(33));
+    let t26: String = t24.as_str().to_owned().as_str().to_string();
+    let t27 = year.as_ref().unwrap_or_else(|| crn::nothing(33));
+    let t29: String = crn::count(t27.start(), 33).to_string();
+    let t30 = month.as_ref().unwrap_or_else(|| crn::nothing(33));
+    Some(format!("{}/{} at {} to {}", t23, t26, t29, crn::count(t30.end(), 33)))
 }
 
 /// Matches any of these words.
 pub fn pattern(words: &[String]) -> Result<regex::Regex, regex::Error> {
-    let escaped = words.iter().map(|word| regex::escape(word)).collect::<Vec<_>>();
+    let escaped: Vec<String> = words.iter().map(String::as_str).map(|word| regex::escape(word)).collect();
     regex::Regex::new(&escaped.join("|"))
 }
 
 pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
-    let mut total = 0;
-    for found in pattern.find_iter(text) {
-        total = (crn::int(total) + crn::count(found.len(), 45)).at(45);
+    let mut total: i64 = 0;
+    'way2: {
+        let t5 = pattern;
+        let mut t6 = t5.find_iter(text);
+        loop {
+            let t7: Option<regex::Match<'_>> = t6.next();
+            let Some(t8) = &t7 else {
+                break;
+            };
+            let found = t8;
+            total = (crn::int(total) + crn::count(found.len(), 45)).at(45);
+        }
+        break 'way2;
     }
     total
 }
 
 pub fn longest(pattern: &regex::Regex, text: &str) -> String {
-    let mut best = String::new();
-    for (at, found) in (0_i64..).zip(pattern.find_iter(text)) {
-        if crn::count(found.len(), 52) > best.chars().count() as i64 {
-            best = format!("{} ({at})", found.as_str());
+    let mut best: String = "".to_owned();
+    'way2: {
+        let t6 = pattern;
+        let mut t7 = t6.find_iter(text);
+        let mut t9: i64 = 0;
+        loop {
+            let t10: Option<regex::Match<'_>> = t7.next();
+            let Some(t11) = &t10 else {
+                break;
+            };
+            let t12: i64 = t9;
+            t9 = (crn::int(t9) + 1_i64).at(51);
+            let at: i64 = t12;
+            let found = t11;
+            if crn::count(found.len(), 52) > (best.chars().count() as i64) {
+                best = format!("{} ({})", found.as_str().to_owned().as_str(), at);
+            }
         }
+        break 'way2;
     }
     best
 }
 
-pub fn shown(found: Option<&regex::Match>) -> String {
-    if let Some(found) = found { found.as_str().to_owned() } else { "nothing".to_owned() }
+pub fn shown(found: &Option<regex::Match<'_>>) -> String {
+    if found.is_some() {
+        let t3 = found.as_ref().unwrap_or_else(|| crn::nothing(58));
+        t3.as_str().to_owned()
+    } else { "nothing".to_owned() }
 }
 
 /// What is found from the byte `at` on.
 pub fn later(pattern: &regex::Regex, text: &str, at: i64) -> String {
-    let line = format!("{text}?");
-    let found = pattern.find_at(&line, crn::fit::<usize>(at, 64));
-    let line_ = "!";
-    format!("{}{line_}", shown(found.as_ref()))
+    let line: String = text.to_owned() + "?";
+    let found = &pattern.find_at(&line, crn::fit::<usize>(at, 64));
+    let line: &str = "!";
+    shown(found) + line
 }
 
 pub fn pieces(text: &str) -> Vec<String> {
     let comma = crn::stop(regex::Regex::new(" *, *"), 70);
-    comma.split(text).map(|one| one.to_owned()).collect()
+    let mut t6: Vec<String> = Vec::new();
+    'way2: {
+        let mut t8 = (&comma).split(text);
+        loop {
+            let t9: Option<String> = t8.next().map(|one| one.to_owned());
+            let Some(t10) = &t9 else {
+                break;
+            };
+            let one: &str = t10;
+            t6.push(one.to_owned());
+        }
+        break 'way2;
+    }
+    t6
 }
 
-pub fn any_of(patterns: &[regex::Regex], text: &str) -> bool {
-    patterns.iter().any(|one| one.is_match(text))
+pub fn any_of(patterns: &crn::Shared<Vec<regex::Regex>>, text: &str) -> bool {
+    patterns.borrow().iter().any(|one| one.is_match(text))
 }
 
 pub fn tell(wrong: &str) -> Result<String, regex::Error> {
-    let made = pattern(&["a.b".to_owned(), "c".to_owned()])?;
-    let both = vec![made.clone(), regex::Regex::new(wrong)?];
-    Ok(format!("{} {} {}", count(&made, "a.b axb c"), crn::bool_text(any_of(&both, "zz")), longest(&made, "c a.b")))
+    let t5: Vec<String> = vec!["a.b".to_owned(), "c".to_owned()];
+    let made = pattern(&t5)?;
+    let both: crn::Shared<Vec<regex::Regex>> = crn::shared(vec![made.clone(), regex::Regex::new(wrong)?]);
+    Ok(format!("{} {} {}", count(&made, "a.b axb c").to_string().as_str(), crn::bool_text(any_of(&both, "zz")).to_string().as_str(), longest(&made, "c a.b").as_str()))
 }
 
 /// The text with stars for what is found. `replace_all` takes many kinds of things, so it is called in Rust.
@@ -130,32 +191,52 @@ pub fn hidden(word: &regex::Regex, text: &str) -> String {
 
 /// What is found, and the text that it looks into, which is kept before that is over.
 pub fn kept(word: &regex::Regex, start: &str) -> Vec<String> {
-    let text = format!("{start}!");
-    let found = word.find(&text);
-    let mut out = vec![text.clone()];
-    if let Some(found) = found.as_ref() {
-        out.push(found.as_str().to_owned());
+    let text: String = start.to_owned() + "!";
+    let found = &word.find(&text);
+    let mut out: Vec<String> = vec![text.clone()];
+    if found.is_some() {
+        let t12 = found.as_ref().unwrap_or_else(|| crn::nothing(96));
+        out.push(t12.as_str().to_owned());
     }
-    let text_ = "another";
-    out.push(text_.to_owned());
-    out.push(shown(found.as_ref()));
+    let again = found;
+    let text: &str = "another";
+    out.push(text.to_owned());
+    out.push(shown(again));
     out
 }
 
 /// The first line in which something is found, with a sign behind it.
 pub fn first_line(word: &regex::Regex, lines: &[String]) -> String {
-    for line in lines {
-        let looked = format!("{line}.");
-        for found in word.find_iter(&looked) {
-            if crn::count(found.start(), 110) > 0 {
-                return looked.clone();
+    for line in lines.iter().map(String::as_str) {
+        let looked: String = line.to_owned() + ".";
+        'way3: {
+            let t14 = word;
+            let mut t15 = t14.find_iter(&looked);
+            loop {
+                let t16: Option<regex::Match<'_>> = t15.next();
+                let Some(t17) = &t16 else {
+                    break;
+                };
+                let found = t17;
+                if crn::count(found.start(), 110) > 0 {
+                    return looked.clone();
+                }
             }
+            break 'way3;
         }
     }
-    String::new()
+    "".to_owned()
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
@@ -230,6 +311,11 @@ mod crn {
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
+    }
+
+    /// Stops because the value on this line is empty, zero or False.
+    pub fn nothing(line: u32) -> ! {
+        panic!("main.crn:{line}: there is nothing here")
     }
 
     /// A text could not be read as what it should be.

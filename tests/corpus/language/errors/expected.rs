@@ -2,10 +2,10 @@
 
 pub use crn::ParseError;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ConfigError {
     pub message: String,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl ConfigError {
@@ -15,8 +15,8 @@ impl ConfigError {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
@@ -33,11 +33,11 @@ impl std::error::Error for ConfigError {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct NotFound {
     pub name: String,
     pub tried: i64,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl NotFound {
@@ -47,15 +47,15 @@ impl NotFound {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
 
 impl std::fmt::Display for NotFound {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(&crn::repr(self))
+        write!(out, "NotFound(name={}, tried={:?})", crn::repr(&self.name), self.tried)
     }
 }
 
@@ -65,21 +65,10 @@ impl std::error::Error for NotFound {
     }
 }
 
-impl crn::Repr for NotFound {
-    fn write(&self, out: &mut String) {
-        *out += "NotFound(";
-        *out += "name=";
-        crn::Repr::write(&self.name, out);
-        *out += ", tried=";
-        crn::Repr::write(&self.tried, out);
-        *out += ")";
-    }
-}
-
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct BadCode {
     pub code: i64,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl BadCode {
@@ -89,8 +78,8 @@ impl BadCode {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
@@ -107,11 +96,11 @@ impl std::error::Error for BadCode {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct BadFlag {
     pub code: i64,
     pub ok: bool,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl BadFlag {
@@ -121,15 +110,15 @@ impl BadFlag {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
 
 impl std::fmt::Display for BadFlag {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(&crn::repr(self))
+        write!(out, "BadFlag(code={:?}, ok={})", self.code, crn::repr(&self.ok))
     }
 }
 
@@ -139,21 +128,10 @@ impl std::error::Error for BadFlag {
     }
 }
 
-impl crn::Repr for BadFlag {
-    fn write(&self, out: &mut String) {
-        *out += "BadFlag(";
-        *out += "code=";
-        crn::Repr::write(&self.code, out);
-        *out += ", ok=";
-        crn::Repr::write(&self.ok, out);
-        *out += ")";
-    }
-}
-
 #[derive(Debug)]
 pub enum LoadPortError {
     ConfigError(ConfigError),
-    ParseError(ParseError),
+    ParseError(crn::ParseError),
 }
 
 impl std::fmt::Display for LoadPortError {
@@ -180,8 +158,8 @@ impl From<ConfigError> for LoadPortError {
     }
 }
 
-impl From<ParseError> for LoadPortError {
-    fn from(error: ParseError) -> Self {
+impl From<crn::ParseError> for LoadPortError {
+    fn from(error: crn::ParseError) -> Self {
         LoadPortError::ParseError(error)
     }
 }
@@ -189,7 +167,7 @@ impl From<ParseError> for LoadPortError {
 #[derive(Debug)]
 pub enum EverythingError {
     NotFound(NotFound),
-    ParseError(ParseError),
+    ParseError(crn::ParseError),
     ConfigError(ConfigError),
 }
 
@@ -219,8 +197,8 @@ impl From<NotFound> for EverythingError {
     }
 }
 
-impl From<ParseError> for EverythingError {
-    fn from(error: ParseError) -> Self {
+impl From<crn::ParseError> for EverythingError {
+    fn from(error: crn::ParseError) -> Self {
         EverythingError::ParseError(error)
     }
 }
@@ -231,17 +209,8 @@ impl From<ConfigError> for EverythingError {
     }
 }
 
-impl From<LoadPortError> for EverythingError {
-    fn from(error: LoadPortError) -> Self {
-        match error {
-            LoadPortError::ConfigError(error) => EverythingError::ConfigError(error),
-            LoadPortError::ParseError(error) => EverythingError::ParseError(error),
-        }
-    }
-}
-
 pub fn load_port(path: &str) -> Result<i64, LoadPortError> {
-    let text = crn::read_text(path).map_err(|cause| ConfigError::new("cannot read the config".to_owned()).because(cause))?;
+    let text: String = crn::read_text(path).map_err(|error| ConfigError::new("cannot read the config".to_owned()).because(error))?;
     Ok(crn::parse_int(crn::strip(&text))?)
 }
 
@@ -250,42 +219,58 @@ pub fn port_or_stop(path: &str) -> i64 {
 }
 
 pub fn save(path: &str, text: &str) -> Result<(), std::io::Error> {
-    crn::write_text(path, text)?;
+    let _t2 = crn::write_text(path, text)?;
     Ok(())
 }
 
-pub fn numbers(texts: &[String]) -> Result<Vec<i64>, ParseError> {
-    let mut out = Vec::new();
-    for text in texts {
-        out.push((crn::int(crn::parse_int(text)?) * 2).at(33));
+pub fn numbers(texts: &[String]) -> Result<Vec<i64>, crn::ParseError> {
+    let mut t2: Vec<i64> = Vec::new();
+    for text in texts.iter().map(String::as_str) {
+        t2.push((crn::int(crn::parse_int(text)?) * 2_i64).at(33));
     }
-    Ok(out)
+    Ok(t2)
 }
 
-pub fn by_number(texts: &[String]) -> Result<Vec<String>, ParseError> {
-    let mut own = texts.to_vec();
-    let mut keys = Vec::new();
-    for text in own.iter() {
-        keys.push(crn::parse_int(text)?);
-    }
-    crn::sort_by_keys(&mut own, keys, |&a, &b| b.cmp(&a));
+pub fn by_number(texts: &[String]) -> Result<Vec<String>, crn::ParseError> {
+    let mut own: Vec<String> = texts.to_vec();
+    let t14: Vec<i64> = own.iter().map(|text| crn::parse_int(text)).collect::<Result<_, _>>()?;
+    crn::sort_by_keys(&mut own, t14, |a, b| crn::order_any(b, a, 38));
     Ok(own)
 }
 
 pub fn named(name: &str) -> Result<String, NotFound> {
-    Ok(if !name.is_empty() { name.to_owned() } else { return Err(NotFound::new(name.to_owned(), 2)) })
+    let t2: bool = !name.is_empty();
+    let t1: &str;
+    if t2 {
+        t1 = name;
+    } else {
+        return Err(NotFound::new(name.to_owned(), 2_i64));
+    }
+    Ok(t1.to_owned())
 }
 
 pub fn everything(path: &str, more: &str) -> Result<f64, EverythingError> {
-    Ok(load_port(path)? as f64 + crn::parse_float(more)? * named(more)?.chars().count() as i64 as f64)
+    let result = load_port(path);
+    let t2 = match result {
+        Ok(value) => value,
+        Err(error3) => {
+            match error3 {
+                LoadPortError::ConfigError(error) => {
+                    return Err(EverythingError::ConfigError(error));
+                }
+                LoadPortError::ParseError(error) => return Err(EverythingError::ParseError(error)),
+            }
+        }
+    };
+    Ok((t2 as f64) + (crn::parse_float(more)? * ((named(more)?.chars().count() as i64) as f64)))
 }
 
 pub fn never() -> Result<(), ConfigError> {
-    Err(ConfigError::new(String::new()))
+    Err(ConfigError::new("".to_owned()))
 }
 
 pub fn whole(number: f64) -> i64 {
-    (crn::int(crn::whole(number, 56)) + true as i64).at(56)
+    (crn::int(crn::whole(number, 56)) + i64::from(true)).at(56)
 }
 
 mod crn {
@@ -346,6 +331,14 @@ mod crn {
 
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
+        }
+    }
+
+    /// Compares two values, of which neither may be NaN.
+    pub fn order_any<T: PartialOrd + ?Sized>(left: &T, right: &T, line: u32) -> std::cmp::Ordering {
+        match left.partial_cmp(right) {
+            Some(order) => order,
+            None => panic!("main.crn:{line}: NaN has no order"),
         }
     }
 
@@ -441,12 +434,6 @@ mod crn {
     impl Repr for bool {
         fn write(&self, out: &mut String) {
             *out += bool_text(*self);
-        }
-    }
-
-    impl Repr for i64 {
-        fn write(&self, out: &mut String) {
-            *out += &self.to_string();
         }
     }
 

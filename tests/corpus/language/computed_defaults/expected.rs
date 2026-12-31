@@ -4,14 +4,22 @@
 
 pub const LIMIT: i64 = 3;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Point {
     pub x: i64,
 }
 
+pub type PointRef = crn::Ref<Point>;
+
 impl Point {
     pub fn new(x: i64) -> Self {
         Self { x }
+    }
+}
+
+impl PointRef {
+    pub fn new(x: i64) -> Self {
+        Point::new(x).into()
     }
 }
 
@@ -21,15 +29,23 @@ impl Default for Point {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Shape {
-    pub at: Point,
+    pub at: PointRef,
     pub twice: i64,
 }
 
+pub type ShapeRef = crn::Ref<Shape>;
+
 impl Shape {
-    pub fn new(at: Point, twice: i64) -> Self {
+    pub fn new(at: PointRef, twice: i64) -> Self {
         Self { at, twice }
+    }
+}
+
+impl ShapeRef {
+    pub fn new(at: PointRef, twice: i64) -> Self {
+        Shape::new(at, twice).into()
     }
 }
 
@@ -39,108 +55,191 @@ impl Default for Shape {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Bag {
-    pub items: Vec<i64>,
-    pub deep: Vec<Vec<i64>>,
-    pub more: Vec<Vec<i64>>,
+    pub items: crn::Shared<Vec<i64>>,
+    pub deep: crn::Shared<Vec<crn::Shared<Vec<i64>>>>,
+    pub more: crn::Shared<Vec<crn::Shared<Vec<i64>>>>,
 }
 
+pub type BagRef = crn::Ref<Bag>;
+
 impl Bag {
-    pub fn new(items: Vec<i64>, deep: Vec<Vec<i64>>, more: Vec<Vec<i64>>) -> Self {
+    pub fn new(items: crn::Shared<Vec<i64>>, deep: crn::Shared<Vec<crn::Shared<Vec<i64>>>>, more: crn::Shared<Vec<crn::Shared<Vec<i64>>>>) -> Self {
         Self { items, deep, more }
+    }
+}
+
+impl BagRef {
+    pub fn new(items: crn::Shared<Vec<i64>>, deep: crn::Shared<Vec<crn::Shared<Vec<i64>>>>, more: crn::Shared<Vec<crn::Shared<Vec<i64>>>>) -> Self {
+        Bag::new(items, deep, more).into()
     }
 }
 
 impl Default for Bag {
     fn default() -> Self {
-        Self::new(Vec::<i64>::new(), vec![Vec::<i64>::new()], vec![vec![1], vec![2]])
+        Self::new((|| -> crn::Shared<Vec<i64>> {
+            let t0: Vec<i64> = Vec::new();
+            crn::shared(t0)
+        })(), bag_default_deep(), bag_default_more())
     }
 }
 
-pub fn moved(by: &Point) -> i64 {
-    by.x
+pub fn moved(by: &PointRef) -> i64 {
+    by.borrow().x
 }
 
 pub fn seen(x: i64) -> i64 {
-    println!("{x}");
+    println!("{}", x);
     x
 }
 
 pub fn total(a: i64, b: i64, c: i64) -> i64 {
-    (crn::int(a) + b + c).at(25)
+    (crn::int((crn::int(a) + b).at(25)) + c).at(25)
 }
 
-pub fn empty<T: Clone>() -> Vec<T> {
-    Vec::<T>::new()
+pub fn empty<T: Clone>() -> crn::Shared<Vec<T>> {
+    let t0: Vec<T> = Vec::new();
+    crn::shared(t0)
 }
 
-pub fn choose<T: Clone>(first: &T, rows: &[T]) -> T {
-    if !rows.is_empty() {
-        return crn::item(rows, 0, 34).clone();
+pub fn choose<T: Clone>(first: &T, rows: &crn::Shared<Vec<T>>) -> T {
+    if !rows.borrow().is_empty() {
+        return crn::item(&*rows.borrow(), 0, 34).clone();
     }
     first.clone()
 }
 
 pub fn main() {
-    let mut first = Shape::new(shape_default_at(), shape_default_twice());
-    let second = Shape::new(shape_default_at(), shape_default_twice());
-    first.at.x = 4;
-    println!("{} {} {} {}", first.at.x, second.at.x, second.twice, moved(&moved_default_by()));
-    println!("{}", {
-        let c = seen(9);
-        let a_ = total_default_a();
-        let b_ = total_default_b();
-        total(a_, b_, c)
-    });
-    println!("{}", total(7, 8, total_default_c()));
-    println!("{} {}", choose::<i64>(&7, &choose_default_rows()), choose(&"x".to_owned(), &choose_default_rows()));
-    let mut bag = Bag::new(Vec::<i64>::new(), vec![Vec::<i64>::new()], vec![vec![1], vec![2]]);
-    let other = Bag::new(Vec::<i64>::new(), vec![Vec::<i64>::new()], vec![vec![1], vec![2]]);
-    bag.items.push(3);
-    crn::item_mut(&mut bag.deep, 0, 50).push(4);
-    crn::item_mut(&mut bag.more, 1, 51).push(5);
-    println!("{} {} {}", crn::repr(&bag.items), crn::repr(&bag.deep), crn::repr(&bag.more));
-    println!("{} {} {}", crn::repr(&other.items), crn::repr(&other.deep), crn::repr(&other.more));
-    let mut a = same(&Vec::<i64>::new());
-    let b = same(&Vec::<i64>::new());
-    a.push(1);
-    println!("{} {} {}", crn::repr(&a), crn::repr(&b), crn::repr(&same(&Vec::<i64>::new())));
+    let first: Shape = Shape::new(shape_default_at(), shape_default_twice());
+    let second: Shape = Shape::new(shape_default_at(), shape_default_twice());
+    first.at.borrow_mut().x = 4;
+    let t18: i64 = first.at.borrow().x;
+    let t20: i64 = second.at.borrow().x;
+    println!("{} {} {} {}", t18, t20, second.twice, moved(&moved_default_by()));
+    let c: i64 = seen(9_i64);
+    let a: i64 = total_default_a();
+    let b: i64 = total_default_b();
+    println!("{}", total(a, b, c));
+    println!("{}", total(7_i64, 8_i64, total_default_c()));
+    println!("{} {}", choose(&7_i64, &choose_default_rows()), choose(&"x".to_owned(), &choose_default_rows()).as_str());
+    let t39: Vec<i64> = Vec::new();
+    let t40: crn::Shared<Vec<crn::Shared<Vec<i64>>>> = bag_default_deep();
+    let t41: crn::Shared<Vec<crn::Shared<Vec<i64>>>> = bag_default_more();
+    let bag: Bag = Bag::new(crn::shared(t39), t40, t41);
+    let t43: Vec<i64> = Vec::new();
+    let t44: crn::Shared<Vec<crn::Shared<Vec<i64>>>> = bag_default_deep();
+    let t45: crn::Shared<Vec<crn::Shared<Vec<i64>>>> = bag_default_more();
+    let other: Bag = Bag::new(crn::shared(t43), t44, t45);
+    bag.items.borrow_mut().push(3_i64);
+    crn::item(&*bag.deep.borrow(), 0, 50).borrow_mut().push(4_i64);
+    crn::item(&*bag.more.borrow(), 1, 51).borrow_mut().push(5_i64);
+    let t57: &crn::Shared<Vec<i64>> = &bag.items;
+    let t58: &crn::Shared<Vec<crn::Shared<Vec<i64>>>> = &bag.deep;
+    let t59: &crn::Shared<Vec<crn::Shared<Vec<i64>>>> = &bag.more;
+    println!("{} {} {}", crn::repr(t57), crn::repr(t58), crn::repr(t59));
+    let t60: &crn::Shared<Vec<i64>> = &other.items;
+    let t61: &crn::Shared<Vec<crn::Shared<Vec<i64>>>> = &other.deep;
+    let t62: &crn::Shared<Vec<crn::Shared<Vec<i64>>>> = &other.more;
+    println!("{} {} {}", crn::repr(t60), crn::repr(t61), crn::repr(t62));
+    let a: crn::Shared<Vec<i64>> = same(&crn::shared(Vec::new()));
+    let b: crn::Shared<Vec<i64>> = same(&crn::shared(Vec::new()));
+    a.borrow_mut().push(1_i64);
+    let t69: crn::Shared<Vec<i64>> = same(&crn::shared(Vec::new()));
+    println!("{} {} {}", crn::repr(&a), crn::repr(&b), crn::repr(&t69));
 }
 
-pub fn same(xs: &[i64]) -> Vec<i64> {
-    xs.to_vec()
+pub fn same(xs: &crn::Shared<Vec<i64>>) -> crn::Shared<Vec<i64>> {
+    xs.clone()
 }
 
-pub fn shape_default_at() -> Point {
-    Point::new(0)
+pub fn shape_default_at() -> PointRef {
+    PointRef::from(Point::new(0_i64))
 }
 
 pub fn shape_default_twice() -> i64 {
-    (crn::int(LIMIT) * 2).at(12)
+    (crn::int(LIMIT) * 2_i64).at(12)
 }
 
-pub fn moved_default_by() -> Point {
-    Point::new(1)
+pub fn moved_default_by() -> PointRef {
+    PointRef::from(Point::new(1_i64))
 }
 
 pub fn total_default_a() -> i64 {
-    seen(1)
+    seen(1_i64)
 }
 
 pub fn total_default_b() -> i64 {
-    seen(2)
+    seen(2_i64)
 }
 
 pub fn total_default_c() -> i64 {
-    seen(3)
+    seen(3_i64)
 }
 
-pub fn choose_default_rows<T: Clone>() -> Vec<T> {
+pub fn choose_default_rows<T: Clone>() -> crn::Shared<Vec<T>> {
     empty::<T>()
 }
 
+pub fn bag_default_deep() -> crn::Shared<Vec<crn::Shared<Vec<i64>>>> {
+    let t0: Vec<i64> = Vec::new();
+    crn::shared(vec![crn::shared(t0)])
+}
+
+pub fn bag_default_more() -> crn::Shared<Vec<crn::Shared<Vec<i64>>>> {
+    let t1: Vec<i64> = vec![1];
+    let t3: Vec<i64> = vec![2];
+    crn::shared(vec![crn::shared(t1), crn::shared(t3)])
+}
+
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 
@@ -205,16 +304,6 @@ mod crn {
         }
     }
 
-    /// An item to change, counted from the end when `at` is negative, or a stop that names the line.
-    pub fn item_mut<T>(all: &mut [T], at: i64, line: u32) -> &mut T {
-        let len = all.len();
-        let place = if at < 0 { at + len as i64 } else { at };
-        match usize::try_from(place).ok().and_then(|place| all.get_mut(place)) {
-            Some(item) => item,
-            None => panic!("main.crn:{line}: there is no item {at} in a list of {len}"),
-        }
-    }
-
     /// A value as it is written in a program.
     pub fn repr<T: Repr + ?Sized>(value: &T) -> String {
         let mut out = String::new();
@@ -256,6 +345,12 @@ mod crn {
     impl<T: Repr> Repr for Vec<T> {
         fn write(&self, out: &mut String) {
             self.as_slice().write(out);
+        }
+    }
+
+    impl<T: Repr> Repr for Shared<T> {
+        fn write(&self, out: &mut String) {
+            self.borrow().write(out);
         }
     }
 }

@@ -2,28 +2,30 @@
 
 //! A public function retains its signature and wraps its original body once.
 
-type Callback1 = std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>;
+type Callback1 = std::rc::Rc<dyn Fn(i64) -> i64>;
 
-pub fn twice(f: Callback1) -> Callback1 {
+pub fn twice(f: &Callback1) -> Callback1 {
     let f = f.clone();
-    std::sync::Arc::new(move |x: i64| -> i64 {
-        f(f(x))
-    }) as std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>
+    std::rc::Rc::new(move |x: i64| -> i64 {
+        let f = &f;
+        let t2: i64 = f(x);
+        f(t2)
+    })
 }
 
 /// Advance a number.
 pub fn advance(x: i64) -> i64 {
     fn original(x: i64) -> i64 {
-        (crn::int(x) + 1).at(11)
+        (crn::int(x) + 1_i64).at(11)
     }
-
-    static WRAPPED: std::sync::LazyLock<std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>> =
-        std::sync::LazyLock::new(|| self::twice(std::sync::Arc::new(original)));
-    WRAPPED(x)
+    std::thread_local! {
+        static WRAPPED: std::rc::Rc<dyn Fn(i64) -> i64> = self::twice(&(std::rc::Rc::new(original) as std::rc::Rc<dyn Fn(i64) -> i64>));
+    }
+    WRAPPED.with(|call| call(x))
 }
 
 pub fn main() {
-    println!("{} {} {}", advance(5), advance(7), advance(10));
+    println!("{} {} {}", advance(5_i64), advance(7_i64), advance(10_i64));
 }
 
 mod crn {

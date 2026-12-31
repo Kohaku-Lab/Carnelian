@@ -2,55 +2,86 @@
 
 //! Narrowing fields checked for None produces idiomatic if let / let ... else.
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Item {
     pub name: String,
-    pub tags: Vec<String>,
+    pub tags: crn::Shared<Vec<String>>,
 }
 
+pub type ItemRef = crn::Ref<Item>;
+
 impl Item {
-    pub fn new(name: String, tags: Vec<String>) -> Self {
+    pub fn new(name: String, tags: crn::Shared<Vec<String>>) -> Self {
         Self { name, tags }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+impl ItemRef {
+    pub fn new(name: String, tags: crn::Shared<Vec<String>>) -> Self {
+        Item::new(name, tags).into()
+    }
+}
+
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Box_ {
-    pub head: Option<Item>,
+    pub head: Option<ItemRef>,
     pub size: i64,
 }
 
+pub type BoxRef = crn::Ref<Box_>;
+
 impl Box_ {
-    pub fn new(head: Option<Item>, size: i64) -> Self {
+    pub fn new(head: Option<ItemRef>, size: i64) -> Self {
         Self { head, size }
+    }
+}
+
+impl BoxRef {
+    pub fn new(head: Option<ItemRef>, size: i64) -> Self {
+        Box_::new(head, size).into()
     }
 
     pub fn label(&self) -> String {
-        if let Some(head) = self.head.as_ref() {
-            return head.name.clone();
+        if self.borrow().head.is_some() {
+            let self_ = self.borrow();
+            let t4: &ItemRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(15));
+            let t4 = t4.borrow();
+            return t4.name.clone();
         }
         "none".to_owned()
     }
 
     pub fn guard(&self) -> String {
-        let Some(head) = self.head.as_ref() else {
+        if self.borrow().head.is_none() {
             return "none".to_owned();
-        };
-        head.name.clone()
+        }
+        let self_ = self.borrow();
+        let t5: &ItemRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(21));
+        let t5 = t5.borrow();
+        t5.name.clone()
     }
 
     pub fn branch(&self) -> String {
-        if let Some(head) = self.head.as_ref() {
-            head.name.clone()
-        } else {
+        if self.borrow().head.is_none() {
             "none".to_owned()
+        } else {
+            let self_ = self.borrow();
+            let t5: &ItemRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(27));
+            let t5 = t5.borrow();
+            t5.name.clone()
         }
     }
 
-    pub fn add_tag(&mut self, tag: &str) {
-        if let Some(head) = self.head.as_mut() {
-            self.size = (crn::int(self.size) + 1).at(31);
-            head.tags.push(tag.to_owned());
+    pub fn add_tag(&self, tag: &str) {
+        if self.borrow().head.is_some() {
+            {
+                let size = &mut self.borrow_mut().size;
+                *size = (crn::int(*size) + 1_i64).at(31);
+            }
+            let self_ = self.borrow();
+            let t8: &ItemRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(32));
+            let t8 = t8.borrow();
+            t8.tags.borrow_mut().push(tag.to_owned());
         }
     }
 }
@@ -62,12 +93,64 @@ impl Default for Box_ {
 }
 
 pub fn main() {
-    let mut r#box = Box_::new(Some(Item::new("a".to_owned(), Vec::<String>::new())), 0);
+    let t2: Vec<String> = Vec::new();
+    let r#box: BoxRef = BoxRef::new(Some(ItemRef::new("a".to_owned(), crn::shared(t2))), 0_i64);
     r#box.add_tag("x");
-    println!("{} {} {} {}", r#box.label(), r#box.guard(), r#box.branch(), r#box.size);
+    let t8: String = r#box.label();
+    let t9: String = r#box.guard();
+    let t10: String = r#box.branch();
+    let t11: i64 = r#box.borrow().size;
+    println!("{} {} {} {}", t8, t9, t10, t11);
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 
@@ -121,5 +204,10 @@ mod crn {
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
+    }
+
+    /// Stops because the value on this line is empty, zero or False.
+    pub fn nothing(line: u32) -> ! {
+        panic!("main.crn:{line}: there is nothing here")
     }
 }

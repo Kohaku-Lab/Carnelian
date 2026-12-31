@@ -1,61 +1,123 @@
 // Made by Carnelian from main.crn. Change that file, not this one.
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Item {
     pub name: String,
     pub count: i64,
 }
 
+pub type ItemRef = crn::Ref<Item>;
+
 impl Item {
     pub fn new(name: String, count: i64) -> Self {
         Self { name, count }
     }
+}
 
-    pub fn add(&mut self, n: i64) {
-        self.count = (crn::int(self.count) + n).at(6);
+impl ItemRef {
+    pub fn new(name: String, count: i64) -> Self {
+        Item::new(name, count).into()
+    }
+
+    pub fn add(&self, n: i64) {
+        {
+            let count = &mut self.borrow_mut().count;
+            *count = (crn::int(*count) + n).at(6);
+        }
     }
 
     pub fn label(&self) -> String {
-        format!("{}: {}", self.name, self.count)
+        let self_ = self.borrow();
+        let t3: String = format!("{}: {}", self_.name.as_str(), self_.count);
+        drop(self_);
+        t3
     }
 }
 
-pub fn restock(items: &mut Vec<Item>, n: i64) {
-    for item in items.iter_mut() {
-        if item.count < n {
-            item.add(n);
+pub fn restock(items: &mut Vec<ItemRef>, n: i64) {
+    for i in 0_i64..(items.len() as i64) {
+        if crn::item(&*items, i, 14).borrow().count < n {
+            crn::item(&*items, i, 15).add(n);
         }
     }
 }
 
 pub fn count(words: &[String]) -> carnelian_std::Dict<String, i64> {
     let mut counts: carnelian_std::Dict<String, i64> = carnelian_std::Dict::new();
-    for word in words {
-        crn::renew(&mut counts, word.as_str(), |old| (crn::int(old.copied().unwrap_or(0)) + 1).at(21));
+    for word in words.iter().map(String::as_str) {
+        {
+            let table = &mut counts;
+            let entry = table.get_or_insert_ref(word, 0);
+            *entry = (crn::int(*entry) + 1_i64).at(21);
+        }
     }
     counts
 }
 
 pub fn first_above(xs: &[i64], limit: i64) -> i64 {
-    let mut at = 0;
-    while at < xs.len() as i64 {
+    let mut at: i64 = 0;
+    while at < (xs.len() as i64) {
         if *crn::item(xs, at, 28) > limit {
             break;
         }
-        at = (crn::int(at) + 1).at(30);
+        at = (crn::int(at) + 1_i64).at(30);
     }
     at
 }
 
-pub fn report(items: &[Item]) -> String {
-    let mut lines = Vec::new();
-    for (i, item) in (1_i64..).zip(items.iter()) {
-        lines.push(format!("{i:>2} {}", item.label()));
-    }
+pub fn report(items: &[ItemRef]) -> String {
+    let lines: Vec<String> = (1_i64..).zip(items.iter()).map(|(i, item)| format!("{} {}", format!("{:>2}", i), item.label().as_str())).collect();
     lines.join("\n")
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 
@@ -117,23 +179,6 @@ mod crn {
         match usize::try_from(place).ok().and_then(|place| all.get(place)) {
             Some(item) => item,
             None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
-        }
-    }
-
-    /// Gives a key the value that `make` makes of the one that is there, if there is one.
-    pub fn renew<K, V, Q>(
-        all: &mut carnelian_std::Dict<K, V>,
-        key: &Q,
-        make: impl FnOnce(Option<&V>) -> V,
-    ) where
-        K: std::hash::Hash + Eq,
-        Q: ?Sized + std::hash::Hash + carnelian_std::Equivalent<K> + ToOwned<Owned = K>,
-    {
-        match all.get_mut(key) {
-            Some(value) => *value = make(Some(value)),
-            None => {
-                all.insert(key.to_owned(), make(None));
-            }
         }
     }
 }

@@ -21,26 +21,28 @@ pub use self::Id as IntOrStr;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum OrderOrUser {
-    Order(Order),
-    User(User),
+    Order(OrderRef),
+    User(UserRef),
 }
 
-impl From<Order> for OrderOrUser {
-    fn from(value: Order) -> Self {
+impl From<OrderRef> for OrderOrUser {
+    fn from(value: OrderRef) -> Self {
         Self::Order(value)
     }
 }
 
-impl From<User> for OrderOrUser {
-    fn from(value: User) -> Self {
+impl From<UserRef> for OrderOrUser {
+    fn from(value: UserRef) -> Self {
         Self::User(value)
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct User {
     pub key: IntOrStr,
 }
+
+pub type UserRef = crn::Ref<User>;
 
 impl User {
     pub fn new(key: IntOrStr) -> Self {
@@ -48,10 +50,18 @@ impl User {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+impl UserRef {
+    pub fn new(key: IntOrStr) -> Self {
+        User::new(key).into()
+    }
+}
+
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Order {
     pub number: i64,
 }
+
+pub type OrderRef = crn::Ref<Order>;
 
 impl Order {
     pub fn new(number: i64) -> Self {
@@ -59,28 +69,108 @@ impl Order {
     }
 }
 
-pub fn key(item: &OrderOrUser) -> IntOrStr {
-    match item {
-        OrderOrUser::User(User { key: value }) => value.clone(),
-        OrderOrUser::Order(_) => IntOrStr::Int((match item { OrderOrUser::Order(value) => value, _ => unreachable!() }).number),
+impl OrderRef {
+    pub fn new(number: i64) -> Self {
+        Order::new(number).into()
     }
+}
+
+pub fn key(item: &OrderOrUser) -> IntOrStr {
+    'way2: {
+        let t2 = match item {
+            OrderOrUser::User(part2) => part2,
+            _ => {
+                break 'way2;
+            }
+        };
+        let t2 = t2.borrow();
+        let value = &t2.key;
+        return value.clone();
+    }
+    'way3: {
+        if !matches!(item, OrderOrUser::Order(_)) {
+            break 'way3;
+        }
+        return IntOrStr::Int((match &item { OrderOrUser::Order(part) => part, _ => unreachable!() }).borrow().number);
+    }
+    unreachable!();
 }
 
 pub fn same(item: &OrderOrUser) -> bool {
-    match item {
-        OrderOrUser::User(_) => &(match item { OrderOrUser::User(value) => value, _ => unreachable!() }).key == &IntOrStr::Str("tea".to_owned()),
-        OrderOrUser::Order(Order { number }) => *number == 5,
+    'way2: {
+        if !matches!(item, OrderOrUser::User(_)) {
+            break 'way2;
+        }
+        return (match &item { OrderOrUser::User(part) => part, _ => unreachable!() }).borrow().key == IntOrStr::Str("tea".to_owned());
     }
+    'way3: {
+        let t7 = match item {
+            OrderOrUser::Order(part7) => part7,
+            _ => {
+                break 'way3;
+            }
+        };
+        let number: i64 = t7.borrow().number;
+        return number == 5;
+    }
+    unreachable!();
 }
 
 pub fn next_id(x: &IntOrStr) -> IntOrStr {
-    if matches!(x, IntOrStr::Int { .. }) {
-        return IntOrStr::Int((crn::int(*(match x { IntOrStr::Int(value) => value, _ => unreachable!() })) + 1).at(30));
+    if matches!(x, IntOrStr::Int(..)) {
+        return IntOrStr::Int((crn::int(*(match &x { IntOrStr::Int(part) => part, _ => unreachable!() })) + 1_i64).at(30));
     }
-    IntOrStr::Str((match x { IntOrStr::Str(value) => value, _ => unreachable!() }).to_uppercase())
+    IntOrStr::Str((match &x { IntOrStr::Str(part) => part, _ => unreachable!() }).to_uppercase())
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 

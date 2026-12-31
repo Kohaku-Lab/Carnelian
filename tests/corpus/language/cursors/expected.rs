@@ -1,177 +1,235 @@
 // Made by Carnelian from main.crn. Change that file, not this one.
 
-#[derive(Debug, Eq)]
+#[allow(unused_imports)]
+use carnelian_std::own::At as _;
+
+#[derive(Eq, Clone, Debug)]
 pub struct Node {
     pub value: i64,
-    pub next: Option<Box<Node>>,
+    pub next: Option<NodeRef>,
 }
 
+pub type NodeRef = crn::Ref<Node>;
+
 impl Node {
-    pub fn new(value: i64, next: Option<Box<Node>>) -> Self {
+    pub fn new(value: i64, next: Option<NodeRef>) -> Self {
         Self { value, next }
     }
+}
 
-    pub fn append_tail(&mut self, value: i64) {
-        let mut cur = self;
-        while cur.next.is_some() {
-            cur = cur.next.as_deref_mut().unwrap();
-        }
-        cur.next = Some(Box::new(Node::new(value, None)));
+impl NodeRef {
+    pub fn new(value: i64, next: Option<NodeRef>) -> Self {
+        Node::new(value, next).into()
     }
 
-    pub fn reverse_tail(&mut self) {
-        let mut before: Option<Node> = None;
-        while let Some(mut node) = self.next.take().map(|one| *one) {
-            let rest = node.next.take().map(|one| *one);
-            node.next = before.map(Box::new);
-            before = Some(node);
-            self.next = rest.map(Box::new);
+    pub fn append_tail(&self, value: i64) {
+        let mut cur: NodeRef = self.clone();
+        while cur.borrow().next.is_some() {
+            let t5: NodeRef = cur.borrow().next.clone().unwrap_or_else(|| crn::nothing(8));
+            cur = t5;
         }
-        self.next = before.map(Box::new);
+        let t7: Option<NodeRef> = None;
+        cur.borrow_mut().next = Some(NodeRef::new(value, t7));
+    }
+
+    pub fn reverse_tail(&self) {
+        let mut before: Option<NodeRef> = None;
+        while self.borrow().next.is_some() {
+            let t7: NodeRef = self.borrow().next.clone().unwrap_or_else(|| crn::nothing(14));
+            let rest: Option<NodeRef> = t7.borrow().next.clone();
+            let t9: NodeRef = self.borrow().next.clone().unwrap_or_else(|| crn::nothing(15));
+            t9.borrow_mut().next = before;
+            before = Some(self.borrow().next.as_ref().unwrap_or_else(|| crn::nothing(16)).clone());
+            self.borrow_mut().next = rest;
+        }
+        self.borrow_mut().next = before;
     }
 }
 
 impl Drop for Node {
     fn drop(&mut self) {
         let mut next = self.next.take();
-        while let Some(mut node) = next {
-            next = node.next.take();
+        while let Some(child) = next {
+            next = crn::alone(child.0).and_then(|mut data| data.next.take());
         }
-    }
-}
-
-impl Clone for Node {
-    fn clone(&self) -> Self {
-        let mut head = Self { value: self.value, next: None };
-        let mut tail = &mut head;
-        let mut cur = self.next.as_deref();
-        while let Some(node) = cur {
-            tail.next = Some(Box::new(Self { value: node.value, next: None }));
-            tail = tail.next.as_deref_mut().unwrap();
-            cur = node.next.as_deref();
-        }
-        head
     }
 }
 
 impl PartialEq for Node {
     fn eq(&self, other: &Self) -> bool {
-        let (mut a, mut b) = (Some(self), Some(other));
-        while let (Some(x), Some(y)) = (a, b) {
+        let mut work = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut compare = |x: &Self, y: &Self, work: &mut Vec<_>| {
             if x.value != y.value { return false; }
-            a = x.next.as_deref();
-            b = y.next.as_deref();
+            match (&x.next, &y.next) {
+                (Some(a), Some(b)) => {
+                    if seen.insert((crn::place(&a.0), crn::place(&b.0))) {
+                        work.push((a.0.clone(), b.0.clone()));
+                    }
+                }
+                (None, None) => (),
+                _ => return false,
+            }
+            true
+        };
+        if !compare(self, other, &mut work) { return false; }
+        while let Some((a, b)) = work.pop() {
+            if !compare(&a.borrow(), &b.borrow(), &mut work) { return false; }
         }
-        a.is_none() && b.is_none()
+        true
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Chain {
-    pub head: Option<Node>,
+    pub head: Option<NodeRef>,
     pub size: i64,
 }
 
+pub type ChainRef = crn::Ref<Chain>;
+
 impl Chain {
-    pub fn new(head: Option<Node>, size: i64) -> Self {
+    pub fn new(head: Option<NodeRef>, size: i64) -> Self {
         Self { head, size }
     }
+}
 
-    pub fn push_front(&mut self, value: i64) {
-        let prev = self.head.take();
-        self.head = Some(Node::new(value, prev.map(Box::new)));
-        self.size = (crn::int(self.size) + 1).at(27);
+impl ChainRef {
+    pub fn new(head: Option<NodeRef>, size: i64) -> Self {
+        Chain::new(head, size).into()
     }
 
-    pub fn push_back(&mut self, value: i64) {
-        let Some(head) = self.head.as_mut() else {
-            self.head = Some(Node::new(value, None));
-            self.size = (crn::int(self.size) + 1).at(32);
-            return;
-        };
-        let mut cur = head;
-        while cur.next.is_some() {
-            cur = cur.next.as_deref_mut().unwrap();
+    pub fn push_front(&self, value: i64) {
+        let self_ = self.borrow();
+        let t4: NodeRef = NodeRef::new(value, self_.head.clone());
+        drop(self_);
+        self.borrow_mut().head = Some(t4);
+        {
+            let size = &mut self.borrow_mut().size;
+            *size = (crn::int(*size) + 1_i64).at(27);
         }
-        cur.next = Some(Box::new(Node::new(value, None)));
-        self.size = (crn::int(self.size) + 1).at(38);
     }
 
-    pub fn turn_local(&mut self) {
-        let mut before: Option<Node> = None;
-        let mut at = self.head.take();
-        while let Some(mut node) = at.take() {
-            let after = node.next.take().map(|one| *one);
-            node.next = before.map(Box::new);
-            before = Some(node);
+    pub fn push_back(&self, value: i64) {
+        if self.borrow().head.is_none() {
+            let t7: Option<NodeRef> = None;
+            self.borrow_mut().head = Some(NodeRef::new(value, t7));
+            {
+                let size = &mut self.borrow_mut().size;
+                *size = (crn::int(*size) + 1_i64).at(32);
+            }
+            return;
+        }
+        let mut cur: NodeRef = self.borrow().head.clone().unwrap_or_else(|| crn::nothing(34));
+        while cur.borrow().next.is_some() {
+            let t16: NodeRef = cur.borrow().next.clone().unwrap_or_else(|| crn::nothing(36));
+            cur = t16;
+        }
+        let t18: Option<NodeRef> = None;
+        cur.borrow_mut().next = Some(NodeRef::new(value, t18));
+        {
+            let size = &mut self.borrow_mut().size;
+            *size = (crn::int(*size) + 1_i64).at(38);
+        }
+    }
+
+    pub fn turn_local(&self) {
+        let mut before: Option<NodeRef> = None;
+        let mut at: Option<NodeRef> = self.borrow().head.clone();
+        while at.is_some() {
+            let t7: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(44)).clone();
+            let after: Option<NodeRef> = t7.borrow().next.clone();
+            let t9: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(45)).clone();
+            t9.borrow_mut().next = before;
+            let t10: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(46));
+            before = Some(t10.clone());
             at = after;
         }
-        self.head = before;
+        self.borrow_mut().head = before;
     }
 
-    pub fn turn_field(&mut self) {
-        let mut before: Option<Node> = None;
-        while let Some(mut node) = self.head.take() {
-            let rest = node.next.take().map(|one| *one);
-            node.next = before.map(Box::new);
-            before = Some(node);
-            self.head = rest;
+    pub fn turn_field(&self) {
+        let mut before: Option<NodeRef> = None;
+        while self.borrow().head.is_some() {
+            let t7: NodeRef = self.borrow().head.clone().unwrap_or_else(|| crn::nothing(53));
+            let rest: Option<NodeRef> = t7.borrow().next.clone();
+            let t10: NodeRef = self.borrow().head.as_ref().unwrap_or_else(|| crn::nothing(54)).clone();
+            t10.borrow_mut().next = before;
+            before = Some(self.borrow().head.as_ref().unwrap_or_else(|| crn::nothing(55)).clone());
+            self.borrow_mut().head = rest;
         }
-        self.head = before;
+        self.borrow_mut().head = before;
     }
 
-    pub fn remove_even(&mut self) -> i64 {
-        let mut kept: Option<Node> = None;
-        let mut removed = 0;
-        while let Some(mut node) = self.head.take() {
-            let rest = node.next.take().map(|one| *one);
-            if node.value.rem_euclid(2) != 0 {
-                node.next = kept.map(Box::new);
-                kept = Some(node);
+    pub fn remove_even(&self) -> i64 {
+        let mut kept: Option<NodeRef> = None;
+        let mut removed: i64 = 0;
+        while self.borrow().head.is_some() {
+            let t9: NodeRef = self.borrow().head.clone().unwrap_or_else(|| crn::nothing(63));
+            let rest: Option<NodeRef> = t9.borrow().next.clone();
+            let self_ = self.borrow();
+            let t12: &NodeRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(64));
+            let t13: i64 = t12.borrow().value;
+            drop(self_);
+            if (crn::int(t13) % 2_i64).at(64) != 0 {
+                let t19: NodeRef = self.borrow().head.as_ref().unwrap_or_else(|| crn::nothing(65)).clone();
+                t19.borrow_mut().next = kept;
+                kept = Some(self.borrow().head.as_ref().unwrap_or_else(|| crn::nothing(66)).clone());
             } else {
-                removed = (crn::int(removed) + 1).at(68);
+                removed = (crn::int(removed) + 1_i64).at(68);
             }
-            self.head = rest;
+            self.borrow_mut().head = rest;
         }
-        self.head = kept;
+        self.borrow_mut().head = kept;
         removed
     }
 
-    pub fn partition(&mut self, pivot: i64) -> Option<Node> {
-        let mut small: Option<Node> = None;
-        let mut large: Option<Node> = None;
-        let mut at = self.head.take();
-        while let Some(mut node) = at.take() {
-            let after = node.next.take().map(|one| *one);
-            if node.value < pivot {
-                node.next = small.map(Box::new);
-                small = Some(node);
+    pub fn partition(&self, pivot: i64) -> Option<NodeRef> {
+        let mut small: Option<NodeRef> = None;
+        let mut large: Option<NodeRef> = None;
+        let mut at: Option<NodeRef> = self.borrow().head.clone();
+        while at.is_some() {
+            let t10: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(78)).clone();
+            let after: Option<NodeRef> = t10.borrow().next.clone();
+            let t12: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(79));
+            if t12.borrow().value < pivot {
+                let t15: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(80)).clone();
+                t15.borrow_mut().next = small;
+                let t16: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(81));
+                small = Some(t16.clone());
             } else {
-                node.next = large.map(Box::new);
-                large = Some(node);
+                let t18: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(83)).clone();
+                t18.borrow_mut().next = large;
+                let t19: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(84));
+                large = Some(t19.clone());
             }
             at = after;
         }
-        self.head = small;
+        self.borrow_mut().head = small;
         large
     }
 
     pub fn first(&self) -> i64 {
-        let Some(head) = self.head.as_ref() else {
+        if self.borrow().head.is_none() {
             return -1;
-        };
-        head.value
+        }
+        let self_ = self.borrow();
+        let t5: &NodeRef = self_.head.as_ref().unwrap_or_else(|| crn::nothing(92));
+        let t6: i64 = t5.borrow().value;
+        drop(self_);
+        t6
     }
 
     pub fn last(&self) -> i64 {
-        let Some(head) = self.head.as_ref() else {
+        if self.borrow().head.is_none() {
             return -1;
-        };
-        let mut cur = head;
-        while cur.next.is_some() {
-            cur = cur.next.as_deref().unwrap();
         }
-        cur.value
+        let mut cur: NodeRef = self.borrow().head.as_ref().unwrap_or_else(|| crn::nothing(97)).clone();
+        while cur.borrow().next.is_some() {
+            let t9: NodeRef = cur.borrow().next.clone().unwrap_or_else(|| crn::nothing(99));
+            cur = t9;
+        }
+        return cur.borrow().value;
     }
 }
 
@@ -181,133 +239,155 @@ impl Default for Chain {
     }
 }
 
-#[derive(Debug, Eq)]
+#[derive(Eq, Clone, Debug)]
 pub struct Tree {
     pub value: i64,
-    pub left: Option<Box<Tree>>,
-    pub right: Option<Box<Tree>>,
+    pub left: Option<TreeRef>,
+    pub right: Option<TreeRef>,
 }
 
+pub type TreeRef = crn::Ref<Tree>;
+
 impl Tree {
-    pub fn new(value: i64, left: Option<Box<Tree>>, right: Option<Box<Tree>>) -> Self {
+    pub fn new(value: i64, left: Option<TreeRef>, right: Option<TreeRef>) -> Self {
         Self { value, left, right }
     }
+}
 
-    pub fn insert(&mut self, value: i64) {
-        let mut cur = self;
+impl TreeRef {
+    pub fn new(value: i64, left: Option<TreeRef>, right: Option<TreeRef>) -> Self {
+        Tree::new(value, left, right).into()
+    }
+
+    pub fn insert(&self, value: i64) {
+        let mut cur: TreeRef = self.clone();
         loop {
-            if value < cur.value {
-                if cur.left.is_none() {
-                    cur.left = Some(Box::new(Tree::new(value, None, None)));
+            if value < cur.borrow().value {
+                if cur.borrow().left.is_none() {
+                    let t7: Option<TreeRef> = None;
+                    let t8: Option<TreeRef> = None;
+                    cur.borrow_mut().left = Some(TreeRef::new(value, t7, t8));
                     return;
                 }
-                cur = cur.left.as_deref_mut().unwrap();
+                let t11: TreeRef = cur.borrow().left.clone().unwrap_or_else(|| crn::nothing(144));
+                cur = t11;
             } else {
-                if cur.right.is_none() {
-                    cur.right = Some(Box::new(Tree::new(value, None, None)));
+                if cur.borrow().right.is_none() {
+                    let t15: Option<TreeRef> = None;
+                    let t16: Option<TreeRef> = None;
+                    cur.borrow_mut().right = Some(TreeRef::new(value, t15, t16));
                     return;
                 }
-                cur = cur.right.as_deref_mut().unwrap();
+                let t19: TreeRef = cur.borrow().right.clone().unwrap_or_else(|| crn::nothing(149));
+                cur = t19;
             }
         }
     }
 
     pub fn leftmost(&self) -> i64 {
-        let mut cur = self;
-        while cur.left.is_some() {
-            cur = cur.left.as_deref().unwrap();
+        let mut cur: TreeRef = self.clone();
+        while cur.borrow().left.is_some() {
+            let t4: TreeRef = cur.borrow().left.clone().unwrap_or_else(|| crn::nothing(154));
+            cur = t4;
         }
-        cur.value
+        return cur.borrow().value;
     }
 
     pub fn rightmost(&self) -> i64 {
-        let mut cur = self;
-        while cur.right.is_some() {
-            cur = cur.right.as_deref().unwrap();
+        let mut cur: TreeRef = self.clone();
+        while cur.borrow().right.is_some() {
+            let t4: TreeRef = cur.borrow().right.clone().unwrap_or_else(|| crn::nothing(160));
+            cur = t4;
         }
-        cur.value
+        return cur.borrow().value;
     }
 }
 
 impl Drop for Tree {
     fn drop(&mut self) {
-        let mut stack = Vec::new();
-        if let Some(one) = self.left.take() { stack.push(one); }
-        if let Some(one) = self.right.take() { stack.push(one); }
-        while let Some(mut node) = stack.pop() {
-            if let Some(one) = node.left.take() { stack.push(one); }
-            if let Some(one) = node.right.take() { stack.push(one); }
-        }
-    }
-}
-
-impl Clone for Tree {
-    fn clone(&self) -> Self {
-        let mut work = vec![(self, false)];
-        let mut built: Vec<Self> = Vec::new();
-        while let Some((node, ready)) = work.pop() {
-            if ready {
-                let left = node.left.as_ref().map(|_| Box::new(built.pop().unwrap()));
-                let right = node.right.as_ref().map(|_| Box::new(built.pop().unwrap()));
-                built.push(Self { value: node.value, left, right });
-            } else {
-                work.push((node, true));
-                if let Some(one) = node.left.as_deref() { work.push((one, false)); }
-                if let Some(one) = node.right.as_deref() { work.push((one, false)); }
+        let mut work = Vec::new();
+        work.extend(self.left.take());
+        work.extend(self.right.take());
+        while let Some(child) = work.pop() {
+            if let Some(mut data) = crn::alone(child.0) {
+                work.extend(data.left.take());
+                work.extend(data.right.take());
             }
         }
-        built.pop().unwrap()
     }
 }
 
 impl PartialEq for Tree {
     fn eq(&self, other: &Self) -> bool {
-        let mut stack = vec![(self, other)];
-        while let Some((x, y)) = stack.pop() {
+        let mut work = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut compare = |x: &Self, y: &Self, work: &mut Vec<_>| {
             if x.value != y.value { return false; }
-            match (x.left.as_deref(), y.left.as_deref()) {
-                (Some(l), Some(r)) => stack.push((l, r)),
-                (None, None) => {}
+            match (&x.left, &y.left) {
+                (Some(a), Some(b)) => {
+                    if seen.insert((crn::place(&a.0), crn::place(&b.0))) {
+                        work.push((a.0.clone(), b.0.clone()));
+                    }
+                }
+                (None, None) => (),
                 _ => return false,
             }
-            match (x.right.as_deref(), y.right.as_deref()) {
-                (Some(l), Some(r)) => stack.push((l, r)),
-                (None, None) => {}
+            match (&x.right, &y.right) {
+                (Some(a), Some(b)) => {
+                    if seen.insert((crn::place(&a.0), crn::place(&b.0))) {
+                        work.push((a.0.clone(), b.0.clone()));
+                    }
+                }
+                (None, None) => (),
                 _ => return false,
             }
+            true
+        };
+        if !compare(self, other, &mut work) { return false; }
+        while let Some((a, b)) = work.pop() {
+            if !compare(&a.borrow(), &b.borrow(), &mut work) { return false; }
         }
         true
     }
 }
 
-pub fn reverse_built(n: i64) -> Option<Node> {
-    let mut head: Option<Node> = None;
-    for i in 0..n {
-        let prev = head.take();
-        head = Some(Node::new(i, prev.map(Box::new)));
+pub fn reverse_built(n: i64) -> Option<NodeRef> {
+    let mut head: Option<NodeRef> = None;
+    for i in 0_i64..n {
+        head = Some(NodeRef::new(i, head));
     }
-    let mut before: Option<Node> = None;
-    while let Some(mut node) = head.take() {
-        let rest = node.next.take().map(|one| *one);
-        node.next = before.map(Box::new);
-        before = Some(node);
+    let mut before: Option<NodeRef> = None;
+    while head.is_some() {
+        let t14: NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(109)).clone();
+        let rest: Option<NodeRef> = t14.borrow().next.clone();
+        let t16: NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(110)).clone();
+        t16.borrow_mut().next = before;
+        let t17: &NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(111));
+        before = Some(t17.clone());
         head = rest;
     }
     before
 }
 
-pub fn parted(head: Option<Node>, pivot: i64) -> (Option<Node>, Option<Node>) {
-    let mut small: Option<Node> = None;
-    let mut large: Option<Node> = None;
-    let mut at = head;
-    while let Some(mut node) = at.take() {
-        let rest = node.next.take().map(|one| *one);
-        if node.value < pivot {
-            node.next = small.map(Box::new);
-            small = Some(node);
+pub fn parted(head: Option<Node>, pivot: i64) -> (Option<NodeRef>, Option<NodeRef>) {
+    let head: Option<NodeRef> = head.map(|one| NodeRef::from(one));
+    let mut small: Option<NodeRef> = None;
+    let mut large: Option<NodeRef> = None;
+    let mut at: Option<NodeRef> = head;
+    while at.is_some() {
+        let t11: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(121)).clone();
+        let rest: Option<NodeRef> = t11.borrow().next.clone();
+        let t13: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(122));
+        if t13.borrow().value < pivot {
+            let t16: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(123)).clone();
+            t16.borrow_mut().next = small;
+            let t17: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(124));
+            small = Some(t17.clone());
         } else {
-            node.next = large.map(Box::new);
-            large = Some(node);
+            let t19: NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(126)).clone();
+            t19.borrow_mut().next = large;
+            let t20: &NodeRef = at.as_ref().unwrap_or_else(|| crn::nothing(127));
+            large = Some(t20.clone());
         }
         at = rest;
     }
@@ -315,48 +395,124 @@ pub fn parted(head: Option<Node>, pivot: i64) -> (Option<Node>, Option<Node>) {
 }
 
 pub fn main() {
-    let mut empty = Chain::new(None, 0);
+    let t13: Option<NodeRef> = None;
+    let empty: ChainRef = ChainRef::new(t13, 0_i64);
     empty.turn_local();
     empty.turn_field();
-    println!("{} {}", empty.first(), crn::bool_text(reverse_built(0).is_none()));
-    let mut chain = Chain::new(None, 0);
-    for i in 0..100000_i64 {
+    println!("{} {}", empty.first(), crn::bool_text(reverse_built(0_i64).is_none()));
+    let t20: Option<NodeRef> = None;
+    let chain: ChainRef = ChainRef::new(t20, 0_i64);
+    for i in 0_i64..100000_i64 {
         chain.push_front(i);
     }
     chain.turn_local();
-    println!("{} {} {}", chain.size, chain.first(), chain.last());
+    let t28: i64 = chain.borrow().size;
+    println!("{} {} {}", t28, chain.first(), chain.last());
     chain.turn_field();
     println!("{} {}", chain.first(), chain.last());
-    let dropped = chain.remove_even();
-    println!("{dropped} {} {}", chain.first(), chain.last());
-    let mut part = Chain::new(None, 0);
-    for &v in &[5, 1, 8, 2] {
+    let dropped: i64 = chain.remove_even();
+    println!("{} {} {}", dropped, chain.first(), chain.last());
+    let t36: Option<NodeRef> = None;
+    let part: ChainRef = ChainRef::new(t36, 0_i64);
+    for v in vec![5, 1, 8, 2].iter().copied() {
         part.push_back(v);
     }
-    let big = part.partition(5);
+    let big: Option<NodeRef> = part.partition(5);
     println!("{} {}", part.first(), crn::bool_text(big.is_some()));
-    let (lo, hi) = parted(Some(Node::new(5, Some(Box::new(Node::new(1, Some(Box::new(Node::new(8, Some(Box::new(Node::new(2, None))))))))))), 5);
-    println!("{} {}", crn::bool_text(lo.is_some()), crn::bool_text(hi.is_some()));
-    let mut small = Chain::new(None, 0);
+    let t59: Option<NodeRef> = None;
+    let t70: (Option<NodeRef>, Option<NodeRef>) = parted(Some(Node::new(5_i64, Some(NodeRef::new(1_i64, Some(NodeRef::new(8_i64, Some(NodeRef::new(2_i64, t59)))))))), 5_i64);
+    let lo: &Option<NodeRef> = &t70.0;
+    let hi: &Option<NodeRef> = &t70.1;
+    let t73: bool = lo.is_some();
+    let t74: bool = hi.is_some();
+    println!("{} {}", crn::bool_text(t73), crn::bool_text(t74));
+    let t75: Option<NodeRef> = None;
+    let small: ChainRef = ChainRef::new(t75, 0_i64);
     small.push_back(1);
     small.push_back(2);
     small.push_back(3);
     small.turn_local();
-    println!("{} {} {}", small.size, small.first(), small.last());
-    let mut head = reverse_built(3);
+    let t81: i64 = small.borrow().size;
+    println!("{} {} {}", t81, small.first(), small.last());
+    let head: Option<NodeRef> = reverse_built(3_i64);
     if head.is_some() {
-        head.as_mut().unwrap().append_tail(4);
-        head.as_mut().unwrap().reverse_tail();
-        println!("{} {}", head.as_ref().unwrap().value, crn::bool_text(head.as_ref().unwrap().next.is_some()));
+        let t87: NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(200)).clone();
+        t87.append_tail(4);
+        let t89: NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(201)).clone();
+        t89.reverse_tail();
+        let t90: &NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(202));
+        let t91: i64 = t90.borrow().value;
+        let t92: &NodeRef = head.as_ref().unwrap_or_else(|| crn::nothing(202));
+        let t94: bool = t92.borrow().next.is_some();
+        println!("{} {}", t91, crn::bool_text(t94));
     }
-    let mut tree = Tree::new(5, None, None);
-    for &v in &[3, 7, 1, 9, 4] {
+    let t96: Option<TreeRef> = None;
+    let t97: Option<TreeRef> = None;
+    let tree: TreeRef = TreeRef::new(5_i64, t96, t97);
+    for v in vec![3, 7, 1, 9, 4].iter().copied() {
         tree.insert(v);
     }
     println!("{} {}", tree.leftmost(), tree.rightmost());
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives what an object holds, if this is its only name.
+    pub fn alone<T>(one: Shared<T>) -> Option<T> {
+        std::rc::Rc::into_inner(one).map(std::cell::RefCell::into_inner)
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
+    impl<T> From<Ref<T>> for Shared<T> {
+        /// The shared pointer without the handle.
+        fn from(object: Ref<T>) -> Self { object.0 }
+    }
+
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
@@ -415,5 +571,33 @@ mod crn {
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
+    }
+
+    /// `a / b`, rounded down.
+    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
+        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
+    }
+
+    /// What is left of `a` after that, which has the sign of `b`.
+    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let rest = a.wrapping_rem(b);
+        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
+    }
+
+    steps! {
+        Div div whole_part;
+        Rem rem rest;
+    }
+
+    /// Stops because the value on this line is empty, zero or False.
+    pub fn nothing(line: u32) -> ! {
+        panic!("main.crn:{line}: there is nothing here")
     }
 }

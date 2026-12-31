@@ -2,54 +2,194 @@
 
 //! Values built from fields and defaults at module scope.
 
-pub static CENTER: std::sync::LazyLock<Point> = std::sync::LazyLock::new(|| Point::new(3, 4));
+std::thread_local! {
+    pub static CENTER: std::mem::ManuallyDrop<PointRef> = {
+        {
+            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
 
-pub static UP: std::sync::LazyLock<Point> = std::sync::LazyLock::new(|| Point::new(2, 7));
+            let here = std::thread::current().id();
+            if *OWNER.get_or_init(|| here) != here {
+                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
+            }
+        }
+        std::mem::ManuallyDrop::new(PointRef::from(Point::new(3_i64, 4_i64)))
+    };
+}
 
-pub static ROAD: std::sync::LazyLock<Line> = std::sync::LazyLock::new(|| Line::new(CENTER.clone(), Point::new(10, 20), "way".to_owned()));
+std::thread_local! {
+    pub static UP: std::mem::ManuallyDrop<PointRef> = {
+        {
+            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+            let here = std::thread::current().id();
+            if *OWNER.get_or_init(|| here) != here {
+                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
+            }
+        }
+        std::mem::ManuallyDrop::new(PointRef::from(Point::new(2_i64, 7_i64)))
+    };
+}
+
+std::thread_local! {
+    pub static ROAD: std::mem::ManuallyDrop<LineRef> = {
+        {
+            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+
+            let here = std::thread::current().id();
+            if *OWNER.get_or_init(|| here) != here {
+                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
+            }
+        }
+        std::mem::ManuallyDrop::new((|| -> LineRef {
+            let t0: PointRef = CENTER.with(|one| (**one).clone());
+            LineRef::from(Line::new(t0, PointRef::from(Point::new(10_i64, 20_i64)), "way".to_owned()))
+        })())
+    };
+}
+
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Point {
     pub x: i64,
     pub y: i64,
 }
 
+pub type PointRef = crn::Ref<Point>;
+
 impl Point {
     pub fn new(x: i64, y: i64) -> Self {
         Self { x, y }
     }
+}
+
+impl PointRef {
+    pub fn new(x: i64, y: i64) -> Self {
+        Point::new(x, y).into()
+    }
 
     pub fn total(&self) -> i64 {
-        (crn::int(self.x) + self.y).at(9)
+        let t1: i64 = self.borrow().x;
+        let t2: i64 = self.borrow().y;
+        (crn::int(t1) + t2).at(9)
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+impl carnelian_std::Apart for Point {
+    fn apart(&self) -> Self {
+        Self { x: carnelian_std::Apart::apart(&self.x), y: carnelian_std::Apart::apart(&self.y) }
+    }
+}
+
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Line {
-    pub start: Point,
-    pub end: Point,
+    pub start: PointRef,
+    pub end: PointRef,
     pub label: String,
 }
 
+pub type LineRef = crn::Ref<Line>;
+
 impl Line {
-    pub fn new(start: Point, end: Point, label: String) -> Self {
+    pub fn new(start: PointRef, end: PointRef, label: String) -> Self {
         Self { start, end, label }
+    }
+}
+
+impl LineRef {
+    pub fn new(start: PointRef, end: PointRef, label: String) -> Self {
+        Line::new(start, end, label).into()
+    }
+}
+
+impl carnelian_std::Apart for Line {
+    fn apart(&self) -> Self {
+        Self { start: carnelian_std::Apart::apart(&self.start), end: carnelian_std::Apart::apart(&self.end), label: carnelian_std::Apart::apart(&self.label) }
     }
 }
 
 /// Reads immutable objects and changes a separate copy.
 pub fn main() {
-    println!("{} {}", (*CENTER).x, (*CENTER).y);
-    println!("{} {}", (*UP).x, (*UP).y);
-    println!("{} {}", (*ROAD).start.x, (*ROAD).end.y);
-    println!("{}", (*ROAD).label);
-    println!("{}", CENTER.total());
-    let mut own = UP.clone();
-    own.x = 100;
-    println!("{} {}", own.total(), UP.total());
+    let t1: PointRef = CENTER.with(|one| (**one).clone());
+    let t2: i64 = t1.borrow().x;
+    let t3: PointRef = CENTER.with(|one| (**one).clone());
+    let t4: i64 = t3.borrow().y;
+    println!("{} {}", t2, t4);
+    let t5: PointRef = UP.with(|one| (**one).clone());
+    let t6: i64 = t5.borrow().x;
+    let t7: PointRef = UP.with(|one| (**one).clone());
+    let t8: i64 = t7.borrow().y;
+    println!("{} {}", t6, t8);
+    let t9: LineRef = ROAD.with(|one| (**one).clone());
+    let t11: i64 = t9.borrow().start.borrow().x;
+    let t12: LineRef = ROAD.with(|one| (**one).clone());
+    let t14: i64 = t12.borrow().end.borrow().y;
+    println!("{} {}", t11, t14);
+    let t15: LineRef = ROAD.with(|one| (**one).clone());
+    println!("{}", t15.borrow().label.as_str());
+    let t17: PointRef = CENTER.with(|one| (**one).clone());
+    println!("{}", t17.total());
+    let t19: PointRef = UP.with(|one| (**one).clone());
+    let own: PointRef = PointRef::from(carnelian_std::Apart::apart(&*t19.borrow()));
+    own.borrow_mut().x = 100;
+    let t22: i64 = own.total();
+    let t23: PointRef = UP.with(|one| (**one).clone());
+    println!("{} {}", t22, t23.total());
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
+        /// A handle that shares nothing with this one.
+        fn apart(&self) -> Self {
+            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 

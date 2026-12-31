@@ -2,75 +2,85 @@
 
 //! Every loop iteration has its own bindings for the callbacks it makes.
 
-pub fn late() -> Vec<std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>> {
-    let mut out = Vec::new();
-    for i in 0..3_i64 {
-        out.push(std::sync::Arc::new(move |x: i64| -> i64 {
+pub fn late() -> Vec<std::rc::Rc<dyn Fn(i64) -> i64>> {
+    let mut t11: Vec<std::rc::Rc<dyn Fn(i64) -> i64>> = Vec::new();
+    for i in 0_i64..3_i64 {
+        let t10: std::rc::Rc<dyn Fn(i64) -> i64> = std::rc::Rc::new(move |x: i64| -> i64 {
             (crn::int(x) + i).at(5)
-        }) as std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>);
+        });
+        t11.push(t10);
     }
-    out
+    t11
 }
 
 pub fn loop_local() {
-    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
-    for i in 0..3_i64 {
-        let n = (crn::int(i) * 2).at(11);
-        fs.push(std::sync::Arc::new(move || -> i64 {
+    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    for i in 0_i64..3_i64 {
+        let n: i64 = (crn::int(i) * 2_i64).at(11);
+        let t11: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
             n
-        }) as std::sync::Arc<dyn Fn() -> i64 + Send + Sync>);
+        });
+        fs.push(t11);
     }
-    println!("{} {} {}", (crn::item(&fs, 0, 13))(), (crn::item(&fs, 1, 13))(), (crn::item(&fs, 2, 13))());
+    println!("{} {} {}", crn::item(&fs, 0, 13)(), crn::item(&fs, 1, 13)(), crn::item(&fs, 2, 13)());
 }
 
 pub fn while_local() {
-    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
-    let mut i = 0;
+    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    let mut i: i64 = 0;
     while i < 3 {
-        let n = (crn::int(i) * 2).at(20);
-        fs.push(std::sync::Arc::new(move || -> i64 {
+        let n: i64 = (crn::int(i) * 2_i64).at(20);
+        let t9: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
             n
-        }) as std::sync::Arc<dyn Fn() -> i64 + Send + Sync>);
-        i = (crn::int(i) + 1).at(22);
+        });
+        fs.push(t9);
+        i = (crn::int(i) + 1_i64).at(22);
     }
-    println!("{} {} {}", (crn::item(&fs, 0, 23))(), (crn::item(&fs, 1, 23))(), (crn::item(&fs, 2, 23))());
+    println!("{} {} {}", crn::item(&fs, 0, 23)(), crn::item(&fs, 1, 23)(), crn::item(&fs, 2, 23)());
 }
 
 pub fn loop_def() {
-    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
-    for i in 0..3_i64 {
-        let n = (crn::int(i) * 2).at(29);
-        let give = std::sync::Arc::new(move || -> i64 {
+    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    for i in 0_i64..3_i64 {
+        let n: i64 = (crn::int(i) * 2_i64).at(29);
+        let give: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
             n
-        }) as std::sync::Arc<dyn Fn() -> i64 + Send + Sync>;
+        });
         fs.push(give);
     }
-    println!("{} {} {}", (crn::item(&fs, 0, 35))(), (crn::item(&fs, 1, 35))(), (crn::item(&fs, 2, 35))());
+    println!("{} {} {}", crn::item(&fs, 0, 35)(), crn::item(&fs, 1, 35)(), crn::item(&fs, 2, 35)());
 }
 
 pub fn loop_pair() {
-    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
-    for (i, word) in (0_i64..).zip(["a".to_owned(), "bb".to_owned(), "ccc".to_owned()].into_iter()) {
-        let a = word.chars().count() as i64;
-        let b = i;
-        fs.push(std::sync::Arc::new(move || -> i64 {
-            (crn::int(a) * 10 + b).at(42)
-        }) as std::sync::Arc<dyn Fn() -> i64 + Send + Sync>);
+    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    for (i, word) in (0_i64..).zip(vec!["a".to_owned(), "bb".to_owned(), "ccc".to_owned()].iter().map(String::as_str)) {
+        let a: i64 = word.chars().count() as i64;
+        let b: i64 = i;
+        let t26: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+            (crn::int((crn::int(a) * 10_i64).at(42)) + b).at(42)
+        });
+        fs.push(t26);
     }
-    println!("{} {} {}", (crn::item(&fs, 0, 43))(), (crn::item(&fs, 1, 43))(), (crn::item(&fs, 2, 43))());
+    println!("{} {} {}", crn::item(&fs, 0, 43)(), crn::item(&fs, 1, 43)(), crn::item(&fs, 2, 43)());
 }
 
 pub fn nested() {
-    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
-    for i in 0..3_i64 {
-        let n = (crn::int(i) * 2).at(49);
-        for j in 0..2_i64 {
-            fs.push(std::sync::Arc::new(move || -> i64 {
+    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    for i in 0_i64..3_i64 {
+        let n: i64 = (crn::int(i) * 2_i64).at(49);
+        for j in 0_i64..2_i64 {
+            let t19: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
                 (crn::int(n) + j).at(51)
-            }) as std::sync::Arc<dyn Fn() -> i64 + Send + Sync>);
+            });
+            fs.push(t19);
         }
     }
-    println!("{}", crn::repr(&fs.iter().map(|f| f()).collect::<Vec<_>>()));
+    let mut t20: Vec<i64> = Vec::new();
+    let t21: Vec<std::rc::Rc<dyn Fn() -> i64>> = fs;
+    for f in t21.iter() {
+        t20.push(f());
+    }
+    println!("{}", crn::repr(&t20));
 }
 
 pub fn main() {
@@ -79,17 +89,26 @@ pub fn main() {
     loop_def();
     loop_pair();
     nested();
-    println!("{}", crn::repr(&late().into_iter().map(|f| f(1)).collect::<Vec<_>>()));
-    let mut fs: Vec<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>> = Vec::new();
-    for i in 0..3_i64 {
-        fs.push(std::sync::Arc::new(move || -> i64 {
-            i
-        }) as std::sync::Arc<dyn Fn() -> i64 + Send + Sync>);
+    let mut t3: Vec<i64> = Vec::new();
+    let t5: Vec<std::rc::Rc<dyn Fn(i64) -> i64>> = late();
+    for f in t5.iter() {
+        t3.push(f(1));
     }
-    println!("{} {} {}", (crn::item(&fs, 0, 65))(), (crn::item(&fs, 1, 65))(), (crn::item(&fs, 2, 65))());
+    println!("{}", crn::repr(&t3));
+    let mut fs: Vec<std::rc::Rc<dyn Fn() -> i64>> = Vec::new();
+    for i in 0_i64..3_i64 {
+        let t21: std::rc::Rc<dyn Fn() -> i64> = std::rc::Rc::new(move || -> i64 {
+            i
+        });
+        fs.push(t21);
+    }
+    println!("{} {} {}", crn::item(&fs, 0, 65)(), crn::item(&fs, 1, 65)(), crn::item(&fs, 2, 65)());
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 
@@ -195,6 +214,12 @@ mod crn {
     impl<T: Repr> Repr for Vec<T> {
         fn write(&self, out: &mut String) {
             self.as_slice().write(out);
+        }
+    }
+
+    impl<T: Repr> Repr for Shared<T> {
+        fn write(&self, out: &mut String) {
+            self.borrow().write(out);
         }
     }
 }

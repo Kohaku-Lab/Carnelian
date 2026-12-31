@@ -1,9 +1,9 @@
 // Made by Carnelian from main.crn. Change that file, not this one.
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct OrderError {
     pub message: String,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl OrderError {
@@ -13,8 +13,8 @@ impl OrderError {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
@@ -31,10 +31,10 @@ impl std::error::Error for OrderError {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct SoldOut {
     pub message: String,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl SoldOut {
@@ -44,8 +44,8 @@ impl SoldOut {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
@@ -62,58 +62,66 @@ impl std::error::Error for SoldOut {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct New {
     pub name: String,
 }
+
+pub type NewRef = crn::Ref<New>;
 
 impl New {
     pub fn new(name: String) -> Self {
         Self { name }
     }
+}
+
+impl NewRef {
+    pub fn new(name: String) -> Self {
+        New::new(name).into()
+    }
 
     pub fn new_(&self, r#where: &str) -> String {
-        format!("{}{}", self.name, r#where)
+        self.borrow().name.clone() + r#where
     }
 
     pub fn clone_(&self) -> String {
-        self.name.clone()
+        self.borrow().name.clone()
     }
 }
 
 #[derive(Debug)]
-pub enum OrderErrors {
+pub enum OrderError_ {
     OrderError(OrderError),
     SoldOut(SoldOut),
 }
 
-impl std::fmt::Display for OrderErrors {
+impl std::fmt::Display for OrderError_ {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            OrderErrors::OrderError(error) => error.fmt(out),
-            OrderErrors::SoldOut(error) => error.fmt(out),
+            OrderError_::OrderError(error) => error.fmt(out),
+            OrderError_::SoldOut(error) => error.fmt(out),
         }
     }
 }
 
-impl std::error::Error for OrderErrors {
+impl std::error::Error for OrderError_ {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            OrderErrors::OrderError(error) => error.source(),
-            OrderErrors::SoldOut(error) => error.source(),
+            OrderError_::OrderError(error) => error.source(),
+            OrderError_::SoldOut(error) => error.source(),
         }
     }
 }
 
-impl From<OrderError> for OrderErrors {
+impl From<OrderError> for OrderError_ {
     fn from(error: OrderError) -> Self {
-        OrderErrors::OrderError(error)
+        OrderError_::OrderError(error)
     }
 }
 
-impl From<SoldOut> for OrderErrors {
+impl From<SoldOut> for OrderError_ {
     fn from(error: SoldOut) -> Self {
-        OrderErrors::SoldOut(error)
+        OrderError_::SoldOut(error)
     }
 }
 
@@ -153,35 +161,89 @@ impl From<SoldOut> for OrderAgainError {
     }
 }
 
-impl From<OrderErrors> for OrderAgainError {
-    fn from(error: OrderErrors) -> Self {
-        match error {
-            OrderErrors::OrderError(error) => OrderAgainError::OrderError(error),
-            OrderErrors::SoldOut(error) => OrderAgainError::SoldOut(error),
-        }
-    }
-}
-
-pub fn order(n: i64) -> Result<i64, OrderErrors> {
+pub fn order(n: i64) -> Result<i64, OrderError_> {
     if n > 2 {
-        return Err(OrderError::new("too many".to_owned()).into());
+        return Err(OrderError_::OrderError(OrderError::new("too many".to_owned())));
     }
     if n > 1 {
-        return Err(SoldOut::new("none left".to_owned()).into());
+        return Err(OrderError_::SoldOut(SoldOut::new("none left".to_owned())));
     }
     Ok(n)
 }
 
 pub fn order_again(n: i64) -> Result<i64, OrderAgainError> {
-    Ok(order(n)?)
+    let result = order(n);
+    let t1 = match result {
+        Ok(value) => value,
+        Err(error2) => {
+            match error2 {
+                OrderError_::OrderError(error) => return Err(OrderAgainError::OrderError(error)),
+                OrderError_::SoldOut(error) => return Err(OrderAgainError::SoldOut(error)),
+            }
+        }
+    };
+    Ok(t1)
 }
 
-pub fn names(one: &New) -> Vec<String> {
-    let all = vec![one.clone(), one.clone()];
-    vec![one.new_("!"), one.clone_(), crn::item(&all, 0, 33).name.clone()]
+pub fn names(one: &NewRef) -> crn::Shared<Vec<String>> {
+    let all: Vec<NewRef> = vec![one.clone(), one.clone()];
+    let t4: String = one.new_("!");
+    let t5: String = one.clone_();
+    let t7: &NewRef = crn::item(&all, 0, 33);
+    let t7 = t7.borrow();
+    let t9: Vec<String> = vec![t4, t5, t7.name.clone()];
+    drop(t7);
+    crn::shared(t9)
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// An item, counted from the end when `at` is negative, or a stop that names the line.
     pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {
         let place = if at < 0 { at + all.len() as i64 } else { at };

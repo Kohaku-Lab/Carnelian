@@ -5,28 +5,39 @@
 //! Used by the report.
 
 /// A word and how often it comes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Word {
     pub text: String,
     pub count: i64,
 }
 
+pub type WordRef = crn::Ref<Word>;
+
 impl Word {
     pub fn new(text: String, count: i64) -> Self {
         Self { text, count }
     }
+}
+
+impl WordRef {
+    pub fn new(text: String, count: i64) -> Self {
+        Word::new(text, count).into()
+    }
 
     /// Counts it once more.
-    pub fn more(&mut self) {
-        self.count = (crn::int(self.count) + 1).at(15);
+    pub fn more(&self) {
+        {
+            let count = &mut self.borrow_mut().count;
+            *count = (crn::int(*count) + 1_i64).at(15);
+        }
     }
 }
 
 /// The text has nothing in it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct NoWords {
     pub message: String,
-    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    cause: Option<std::rc::Rc<dyn std::error::Error>>,
 }
 
 impl NoWords {
@@ -36,8 +47,8 @@ impl NoWords {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        self.cause = Some(cause.into());
+    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
+        self.cause = Some(std::rc::Rc::new(cause));
         self
     }
 }
@@ -65,13 +76,13 @@ impl std::error::Error for NoWords {
 /// ```text
 /// one | two
 /// ```
-pub fn words(text: &str) -> Result<Vec<Word>, NoWords> {
-    let mut found = Vec::new();
-    for &part in &crn::words(text) {
-        found.push(Word::new(part.to_owned(), 1));
+pub fn words(text: &str) -> Result<Vec<WordRef>, NoWords> {
+    let mut found: Vec<WordRef> = Vec::new();
+    for part in crn::words(text) {
+        found.push(WordRef::from(Word::new(part.to_owned(), 1_i64)));
     }
     if found.is_empty() {
-        return Err(NoWords::new(String::new()));
+        return Err(NoWords::new("".to_owned()));
     }
     Ok(found)
 }
@@ -84,6 +95,53 @@ pub fn poem() -> String {
 pub fn nothing() {}
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 

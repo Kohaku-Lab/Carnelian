@@ -6,13 +6,25 @@ pub const ONE: i64 = 1;
 
 pub const SMALL: u8 = 1;
 
-pub static BYTES: std::sync::LazyLock<Vec<u8>> = std::sync::LazyLock::new(|| vec![1, 255, 0]);
+std::thread_local! {
+    pub static BYTES: std::mem::ManuallyDrop<crn::Shared<Vec<u8>>> = {
+        {
+            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+
+            let here = std::thread::current().id();
+            if *OWNER.get_or_init(|| here) != here {
+                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
+            }
+        }
+        std::mem::ManuallyDrop::new(crn::shared(vec![crn::fit::<u8>(1, 5), crn::fit::<u8>(255, 5), crn::fit::<u8>(0, 5)]))
+    };
+}
 
 pub const LOWEST: i8 = -128;
 
 pub const MAYBE: Option<u8> = Some(7);
 
-pub const TENTH: f32 = 0.1;
+pub const TENTH: f32 = 0.10000000149011612;
 
 pub const WIDE: f64 = 0.10000000149011612;
 
@@ -20,15 +32,15 @@ pub const WHOLE: f32 = 1.0;
 
 pub const SUM: f64 = 1.1000000014901161;
 
-pub const AGAIN: f32 = 0.1;
+pub const AGAIN: f32 = 0.10000000149011612;
 
-pub const MOST: f32 = 3.4e38;
+pub const MOST: f32 = 3.3999999521443642e38;
 
 pub const BELOW: f32 = -0.5;
 
 pub const FIRST: Signal = Signal::Level { n: 2 };
 
-#[derive(Clone, Debug, PartialEq, Copy, Eq, Hash)]
+#[derive(Eq, Clone, Debug, Copy, PartialEq, Hash)]
 pub enum Signal {
     Level { n: u8 },
 }
@@ -53,51 +65,136 @@ pub struct State {
     pub step: i8,
     pub limit: Option<u64>,
     pub port: u16,
-    pub parts: Vec<u8>,
+    pub parts: crn::Shared<Vec<u8>>,
 }
+
+pub type StateRef = crn::Ref<State>;
 
 impl State {
     pub fn new(value: i64, port: u16) -> Self {
-        let step: i8 = 3;
+        let step: i8 = crn::fit::<i8>(3, 29);
         let mut limit: Option<u64> = None;
-        let bits = crn::fit::<u64>(value, 35);
-        let ratio: f32 = 1.5;
-        let port_ = port;
-        let parts: Vec<u8> = vec![1, 2];
+        let bits: u64 = crn::fit::<u64>(value, 35);
+        let ratio: f32 = 1.5_f64 as f32;
+        let port_: u16 = port;
+        let parts: Vec<u8> = vec![crn::fit::<u8>(1, 38), crn::fit::<u8>(2, 38)];
         if value > 3 {
-            limit = Some(5);
+            limit = Some(crn::fit::<u64>(5, 40));
         }
-        Self { bits, ratio, step, limit, port: port_, parts }
+        State { bits, ratio, step, limit, port: port_, parts: crn::shared(parts) }
+    }
+}
+
+impl StateRef {
+    pub fn new(value: i64, port: u16) -> Self {
+        State::new(value, port).into()
     }
 }
 
 pub fn tenth() -> f32 {
-    let here: f32 = -0.1;
+    let here: f32 = -0.1_f64 as f32;
     -here
 }
 
 pub fn main() {
-    println!("{} {} {} {} {}", i64::from(SMALL), crn::repr(&*BYTES), i64::from(LOWEST), crn::repr(&MAYBE), crn::repr(&FIRST));
-    println!("{} {} {} {} {}", crn::float_text(f64::from(TENTH)), crn::float_text(WIDE), crn::bool_text(WIDE == f64::from(TENTH)), crn::bool_text(tenth() == TENTH), crn::bool_text(AGAIN == TENTH));
-    println!("{} {} {} {}", crn::float_text(f64::from(BELOW)), crn::float_text(f64::abs(-1.5)), crn::float_text(-crn::power(2.5, 2.0, 51)), crn::float_text(*crn::first(&[-0.5, -1.5], 51, |&a, &b| crn::order(b, a, 51))));
-    println!("{} {} {} {}", crn::float_text(f64::from(WHOLE)), crn::float_text(SUM), crn::bool_text(SUM == f64::from(TENTH) + f64::from(WHOLE)), crn::bool_text(f64::from(MOST) > 3.3e38));
-    for state in [State::new(7, 80), State::new(1, 443)] {
-        println!("{} {} {} {} {} {}", crn::count(state.bits, 55), crn::float_text(f64::from(state.ratio)), i64::from(state.step), crn::repr(&state.limit), i64::from(state.port), crn::repr(&state.parts));
+    let t2: i64 = SMALL as i64;
+    let t3: crn::Shared<Vec<u8>> = BYTES.with(|one| (**one).clone());
+    let t5: i64 = LOWEST as i64;
+    let t6: Option<u8> = MAYBE;
+    let t7: Signal = FIRST;
+    println!("{} {} {} {} {}", t2, crn::repr(&t3), t5, crn::repr(&t6), crn::repr(&t7));
+    let t9: f64 = TENTH as f64;
+    let t10: f64 = WIDE;
+    let t14: bool = WIDE == TENTH as f64;
+    let t17: bool = tenth() == TENTH;
+    let t20: bool = AGAIN == TENTH;
+    println!("{} {} {} {} {}", crn::float_text(t9), crn::float_text(t10), crn::bool_text(t14), crn::bool_text(t17), crn::bool_text(t20));
+    let t22: f64 = BELOW as f64;
+    let t24: f64 = f64::abs(-1.5_f64);
+    let t28: f64 = -crn::power(2.5_f64, 2.0_f64, 51);
+    let t31: f64 = crn::first(&[-0.5, -1.5], 51, |a, b| crn::order(*b, *a, 51)).clone();
+    println!("{} {} {} {}", crn::float_text(t22), crn::float_text(t24), crn::float_text(t28), crn::float_text(t31));
+    let t33: f64 = WHOLE as f64;
+    let t34: f64 = SUM;
+    let t41: bool = SUM == ((TENTH as f64) + (WHOLE as f64));
+    let t45: bool = (MOST as f64) > 3.3e38;
+    println!("{} {} {} {}", crn::float_text(t33), crn::float_text(t34), crn::bool_text(t41), crn::bool_text(t45));
+    let t49: State = State::new(7_i64, crn::fit::<u16>(80, 54));
+    let t53: State = State::new(1_i64, crn::fit::<u16>(443, 54));
+    for state in vec![StateRef::from(t49), StateRef::from(t53)].iter() {
+        let t62: u64 = state.borrow().bits;
+        let t63: i64 = crn::count(t62, 55);
+        let t65: f64 = state.borrow().ratio as f64;
+        let t67: i64 = state.borrow().step as i64;
+        let t68: Option<u64> = state.borrow().limit;
+        let t70: i64 = state.borrow().port as i64;
+        let state = state.borrow();
+        let t71: &crn::Shared<Vec<u8>> = &state.parts;
+        println!("{} {} {} {} {} {}", t63, crn::float_text(t65), t67, crn::repr(&t68), t70, crn::repr(t71));
     }
 }
 
 /// Each is compared in its own width, so a count beyond int does not stop the program.
 pub fn room_for(count: u64, small: u8, below: i32) -> String {
-    if count < 128 || 5 == count {
+    if count < crn::fit::<u64>(128, 60) || crn::fit::<u64>(5, 60) == count {
         return "one byte".to_owned();
     }
-    if count > 0 && i64::from(small) <= 255 && small > 254 && -1 > below {
+    let t13: bool = count > crn::fit::<u64>(0, 62) && (small as i64) <= 255;
+    let t12: bool = t13 && small > crn::fit::<u8>(254, 62);
+    if t12 && crn::fit::<i32>(-1, 62) > below {
         return "all".to_owned();
     }
-    if 300 != i64::from(small) { "more".to_owned() } else { "never".to_owned() }
+    (if 300 != small as i64 { "more" } else { "never" }).to_owned()
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
@@ -112,8 +209,8 @@ mod crn {
     }
 
     /// The first value that no other comes before, or a stop that names the line when there is none.
-    pub fn first<T>(all: &[T], line: u32, order: impl Fn(&T, &T) -> std::cmp::Ordering) -> &T {
-        let best = all.iter().reduce(|best, one| if order(one, best).is_lt() { one } else { best });
+    pub fn first<T: Copy>(all: impl IntoIterator<Item = T>, line: u32, order: impl Fn(T, T) -> std::cmp::Ordering) -> T {
+        let best = all.into_iter().reduce(|best, one| if order(one, best).is_lt() { one } else { best });
         match best {
             Some(best) => best,
             None => panic!("main.crn:{line}: the list is empty"),
@@ -222,6 +319,12 @@ mod crn {
                 Some(one) => one.write(out),
                 None => *out += "None",
             }
+        }
+    }
+
+    impl<T: Repr> Repr for Shared<T> {
+        fn write(&self, out: &mut String) {
+            self.borrow().write(out);
         }
     }
 

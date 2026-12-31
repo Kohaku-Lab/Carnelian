@@ -2,8 +2,11 @@
 
 //! What Rust sees of open types, functions as values, traits, and classes that are a kind of another.
 
+#[allow(unused_imports)]
+use carnelian_std::own::At as _;
+
 /// Says which numbers pass.
-pub trait Rule: std::fmt::Debug + RuleCopy + 'static {
+pub trait Rule: std::fmt::Debug + RuleApart + 'static {
     fn allows(&self, value: i64) -> bool;
 
     /// The numbers that pass.
@@ -12,164 +15,234 @@ pub trait Rule: std::fmt::Debug + RuleCopy + 'static {
     }
 }
 
-/// Lets a `Box` of any `Rule` be copied.
-pub trait RuleCopy {
-    fn boxed_rule(&self) -> Box<dyn Rule>;
+/// An independent copy of any `Rule`.
+pub trait RuleApart {
+    /// The copy.
+    fn apart_rule(&self) -> std::rc::Rc<dyn Rule>;
 }
 
-impl<T: Rule + Clone> RuleCopy for T {
-    fn boxed_rule(&self) -> Box<dyn Rule> {
-        Box::new(self.clone())
+impl<T: Rule + carnelian_std::Apart> RuleApart for T {
+    fn apart_rule(&self) -> std::rc::Rc<dyn Rule> {
+        std::rc::Rc::new(carnelian_std::Apart::apart(self))
     }
 }
 
-impl Clone for Box<dyn Rule> {
-    fn clone(&self) -> Self {
-        self.as_ref().boxed_rule()
+impl carnelian_std::ApartRc for dyn Rule {
+    /// A separate object of the same kind.
+    fn apart_rc(&self) -> std::rc::Rc<Self> {
+        self.apart_rule()
     }
 }
 
 /// Lets small numbers pass.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Limit {
     pub most: i64,
 }
+
+pub type LimitRef = crn::Ref<Limit>;
 
 impl Limit {
     pub fn new(most: i64) -> Self {
         Self { most }
     }
+}
+
+impl LimitRef {
+    pub fn new(most: i64) -> Self {
+        Limit::new(most).into()
+    }
 
     pub fn bound(&self) -> i64 {
-        self.most
+        self.borrow().most
     }
 }
 
-impl Rule for Limit {
+impl carnelian_std::Apart for Limit {
+    fn apart(&self) -> Self {
+        Self { most: carnelian_std::Apart::apart(&self.most) }
+    }
+}
+
+impl Rule for LimitRef {
     fn allows(&self, value: i64) -> bool {
         value <= self.bound()
     }
 }
 
 /// Lets a few more pass.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Loose {
     pub most: i64,
     pub extra: i64,
 }
 
+pub type LooseRef = crn::Ref<Loose>;
+
 impl Loose {
     pub fn new(most: i64, extra: i64) -> Self {
         Self { most, extra }
     }
+}
+
+impl LooseRef {
+    pub fn new(most: i64, extra: i64) -> Self {
+        Loose::new(most, extra).into()
+    }
 
     pub fn bound(&self) -> i64 {
-        (crn::int(self._limit_bound()) + self.extra).at(32)
+        let t1: i64 = self._limit_bound();
+        let t2: i64 = self.borrow().extra;
+        (crn::int(t1) + t2).at(32)
     }
 
     fn _limit_bound(&self) -> i64 {
-        self.most
+        self.borrow().most
     }
 }
 
-impl Rule for Loose {
+impl carnelian_std::Apart for Loose {
+    fn apart(&self) -> Self {
+        Self { most: carnelian_std::Apart::apart(&self.most), extra: carnelian_std::Apart::apart(&self.extra) }
+    }
+}
+
+impl Rule for LooseRef {
+    #[allow(dead_code)]
     fn allows(&self, value: i64) -> bool {
         value <= self.bound()
     }
 }
 
 /// Things on top of each other.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Stack<T> {
     pub items: Vec<T>,
 }
+
+pub type StackRef<T> = crn::OwnRef<Stack<T>>;
 
 impl<T: Clone> Stack<T> {
     pub fn new(items: Vec<T>) -> Self {
         Self { items }
     }
+}
 
-    pub fn push(&mut self, item: T) {
-        self.items.push(item);
+impl<T: Clone> StackRef<T> {
+    pub fn new(items: Vec<T>) -> Self {
+        Stack::new(items).into()
     }
 
-    pub fn top(&self) -> Option<T> {
-        if !self.items.is_empty() {
-            return Some(crn::item(&self.items, -1, 45).clone());
+    pub fn push(&self, item: &T) {
+        let t2 = carnelian_std::own::Field::new(self.clone(), "items", |one| &one.items, |one| &mut one.items);
+        t2.borrow_mut().push(item.clone());
+        drop(t2);
+    }
+
+    pub fn top(&self) -> Option<T> where T: carnelian_std::Apart {
+        if !self.borrow().items.is_empty() {
+            return Some(carnelian_std::Apart::apart(crn::item(&self.borrow().items, -1, 45)));
         }
         None
     }
 }
 
+impl<T: Clone + carnelian_std::Apart> carnelian_std::Apart for Stack<T> {
+    fn apart(&self) -> Self {
+        Self { items: carnelian_std::Apart::apart(&self.items) }
+    }
+}
+
 /// Counts words.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Counter {
     pub name: String,
-    pub counts: carnelian_std::Dict<String, i64>,
+    pub counts: crn::Shared<carnelian_std::Dict<String, i64>>,
 }
+
+pub type CounterRef = crn::Ref<Counter>;
 
 impl Counter {
     pub fn new(name: &str) -> Self {
-        Self { name: crn::strip(name).to_owned(), counts: carnelian_std::Dict::<String, i64>::new() }
-    }
-
-    pub fn add(&mut self, word: &str) {
-        crn::renew(&mut self.counts, word, |old| (crn::int(old.copied().unwrap_or(0)) + 1).at(60));
-    }
-
-    pub fn len(&self) -> i64 {
-        self.counts.len() as i64
-    }
-
-    pub fn text(&self) -> String {
-        format!("{}: {}", self.name, self.len())
+        let name_: &str = crn::strip(name);
+        let counts: carnelian_std::Dict<String, i64> = carnelian_std::Dict::new();
+        Counter { name: name_.to_owned(), counts: crn::shared(counts) }
     }
 }
 
-impl std::fmt::Display for Counter {
+impl CounterRef {
+    pub fn new(name: &str) -> Self {
+        Counter::new(name).into()
+    }
+
+    pub fn add(&self, word: &str) {
+        let t4: i64 = self.borrow().counts.borrow().get(word).cloned().unwrap_or(0_i64);
+        let t6: i64 = (crn::int(t4) + 1_i64).at(60);
+        let self_ = self.borrow();
+        self_.counts.borrow_mut().insert(word.to_owned(), t6);
+    }
+
+    pub fn len(&self) -> i64 {
+        self.borrow().counts.borrow().len() as i64
+    }
+
+    pub fn text(&self) -> String {
+        format!("{}: {}", self.borrow().name.as_str().to_string().as_str(), self.len())
+    }
+}
+
+impl carnelian_std::Apart for Counter {
+    fn apart(&self) -> Self {
+        Self { name: carnelian_std::Apart::apart(&self.name), counts: carnelian_std::Apart::apart(&self.counts) }
+    }
+}
+
+impl std::fmt::Display for CounterRef {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         out.write_str(&self.text())
     }
 }
 
-/// What every kind of `Limit` can do.
-pub trait AnyLimit: Rule + std::fmt::Debug + AnyLimitCopy + 'static {
+/// What every kind of `LimitRef` can do.
+pub trait AnyLimit: Rule + std::fmt::Debug + AnyLimitApart + 'static {
     fn most(&self) -> i64;
     fn bound(&self) -> i64;
 }
 
-/// Lets a `Box` of any `AnyLimit` be copied.
-pub trait AnyLimitCopy {
-    fn boxed_any_limit(&self) -> Box<dyn AnyLimit>;
+/// An independent copy of any `AnyLimit`.
+pub trait AnyLimitApart {
+    /// The copy.
+    fn apart_any_limit(&self) -> std::rc::Rc<dyn AnyLimit>;
 }
 
-impl<T: AnyLimit + Clone> AnyLimitCopy for T {
-    fn boxed_any_limit(&self) -> Box<dyn AnyLimit> {
-        Box::new(self.clone())
+impl<T: AnyLimit + carnelian_std::Apart> AnyLimitApart for T {
+    fn apart_any_limit(&self) -> std::rc::Rc<dyn AnyLimit> {
+        std::rc::Rc::new(carnelian_std::Apart::apart(self))
     }
 }
 
-impl Clone for Box<dyn AnyLimit> {
-    fn clone(&self) -> Self {
-        self.as_ref().boxed_any_limit()
+impl carnelian_std::ApartRc for dyn AnyLimit {
+    /// A separate object of the same kind.
+    fn apart_rc(&self) -> std::rc::Rc<Self> {
+        self.apart_any_limit()
     }
 }
 
-impl AnyLimit for Limit {
+impl AnyLimit for LimitRef {
     fn most(&self) -> i64 {
-        self.most
+        self.borrow().most
     }
     fn bound(&self) -> i64 {
-        Limit::bound(self)
+        LimitRef::bound(self)
     }
 }
 
-impl AnyLimit for Loose {
+impl AnyLimit for LooseRef {
     fn most(&self) -> i64 {
-        self.most
+        self.borrow().most
     }
     fn bound(&self) -> i64 {
-        Loose::bound(self)
+        LooseRef::bound(self)
     }
 }
 
@@ -179,7 +252,7 @@ pub fn largest<T: Clone + PartialOrd>(items: &[T]) -> Option<T> {
         return None;
     }
     let mut best = crn::item(items, 0, 73);
-    for item in items {
+    for item in items.iter() {
         if best < item {
             best = item;
         }
@@ -188,27 +261,138 @@ pub fn largest<T: Clone + PartialOrd>(items: &[T]) -> Option<T> {
 }
 
 /// Every item, changed.
-pub fn changed<T: Clone, U: Clone>(items: &[T], change: impl Fn(&T) -> U) -> Vec<U> {
+pub fn changed<T: Clone, U: Clone>(items: &[T], change: &std::rc::Rc<dyn Fn(&T) -> U>) -> Vec<U> {
     items.iter().map(|item| change(item)).collect()
 }
 
 /// How many rules let a number pass.
-pub fn count(rules: &[Box<dyn Rule>], value: i64) -> i64 {
-    let mut count = 0_i64;
-    for rule in rules {
-        if rule.allows(value) {
-            count = count + 1;
-        }
-    }
-    count
+pub fn count(rules: &[std::rc::Rc<dyn Rule>], value: i64) -> i64 {
+    let t3: Vec<std::rc::Rc<dyn Rule>> = rules.iter().filter(|&rule| rule.allows(value)).map(|rule| rule.clone()).collect();
+    t3.len() as i64
 }
 
 /// The bound of every kind of limit.
-pub fn bounds(limits: &[Box<dyn AnyLimit>]) -> Vec<i64> {
+pub fn bounds(limits: &[std::rc::Rc<dyn AnyLimit>]) -> Vec<i64> {
     limits.iter().map(|limit| limit.bound()).collect()
 }
 
 mod crn {
+    /// One object that several names hold.
+    pub type Shared<T> = std::rc::Rc<std::cell::RefCell<T>>;
+
+    /// Makes an object that several names can hold.
+    pub fn shared<T>(value: T) -> Shared<T> {
+        std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// Gives the place of an object, which no other one has meanwhile.
+    pub fn place<T>(one: &Shared<T>) -> *const () {
+        std::rc::Rc::as_ptr(one).cast()
+    }
+
+    pub use carnelian_std::own::plain as own;
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct Ref<T>(pub(super) Shared<T>);
+
+    impl<T> Clone for Ref<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for Ref<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            place(&self.0) == place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for Ref<T> {
+        type Target = Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for Ref<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for Ref<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Apart for Ref<T> {
+        /// A handle that shares nothing with this one.
+        fn apart(&self) -> Self {
+            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        }
+    }
+
+    use carnelian_std::own::At as _;
+
+    /// A handle to an object shared by all its names.
+    #[derive(Eq, Default)]
+    pub struct OwnRef<T>(pub(super) own::Shared<T>);
+
+    impl<T> Clone for OwnRef<T> {
+        /// Another handle to the same object.
+        fn clone(&self) -> Self { Self(self.0.clone()) }
+    }
+
+    impl<T: PartialEq> PartialEq for OwnRef<T> {
+        /// An object always matches itself in a collection.
+        fn eq(&self, other: &Self) -> bool {
+            own::place(&self.0) == own::place(&other.0) || self.0 == other.0
+        }
+    }
+
+    impl<T> std::ops::Deref for OwnRef<T> {
+        type Target = own::Shared<T>;
+        /// The pointer to this object.
+        fn deref(&self) -> &Self::Target { &self.0 }
+    }
+
+    impl<T> From<T> for OwnRef<T> {
+        /// Give the data its first handle.
+        fn from(data: T) -> Self { Self(own::shared(data)) }
+    }
+
+    impl<T: std::fmt::Debug> std::fmt::Debug for OwnRef<T> {
+        /// Show the data behind the handle.
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Debug::fmt(&*self.0.borrow(), out)
+        }
+    }
+
+    impl<T> carnelian_std::own::At<T> for OwnRef<T> {
+        /// The data to read.
+        fn borrow(&self) -> carnelian_std::own::Looking<'_, T> {
+            carnelian_std::own::At::borrow(&self.0)
+        }
+
+        /// The data to change.
+        fn borrow_mut(&self) -> carnelian_std::own::Changing<'_, T> {
+            carnelian_std::own::At::borrow_mut(&self.0)
+        }
+
+        /// The position of this object.
+        fn trail(&self) -> Option<carnelian_std::own::Trail<'_>> {
+            carnelian_std::own::At::trail(&self.0)
+        }
+    }
+
+    impl<T: carnelian_std::Apart> carnelian_std::Apart for OwnRef<T> {
+        /// A handle that shares nothing with this one.
+        fn apart(&self) -> Self {
+            Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+        }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 
@@ -270,23 +454,6 @@ mod crn {
         match usize::try_from(place).ok().and_then(|place| all.get(place)) {
             Some(item) => item,
             None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
-        }
-    }
-
-    /// Gives a key the value that `make` makes of the one that is there, if there is one.
-    pub fn renew<K, V, Q>(
-        all: &mut carnelian_std::Dict<K, V>,
-        key: &Q,
-        make: impl FnOnce(Option<&V>) -> V,
-    ) where
-        K: std::hash::Hash + Eq,
-        Q: ?Sized + std::hash::Hash + carnelian_std::Equivalent<K> + ToOwned<Owned = K>,
-    {
-        match all.get_mut(key) {
-            Some(value) => *value = make(Some(value)),
-            None => {
-                all.insert(key.to_owned(), make(None));
-            }
         }
     }
 
