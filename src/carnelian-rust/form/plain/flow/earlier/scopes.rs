@@ -28,7 +28,7 @@ impl<'a> Plain<'a> {
         self.frames.push(Frame::Way(way));
         self.frames.push(Frame::Joining(Exits::new(way, body, left.clone())));
         let mut body = self.lines(body);
-        let Some(Frame::Joining(exits)) = self.frames.pop() else { return None };
+        let Some(Frame::Joining(mut exits)) = self.frames.pop() else { return None };
         self.frames.pop();
         self.span = span;
 
@@ -41,8 +41,16 @@ impl<'a> Plain<'a> {
 
         let carry = exits.through && !carried.is_empty();
         let mut lines = self.keep_resources(&mut body);
-        lines.push(self.at_hand(exits.declaration(carry)));
+        if !exits.shorten(&mut body, carry) {
+            lines.push(self.at_hand(exits.declaration(carry)));
+        }
         let end = exits.through.then(|| {
+            if exits.flag() {
+                return Box::new(Expr::Bool(true));
+            }
+            if exits.optional() {
+                return Box::new(Expr::name("None"));
+            }
             let next =
                 if carry { Expr::name(&self.continued(&carried, false)) } else { Expr::Unit };
             Box::new(Expr::call(&exits.path(exits.routes.len()), next))
@@ -139,6 +147,22 @@ impl<'a> Plain<'a> {
 
     /// The continuation for each possible destination of this block.
     fn resume(&mut self, exits: &Exits, carried: &[usize]) -> StmtKind {
+        if exits.optional() {
+            let route = &exits.routes[0];
+            let name = self.names.fresh("value");
+            let condition = if exits.flag() {
+                Expr::Not(Box::new(Expr::name(&exits.left)))
+            } else {
+                Expr::Written(vec![
+                    Ok(format!("let Some({name}) = ")),
+                    Err(Expr::name(&exits.left)),
+                ])
+            };
+            let value = route.slot.map(|_| Expr::name(&name));
+            let body = self.deliver(route.to, route.slot, value, route.known.as_deref());
+            return StmtKind::If { condition, body, otherwise: vec![] };
+        }
+
         let mut arms = Vec::new();
         for (i, route) in exits.routes.iter().enumerate() {
             let name = if route.slot.is_some() { self.names.fresh("value") } else { "_".into() };
@@ -226,6 +250,9 @@ impl<'a> Plain<'a> {
 
 /// A test of the departure that does not take its payload.
 pub(super) fn condition(exits: &Exits, has: impl Fn(&Route) -> bool) -> Expr {
+    if exits.flag() && has(&exits.routes[0]) {
+        return Expr::Not(Box::new(Expr::name(&exits.left)));
+    }
     let mut cases = Vec::new();
     for (i, route) in exits.routes.iter().enumerate() {
         if has(route) {

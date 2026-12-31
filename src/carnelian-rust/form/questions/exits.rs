@@ -1,6 +1,6 @@
 //! Destinations and payloads carried through one shared cleanup.
 
-use crate::form::rust::{Expr, StmtKind};
+use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::program::Exit;
 use crate::steps::{ends, Line, Make, Slot, Step, Way};
 
@@ -35,6 +35,8 @@ pub struct Exits {
     pub routes: Vec<Route>,
     pub through: bool,
     pub direct: bool,
+    short: bool,
+    carries: bool,
     pub label: String,
     pub left: String,
     name: String,
@@ -51,6 +53,8 @@ impl Exits {
         Self {
             routes: vec![],
             direct: false,
+            short: false,
+            carries: false,
             through: !ends(body),
             label: format!("close{way}"),
             name: format!("After{way}"),
@@ -67,6 +71,69 @@ impl Exits {
         let payload = Expr::call(&self.path(at), value.unwrap_or(Expr::Unit));
         let value = Some(Box::new(payload));
         StmtKind::Value(Expr::Leave { label: self.label.clone(), value })
+    }
+
+    /// A two-way choice needs no local enum. One unit transfer and fall-through need one bit.
+    pub fn shorten(&mut self, body: &mut [Stmt], carries: bool) -> bool {
+        if self.routes.len() + usize::from(self.through) != 2 {
+            return false;
+        }
+        let previous: Vec<_> = (0..self.routes.len()).map(|i| self.path(i)).collect();
+        self.short = true;
+        self.carries = carries;
+        self.rewrite(body, &previous);
+        true
+    }
+
+    /// A flag distinguishes a valueless departure from reaching the end of the block.
+    pub fn flag(&self) -> bool {
+        self.optional() && self.routes[0].slot.is_none()
+    }
+
+    /// At most one transfer can happen in addition to fall-through.
+    pub fn optional(&self) -> bool {
+        self.short && self.through && !self.carries
+    }
+
+    /// Only the transfers that belong to this block change representation.
+    fn rewrite(&self, lines: &mut [Stmt], previous: &[String]) {
+        for line in lines {
+            for block in line.kind.blocks_mut() {
+                self.rewrite(block, previous);
+            }
+            for expr in line.kind.values_mut() {
+                self.rewrite_expr(expr, previous);
+            }
+        }
+    }
+
+    /// A transfer inside a labelled expression, including a nested scope.
+    fn rewrite_expr(&self, expr: &mut Expr, previous: &[String]) {
+        // A nested cleanup owns its transfers. Its dispatch follows the labelled expression.
+        if matches!(expr, Expr::Labelled { label, .. } if label.starts_with("close")) {
+            return;
+        }
+        if let Expr::Leave { label, value: Some(value) } = expr {
+            if *label == self.label {
+                if let Expr::Call { function, .. } = &mut **value {
+                    if let Some(i) = previous.iter().position(|old| old == function) {
+                        if self.flag() {
+                            **value = Expr::Bool(false);
+                        } else {
+                            *function = self.path(i);
+                        }
+                    }
+                }
+                return;
+            }
+        }
+
+        if let Some(lines) = expr.lines_mut() {
+            self.rewrite(lines, previous);
+        }
+        for child in expr.all_parts_mut() {
+            self.rewrite_expr(child, previous);
+        }
     }
 
     /// An enum whose generic payloads are inferred from the transfers.
@@ -109,6 +176,16 @@ impl Exits {
 
     /// The constructor on the way out, and the pattern after cleanup.
     pub fn path(&self, i: usize) -> String {
+        if self.short {
+            if self.optional() {
+                return "Some".into();
+            }
+            if self.carries {
+                return if i == 0 { "Err".into() } else { "Ok".into() };
+            }
+            let failed = self.routes.iter().position(Route::failed).unwrap_or(1);
+            return if i == failed { "Err".into() } else { "Ok".into() };
+        }
         let case = if i == self.routes.len() { "Next".into() } else { self.case(i) };
         format!("{}::{case}", self.name)
     }

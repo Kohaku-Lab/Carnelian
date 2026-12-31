@@ -48,6 +48,10 @@ impl<'a> Plain<'a> {
             self.raised_by.insert(error, function);
         }
 
+        if self.direct_failure(into, error, failed) {
+            return vec![self.error_only(error, made, failed)];
+        }
+
         let result = self.names.fresh("result");
         let held =
             StmtKind::Let { mutable: false, name: result.clone(), ty: None, value: Some(made) };

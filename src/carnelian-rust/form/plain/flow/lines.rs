@@ -4,7 +4,8 @@ use crate::form::inline::holds;
 use crate::form::plain::flow::Frame;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Stmt, StmtKind};
-use crate::steps::{ends, Line, Make, Step, Way};
+use crate::program::{FileCall, RustName};
+use crate::steps::{ends, Does, Line, Make, Step, Way};
 
 impl<'a> Plain<'a> {
     /// The lines of a block.
@@ -160,14 +161,24 @@ impl<'a> Plain<'a> {
     /// Lines that something leaves, with what runs on every way out.
     fn scope(&mut self, way: usize, body: &'a [Line], closes: &'a [Line]) -> Vec<Stmt> {
         let span = self.span;
-        if let Some(lines) = self.shared_close(way, body, closes) {
-            return lines;
+        let passive = self.passive(closes);
+        if !passive {
+            if let Some(lines) = self.shared_close(way, body, closes) {
+                return lines;
+            }
         }
 
+        let before_outer =
+            self.frames.iter().any(|f| matches!(f, Frame::Closes(lines) if !lines.is_empty()));
+        let explicit = !passive || before_outer;
         self.frames.push(Frame::Way(way));
-        self.frames.push(Frame::Closes(closes));
+        if explicit {
+            self.frames.push(Frame::Closes(closes));
+        }
         let mut lines = self.lines(body);
-        self.frames.pop();
+        if explicit {
+            self.frames.pop();
+        }
         self.frames.pop();
 
         // Whoever goes behind the scope passed these lines already.
@@ -180,6 +191,25 @@ impl<'a> Plain<'a> {
             None => StmtKind::Value(block(lines)),
         };
         vec![Stmt { kind, span }]
+    }
+
+    /// A transfer followed only by an ordinary drop. Rust releases it on every early exit.
+    fn passive(&self, closes: &[Line]) -> bool {
+        let Some((last, preparation)) = closes.split_last() else { return true };
+        let Step::Call { does: Does::Crate(call), .. } = &last.step else { return false };
+        if !matches!(call.name, RustName::OfFile(FileCall::Drop)) {
+            return false;
+        }
+        let Some(held) = last.step.arg(0) else { return false };
+
+        let takes = match preparation {
+            [] => true,
+            [line] => {
+                matches!(line.step, Step::Call { does: Does::HandsOver, into: Some(slot), .. } if slot == held)
+            }
+            _ => false,
+        };
+        takes && !self.reach.runs_at_its_end(&self.body.slots[held].ty)
     }
 
     /// The label of a loop or a scope, if something goes there.

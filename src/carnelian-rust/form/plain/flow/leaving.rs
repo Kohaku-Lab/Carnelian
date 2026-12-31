@@ -81,6 +81,31 @@ impl<'a> Plain<'a> {
         lines
     }
 
+    /// A call whose success value is unused and whose error goes straight to the result block.
+    pub(super) fn direct_failure(&self, into: Option<Slot>, error: Slot, failed: &[Line]) -> bool {
+        let unused = |i: Slot| self.unread[i] && self.body.slots[i].ty == crate::types::Type::None;
+        if !self.questions || !into.is_none_or(unused) {
+            return false;
+        }
+        let [line] = failed else { return false };
+        let crate::steps::Step::Leave { to: Way::Failed(Exit::Caller), with: Some(s) } = line.step
+        else {
+            return false;
+        };
+        s == error
+            && self
+                .crosses(Way::Failed(Exit::Caller))
+                .is_some_and(|i| matches!(self.frames[i], Frame::Result { .. }))
+    }
+
+    /// A conditional transfer of only the failure case.
+    pub(super) fn error_only(&mut self, error: Slot, made: Expr, failed: &'a [Line]) -> StmtKind {
+        let bind = format!("let Err({}) = ", self.names.of(error));
+        let condition = Expr::Written(vec![Ok(bind), Err(made)]);
+        let body = self.lines(failed);
+        StmtKind::If { condition, body, otherwise: vec![] }
+    }
+
     /// The payload type at one departure; a selected error already has its concrete type.
     fn route(&self, to: Way, slot: Option<Slot>, known: Option<&str>) -> Route {
         let errors = match (to, slot, known) {

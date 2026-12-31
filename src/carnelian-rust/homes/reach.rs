@@ -36,6 +36,23 @@ pub struct Reach {
     pub(super) makers: HashSet<String>,
 }
 
+/// Standard types whose release has no callback of its own. Their contents are checked separately.
+fn passive(path: &str) -> bool {
+    matches!(
+        path,
+        "std::fs::File"
+            | "std::io::BufReader"
+            | "std::io::Cursor"
+            | "std::vec::Vec"
+            | "std::string::String"
+            | "std::ffi::OsString"
+            | "std::path::PathBuf"
+            | "std::time::Instant"
+            | "std::time::Duration"
+            | "std::time::SystemTime"
+    )
+}
+
 /// Methods that run where nobody writes their names.
 const OWN_WAYS: [&str; 10] = [
     "__eq__", "__hash__", "__lt__", "__le__", "__gt__", "__ge__", "__str__", "__repr__",
@@ -113,15 +130,11 @@ impl Reach {
         })
     }
 
-    /// Whether lines that are not Carnelian's may run when a value of this type goes away: something of a crate
-    /// or a closure may be in it, or something that nobody can look into here.
+    /// Whether dropping this value can run foreign or user code, including in its contents.
     pub fn runs_at_its_end(&self, ty: &Type) -> bool {
-        self.within(ty).iter().any(|one| match one {
-            Type::Iterator(_)
-            | Type::Any(..)
-            | Type::Param(_)
-            | Type::Function(_)
-            | Type::Rust(_) => true,
+        self.contents(ty, true).iter().any(|one| match one {
+            Type::Iterator(_) | Type::Any(..) | Type::Param(_) | Type::Function(_) => true,
+            Type::Rust(value) => !passive(&value.path),
             Type::Broken => true,
             Type::Class(name, _) => !self.parts.contains_key(&name.path),
             Type::Enum(one) => !self.parts.contains_key(&one.name),
@@ -190,12 +203,20 @@ impl Reach {
 
     /// Every type of a value that may be in one of the type `from`, and that type itself.
     fn within(&self, from: &Type) -> Vec<Type> {
+        self.contents(from, false)
+    }
+
+    /// Values reachable through the type, including opaque generic arguments at destruction.
+    fn contents(&self, from: &Type, dropping: bool) -> Vec<Type> {
         let mut open = vec![from.clone()];
         let mut seen: Vec<Type> = Vec::new();
 
         while let Some(ty) = open.pop() {
             let ty = object(&ty).clone();
             if !seen.contains(&ty) {
+                if let (true, Type::Rust(one)) = (dropping, &ty) {
+                    open.extend(one.args.iter().cloned());
+                }
                 open.extend(self.inside(&ty));
                 seen.push(ty);
             }
