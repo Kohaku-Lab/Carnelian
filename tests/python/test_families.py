@@ -197,10 +197,46 @@ def test_a_class_has_what_is_above_it_in_another_file(tmp_path: Path):
     ]
 
 
-def test_json_and_csv_have_all_fields_side_by_side(tmp_path: Path, request: pytest.FixtureRequest):
+def test_inherited_private_type_is_reported_at_the_class(tmp_path: Path):
+    """A private field type prevents importing the fields and the methods that read them."""
+    animals = """class _Tag:
+    word: str
+
+
+class Animal:
+    _tag: _Tag | None = None
+
+    def mark(mutable self, word: str):
+        self._tag = _Tag(word)
+
+    def marked(self) -> str:
+        return self._tag.word if self._tag is not None else "-"
+"""
+    (tmp_path / "animals.crn").write_text(animals, encoding="utf-8")
+    dogs = """from .animals import Animal
+
+
+class Dog(Animal):
+    age: int = 1
+
+
+class Puppy(Dog):
+    weeks: int = 2
+"""
+    code, out, wrong = run(tmp_path, dogs)
+    assert (code, out) == (1, "")
+    assert wrong.strip().splitlines() == [
+        "main.crn:4:7: type: `Dog` cannot inherit from `Animal` because it uses `_Tag`, "
+        "which stays in its file",
+        "  |",
+        "4 | class Dog(Animal):",
+        "  |       ^^^",
+        "  = have one, and call it: animal: Animal",
+    ]
+
+
+def test_json_and_csv_have_all_fields_side_by_side(tmp_path: Path):
     """What a class has from above is no object of its own in a text."""
-    if request.node.callspec.params["_form"] == "all":
-        pytest.skip("parse_csv of a record does not compile without the tidy form")
     code, out, wrong = run(tmp_path, RECORDS)
     assert (code, wrong) == (0, "")
     assert out.splitlines()[:3] == [
