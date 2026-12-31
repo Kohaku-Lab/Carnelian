@@ -10,16 +10,56 @@ pub fn walking(lines: &mut Vec<Stmt>) {
     for line in lines.iter_mut() {
         line.kind.blocks_mut().into_iter().for_each(walking);
         line.kind.values_mut().into_iter().for_each(inside);
+        lone_loop(&mut line.kind);
+        byte_walk(&mut line.kind);
     }
 
     let mut at = 1;
     while at < lines.len() {
         // One line in front is gone then.
-        match fallible(lines, at) || numbered(lines, at) {
+        match iterator(lines, at) || numbered(lines, at) {
             true => at = (at - 1).max(1),
             false => at += 1,
         }
     }
+}
+
+/// Lists used only for testing membership or walking their items once.
+pub fn once(value: &mut Expr) {
+    let Expr::Method { name, on, .. } = value else { return };
+    if !matches!(name.as_str(), "contains" | "iter") {
+        return;
+    }
+    let base = if let Expr::Borrow(inner) = &mut **on { inner } else { on };
+    if let Expr::Items(items) = &mut **base {
+        if items.len() <= 32 && !items.is_empty() {
+            **base = Expr::Array(std::mem::take(items));
+        }
+    }
+}
+
+/// The bytes of text that stays unchanged, converted to integers one at a time.
+fn byte_walk(line: &mut StmtKind) {
+    use crate::form::loops::gathering::method;
+
+    let StmtKind::For { source, body, .. } = line else { return };
+    let input = method(source, "copied").and_then(|x| method(x, "iter"));
+    let Some(Expr::Written(parts)) = input else { return };
+    let [Err(Expr::Written(bytes)), Ok(made)] = parts.as_slice() else { return };
+    let [Err(text), Ok(encoded)] = bytes.as_slice() else { return };
+
+    if made != ".iter().map(|&b| i64::from(b)).collect::<Vec<_>>()"
+        || encoded != ".as_bytes().to_vec()"
+    {
+        return;
+    }
+    match text {
+        Expr::Name(name) if !body.iter().any(|line| line.says(name)) => (),
+        Expr::Text(_) => (),
+        _ => return,
+    }
+
+    *source = text.clone().method("bytes", vec![]).method("map", vec![Expr::name("i64::from")]);
 }
 
 /// The loops in the lines of a value.
@@ -28,18 +68,26 @@ fn inside(value: &mut Expr) {
     value.all_parts_mut().into_iter().for_each(inside);
 }
 
-/// `loop { let next = walk.next().transpose()?; let Some(one) = &next else { break }; ... }` with a `for` that
-/// asks each item with `?`.
-fn fallible(lines: &mut Vec<Stmt>, at: usize) -> bool {
+/// A block whose first and only task is to run a loop.
+fn lone_loop(kind: &mut StmtKind) {
+    let StmtKind::Value(Expr::Labelled { label, body, end: None }) = kind else { return };
+    let [walk, end] = body.as_slice() else { return };
+    let leaves =
+        matches!(&end.kind, StmtKind::Value(Expr::Leave { label: to, value: None }) if label == to);
+    if leaves && matches!(walk.kind, StmtKind::For { .. }) && !walk.leaves(label) {
+        *kind = walk.kind.clone();
+    }
+}
+
+/// A walk that asks for the next item until there is none, with or without an error.
+fn iterator(lines: &mut Vec<Stmt>, at: usize) -> bool {
     let StmtKind::While { label, condition: None, body } = &lines[at].kind else { return false };
     let [first, second, rest @ ..] = body.as_slice() else { return false };
 
-    let StmtKind::Let { mutable: false, name: next, value: Some(Expr::Try(asked)), .. } =
-        &first.kind
-    else {
+    let StmtKind::Let { mutable: false, name: next, value: Some(asked), .. } = &first.kind else {
         return false;
     };
-    let Some(walk) = walk_of(asked) else { return false };
+    let Some((walk, asks)) = walk_of(asked, next) else { return false };
     let StmtKind::LetSome { name: one, value, otherwise } = &second.kind else { return false };
     let is_it = |value: &Expr| matches!(value, Expr::Name(name) if name == next);
     let is_borrowed = matches!(value, Expr::Borrow(inner) if is_it(inner));
@@ -58,15 +106,20 @@ fn fallible(lines: &mut Vec<Stmt>, at: usize) -> bool {
     let StmtKind::Let { value: Some(all), .. } = &lines[begins].kind else { return false };
 
     // What the walk goes through stays borrowed until the loop is over.
-    let is_free = |line: &Stmt| {
-        !line.says(walk) && !line.says(next) && !said_in(all).keys().any(|name| line.says(name))
+    let is_free = |line: &Stmt| !line.says(walk) && !line.says(next);
+    let tail = &lines[at + 1..];
+    let is_over = match asked {
+        Expr::Try(_) => {
+            tail.iter().all(|line| !line.says(walk))
+                && !rest.iter().any(|line| said_in(all).keys().any(|name| line.says(name)))
+        }
+        _ => ends_here(tail),
     };
-    let is_over = lines[at + 1..].iter().all(|line| !line.says(walk));
+
     if !lines[begins + 1..at].iter().all(is_still) || !rest.iter().all(is_free) || !is_over {
         return false;
     }
 
-    let asks = Expr::Try(Box::new(Expr::name(next)));
     let value = if is_borrowed { asks.borrow() } else { asks };
     let mut inner = second.clone();
     inner.kind = StmtKind::Let { mutable: false, name: one.clone(), ty: None, value: Some(value) };
@@ -78,27 +131,34 @@ fn fallible(lines: &mut Vec<Stmt>, at: usize) -> bool {
     true
 }
 
-/// The name of what `walk.next().transpose()` asks.
-fn walk_of(asked: &Expr) -> Option<&str> {
-    let method = |value: &'_ Expr, wanted: &str| match value {
-        Expr::Method { name, args, .. } => name == wanted && args.is_empty(),
-        _ => false,
+/// Whether an iterator would be dropped immediately after its loop.
+fn ends_here(tail: &[Stmt]) -> bool {
+    matches!(tail, [] | [Stmt { kind: StmtKind::Value(Expr::Leave { value: None, .. }), .. }])
+}
+
+/// The iterator and the conversion still needed for each item.
+fn walk_of<'a>(asked: &'a Expr, next: &str) -> Option<(&'a str, Expr)> {
+    use crate::form::loops::gathering::{method, named};
+
+    let item = Expr::name(next);
+    let (ask, value) = match asked {
+        Expr::Try(result) => (method(result, "transpose")?, Expr::Try(Box::new(item))),
+        Expr::Method { name, on, args } if name == "map" => {
+            let [Expr::Closure { params, value }] = args.as_slice() else { return None };
+            let [one] = params.as_slice() else { return None };
+
+            if !named(method(value, "to_owned")?, one) {
+                return None;
+            }
+            (&**on, item.method("to_owned", vec![]))
+        }
+        other => (other, item),
     };
 
-    let Expr::Method { on, .. } = asked else { return None };
-    let Expr::Method { on: walk, .. } = &**on else { return None };
-    if !method(asked, "transpose") || !method(on, "next") {
-        return None;
-    }
-
-    match &**walk {
-        Expr::Name(name) => Some(name),
-        Expr::BorrowMut(inner) => match &**inner {
-            Expr::Name(name) => Some(name),
-            _ => None,
-        },
-        _ => None,
-    }
+    let receiver = method(ask, "next")?;
+    let walk = if let Expr::BorrowMut(inner) = receiver { inner } else { receiver };
+    let Expr::Name(name) = walk else { return None };
+    Some((name, value))
 }
 
 /// `let mut count = 1; for one in all { let number = count; count += 1; ... }` with the numbers in the head.

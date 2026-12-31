@@ -72,6 +72,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::Item, "item"),
     (Helper::ItemMut, "item_mut"),
     (Helper::Join, "join"),
+    (Helper::JoinText, "join_text"),
     (Helper::Lines, "lines"),
     (Helper::Among, "among"),
     (Helper::ListCount, "list_count"),

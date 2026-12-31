@@ -12,7 +12,7 @@ mod sorting;
 mod texts;
 mod values;
 
-pub use going::{each_value, given};
+pub use going::{each_block, each_value, given};
 pub use names::{names, opens_own, same_names};
 pub use sorting::sorting;
 pub use texts::texts;

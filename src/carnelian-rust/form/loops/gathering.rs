@@ -1,30 +1,23 @@
 //! Loops that only fill a new list, as one value.
 
-use crate::form::loops::consuming::{consume, testing};
+use std::collections::HashSet;
+
+use crate::form::loops::consuming::{consume, extending, testing};
 use crate::form::loops::heads::by_number;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// Writes such loops in these lines with `map` and `collect`.
-pub fn gathering(lines: &mut Vec<Stmt>) {
-    for line in lines.iter_mut() {
-        line.kind.blocks_mut().into_iter().for_each(gathering);
-        line.kind.values_mut().into_iter().for_each(inside);
-    }
-
-    let mut at = 1;
-    while at < lines.len() {
-        if by_number(lines, at) || testing(lines, at) || collects(lines, at) {
-            at = 1;
-        } else {
-            at += 1;
+pub fn gathering(lines: &mut Vec<Stmt>, copyable: &HashSet<String>) {
+    crate::form::tidy::each_block(lines, &mut |lines| {
+        let mut at = 1;
+        while at < lines.len() {
+            let smaller = by_number(lines, at)
+                || testing(lines, at)
+                || collects(lines, at)
+                || extending(lines, at, copyable);
+            at = if smaller { 1 } else { at + 1 };
         }
-    }
-}
-
-/// The loops in the lines of a value.
-fn inside(value: &mut Expr) {
-    value.change_lines(gathering);
-    value.all_parts_mut().into_iter().for_each(inside);
+    });
 }
 
 /// `let mut list = Vec::new(); for one in all { list.push(value) }` as `all.map(|one| value).collect()`.
@@ -40,15 +33,13 @@ fn collects(lines: &mut Vec<Stmt>, at: usize) -> bool {
     let Some((last, before)) = body.split_last() else { return false };
     let Some(value) = pushed(&last.kind, list) else { return false };
 
-    if !gives_items(source)
-        || before.iter().any(|line| line.says(list))
-        || mentions(source, list)
-        || mentions(value, list)
+    if before.iter().any(|line| line.says(list)) || mentions(source, list) || mentions(value, list)
     {
         return false;
     }
 
     let (source, before) = filtered(source, pattern, label.as_deref(), before, value);
+    let source = if gives_items(&source) { source } else { source.method("into_iter", vec![]) };
     let Some((items, asks)) = mapped(source, pattern, before, value) else { return false };
     let Some(mutable) = changes(&lines[at + 1..], list) else { return false };
     let slice = if *is_slice { copied_slice(&items, ty) } else { None };
@@ -141,7 +132,7 @@ fn can_filter(source: &Expr) -> bool {
             matches!(args.as_slice(), [Expr::Name(get)] if get == "String::as_str" || get == "Vec::as_slice")
         }
         Expr::Method { name, .. } => matches!(name.as_str(), "iter" | "keys" | "copied" | "chars"),
-        Expr::Written(_) | Expr::Range { .. } => true,
+        Expr::Written(_) | Expr::Range { .. } => gives_items(source),
         _ => false,
     }
 }
@@ -210,7 +201,7 @@ fn string_items(items: &Expr) -> Option<&Expr> {
 }
 
 /// What a method without arguments is called on.
-fn method<'a>(expr: &'a Expr, wanted: &str) -> Option<&'a Expr> {
+pub(super) fn method<'a>(expr: &'a Expr, wanted: &str) -> Option<&'a Expr> {
     match expr {
         Expr::Method { name, on, args } if name == wanted && args.is_empty() => Some(on),
         _ => None,
@@ -249,12 +240,17 @@ pub(super) fn stays(value: &Expr) -> bool {
 pub(super) fn gives_items(source: &Expr) -> bool {
     match source {
         Expr::Method { name, .. } => {
-            matches!(name.as_str(), "iter" | "keys" | "copied" | "cloned" | "map" | "chars" | "zip")
+            matches!(
+                name.as_str(),
+                "iter" | "keys" | "copied" | "cloned" | "map" | "chars" | "zip" | "filter"
+            )
         }
         Expr::Range { to, .. } => to.is_some(),
         Expr::Written(parts) => {
             matches!(parts.first(), Some(Ok(text)) if text.starts_with("crn::range("))
                 || matches!(parts.as_slice(), [Err(_), Ok(dots), Err(_)] if dots == "..")
+                || matches!(parts.as_slice(), [Ok(a), Err(_), Ok(dots), Err(_), Ok(b)]
+                    if a == "(" && dots == ".." && b == ")")
         }
         _ => false,
     }

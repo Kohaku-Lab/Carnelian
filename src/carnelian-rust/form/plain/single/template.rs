@@ -125,6 +125,10 @@ impl Plain<'_> {
             }
         }
 
+        if rust.contains(".join(") {
+            self.needs(Helper::JoinText);
+        }
+
         // Two of the methods of a checked int stand in files of their own.
         if rust.contains("crn::int(") {
             if rust.contains(".pow(") {

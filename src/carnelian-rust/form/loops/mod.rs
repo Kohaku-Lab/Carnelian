@@ -18,4 +18,4 @@ mod walking;
 pub use gathering::gathering;
 pub use heads::heads;
 pub use sources::{Source, Sources};
-pub use walking::walking;
+pub use walking::{once, walking};

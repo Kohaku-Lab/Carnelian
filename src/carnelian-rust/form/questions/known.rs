@@ -17,6 +17,8 @@ pub struct Known {
     pub quiet: HashSet<String>,
     /// The names of lists.
     pub lists: HashSet<String>,
+    /// Lists whose elements can be copied without running user code.
+    pub copyable_lists: HashSet<String>,
     /// The names that stay when their value is used, because it is copied.
     pub copied: HashSet<String>,
 }
@@ -31,8 +33,11 @@ impl Known {
             let home = plain.homes.kinds[slot];
             let is_lent = matches!(home, Home::View(_) | Home::Change(_));
 
-            if matches!(kept.ty.bare(), Type::List(_)) {
+            if let Type::List(item) = kept.ty.bare() {
                 known.lists.insert(name.clone());
+                if simple_copy(item, plain.program) {
+                    known.copyable_lists.insert(name.clone());
+                }
             }
 
             let is_value = kept.kind == Kind::Value;
@@ -45,6 +50,17 @@ impl Known {
             }
         }
         known
+    }
+}
+
+/// Whether cloning an element only copies a number, text or a generated handle.
+fn simple_copy(item: &Type, program: &Program) -> bool {
+    match item {
+        Type::Int | Type::Float | Type::Bool | Type::Str | Type::Bytes | Type::Sized(_) => true,
+        Type::Class(name, _) if !name.is_error => {
+            program.classes.iter().chain(&program.others).any(|one| one.name == *name)
+        }
+        _ => false,
     }
 }
 

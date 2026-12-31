@@ -1,8 +1,90 @@
 //! Short-circuit tests and reductions over a single walk.
 
+use std::collections::HashSet;
+
 use crate::form::inline::said_in;
-use crate::form::loops::gathering::{gives_items, mentions, named, opposite, stays};
+use crate::form::loops::gathering::{gives_items, mentions, method, named, opposite, stays};
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
+
+/// An immediately extended local vector can borrow an independent slice directly.
+pub(super) fn extending(lines: &mut Vec<Stmt>, at: usize, copyable: &HashSet<String>) -> bool {
+    let StmtKind::Let { mutable: false, name, value: Some(from), .. } = &lines[at - 1].kind else {
+        return false;
+    };
+    let Some(slice) = copied(from) else { return false };
+    if !copyable.contains(name) || lines[at + 1..].iter().any(|line| line.says(name)) {
+        return false;
+    }
+
+    let arg = match slice {
+        Expr::Help { helper: Helper::Slice, .. } => slice.clone(),
+        Expr::Method { name, .. } if name == "borrow" => slice.clone().deref().borrow(),
+        _ => return false,
+    };
+    match &lines[at].kind {
+        StmtKind::Value(Expr::Written(parts)) => {
+            let [Err(Expr::Name(dest)), Ok(call), Err(Expr::Borrow(input)), Ok(end)] =
+                parts.as_slice()
+            else {
+                return false;
+            };
+            let value = copied(input).unwrap_or(input);
+            if call != ".extend_from_slice("
+                || end != ")"
+                || !named(value, name)
+                || mentions(from, dest)
+            {
+                return false;
+            }
+            lines[at].kind =
+                StmtKind::Value(Expr::name(dest).method("extend_from_slice", vec![arg]));
+        }
+
+        StmtKind::Let { value: Some(Expr::Block { body, .. }), .. } => {
+            let [init, add] = body.as_slice() else { return false };
+            let StmtKind::Let { name: target, value: Some(Expr::Name(left)), .. } = &init.kind
+            else {
+                return false;
+            };
+            let StmtKind::Value(Expr::Method { on, name: call, args }) = &add.kind else {
+                return false;
+            };
+            let [Expr::Borrow(input)] = args.as_slice() else { return false };
+            if call != "extend_from_slice"
+                || !named(on, target)
+                || !named(input, name)
+                || mentions(from, left)
+                || mentions(from, target)
+                || left == name
+            {
+                return false;
+            }
+            replace_argument(&mut lines[at], arg);
+        }
+        _ => return false,
+    }
+    lines.remove(at - 1);
+    true
+}
+
+/// A copy of a slice made by an expression or by a call template.
+fn copied(expr: &Expr) -> Option<&Expr> {
+    if let Expr::Written(parts) = expr {
+        if let [Err(source), Ok(to)] = parts.as_slice() {
+            return (to == ".to_vec()").then_some(source);
+        }
+    }
+    method(expr, "to_vec")
+}
+
+/// Sets the slice appended to the reused left vector.
+fn replace_argument(line: &mut Stmt, arg: Expr) {
+    if let StmtKind::Let { value: Some(Expr::Block { body, .. }), .. } = &mut line.kind {
+        if let StmtKind::Value(Expr::Method { args, .. }) = &mut body[1].kind {
+            args[0] = arg;
+        }
+    }
+}
 
 /// A flag that changes once, at the first item that ends the search.
 pub(super) fn testing(lines: &mut Vec<Stmt>, at: usize) -> bool {
@@ -78,11 +160,20 @@ pub(super) fn consume(
     let Expr::Written(parts) = expr else { return false };
     match parts.as_slice() {
         [Err(list), Ok(join), Err(separator), Ok(_)] if join == ".join(" && named(list, name) => {
-            let Some(slice) = slice else { return false };
-            if !matches!(separator, Expr::Name(_) | Expr::Text(_)) {
+            if ty != "Vec<String>" || !matches!(separator, Expr::Name(_) | Expr::Text(_)) {
                 return false;
             }
-            *expr = slice.clone().method("join", vec![separator.clone()]);
+            if matches!(separator, Expr::Name(s) if mentions(items, s)) {
+                return false;
+            }
+            *expr = joined(items, slice, separator);
+            true
+        }
+        [Ok(start), Err(list), Ok(end)]
+            if start == "(" && end == ".len() as i64)" && named(list, name) =>
+        {
+            let Some(count) = counted(items, ty) else { return false };
+            *expr = count;
             true
         }
         [Ok(call), Err(Expr::Borrow(list)), ..] if named(list, name) => {
@@ -92,6 +183,47 @@ pub(super) fn consume(
         }
         _ => false,
     }
+}
+
+/// The iterator before a final copy of each item.
+fn before_copy<'a>(items: &'a Expr, copy: &str) -> Option<&'a Expr> {
+    let Expr::Method { on, name, args } = items else { return None };
+    let [Expr::Closure { params, value }] = args.as_slice() else { return None };
+    let [part] = params.as_slice() else { return None };
+    (name == "map" && named(method(value, copy)?, part)).then_some(on)
+}
+
+/// The text of a slice or a single traversal, including empty pieces.
+fn joined(items: &Expr, slice: Option<&Expr>, separator: &Expr) -> Expr {
+    if let Some(slice) = slice {
+        return slice.clone().method("join", vec![separator.clone()]);
+    }
+    let items = before_copy(items, "to_owned").unwrap_or(items).clone();
+    if matches!(separator, Expr::Text(text) if text.is_empty()) {
+        return items.method("collect::<String>", vec![]);
+    }
+    Expr::Help { helper: Helper::JoinText, args: vec![items, separator.clone()] }
+}
+
+/// A count of a walk that does not retain objects whose lifetime could be observed.
+fn counted(items: &Expr, ty: &str) -> Option<Expr> {
+    let mut walk = items.clone();
+    if !matches!(ty, "Vec<i64>" | "Vec<f64>" | "Vec<bool>" | "Vec<String>") {
+        return None;
+    }
+
+    if let Expr::Method { name, args, .. } = &mut walk {
+        if let ("map", [Expr::Closure { value, .. }]) = (name.as_str(), args.as_mut_slice()) {
+            if let Some(item @ Expr::Help { helper: Helper::Item, args }) =
+                method(value, "to_owned")
+            {
+                if matches!(args.first(), Some(Expr::Name(_))) {
+                    **value = item.clone();
+                }
+            }
+        }
+    }
+    Some(walk.method("count", vec![]).cast("i64"))
 }
 
 /// Sums only check the final total. A comparison may run early only on plain integers.

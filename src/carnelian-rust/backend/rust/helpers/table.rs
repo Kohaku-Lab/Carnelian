@@ -76,6 +76,7 @@ const TABLE: &[Row] = &[
     (Helper::Item, include_str!("sources/lists/parts/item.rs")),
     (Helper::ItemMut, include_str!("sources/lists/parts/item_mut.rs")),
     (Helper::Join, include_str!("sources/lists/whole/join.rs")),
+    (Helper::JoinText, include_str!("sources/texts/join_text.rs")),
     (Helper::Lines, include_str!("sources/files/open/lines.rs")),
     (Helper::Among, include_str!("sources/pointers/lent/among.rs")),
     (Helper::ListCount, include_str!("sources/lists/search/list_count.rs")),

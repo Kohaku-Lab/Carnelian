@@ -113,12 +113,12 @@ pub enum Helper {
     IsCase,
     IsDigit,
     IsSpace,
-    /// Gives an item of a list, counted from either end.
+    /// Reads or changes a list item counted from either end.
     Item,
-    /// Gives an item of a list, to change it.
     ItemMut,
-    /// Makes one list of two.
+    /// Joins collections and pieces of text.
     Join,
+    JoinText,
     /// Goes through a file line by line.
     Lines,
     /// Counts an item in a list, finds its index, or removes the first one.

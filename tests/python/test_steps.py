@@ -51,6 +51,45 @@ def test_only_exclusive_items_can_share_a_mutable_list_borrow(plain, monkeypatch
 
 
 @pytest.mark.parametrize("plain", ["", "all"])
+def test_lists_used_only_once(tmp_path: Path, monkeypatch, plain):
+    """Counting still evaluates each item, and joining keeps the separators around empty words."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    program = tmp_path / "once.crn"
+    program.write_text(
+        """def used(n: int) -> int:
+    print(n)
+    return 12 // n
+
+
+def count(xs: view list[int]) -> int:
+    return len([used(x) for x in xs if x in [1, 0, 3]])
+
+
+def joined(xs: view list[str]) -> str:
+    return ":".join([x for x in xs if x != "-"])
+
+
+def main():
+    print(joined(["", "-", "tea", ""]), joined(["-", "-"]))
+    print(count([2, 1, 0, 3]))
+""",
+        encoding="utf-8",
+    )
+    rust = to_rust(program).split("pub fn main(", 1)[0]
+    if not plain:
+        assert ".count()" in rust and "join_text(" in rust
+        assert "vec![" not in rust and "Vec::new()" not in rust
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program.name],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    assert ran.stdout.splitlines() == [":tea: ", "1", "0"]
+    assert ran.returncode != 0 and "once.crn:3: division by zero" in ran.stderr
+
+
+@pytest.mark.parametrize("plain", ["", "all"])
 def test_reductions_keep_their_loans_and_stops(plain, monkeypatch, tmp_path: Path):
     """A reduction reads a mutable view, and each checked arithmetic step keeps its line."""
     monkeypatch.setenv("CARNELIAN_PLAIN", plain)

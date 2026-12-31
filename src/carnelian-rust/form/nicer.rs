@@ -96,7 +96,7 @@ impl Nicer {
             owned(lines, temporary);
         }
         self.in_cases(lines, temporary, places);
-        self.through(lines, temporary, places);
+        self.through(lines, temporary, places, known);
         if self.inline {
             leftover(lines, temporary);
             inline(lines, temporary, places);
@@ -140,14 +140,20 @@ impl Nicer {
     }
 
     /// The loops, and the lists that they make or bring into order.
-    fn through(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>, places: Places) {
+    fn through(
+        self,
+        lines: &mut Vec<Stmt>,
+        temporary: &HashSet<String>,
+        places: Places,
+        known: &Known,
+    ) {
         self.in_heads(lines);
         if self.inline {
             naming(lines, temporary);
         }
         if self.loops {
             walking(lines);
-            gathering(lines);
+            gathering(lines, &known.copyable_lists);
         }
 
         if self.names {
@@ -158,7 +164,8 @@ impl Nicer {
             sorting(lines);
         }
         if self.loops {
-            gathering(lines);
+            gathering(lines, &known.copyable_lists);
+            crate::form::tidy::each_value(lines, &mut crate::form::loops::once);
         }
     }
 
