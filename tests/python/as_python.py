@@ -2,6 +2,7 @@
 
 import copy
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,6 +24,7 @@ FUNCTION = re.compile(
     r"(?: raise \w+(?:, \w+(?!\w|:))*)?(?=[,)\]:\n]|$)"
 )
 OPEN = re.compile(r"^ *(?:def|class) (\w+)\[", re.MULTILINE)
+OPENED = re.compile(r"^( *(?:async )?(?:def|class) \w+)\[.*?\](?=[(:])", re.MULTILINE)
 HEAD = re.compile(r"^(    def .*[^:\n])$", re.MULTILINE)
 KIND = re.compile(r"^(?:struct|trait) ", re.MULTILINE)
 DERIVE = re.compile(r"^@derive\(.*\)\n", re.MULTILINE)
@@ -182,6 +184,9 @@ def as_python(
         as_enum, abstract(RAISES.sub(r"\1\2", ON.sub("", NEAR.sub("", EXPORT.sub("", source)))))
     )
     source = GIVEN.sub(as_lines, TYPE.sub(r"\1 = ", source))
+    if sys.version_info < (3, 12):
+        # No annotation is looked at, so nothing asks for the names of the type parameters.
+        source = OPENED.sub(r"\1", source)
     exec("from __future__ import annotations\n" + WORDS.sub("", source), names)
 
     for name, one in list(names.items()):

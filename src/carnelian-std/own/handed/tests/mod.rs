@@ -1,4 +1,8 @@
 //! What Python has of parts, and what happens when they move.
+//!
+//! - `threads`: another thread that waits for its turn meanwhile
+
+mod threads;
 
 use std::sync::Once;
 

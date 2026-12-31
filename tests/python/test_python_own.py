@@ -7,6 +7,10 @@ import re
 import runpy
 import shutil
 import sys
+import threading
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 
@@ -64,6 +68,38 @@ def test_what_cannot_be_done_stops_and_changes_nothing():
     lines = [re.sub(r"\S*stops\.crn:\d+", "stops.crn", line) for line in lines]
     expected = (HERE / "stops_expected.txt").read_text(encoding="utf-8")
     assert lines == re.sub(r"stops\.crn:\d+", "stops.crn", expected).splitlines()
+
+
+def test_two_threads_give_the_same_object_and_one_of_them_does():
+    module = build_extension("own_stops", to_rust(HERE / "stops.crn"))
+    start = threading.Barrier(2)
+    before = sys.getswitchinterval()
+
+    def tried(call: Callable[[], object]) -> bool:
+        start.wait()
+        try:
+            call()
+        except (TypeError, RuntimeError):
+            return False
+        return True
+
+    sys.setswitchinterval(1e-6)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for _ in range(500):
+                team = module.Team(module.P(0), module.Gem(1))
+                one, other = module.P(1), module.P(2)
+                given = pool.submit(tried, partial(module.take_all, [other, one], {}))
+                put = pool.submit(tried, partial(team.all.append, one))
+                assert given.result() != put.result()
+
+                # Nothing of what was refused has moved.
+                if put.result():
+                    assert (one.hp, other.hp, len(team.all)) == (1, 2, 2)
+                else:
+                    assert len(team.all) == 1
+    finally:
+        sys.setswitchinterval(before)
 
 
 @pytest.fixture(scope="module")

@@ -764,8 +764,9 @@ def eject(name: str, folder: Path) -> Path:
 
 
 def without_library(file: Path) -> str:
-    """A text without the names of the crate for dicts and sets, which a project keeps."""
-    return re.sub(r"\bcarnelian[-_]std\b", "", file.read_text(encoding="utf-8"))
+    """A text without the crate for dicts and sets, which a project keeps, and where it lies."""
+    text = file.read_text(encoding="utf-8").replace(ROOT.as_posix(), "")
+    return re.sub(r"\bcarnelian[-_]std\b", "", text)
 
 
 @pytest.mark.parametrize(("name", "count"), [("rust_only", 2), ("crate_user", 5)])
