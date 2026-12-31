@@ -80,7 +80,7 @@ impl Checker {
         }
     }
 
-    /// Refuses everything but a name, a test for `None` and a text for the borrowed error.
+    /// The borrowed error can be named, checked for `None`, converted to text or printed.
     pub fn check_exit_borrows(&mut self, lines: &[Stmt]) {
         for line in lines {
             for value in line.values() {
@@ -98,7 +98,10 @@ impl Checker {
             &value.kind,
             ExprKind::IsNone { .. }
                 | ExprKind::Known(_)
-                | ExprKind::Builtin { function: Builtin::Str, .. }
+                | ExprKind::Builtin {
+                    function: Builtin::Str | Builtin::Print | Builtin::PrintWith(_),
+                    ..
+                }
         );
         if is_looked_at {
             return;
