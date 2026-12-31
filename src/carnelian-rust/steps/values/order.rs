@@ -41,6 +41,7 @@ impl Writer {
             Some(key) => self.best_by_key(list, key, is_last),
             None => self.call(Does::Best { is_last }, vec![list], Type::Int),
         };
+
         let into = self.slot(sort.ty.clone());
         let place = Place { root: list, path: vec![Link::Item(at)] };
         self.push(Step::Name { into, place });

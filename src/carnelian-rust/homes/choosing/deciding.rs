@@ -289,10 +289,20 @@ impl<'a> Deciding<'a> {
         })
     }
 
+    /// Whether a line names what stands right in something for somebody who changes it.
+    fn lends_a_part(&self, line: usize) -> bool {
+        let Step::Name { into, place } = &self.lines[line].step else { return false };
+        let is_changed = self.kinds[*into] == Kind::Change(Layer::Data);
+        !place.path.is_empty() && self.body.slots[*into].is_part && is_changed
+    }
+
     /// How each slot goes on at a line. A word that does not hold was refused before.
     fn held(&self, line: usize, borrowing: &Borrowing) -> Vec<(Slot, Held)> {
         let wants = self.uses[line].wants.iter().enumerate();
         let how = |(at, (slot, want)): (usize, &(Slot, Want))| {
+            if at == 0 && self.lends_a_part(line) {
+                return (*slot, Held::BorrowMut);
+            }
             (*slot, self.how(line, at, *slot, *want, borrowing).unwrap_or(Held::Lend))
         };
         wants.map(how).collect()

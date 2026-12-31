@@ -76,6 +76,16 @@ impl Checker {
                 self.wrong_type(value.span, differs(&value.ty), "take its value", write);
             }
 
+            // The things stand right in it, and the place takes pointers to them.
+            (Type::List(_) | Type::Dict(..), given)
+                if given.has_own_parts() && given.with_pointers() == *wanted.bare() =>
+            {
+                let wrong = Diagnostic::new(Kind::Type, value.span, differs(given))
+                    .or("say so where it goes", given.to_string())
+                    .or("let it have pointers", wanted.bare().to_string());
+                self.found.push(wrong);
+            }
+
             (Type::Int, Type::BigInt) => {
                 self.wrong_type(
                     value.span,
@@ -106,6 +116,7 @@ impl Checker {
             ExprKind::Local(var) => self.vars[*var].name.clone(),
             _ => "f".to_owned(),
         };
+
         let message = format!("`{name}` is a function, and here a value is needed");
         self.wrong_type(value.span, message, "call it", format!("{name}(...)"));
     }
@@ -113,6 +124,7 @@ impl Checker {
     /// Says that a value may be `None`, which does not fit for the reason `why`.
     pub fn may_be_none(&mut self, value: &Expr, why: &str) {
         let mut wrong = Diagnostic::new(Kind::Type, value.span, format!("this may be None, {why}"));
+
         if let Some(place) = canonical_place(value) {
             let mut written = self.vars[place.var].name.clone();
             for field in &place.fields {

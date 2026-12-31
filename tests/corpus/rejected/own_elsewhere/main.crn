@@ -1,0 +1,20 @@
+"""A list that has its things itself, where pointers to them are asked for."""
+
+
+class Player:
+    hp: int
+
+
+def weakest(players: view list[Player]) -> int:
+    return min(one.hp for one in players)
+
+
+def named(players: dict[str, Player]) -> int:
+    return len(players)
+
+
+def main():
+    team: list[own Player] = [Player(3)]
+    print(weakest(team))
+    known: dict[str, own Player] = {"ann": Player(1)}
+    print(named(known))

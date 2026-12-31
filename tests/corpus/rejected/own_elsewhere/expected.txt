@@ -1,0 +1,13 @@
+main.crn:18:19: type: `players` is list[Player], and this is list[own Player]
+   |
+18 |     print(weakest(team))
+   |                   ^^^^
+   = say so where it goes: list[own Player]
+   = let it have pointers: list[Player]
+
+main.crn:20:17: type: `players` is dict[str, Player], and this is dict[str, own Player]
+   |
+20 |     print(named(known))
+   |                 ^^^^^
+   = say so where it goes: dict[str, own Player]
+   = let it have pointers: dict[str, Player]

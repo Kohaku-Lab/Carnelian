@@ -25,6 +25,15 @@ impl Type {
         }
     }
 
+    /// The same list or dict with pointers to its things.
+    pub fn with_pointers(&self) -> Type {
+        match self {
+            Type::List(item) => Type::List(Box::new(item.held().clone())),
+            Type::Dict(key, item) => Type::Dict(key.clone(), Box::new(item.held().clone())),
+            ty => ty.clone(),
+        }
+    }
+
     /// The type of an `own` result here, once its parts are behind pointers as everything is.
     pub fn settled(&self) -> Type {
         match self {
