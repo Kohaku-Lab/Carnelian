@@ -293,9 +293,20 @@ def folder() -> Iterator[Path]:
         yield Path(made)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="README:174 uses a slice, but list[User] shares UserRef values"
+NICER = pytest.mark.skipif(
+    bool(os.environ.get("CARNELIAN_PLAIN")), reason="the README shows the nicer ways"
 )
+
+
+def laid_out(file: Path) -> str:
+    """The Rust that `carnelian build -o` writes for a file."""
+    rust = file.with_suffix(".rs")
+    built = carnelian("build", file.name, "-o", rust.name, folder=file.parent)
+    assert built.returncode == 0, built.stderr
+    return rust.read_text(encoding="utf-8")
+
+
+@NICER
 def test_the_readme_shows_the_rust_it_becomes(folder: Path):
     file = folder / "users.crn"
     program = next(block for block in readme_blocks("python") if "def top_names" in block)
@@ -303,22 +314,36 @@ def test_the_readme_shows_the_rust_it_becomes(folder: Path):
 
     shown = next(block for block in readme_blocks("rust") if "fn top_names" in block)
     assert shown.strip()
-    assert shown in to_rust(file)
+    assert shown in laid_out(file)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="README:347–348 uses slices and Box instead of shared lists and Rc"
-)
+def faster_users() -> str:
+    """The users of the README with the first line that lends the list and hands over the names."""
+    program, first = [block for block in readme_blocks("python") if "def top_names" in block]
+    slow = next(line for line in program.splitlines(True) if line.startswith("def top_names"))
+    assert first.count("\n") == 1 and first != slow
+    return program.replace(slow, first)
+
+
+def test_the_readme_shows_what_two_words_change(folder: Path):
+    file = folder / "users.crn"
+    file.write_text(faster_users(), encoding="utf-8")
+
+    _, shown = [block for block in readme_blocks("rust") if "fn top_names" in block]
+    assert shown.strip()
+    assert shown in laid_out(file)
+
+
 def test_the_readme_shows_what_traits_and_open_types_become(folder: Path):
     file = folder / "prices.crn"
     program = next(block for block in readme_blocks("python") if "trait Discount" in block)
     file.write_text(program, encoding="utf-8")
 
-    rust = to_rust(file)
+    rust = laid_out(file)
     shown = next(block for block in readme_blocks("rust") if "trait Discount" in block)
-    heads = shown.strip().splitlines()
-    assert len(heads) == 3
-    assert all(head.removesuffix(";") in rust for head in heads)
+    heads = re.split(r"^(?=pub )", shown, flags=re.MULTILINE)[1:]
+    assert len(heads) == 3 and "".join(heads) == shown
+    assert all(head in rust for head in heads)
 
 
 GUIDE = f"""
@@ -398,6 +423,13 @@ def main():
 """
 
 
+USERS = """
+
+def main():
+    assert top_names([User("Ann", 1.0)]) == ["Ann"]
+"""
+
+
 GUIDE_MAIN = r"""
 pub mod art { pub mod imports; pub mod shapes; }
 pub mod text { pub mod boxes; }
@@ -410,6 +442,7 @@ fn main() {
     art::imports::main();
     abstractions::main();
     users::main();
+    faster::main();
     config::main();
     discount::main();
     let db = rusqlite::Connection::open_in_memory().unwrap();
@@ -495,7 +528,7 @@ def guide_programs() -> dict[str, str]:
     *classes, derive = pages.pop("abstractions")
     weather, digest, greeting = readme_blocks("python", "docs/library/README.md")
     # The shop and the three refused examples have their own tests below.
-    _, empty, users, config, discount = [
+    _, empty, users, _, config, discount = [
         b for b in readme_blocks("python") if not b.startswith("# Refused")
     ]
     programs = {
@@ -513,7 +546,8 @@ def guide_programs() -> dict[str, str]:
         "digest": digest,
         "greeting": greeting,
         "empty": empty,
-        "users": users + '\n\ndef main():\n    assert top_names([User("Ann", 1.0)]) == ["Ann"]\n',
+        "users": users + USERS,
+        "faster": faster_users() + USERS,
         "config": config + '\n\ndef main():\n    assert port_or_stop("port") == 8080\n',
         "discount": discount
         + "\n\ndef main():\n    assert best_price(10.0, [Percent(0.5), Voucher(3.0)]) == 5.0\n",
@@ -597,14 +631,7 @@ def refused_programs():
     assert refused
     for program, message in zip(refused, readme_blocks("text"), strict=True):
         name = program.splitlines()[0].removeprefix("# Refused: ")
-        if name.startswith("the list of the caller"):
-            mark = pytest.mark.xfail(
-                strict=True,
-                reason="README:231–233 shows a list comprehension instead of clone(scores)",
-            )
-            yield pytest.param(program, message, id=name, marks=mark)
-        else:
-            yield pytest.param(program, message, id=name)
+        yield pytest.param(program, message, id=name)
 
 
 @pytest.mark.parametrize("program, message", list(refused_programs()))
@@ -645,20 +672,15 @@ def shop_rust(folder: Path) -> str:
     (folder / "shop.crn").write_text(program, encoding="utf-8")
     (folder / "shop.log").write_text(readme_blocks("log")[0], encoding="utf-8")
 
-    built = carnelian("build", "shop.crn", "-o", "shop.rs", folder=folder)
-    assert built.returncode == 0, built.stderr
-    return (folder / "shop.rs").read_text(encoding="utf-8")
+    return laid_out(folder / "shop.crn")
 
 
-@pytest.mark.skipif(
-    bool(os.environ.get("CARNELIAN_PLAIN")), reason="the README shows the nicer ways"
-)
+@NICER
 def test_rust_uses_the_first_program_of_the_readme(shop_rust: str):
     """The Rust of the shop fits the size advertised in the README."""
     assert 130 <= len(shop_rust.partition("\nmod crn")[0].splitlines()) <= 150
 
 
-@pytest.mark.xfail(strict=True, reason="README:76–77 reads shared lists without borrowing them")
 def test_the_shop_runs_from_rust(folder: Path, shop_rust: str):
     """Rust uses the shop exactly as shown in the README."""
     use = next(block for block in readme_blocks("rust") if "use shop" in block)
