@@ -1,0 +1,205 @@
+"""Neon Blocks, a playable a falling-block game demo with synthwave audio."""
+
+from std.cli import CliError, Parser
+from std.io import flush_stdout, write_stdout
+from std.term import Screen, cyan, dim, green, magenta, move_to, on_rgb, poll_key, red, yellow
+from .audio import play_live, render_music
+from .game import HEIGHT, WIDTH, Game, piece_cells
+
+COLORS = [
+    (0, 0, 0),
+    (39, 220, 255),
+    (64, 99, 255),
+    (255, 151, 57),
+    (255, 226, 76),
+    (72, 226, 117),
+    (190, 92, 255),
+    (255, 79, 146),
+]
+
+
+def colored_block(kind: int, ghost: bool = False) -> str:
+    """Draw a two-column neon cell."""
+    red_value, green_value, blue_value = COLORS[kind]
+    if ghost:
+        return on_rgb(
+            "  ",
+            max(32, red_value // 2),
+            max(32, green_value // 2),
+            max(32, blue_value // 2),
+        )
+    return on_rgb("  ", red_value, green_value, blue_value)
+
+
+def empty_block() -> str:
+    """Give the board a stable black background on gray terminals."""
+    return on_rgb("  ", 0, 0, 0)
+
+
+def cell_at(game: Game, x: int, y: int) -> tuple[int, bool]:
+    """Find a locked, active, or ghost block at one board coordinate."""
+    if game.board[y][x] != 0:
+        return game.board[y][x], False
+    ghost_y = game.ghost_y()
+    for px, py in game.current.cells():
+        if game.current.x + px == x and game.current.y + py == y:
+            return game.current.kind, False
+    for px, py in game.current.cells():
+        if game.current.x + px == x and ghost_y + py == y:
+            return game.current.kind, True
+    return 0, False
+
+
+def preview(game: Game) -> list[str]:
+    """Render the next tetromino in a compact four-row box."""
+    lines = ["", "", "", ""]
+    for y in range(4):
+        row = "  "
+        for x in range(4):
+            filled = False
+            for px, py in piece_cells(game.next_kind, 0):
+                if px == x and py == y:
+                    filled = True
+            row += colored_block(game.next_kind) if filled else "  "
+        lines[y] = row
+    return lines
+
+
+def mini_preview(kind: int | None) -> list[str]:
+    """Render a four-row preview box for the held piece."""
+    if kind is None:
+        return ["  (empty)", "", "", ""]
+    lines = ["", "", "", ""]
+    for y in range(4):
+        row = "  "
+        for x in range(4):
+            filled = False
+            for px, py in piece_cells(kind, 0):
+                if px == x and py == y:
+                    filled = True
+            row += colored_block(kind) if filled else "  "
+        lines[y] = row
+    return lines
+
+
+def frame(game: Game, event: str) -> str:
+    """Build one ANSI frame with the board, preview, score and controls."""
+    output = "\x1b[2J\x1b[H"
+    output += cyan("  ▰▰  NEON BLOCKS   /   SYNTHWAVE CIRCUIT\r\n")
+    output += dim("  ┌────────────────────┐    ┌───────────────┐\r\n")
+    next_lines = preview(game)
+    hold_lines = mini_preview(game.hold_kind)
+    for y in range(HEIGHT):
+        row = "  │"
+        for x in range(WIDTH):
+            kind, ghost = cell_at(game, x, y)
+            row += colored_block(kind, ghost) if kind != 0 else empty_block()
+        row += "│"
+        if y == 1:
+            row += "    " + yellow("NEXT")
+        elif 2 <= y <= 5:
+            row += "    " + next_lines[y - 2]
+        elif y == 7:
+            row += "    " + yellow("HOLD")
+        elif 8 <= y <= 11:
+            row += "    " + hold_lines[y - 8]
+        elif y == 13:
+            row += "    " + magenta("SCORE")
+        elif y == 14:
+            row += f"    {game.score:06}"
+        elif y == 16:
+            row += "    " + magenta("LINES")
+        elif y == 17:
+            row += f"    {game.lines:02}"
+        elif y == 18:
+            row += "    " + magenta("LEVEL")
+        elif y == 19:
+            row += f"    {game.level:02}"
+        output += row + "\r\n"
+    output += dim("  └────────────────────┘    └───────────────┘\r\n")
+    output += (
+        "  "
+        + green("← →")
+        + " move   "
+        + green("↑")
+        + " rotate   "
+        + green("Z")
+        + " ccw   "
+        + green("C")
+        + " hold   "
+        + green("↓")
+        + " soft drop   "
+        + green("SPACE")
+        + " slam   "
+        + red("Q")
+        + " quit\r\n"
+    )
+    if game.over:
+        output += red("  GAME OVER  ") + "press R to restart or Q to quit\r\n"
+    elif event == "tspin":
+        output += magenta("  T-SPIN!  ") + "the circuit bends around the piece\r\n"
+    elif event == "clear":
+        output += yellow("  LINE CLEAR!  ") + "the circuit is humming\r\n"
+    else:
+        output += dim("  Live audio: Korobeiniki rendered and streamed from synthwave\r\n")
+    return output
+
+
+def parser() -> Parser:
+    """Command-line options for the game and soundtrack renderer."""
+    parser = Parser("neon_blocks", "Play Neon Blocks in a terminal.")
+    parser.option("seed", "s", "random seed", default="2026")
+    parser.flag("music", "m", "render neon_blocks.wav and exit")
+    return parser
+
+
+def play(seed: int) raise IoError:
+    """Run the interactive game until Q is pressed."""
+    game = Game(seed)
+    play_live()
+    with Screen():
+        while True:
+            key = poll_key(45) or raise
+            event = game.tick()
+            if key is not None:
+                lowered = key.lower()
+                if lowered in ["q", "escape"]:
+                    break
+                if game.over:
+                    if lowered == "r":
+                        game = Game(seed)
+                elif lowered in ["left", "a"]:
+                    game.move(-1)
+                elif lowered in ["right", "d"]:
+                    game.move(1)
+                elif lowered in ["up", "w"]:
+                    game.rotate()
+                elif lowered == "z":
+                    game.rotate_ccw()
+                elif lowered == "c":
+                    game.hold()
+                elif lowered in ["down", "s"]:
+                    event = "soft" if game.soft_drop() else event
+                elif lowered in [" ", "space", "enter"]:
+                    game.hard_drop()
+                    event = "tspin" if game.last_lock_was_t_spin else "lock"
+            move_to(1, 1) or raise
+            bell = "\x07" if event in ["lock", "clear", "gameover"] else ""
+            write_stdout(frame(game, event) + bell) or raise
+            flush_stdout() or raise
+
+
+def main() raise CliError, IoError:
+    """Render the optional soundtrack or start the game."""
+    given = parser().parse() or raise
+    if given.help_requested:
+        print(parser().help_text())
+        return
+    seed = given.option_int("seed") or raise
+    if seed is None:
+        seed = 2026
+    if given.flag("music"):
+        render_music() or raise
+        print("neon_blocks.wav: Korobeiniki loop rendered from the synthwave showcase")
+        return
+    play(seed) or raise

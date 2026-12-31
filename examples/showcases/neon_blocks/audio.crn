@@ -1,0 +1,60 @@
+"""Render the exact Korobeiniki arrangement from the synthwave showcase."""
+
+from ..synthwave.korobeiniki import process, render
+from ..synthwave.wav import save
+from ..synthwave.wave import SAMPLE_RATE
+
+
+def render_music(path: str = "neon_blocks.wav", bpm: int = 144) raise IoError:
+    """Render the 24-bar Korobeiniki loop with seamless synthwave processing."""
+    dry = render(bpm)
+    save(path, process(dry, bpm, False), SAMPLE_RATE) or raise
+
+
+def play_live(bpm: int = 144):
+    """Render the loop in memory and stream PCM to an available audio player."""
+    samples = process(render(bpm), bpm, False)
+    _play_pcm(samples)
+
+
+def _play_pcm(samples: view list[float]):
+    """Loop generated samples without reading an audio file from disk."""
+    rust:
+        let samples = samples.to_vec();
+        std::thread::spawn(move || {
+            let mut child = match std::process::Command::new("aplay")
+                .args(["-q", "-t", "raw", "-f", "S16_LE", "-c", "1", "-r", "44100", "-"])
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+            {
+                Ok(child) => child,
+                Err(_) => match std::process::Command::new("paplay")
+                    .args(["--raw", "--rate=44100", "--channels=1", "--format=s16le"])
+                    .stdin(std::process::Stdio::piped())
+                    .spawn()
+                {
+                    Ok(child) => child,
+                            Err(_) => match std::process::Command::new("ffplay")
+                                .args(["-nodisp", "-autoexit", "-loglevel", "quiet", "-f", "s16le", "-ar", "44100", "-ac", "1", "-"])
+                                .stdin(std::process::Stdio::piped())
+                                .spawn()
+                            {
+                                Ok(child) => child,
+                                Err(_) => return,
+                            },
+                },
+            };
+            let mut pcm = Vec::with_capacity(samples.len() * 2);
+            for sample in samples {
+                let value = (sample.clamp(-1.0, 1.0) * 32767.0) as i16;
+                pcm.extend_from_slice(&value.to_le_bytes());
+            }
+            if let Some(mut input) = child.stdin.take() {
+                loop {
+                    if std::io::Write::write_all(&mut input, &pcm).is_err() {
+                        break;
+                    }
+                }
+            }
+            let _ = child.wait();
+        });

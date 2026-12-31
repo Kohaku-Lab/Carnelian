@@ -1,0 +1,321 @@
+"""The rules and state for a small, deterministic game of falling blocks."""
+
+from std.random import Rng
+
+WIDTH = 10
+HEIGHT = 20
+# This counter advances on gravity steps, not render frames. Two steps give a
+# grounded piece time to rotate without adding a long pause before locking.
+LOCK_DELAY_TICKS = 2
+
+
+def piece_cells(kind: int, rotation: int) -> list[tuple[int, int]]:
+    """Return the four blocks for one tetromino orientation."""
+    r = rotation % 4
+    match kind:
+        case 1:  # I
+            return (
+                [(0, 1), (1, 1), (2, 1), (3, 1)] if r % 2 == 0 else [(2, 0), (2, 1), (2, 2), (2, 3)]
+            )
+        case 2:  # J
+            match r:
+                case 0:
+                    return [(0, 0), (0, 1), (1, 1), (2, 1)]
+                case 1:
+                    return [(1, 0), (2, 0), (1, 1), (1, 2)]
+                case 2:
+                    return [(0, 0), (1, 0), (2, 0), (2, 1)]
+                case _:
+                    return [(1, 0), (1, 1), (0, 2), (1, 2)]
+        case 3:  # L
+            match r:
+                case 0:
+                    return [(2, 0), (0, 1), (1, 1), (2, 1)]
+                case 1:
+                    return [(1, 0), (1, 1), (1, 2), (2, 2)]
+                case 2:
+                    return [(0, 0), (1, 0), (2, 0), (0, 1)]
+                case _:
+                    return [(0, 0), (1, 0), (1, 1), (1, 2)]
+        case 4:  # O
+            return [(1, 0), (2, 0), (1, 1), (2, 1)]
+        case 5:  # S
+            return (
+                [(1, 0), (2, 0), (0, 1), (1, 1)] if r % 2 == 0 else [(1, 0), (1, 1), (2, 1), (2, 2)]
+            )
+        case 6:  # T
+            match r:
+                case 0:
+                    return [(1, 0), (0, 1), (1, 1), (2, 1)]
+                case 1:
+                    return [(1, 0), (1, 1), (2, 1), (1, 2)]
+                case 2:
+                    return [(0, 1), (1, 1), (2, 1), (1, 2)]
+                case _:
+                    return [(1, 0), (0, 1), (1, 1), (1, 2)]
+        case _:  # Z
+            return (
+                [(0, 0), (1, 0), (1, 1), (2, 1)] if r % 2 == 0 else [(2, 0), (1, 1), (2, 1), (1, 2)]
+            )
+
+
+class Piece:
+    """A falling tetromino and its position on the board."""
+
+    kind: int
+    rotation: int
+    x: int
+    y: int
+
+    def __init__(self, kind: int):
+        self.kind = kind
+        self.rotation = 0
+        self.x = 3
+        self.y = 0
+
+    def cells(self) -> list[tuple[int, int]]:
+        """The blocks in board coordinates relative to this piece."""
+        return piece_cells(self.kind, self.rotation)
+
+
+class Game:
+    """The rules of the game, independent from the terminal renderer."""
+
+    board: list[list[int]]
+    current: Piece
+    next_kind: int
+    rng: Rng
+    bag: list[int]
+    score: int = 0
+    lines: int = 0
+    level: int = 1
+    over: bool = False
+    gravity_counter: int = 0
+    hold_kind: int | None = None
+    hold_used: bool = False
+    last_action_rotate: bool = False
+    last_lock_was_t_spin: bool = False
+    lock_counter: int = 0
+    last_lock_happened: bool = False
+
+    def __init__(mutable self, seed: int = 2026):
+        self.board = [[0 for _ in range(WIDTH)] for _ in range(HEIGHT)]
+        self.rng = Rng(seed)
+        self.bag = []
+        self.next_kind = 0
+        self.current = Piece(0)
+        self.next_kind = self._draw_kind()
+        self.current = Piece(self.next_kind)
+        self.next_kind = self._draw_kind()
+        if self.collides(self.current, 0, 0, self.current.rotation):
+            self.over = True
+
+    def _take_next(mutable self) -> int:
+        """Consume the preview and replace it with a random tetromino."""
+        kind = self.next_kind
+        self.next_kind = self._draw_kind()
+        return kind
+
+    def _draw_kind(mutable self) -> int:
+        """Draw from a shuffled bag containing each tetromino exactly once."""
+        if not self.bag:
+            self.bag = [1, 2, 3, 4, 5, 6, 7]
+            self.rng.shuffle(self.bag)
+        return self.bag.pop()
+
+    def _spawn_next(mutable self):
+        """Bring the preview into play, ending the game if it cannot fit."""
+        self.current = Piece(self._take_next())
+        self.last_action_rotate = False
+        if self.collides(self.current, 0, 0, self.current.rotation):
+            self.over = True
+
+    def collides(self, piece: Piece, dx: int, dy: int, rotation: int) -> bool:
+        """Whether a moved or rotated piece would touch a wall or block."""
+        for px, py in piece_cells(piece.kind, rotation):
+            x = piece.x + px + dx
+            y = piece.y + py + dy
+            if x < 0 or x >= WIDTH or y >= HEIGHT:
+                return True
+            if y >= 0 and self.board[y][x] != 0:
+                return True
+        return False
+
+    def move(mutable self, dx: int) -> bool:
+        """Move horizontally when the destination is clear."""
+        if self.over or self.collides(self.current, dx, 0, self.current.rotation):
+            return False
+        self.current.x += dx
+        self.last_action_rotate = False
+        self.lock_counter = 0
+        return True
+
+    def soft_drop(mutable self) -> bool:
+        """Move down one row without consuming the landing lock window."""
+        if self.over:
+            return False
+        piece = clone(self.current)
+        if not self.collides(piece, 0, 1, self.current.rotation):
+            self.current.y += 1
+            self.lock_counter = 0
+            return True
+        return False
+
+    def gravity_step(mutable self) -> bool:
+        """Advance automatic gravity and apply the landing lock delay."""
+        if self.over:
+            return False
+        piece = clone(self.current)
+        if not self.collides(piece, 0, 1, self.current.rotation):
+            self.current.y += 1
+            self.lock_counter = 0
+            return True
+        self.lock_counter += 1
+        if self.lock_counter >= LOCK_DELAY_TICKS:
+            self.settle()
+        return False
+
+    def hard_drop(mutable self):
+        """Drop to the floor and lock immediately."""
+        if self.over:
+            return
+        while True:
+            piece = clone(self.current)
+            if self.collides(piece, 0, 1, self.current.rotation):
+                break
+            self.current.y += 1
+        self.settle()
+
+    def rotate(mutable self):
+        """Rotate clockwise with the standard T-piece kick table."""
+        if self.over:
+            return
+        rotation = self.current.rotation
+        self._rotate_to((rotation + 1) % 4)
+
+    def rotate_ccw(mutable self):
+        """Rotate counterclockwise with the standard T-piece kick table."""
+        if self.over:
+            return
+        rotation = self.current.rotation
+        self._rotate_to((rotation + 3) % 4)
+
+    def _rotate_to(mutable self, target: int):
+        """Apply one directed rotation and its ordered SRS tests."""
+        self.lock_counter = 0
+        for kick_x, kick_y in self.rotation_kicks(self.current.rotation, target):
+            if not self.collides(self.current, kick_x, kick_y, target):
+                self.current.x += kick_x
+                self.current.y += kick_y
+                self.current.rotation = target
+                self.last_action_rotate = True
+                self.lock_counter = 0
+                return
+
+    def rotation_kicks(self, rotation: int, target: int) -> list[tuple[int, int]]:
+        """Return the SRS kick tests for the T piece in screen coordinates."""
+        if self.current.kind != 6:
+            return [(0, 0), (-1, 0), (1, 0), (-2, 0), (2, 0)]
+        if rotation == 0 and target == 1:
+            return [(0, 0), (-1, 0), (-1, 1), (0, -2), (-1, -2)]
+        if rotation == 1 and target == 0:
+            return [(0, 0), (1, 0), (1, -1), (0, 2), (1, 2)]
+        if rotation == 1 and target == 2:
+            return [(0, 0), (1, 0), (1, -1), (0, 2), (1, 2)]
+        if rotation == 2 and target == 1:
+            return [(0, 0), (-1, 0), (-1, 1), (0, -2), (-1, -2)]
+        if rotation == 2 and target == 3:
+            return [(0, 0), (1, 0), (1, 1), (0, -2), (1, -2)]
+        if rotation == 3 and target == 2:
+            return [(0, 0), (-1, 0), (-1, -1), (0, 2), (-1, 2)]
+        if rotation == 3 and target == 0:
+            return [(0, 0), (-1, 0), (-1, -1), (0, 2), (-1, 2)]
+        return [(0, 0), (1, 0), (1, 1), (0, -2), (1, -2)]
+
+    def hold(mutable self):
+        """Store the current piece, or swap it with the held piece once per turn."""
+        if self.over or self.hold_used:
+            return
+        held = self.hold_kind
+        self.hold_kind = self.current.kind
+        self.hold_used = True
+        if held is None:
+            self._spawn_next()
+        else:
+            self.current = Piece(held)
+            if self.collides(self.current, 0, 0, self.current.rotation):
+                self.over = True
+        self.last_action_rotate = False
+        self.lock_counter = 0
+
+    def is_t_spin(self) -> bool:
+        """Whether the T has a rotated lock with three occupied corners."""
+        if self.current.kind != 6 or not self.last_action_rotate:
+            return False
+        filled = 0
+        for x, y in [
+            (self.current.x, self.current.y),
+            (self.current.x + 2, self.current.y),
+            (self.current.x, self.current.y + 2),
+            (self.current.x + 2, self.current.y + 2),
+        ]:
+            if x < 0 or x >= WIDTH or y < 0 or y >= HEIGHT or self.board[y][x] != 0:
+                filled += 1
+        return filled >= 3
+
+    def settle(mutable self):
+        """Stamp the current piece, score cleared rows and spawn its successor."""
+        t_spin = self.is_t_spin()
+        self.last_lock_happened = True
+        self.lock_counter = 0
+        for px, py in self.current.cells():
+            x = self.current.x + px
+            y = self.current.y + py
+            if 0 <= y < HEIGHT and 0 <= x < WIDTH:
+                row = clone(self.board[y])
+                row[x] = self.current.kind
+                self.board[y] = row
+        cleared = self.clear_lines()
+        self.lines += cleared
+        if t_spin:
+            self.score += [400, 800, 1200, 1600][cleared] * self.level
+        else:
+            self.score += [0, 100, 300, 500, 800][cleared] * self.level
+        self.last_lock_was_t_spin = t_spin
+        self.level = 1 + self.lines // 10
+        self.hold_used = False
+        self._spawn_next()
+
+    def clear_lines(mutable self) -> int:
+        """Remove full rows and return how many disappeared."""
+        kept = [row for row in self.board if 0 in row]
+        cleared = HEIGHT - len(kept)
+        self.board = [[0 for _ in range(WIDTH)] for _ in range(cleared)] + kept
+        return cleared
+
+    def tick(mutable self) -> str:
+        """Advance level-scaled gravity and return the renderer event."""
+        if self.over:
+            return "gameover"
+        self.gravity_counter += 1
+        ticks_per_row = max(3, 18 - self.level)
+        if self.gravity_counter < ticks_per_row:
+            return "idle"
+        self.gravity_counter = 0
+        self.last_lock_happened = False
+        before = self.lines
+        falling = self.gravity_step()
+        if not falling and not self.last_lock_happened:
+            return "idle"
+        if self.last_lock_happened:
+            if self.last_lock_was_t_spin:
+                return "tspin"
+            return "clear" if self.lines > before else "lock"
+        return "fall"
+
+    def ghost_y(self) -> int:
+        """Return the landing row for the translucent ghost piece."""
+        distance = 0
+        while not self.collides(self.current, 0, distance + 1, self.current.rotation):
+            distance += 1
+        return self.current.y + distance

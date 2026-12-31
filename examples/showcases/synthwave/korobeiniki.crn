@@ -1,0 +1,663 @@
+"""Render a synthwave Korobeiniki loop."""
+
+from std.cli import CliError, Parser
+from std.math import clamp, exp, floor, sqrt
+
+from .effects import Delay, Effect, FadeOut, LowPass, SoftClip
+from .sequencer import hihat, kick, snare
+from .wav import save
+from .wave import SAMPLE_RATE, Shape, Signal, noise, supersaw, tone
+
+OUTPUT = "korobeiniki.wav"
+DEFAULT_BPM = 144
+BARS = 24
+BEATS_PER_BAR = 4
+TOTAL_BEATS = BARS * BEATS_PER_BAR
+PREROLL_SECONDS = 2
+
+
+class Event:
+    """One note or rest in a track, with its start time and length in seconds."""
+
+    signal: Signal
+    start: float
+    duration: float
+    silent: bool
+
+
+class Track:
+    """Variable-length notes mapped to a fixed rhythmic grid for O(1) sampling."""
+
+    events: list[Event]
+    slots: list[int]
+    steps_per_second: float
+    attack: float
+    decay: float
+    sustain: float
+    release: float
+
+    def sample(self, at: float) -> float:
+        """Evaluate the active note and its attack-decay-sustain-release envelope."""
+        step = min(floor(at * self.steps_per_second), len(self.slots) - 1)
+        event = self.events[self.slots[step]]
+        if event.silent:
+            return 0.0
+        local = max(0.0, at - event.start)
+        remaining = max(0.0, event.duration - local)
+        attack_env = 1.0 - exp(-local / self.attack)
+        decay_env = self.sustain + (1.0 - self.sustain) * exp(-local / self.decay)
+        release_env = 1.0 - exp(-remaining / self.release)
+        gate = clamp(min(attack_env * decay_env, release_env), 0.0, 1.0)
+        return event.signal.sample(at) * gate
+
+
+def silence() -> Signal:
+    """Return a zero-amplitude signal placeholder for rests."""
+    return Signal.Tone(0.0, 0.0, Shape.Sine)
+
+
+def build_track(
+    notes: list[tuple[int, int]],
+    step_seconds: float,
+    voice: (int) -> Signal,
+    attack: float,
+    decay: float,
+    sustain: float,
+    release: float,
+) -> Track:
+    """Compile (midi, step_count) pairs into a grid-indexed Track."""
+    events: list[Event] = []
+    slots: list[int] = []
+    cursor = 0
+    for midi, length in notes:
+        start = cursor * step_seconds
+        duration = length * step_seconds
+        if midi <= 0:
+            events.append(Event(silence(), start, duration, True))
+        else:
+            events.append(Event(voice(midi), start, duration, False))
+        event_index = len(events) - 1
+        for _ in range(length):
+            slots.append(event_index)
+        cursor += length
+    return Track(events, slots, 1.0 / step_seconds, attack, decay, sustain, release)
+
+
+def section_a_lead() -> list[tuple[int, int]]:
+    """Return the eight-bar Korobeiniki A-section melody in A minor (eighth-note steps)."""
+    return [
+        # Bar 1 (E): E5, B4, C5, D5, C5, B4
+        (76, 2),
+        (71, 1),
+        (72, 1),
+        (74, 2),
+        (72, 1),
+        (71, 1),
+        # Bar 2 (Am): A4, A4, C5, E5, D5, C5
+        (69, 2),
+        (69, 1),
+        (72, 1),
+        (76, 2),
+        (74, 1),
+        (72, 1),
+        # Bar 3 (E7): B4., C5, D5, E5
+        (71, 3),
+        (72, 1),
+        (74, 2),
+        (76, 2),
+        # Bar 4 (Am): C5, A4, A4., rest
+        (72, 2),
+        (69, 2),
+        (69, 3),
+        (0, 1),
+        # Bar 5 (Dm): rest, D5, F5, A5, G5, F5
+        (0, 1),
+        (74, 2),
+        (77, 1),
+        (81, 2),
+        (79, 1),
+        (77, 1),
+        # Bar 6 (Am): E5., C5, E5, D5, C5
+        (76, 3),
+        (72, 1),
+        (76, 2),
+        (74, 1),
+        (72, 1),
+        # Bar 7 (E7): B4, B4, C5, D5, E5
+        (71, 2),
+        (71, 1),
+        (72, 1),
+        (74, 2),
+        (76, 2),
+        # Bar 8 (Am): C5, A4, A4, rest
+        (72, 2),
+        (69, 2),
+        (69, 2),
+        (0, 2),
+    ]
+
+
+def section_a_harmony() -> list[tuple[int, int]]:
+    """Return the eight-bar lower counter-melody for section A."""
+    return [
+        # Bar 1 (E)
+        (71, 2),
+        (68, 1),
+        (69, 1),
+        (71, 2),
+        (69, 1),
+        (68, 1),
+        # Bar 2 (Am)
+        (64, 2),
+        (64, 1),
+        (69, 1),
+        (72, 2),
+        (71, 1),
+        (69, 1),
+        # Bar 3 (E7)
+        (68, 3),
+        (69, 1),
+        (71, 2),
+        (68, 2),
+        # Bar 4 (Am)
+        (69, 2),
+        (64, 2),
+        (64, 3),
+        (0, 1),
+        # Bar 5 (Dm)
+        (0, 1),
+        (69, 2),
+        (74, 1),
+        (77, 2),
+        (76, 1),
+        (74, 1),
+        # Bar 6 (Am)
+        (72, 3),
+        (69, 1),
+        (72, 2),
+        (71, 1),
+        (69, 1),
+        # Bar 7 (E7)
+        (68, 2),
+        (68, 1),
+        (69, 1),
+        (71, 2),
+        (68, 2),
+        # Bar 8 (Am)
+        (69, 2),
+        (64, 2),
+        (64, 2),
+        (0, 2),
+    ]
+
+
+def section_b_lead() -> list[tuple[int, int]]:
+    """Return the eight-bar soaring B-section bridge melody."""
+    return [
+        # Bars 17-20: E5 C5 | D5 B4 | C5 A4 | G#4 B4 rest
+        (76, 4),
+        (72, 4),
+        (74, 4),
+        (71, 4),
+        (72, 4),
+        (69, 4),
+        (68, 4),
+        (71, 2),
+        (0, 2),
+        # Bars 21-24: E5 C5 | D5 B4 | C5 E5 A5 | G#5. rest
+        (76, 4),
+        (72, 4),
+        (74, 4),
+        (71, 4),
+        (72, 2),
+        (76, 2),
+        (81, 4),
+        (80, 6),
+        (0, 2),
+    ]
+
+
+def section_b_harmony() -> list[tuple[int, int]]:
+    """Return the eight-bar B-section harmony a third below the lead."""
+    return [
+        (72, 4),
+        (69, 4),
+        (71, 4),
+        (68, 4),
+        (69, 4),
+        (64, 4),
+        (64, 4),
+        (68, 2),
+        (0, 2),
+        (72, 4),
+        (69, 4),
+        (71, 4),
+        (68, 4),
+        (69, 2),
+        (72, 2),
+        (76, 4),
+        (76, 6),
+        (0, 2),
+    ]
+
+
+def section_a_bass() -> list[int]:
+    """Return the driving eighth-note octave bassline for section A."""
+    return [
+        # Bar 1 (E)
+        40,
+        52,
+        40,
+        52,
+        40,
+        52,
+        40,
+        52,
+        # Bar 2 (Am)
+        45,
+        57,
+        45,
+        57,
+        45,
+        57,
+        45,
+        57,
+        # Bar 3 (E7)
+        44,
+        52,
+        44,
+        52,
+        40,
+        52,
+        44,
+        47,
+        # Bar 4 (Am -> walking up to Dm)
+        45,
+        52,
+        45,
+        52,
+        45,
+        45,
+        47,
+        48,
+        # Bar 5 (Dm)
+        38,
+        50,
+        38,
+        50,
+        38,
+        50,
+        41,
+        50,
+        # Bar 6 (Am)
+        45,
+        57,
+        45,
+        57,
+        45,
+        57,
+        52,
+        48,
+        # Bar 7 (E7)
+        40,
+        52,
+        40,
+        52,
+        44,
+        52,
+        47,
+        52,
+        # Bar 8 (Am)
+        45,
+        52,
+        45,
+        52,
+        45,
+        40,
+        45,
+        40,
+    ]
+
+
+def section_b_bass() -> list[int]:
+    """Return the eighth-note bassline for section B with E7 turnaround."""
+    return [
+        # Bar 17 (Am)
+        45,
+        52,
+        45,
+        52,
+        45,
+        52,
+        45,
+        52,
+        # Bar 18 (E7)
+        44,
+        52,
+        44,
+        52,
+        44,
+        52,
+        44,
+        52,
+        # Bar 19 (Am)
+        45,
+        52,
+        45,
+        52,
+        45,
+        52,
+        45,
+        52,
+        # Bar 20 (E)
+        44,
+        52,
+        44,
+        52,
+        40,
+        44,
+        47,
+        52,
+        # Bar 21 (Am)
+        45,
+        52,
+        45,
+        52,
+        45,
+        52,
+        45,
+        52,
+        # Bar 22 (E7)
+        44,
+        52,
+        44,
+        52,
+        44,
+        52,
+        44,
+        52,
+        # Bar 23 (Am)
+        45,
+        52,
+        45,
+        52,
+        45,
+        48,
+        52,
+        45,
+        # Bar 24 (E7 turnaround back to bar 1)
+        40,
+        52,
+        44,
+        52,
+        47,
+        52,
+        50,
+        47,
+    ]
+
+
+def chord_progression() -> list[str]:
+    """Return the 24-bar chord map across A1, A2, and B."""
+    section_a = ["E", "Am", "E7", "Am", "Dm", "Am", "E7", "Am"]
+    section_b = ["Am", "E7", "Am", "E", "Am", "E7", "Am", "E7"]
+    chords: list[str] = []
+    chords.extend(section_a)
+    chords.extend(section_a)
+    chords.extend(section_b)
+    return chords
+
+
+def pad_chord(name: str, level: float) -> Signal:
+    """Build a smooth voice-led three-note analog synth pad for a chord."""
+    match name:
+        case "Am":
+            notes = [57, 60, 64]
+        case "E":
+            notes = [56, 59, 64]
+        case "E7":
+            notes = [56, 59, 62]
+        case "Dm":
+            notes = [57, 62, 65]
+        case _:
+            notes = [57, 60, 64]
+    a, b, c = notes[0], notes[1], notes[2]
+    voice_a = tone(a, level, Shape.Saw) + tone(a, level * 0.6, Shape.Sine)
+    voice_b = tone(b, level, Shape.Saw) + tone(b, level * 0.6, Shape.Sine)
+    voice_c = tone(c, level, Shape.Saw) + tone(c, level * 0.6, Shape.Sine)
+    return voice_a + voice_b + voice_c
+
+
+def arp_notes(name: str) -> list[int]:
+    """Return a 16-step synthwave arpeggio pattern for one bar of a chord."""
+    match name:
+        case "Am":
+            return [57, 60, 64, 69, 64, 60, 57, 60, 64, 69, 72, 69, 64, 60, 64, 60]
+        case "E":
+            return [52, 56, 59, 64, 59, 56, 52, 56, 59, 64, 68, 64, 59, 56, 59, 56]
+        case "E7":
+            return [52, 56, 59, 62, 59, 56, 52, 56, 59, 62, 64, 62, 59, 56, 59, 56]
+        case "Dm":
+            return [50, 53, 57, 62, 57, 53, 50, 53, 57, 62, 65, 62, 57, 53, 57, 53]
+        case _:
+            return [57, 60, 64, 69, 64, 60, 57, 60, 64, 69, 72, 69, 64, 60, 64, 60]
+
+
+def lead_track(eighth: float) -> Track:
+    """Build the 24-bar lead track, brightening across A1, A2, and B."""
+    notes: list[tuple[int, int]] = []
+    notes.extend(section_a_lead())
+    notes.extend(section_a_lead())
+    notes.extend(section_b_lead())
+
+    events: list[Event] = []
+    slots: list[int] = []
+    cursor = 0
+    for midi, length in notes:
+        start = cursor * eighth
+        duration = length * eighth
+        if midi <= 0:
+            events.append(Event(silence(), start, duration, True))
+        elif cursor < 64:
+            sig = tone(midi, 0.22, Shape.Pulse(0.25)) + supersaw(midi, 0.08)
+            events.append(Event(sig, start, duration, False))
+        elif cursor < 128:
+            sig = tone(midi, 0.21, Shape.Pulse(0.25)) + supersaw(midi, 0.13)
+            events.append(Event(sig, start, duration, False))
+        else:
+            sig = supersaw(midi, 0.16) + tone(midi, 0.18, Shape.Pulse(0.30))
+            events.append(Event(sig, start, duration, False))
+        event_index = len(events) - 1
+        for _ in range(length):
+            slots.append(event_index)
+        cursor += length
+    return Track(events, slots, 1.0 / eighth, 0.004, 0.30, 0.78, 0.018)
+
+
+def after_steps(notes: list[tuple[int, int]], skip: int) -> list[tuple[int, int]]:
+    """Return the suffix of notes that starts after `skip` grid steps."""
+    result: list[tuple[int, int]] = []
+    seen = 0
+    for midi, length in notes:
+        if seen >= skip:
+            result.append((midi, length))
+        seen += length
+    return result
+
+
+def harmony_track(eighth: float) -> Track:
+    """Build the 24-bar counter-melody, entering midway through A1."""
+    # Stay silent for bars 1-4 so the solo melody establishes the hook first.
+    a1_harmony: list[tuple[int, int]] = [(0, 32)]
+    a1_harmony.extend(after_steps(section_a_harmony(), 32))
+
+    notes: list[tuple[int, int]] = []
+    notes.extend(a1_harmony)
+    notes.extend(section_a_harmony())
+    notes.extend(section_b_harmony())
+
+    def voice(midi: int) -> Signal:
+        return tone(midi, 0.13, Shape.Pulse(0.35)) + tone(midi, 0.06, Shape.Triangle)
+
+    return build_track(notes, eighth, voice, 0.006, 0.30, 0.72, 0.020)
+
+
+def bass_track(eighth: float) -> Track:
+    """Build the 24-bar driving eighth-note synthwave bassline."""
+    pitches: list[int] = []
+    pitches.extend(section_a_bass())
+    pitches.extend(section_a_bass())
+    pitches.extend(section_b_bass())
+    notes = [(midi, 1) for midi in pitches]
+
+    def voice(midi: int) -> Signal:
+        return tone(midi, 0.22, Shape.Pulse(0.42)) + tone(midi, 0.12, Shape.Saw)
+
+    return build_track(notes, eighth, voice, 0.003, 0.09, 0.35, 0.012)
+
+
+def pad_track(bar_seconds: float) -> Track:
+    """Build the 24-bar analog pad, entering warmly at bar 5."""
+    chords = chord_progression()
+    events: list[Event] = []
+    slots: list[int] = []
+    for bar, name in enumerate(chords):
+        start = bar * bar_seconds
+        if bar < 4:
+            events.append(Event(silence(), start, bar_seconds, True))
+        elif bar < 8:
+            events.append(Event(pad_chord(name, 0.028), start, bar_seconds, False))
+        elif bar < 16:
+            events.append(Event(pad_chord(name, 0.042), start, bar_seconds, False))
+        else:
+            events.append(Event(pad_chord(name, 0.052), start, bar_seconds, False))
+        slots.append(bar)
+    return Track(events, slots, 1.0 / bar_seconds, 0.08, 0.60, 0.85, 0.08)
+
+
+def arp_track(sixteenth: float) -> Track:
+    """Build the 16th-note synthwave shimmer arpeggio for sections A2 and B."""
+    chords = chord_progression()
+    notes: list[tuple[int, int]] = []
+    for bar, name in enumerate(chords):
+        if bar < 8:
+            notes.append((0, 16))
+        else:
+            for midi in arp_notes(name):
+                notes.append((midi, 1))
+
+    def voice(midi: int) -> Signal:
+        return tone(midi, 0.065, Shape.Pulse(0.20)) + tone(midi, 0.035, Shape.Triangle)
+
+    return build_track(notes, sixteenth, voice, 0.002, 0.045, 0.15, 0.008)
+
+
+def turnaround_fill(at: float, beat: float, bar_seconds: float) -> float:
+    """Add a crisp two-hit 16th-note snare pickup at the end of bars 8, 16, and 24."""
+    bar = floor(at / bar_seconds)
+    if bar % 8 != 7:
+        return 0.0
+    in_bar = at - bar * bar_seconds
+    fill_start = bar_seconds - beat * 0.5
+    if in_bar < fill_start:
+        return 0.0
+    local = (in_bar - fill_start) % (beat * 0.25)
+    envelope = max(0.0, 1.0 - local * 18.0)
+    return noise(int(at * SAMPLE_RATE) + 7) * envelope * 0.24
+
+
+def render(bpm: int) -> list[float]:
+    """Render all 24 bars of the Korobeiniki synthwave arrangement."""
+    beat = 60.0 / bpm
+    eighth = beat * 0.5
+    sixteenth = beat * 0.25
+    bar_seconds = beat * BEATS_PER_BAR
+    total_frames = round(TOTAL_BEATS * beat * SAMPLE_RATE)
+
+    lead = lead_track(eighth)
+    harmony = harmony_track(eighth)
+    bass = bass_track(eighth)
+    pad = pad_track(bar_seconds)
+    arp = arp_track(sixteenth)
+    assert len(lead.slots) == TOTAL_BEATS * 2
+    assert len(harmony.slots) == TOTAL_BEATS * 2
+    assert len(bass.slots) == TOTAL_BEATS * 2
+    assert len(pad.slots) == BARS
+    assert len(arp.slots) == TOTAL_BEATS * 4
+
+    samples: list[float] = []
+    for index in range(total_frames):
+        at = index / SAMPLE_RATE
+        bar = floor(at / bar_seconds)
+        hat_scale = 0.55 if bar < 8 else 0.85
+
+        melody = lead.sample(at) + harmony.sample(at)
+        backing = bass.sample(at) + pad.sample(at) + arp.sample(at)
+        drums = (
+            kick(at, beat) * 0.85
+            + snare(at, beat) * 0.85
+            + hihat(at, beat) * hat_scale
+            + turnaround_fill(at, beat, bar_seconds)
+        )
+        samples.append(melody + backing + drums)
+    return samples
+
+
+def process(samples: list[float], bpm: int, fade: bool) -> list[float]:
+    """Apply synthwave effects, pre-rolling the tail when rendering a seamless loop."""
+    beat = 60.0 / bpm
+    effects: list[any Effect] = [LowPass(3200.0), Delay(beat * 0.75, 0.22), SoftClip(1.75)]
+    if fade:
+        effects.append(FadeOut(1.5))
+        output = samples[0 : len(samples)]
+        for effect in effects:
+            effect.apply(output)
+        return output
+
+    preroll = min(len(samples), SAMPLE_RATE * PREROLL_SECONDS)
+    padded = samples[len(samples) - preroll : len(samples)]
+    padded.extend(samples)
+    for effect in effects:
+        effect.apply(padded)
+    return padded[preroll : len(padded)]
+
+
+def preview(samples: list[float]):
+    """Print the peak level across the track, one column per interval."""
+    peaks: list[float] = []
+    for i in range(64):
+        part = samples[i * len(samples) // 64 : (i + 1) * len(samples) // 64]
+        peaks.append(max(abs(sample) for sample in part))
+
+    for row in range(8, 0, -1):
+        threshold = row / 8
+        line = "".join(["#" if peak >= threshold else " " for peak in peaks])
+        print(f"{threshold:.2f} |{line}|")
+
+
+def main() raise CliError, IoError:
+    """Render, process, save, and preview the Korobeiniki synthwave track."""
+    parser = Parser("korobeiniki", "Render a synthwave Korobeiniki loop.")
+    parser.option("bpm", "b", "beats per minute, 100 to 240", default=f"{DEFAULT_BPM}")
+    parser.option("out", "o", "output WAV file path", default=OUTPUT)
+    parser.flag("fade", "f", "fade out at the end instead of wrapping seamlessly")
+    given = parser.parse() or raise
+    if given.help_requested:
+        print(parser.help_text())
+        return
+
+    bpm = given.option_int("bpm") or raise
+    if bpm is None or not 100 <= bpm <= 240:
+        raise CliError("--bpm must be between 100 and 240")
+    out = given.option("out") or OUTPUT
+    fade = given.flag("fade")
+
+    dry = render(bpm)
+    samples = process(dry, bpm, fade)
+    save(out, samples, SAMPLE_RATE) or raise
+
+    seconds = len(samples) / SAMPLE_RATE
+    rms = sqrt(sum(sample * sample for sample in samples) / len(samples))
+    mode = "fade-out" if fade else "seamless loop"
+    print(f"{out}: {len(samples)} frames ({seconds:.2f}s at {bpm} BPM, {mode}), RMS {rms:.3f}")
+    preview(samples)
