@@ -122,6 +122,8 @@ impl Flow<'_> {
 
             Does::HandsOver => self.gives_away(args[0]),
             Does::As => self.of(args[0]),
+            // What is lent stays that of the caller, also under a name that knows its parts.
+            Does::Holds if !self.body.slots[args[0]].is_own => self.of(args[0]),
 
             // An object has what it is made of.
             Does::New { .. } => self.any_of(args).held(),

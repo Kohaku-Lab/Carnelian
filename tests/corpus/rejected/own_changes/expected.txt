@@ -1,0 +1,160 @@
+main.crn:20:9: type: `self` belongs to the caller, who would see the change
+   |
+20 |         self.best.hp = 9
+   |         ^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable self
+   = change one of your own:   own = clone(self)
+
+main.crn:24:13: type: `self` belongs to the caller, who would see the change
+   |
+24 |             one.at.x = 0
+   |             ^^^^^^^^^^^^
+   = say so in the first line: mutable self
+   = change one of your own:   own = clone(self)
+
+main.crn:36:5: type: `team` belongs to the caller, who would see the change
+   |
+36 |     team[0].hp = 9
+   |     ^^^^^^^^^^^^^^
+   = say so in the first line: mutable team: list[own Player]
+   = change one of your own:   own = clone(team)
+
+main.crn:40:5: type: `team` belongs to the caller, who would see the change
+   |
+40 |     team[0].hp = 9
+   |     ^^^^^^^^^^^^^^
+   = say so in the first line: mutable team: view list[own Player]
+   = change one of your own:   own = clone(team)
+
+main.crn:45:5: type: `one` may be in `team`, which belongs to the caller, who would see the change
+   |
+45 |     one.hp += 1
+   |     ^^^^^^^^^^^
+   = say so in the first line: mutable team: list[own Player]
+   = change one of your own:   own = clone(one)
+
+main.crn:50:9: type: `one` may be in `team`, which belongs to the caller, who would see the change
+   |
+50 |         one.hp += 1
+   |         ^^^^^^^^^^^
+   = say so in the first line: mutable team: view list[own Player]
+   = change one of your own:   own = clone(one)
+
+main.crn:54:5: type: `team` belongs to the caller, who would see the change
+   |
+54 |     team[0].tags.append("new")
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable team: list[own Player]
+   = change one of your own:   own = clone(team)
+
+main.crn:55:5: type: `team` belongs to the caller, who would see the change
+   |
+55 |     team[0].at.x = 4
+   |     ^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable team: list[own Player]
+   = change one of your own:   own = clone(team)
+
+main.crn:56:5: type: `team` belongs to the caller, who would see the change
+   |
+56 |     team[0].row[0] = 4
+   |     ^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable team: list[own Player]
+   = change one of your own:   own = clone(team)
+
+main.crn:60:5: type: `team` belongs to the caller, who would see the change
+   |
+60 |     team[0].hurt()
+   |     ^^^^^^^^^^^^^^
+   = say so in the first line: mutable team: view list[own Player]
+   = change one of your own:   own = clone(team)
+
+main.crn:64:5: type: `team` belongs to the caller, who would see the change
+   |
+64 |     heal(team[0])
+   |     ^^^^^^^^^^^^^
+   = say so in the first line: mutable team: list[own Player]
+   = change one of your own:   own = clone(team)
+
+main.crn:65:5: type: `team` belongs to the caller, who would see the change
+   |
+65 |     add(team[0].row)
+   |     ^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable team: list[own Player]
+   = change one of your own:   own = clone(team)
+
+main.crn:69:5: type: `named` belongs to the caller, who would see the change
+   |
+69 |     named["ann"].hp = 9
+   |     ^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable named: dict[str, own Player]
+   = change one of your own:   own = clone(named)
+
+main.crn:71:9: type: `one` may be in `named`, which belongs to the caller, who would see the change
+   |
+71 |         one.hp = 9
+   |         ^^^^^^^^^^
+   = say so in the first line: mutable named: dict[str, own Player]
+   = change one of your own:   own = clone(one)
+
+main.crn:76:5: type: `named` belongs to the caller, who would see the change
+   |
+76 |     one.at.x = 9
+   |     ^^^^^^^^^^^^
+   = say so in the first line: mutable named: view dict[str, own Player]
+   = change one of your own:   own = clone(named)
+
+main.crn:80:5: type: `grid` belongs to the caller, who would see the change
+   |
+80 |     grid[0][0] = 9
+   |     ^^^^^^^^^^^^^^
+   = say so in the first line: mutable grid: list[own list[int]]
+   = change one of your own:   own = clone(grid)
+
+main.crn:82:9: type: `row` may be in `grid`, which belongs to the caller, who would see the change
+   |
+82 |         row.append(1)
+   |         ^^^^^^^^^^^^^
+   = say so in the first line: mutable grid: list[own list[int]]
+   = change one of your own:   own = clone(row)
+
+main.crn:87:5: type: `row` may be in `grid`, which belongs to the caller, who would see the change
+   |
+87 |     add(row)
+   |     ^^^^^^^^
+   = say so in the first line: mutable grid: view list[own list[int]]
+   = change one of your own:   own = clone(row)
+
+main.crn:91:5: type: `player` belongs to the caller, who would see the change
+   |
+91 |     player.hp = 1
+   |     ^^^^^^^^^^^^^
+   = say so in the first line: mutable player: view Player
+   = change one of your own:   own = clone(player)
+
+main.crn:92:5: type: `player` belongs to the caller, who would see the change
+   |
+92 |     player.at.x = 1
+   |     ^^^^^^^^^^^^^^^
+   = say so in the first line: mutable player: view Player
+   = change one of your own:   own = clone(player)
+
+main.crn:93:5: type: `player` belongs to the caller, who would see the change
+   |
+93 |     player.row.append(1)
+   |     ^^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable player: view Player
+   = change one of your own:   own = clone(player)
+
+main.crn:97:5: type: `team` belongs to the caller, who would see the change
+   |
+97 |     team.all[0].hp = 1
+   |     ^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable team: Team
+   = change one of your own:   own = clone(team)
+
+main.crn:99:5: type: `best` may be in `team`, which belongs to the caller, who would see the change
+   |
+99 |     best.hurt()
+   |     ^^^^^^^^^^^
+   = say so in the first line: mutable team: Team
+   = change one of your own:   own = clone(best)

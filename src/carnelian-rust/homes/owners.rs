@@ -132,7 +132,7 @@ impl Owned {
         }
         Self {
             itself,
-            inside: self.inside.only(|from| reach.meet(from, ty)),
+            inside: self.inside.only(|from| reach.meets_inside(from, ty)),
             last: self.last,
             gone: false,
         }

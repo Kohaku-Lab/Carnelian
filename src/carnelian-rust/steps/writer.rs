@@ -128,7 +128,9 @@ impl Writer {
         let is_given = |one: &Kept| one.given == Some(Mode::Mutable) && !one.ty.is_plain();
         let param = param_of(&self.slots, slot).filter(|of| *of == slot || kept.is_view);
         let is_lent = param.is_some_and(|of| is_given(&self.slots[of]));
-        if kept.name.is_none() || !kept.changes || is_lent {
+        // A second pointer to what has its things itself would keep anybody from handing it over.
+        let is_one = kept.ty.has_own_parts() && !self.rebound.contains(&slot);
+        if kept.name.is_none() || !kept.changes || is_lent || is_one {
             return slot;
         }
 

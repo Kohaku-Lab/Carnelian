@@ -99,6 +99,7 @@ still knows of the names for its parts).
 
 `flow.rs` walks through the steps and keeps, for each slot, whose its value may be (`owners.rs`): a parameter, a constant of
 the file, or somebody who only lent it. A change of something that the caller has needs `mutable` in the first line.
+What stands right in a thing (`own`) is as much of its owner as what it points to: `Reach::inside` gives both alike.
 
 What a call gives, keeps and changes is its `Summary`. The summaries of a file are worked out until nothing new is found, so
 functions can call each other in a circle. They go to the files that import it. Whatever a method does may also happen where

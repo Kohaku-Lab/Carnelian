@@ -1,7 +1,7 @@
 //! How a thing goes on: looked at, changed, as one more pointer, as a copy, or itself.
 
 use crate::form::plain::Plain;
-use crate::form::rust::{Expr, Helper, StmtKind};
+use crate::form::rust::{Expr, StmtKind};
 use crate::homes::{is_behind, From, Held, Home, Layer, Uses, Want};
 use crate::layout;
 use crate::steps::{Line, Slot};
@@ -133,25 +133,6 @@ impl Plain<'_> {
             return optional(name, value);
         }
         self.taken(ty, name)
-    }
-
-    /// Data transferred out of its only pointer.
-    fn taken(&mut self, ty: &Type, name: Expr) -> Expr {
-        if ty.has_own_parts() {
-            let at = Expr::Text(self.places.said(self.span).trim_end_matches(": ").to_owned());
-            let args = vec![name, at];
-            return Expr::Call { function: "carnelian_std::own::Given::given".into(), args };
-        }
-
-        let line = self.places.line(self.span);
-        let pointer = match ty {
-            Type::Class(class, _) if !crate::types::is_of_project(class) => {
-                let inside = layout::rust(ty, Home::Own);
-                Expr::call(&format!("crn::Shared::<{inside}>::from"), name)
-            }
-            _ => name,
-        };
-        self.help(Helper::TakeShared, vec![pointer, line])
     }
 
     /// A slot under another name.

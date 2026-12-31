@@ -1,6 +1,7 @@
 //! Steps without lines of their own: one thing is made, named, put somewhere, or done.
 //!
 //! - `given`: how a thing goes to a step, and how what comes of one is kept
+//! - `leaving`: things that leave their only pointer
 //! - `making`: new things
 //! - `items`: names for things that stand right inside of others
 //! - `places`: names for what is at a place, and new things for it
@@ -13,6 +14,7 @@ mod calls;
 mod crates;
 mod given;
 mod items;
+mod leaving;
 mod making;
 mod operations;
 mod places;

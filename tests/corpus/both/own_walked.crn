@@ -1,0 +1,62 @@
+"""A list can be handed over behind a loop that went through it."""
+
+
+class P:
+    hp: int
+
+
+class Team:
+    all: own list[own P]
+
+
+class Pile:
+    items: list[int]
+
+
+def early(xs: own list[own P], n: int) -> Team:
+    for one in xs:
+        one.hp += 1
+        if one.hp > n:
+            break
+    return Team(xs)
+
+
+def dicts(d: own dict[str, own P]) -> int:
+    for key, one in d.items():
+        one.hp += len(key)
+    n = 0
+    for one in d.values():
+        one.hp += 1
+        n += one.hp
+    kept: list[own dict[str, own P]] = []
+    kept.append(d)
+    return n + kept[0]["a"].hp
+
+
+def back(xs: own list[own P]) -> int:
+    for i, one in enumerate(xs):
+        one.hp += i
+    for one in reversed(xs):
+        one.hp *= 2
+    xs.append(P(0))
+    for one in xs:
+        for other in xs:
+            other.hp += 1
+    t = Team(xs)
+    return sum([one.hp for one in t.all])
+
+
+def grows(xs: own list[own P]) -> Team:
+    for one in xs:
+        one.hp += 1
+        if len(xs) < 5:
+            xs.append(P(one.hp))
+    return Team(xs)
+
+
+def main():
+    print([one.hp for one in early([P(1), P(2)], 1).all])
+    print([one.hp for one in early([P(99), P(2)], 9).all])
+    print(dicts({"a": P(1), "bb": P(2)}))
+    print(back([P(1), P(2)]))
+    print([one.hp for one in grows([P(1), P(2)]).all])

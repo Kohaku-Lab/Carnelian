@@ -1,0 +1,143 @@
+"""What a function made, was handed or copied is its own to change, also what stands right in it."""
+
+
+class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+    tags: list[str]
+    at: own Spot
+    row: own list[int]
+
+    def hurt(mutable self):
+        self.hp -= 1
+
+
+class Team:
+    all: own list[own Player]
+    best: own Player
+    by: own dict[str, own Player]
+    free: list[Player]
+
+
+def hit(mutable p: Player):
+    p.hp = 0
+
+
+def hit_view(mutable p: view Player):
+    p.hp = 0
+
+
+def fill(mutable xs: view list[own Player]):
+    xs[0].hp = 9
+
+
+def add(mutable xs: view list[int]):
+    xs.append(1)
+
+
+def make() -> Player:
+    return Player(1, ["t"], Spot(1), [1, 2])
+
+
+def made() -> int:
+    xs: list[own Player] = [make(), make()]
+    xs[0].hp = 5
+    for one in xs:
+        one.at.x += 1
+        one.tags.append("m")
+    hit_view(xs[1])
+    fill(xs)
+    d: dict[str, own Player] = {"a": make()}
+    d["a"].hurt()
+    for one in d.values():
+        one.row.append(1)
+    g: list[own list[int]] = [[1], [2]]
+    g[0].append(3)
+    add(g[1])
+    n = xs[0].hp + d["a"].hp
+    team = Team(xs, make(), d, [])
+    team.all[0].at.x += 7
+    team.best.hurt()
+    team.by["a"].hp += 1
+    return n + team.all[0].at.x + team.best.hp + team.by["a"].hp + sum(g[0]) + len(g[1])
+
+
+def given(xs: own list[own Player], p: own Player, t: own Team, g: own list[own list[int]]) -> int:
+    xs[0].hp = 9
+    for one in xs:
+        one.at.x += 1
+        one.hurt()
+    p.at.x = 4
+    p.row.append(1)
+    t.best.hp = 6
+    t.all[0].hp += 3
+    t.by["a"].tags.append("g")
+    g[0][0] = 7
+    g[1].append(2)
+    return xs[0].hp + p.at.x + t.best.hp + t.all[0].hp + sum(g[0])
+
+
+def copied(xs: list[own Player], d: view dict[str, own Player], t: view Team, p: Player, g: list[own list[int]]) -> int:
+    own = clone(xs)
+    own[0].hp = 50
+    for one in own:
+        one.at.x += 1
+    all = clone(d)
+    all["a"].hurt()
+    team = clone(t)
+    team.all[0].hp = 70
+    team.best.at.x = 8
+    me = clone(p)
+    me.at.x = 9
+    rows = clone(g)
+    rows[0].append(4)
+    one = clone(xs[0])
+    one.hp = 3
+    one.at.x = 3
+    row = clone(xs[0].row)
+    row.append(1)
+    return own[0].hp + all["a"].hp + team.all[0].hp + me.at.x + len(rows[0]) + one.hp + len(row)
+
+
+def new_ones(xs: view list[own Player], g: view list[own list[int]]) -> list[int]:
+    hps = [one.hp for one in xs]
+    hps.append(1)
+    rows = [one + [0] for one in g]
+    rows[0].append(5)
+    tags = [tag for one in xs for tag in one.tags]
+    tags.append("z")
+    spots = [Spot(one.at.x) for one in xs]
+    spots[0].x = 100
+    sums = sorted([sum(row) for row in g])
+    sums[0] += 1
+    n = xs[0].hp
+    n += 1
+    name = xs[0].tags[0]
+    name += "x"
+    return hps + rows[0] + sums + [len(tags), spots[0].x, n, len(name)]
+
+
+def looked(t: Team) -> int:
+    n = 0
+    for one in t.all:
+        n += one.hp + one.at.x + len(one.row)
+    for key, one in t.by.items():
+        n += one.hp
+    best = t.best
+    return n + best.at.x
+
+
+def main():
+    print(made())
+    xs: list[own Player] = [make(), make()]
+    d: dict[str, own Player] = {"a": make()}
+    g: list[own list[int]] = [[1], [2]]
+    p = make()
+    t = Team([make()], make(), {"a": make()}, [make()])
+    print(copied(xs, d, t, p, g), new_ones(xs, g), looked(t))
+    print(xs[0].hp, xs[0].at.x, d["a"].hp, t.all[0].hp, t.best.at.x, p.at.x, g)
+    print(given([make()], make(), clone(t), [[1], [2]]))
+    print(t.best.hp)

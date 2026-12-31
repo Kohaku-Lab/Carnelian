@@ -20,6 +20,11 @@ pub fn is_behind(ty: &Type) -> bool {
     is_object(ty) && !matches!(ty, Type::Maybe(_) | Type::Any(..))
 }
 
+/// The type of the object that a value of this type is or may be, also where it stands right in something else.
+fn object(ty: &Type) -> &Type {
+    ty.bare().held().bare()
+}
+
 /// The types of the fields and parts of what a program declares.
 pub struct Reach {
     parts: HashMap<String, Vec<Type>>,
@@ -69,12 +74,12 @@ impl Reach {
 
     /// Whether something of the type `wanted` can be a value of the type `from`, or be in one.
     pub fn holds(&self, from: &Type, wanted: &Type) -> bool {
-        let wanted = wanted.bare();
+        let wanted = object(wanted);
         let mut open = vec![from.clone()];
         let mut seen: Vec<Type> = Vec::new();
 
         while let Some(ty) = open.pop() {
-            let ty = ty.bare().clone();
+            let ty = object(&ty).clone();
             if seen.contains(&ty) {
                 continue;
             }
@@ -105,7 +110,7 @@ impl Reach {
     pub fn runs_at_its_end(&self, ty: &Type) -> bool {
         self.within(ty).iter().any(|one| match one {
             Type::Any(..) | Type::Param(_) | Type::Function(_) | Type::Rust(_) => true,
-            Type::Own(_) | Type::Broken => true,
+            Type::Broken => true,
             Type::Class(name, _) => !self.parts.contains_key(&name.path),
             Type::Enum(one) => !self.parts.contains_key(&one.name),
             _ => false,
@@ -118,7 +123,7 @@ impl Reach {
         let mut at = 0;
 
         while at < all.len() {
-            for inner in self.inside(&all[at]) {
+            for inner in self.written(&all[at]) {
                 if let Type::Own(inner) = inner {
                     let inner = inner.bare().clone();
                     if !all.contains(&inner) {
@@ -143,13 +148,24 @@ impl Reach {
         self.within(one).iter().any(|ty| ty.can_change() && self.holds(other, ty))
     }
 
+    /// Whether something that can change may be in both a value of the type `one` and, one step or more, inside
+    /// of one of the type `ty`. A list of numbers has none inside.
+    pub fn meets_inside(&self, one: &Type, ty: &Type) -> bool {
+        match object(ty) {
+            Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Tuple(_) => {
+                self.inside(object(ty)).iter().any(|inner| self.meet(one, inner))
+            }
+            ty => self.meet(one, ty),
+        }
+    }
+
     /// Every type of a value that may be in one of the type `from`, and that type itself.
     fn within(&self, from: &Type) -> Vec<Type> {
         let mut open = vec![from.clone()];
         let mut seen: Vec<Type> = Vec::new();
 
         while let Some(ty) = open.pop() {
-            let ty = ty.bare().clone();
+            let ty = object(&ty).clone();
             if !seen.contains(&ty) {
                 open.extend(self.inside(&ty));
                 seen.push(ty);
@@ -158,9 +174,15 @@ impl Reach {
         seen
     }
 
-    /// The types of what is one step inside of a value.
+    /// The types of what is one step inside of a value. What stands right in it can be reached and change as well
+    /// as what is behind a pointer, so that nothing here says which it is.
     pub fn inside(&self, ty: &Type) -> Vec<Type> {
-        match ty {
+        self.written(ty).iter().map(|one| one.held().clone()).collect()
+    }
+
+    /// The same as the program writes them, with `own`.
+    fn written(&self, ty: &Type) -> Vec<Type> {
+        match ty.held() {
             Type::List(item) | Type::Set(item) => vec![(**item).clone()],
             Type::Maybe(inner) => vec![(**inner).clone()],
             Type::Dict(key, value) => vec![(**key).clone(), (**value).clone()],

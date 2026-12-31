@@ -1,0 +1,99 @@
+class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+    at: own Spot
+    row: own list[int]
+    tags: list[str]
+
+    def hurt(mutable self):
+        self.hp -= 1
+
+
+class Team:
+    all: own list[own Player]
+    best: own Player
+
+    def rest(self):
+        self.best.hp = 9
+
+    def rest_all(self):
+        for one in self.all:
+            one.at.x = 0
+
+
+def heal(mutable player: view Player):
+    player.hp += 1
+
+
+def add(mutable row: view list[int]):
+    row.append(1)
+
+
+def by_number(team: list[own Player]):
+    team[0].hp = 9
+
+
+def by_number_lent(team: view list[own Player]):
+    team[0].hp = 9
+
+
+def by_name(team: list[own Player]):
+    one = team[0]
+    one.hp += 1
+
+
+def in_loop(team: view list[own Player]):
+    for one in team:
+        one.hp += 1
+
+
+def deeper(team: list[own Player]):
+    team[0].tags.append("new")
+    team[0].at.x = 4
+    team[0].row[0] = 4
+
+
+def by_method(team: view list[own Player]):
+    team[0].hurt()
+
+
+def by_call(team: list[own Player]):
+    heal(team[0])
+    add(team[0].row)
+
+
+def in_dict(named: dict[str, own Player]):
+    named["ann"].hp = 9
+    for one in named.values():
+        one.hp = 9
+
+
+def in_dict_lent(named: view dict[str, own Player]):
+    one = named["ann"]
+    one.at.x = 9
+
+
+def in_grid(grid: list[own list[int]]):
+    grid[0][0] = 9
+    for row in grid:
+        row.append(1)
+
+
+def in_grid_lent(grid: view list[own list[int]]):
+    row = grid[0]
+    add(row)
+
+
+def of_object(player: view Player):
+    player.hp = 1
+    player.at.x = 1
+    player.row.append(1)
+
+
+def of_team(team: Team):
+    team.all[0].hp = 1
+    best = team.best
+    best.hurt()
