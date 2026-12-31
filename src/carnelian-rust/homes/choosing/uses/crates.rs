@@ -1,12 +1,29 @@
 //! The loans of an external call, by the slots that actually supply its inputs.
 
 use super::{From, Uses, Want};
-use crate::contracts::Use;
+use crate::contracts::{Contract, Use};
 use crate::imports::{Receiver, Shape};
 use crate::program::RustCall;
-use crate::steps::{Body, Slot};
+use crate::steps::{Body, Does, Slot};
 
 impl Uses {
+    /// A transfer of a borrowing value also transfers its sources.
+    pub(super) fn operation(
+        &mut self,
+        body: &Body,
+        does: &Does,
+        args: &[Slot],
+        contract: &Contract,
+    ) -> From {
+        let from = self.by_contract(contract, args);
+        if matches!(does, Does::HandsOver)
+            && body.slots[args[0]].ty.foreign().is_some_and(|ty| ty.borrows)
+        {
+            return From::Holding(vec![args[0]]);
+        }
+        from
+    }
+
     /// What a crate takes and which inputs must outlive its result.
     pub(super) fn of_crate(&mut self, _body: &Body, call: &RustCall, args: &[Slot]) -> From {
         let contract = call.contract();

@@ -6,8 +6,10 @@ mod finding;
 mod forms;
 mod given;
 mod iterators;
+mod parallel;
 mod parts;
 mod registration;
 
 pub use calling::only_lent;
 pub use finding::{traits_said, Called, Written};
+pub use parallel::ListOrigins;

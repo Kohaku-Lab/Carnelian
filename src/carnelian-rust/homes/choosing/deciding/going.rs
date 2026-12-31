@@ -89,6 +89,14 @@ impl Deciding<'_> {
         }
     }
 
+    /// Whether a borrowing input moves into the result, rather than being borrowed in turn.
+    pub(in crate::homes::choosing) fn transfers_borrow(&self, result: Slot, input: Slot) -> bool {
+        let borrowing = self.body.slots[input].ty.foreign().is_some_and(|one| one.borrows);
+        let moved = (input, Want::Use(Use::Take));
+        borrowing
+            && self.fills[result].iter().any(|(line, _)| self.uses[*line].wants.contains(&moved))
+    }
+
     /// Whether a line calls something of the program.
     fn calls(&self, line: usize) -> bool {
         let (Step::Call { does, .. } | Step::Try { does, .. }) = &self.lines[line].step else {

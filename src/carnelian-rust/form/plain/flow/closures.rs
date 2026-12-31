@@ -7,7 +7,7 @@ use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::homes::{Home, Layer};
 use crate::layout;
 use crate::steps::{ends, Kind, Line, Make, Slot, Step};
-use crate::types::{Signature, Taken, Type};
+use crate::types::{Signature, Type};
 
 impl<'a> Plain<'a> {
     /// A function that looks at the slots around it, or keeps what it needs of them for good.
@@ -31,10 +31,7 @@ impl<'a> Plain<'a> {
         let is_lent = kept.is_own && !is_retained;
         let (outside, mut inside) = if is_lent { Default::default() } else { self.captures(line) };
 
-        let params = params.iter().zip(&signature.takes);
-        let params =
-            params.map(|(&slot, taken)| self.parameter(slot, taken, &mut inside)).collect();
-
+        let params = self.closure_params(params, signature, is_lent, &mut inside);
         inside.extend(self.closure_body(line, signature, lines));
         let gives = self.result_of(signature, kept.is_own);
         let function = Expr::Function { params, gives, body: inside };
@@ -47,28 +44,43 @@ impl<'a> Plain<'a> {
         let stored = Expr::Stored { function: Box::new(function), ty };
         let made =
             if is_retained || sent { stored } else { Expr::call("std::rc::Rc::new", stored) };
-        let made = match outside.is_empty() {
-            true => made,
-            false => Expr::block(outside, made),
-        };
+        let made = if outside.is_empty() { made } else { Expr::block(outside, made) };
         self.fill(into, made)
     }
 
-    /// One parameter of a closure. A value behind a reference is read first, `inside` of the body.
-    fn parameter(&self, slot: Slot, taken: &Taken, inside: &mut Vec<Stmt>) -> String {
-        let name = self.names.of(slot).to_owned();
+    /// Concrete Rust parameters for a closure and any local copies of plain values.
+    fn closure_params(
+        &mut self,
+        params: &[Slot],
+        signature: &Signature,
+        is_lent: bool,
+        inside: &mut Vec<Stmt>,
+    ) -> Vec<String> {
+        let params = params.iter().zip(&signature.takes).map(|(&slot, taken)| {
+            let name = self.names.of(slot).to_owned();
 
-        if taken.is_open && self.homes.kinds[slot] == Home::Value {
-            let value = Some(self.name(slot).deref());
-            let kind =
-                StmtKind::Let { mutable: self.changing[slot], name: name.clone(), ty: None, value };
-            inside.push(self.at_hand(kind));
+            if is_lent && self.body.slots[slot].is_view && matches!(taken.ty, Type::Rust(_)) {
+                let ty = layout::rust(&taken.ty, self.homes.kinds[slot]);
+                return format!("{name}: {ty}");
+            }
 
-            return format!("{name}: {}", layout::argument(taken));
-        }
+            if taken.is_open && self.homes.kinds[slot] == Home::Value {
+                let value = Some(self.name(slot).deref());
+                let kind = StmtKind::Let {
+                    mutable: self.changing[slot],
+                    name: name.clone(),
+                    ty: None,
+                    value,
+                };
+                inside.push(self.at_hand(kind));
 
-        let word = if self.changing[slot] { "mut " } else { "" };
-        format!("{word}{name}: {}", layout::argument(taken))
+                return format!("{name}: {}", layout::argument(taken));
+            }
+
+            let word = if self.changing[slot] { "mut " } else { "" };
+            format!("{word}{name}: {}", layout::argument(taken))
+        });
+        params.collect()
     }
 
     /// A generator expression holds its inputs directly in a single progress handle.

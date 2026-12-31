@@ -9,6 +9,7 @@ impl Checker {
     pub fn change(&mut self, place: &Expr, span: Span) {
         let Some(root) = place.root() else { return };
         self.is_not_shown_only(place, span);
+        self.check_iteration(root, span);
         self.changes(root);
     }
 

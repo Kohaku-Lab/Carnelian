@@ -223,6 +223,44 @@ fn declares(doc: Doc, id: &Json, name: &str) -> Option<String> {
     parents.find_map(|one| declares(doc, one.get("trait_bound").get("trait").get("id"), name))
 }
 
+/// A blanket iterator implementation forwarding its item and iterator from `&I`.
+pub fn forwarded(doc: Doc, one: &Json, path: &str) -> Option<Impl> {
+    let name = one.get("for").get("generic").text();
+    if name.is_empty() || path != "rayon::iter::IntoParallelRefIterator" {
+        return None;
+    }
+    let [rule] = one.get("generics").get("where_predicates").items() else { return None };
+    let rule = rule.get("bound_predicate");
+    let borrow = rule.get("type").get("borrowed_ref");
+    if borrow.get("is_mutable").is_true() || borrow.get("type").get("generic").text() != name {
+        return None;
+    }
+
+    let [bound] = rule.get("bounds").items() else { return None };
+    let id = bound.get("trait_bound").get("trait").get("id");
+    let items = one.get("items").items().iter().filter_map(|id| doc.item(id));
+    let mut associated = BTreeMap::new();
+
+    for (_, item) in items {
+        let projection = item.get("inner").get("assoc_type").get("type").get("qualified_path");
+        if projection.get("trait").get("id") == id
+            && projection.get("self_type") == rule.get("type")
+        {
+            let source = projection.get("name").text();
+            associated.insert(item.get("name").text().to_owned(), Shape::Open(source.into()));
+        }
+    }
+
+    let param = Open { name: name.into(), traits: vec![doc.path(id)?], equalities: vec![] };
+    Some(Impl {
+        of: path.into(),
+        target: Shape::OpenRef(name.into()),
+        open: vec![param],
+        item: None,
+        associated,
+    })
+}
+
 /// The names an implementation defines for its associated types.
 pub fn definitions(doc: Doc, one: &Json, scope: &Scope, path: &str) -> BTreeMap<String, Shape> {
     let items = one.get("items").items().iter().filter_map(|id| doc.item(id));

@@ -142,6 +142,25 @@ impl Checker {
         }
     }
 
+    /// Checks writes to a list while a parallel iterator still borrows its storage.
+    pub fn check_iteration(&mut self, root: VarId, span: Span) {
+        if !self.lists.borrowed {
+            return;
+        }
+        let original = |var: VarId| self.lists.aliases.get(&var).copied().unwrap_or(var);
+        let looks = |id: VarId| {
+            let var = &self.vars[id];
+            var.ty.foreign().is_some_and(|one| one.borrows)
+                && var.looks_into.iter().any(|other| original(*other) == original(root))
+        };
+
+        if let Some(user) = self.name_used(looks, span.end) {
+            let source = &self.vars[root].name;
+            let why = format!("`{user}` still borrows the items of `{source}`");
+            self.wrong_type(span, why, "finish the iterator first", format!("drop({user})"));
+        }
+    }
+
     /// Who looks into a variable behind the place `end`, in words.
     fn still_lent(&self, var: VarId, name: &str, end: usize) -> Option<String> {
         if !self.vars[var].is_lent {
