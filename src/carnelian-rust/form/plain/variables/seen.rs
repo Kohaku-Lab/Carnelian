@@ -61,6 +61,7 @@ pub fn fills(step: &Step) -> Vec<(Slot, How)> {
         Step::Make { into, .. } | Step::Name { into, .. } => vec![(*into, How::First)],
         Step::Put { place, .. } if place.path.is_empty() => vec![(place.root, How::Again)],
 
+        Step::Batch { into, params, .. } => params.iter().chain([into]).map(first).collect(),
         Step::Call { into, .. } => into.iter().map(first).collect(),
         Step::Try { into, error, .. } => into.iter().chain([error]).map(first).collect(),
         Step::Open { parts, .. } => parts.iter().flatten().map(first).collect(),

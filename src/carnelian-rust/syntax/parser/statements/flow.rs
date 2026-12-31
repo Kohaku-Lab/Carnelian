@@ -1,6 +1,7 @@
 //! Lines with a block below them: `if`, `while` and `for`, and others.
 
 use crate::syntax::parser::cursor::{Parsed, Parser};
+use crate::syntax::token::Kind;
 use crate::syntax::tree::{Pattern, StmtKind};
 
 impl Parser {
@@ -17,6 +18,11 @@ impl Parser {
         }
         if self.eat_word("match") {
             return self.cases().map(Some);
+        }
+
+        if self.is_word("together") && matches!(self.tokens[self.at + 1].kind, Kind::Mark(":")) {
+            self.step();
+            return Ok(Some(StmtKind::Together(self.block("`together`")?)));
         }
 
         if self.eat_word("while") {

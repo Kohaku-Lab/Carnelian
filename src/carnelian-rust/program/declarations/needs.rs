@@ -59,6 +59,10 @@ impl Program {
 pub struct Needs {
     /// It asks at runtime which class an object has.
     pub tests_types: bool,
+    /// Async calls that can run inside a group with cooperative cancellation.
+    pub cancellable: BTreeSet<String>,
+    /// Waits reached through each function, including imported functions.
+    pub waits: BTreeMap<String, BTreeSet<String>>,
     pub copies_deeply: bool,
     /// An object may be in itself.
     pub goes_round: bool,
@@ -73,9 +77,27 @@ pub struct Needs {
 }
 
 impl Needs {
+    /// Includes nested waits of every entry point reached by a group.
+    pub fn follow_waits(&mut self) {
+        let mut open: Vec<_> = self.cancellable.iter().cloned().collect();
+        while let Some(name) = open.pop() {
+            for callee in self.waits.get(&name).into_iter().flatten() {
+                if self.cancellable.insert(callee.clone()) {
+                    open.push(callee.clone());
+                }
+            }
+        }
+    }
+
     /// Adds what a file needs, and the standard modules with it.
     pub fn note(&mut self, program: &Program) {
         self.tests_types |= program.needs.tests_types;
+        self.cancellable.extend(program.needs.cancellable.iter().cloned());
+        for (name, callees) in &program.needs.waits {
+            self.waits.entry(name.clone()).or_default().extend(callees.iter().cloned());
+        }
+        self.follow_waits();
+
         self.copies_deeply |= program.needs.copies_deeply;
         self.goes_round |= program.needs.goes_round;
         self.owns_objects |= program.needs.owns_objects;

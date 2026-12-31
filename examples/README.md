@@ -18,6 +18,7 @@ carnelian run examples/language/functions/functions.crn
 | [Numbers](language/numbers/numbers.crn) | `int`, `float`, division and rounding |
 | [Choices](language/choices/choices.crn) | `if`, `and` and `or`, what counts as true |
 | [Loops](language/loops/loops.crn) | `for`, `while`, `range`, `enumerate`, `zip` |
+| [Independent calls](language/together/together.crn) | `together` blocks and comprehensions |
 | [Texts](language/texts/texts.crn) | f-strings, taking texts apart and together |
 | [Templates](language/templates/templates.crn) | escape values in HTML without escaping the tags |
 | [Lists](language/lists/lists.crn) | comprehensions, slices, sorting, sums |

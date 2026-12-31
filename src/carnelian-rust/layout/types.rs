@@ -219,6 +219,11 @@ pub fn argument(arg: &Taken) -> String {
     rust(&arg.ty, home)
 }
 
+/// A stored callback whose captures are safe to keep and use from other threads.
+pub fn thread_callback(one: &Signature) -> String {
+    format!("std::sync::Arc<{} + std::marker::Send + std::marker::Sync>", callback(one))
+}
+
 /// A callable object with the same argument convention as a named function.
 fn callback(one: &Signature) -> String {
     let args = one.takes.iter().map(argument);

@@ -3,6 +3,23 @@
 use crate::steps::{Does, Kept, Line, Link, Make, Place, Slot, Step, Way};
 
 impl Step {
+    /// Whether this call waits and can leave with cancellation.
+    pub fn waits(&self) -> bool {
+        match self {
+            Step::Call { does, .. } | Step::Try { does, .. } => {
+                matches!(does, Does::Await(_)) || matches!(does, Does::Crate(one) if one.is_async)
+            }
+            Step::Together(lines) => lines.first().is_some_and(|one| one.step.waits()),
+            Step::Batch { waits, .. } => *waits,
+            _ => false,
+        }
+    }
+
+    /// The way a pending wait leaves its scopes without entering an error handler.
+    pub fn cancelled(&self) -> Option<Step> {
+        self.waits().then_some(Step::Leave { to: Way::Cancelled, with: None })
+    }
+
     /// The argument of a call at a place.
     pub fn arg(&self, at: usize) -> Option<Slot> {
         match self {
@@ -14,7 +31,9 @@ impl Step {
     /// The blocks right below this step.
     pub fn below(&self) -> Vec<&[Line]> {
         match self {
-            Step::Try { failed: only, .. }
+            Step::Batch { work: only, .. }
+            | Step::Together(only)
+            | Step::Try { failed: only, .. }
             | Step::Open { no: only, .. }
             | Step::Loop { body: only, .. }
             | Step::Make { what: Make::Closure { body: only, .. }, .. } => vec![only],
@@ -32,7 +51,9 @@ impl Step {
     /// The same blocks, to add lines to them.
     pub fn below_mut(&mut self) -> Vec<&mut Vec<Line>> {
         match self {
-            Step::Try { failed: only, .. }
+            Step::Batch { work: only, .. }
+            | Step::Together(only)
+            | Step::Try { failed: only, .. }
             | Step::Open { no: only, .. }
             | Step::Loop { body: only, .. }
             | Step::Make { what: Make::Closure { body: only, .. }, .. } => vec![only],
@@ -66,11 +87,16 @@ impl Step {
                 args.iter().chain(into).chain([error]).copied().collect()
             }
 
+            Step::Batch { input, params, into, .. } => {
+                [vec![*input, *into], params.clone()].concat()
+            }
             Step::Choose { on, .. } => vec![*on],
             Step::Open { on, parts, .. } => parts.iter().flatten().chain([on]).copied().collect(),
             Step::Catch { handlers, .. } => handlers.iter().map(|one| one.into).collect(),
             Step::Leave { with, .. } => with.iter().copied().collect(),
-            Step::Loop { .. } | Step::Scope { .. } | Step::Rust(_) => Vec::new(),
+            Step::Together(_) | Step::Loop { .. } | Step::Scope { .. } | Step::Rust(_) => {
+                Vec::new()
+            }
         }
     }
 }

@@ -20,7 +20,17 @@ mod writer;
 
 pub use below::{ends, param_of};
 pub use place::{LentBy, Link, Place, Seen, Shape};
-pub use step::{Body, Caught, Does, Kept, Kind, Line, Make, Slot, Step, Way};
+pub use statements::cancellable;
+pub use step::{Body, Does, Kept, Kind, Line, Make, Slot, Step, Way};
 pub use text::{text, text_with};
 pub use values::gives_own;
 pub use writer::{for_views, steps, Missing};
+
+/// The lines for some errors.
+#[derive(Clone, Debug)]
+pub struct Caught {
+    pub errors: Vec<String>,
+    /// The slot that has the error.
+    pub into: Slot,
+    pub body: Vec<Line>,
+}

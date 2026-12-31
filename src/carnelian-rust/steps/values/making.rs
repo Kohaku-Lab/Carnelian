@@ -10,6 +10,7 @@ impl Writer {
     /// A value that takes a loop. `None` is for one that does not.
     pub fn gathered(&mut self, value: &Expr) -> Option<Slot> {
         Some(match &value.kind {
+            ExprKind::Comprehension(made) if made.together => self.batch(made, &value.ty),
             ExprKind::Comprehension(made) => {
                 self.collected(made, Make::List(Vec::new()), Method::Append, &value.ty)
             }

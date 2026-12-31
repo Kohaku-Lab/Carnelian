@@ -105,7 +105,7 @@ fn given(lines: &[Stmt]) -> Given<'_> {
             StmtKind::Unpack { target, rest: _, value: _ } => {
                 target.leaves().into_iter().filter_map(as_name).collect()
             }
-            StmtKind::With { body, .. } => given(body),
+            StmtKind::With { body, .. } | StmtKind::Together(body) => given(body),
 
             StmtKind::If { branches, otherwise } if !otherwise.is_empty() => {
                 let branches = branches.iter().map(|(_, body)| body.as_slice());

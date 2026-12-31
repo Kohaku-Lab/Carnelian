@@ -71,7 +71,10 @@ impl<'a> Check<'a> {
             Type::Own(inner) | Type::Distinct(_, inner) => self.data(inner),
             Type::Maybe(inner) => self.entry(inner),
             Type::Tuple(parts) => together(parts.iter().map(|part| self.entry(part))),
-            Type::Class(name, _) if name.is_error => POINTER,
+            Type::Class(name, _) if name.is_error => {
+                let send = !self.program.causes.local.contains_key(&name.path);
+                Abilities { send, ..POINTER }
+            }
             Type::Class(..) | Type::Enum(_) => self.named(ty),
             Type::Function(_) | Type::Any(..) => POINTER,
 

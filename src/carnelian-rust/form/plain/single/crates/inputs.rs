@@ -25,6 +25,7 @@ impl Plain<'_> {
         {
             return value;
         }
+
         let direct = self.body.slots[slot].is_own;
         if let Shape::Function(one) = shape {
             if direct {
@@ -45,6 +46,7 @@ impl Plain<'_> {
                 ]);
             }
         }
+
         self.outgoing(shape, ty, value)
     }
 
@@ -189,8 +191,8 @@ fn callback(one: &Closure, value: Expr) -> Expr {
     Expr::Written(vec![
         Ok("{ let callback = ".into()),
         Err(value),
-        Ok("; move ".into()),
-        Err(closure),
+        Ok("; ".into()),
+        Err(Expr::Stored { function: Box::new(closure), ty: None }),
         Ok(" }".into()),
     ])
 }

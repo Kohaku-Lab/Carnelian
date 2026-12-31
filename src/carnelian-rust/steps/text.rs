@@ -75,6 +75,16 @@ impl Text<'_> {
         }
     }
 
+    /// The two possible paths of a test.
+    fn choice(&mut self, on: Slot, yes: &[Line], no: &[Line]) {
+        if !yes.is_empty() || no.is_empty() {
+            self.below(&format!("if {}:", self.slot(on)), yes);
+        }
+        if !no.is_empty() {
+            self.below(&format!("if not {}:", self.slot(on)), no);
+        }
+    }
+
     /// A step with lines of its own.
     fn nested(&mut self, step: &Step) {
         match step {
@@ -84,14 +94,7 @@ impl Text<'_> {
                 self.below(&format!("failed {}:", self.slot(*error)), failed);
             }
 
-            Step::Choose { on, yes, no } => {
-                if !yes.is_empty() || no.is_empty() {
-                    self.below(&format!("if {}:", self.slot(*on)), yes);
-                }
-                if !no.is_empty() {
-                    self.below(&format!("if not {}:", self.slot(*on)), no);
-                }
-            }
+            Step::Choose { on, yes, no } => self.choice(*on, yes, no),
 
             Step::Open { on, shape, parts, no } => {
                 let shape = match shape {
@@ -105,6 +108,12 @@ impl Text<'_> {
                 let parts = parts.collect::<Vec<_>>().join(", ");
                 self.below(&format!("open {} as {shape}({parts}), or", self.slot(*on)), no);
             }
+
+            Step::Batch { input, work, into, .. } => {
+                let head = format!("{} = together for {}:", self.slot(*into), self.slot(*input));
+                self.below(&head, work);
+            }
+            Step::Together(calls) => self.below("together:", calls),
 
             Step::Loop { way, body } => self.below(&format!("loop {way}:"), body),
             Step::Scope { way, body, closes } => {
@@ -235,6 +244,7 @@ fn way(to: Way) -> String {
         Way::Caller => "to the caller".to_owned(),
         Way::Failed(crate::program::Exit::Caller) => "failed to the caller".to_owned(),
         Way::Failed(crate::program::Exit::Try(number)) => format!("failed to try {number}"),
+        Way::Cancelled => "cancelled".to_owned(),
         Way::Stop => "stop".to_owned(),
         Way::Never => "never".to_owned(),
     }

@@ -147,6 +147,7 @@ pub fn visit_stmt(line: &mut Stmt, visit: &mut impl VisitMut) {
         StmtKind::While { condition, body } => visit_while(condition, body, visit),
         StmtKind::For { target, source, body } => visit_for(target, source, body, visit),
         StmtKind::With { items, body } => visit_with(items, body, visit),
+        StmtKind::Together(body) => body.iter_mut().for_each(|line| visit_stmt(line, visit)),
         StmtKind::Try { body, handlers, otherwise, finally } => {
             visit_try(body, handlers, otherwise, finally, visit);
         }

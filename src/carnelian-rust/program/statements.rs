@@ -80,6 +80,8 @@ pub enum StmtKind {
         arms: Vec<Arm>,
     },
     Try(Box<Try>),
+    /// Independent computations that finish before the next line.
+    Together(Vec<Stmt>),
     /// The program ends here when the condition does not hold.
     Assert {
         condition: Expr,
@@ -165,7 +167,10 @@ impl Stmt {
     pub fn blocks(&self) -> Vec<&[Stmt]> {
         match &self.kind {
             StmtKind::If { body, otherwise, .. } => vec![body, otherwise],
-            StmtKind::While { body, .. } | StmtKind::For { body, .. } => vec![body],
+            StmtKind::While { body, .. }
+            | StmtKind::For { body, .. }
+            | StmtKind::Together(body) => vec![body],
+
             StmtKind::Match { arms, .. } => arms.iter().map(|arm| arm.body.as_slice()).collect(),
             StmtKind::Try(one) => {
                 let caught = one.handlers.iter().map(|handler| handler.body.as_slice());

@@ -148,6 +148,7 @@ impl Qualify<'_> {
                 self.block(body);
             }
             StmtKind::With { items, body } => self.held(items, body),
+            StmtKind::Together(body) => self.block(body),
 
             StmtKind::If { branches, otherwise } => self.choice(branches, otherwise),
             StmtKind::Match { subject, arms, is_value: _ } => self.found(subject, arms),

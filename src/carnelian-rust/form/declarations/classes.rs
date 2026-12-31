@@ -28,7 +28,6 @@ impl File<'_> {
         let direct =
             one.made_directly().filter(|_| crate::form::nicer::Nicer::chosen().constructors);
         let maker = self.maker(one, direct);
-
         let mut can = derives(&one.derives, one.is_equal && !one.says.equal, false);
         if one.fields.iter().any(|f| f.ty.has(&|ty| matches!(ty, Type::Function(_)))) {
             can.retain(|name| name != "Debug");
@@ -55,6 +54,7 @@ impl File<'_> {
             auto_eq: one.is_equal && !one.says.equal,
             abilities,
             is_error: one.is_error,
+            local_cause: self.program.causes.local.contains_key(&one.name.path),
             is_shared: shared,
             owns_parts: owns_parts(one),
 

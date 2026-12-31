@@ -364,10 +364,6 @@ def test_a_project_takes_what_it_needs_from_crates(folder: Path):
     assert "cargo add rand" in built.stderr
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Waiting for together: to tell which stored functions can cross threads",
-)
 def test_a_stored_function_can_be_kept_by_a_thread(folder: Path):
     """A printer can keep a formatter and the caller can still use it."""
     project = copy("crate_user", folder)

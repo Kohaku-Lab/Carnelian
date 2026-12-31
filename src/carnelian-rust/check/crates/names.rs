@@ -192,6 +192,7 @@ impl Checker {
         };
         let traits = paths.iter().filter_map(|p| p.rsplit_once("::"));
         let names = traits.clone().map(|(_, name)| format!("`{name}`")).collect::<Vec<_>>();
+
         let message = format!("`{}` comes from {label} {}", name.text, names.join(", "));
         let mut wrong = Diagnostic::new(Kind::Name, name.span, message);
         for (module, name) in traits {
@@ -209,21 +210,12 @@ impl Checker {
         ty.is_some_and(|ty| self.has_rust_trait(&ty, "std::error::Error"))
     }
 
-    /// Checks that an error with this name can be the cause of another one.
-    pub fn can_be_cause(&mut self, error: &str, span: Span) {
-        let path = self.taken_type(error).unwrap_or(error);
-        let can_go = |ty: &Type| {
-            let threads = ["std::marker::Send", "std::marker::Sync"];
-            threads.iter().all(|of| self.has_rust_trait(ty, of))
-        };
-        if self.rust_type(path, Vec::new()).is_none_or(|ty| can_go(&ty)) {
-            return;
-        }
-
-        let message =
-            format!("a `{error}` stays in one thread, and cannot be the cause of another error");
-        let wrong = Diagnostic::new(Kind::Error, span, message).or("pass it on", "or raise");
-        self.found.push(wrong.or("end the program there", "or stop"));
+    /// Whether an imported error can travel with a replacement error between threads.
+    pub fn portable_error(&self, path: &str) -> bool {
+        let Some(ty) = self.rust_type(path, Vec::new()) else { return false };
+        ["std::error::Error", "std::marker::Send", "std::marker::Sync"]
+            .iter()
+            .all(|of| self.has_rust_trait(&ty, of))
     }
 
     /// Says that an error of a crate, by its path, has no name here to pass it on under.

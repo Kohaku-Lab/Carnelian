@@ -73,6 +73,7 @@ starred   = NAME "," { NAME "," } "*" NAME { "," NAME } [ "," ] | "*" NAME "," [
 several   = target | "(" target "," target { "," target } ")" ;
 update    = "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" | "|=" | "&=" | "^=" | "<<=" | ">>=" ;
 flow      = "if" test block { "elif" test block } [ "else" block ]
+          | "together" block
           | "while" test block
           | "for" names "in" value block
           | "try" block ( handler { handler } [ "else" block ] [ "finally" block ] | "finally" block )
@@ -119,7 +120,7 @@ atom      = INT | FLOAT | text | TEMPLATE | bytes | "True" | "False" | "None" | 
 text      = ( TEXT | FORMAT ) { TEXT | FORMAT } ;
 bytes     = BYTES { BYTES } ;
 tuple     = "(" value "," [ value { "," value } [ "," ] ] ")" ;
-list      = "[" [ list-part { "," list-part } [ "," ] ] "]" | "[" value each "]" ;
+list      = "[" [ list-part { "," list-part } [ "," ] ] "]" | "[" value [ "together" ] each "]" ;
 list-part = [ "*" ] value ;
 dict      = "{" [ dict-part { "," dict-part } [ "," ] ] "}" | "{" entry each "}" ;
 dict-part = "**" value | entry ;

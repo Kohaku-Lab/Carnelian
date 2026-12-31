@@ -25,7 +25,8 @@ impl Checker {
             let part = Part::of(from, &values);
             let (each, item) = checker.every_item(Source::List(values), &part, span);
             let element = checker.hole(item, to);
-            let kind = ExprKind::Comprehension(Box::new(Comprehension { element, each }));
+            let kind =
+                ExprKind::Comprehension(Box::new(Comprehension { together: false, element, each }));
             let ty = Type::List(Box::new(to.clone()));
             let values = Expr { kind, ty, span };
 

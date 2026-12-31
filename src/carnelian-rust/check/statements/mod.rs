@@ -7,6 +7,7 @@ mod inference;
 mod leaving;
 mod loops;
 mod places;
+mod together;
 mod unpacking;
 mod unused;
 

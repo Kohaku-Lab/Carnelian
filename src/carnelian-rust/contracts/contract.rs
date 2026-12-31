@@ -15,6 +15,13 @@ pub enum Use {
     Take,
 }
 
+impl Use {
+    /// Whether another concurrent call must not see this argument.
+    pub fn exclusive(self) -> bool {
+        matches!(self, Self::Change | Self::Take)
+    }
+}
+
 /// Which things in the first argument have another place afterwards, or none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Moves {

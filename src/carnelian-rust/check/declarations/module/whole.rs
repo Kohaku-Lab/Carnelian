@@ -100,6 +100,15 @@ impl Checker {
         items
     }
 
+    /// The errors from crates that can cross thread boundaries as causes.
+    fn note_portable_errors(&self, program: &mut Program) {
+        for (name, path) in &program.imports {
+            if self.portable_error(path) {
+                program.causes.portable.extend([name.clone(), path.clone()]);
+            }
+        }
+    }
+
     /// How much is known about which open types functions copy.
     fn known(&self) -> usize {
         self.copied_types.values().map(|types| types.len()).sum()
@@ -156,6 +165,7 @@ impl Checker {
         program.any_classes.clone_from(&self.any_classes);
         program.enums.extend(self.union_enums());
         program.needs = self.brings(&program);
+        self.note_portable_errors(&mut program);
         program
     }
 
@@ -163,6 +173,8 @@ impl Checker {
     fn brings(&self, program: &Program) -> Needs {
         Needs {
             tests_types: self.tests_types,
+            cancellable: Default::default(),
+            waits: Default::default(),
             copies_deeply: !self.copied_types.is_empty(),
             goes_round: program.has_rounds(),
             owns_objects: self.owns_objects,

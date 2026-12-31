@@ -5,6 +5,9 @@ use crate::form::rust::Helper;
 /// Every helper with its name.
 const NAMES: &[(Helper, &str)] = &[
     (Helper::BlockOn, "block_on"),
+    (Helper::Workers, "workers"),
+    (Helper::Leaf, "leaf"),
+    (Helper::Waiting, "waiting"),
     (Helper::Abs, "abs"),
     (Helper::BigResult, "big_result"),
     (Helper::ParseBigInt, "parse_bigint"),

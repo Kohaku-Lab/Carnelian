@@ -142,6 +142,7 @@ pub struct Arg {
 /// `[element for target in source if condition]`
 #[derive(Clone, Debug)]
 pub struct Comprehension {
+    pub together: bool,
     pub element: Expr,
     pub each: Each,
 }

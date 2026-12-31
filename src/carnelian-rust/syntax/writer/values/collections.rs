@@ -36,7 +36,8 @@ pub fn dict(entries: &[(Expr, Expr)]) -> String {
 
 /// `element for target in source if condition`, without its brackets.
 pub fn comprehension(one: &Comprehension) -> String {
-    format!("{} {}", value(&one.element, 0), each(&one.each))
+    let modifier = if one.together { " together" } else { "" };
+    format!("{}{modifier} {}", value(&one.element, 0), each(&one.each))
 }
 
 /// `{key: value for target in source if condition}`.

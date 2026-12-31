@@ -50,7 +50,7 @@ The first string in a file, class or function is its documentation. `#` starts a
 Call an `async def` with `await`, inside another `async def`. This applies to methods too,
 including those in `implement`. Write `await fetch(url) or raise` to wait and then pass on the
 error. `try` and `or stop` also handle errors after the wait. A loop that uses `await` waits for
-one call to finish before it starts the next. The syntax for concurrent calls is still undecided.
+one call to finish before it starts the next. Use `together` for independent calls.
 
 `async def main()` starts one Tokio runtime on the current thread. `carnelian run` adds Tokio
 and reports an error that escapes `main` with a nonzero exit code. In a Cargo project, run
@@ -59,6 +59,51 @@ To reuse its work, move it to another `async def` and await that function instea
 
 An async function cannot call itself, even indirectly. It cannot be a callback, be decorated,
 or be exported to Python.
+
+### Independent calls
+
+A `together:` block starts one call per line. Give the results new names and use them after the
+block. Calls may also stand alone, or give a tuple to several new names.
+
+```python
+def total(xs: view list[int]) -> int:
+    return sum(xs)
+
+
+def compare(left: list[int], right: list[int]) -> int:
+    together:
+        a = total(left)
+        b = total(right)
+    return a - b
+```
+
+The caller prepares the calls in order, including their receivers, arguments and defaults.
+If preparation fails, none starts. Otherwise each line runs on a separate thread; the last
+runs on the caller's thread. All finish before the first error in source order is reported.
+Changes already made are not undone.
+
+A shared list cannot cross threads. `view list[int]` lets `total` read the numbers without
+sending the list's handle or copying it. The caller keeps the guard until both calls finish.
+`view` and `own` describe one layer: items must also be safe to send. A line cannot change
+or take what another uses, even through a different name.
+
+For network or file waits, put `await` on **every** call instead. All waits share one task.
+If one fails, the others are cancelled. Entered `with` blocks and `finally` clauses finish
+from the inside out before an outer `except` gets the error. Do not block the task to wait
+for another line.
+
+```python
+together:
+    user = await load_user(id) or raise
+    orders = await load_orders(id) or raise
+```
+
+Use `[size(path) together for path in paths]` for a list, or
+`[await fetch(url) together for url in urls]` for independent waits. The source and filters
+run first, in order. Each accepted item gets a job, with arguments evaluated when the job
+starts. After an error no new job starts. Results follow input order, not completion order.
+Synchronous comprehensions use at most the available parallelism. **Items must not wait for
+one another**: use a block when threads need to coordinate.
 
 ### Extra arguments and names
 

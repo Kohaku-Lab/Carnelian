@@ -30,6 +30,7 @@ fn can_short_circuit(made: &Comprehension) -> bool {
     );
 
     simple
+        && !made.together
         && each.next.is_none()
         && !each.slots.iter().any(Slot::has_list)
         && !each.conditions.iter().any(Expr::may_act_or_stop)
@@ -82,7 +83,14 @@ impl Checker {
         });
 
         let ty = Type::List(Box::new(element.ty.clone()));
-        (ExprKind::Comprehension(Box::new(Comprehension { element, each })), ty)
+        (
+            ExprKind::Comprehension(Box::new(Comprehension {
+                together: one.together,
+                element,
+                each,
+            })),
+            ty,
+        )
     }
 
     /// `{key: value for target in source if condition}`.

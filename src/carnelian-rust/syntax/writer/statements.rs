@@ -37,6 +37,7 @@ fn statement(line: &Stmt, deep: usize) -> String {
             format!("{space}for {target} in {source}:\n{}", block(body, deep + 1))
         }
 
+        StmtKind::Together(body) => format!("{space}together:\n{}", block(body, deep + 1)),
         StmtKind::With { items, body } => {
             let items = items.iter().map(|item| match &item.name {
                 Some(name) => format!("{} as {}", value(&item.value, TIGHTEST), name.text),

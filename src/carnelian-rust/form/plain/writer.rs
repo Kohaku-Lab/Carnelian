@@ -9,17 +9,16 @@ use crate::form::plain::variables::{changing, unread, Begins, How, Names};
 use crate::form::plain::Places;
 use crate::form::rust::{self, Copy, Expr, Helper, Scan, Stmt, StmtKind};
 use crate::form::updates::Updates;
-use crate::homes::{name_of, From, Home, Homes, Layer, Reach};
-use crate::layout;
+use crate::homes::{name_of, From, Home, Homes, Reach};
 use crate::program::{Function, Program};
 use crate::source::Span;
-use crate::steps::{ends, Body, Kept, Kind, Slot};
-use crate::types::Type;
+use crate::steps::{ends, Body, Kept, Slot};
 
 /// The lines of one function, with all that is known about its slots.
 pub struct Plain<'a> {
     pub program: &'a Program,
     pub body: &'a Body,
+    pub(super) jobs: super::together::Jobs,
     pub homes: &'a Homes,
     pub reach: &'a Reach,
     pub errors: &'a Errors,
@@ -129,10 +128,10 @@ impl<'a> Plain<'a> {
         let begins = Begins::new(body);
         let (unread, replaced) = unread(body, homes);
         let (anywhere, cells, fresh) = anywhere(program, (function, class), body);
-        let is_me = function.receiver.is_some() && anywhere.first() == Some(&true);
 
         Self {
             program,
+            jobs: super::together::Jobs::new(program, &function.name, class),
             body,
             homes,
             reach,
@@ -140,7 +139,7 @@ impl<'a> Plain<'a> {
             places,
             helpers,
 
-            names: Names::new(program, (function, is_me), body, &unread),
+            names: Names::new(program, (function, &anywhere), body, &unread),
             changing: changing(body, homes, &begins, &cells),
             anywhere,
             cells,
@@ -180,6 +179,8 @@ impl<'a> Plain<'a> {
 
     /// Writes the lines of the function, and what its head says about the parameters.
     pub fn write(&mut self, made: &mut rust::Function) {
+        self.jobs.cooperative = made.is_async && made.name.starts_with("__crn_wait_");
+        self.questions &= !self.jobs.cooperative;
         made.is_replaced = self.replaced;
         let given = self.body.slots.iter().enumerate().filter(|(_, kept)| kept.given.is_some());
         let given: Vec<Slot> = given.map(|(slot, _)| slot).collect();
@@ -197,8 +198,10 @@ impl<'a> Plain<'a> {
         let lines = self.lines(&self.body.lines);
         made.body.extend(lines);
 
-        if !ends(&self.body.lines) && self.raises.is_any() {
-            let kind = StmtKind::Return(Some(Expr::call("Ok", Expr::Unit)));
+        if !ends(&self.body.lines) && (self.raises.is_any() || self.jobs.cooperative) {
+            let value =
+                if self.raises.is_any() { Expr::call("Ok", Expr::Unit) } else { Expr::Unit };
+            let kind = self.returned(Some(value));
             made.body.push(self.at_hand(kind));
         }
     }
@@ -254,22 +257,6 @@ impl<'a> Plain<'a> {
     pub(super) fn declared(&self, slot: Slot, value: Option<Expr>) -> StmtKind {
         let (mutable, name) = (self.changing[slot], self.names.of(slot).to_owned());
         StmtKind::Let { mutable, name, ty: self.type_of(slot), value }
-    }
-
-    /// The type of a slot, where it has a name that a function can say. What borrows into something open
-    /// has a guard around it, and the types of iterators and errors come from what makes them.
-    fn type_of(&self, slot: Slot) -> Option<String> {
-        let kept = &self.body.slots[slot];
-
-        let is_said = match (&kept.ty, self.homes.kinds[slot]) {
-            _ if self.cells.contains_key(&slot) => false,
-            _ if kept.kind != Kind::Value => false,
-            (Type::Rust(_) | Type::None | Type::Broken, _) => false,
-            // A reference to a whole text becomes one to its characters by that.
-            (Type::Str | Type::Bytes, Home::View(_)) => true,
-            (_, kind) => !matches!(kind, Home::View(Layer::Data) | Home::Change(_) | Home::Item),
-        };
-        is_said.then(|| layout::rust(&kept.ty, self.homes.kinds[slot]))
     }
 
     /// A line that comes from the part of the program at hand.

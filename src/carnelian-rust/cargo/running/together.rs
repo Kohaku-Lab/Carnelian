@@ -27,6 +27,7 @@ pub struct Shared {
     records: super::owners::Records,
     shown: super::owners::ClassRequests,
     needs: Needs,
+    causes: crate::program::Causes,
     pub library: Library,
 }
 
@@ -46,6 +47,7 @@ impl Shared {
     /// Records the traits a file needs from its neighbours.
     pub fn note_traits(&mut self, program: &Program, here: &Path) {
         self.needs.note(program);
+        super::causes::note(&mut self.causes, program, here);
 
         self.records.note(program, here);
         self.shown.note_all(here, &program.shown);
@@ -69,6 +71,7 @@ impl Shared {
         let here = Path::new(&file.name);
         self.note_program(program, here);
         program.needs = self.needs.clone();
+        super::causes::share(&mut self.causes, program, here);
         self.any.share(&mut program.any_classes, here);
         for class in program.classes.iter().chain(&program.others) {
             if let Some(name) =

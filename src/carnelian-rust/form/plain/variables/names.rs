@@ -24,10 +24,11 @@ impl Names {
     /// that the head of the function says.
     pub fn new(
         program: &Program,
-        (function, is_anywhere): (&Function, bool),
+        (function, anywhere): (&Function, &[bool]),
         body: &Body,
         unread: &[bool],
     ) -> Self {
+        let is_anywhere = function.receiver.is_some() && anywhere.first() == Some(&true);
         let mut taken: HashSet<_> =
             program.consts.iter().map(|one| const_name(&one.name)).collect();
         taken.insert("drop".to_owned());

@@ -1,0 +1,22 @@
+"""Compare two days of sales and calculate each order's tax."""
+
+
+def total(xs: view list[int]) -> int:
+    return sum(xs)
+
+
+def compare(left: list[int], right: list[int]):
+    together:
+        a = total(left)
+        b = total(right)
+    print(f"Yesterday: {a}, today: {b}")
+
+
+def tax(price: int) -> int:
+    return price // 20
+
+
+def main():
+    today = [160, 420, 300]
+    compare([220, 500], today)
+    print([tax(price) together for price in today])

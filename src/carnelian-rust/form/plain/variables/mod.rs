@@ -9,6 +9,7 @@
 mod begins;
 mod names;
 mod seen;
+mod types;
 mod ways;
 
 pub use begins::Begins;

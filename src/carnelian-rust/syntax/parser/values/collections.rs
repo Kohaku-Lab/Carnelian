@@ -24,9 +24,12 @@ impl Parser {
             });
 
             ExprKind::Expanded { dict: false, parts: parts.collect() }
-        } else if items.len() == 1 && self.is_word("for") {
+        } else if items.len() == 1 && (self.is_word("for") || self.is_word("together")) {
             let element = items.remove(0).1;
-            ExprKind::Comprehension(Box::new(self.comprehension(element)?))
+            let together = self.eat_word("together");
+            let mut list = self.comprehension(element)?;
+            list.together = together;
+            ExprKind::Comprehension(Box::new(list))
         } else {
             ExprKind::List(items.into_iter().map(|(_, one)| one).collect())
         };
@@ -118,7 +121,7 @@ impl Parser {
 
     /// Reads the rest of a comprehension, from its `for` on.
     pub fn comprehension(&mut self, element: Expr) -> Parsed<Comprehension> {
-        Ok(Comprehension { element, each: self.each(1)? })
+        Ok(Comprehension { together: false, element, each: self.each(1)? })
     }
 
     /// Reads `for target in source if condition`.

@@ -5,7 +5,6 @@ mod items;
 mod operations;
 
 pub use items::alone;
-
 pub use operations::operation;
 
 use crate::contracts::{Contract, Gives, Runs, Use};
@@ -118,6 +117,11 @@ impl Uses {
     /// A step with lines below it, or one that goes away.
     fn others(&mut self, body: &Body, step: &Step) {
         match step {
+            Step::Batch { input, params, into, .. } => {
+                self.wants.push((*input, Want::Use(Use::Take)));
+                self.fills.extend(params.iter().map(|&i| (i, From::New)));
+                self.fills.push((*into, From::New));
+            }
             Step::Choose { on, .. } => self.look(*on),
             Step::Open { on, parts, .. } => {
                 self.look(*on);

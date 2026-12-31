@@ -33,6 +33,7 @@ pub struct Struct {
     pub abilities: Abilities,
     /// Whether it is an error, which has a cause and can be shown.
     pub is_error: bool,
+    pub local_cause: bool,
     /// Whether everybody who has one shares it. What it holds is a struct of its own then.
     pub is_shared: bool,
     /// Whether it has something itself, for which names have to be known.

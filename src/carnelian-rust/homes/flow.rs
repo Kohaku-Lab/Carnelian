@@ -137,6 +137,8 @@ impl<'a> Flow<'a> {
                 parts.iter().flatten().for_each(|slot| self.gets(*slot, part.clone()));
             }
 
+            Step::Together(calls) => self.lines(calls),
+            Step::Batch { .. } => self.batch(step),
             Step::Leave { to, with } => self.leaves(*to, *with),
             Step::Rust(_) => self.moves_all(),
             _ => self.nested(step),
@@ -190,6 +192,16 @@ impl<'a> Flow<'a> {
                 self.state = after;
             }
             _ => {}
+        }
+    }
+
+    /// The inputs and output of one independent item.
+    fn batch(&mut self, step: &'a Step) {
+        if let Step::Batch { input, params, work, into, .. } = step {
+            let item = self.of(*input).part();
+            params.iter().for_each(|&i| self.gets(i, item.clone()));
+            self.gets(*into, Owned::default());
+            self.lines(work);
         }
     }
 
