@@ -1,0 +1,127 @@
+"""What stands right in an enum is looked at where it is, and what it has a pointer to may change."""
+
+
+class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+    at: own Spot
+    tags: list[str]
+    friend: Player | None = None
+
+    def total(self) -> int:
+        return self.hp + self.at.x
+
+
+enum Turn:
+    Move(who: own Player)
+    Fight(one: own Player, other: own Player)
+    Wait(all: own list[own Player])
+    Score(points: own list[int])
+    Maybe(who: own Player | None)
+    End
+
+
+class Game:
+    turn: Turn
+
+
+def new(hp: int) -> own Player:
+    return Player(hp, Spot(hp * 10), [])
+
+
+def seen(who: Player) -> int:
+    return who.hp
+
+
+def lent(who: view Player) -> int:
+    return who.at.x
+
+
+def said(turn: Turn) -> str:
+    match turn:
+        case Turn.Move(who) if who.hp > 7:
+            return "far"
+        case Turn.Move(who):
+            spot = who.at
+            return f"{who.hp} {spot.x} {who.total()} {seen(who)} {lent(who)}"
+        case Turn.Fight(one, other):
+            return f"{one.hp + other.at.x}"
+        case Turn.Wait(all):
+            return f"{len(all)} {[one.hp for one in all]} {all[-1].at.x}"
+        case Turn.Score(points):
+            return f"{sum(points)} {sorted(points)}"
+        case Turn.Maybe(who):
+            return "nobody" if who is None else f"{who.hp}"
+        case Turn.End:
+            return "end"
+
+
+def shares_what_it_points_to():
+    ann = new(5)
+    bob = new(1)
+    bob.friend = ann
+    turn = Turn.Move(bob)
+    match turn:
+        case Turn.Move(who):
+            who.tags.append("seen")
+            friend = who.friend
+            if friend is not None:
+                friend.hp += 1
+                friend.at.x = 3
+            print(who.tags)
+        case _:
+            pass
+    print(ann.hp, ann.at.x)
+
+
+def stays_when_it_is_replaced():
+    game = Game(Turn.Move(new(2)))
+    match game.turn:
+        case Turn.Move(who):
+            spot = who.at
+            game.turn = Turn.End
+            print(who.hp, spot.x, said(game.turn))
+        case _:
+            pass
+
+
+def replaced_in_a_loop():
+    turn = Turn.Move(new(1))
+    for _ in range(3):
+        match turn:
+            case Turn.Move(who):
+                turn = Turn.Move(new(who.hp + 1))
+                print(who.hp)
+            case _:
+                pass
+
+
+def next_turn(hp: int) -> Turn | None:
+    return Turn.Move(new(hp)) if hp > 0 else None
+
+
+def main():
+    turns = [
+        Turn.Move(new(1)),
+        Turn.Move(new(9)),
+        Turn.Fight(new(1), new(2)),
+        Turn.Wait([new(1), new(2)]),
+    ]
+    turns.extend([Turn.Score([2, 1]), Turn.Maybe(new(4)), Turn.Maybe(None), Turn.End])
+    for turn in turns:
+        print(said(turn))
+
+    first = turns[0]
+    others = [first, turns[0]]
+    print(said(others[1]), first == others[0], first == Turn.Move(new(2)))
+    shares_what_it_points_to()
+    stays_when_it_is_replaced()
+    replaced_in_a_loop()
+
+    for hp in [3, 0]:
+        turn = next_turn(hp)
+        if turn is not None:
+            print(said(turn))

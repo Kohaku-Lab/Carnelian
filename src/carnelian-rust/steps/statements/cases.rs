@@ -137,7 +137,7 @@ impl Writer {
         let slots: Vec<_> = parts
             .iter()
             .zip(types)
-            .map(|(part, ty)| (!matches!(part, Case::Any)).then(|| self.slot(ty.clone())))
+            .map(|(part, ty)| (!matches!(part, Case::Any)).then(|| self.part_of_variant(ty)))
             .collect();
 
         self.opens(on, shape, slots.clone(), other);
@@ -146,6 +146,13 @@ impl Writer {
                 self.case(part, slot, other);
             }
         }
+    }
+
+    /// A slot for a part of an enum, which may stand right in it.
+    fn part_of_variant(&mut self, ty: &Type) -> Slot {
+        let slot = self.slot(ty.clone());
+        self.slots[slot].is_part = matches!(ty, Type::Own(_));
+        slot
     }
 
     /// A list with so many items, or with at least so many.

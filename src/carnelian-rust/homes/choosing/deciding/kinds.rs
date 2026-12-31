@@ -10,7 +10,7 @@ use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Homes, Kind, Layer};
 use crate::homes::lent::guests;
 use crate::homes::reach::Reach;
-use crate::steps::{Body, Kind as Holds, Line, Make, Slot, Step};
+use crate::steps::{Body, Kind as Holds, Line, Make, Shape, Slot, Step};
 
 /// One function, while its kinds are decided.
 pub struct Deciding<'a> {
@@ -34,6 +34,8 @@ pub struct Deciding<'a> {
     pub known: Vec<Vec<bool>>,
     pub kinds: Vec<Kind>,
     pub guests: Vec<bool>,
+    /// The slots for what stands right in an enum, which never changes.
+    pub in_enums: Vec<bool>,
     /// The slots that are another name for something without a pointer.
     lent: Vec<Slot>,
 }
@@ -48,6 +50,28 @@ fn captured(body: &Body, lines: &[&Line]) -> Vec<bool> {
         }
     }
     captured
+}
+
+/// For each slot, whether it is what stands right in an enum, or in something there.
+fn in_enums(body: &Body, lines: &[&Line]) -> Vec<bool> {
+    let mut found = vec![false; body.slots.len()];
+
+    for line in lines {
+        match &line.step {
+            Step::Open { on, shape, parts, .. } => {
+                let is_there = matches!(shape, Shape::Variant { .. }) || found[*on];
+                let parts = parts.iter().flatten().filter(|slot| body.slots[**slot].is_part);
+                parts.for_each(|slot| found[*slot] |= is_there);
+            }
+
+            Step::Name { into, place } => {
+                found[*into] |= found[place.root] && body.slots[*into].is_part;
+            }
+            _ => {}
+        }
+    }
+
+    found
 }
 
 /// Slots whose data goes to an owner on at least one path.
@@ -93,7 +117,6 @@ impl<'a> Deciding<'a> {
             body,
             reach,
             blocks,
-            lines: graph.lines,
             taken: taken(body, &uses),
             uses,
             effects,
@@ -105,6 +128,8 @@ impl<'a> Deciding<'a> {
             known,
             kinds,
             guests,
+            in_enums: in_enums(body, &graph.lines),
+            lines: graph.lines,
             lent: Vec::new(),
         };
 
@@ -128,8 +153,8 @@ impl<'a> Deciding<'a> {
                 let opened = borrowing.opened(&self, &quiet);
                 let edits = if wants_edits { borrowing.edits(&self) } else { Vec::new() };
 
-                let (kinds, guests) = (self.kinds, self.guests);
-                return Homes { kinds, guests, held, opened, quiet, edits };
+                let (kinds, guests, in_enums) = (self.kinds, self.guests, self.in_enums);
+                return Homes { kinds, guests, in_enums, held, opened, quiet, edits };
             }
             wrong.into_iter().for_each(|slot| self.goes_back(slot));
         }

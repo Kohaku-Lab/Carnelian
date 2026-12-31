@@ -1,0 +1,178 @@
+"""An enum never changes, and neither does what stands right in it."""
+
+
+class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+    at: own Spot
+    spots: own list[own Spot]
+    friend: Player | None = None
+
+    def hurt(mutable self):
+        self.hp -= 1
+
+
+enum Turn:
+    Move(who: own Player)
+    Wait(all: own list[own Player])
+    Score(points: own list[int])
+    Maybe(who: own Player | None)
+    End
+
+
+def heal(mutable who: Player):
+    who.hp += 1
+
+
+def heal_lent(mutable who: view Player):
+    who.hp += 1
+
+
+def hurt_by(mutable who: view Player, by: int) -> int:
+    who.hp -= by
+    return who.hp
+
+
+def a_field(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            who.hp = 5
+        case _:
+            pass
+
+
+def a_part_of_a_part(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            who.at.x += 1
+        case _:
+            pass
+
+
+def another_part(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            who.at = Spot(1)
+        case _:
+            pass
+
+
+def a_pointer(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            who.friend = None
+        case _:
+            pass
+
+
+def another_name(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            one = who
+            spot = one.at
+            spot.x += 1
+        case _:
+            pass
+
+
+def a_method(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            who.hurt()
+        case _:
+            pass
+
+
+def a_call(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            heal(who)
+        case _:
+            pass
+
+
+def a_call_with_a_view(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            heal_lent(who)
+        case _:
+            pass
+
+
+def in_a_loop(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            for spot in who.spots:
+                spot.x += 1
+        case _:
+            pass
+
+
+def a_list(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            who.spots.append(Spot(1))
+        case _:
+            pass
+
+
+def an_item(turn: Turn):
+    match turn:
+        case Turn.Wait(all):
+            all[0].hp += 1
+        case _:
+            pass
+
+
+def all_items(turn: Turn):
+    match turn:
+        case Turn.Wait(all):
+            for i, one in enumerate(all):
+                one.hp += i
+        case _:
+            pass
+
+
+def numbers(turn: Turn):
+    match turn:
+        case Turn.Score(points):
+            points.append(1)
+        case _:
+            pass
+
+
+def maybe(turn: Turn):
+    match turn:
+        case Turn.Maybe(who):
+            if who is not None:
+                who.hp += 1
+        case _:
+            pass
+
+
+def in_a_function(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            change = lambda n: hurt_by(who, n)
+            print(change(1))
+        case _:
+            pass
+
+
+def kept(turn: Turn):
+    match turn:
+        case Turn.Move(who):
+            players: list[Player] = [who]
+            print(len(players))
+        case _:
+            pass
+
+
+def before_and_after() -> Turn:
+    who = Player(1, Spot(1), [])
+    turn = Turn.Move(who)
+    who.hp = 5
+    return turn

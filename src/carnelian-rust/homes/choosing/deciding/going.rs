@@ -5,7 +5,7 @@ use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::uses::Want;
 use crate::homes::held::{Held, Kind, Layer};
 use crate::homes::reach::is_object;
-use crate::steps::{Slot, Step};
+use crate::steps::{Does, Slot, Step};
 use crate::types::Type;
 
 impl Deciding<'_> {
@@ -29,6 +29,12 @@ impl Deciding<'_> {
         let kind = self.kinds[slot];
         let is_last = self.is_last(line, at, slot, borrowing);
         let is_fixed = !is_object(&self.body.slots[slot].ty);
+
+        // Nobody keeps it or changes it, so that a place for this call is as good as a pointer.
+        let is_there = self.in_enums[slot] && kind == Kind::View(Layer::Data);
+        if want == Want::Pointer && is_there && !is_fixed && self.calls(line) {
+            return Some(Held::Lend);
+        }
 
         let want = match want {
             Want::Use(crate::contracts::Use::Look) if self.compares_handles(line, slot) => {
@@ -64,6 +70,14 @@ impl Deciding<'_> {
                 kind.named(self.kinds[into], is_last)
             }
         }
+    }
+
+    /// Whether a line calls something of the program.
+    fn calls(&self, line: usize) -> bool {
+        let (Step::Call { does, .. } | Step::Try { does, .. }) = &self.lines[line].step else {
+            return false;
+        };
+        matches!(does.itself(), Does::Function { .. } | Does::Method { .. } | Does::Static { .. })
     }
 
     /// Both sides of a class comparison must have the same representation.

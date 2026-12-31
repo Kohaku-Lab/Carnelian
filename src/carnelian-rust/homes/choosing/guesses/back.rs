@@ -9,6 +9,12 @@ use crate::steps::Slot;
 impl Deciding<'_> {
     /// Lets a slot be a pointer, or a value of its own. What it only was another name for, too.
     pub fn goes_back(&mut self, slot: Slot) {
+        // What stands in an enum never changes, so that a copy is as good where a borrow does not last.
+        if let Some(part) = self.lent_by_enum(slot) {
+            self.kinds[part] = Kind::Shared;
+            return;
+        }
+
         let is_object = is_object(&self.body.slots[slot].ty);
         let is_known = self.body.slots[slot].is_part || self.guests[slot];
 
@@ -42,6 +48,30 @@ impl Deciding<'_> {
                 }
             }
         }
+    }
+
+    /// The part of an enum that a slot leads to, or is, while that is still a borrow.
+    fn lent_by_enum(&self, slot: Slot) -> Option<Slot> {
+        let mut part = slot;
+        let mut seen = vec![slot];
+
+        while self.in_enums[part] {
+            let next = self.fills[part].iter().find_map(|(_, from)| match from {
+                From::Inside(roots) => roots.iter().copied().find(|root| self.in_enums[*root]),
+                From::Same(other) => Some(*other),
+                _ => None,
+            });
+
+            match next.filter(|next| !seen.contains(next)) {
+                Some(next) => {
+                    seen.push(next);
+                    part = next;
+                }
+                None => return matches!(self.kinds[part], Kind::View(_)).then_some(part),
+            }
+        }
+
+        None
     }
 
     /// A thing that knows of the names for its parts is behind a pointer, and a name for one is the same

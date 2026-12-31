@@ -100,11 +100,17 @@ pub fn check(
 
     let summaries = settled(far, &bodies, &above, &reach);
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
+
+    // No word in the first line would let an enum change.
+    let fixed = lent::fixed(program, &bodies);
+    let found = found.filter(|one| fixed.iter().all(|other| other.span != one.span));
+    let found: Vec<Diagnostic> = found.chain(fixed.iter().cloned()).collect();
+
     let lends = lent::lends(program, &bodies, &above);
-    let lent = lent::wrong(&bodies, &reach, &summaries, &lends);
+    let lent = lent::wrong(program, &bodies, &reach, &summaries, &lends);
     let cells = lent::cells(program, file, &bodies, &lends, &reach);
     program.moved = moves::moved(&summaries);
-    let found = found.chain(lent).chain(cells).chain(unsupported);
+    let found = found.into_iter().chain(lent).chain(cells).chain(unsupported);
     let found = found.chain(unknown(program, &summaries, far)).collect();
     (found, lends, summaries)
 }

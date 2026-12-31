@@ -33,7 +33,7 @@ impl Plain<'_> {
             _ => match held {
                 Held::Borrow => self.looked_at(slot),
                 Held::BorrowMut => self.changed(slot),
-                Held::Lend => self.lent(slot),
+                Held::Lend => self.place_of(slot),
                 Held::Point | Held::Copy => self.another(slot),
                 Held::Move | Held::TakeOut => self.stored(slot),
             },
@@ -88,6 +88,19 @@ impl Plain<'_> {
         let is_borrowed = matches!(self.homes.kinds[slot], Home::Change(_) | Home::View(_));
         let place = if self.is_behind(slot) || is_borrowed { of.deref() } else { of };
         Expr::BorrowMut(Box::new(place))
+    }
+
+    /// Whether a slot is a borrow of what stands right in an enum.
+    pub(super) fn is_in_enum(&self, slot: Slot) -> bool {
+        self.homes.in_enums[slot] && self.homes.kinds[slot] == Home::View(Layer::Data)
+    }
+
+    /// Where something is, for a function that takes a place.
+    pub(super) fn place_of(&mut self, slot: Slot) -> Expr {
+        if !self.is_in_enum(slot) {
+            return self.lent(slot);
+        }
+        Expr::call("carnelian_std::own::Lent::new", self.name(slot)).borrow()
     }
 
     /// The pointer, for somebody who may want one of his own.
@@ -179,7 +192,11 @@ impl Plain<'_> {
             _ if ty.is_plain() => found.deref(),
             _ => {
                 self.note_part(into);
-                found.method(copying(ty, true), vec![])
+                let copy = found.method(copying(ty, true), vec![]);
+                match self.homes.in_enums[into] {
+                    true => self.shared_option(ty, copy),
+                    false => copy,
+                }
             }
         }
     }
