@@ -51,6 +51,7 @@ impl File<'_> {
 
             can,
             links: recursive_fields(one),
+            rounds: self.rounds(one),
             auto_eq: one.is_equal && !one.says.equal,
             abilities,
             is_error: one.is_error,
@@ -140,6 +141,7 @@ impl File<'_> {
             can,
             abilities,
             variants,
+            goes_round: self.program.holds_itself(&one.name),
             methods,
             is_shown: false,
             consts: self.constants(&one.consts),
@@ -148,6 +150,20 @@ impl File<'_> {
             record: words::record(self.program, &one.name),
             span: one.span,
         }
+    }
+
+    /// The fields that a copy of an object gets when others can point to it: all that lead anywhere, if one
+    /// may lead back.
+    fn rounds(&self, one: &program::Class) -> rust::Rounds {
+        let owns_keys = owns_keys(one);
+        if !self.program.holds_itself(&one.name) && !owns_keys {
+            return rust::Rounds::default();
+        }
+
+        let is_end = |ty: &Type| ty.is_plain() || matches!(ty, Type::Str | Type::Bytes);
+        let all = one.fields.iter().filter(|field| !is_end(&field.ty));
+        let fields = all.map(|field| layout::field_name(&field.name)).collect();
+        rust::Rounds { fields, owns_keys }
     }
 
     /// A union has one variant per type. Different numeric variants compare by value.
@@ -260,6 +276,15 @@ fn recursive_fields(one: &program::Class) -> Vec<String> {
         })
         .map(|f| layout::field_name(&f.name))
         .collect()
+}
+
+/// Whether a table with objects as keys stands right in an object. In a copy it comes after them.
+fn owns_keys(one: &program::Class) -> bool {
+    let by_object = |ty: &Type| match ty {
+        Type::Set(key) | Type::Dict(key, _) => key.can_change(),
+        _ => false,
+    };
+    one.fields.iter().any(|field| matches!(&field.ty, Type::Own(of) if by_object(of)))
 }
 
 /// Whether something stands right in an object, which has to know of the names for it.

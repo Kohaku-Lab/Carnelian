@@ -1,4 +1,4 @@
-//! Destruction, deep copies and equality along links to another object of the same class.
+//! Destruction and equality along links to another object of the same class.
 
 use crate::backend::rust::text::Rust;
 use crate::form::rust::Struct;
@@ -82,57 +82,6 @@ fn compare(out: &mut Rust, one: &Struct) {
     line(3, "if !compare(&a.borrow(), &b.borrow(), &mut work) { return false; }");
     line(2, "}");
     line(2, "true");
-    line(1, "}");
-    line(0, "}");
-}
-
-/// Copies all reachable children and connects the new nodes to one another.
-pub fn copy(out: &mut Rust, one: &Struct, generics: &str) {
-    let handle = format!("{}{}", one.name, one.abilities.args);
-    let place = if one.owns_parts { "crn::own::place" } else { "crn::place" };
-    let mut line = |deep, text: &str| out.line(deep, text, Some(one.span));
-
-    let data = format!("{}{}", one.data, one.abilities.args);
-    line(0, &format!("\nimpl{generics} {data} {{"));
-    line(1, &format!("fn __crn_copy(&self, source: Option<&{handle}>) -> {handle} {{"));
-    let fields = one.fields.iter().map(|field| {
-        let f = &field.name;
-        match one.links.contains(f) {
-            true => format!("{f}: None"),
-            false => format!("{f}: carnelian_std::Apart::apart(&_source.{f})"),
-        }
-    });
-    let fields = fields.collect::<Vec<_>>().join(", ");
-    line(2, &format!("let node = |_source: &Self| Self {{ {fields} }};"));
-
-    line(2, &format!("let root = {}::from(node(self));", one.name));
-    line(2, "let mut copies = std::collections::HashMap::new();");
-    line(2, "if let Some(source) = source {");
-    line(3, &format!("copies.insert({place}(source), root.clone());"));
-    line(2, "}");
-    line(2, "let mut work = Vec::new();");
-
-    line(2, &format!("let mut link = |child: &{handle}, work: &mut Vec<_>| {{"));
-    line(3, &format!("copies.entry({place}(child)).or_insert_with(|| {{"));
-    line(4, &format!("let copy = {}::from(node(&child.borrow()));", one.name));
-    line(4, "work.push((child.clone(), copy.clone()));");
-    line(4, "copy");
-    line(3, "}).clone()");
-    line(2, "};");
-
-    let child = "map(|child| link(child, &mut work))";
-    for f in &one.links {
-        line(2, &format!("root.borrow_mut().{f} = self.{f}.as_ref().{child};"));
-    }
-
-    line(2, "while let Some((source, copy)) = work.pop() {");
-    line(3, "let source = source.borrow();");
-    line(3, "let mut copy = copy.borrow_mut();");
-    for f in &one.links {
-        line(3, &format!("copy.{f} = source.{f}.as_ref().{child};"));
-    }
-    line(2, "}");
-    line(2, "root");
     line(1, "}");
     line(0, "}");
 }

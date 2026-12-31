@@ -30,21 +30,6 @@ SIZES = {f"i{bits}": (-(1 << bits - 1), (1 << bits - 1) - 1) for bits in (8, 16,
 SIZES |= {f"u{bits}": (0, (1 << bits) - 1) for bits in (8, 16, 32, 64)}
 
 
-def clone(value: object) -> object:
-    """A copy with nothing in it that is anywhere else, not even in the copy itself."""
-    if isinstance(value, list | tuple):
-        return type(value)(clone(one) for one in value)
-    if isinstance(value, dict):
-        return {key: clone(one) for key, one in value.items()}
-    if isinstance(value, set):
-        return set(value)
-    if hasattr(value, "__dataclass_fields__"):
-        made = object.__new__(type(value))
-        made.__dict__.update({name: clone(one) for name, one in vars(value).items()})
-        return made
-    return value
-
-
 def sized(name: str, least: int, most: int) -> Callable[[int], int]:
     """The function that makes a number of a size."""
 
@@ -167,7 +152,8 @@ def as_python(
     source: str, folder: Path = Path(), files: dict[Path, SimpleNamespace] | None = None
 ) -> SimpleNamespace:
     """The names of a program. `folder` holds the files that it takes names from."""
-    names: dict[str, object] = {"clone": clone, "_variant": variant, "_add": add, "f32": float}
+    names: dict[str, object] = {"clone": copy.deepcopy, "f32": float}
+    names |= {"_variant": variant, "_add": add}
     names |= {"ParseError": ValueError, "IoError": OSError}
     names |= {name: sized(name, *room) for name, room in SIZES.items()}
     names |= near(source, folder, {} if files is None else files)

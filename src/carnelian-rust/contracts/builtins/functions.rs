@@ -20,6 +20,7 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::Len => of_len(first),
 
         Function::Clone => of_clone(first),
+        Function::CloneRound => of_round(first),
         Function::IsInstance => Contract::of("{0:is}"),
 
         Function::Abs | Function::Round | Function::Sum | Function::Divmod | Function::Pow => {
@@ -127,14 +128,20 @@ fn made_number(function: Function, from: &Type) -> Contract {
     }
 }
 
+/// The same for something that may be in itself, and so has to be behind its pointer first.
+fn of_round(first: &Type) -> Contract {
+    let rust = match first {
+        Type::Class(..) => "carnelian_std::Copies::behind::<{stored}>({0})",
+        _ => "carnelian_std::Apart::apart({&0})",
+    };
+    Contract::of(rust).gives(Gives::Pointer)
+}
+
 /// A copy of something and of all that it holds.
 fn of_clone(first: &Type) -> Contract {
     match first {
         Type::Any(..) => Contract::of("carnelian_std::Apart::apart({&0})").gives(Gives::Pointer),
-        Type::List(_) => {
-            Contract::of("{0}.iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>()")
-                .gives(Gives::New)
-        }
+        Type::List(_) => Contract::of("carnelian_std::Copies::of_all({0})").gives(Gives::New),
 
         Type::Str => Contract::of("{0}.to_owned()"),
         Type::Bytes => Contract::of("{0}.to_vec()"),

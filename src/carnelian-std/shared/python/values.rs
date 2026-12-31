@@ -7,6 +7,7 @@ use super::entered::HandleExt;
 #[cfg(feature = "serde")]
 use super::pointer::Unusable;
 use super::pointer::{shared, Shared};
+use crate::apart::Copies;
 use crate::{Apart, FieldError, FromJson, JsonReader, JsonToken, JsonWriter, ToJson};
 
 impl<T: Default> Default for Shared<T> {
@@ -47,8 +48,34 @@ impl<T: Debug> Debug for Shared<T> {
 }
 
 impl<T: Apart> Apart for Shared<T> {
-    fn apart(&self) -> Self {
-        shared(self.borrow().apart())
+    const GOES_ROUND: bool = T::GOES_ROUND;
+
+    fn apart_in(&self, copies: &mut Copies) -> Self {
+        copies.pointer(self)
+    }
+
+    fn empty() -> Option<Self> {
+        T::empty().map(shared)
+    }
+}
+
+impl<T: Apart> crate::apart::Pointer for Shared<T> {
+    type Inside = T;
+
+    fn begun(inside: T) -> Self {
+        shared(inside)
+    }
+
+    fn names(&self) -> usize {
+        self.count()
+    }
+
+    fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+        with(&self.borrow())
+    }
+
+    fn change(&self, with: impl FnOnce(&mut T)) {
+        with(&mut self.borrow_mut());
     }
 }
 

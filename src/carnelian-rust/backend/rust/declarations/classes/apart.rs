@@ -6,66 +6,95 @@ use crate::layout::copy_name;
 use crate::source::Span;
 
 /// Writes how an object is copied with everything in it.
-pub fn of_class(out: &mut Rust, one: &Struct, common: bool) {
+pub fn of_class(out: &mut Rust, one: &Struct) {
     let (name, args) = (&one.data, &one.abilities.args);
     let generics = one.abilities.generics.replace(": Clone", ": Clone + carnelian_std::Apart");
-    if !one.links.is_empty() {
-        super::recursive::copy(out, one, &generics);
-    }
-
     let mut line = |deep, text: &str| out.line(deep, text, Some(one.span));
     line(0, &format!("\nimpl{generics} carnelian_std::Apart for {name}{args} {{"));
-    line(1, "fn apart(&self) -> Self {");
 
-    if one.links.is_empty() {
-        let fields = one.fields.iter().map(|field| {
-            let field = &field.name;
-            format!("{field}: carnelian_std::Apart::apart(&self.{field})")
-        });
+    let open = args.trim_matches(['<', '>']).split(", ").filter(|one| !one.is_empty());
+    let open: Vec<String> = open.map(|one| format!("{one}::GOES_ROUND")).collect();
+    match (!one.rounds.fields.is_empty(), open.is_empty()) {
+        (true, _) => line(1, "const GOES_ROUND: bool = true;\n"),
+        (false, false) => line(1, &format!("const GOES_ROUND: bool = {};\n", open.join(" || "))),
+        (false, true) => {}
+    }
+    if one.rounds.owns_keys {
+        line(1, "const LATE: bool = true;\n");
+    }
 
-        let fields = fields.collect::<Vec<_>>().join(", ");
-        line(2, &format!("Self {{ {fields} }}").replace("{  }", "{}"));
+    let fields: Vec<&str> = one.fields.iter().map(|field| field.name.as_str()).collect();
+    made(&mut line, "apart_in", &fields);
+    if !one.rounds.fields.is_empty() {
+        line(0, "");
+        made(&mut line, "begin", &fields);
+        finish(&mut line, &one.rounds.fields);
+    }
+    line(0, "}");
+}
+
+/// Writes a function that makes an object of what the same function makes of each field.
+fn made(line: &mut impl FnMut(usize, &str), name: &str, fields: &[&str]) {
+    let copies = if fields.is_empty() { "_" } else { "copies" };
+
+    line(1, &format!("fn {name}(&self, {copies}: &mut carnelian_std::Copies) -> Self {{"));
+    if fields.is_empty() {
+        line(2, "Self {}");
     } else {
-        let take = if one.owns_parts { "crn::own::alone" } else { "crn::alone" };
-        line(2, &format!("{take}(self.__crn_copy(None).0).expect(\"a fresh root\")"));
+        line(2, "Self {");
+        for field in fields {
+            let value = format!("carnelian_std::Apart::{name}(&self.{field}, copies)");
+            line(3, &format!("{field}: {value},"));
+        }
+        line(2, "}");
     }
     line(1, "}");
-    line(0, "}");
+}
 
-    if one.is_shared && !common {
-        let handle = &one.name;
-        line(0, &format!("\nimpl{generics} carnelian_std::Apart for {handle}{args} {{"));
-        line(1, "fn apart(&self) -> Self {");
-        if one.links.is_empty() {
-            line(2, "Self::from(carnelian_std::Apart::apart(&*self.borrow()))");
-        } else {
-            line(2, "self.borrow().__crn_copy(Some(self))");
-        }
-        line(1, "}");
-        line(0, "}");
+/// Writes what fills an object that others can point to by now.
+fn finish(line: &mut impl FnMut(usize, &str), fields: &[String]) {
+    let gives = "impl FnOnce(&mut Self)";
+    line(1, &format!("\nfn finish(&self, copies: &mut carnelian_std::Copies) -> {gives} {{"));
+    for (at, field) in fields.iter().enumerate() {
+        line(2, &format!("let made{at} = carnelian_std::Apart::rest(&self.{field}, copies);"));
     }
+
+    line(2, "move |copy| {");
+    for (at, field) in fields.iter().enumerate() {
+        line(3, &format!("if let Some(made) = made{at} {{"));
+        line(4, &format!("copy.{field} = made;"));
+        line(3, "}");
+    }
+    line(2, "}");
+    line(1, "}");
 }
 
 /// Writes how one of an enum is copied with everything in it.
 pub fn of_enum(out: &mut Rust, one: &Enum) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
     line(0, &format!("\nimpl carnelian_std::Apart for {} {{", one.name));
-    line(1, "fn apart(&self) -> Self {");
+    if one.goes_round {
+        line(1, "const GOES_ROUND: bool = true;\n");
+    }
+
+    let is_used = one.variants.iter().any(|variant| !variant.fields.is_empty());
+    let copies = if is_used { "copies" } else { "_" };
+    line(1, &format!("fn apart_in(&self, {copies}: &mut carnelian_std::Copies) -> Self {{"));
     line(2, "match self {");
 
     for variant in &one.variants {
         let names: Vec<&str> = variant.fields.iter().map(|field| field.name.as_str()).collect();
-        let copies: Vec<String> = names
+        let parts: Vec<String> = names
             .iter()
-            .map(|name| format!("{name}: carnelian_std::Apart::apart({name})"))
+            .map(|name| format!("{name}: carnelian_std::Apart::apart_in({name}, copies)"))
             .collect();
         let name = &variant.name;
 
         match names.is_empty() {
             true => line(3, &format!("Self::{name} => Self::{name},")),
             false => {
-                let (names, copies) = (names.join(", "), copies.join(", "));
-                line(3, &format!("Self::{name} {{ {names} }} => Self::{name} {{ {copies} }},"));
+                let (names, parts) = (names.join(", "), parts.join(", "));
+                line(3, &format!("Self::{name} {{ {names} }} => Self::{name} {{ {parts} }},"));
             }
         }
     }
@@ -86,20 +115,23 @@ pub fn of_any(out: &mut Rust, name: &str, word: &str, span: Span) {
         "\
 /// An independent copy of any `{name}`.
 {allow}{word}trait {name}Apart {{
-    /// The copy.
-    fn {method}(&self) -> std::rc::Rc<dyn {name}>;
+    /// The copy, as a part of a larger one.
+    fn {method}(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn {name}>;
 }}
 
 impl<T: {name} + carnelian_std::Apart> {name}Apart for T {{
-    fn {method}(&self) -> std::rc::Rc<dyn {name}> {{
-        std::rc::Rc::new(carnelian_std::Apart::apart(self))
+    fn {method}(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn {name}> {{
+        std::rc::Rc::new(carnelian_std::Apart::apart_in(self, copies))
     }}
 }}
 
 impl carnelian_std::ApartRc for dyn {name} {{
-    /// A separate object of the same kind.
-    fn apart_rc(&self) -> std::rc::Rc<Self> {{
-        self.{method}()
+    /// A separate object of the same kind, which is the same one wherever this one is.
+    fn apart_rc(
+        this: &std::rc::Rc<Self>,
+        copies: &mut carnelian_std::Copies,
+    ) -> std::rc::Rc<Self> {{
+        copies.once(&**this, |copies| this.{method}(copies))
     }}
 }}"
     );

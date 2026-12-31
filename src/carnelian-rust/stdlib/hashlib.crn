@@ -31,7 +31,7 @@ def _start(name: str, data: bytes, size: int | None, key: bytes | None) -> any _
 
         impl carnelian_std::Apart for Running {
             /// Takes an independent snapshot of the message so far.
-            fn apart(&self) -> Self { self.clone() }
+            fn apart_in(&self, _: &mut carnelian_std::Copies) -> Self { self.clone() }
         }
 
         impl _State for Running {

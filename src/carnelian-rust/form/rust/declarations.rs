@@ -1,6 +1,6 @@
 //! The types and functions of a file.
 
-use crate::form::rust::{Expr, Stmt};
+use crate::form::rust::{Expr, Rounds, Stmt};
 use crate::source::Span;
 
 /// `struct name { fields }`, with a function `new` that takes a value for each field.
@@ -27,6 +27,7 @@ pub struct Struct {
     pub can: Vec<String>,
     /// Optional links to another instance of this class.
     pub links: Vec<String>,
+    pub rounds: Rounds,
     /// Whether equality compares the fields of the object.
     pub auto_eq: bool,
     pub abilities: Abilities,
@@ -178,6 +179,8 @@ pub struct Enum {
     pub abilities: Abilities,
     pub consts: Vec<Const>,
     pub variants: Vec<Variant>,
+    /// Whether something in one may lead back to it.
+    pub goes_round: bool,
     pub record: Record,
     /// Whether the program writes one as text.
     pub is_shown: bool,

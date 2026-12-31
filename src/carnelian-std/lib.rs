@@ -35,7 +35,7 @@ pub mod signal;
 #[cfg(feature = "term")]
 pub mod term;
 
-pub use apart::{Apart, ApartRc};
+pub use apart::{Apart, ApartRc, Copies, Pointer};
 pub use csv::{CsvError, CsvReader, CsvRow, CsvWriter, FromCell, FromCsv, ToCell, ToCsv};
 pub use dict::{
     Changed, Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut, Walk,

@@ -7,8 +7,7 @@ use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
-use crate::syntax::tree;
-use crate::syntax::write_value;
+use crate::syntax::{tree, write_value};
 use crate::types::builtins::Function;
 use crate::types::{Size, Type};
 
@@ -174,6 +173,7 @@ impl Checker {
             args.iter().for_each(|arg| self.right_value(function, arg));
         }
 
+        let function = self.copier(function, &first);
         let error = match (function, &first) {
             (Function::BigInt | Function::Int | Function::Float, Type::Str) => "ParseError",
             (Function::ReadText | Function::WriteText, _) => "IoError",

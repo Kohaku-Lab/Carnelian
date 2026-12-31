@@ -16,7 +16,7 @@ pub use declarations::{
 };
 pub use helpers::Helper;
 pub use module::{
-    Copy, Detached, Entry, EntryParam, Failure, Module, Pointers, Scan, Standard, Why,
+    Copy, Detached, Entry, EntryParam, Failure, Module, Pointers, Rounds, Scan, Standard, Why,
 };
 pub use python::{
     Binding, Owns, PyClass, PyConst, PyDefault, PyEnum, PyFunction, PyNear, PyParam, PyVariant, Way,

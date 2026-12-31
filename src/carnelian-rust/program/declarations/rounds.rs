@@ -13,7 +13,7 @@ impl Program {
     }
 
     /// Whether a way from a class or an enum through what it holds comes back to it.
-    fn holds_itself(&self, name: &str) -> bool {
+    pub fn holds_itself(&self, name: &str) -> bool {
         let mut open = vec![name.to_owned()];
         let mut seen = BTreeSet::new();
 

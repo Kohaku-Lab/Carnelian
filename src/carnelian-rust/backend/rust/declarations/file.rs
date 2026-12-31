@@ -172,7 +172,9 @@ fn scalars(out: &mut Rust, module: &Module) {
         distinct(out, name, base, *is_public);
         if module.needs.copies_deeply {
             out.line(0, &format!("\nimpl carnelian_std::Apart for {name} {{"), None);
-            out.line(1, "fn apart(&self) -> Self { self.clone() }", None);
+            out.line(1, "const WAITS: bool = false;\n", None);
+            let head = "fn apart_in(&self, _: &mut carnelian_std::Copies) -> Self {";
+            out.line(1, &format!("{head} self.clone() }}"), None);
             out.line(0, "}", None);
         }
     }
@@ -194,7 +196,6 @@ fn scalars(out: &mut Rust, module: &Module) {
 
 /// Writes classes and errors.
 fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
-    let common = [false, true].map(|own| helpers::copies_data(module, own));
     for one in &module.structs {
         out.line(0, "", None);
         doc(out, 0, "///", &one.doc, Some(one.span));
@@ -213,8 +214,7 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         cross_shown(out, one);
         records(out, one);
         if module.needs.copies_deeply && !one.is_error {
-            let by_data = common[usize::from(one.owns_parts)];
-            super::classes::apart::of_class(out, one, by_data);
+            super::classes::apart::of_class(out, one);
         }
         abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
     }

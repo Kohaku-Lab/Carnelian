@@ -71,7 +71,9 @@ impl Plain<'_> {
             return;
         }
         match does {
-            Does::Builtin(Function::Clone) | Does::Part(Method::Copy) => self.clones += 1,
+            Does::Builtin(Function::Clone | Function::CloneRound) | Does::Part(Method::Copy) => {
+                self.clones += 1;
+            }
             Does::Part(Method::Extend | Method::Update) => self.note_together(args[1]),
             // Bytes of a text are something new.
             Does::Part(Method::Encode) => {}

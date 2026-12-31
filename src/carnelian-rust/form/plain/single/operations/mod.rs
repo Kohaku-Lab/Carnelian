@@ -9,6 +9,7 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Expr, StmtKind};
 use crate::form::words::Words;
 use crate::homes::{Held, Home, Want};
+use crate::layout;
 use crate::steps::{Does, Line, Slot};
 use crate::types::builtins::Function;
 use crate::types::Type;
@@ -43,6 +44,10 @@ impl Plain<'_> {
                 self.converted_slot(x, &body.slots[args[0]].ty, &body.slots[into].ty)
             }
 
+            ("stored", _) => match into {
+                Some(into) => Expr::name(&layout::stored(&body.slots[into].ty)),
+                None => Expr::name("_"),
+            },
             ("order", _) => self.order_of(does, args),
             ("candidates", _) if args.len() == 1 => self.examined(args[0]),
             ("candidates", _) => {

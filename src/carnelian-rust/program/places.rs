@@ -97,7 +97,7 @@ impl Expr {
         match &self.kind {
             ExprKind::Make { .. }
             | ExprKind::Variant { .. }
-            | ExprKind::Builtin { function: Function::Clone, .. }
+            | ExprKind::Builtin { function: Function::Clone | Function::CloneRound, .. }
             | ExprKind::Call { lent: None, .. }
             | ExprKind::CallMethod { lent: None, .. } => true,
             ExprKind::Hold { body, .. } => body.is_temporary(),

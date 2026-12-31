@@ -11,14 +11,6 @@ pub fn name(one: &Struct) -> &'static str {
     }
 }
 
-/// A recursive copy needs the original handle as well as its data.
-pub fn copies_data(module: &Module, own: bool) -> bool {
-    !module
-        .structs
-        .iter()
-        .any(|one| one.is_shared && one.owns_parts == own && !one.links.is_empty())
-}
-
 /// The public names for handles, with the implementations used by these classes.
 pub fn definitions(module: &Module) -> Vec<String> {
     let mut out = Vec::new();
@@ -43,7 +35,7 @@ pub fn definitions(module: &Module) -> Vec<String> {
         if at {
             out.push(text(PLACE));
         }
-        if module.needs.copies_deeply && copies_data(module, own) {
+        if module.needs.copies_deeply {
             out.push(text(APART));
         }
 
@@ -125,12 +117,32 @@ impl<T> carnelian_std::own::At<T> for {Ref}<T> {
 }
 ";
 
-/// Deep copies of a handle start with an independent copy of its data.
+/// The copy of an object is one object, whatever number of handles lead to it.
 const APART: &str = "\
 impl<T: carnelian_std::Apart> carnelian_std::Apart for {Ref}<T> {
-    /// A handle that shares nothing with this one.
-    fn apart(&self) -> Self {
-        Self::from(carnelian_std::Apart::apart(&*self.0.borrow()))
+    const GOES_ROUND: bool = T::GOES_ROUND;
+
+    /// A handle to the copy, which other handles may have by now.
+    fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self { copies.pointer(self) }
+}
+
+impl<T: carnelian_std::Apart> carnelian_std::Pointer for {Ref}<T> {
+    type Inside = T;
+
+    /// A handle to a new object.
+    fn begun(data: T) -> Self { Self::from(data) }
+
+    /// The number of handles.
+    fn names(&self) -> usize { carnelian_std::Pointer::names(&self.0) }
+
+    /// Look at the data.
+    fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+        carnelian_std::Pointer::look(&self.0, with)
+    }
+
+    /// Change the data.
+    fn change(&self, with: impl FnOnce(&mut T)) {
+        carnelian_std::Pointer::change(&self.0, with)
     }
 }
 ";

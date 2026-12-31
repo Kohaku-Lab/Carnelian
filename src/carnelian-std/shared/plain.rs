@@ -4,6 +4,8 @@ use std::cell::{Ref, RefCell, RefMut};
 use std::marker::PhantomData;
 use std::rc::Rc;
 
+use crate::apart::Apart;
+
 /// One object that several names hold.
 pub type Shared<T> = Rc<RefCell<T>>;
 
@@ -46,6 +48,26 @@ pub fn shared<T>(value: T) -> Shared<T> {
 #[inline(always)]
 pub fn new_in<T>(_: &Attached<'_>, value: T) -> Shared<T> {
     shared(value)
+}
+
+impl<T: Apart> crate::apart::Pointer for Shared<T> {
+    type Inside = T;
+
+    fn begun(inside: T) -> Self {
+        shared(inside)
+    }
+
+    fn names(&self) -> usize {
+        Rc::strong_count(self)
+    }
+
+    fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+        with(&self.borrow())
+    }
+
+    fn change(&self, with: impl FnOnce(&mut T)) {
+        with(&mut self.borrow_mut());
+    }
 }
 
 /// A pointer of a program: [`Shared`], or a class around one.

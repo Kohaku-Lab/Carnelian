@@ -130,3 +130,32 @@ impl<T: Debug> Debug for Shared<T> {
         }
     }
 }
+
+impl<T: crate::Apart> crate::Pointer for Shared<T> {
+    type Inside = T;
+
+    fn begun(inside: T) -> Self {
+        shared(inside)
+    }
+
+    fn names(&self) -> usize {
+        require();
+        Rc::strong_count(self.rc())
+    }
+
+    fn look<R>(&self, with: impl FnOnce(&T) -> R) -> R {
+        with(&At::borrow(self))
+    }
+
+    fn change(&self, with: impl FnOnce(&mut T)) {
+        with(&mut At::borrow_mut(self));
+    }
+}
+
+impl<T: crate::Apart> crate::Apart for Shared<T> {
+    const GOES_ROUND: bool = T::GOES_ROUND;
+
+    fn apart_in(&self, copies: &mut crate::Copies) -> Self {
+        copies.pointer(self)
+    }
+}

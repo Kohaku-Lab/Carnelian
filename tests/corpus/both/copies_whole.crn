@@ -1,0 +1,190 @@
+# A copy has everything once, as the original does: what two names meant there, two names mean in it.
+
+
+class Node:
+    value: int
+    next: Node | None = None
+
+
+class Tree:
+    value: int
+    left: Tree | None = None
+    right: Tree | None = None
+
+
+class Holder:
+    one: Node
+    two: Node
+
+
+class Room:
+    name: str
+    doors: list[Door] = []
+
+
+class Door:
+    room: Room
+
+
+class Group:
+    name: str
+    inside: list[Group] = []
+    by_name: dict[str, Group] = {}
+
+
+class Box[T]:
+    item: T
+    more: list[T] = []
+
+
+class Crate:
+    size: int
+    box: Box[Crate] | None = None
+
+
+enum Shape:
+    Empty
+    Of(node: Node)
+
+
+class Spot:
+    name: str
+    near: list[int] = []
+
+    def __eq__(self, other: Spot) -> bool:
+        return self.name == other.name and len(self.near) == len(other.near)
+
+    def __hash__(self) -> int:
+        return hash((self.name, len(self.near)))
+
+
+class Map:
+    spots: set[Spot]
+    names: dict[Spot, Node]
+    first: Spot
+
+
+def two_names():
+    shared = Node(5)
+    held = clone(Holder(shared, shared))
+    held.one.value = 9
+    print("fields", held.two.value, shared.value)
+
+    all = clone([shared, shared, Node(5)])
+    all[0].value = 7
+    print("list", all[1].value, all[2].value, shared.value)
+
+    table = clone({"a": shared, "b": shared})
+    table["a"].value = 8
+    print("dict", table["b"].value, shared.value)
+
+    pair = clone((shared, [shared]))
+    pair[0].value = 6
+    print("tuple", pair[1][0].value, shared.value)
+
+    leaf = Tree(3)
+    top = clone(Tree(1, leaf, leaf))
+    l = top.left
+    if l is not None:
+        l.value = 8
+    r = top.right
+    if r is not None:
+        print("tree", r.value, leaf.value)
+
+    row = [1]
+    rows = clone([row, row])
+    rows[0].append(2)
+    print("rows", rows, row)
+
+
+def in_itself():
+    a = Node(1)
+    a.next = a
+    b = clone(a)
+    b.value = 2
+    n = b.next
+    if n is not None:
+        print("cycle", n.value, a.value)
+
+    first = Node(1)
+    first.next = Node(2, first)
+    c = clone(Holder(first, first).one.next)
+    if c is not None:
+        c.value = 10
+        m = c.next
+        if m is not None:
+            print("two", m.value)
+            back = m.next
+            if back is not None:
+                print("back", back.value, first.value)
+
+
+def through_others():
+    hall = Room("hall")
+    hall.doors.append(Door(hall))
+    hall.doors.append(Door(hall))
+    copy = clone(hall)
+    copy.name = "copy"
+    print("room", [door.room.name for door in copy.doors], hall.name)
+
+    doors = clone(hall.doors)
+    doors.pop()
+    print("doors", len(doors), len(doors[0].room.doors), len(hall.doors))
+
+    top = Group("top")
+    top.inside.append(top)
+    top.by_name["me"] = top
+    other = clone(top)
+    other.name = "other"
+    print("group", other.inside[0].name, other.by_name["me"].name, top.name)
+
+    crate = Crate(1)
+    crate.box = Box(crate, [crate])
+    again = clone(crate)
+    again.size = 2
+    box = again.box
+    if box is not None:
+        print("crate", box.item.size, box.more[0].size, crate.size)
+
+    node = Node(1)
+    shapes = clone([Shape.Of(node), Shape.Empty, Shape.Of(node)])
+    match shapes[0]:
+        case Shape.Of(found):
+            found.value = 4
+        case Shape.Empty:
+            pass
+    match shapes[2]:
+        case Shape.Of(found):
+            print("enum", found.value, node.value)
+        case Shape.Empty:
+            pass
+
+
+def by_key():
+    spot = Spot("a", [1, 2])
+    at = Map({spot}, {spot: Node(3)}, spot)
+    copy = clone(at)
+    print("keys", copy.first in copy.spots, copy.names[copy.first].value, spot in copy.spots)
+    copy.names[spot].value = 5
+    print("values", at.names[spot].value)
+
+
+def of_a_view(node: view Node, nodes: view list[Node]):
+    one = clone(node)
+    one.value = 20
+    n = one.next
+    if n is not None:
+        print("view", n.value, node.value)
+    all = clone(nodes)
+    all[0].value = 30
+    print("views", all[1].value, nodes[0].value)
+
+
+def main():
+    two_names()
+    in_itself()
+    through_others()
+    by_key()
+    a = Node(1)
+    a.next = a
+    of_a_view(a, [a, a])

@@ -6,7 +6,7 @@ use std::rc::Rc;
 struct Even;
 
 impl carnelian_std::Apart for Even {
-    fn apart(&self) -> Self {
+    fn apart_in(&self, _: &mut carnelian_std::Copies) -> Self {
         Self
     }
 }

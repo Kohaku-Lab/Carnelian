@@ -45,6 +45,8 @@ pub enum Function {
     Map,
     /// `max(a, b)`, `max(xs)`
     Max,
+    /// A `clone(x)` where something in `x` may lead back to `x`.
+    CloneRound,
     /// `min(a, b)`, `min(xs)`
     Min,
     /// `ord(character)`
