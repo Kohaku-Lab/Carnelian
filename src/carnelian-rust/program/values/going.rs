@@ -81,6 +81,11 @@ pub enum Source {
     },
     /// The items of a list or of a range from the last to the first.
     Reversed(Box<Source>),
+    /// A reverse list walk with the starting length fixed at construction.
+    Backward {
+        list: Expr,
+        count: Expr,
+    },
     /// Several things side by side, up to the end of the shortest.
     Zip(Vec<Source>),
     /// The characters of a text.

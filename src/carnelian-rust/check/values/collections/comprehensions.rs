@@ -247,8 +247,18 @@ impl Checker {
         span: Span,
         inside: &dyn Fn(&mut Self) -> T,
     ) -> (Each, T) {
-        let (source, part) = self.source(&each.source);
+        let source = self.source(&each.source);
+        self.clauses_of(each, span, source, inside)
+    }
 
+    /// The remainder of a comprehension after acquiring its outer source.
+    pub(super) fn clauses_of<T>(
+        &mut self,
+        each: &tree::Each,
+        span: Span,
+        (source, part): (Source, Part),
+        inside: &dyn Fn(&mut Self) -> T,
+    ) -> (Each, T) {
         let ((items, slots), conditions, next, made) =
             self.repeated(part.places(), span, |checker| {
                 let Items { vars: items, slots } = checker.items(&each.target, &part);

@@ -17,7 +17,7 @@ impl Step {
 
     /// The leaving that may happen here without being written: a wait or a `yield` that is cancelled.
     pub fn cancelled(&self) -> Option<Step> {
-        let pauses = matches!(self, Step::Suspend(_)) || self.waits();
+        let pauses = matches!(self, Step::Begin | Step::Suspend(_)) || self.waits();
         pauses.then_some(Step::Leave { to: Way::Cancelled, with: None })
     }
 
@@ -91,6 +91,7 @@ impl Step {
             Step::Batch { input, params, into, .. } => {
                 [vec![*input, *into], params.clone()].concat()
             }
+            Step::Begin => Vec::new(),
             Step::Choose { on, .. } | Step::Suspend(on) => vec![*on],
             Step::Open { on, parts, .. } => parts.iter().flatten().chain([on]).copied().collect(),
             Step::Catch { handlers, .. } => handlers.iter().map(|one| one.into).collect(),

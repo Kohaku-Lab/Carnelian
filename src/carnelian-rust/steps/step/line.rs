@@ -45,6 +45,8 @@ pub struct Kept {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
     Value,
+    /// The sole temporary holding an iterator for a new generator expression.
+    Prepared,
     /// A closure that a crate may call later.
     Retained,
     /// One of these errors.
@@ -67,6 +69,8 @@ pub struct Line {
 pub enum Step {
     /// Gives an item, and waits until somebody asks for the next one or closes the iterator.
     Suspend(Slot),
+    /// A generator expression may be closed before the first item is requested.
+    Begin,
     /// Makes something new.
     Make { into: Slot, what: Make },
     /// Lets a slot be what is at a place. That is the same object, not another one.

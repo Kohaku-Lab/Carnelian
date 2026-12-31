@@ -4,11 +4,29 @@ use super::Frame;
 use crate::check::checker::Checker;
 use crate::check::values::collections::Part;
 use crate::diagnostics::Kind;
-use crate::program::{Exit, Rescue, Source};
-use crate::syntax::tree;
+use crate::program::{Exit, Failing, Rescue, Source};
+use crate::syntax::{tree, write_value};
 use crate::types::builtins::Function;
 
 impl Checker {
+    /// The outer iterator of a generator expression is advanced only after construction.
+    pub fn iteration_errors(&mut self, source: &tree::Expr, raises: &[String]) -> Option<Failing> {
+        raises.first()?;
+        if self.acquiring {
+            return Some(Failing {
+                errors: raises.to_vec(),
+                how: Rescue::Pass,
+                exit: Exit::Caller,
+            });
+        }
+
+        if !self.rescues.is_empty() {
+            let of = self.broken_at(source.span);
+            return self.failures(&of, raises, &write_value(source));
+        }
+        self.item_errors(source, raises)
+    }
+
     /// Where a failure of the expression or of any of its items goes.
     pub(super) fn rescue_action(&mut self, how: &tree::Rescue) -> (Rescue, Exit) {
         match how {

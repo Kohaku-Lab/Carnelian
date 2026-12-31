@@ -64,6 +64,8 @@ impl Expr {
     /// The values right inside one that works on a list.
     fn children_of_lists(&self) -> Vec<&Expr> {
         match &self.kind {
+            ExprKind::Feed { of, items, .. } => vec![of, items],
+            ExprKind::Acquire { value, body, .. } => vec![value, body],
             ExprKind::Options { parts, reserved: _ } => parts.iter().collect(),
 
             ExprKind::Call { args, .. }
@@ -130,7 +132,7 @@ impl Expr {
         let mut vars = HashSet::new();
 
         self.walk(&mut |one| match &one.kind {
-            ExprKind::Local(var) | ExprKind::Hold { var, .. } => {
+            ExprKind::Local(var) | ExprKind::Hold { var, .. } | ExprKind::Acquire { var, .. } => {
                 vars.insert(*var);
             }
             ExprKind::Comprehension(one) | ExprKind::SetComprehension(one) => {
@@ -168,7 +170,11 @@ impl Expr {
         match &self.kind {
             ExprKind::Lend(place) => Some(place),
             ExprKind::CallMethod { of, changes: true, .. } if of.is_place() => Some(of),
-            ExprKind::Method { method, of, .. } if changes(*method, &of.ty) => Some(of),
+            ExprKind::Method { method, of, .. } | ExprKind::Feed { method, of, .. }
+                if changes(*method, &of.ty) =>
+            {
+                Some(of)
+            }
             ExprKind::Sort(sort) => Some(&sort.list),
             _ => None,
         }
@@ -239,6 +245,7 @@ impl Source {
                 ends.map(|end| &**end).collect()
             }
             Source::Reversed(of) => of.values(),
+            Source::Backward { list, count } => vec![list, count],
             Source::Enumerate { of, from } => of.values().into_iter().chain(from).collect(),
             Source::Zip(parts) => parts.iter().flat_map(Source::values).collect(),
         }

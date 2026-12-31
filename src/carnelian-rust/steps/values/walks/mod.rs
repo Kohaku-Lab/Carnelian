@@ -124,7 +124,7 @@ impl Writer {
             );
         }
         self.closing -= cleanup.len();
-        self.walk_scope(Step::Loop { way, body }, cleanup);
+        self.walk_scope(&each.source, Step::Loop { way, body }, cleanup);
     }
 
     /// Gives the names to the next item that the conditions let through. Behind the last it goes `end`.

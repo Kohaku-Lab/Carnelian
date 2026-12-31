@@ -34,7 +34,9 @@ impl Checker {
     ) -> (Source, Part) {
         self.is_source = true;
         let found = self.found.len();
+        let preparing = std::mem::take(&mut self.acquiring);
         let mut of = self.value_as(source, wanted);
+        self.acquiring = preparing;
         if self.is_reader(&of.ty) {
             of = self.lines_of(of, source);
         }
@@ -106,7 +108,7 @@ impl Checker {
     }
 
     /// The type of a name, or of something in it, before anything is made of that.
-    fn seen_type_of(&self, of: &tree::Expr) -> Option<Type> {
+    pub(in crate::check::values) fn seen_type_of(&self, of: &tree::Expr) -> Option<Type> {
         match &of.kind {
             tree::ExprKind::Name(text) => self.place_of(text, true).map(|place| place.ty),
             tree::ExprKind::Attribute { of, name } => {

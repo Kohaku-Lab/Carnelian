@@ -109,7 +109,7 @@ impl Checker {
 
         arg: &tree::Expr,
     ) -> Expr {
-        if let tree::ExprKind::Generator(_) = arg.kind {
+        if matches!(arg.kind, tree::ExprKind::Generator(_)) && matches!(param.ty, Type::List(_)) {
             let message = "this is only gone through once, and here a list is needed".to_owned();
             let write = format!("[{}]", write_value(arg));
             self.wrong_type(arg.span, message, "make it one", write);
@@ -187,7 +187,9 @@ impl Checker {
             ExprKind::AsAny(inner) => inner.as_ref(),
             _ => Self::template_place(&value).unwrap_or(&value),
         };
-        if !self.need_place(place) {
+        let progress = matches!(value.ty, Type::Iterator(_))
+            && matches!(_arg.kind, tree::ExprKind::Generator(_));
+        if !progress && !self.need_place(place) {
             return self.broken_at(value.span);
         }
         self.change_by_call(place, value.span);

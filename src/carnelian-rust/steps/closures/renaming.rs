@@ -21,6 +21,7 @@ fn named(step: &mut Step) -> Vec<&mut Slot> {
         Step::Call { into, args, .. } => args.iter_mut().chain(into).collect(),
         Step::Try { into, args, error, .. } => args.iter_mut().chain(into).chain([error]).collect(),
 
+        Step::Begin => Vec::new(),
         Step::Choose { on, .. } | Step::Suspend(on) => vec![on],
         Step::Open { on, parts, .. } => parts.iter_mut().flatten().chain([on]).collect(),
         Step::Catch { handlers, .. } => handlers.iter_mut().map(|one| &mut one.into).collect(),

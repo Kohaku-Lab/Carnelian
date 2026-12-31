@@ -67,6 +67,8 @@ impl Text<'_> {
                 let line = self.call(*into, does, args);
                 self.says(&line);
             }
+
+            Step::Begin => self.says("begin"),
             Step::Suspend(item) => self.says(&format!("yield {}", self.slot(*item))),
             Step::Leave { to, with } => {
                 let with = with.map(|with| format!(" with {}", self.slot(with)));
@@ -216,7 +218,7 @@ impl Text<'_> {
                 format!("{name}#{slot}")
             }
             (Some(name), _) => name.clone(),
-            (None, Kind::Value | Kind::Retained) => format!("t{slot}"),
+            (None, Kind::Value | Kind::Prepared | Kind::Retained) => format!("t{slot}"),
             (None, Kind::Error(_)) => format!("error{slot}"),
             (None, Kind::Walk) => format!("walk{slot}"),
         }

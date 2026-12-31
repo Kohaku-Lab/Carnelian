@@ -77,8 +77,9 @@ impl Checker {
         if self.vars[var].direct && self.sealed.is_none_or(|first| var >= first) {
             return Some(self.local(var, span));
         }
+        let delayed = self.in_generator();
         let scope = self.recursive.active.last_mut()?;
-        if var != scope.var || self.callback_site != Some(self.vars[var].site) {
+        if var != scope.var || (!delayed && self.callback_site != Some(self.vars[var].site)) {
             return None;
         }
 

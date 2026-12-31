@@ -55,7 +55,11 @@ impl Checker {
                 tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. }
             );
             let is_whole = matches!(method, Method::Append | Method::Insert);
-            if is_source && matches!(ty, Type::List(_)) && !is_whole {
+
+            let bytes = method == Method::Join
+                && *of_ty == Type::Bytes
+                && matches!(self.seen_type_of(&arg.value), Some(Type::Iterator(_)));
+            if (is_source || bytes) && matches!(ty, Type::List(_)) && !is_whole {
                 let list = self.as_list(&arg.value);
                 return self.fits(list, ty, &name.text);
             }
@@ -65,6 +69,40 @@ impl Checker {
             })
         });
         Some(checked.collect())
+    }
+
+    /// A method that reads a generator expression or a stored iterator one item at a time.
+    pub(super) fn feed_items(
+        &mut self,
+        method: Method,
+        of: &Type,
+        form: &Form,
+        name: &tree::Name,
+        args: &[tree::Arg],
+    ) -> Option<Expr> {
+        let [tree::Arg { name: None, value }] = args else { return None };
+        if !(matches!(method, Method::Extend | Method::Update)
+            || method == Method::Join && *of == Type::Str)
+        {
+            return None;
+        }
+        if !matches!(value.kind, tree::ExprKind::Generator(_))
+            && !matches!(self.seen_type_of(value), Some(Type::Iterator(_)))
+        {
+            return None;
+        }
+
+        let expected = form.takes.first()?;
+        let input = if matches!(of, Type::Dict(..)) {
+            let (kind, ty) = self.new_dict(value, Some(of), value.span);
+            Expr { kind, ty, span: value.span }
+        } else {
+            self.as_list(value)
+        };
+        if matches!(expected, Type::List(item) if **item == Type::Broken) {
+            return Some(input);
+        }
+        Some(self.fits(input, expected, &name.text))
     }
 
     /// Rewrites `split(maxsplit=n)` / `rsplit(maxsplit=n)` into `(None, n)`.

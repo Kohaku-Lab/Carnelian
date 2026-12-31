@@ -90,16 +90,6 @@ impl Checker {
         })
     }
 
-    /// What happens to the errors of a walk over an iterator.
-    pub fn iteration_errors(&mut self, source: &tree::Expr, raises: &[String]) -> Option<Failing> {
-        raises.first()?;
-        if !self.rescues.is_empty() {
-            let of = self.broken_at(source.span);
-            return self.failures(&of, raises, &write_value(source));
-        }
-        self.item_errors(source, raises)
-    }
-
     /// What happens when one of the items that `source` gives cannot be had. `or raise` behind it is for each
     /// of them, too.
     pub fn each_may_fail(&mut self, source: &tree::Expr, error: &str) -> Option<Failing> {
@@ -107,7 +97,11 @@ impl Checker {
     }
 
     /// What a program says for the errors of the items and of the end of a walk.
-    fn item_errors(&mut self, source: &tree::Expr, raises: &[String]) -> Option<Failing> {
+    pub(super) fn item_errors(
+        &mut self,
+        source: &tree::Expr,
+        raises: &[String],
+    ) -> Option<Failing> {
         let how = match &source.kind {
             tree::ExprKind::Rescue { how, .. } => how,
             _ if self.is_caught(raises) => &tree::Rescue::Pass,
@@ -185,6 +179,9 @@ impl Checker {
 
     /// Whether a `try` around has an `except` for one of these errors.
     fn is_caught(&self, raises: &[String]) -> bool {
+        if self.in_generator() {
+            return true;
+        }
         self.tries
             .iter()
             .filter(|one| one.is_open)
@@ -221,6 +218,10 @@ impl Checker {
             return;
         }
 
+        if self.in_generator() {
+            self.raises.push(error.to_owned());
+            return;
+        }
         if error.contains("::") && !in_file(error) {
             return self.error_without_name(error, span);
         }

@@ -24,16 +24,8 @@ impl Writer {
 
             Source::Range { .. } => self.start_range(source, false),
             Source::Reversed(of) => self.start_back(of),
-            Source::Enumerate { of, from } => {
-                let of = Box::new(self.start(of));
-                let from = match from {
-                    Some(from) => self.value(from),
-                    None => self.int(0),
-                };
-                let number = self.changing(Type::Int);
-                self.name(number, from);
-                Walk::Numbered { of, number }
-            }
+            Source::Backward { list, count } => self.backward(list, count),
+            Source::Enumerate { of, from } => self.numbered(of, from.as_ref()),
 
             Source::Zip(all) => Walk::Beside(all.iter().map(|one| self.start(one)).collect()),
             Source::Applied(made) => {
@@ -59,6 +51,27 @@ impl Writer {
                 Walk::Next { walk, item: ty.clone(), shape: Some(item), fails: fails.as_ref() }
             }
         }
+    }
+
+    /// A list with a reverse cursor fixed when the source was acquired.
+    fn backward<'a>(&mut self, list: &Expr, count: &Expr) -> Walk<'a> {
+        let item = item_of(&list.ty);
+        let list = self.value(list);
+        let at = self.changing(Type::Int);
+        self.value_into(at, count);
+        Walk::List { list, at, item, is_back: true }
+    }
+
+    /// A source paired with successive integers.
+    fn numbered<'a>(&mut self, source: &'a Source, from: Option<&Expr>) -> Walk<'a> {
+        let of = Box::new(self.start(source));
+        let from = match from {
+            Some(from) => self.value(from),
+            None => self.int(0),
+        };
+        let number = self.changing(Type::Int);
+        self.name(number, from);
+        Walk::Numbered { of, number }
     }
 
     /// A list or a range from its last item to its first.
