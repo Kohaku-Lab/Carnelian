@@ -798,27 +798,29 @@ so it does not take a `list[own Item]`.
 
 ## Speed
 
-Compiled with `--release`, 38 of 40 everyday benchmarks ran at least 1.2 times as fast as in CPython 3.13 on Windows
+Compiled with `--release`, all 40 everyday benchmarks ran faster than in CPython 3.13 on Windows, 37 of them at least
+1.2 times as fast
 ([`daily.py`](../../tests/speed/daily.py) has most of them):
 
 | Work | Times as fast as Python |
 |---|---|
-| Joining texts with `+=` in a loop | 205 |
-| Float loops, recursion | 89, 37 |
-| Calling methods, changing fields | 26, 15 |
-| List comprehensions, `for ch in text:` | 15, 12 |
-| Integer dicts, counting in a dict | 5.6, 4.9 |
-| Sorting integers, sorting with a `key` | 4.0, 2.4 |
-| Making objects | 2.1 |
-| f-strings, `str.replace` | 1.4, 1.2 |
-| Grouping texts into lists, `&` and `-` on sets of texts | 1.0 |
+| Joining texts with `+=` in a loop | 234 |
+| Float loops, recursion | 88, 39 |
+| Calling methods, changing fields | 26, 14 |
+| List comprehensions, `for ch in text:` | 16, 12 |
+| Integer dicts, counting in a dict | 5.9, 5.6 |
+| Sorting integers, sorting with a `key` | 3.5, 3.1 |
+| Making objects | 2.2 |
+| f-strings, `str.replace` | 1.5, 1.2 |
+| Grouping texts into lists, `&` and `-` on sets of texts | 1.1 |
 
 The last row is slow because each `str` that goes into a list or a set is copied. Group by integers where there are
 many repeated texts. `text[i]` counts characters from the start of the text, so walk a long text with
 `for ch in text:`.
 
-For a list of 1,000 players in which the weakest one is healed 2,000 times, `view` before the list was 1.3 times
-as fast as no word, and `list[own Player]` 3.3 times.
+For a list of 1,000 players in which the weakest one is healed 2,000 times, `view` before the list was 1.2 times
+as fast as no word, and `list[own Player]` 3 times. An item from `yield` took about 2 ns more than the same loop
+without it.
 
 ## Bytes, bits and small numbers
 
