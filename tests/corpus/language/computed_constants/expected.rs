@@ -45,7 +45,7 @@ impl Default for Base {
 
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Child {
-    pub amount: i64,
+    pub(crate) base: Base,
     pub label: String,
 }
 
@@ -53,7 +53,7 @@ pub type ChildRef = crn::Ref<Child>;
 
 impl Child {
     pub fn new(amount: i64, label: String) -> Self {
-        Self { amount, label }
+        Self { base: Base { amount }, label }
     }
 }
 
@@ -94,7 +94,7 @@ pub fn main() {
     println!("first");
     println!("{} {} {} {}", TEXT.as_str(), *MORE, TEXT.as_str(), *NUMBER);
     let child: Child = Child::new(base_default_amount(), child_default_label());
-    println!("{} {} {} {} {}", child.amount, child.label.as_str(), *BaseRef::VALUE(), *ChildRef::VALUE(), ChildRef::LABEL().as_str());
+    println!("{} {} {} {} {}", child.base.amount, child.label.as_str(), *BaseRef::VALUE(), *ChildRef::VALUE(), ChildRef::LABEL().as_str());
 }
 
 pub fn base_default_amount() -> i64 {

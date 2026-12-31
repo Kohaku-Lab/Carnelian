@@ -78,7 +78,7 @@ impl Rule for LimitRef {
 /// Lets a few more pass.
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Loose {
-    pub most: i64,
+    pub(crate) limit: Limit,
     pub extra: i64,
 }
 
@@ -86,7 +86,7 @@ pub type LooseRef = crn::Ref<Loose>;
 
 impl Loose {
     pub fn new(most: i64, extra: i64) -> Self {
-        Self { most, extra }
+        Self { limit: Limit { most }, extra }
     }
 }
 
@@ -100,14 +100,14 @@ impl LooseRef {
     }
 
     fn _limit_bound(&self) -> i64 {
-        self.borrow().most
+        self.borrow().limit.most
     }
 }
 
 impl carnelian_std::Apart for Loose {
     fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {
         Self {
-            most: carnelian_std::Apart::apart_in(&self.most, copies),
+            limit: carnelian_std::Apart::apart_in(&self.limit, copies),
             extra: carnelian_std::Apart::apart_in(&self.extra, copies),
         }
     }
@@ -255,7 +255,7 @@ impl AnyLimit for LimitRef {
 
 impl AnyLimit for LooseRef {
     fn most(&self) -> i64 {
-        self.borrow().most
+        self.borrow().limit.most
     }
     fn bound(&self) -> i64 {
         LooseRef::bound(self)

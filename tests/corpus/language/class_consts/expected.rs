@@ -52,6 +52,7 @@ impl Default for Base {
 
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Child {
+    pub(crate) base: Base,
     pub n: i64,
 }
 
@@ -59,7 +60,7 @@ pub type ChildRef = crn::Ref<Child>;
 
 impl Child {
     pub fn new(n: i64) -> Self {
-        Self { n }
+        Self { base: Base {}, n }
     }
 }
 
@@ -92,14 +93,14 @@ impl Default for Child {
 
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Grandchild {
-    pub n: i64,
+    pub(crate) child: Child,
 }
 
 pub type GrandchildRef = crn::Ref<Grandchild>;
 
 impl Grandchild {
     pub fn new(n: i64) -> Self {
-        Self { n }
+        Self { child: Child { base: Base {}, n } }
     }
 }
 
@@ -183,7 +184,7 @@ pub fn test_class_body_const_scope() {
         crn::repr(&t31),
         crn::repr(&t35),
     );
-    let t41: i64 = Grandchild::new(child_default_n()).n;
+    let t41: i64 = Grandchild::new(child_default_n()).child.n;
     let t42: i64 = 2;
     assert!(
         t41 == t42,

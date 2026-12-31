@@ -17,7 +17,7 @@ fn main() {
     let grandchild = Grandchild::default();
     println!(
         "{} {:?} {} {} {:?}",
-        grandchild.borrow().n,
+        grandchild.borrow().child.n,
         grandchild.more(Child::A),
         Grandchild::B,
         Grandchild::DOUBLE,

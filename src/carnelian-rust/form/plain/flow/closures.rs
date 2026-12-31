@@ -7,7 +7,7 @@ use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::homes::{Home, Layer};
 use crate::layout;
 use crate::steps::{ends, Kind, Line, Make, Slot, Step};
-use crate::types::{Signature, Type};
+use crate::types::{Signature, Taken, Type};
 
 impl<'a> Plain<'a> {
     /// A function that looks at the slots around it, or keeps what it needs of them for good.
@@ -31,26 +31,9 @@ impl<'a> Plain<'a> {
         let is_lent = kept.is_own && !is_retained;
         let (outside, mut inside) = if is_lent { Default::default() } else { self.captures(line) };
 
-        let params = params.iter().zip(&signature.takes).map(|(&slot, taken)| {
-            let name = self.names.of(slot).to_owned();
-
-            if taken.is_open && self.homes.kinds[slot] == Home::Value {
-                let value = Some(self.name(slot).deref());
-                let kind = StmtKind::Let {
-                    mutable: self.changing[slot],
-                    name: name.clone(),
-                    ty: None,
-                    value,
-                };
-                inside.push(self.at_hand(kind));
-
-                return format!("{name}: {}", layout::argument(taken));
-            }
-
-            let word = if self.changing[slot] { "mut " } else { "" };
-            format!("{word}{name}: {}", layout::argument(taken))
-        });
-        let params = params.collect();
+        let params = params.iter().zip(&signature.takes);
+        let params =
+            params.map(|(&slot, taken)| self.parameter(slot, taken, &mut inside)).collect();
 
         inside.extend(self.closure_body(line, signature, lines));
         let gives = self.result_of(signature, kept.is_own);
@@ -69,6 +52,23 @@ impl<'a> Plain<'a> {
             false => Expr::block(outside, made),
         };
         self.fill(into, made)
+    }
+
+    /// One parameter of a closure. A value behind a reference is read first, `inside` of the body.
+    fn parameter(&self, slot: Slot, taken: &Taken, inside: &mut Vec<Stmt>) -> String {
+        let name = self.names.of(slot).to_owned();
+
+        if taken.is_open && self.homes.kinds[slot] == Home::Value {
+            let value = Some(self.name(slot).deref());
+            let kind =
+                StmtKind::Let { mutable: self.changing[slot], name: name.clone(), ty: None, value };
+            inside.push(self.at_hand(kind));
+
+            return format!("{name}: {}", layout::argument(taken));
+        }
+
+        let word = if self.changing[slot] { "mut " } else { "" };
+        format!("{word}{name}: {}", layout::argument(taken))
     }
 
     /// A generator expression holds its inputs directly in a single progress handle.

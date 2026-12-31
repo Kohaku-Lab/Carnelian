@@ -168,7 +168,7 @@ pub fn first_line(word: &regex::Regex, lines: &[String]) -> String {
             for t16 in word.find_iter(&looked) {
                 let found = &t16;
                 if crn::count(found.start(), 110) > 0 {
-                    return looked.clone();
+                    return looked;
                 }
             }
             break 'way3;
