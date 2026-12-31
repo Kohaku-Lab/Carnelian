@@ -1,5 +1,7 @@
 //! Texts with values in them.
 
+mod templates;
+
 use std::collections::HashSet;
 
 use crate::check::checker::Checker;
@@ -36,6 +38,10 @@ impl Checker {
 
     /// Checks that a value can be written as text.
     pub fn need_text(&mut self, value: &Expr) {
+        if value.ty.bare().template_item().is_some() {
+            return self.template_not_text(value.span);
+        }
+
         if let Type::Param(one) = &value.ty {
             if !one.can.text {
                 let message = format!("nobody knows how a {} is written as text", one.name);
@@ -93,6 +99,7 @@ impl Checker {
             }
 
             Type::Dict(key, value) => self.shows(key, seen) && self.shows(value, seen),
+            Type::Class(name, _) if name.path == Type::TEMPLATE => false,
             Type::Class(name, _) if self.says(name).repr || seen.contains(&name.path) => true,
             Type::Class(name, _) => {
                 seen.push(name.path.clone());

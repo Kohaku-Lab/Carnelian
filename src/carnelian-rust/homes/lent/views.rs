@@ -1,5 +1,7 @@
 //! What a function only borrows stays with whoever lent it.
 
+mod sequences;
+
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::lent::holding::{doubled, held};
 use crate::homes::lent::saying::{param, said};
@@ -11,7 +13,7 @@ use crate::types::Type;
 /// Everything that keeps a `view` for longer than the function runs, or lends it twice at once, and what
 /// would let something that stands in a list be somewhere else, too.
 pub fn kept(body: &Body, lends: &Lends) -> Vec<Diagnostic> {
-    let mut found = Vec::new();
+    let mut found = sequences::wrong(body);
     let matters = |slot: &Kept| slot.is_view || slot.is_part || slot.ty.has_own_parts();
     if body.slots.iter().any(matters) {
         lines(body, &body.lines, lends, &mut found);
@@ -150,6 +152,9 @@ fn twice(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
 
 /// Says that something is only lent.
 fn refused(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
+    if body.slots[slot].sequence_of.is_some() {
+        return sequences::borrowed(body, slot, line);
+    }
     let span = line.span;
     let Some((name, _)) = said(body, slot) else {
         let message = "this is only lent here, and would be kept";
@@ -158,6 +163,13 @@ fn refused(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
 
     let message = format!("`{name}` is a `view`, which is only lent here, and this would keep it");
     let wrong = Diagnostic::new(Kind::Type, span, message);
+
+    let ty = &body.slots[slot].ty;
+    if matches!(line.step, Step::Leave { .. }) && ty.template_item().is_some() {
+        return wrong
+            .or("take the original template", format!("{name}: {ty}"))
+            .or("or return a separate copy", format!("-> {ty}: return clone({name})"));
+    }
 
     // A name for a part can be that of one part only.
     if let (Step::Put { place, .. }, true) = (&line.step, body.slots[slot].is_part) {

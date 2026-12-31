@@ -91,6 +91,16 @@ impl Contract {
         Self { uses, moves, gives, shares, borrows, runs: &[], fails, rust }
     }
 
+    /// The two fresh lists in a template literal. Each list already keeps its items.
+    pub fn template() -> Self {
+        Self::of("carnelian_std::Template::new({0}, {1})").uses(&[Use::Take]).gives(Gives::Shared)
+    }
+
+    /// A read-only sequence lent by the template until its last use.
+    pub fn sequence() -> Self {
+        Self { borrows: vec![0], ..Self::of("").gives(Gives::Part(0)) }
+    }
+
     /// The same for one that changes the first argument and gives nothing. What has another place
     /// afterwards cannot be seen in the Rust, so each of them says it.
     pub fn change(rust: &'static str, moves: Moves) -> Self {

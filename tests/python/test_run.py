@@ -33,6 +33,85 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_templates_hold_values_across_files(folder: Path):
+    """Segments include both ends, and each value is evaluated once in source order."""
+    (folder / "labels.crn").write_text(
+        '''trait Named:
+    def label(self) -> str
+
+
+def show(page: Template[any Named]):
+    for value in page.values:
+        print(value.label())
+
+
+def title(n: int) -> Template[int | str]:
+    return t"""{{
+{n}{'tea'}
+}}"""
+''',
+        encoding="utf-8",
+    )
+    program = """from .labels import Named, show, title
+
+
+class Count(Named):
+    n: int
+
+    def label(self) -> str:
+        return str(self.n)
+
+
+def number(n: int) -> int:
+    print(n)
+    return n
+
+
+def main():
+    page = t"{number(2)}{number(1)}{3.5}{None}"
+    print(page.strings, page.values)
+    label = title(3)
+    print(label.strings, label.values)
+    print(t"{label.values[0]}{1}".values)
+    xs = []
+    nested: Template[list[int]] = t"{xs}"
+    print(nested.values)
+    empty: Template[str] = t"menu"
+    print(empty.strings, empty.values)
+    show(t"{Count(4)}")
+"""
+    expected = (
+        "2\n1\n['', '', '', '', ''] [2, 1, 3.5, None]\n"
+        "['{\\n', '', '\\n}'] [3, 'tea']\n[3, 1]\n[[]]\n['menu'] []\n4\n"
+    )
+    assert run(folder, program) == (0, expected, "")
+
+
+def test_template_holes_keep_the_original_objects(folder: Path):
+    """Changing a slot leaves the old handle with the template; a deep copy shares nothing."""
+    program = """class Player:
+    hp: int
+
+
+def replace_first(mutable xs: list[Player]) -> Player:
+    xs[0] = Player(2)
+    return xs[0]
+
+
+def main():
+    one = Player(1)
+    xs = [one]
+    p = t"{xs[0]}{replace_first(xs)}{one}"
+    q = clone(p)
+    q.values[0].hp += 4
+    items = list(p.values)
+    items[0].hp += 2
+    items[0] = Player(9)
+    print(p.values[0].hp, p.values[1].hp, q.values[2].hp, one.hp)
+"""
+    assert run(folder, program) == (0, "3 2 5 3\n", "")
+
+
 def test_url_edits_with_unit_errors(folder: Path):
     """Normalize a link in place and stop at the call that rejects an edit."""
     program = """from rust.url import Url

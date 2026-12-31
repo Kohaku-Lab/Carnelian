@@ -33,8 +33,8 @@ pub fn quoted(written: &str) -> String {
     let body = &rest[1..rest.len() - 1];
 
     // Where a backslash means itself, or values stand between, nothing is changed but the quotes.
-    if kind.contains(['r', 'f']) {
-        let has_escape = kind.contains('f') && body.contains("\\'");
+    if kind.contains(['r', 'f', 't']) {
+        let has_escape = kind.contains(['f', 't']) && body.contains("\\'");
         let is_free = quote == "'" && !body.contains('"') && !has_escape;
         return if is_free { format!("{kind}\"{body}\"") } else { written.to_owned() };
     }

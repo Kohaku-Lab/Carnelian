@@ -72,10 +72,14 @@ impl Uses {
         match step {
             Step::Make { into, what } => uses.make(body, *into, what),
 
+            Step::Name { into, place } if place.path.is_empty() => uses.names(*into, place.root),
+            Step::Name { into, place } if body.slots[*into].sequence_of.is_some() => {
+                let from = uses.by_contract(&Contract::sequence(), &[place.root]);
+                uses.fills.push((*into, from));
+            }
+
             Step::Name { into, place } => {
-                if place.path.is_empty() {
-                    uses.names(*into, place.root);
-                } else if place.getter(body).is_some() {
+                if place.getter(body).is_some() {
                     uses.look(place.root);
                     uses.fills.push((*into, From::Anyone));
                 } else {
@@ -107,14 +111,7 @@ impl Uses {
             _ => uses.others(body, step),
         }
 
-        // What was made for somebody to have alone goes to him as it is.
-        for (slot, want) in &mut uses.wants {
-            let kept = &body.slots[*slot];
-            let is_for_one = kept.is_own && kept.given.is_none() && kept.name.is_none();
-            if is_for_one && matches!(want, Want::Use(Use::Keep | Use::Reuse)) {
-                *want = Want::Use(Use::Take);
-            }
-        }
+        items::take_fresh(body, &mut uses.wants);
         uses
     }
 
@@ -212,7 +209,7 @@ impl Uses {
                 From::Anyone
             }
 
-            Does::New { class, .. } => {
+            Does::New { class, .. } if class != crate::types::Type::TEMPLATE => {
                 let how = if crate::types::is_of_project(class) { Use::Take } else { Use::Keep };
                 self.wants.extend(args.iter().map(|arg| (*arg, Want::Use(how))));
                 From::New

@@ -118,21 +118,25 @@ impl Lexer<'_> {
         self.push(Kind::Text(text), start);
     }
 
-    /// Reads `f"..."`: its texts, and the tokens of the values in it.
+    /// Reads the literal segments and values of `f"..."` and `t"..."`.
     pub fn formatted(&mut self) {
         let start = self.at;
-        let quote = self.rest().chars().nth(1).unwrap_or('"');
-        if self.rest()[1..].starts_with(&quote.to_string().repeat(3)) {
+        let template = self.next() == Some('t');
+        let quote = self.rest().as_bytes()[1] as char;
+        let long = self.rest()[1..].starts_with(&quote.to_string().repeat(3));
+        if long && !template {
             self.at += 1;
             self.long(quote);
             return self.wrong(start, "a text with values in it stands on one line");
         }
-        self.at += 2;
-        self.push(Kind::FormatBegin, start);
+
+        let mark = &self.text[start + 1..start + if long { 4 } else { 2 }];
+        self.at += 1 + mark.len();
+        self.push(if template { Kind::TemplateBegin } else { Kind::FormatBegin }, start);
 
         loop {
             let text = self.at;
-            let read = self.plain_part(quote);
+            let read = self.plain_part(mark);
             if !read.is_empty() {
                 self.push(Kind::Text(read), text);
             }
@@ -147,13 +151,13 @@ impl Lexer<'_> {
                     }
                 }
 
-                Some(one) if one == quote => {
-                    self.at += 1;
+                _ if self.rest().starts_with(mark) => {
+                    self.at += mark.len();
                     return self.push(Kind::FormatEnd, here);
                 }
 
                 _ => {
-                    self.wrong(start, format!("the text does not end; `{quote}` is missing"));
+                    self.wrong(start, format!("the text does not end; `{mark}` is missing"));
                     return self.push(Kind::FormatEnd, here);
                 }
             }
@@ -161,10 +165,13 @@ impl Lexer<'_> {
     }
 
     /// Reads the text up to a value or to the end. `{{` and `}}` stand for one brace.
-    fn plain_part(&mut self, quote: char) -> String {
+    fn plain_part(&mut self, mark: &str) -> String {
         let mut text = String::new();
 
-        while let Some(one) = self.next().filter(|one| *one != quote && *one != '\n') {
+        while let Some(one) = self.next() {
+            if self.rest().starts_with(mark) || (mark.len() == 1 && one == '\n') {
+                break;
+            }
             if one == '\\' {
                 text.extend(self.escaped());
                 continue;

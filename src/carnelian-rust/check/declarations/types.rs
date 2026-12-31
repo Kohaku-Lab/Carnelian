@@ -58,6 +58,7 @@ impl Checker {
             "dict" => return self.dict_type(written),
             "set" => return self.set_type(written),
             "tuple" => return self.tuple_type(written),
+            "Template" => return self.template_type(written),
             _ => {}
         }
 

@@ -32,6 +32,7 @@ pub struct Kept {
     pub changes: bool,
     /// Whether it is only what is in an object that somebody lent for now, and not the object.
     pub is_view: bool,
+    pub sequence_of: Option<Slot>,
     /// Whether it is the thing itself, and no pointer to it.
     pub is_own: bool,
     /// Whether it is a name for what stands right inside of something else.

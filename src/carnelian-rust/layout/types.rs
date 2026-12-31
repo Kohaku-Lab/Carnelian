@@ -132,7 +132,7 @@ fn value(ty: &Type, pointer: bool) -> String {
         Type::Rust(one) if pointer && is_object(ty) => foreign(one),
         Type::Rust(one) => return foreign(one),
 
-        Type::Class(name, args) if is_of_project(name) => {
+        Type::Class(name, args) if is_of_project(name) || name.path == Type::TEMPLATE => {
             applied(class_name(name, Home::Own), args.iter().map(stored))
         }
         Type::Class(name, args) => {

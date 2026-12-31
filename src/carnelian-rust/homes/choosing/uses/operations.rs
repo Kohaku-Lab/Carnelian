@@ -11,6 +11,10 @@ pub fn operation(body: &Body, does: &Does, args: &[Slot], into: Option<Slot>) ->
     let first = args.first().map_or(&Type::None, ty);
     let gives = into.as_ref().map_or(&Type::None, ty);
 
+    if matches!(does, Does::New { class, .. } if class == Type::TEMPLATE) {
+        return Some(Contract::template());
+    }
+
     // What is only lent stays with its owner.
     if matches!(does, Does::Holds) && args.first().is_some_and(|slot| !body.slots[*slot].is_own) {
         return Some(Contract::of("{0}").uses(&[Use::Reuse]).gives(Gives::New));

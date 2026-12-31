@@ -9,6 +9,8 @@ use crate::syntax::tree::{self, Item};
 impl Checker {
     /// What the types are, and what each function takes and gives.
     pub(super) fn all_heads(&mut self, module: &tree::Module) -> Vec<Option<Head>> {
+        self.template_fields();
+
         // The names of the types, then what a call can find.
         for item in &module.items {
             self.is_first(item);

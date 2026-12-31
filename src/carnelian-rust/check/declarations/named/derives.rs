@@ -118,6 +118,7 @@ impl Checker {
             return derives;
         }
 
+        self.template_derives(of, written);
         if self.has_eq(&self.own_type(of)) && self.has_equal_when_chosen(of) {
             if !derives.iter().any(|one| one == "Eq") {
                 derives.push("Eq".to_owned());
@@ -135,6 +136,17 @@ impl Checker {
             );
         }
         derives
+    }
+
+    /// A template handle does not supply a stable hash or order.
+    fn template_derives(&mut self, of: &str, written: &[Name]) {
+        let needs_key = |name: &&Name| matches!(name.text.as_str(), "Hash" | "Ord" | "PartialOrd");
+        let Some(one) = written.iter().find(needs_key) else { return };
+        let uses = |ty: &Type| ty.template_item().is_some();
+        if self.parts_of_type(of).iter().any(|field| field.ty.has(&uses)) {
+            let message = format!("a template cannot supply `{}` for `{of}`", one.text);
+            self.wrong_type(one.span, message, "leave this out", format!("remove `{}`", one.text));
+        }
     }
 
     /// Rejects derives and error classes that require traits not available on callbacks.

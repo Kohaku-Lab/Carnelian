@@ -40,7 +40,7 @@ impl Plain<'_> {
             Make::Some(_) => Expr::call("Some", parts.remove(0)),
             Make::Tuple(_) => Expr::Tuple(parts),
             Make::List(_) if parts.is_empty() => Expr::NoItems,
-            Make::List(_) => Expr::Items(parts),
+            Make::List(items) => self.items(ty, items, parts),
             Make::Set(_) if parts.is_empty() => Expr::NoMembers,
             Make::Set(_) => Expr::Members(parts),
             Make::Dict(_) if parts.is_empty() => Expr::NoEntries,
@@ -55,6 +55,32 @@ impl Plain<'_> {
             Make::Closure { .. } => self.no_rust("a function here"),
         };
         self.kept(into, made)
+    }
+
+    /// A list of union values can include holes whose type is a smaller union.
+    fn items(&self, ty: &Type, slots: &[Slot], parts: Vec<Expr>) -> Expr {
+        let Type::List(item) = ty else { return Expr::Items(parts) };
+        if item.bare().union().is_none() {
+            return Expr::Items(parts);
+        }
+
+        let items = slots.iter().zip(parts).map(|(slot, part)| {
+            let from = &self.body.slots[*slot].ty;
+            if from == item.as_ref() {
+                return part;
+            }
+
+            match (from, item.as_ref()) {
+                (Type::Maybe(from), Type::Maybe(to)) => {
+                    let inner = wider(from, to, Expr::name("one"));
+                    let map = Expr::Closure { params: vec!["one".into()], value: Box::new(inner) };
+                    part.method("map", vec![map])
+                }
+                (_, Type::Maybe(to)) => Expr::call("Some", wider(from, to, part)),
+                (_, to) => wider(from, to, part),
+            }
+        });
+        Expr::Items(items.collect())
     }
 
     /// A text or bytes that stand in the program.
@@ -128,4 +154,23 @@ impl Plain<'_> {
         let name = layout::data_name(&one.name);
         Expr::Record { name, fields }
     }
+}
+
+/// Moves the same payload into the corresponding alternative of a wider union.
+fn wider(from: &Type, to: &Type, value: Expr) -> Expr {
+    if from == to {
+        return value;
+    }
+    let of = layout::rust(to, Home::Shared);
+    let Some(old) = from.union() else {
+        return Expr::call(&format!("{of}::{}", layout::variant_name(&from.tag())), value);
+    };
+
+    let was = layout::rust(from, Home::Shared);
+    let arms = old.members.iter().map(|part| {
+        let tag = layout::variant_name(&part.tag());
+        format!("{was}::{tag}(value) => {of}::{tag}(value)")
+    });
+    let arms = arms.collect::<Vec<_>>().join(", ");
+    Expr::Written(vec![Ok("match ".into()), Err(value), Ok(format!(" {{ {arms} }}"))])
 }

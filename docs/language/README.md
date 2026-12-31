@@ -174,6 +174,41 @@ Use `>` to align right, `^` to center, `f"{n:05}"` for leading zeros and `f"{par
 `print(*names, sep=", ", end="!")` prints a comma-separated list ending in `!` instead of a newline.
 `name = input("Name: ") or stop` reads one line without its ending. End of input raises `IoError`.
 
+### Templates
+
+`f"<p>{name}</p>"` makes a `str`. `t"<p>{name}</p>"` keeps the two pieces of text separate from `name`.
+The [HTML example](../../examples/language/templates/templates.crn) escapes the value without escaping the tags:
+
+```python
+def html(page: Template[str | int]) -> str:
+    parts: list[str] = []
+    for text, value in zip(page.strings, page.values):
+        parts.append(text)
+        parts.append(str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+    parts.append(page.strings[-1])
+    return "".join(parts)
+```
+
+For `name = "Tea & <milk>"`, `html(t"<p>{name}</p>")` gives `"<p>Tea &amp; &lt;milk&gt;</p>"`.
+This example escapes text between tags, not URLs or attributes.
+
+- `strings` and `values` are read-only. There is one more string than values: `zip` leaves the final string,
+  here `"</p>"`, for the last `append`. Adjacent values have `""` between them.
+- Each expression runs once, from left to right. The receiver gets the values, not their formatted text.
+  Use an f-string instead for `!r`, `:spec` or `=`.
+- `Template[V]` accepts a `V` at each position. Without an annotation, mixed values infer a union:
+  `t"{name}: {2}"` has type `Template[str | int]`. With no values, supply the type: `title: Template[str] = t"Menu"`.
+- If every value is `None`, write the type too: `page: Template[int | None] = t"{None}"`.
+- Use `t"""..."""` across lines. Write `{{` and `}}` for literal braces.
+
+The sequences borrow the template. Use `s = page.values` locally, or pass it to a `view list[V]`
+parameter. Keep the same template until the last use of `s`. To return a list, keep it across `await`,
+choose between two templates or change the list, use `list(page.values)`. This copies the outer list
+only. `page.values[0].hp += 1` changes the original player. `t"{clone(player)}"` keeps a separate one.
+
+Rust sees `carnelian_std::Template<V>` with `strings()` and `values()` returning slices. A function
+exported to Python can use templates inside, but cannot take or return one.
+
 ## Conditions and loops
 
 ```python

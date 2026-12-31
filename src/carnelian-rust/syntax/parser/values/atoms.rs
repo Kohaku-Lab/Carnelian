@@ -14,6 +14,10 @@ impl Parser {
             Kind::Float(digits) => ExprKind::Float(digits),
             Kind::Text(_) | Kind::FormatBegin => return self.text_atom(),
             Kind::Bytes(_) => return self.bytes_atom(),
+            Kind::TemplateBegin => {
+                let kind = ExprKind::Template(self.format_parts()?);
+                return Ok(Expr { kind, span: span.to(self.behind()) });
+            }
 
             Kind::Word(text) if text == "True" => ExprKind::Bool(true),
             Kind::Word(text) if text == "False" => ExprKind::Bool(false),

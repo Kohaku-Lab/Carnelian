@@ -111,8 +111,8 @@ IN_PYTHON: dict[str, Callable[[SimpleNamespace], str]] = {
 }
 
 
-# These end with an error on purpose, or add methods to `int`, which Python does not allow.
-NOT_IN_PYTHON = ["errors", "extending"]
+# Intentional errors, methods added to int, and typed templates need Carnelian.
+NOT_IN_PYTHON = ["errors", "extending", "templates"]
 
 
 def name_of(example: Path) -> str:

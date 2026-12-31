@@ -1,0 +1,14 @@
+main.crn:2:15: syntax: a template passes values as they are; write just `{value}`
+  |
+2 |     print(t"{n!r}")
+  |               ^^^
+
+main.crn:3:15: syntax: a template passes values as they are; write just `{value}`
+  |
+3 |     print(t"{n:.2f}")
+  |               ^^^^^
+
+main.crn:4:15: syntax: a template passes values as they are; write just `{value}`
+  |
+4 |     print(t"{n=}")
+  |               ^^

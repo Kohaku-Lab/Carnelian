@@ -70,6 +70,9 @@ impl Checker {
         }
 
         match (wanted.bare(), &value.ty) {
+            (ty, Type::Str) if ty.template_item().is_some() => self.need_template(value, ty),
+            (Type::Str, ty) if ty.template_item().is_some() => self.template_not_text(value.span),
+
             (_, Type::Function(_)) if !matches!(wanted, Type::Function(_)) => self.is_called(value),
             (Type::Class(name, _), Type::Class(given, _)) if self.is_kind_of(given, name) => {
                 let write = format!("any {}", short(name));
@@ -259,6 +262,7 @@ impl Checker {
                 self.dict_comprehension(&one.key, &one.value, &one.each, inside, span)
             }
             tree::ExprKind::Format(parts) => self.formatted(parts),
+            tree::ExprKind::Template(parts) => self.template(parts, inside, span),
             _ => unreachable!("only values that are made of others come here"),
         }
     }

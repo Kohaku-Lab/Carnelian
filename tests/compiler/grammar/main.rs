@@ -88,8 +88,10 @@ const WORDS: [&str; 16] = [
 #[test]
 fn the_grammar_names_only_what_there_is() {
     let rules = rules();
-    let tokens =
-        ["NAME", "INT", "FLOAT", "TEXT", "BYTES", "FORMAT", "RUST", "NEWLINE", "INDENT", "DEDENT"];
+    let tokens = [
+        "NAME", "INT", "FLOAT", "TEXT", "BYTES", "FORMAT", "TEMPLATE", "RUST", "NEWLINE", "INDENT",
+        "DEDENT",
+    ];
     let brackets = ["=", ";", "|", "(", ")", "[", "]", "{", "}"];
 
     for piece in pieces() {

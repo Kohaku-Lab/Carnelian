@@ -224,7 +224,8 @@ impl Plain<'_> {
         if ty.has_own_parts() {
             return Expr::call("crn::own::shared", value);
         }
-        if matches!(ty, Type::Class(name, _) if !crate::types::is_of_project(name)) {
+        if matches!(ty, Type::Class(name, _) if !crate::types::is_of_project(name) && name.path != Type::TEMPLATE)
+        {
             let head = layout::rust(ty, Home::Shared);
             let head = head.split_once('<').map_or(head.as_str(), |(name, _)| name).to_owned();
             return Expr::call(&format!("{head}::from"), value);

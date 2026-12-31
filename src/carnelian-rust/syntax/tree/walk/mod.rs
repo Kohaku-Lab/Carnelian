@@ -57,6 +57,7 @@ impl Expr {
             | ExprKind::Generator(_)
             | ExprKind::SetComprehension(_)
             | ExprKind::DictComprehension(_)
+            | ExprKind::Template(_)
             | ExprKind::Format(_) => self.children_of_lists(),
         }
     }
@@ -85,7 +86,9 @@ impl Expr {
                 one.each.values().into_iter().chain([&one.key, &one.value]).collect()
             }
 
-            ExprKind::Format(parts) => parts.iter().filter_map(FormatPart::value).collect(),
+            ExprKind::Format(parts) | ExprKind::Template(parts) => {
+                parts.iter().filter_map(FormatPart::value).collect()
+            }
             _ => unreachable!("non-collection handled in children"),
         }
     }
