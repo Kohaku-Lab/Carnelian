@@ -301,7 +301,7 @@ def test_a_class_below_gives_what_the_one_above_has_no_field_for(tmp_path: Path)
     assert "uses.crn:6 calls that one" in wrong
 
 
-def test_a_function_in_another_file_is_told_where_somebody_copies_it(tmp_path: Path):
+def test_an_iterator_in_another_file_is_told_where_somebody_copies_it(tmp_path: Path):
     """Whoever only has such an object, and copies others, is not asked for more."""
     rules = (
         "trait Rule:\n    def allows(self, n: int) -> bool\n\n\n"
@@ -309,12 +309,13 @@ def test_a_function_in_another_file_is_told_where_somebody_copies_it(tmp_path: P
         "    def allows(self, n: int) -> bool:\n        return n < self.most\n"
     )
     by = (
-        "from .rules import Rule\n\n\nclass By(Rule):\n    test: (int) -> bool\n\n"
-        "    def allows(self, n: int) -> bool:\n        return self.test(n)\n"
+        "from .rules import Rule\n\n\nclass By(Rule):\n    most: Iterator[int]\n\n"
+        "    def allows(self, n: int) -> bool:\n        return n > 5\n\n\n"
+        "def five() -> yield int:\n    yield 5\n"
     )
     main = (
-        "from .by import By\nfrom .rules import Less, Rule\n\n\ndef main():\n"
-        "    all: list[any Rule] = [Less(3), By(lambda n: n > 5)]\n    more = clone({what})\n"
+        "from .by import By, five\nfrom .rules import Less, Rule\n\n\ndef main():\n"
+        "    all: list[any Rule] = [Less(3), By(five())]\n    more = clone({what})\n"
         "    print([one.allows(9) for one in all])\n"
     )
     write(tmp_path, {"rules": rules, "by": by})
@@ -322,7 +323,7 @@ def test_a_function_in_another_file_is_told_where_somebody_copies_it(tmp_path: P
 
     code, out, wrong = run(tmp_path, main.format(what="all"))
     assert (code, out) == (1, "")
-    assert wrong.startswith("by.crn:5:5: type: `test` cannot be copied, and main.crn:7 copies `By`")
+    assert wrong.startswith("by.crn:5:5: type: `most` cannot be copied, and main.crn:7 copies `By`")
 
 
 def test_a_thing_in_another_one_is_not_kept_by_a_class_below(tmp_path: Path):

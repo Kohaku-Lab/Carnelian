@@ -50,6 +50,13 @@ impl Signature {
             && expected.gives.takes(&self.gives)
     }
 
+    /// Whether a copy of something can have the same function. The library knows those that take up to four values,
+    /// none of which says how long it lives.
+    pub fn is_copied(&self) -> bool {
+        let is_bound = |ty: &Type| matches!(ty, Type::Rust(one) if one.lifetimes > 0);
+        self.takes.len() <= 4 && !self.takes.iter().any(|one| one.ty.has(&is_bound))
+    }
+
     /// Whether each callback permits exactly the other's errors, regardless of their order.
     pub fn same_errors(&self, other: &Self) -> bool {
         self.raises.len() == other.raises.len()

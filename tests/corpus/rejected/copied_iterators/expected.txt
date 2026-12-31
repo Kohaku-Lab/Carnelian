@@ -1,0 +1,17 @@
+main.crn:3:5: type: `lines` cannot be copied, and main.crn:36 copies `Reader`
+  |
+3 |     lines: Iterator[int]
+  |     ^^^^^
+  = make a new one there: Reader(...)
+
+main.crn:15:5: type: `rows` cannot be copied, and main.crn:37 copies any Widget, which a Feed may be
+   |
+15 |     rows: Iterator[int]
+   |     ^^^^
+   = make a new one there: Feed(...)
+
+main.crn:23:10: type: `all` cannot be copied, and main.crn:38 copies `Act`
+   |
+23 |     Read(all: Iterator[int])
+   |          ^^^
+   = make a new one there: Act(...)

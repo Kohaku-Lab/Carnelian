@@ -1,4 +1,4 @@
-# Objects with a function in them, in a program that copies others.
+# Objects with a function in them, and copies of these. The function is the same one, with what it uses.
 class Animal:
     name: str
 
@@ -57,6 +57,22 @@ class By(Rule):
         return self.test(n)
 
 
+class Ways:
+    none: () -> int
+    text: (str) -> str
+    maybe: (str | None) -> int
+    items: (list[int], str) -> int
+    many: (int, str, list[int], Animal) -> str
+
+
+def length(text: str | None) -> int:
+    return len(text) if text is not None else -1
+
+
+def twice[T](one: T) -> list[T]:
+    return [clone(one), clone(one)]
+
+
 def shown(act: Act) -> str:
     match act:
         case Act.Call(f):
@@ -77,3 +93,25 @@ def main():
     rules: list[any Rule] = [Less(3), By(lambda n: n > 5)]
     print([one.allows(9) for one in rules], shown(Act.Call(lambda: "called")), shown(Act.Nothing))
     print(Many(Holder(lambda: 4)).all.item(), clone(Holder(3)).item)
+
+    # What the function uses is not copied, and what stands beside it is.
+    seen: list[str] = []
+    button = Button("a", lambda: str(len(seen)))
+    other = clone(button)
+    other.label = "b"
+    seen.append("x")
+    print(button.draw(), other.draw(), clone(window).root.draw())
+
+    more = clone(rules)
+    acts = clone([Act.Call(lambda: "again"), Act.Nothing])
+    print([one.allows(9) for one in more], [shown(act) for act in acts])
+
+    ways = clone(Ways(lambda: 1, lambda a: a + "!", length, lambda a, b: len(a) + len(b), lambda a, b, c, d: d.name + b))
+    print(ways.none(), ways.text("a"), ways.maybe(None), ways.maybe("abc"))
+    print(ways.items([1, 2], "abc"), ways.many(1, "?", [2], pets[1]))
+
+    f = lambda: len(seen)
+    copies = twice(f)
+    table = clone({"a": f})
+    seen.append("y")
+    print(copies[0](), copies[1](), table["a"]())

@@ -1,10 +1,17 @@
-# A function by itself is not copied either.
+# The library knows functions that take up to four values.
+class Wide:
+    all: (int, int, int, int, int) -> int
+
+
+def add(a: int, b: int, c: int, d: int, e: int) -> int:
+    return a + b + c + d + e
+
+
 def twice[T](one: T) -> list[T]:
     return [clone(one), clone(one)]
 
 
 def main():
-    f = lambda: "x"
-    g = clone(f)
-    all = clone([f])
-    print(g(), len(all), len(twice(f)))
+    wide = Wide(add)
+    g = clone(wide.all)
+    print(g(1, 2, 3, 4, 5), len(twice(wide.all)))

@@ -1,0 +1,38 @@
+# What has an iterator in it cannot be copied, wherever that is.
+class Reader:
+    lines: Iterator[int]
+
+
+class Window:
+    root: Reader
+
+
+class Widget:
+    label: str
+
+
+class Feed(Widget):
+    rows: Iterator[int]
+
+
+class Page:
+    top: Widget
+
+
+enum Act:
+    Read(all: Iterator[int])
+    Nothing
+
+
+def twice[T](one: T) -> list[T]:
+    return [clone(one), clone(one)]
+
+
+def count() -> yield int:
+    yield 1
+
+
+def main():
+    window = clone(Window(Reader(count())))
+    page = clone(Page(Feed("a", count())))
+    print(len(twice(Act.Nothing)))

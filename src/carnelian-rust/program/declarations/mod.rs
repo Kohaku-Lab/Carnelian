@@ -77,7 +77,7 @@ pub struct Program {
     pub parents: BTreeSet<String>,
     /// The classes that others have as the one above them, whether or not an object of these ever stands for one.
     pub extended: BTreeSet<String>,
-    /// The classes, enums and traits of which some object cannot be copied, as it has a function in it.
+    /// The classes, enums and traits of which some object cannot be copied, as it has an iterator in it.
     pub uncopied: BTreeSet<String>,
     /// Those that have a class with parts in their family, so that all pointers to it know names for parts.
     pub rooted: BTreeSet<String>,

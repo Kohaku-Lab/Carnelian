@@ -20,7 +20,7 @@ VARIANT = re.compile(r"^    (\w+)(?:\((.*)\))?$", re.MULTILINE)
 ANY = re.compile(r"\bany (?=[A-Z_])")
 VIEW = re.compile(r"(?:(?<=: )|(?<=-> )|(?<=\[)|(?<=, ))(?:view|own) (?=\w)")
 FUNCTION = re.compile(
-    r"(?<![\w\]])\([\w\[\], ]*\) -> \w+(?:\[[\w, ]+\])?"
+    r"(?<![\w\]])\([\w\[\], |]*\) -> \w+(?:\[[\w, ]+\])?"
     r"(?: raise \w+(?:, \w+(?!\w|:))*)?(?=[,)\]:\n]|$)"
 )
 OPEN = re.compile(r"^ *(?:def|class) (\w+)\[", re.MULTILINE)

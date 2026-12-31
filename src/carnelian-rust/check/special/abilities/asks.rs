@@ -163,7 +163,11 @@ impl Checker {
             Ask::Shown => self.can_show(ty),
             Ask::Compared => self.has_equal(ty),
             Ask::Written => self.can_record(ty, Direction::ToJson),
-            Ask::Copied => !ty.has(&|part| matches!(part, Type::Function(_) | Type::Iterator(_))),
+            Ask::Copied => !ty.has(&|part| match part {
+                Type::Function(one) => !one.is_copied(),
+                Type::Iterator(_) => true,
+                _ => false,
+            }),
         }
     }
 }

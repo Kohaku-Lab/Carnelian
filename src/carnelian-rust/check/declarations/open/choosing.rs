@@ -95,8 +95,8 @@ impl Checker {
 
     /// Notes what `clone` copies, directly or through a call, and the open types inside of it.
     pub fn copies_deeply(&mut self, ty: &Type, span: Span) {
-        if ty.has(&|part| matches!(part, Type::Function(_))) {
-            let message = "a function cannot be copied";
+        if ty.has(&|part| matches!(part, Type::Function(one) if !one.is_copied())) {
+            let message = "a function that takes more than four values cannot be copied";
             self.wrong(Kind::Type, span, message);
         }
         self.asks(ty, Ask::Copied, span);

@@ -5,8 +5,10 @@
 //!
 //! - `copies`: which objects a copy has so far
 //! - `values`: what holds others without a pointer
+//! - `functions`: functions, which are the same in the copy
 
 mod copies;
+mod functions;
 mod values;
 
 #[cfg(test)]
