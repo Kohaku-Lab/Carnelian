@@ -21,9 +21,13 @@ impl Checker {
         let (left, right) = (Box::new(place.clone()), Box::new(value.clone()));
         let sum = tree::Expr { kind: tree::ExprKind::Binary { op, left, right }, span };
         self.not_everywhere(place);
+        let target = self.value(place);
+        if let Some(lines) = self.update_item(&target, place, (op, value), span) {
+            return lines;
+        }
 
         // A list gets longer where it is, and its other names see it.
-        let target = self.value_to_change(place);
+        let target = self.change_target(target, place);
         let is_name = matches!(place.kind, tree::ExprKind::Name(_));
         let is_repeated = matches!((&target.ty, op), (Type::List(_), Op::Multiply));
         if target.ty != Type::Broken && (!is_name || is_repeated) {
@@ -61,6 +65,63 @@ impl Checker {
         }
 
         self.update_place(target, place, op, value, span)
+    }
+
+    /// A class subscript evaluates the receiver and key before reading the old value.
+    fn update_item(
+        &mut self,
+        target: &Expr,
+        place: &tree::Expr,
+        (op, rhs): (Op, &tree::Expr),
+        span: Span,
+    ) -> Option<Vec<StmtKind>> {
+        let ExprKind::CallMethod { of, name, args, .. } = &target.kind else { return None };
+        if name != "__getitem__" || !matches!(place.kind, tree::ExprKind::Index { .. }) {
+            return None;
+        }
+        self.method_of(&of.ty, "__setitem__")?;
+
+        let mut lines = Vec::new();
+        let receiver = self.item_input("container", *of.clone(), &mut lines);
+        let raw = match args.first()? {
+            Expr { kind: ExprKind::Open { value, .. }, .. } => value.as_ref(),
+            key => key,
+        };
+        let key = self.item_input("key", raw.clone(), &mut lines);
+        let read = self.special(&receiver, name, vec![key.clone()], place.span)?;
+
+        let old = self.item_input("old", read, &mut lines);
+        let value = match (&old.ty, op) {
+            (Type::List(_), Op::Add | Op::Multiply) | (Type::Dict(..) | Type::Set(_), _) => {
+                lines.extend(self.update_once(old.clone(), place, (op, rhs), span));
+                old
+            }
+            _ => {
+                let right = self.value(rhs);
+                let value = self.renewed_value(&old, place, (op, right), span);
+                self.item_input("updated", value, &mut lines)
+            }
+        };
+
+        self.item_change(of);
+        let put = self.special(&receiver, "__setitem__", vec![key, value], place.span)?;
+        lines.push(StmtKind::Value(put));
+        Some(lines)
+    }
+
+    /// A setter changes the original place, even when called through a saved handle.
+    pub fn item_change(&mut self, of: &Expr) {
+        if !of.is_temporary() && self.need_place(of) {
+            self.change_by_call(of, of.span);
+        }
+    }
+
+    /// The result of one evaluation, to be used after the next one.
+    pub fn item_input(&mut self, name: &str, value: Expr, lines: &mut Vec<StmtKind>) -> Expr {
+        let var = self.variable(name, value.ty.clone(), Role::Waiting, value.span);
+        let local = self.local(var, value.span);
+        lines.push(StmtKind::Set { var, value, is_first: true });
+        local
     }
 
     /// Whether a variable belongs to the function around the one at hand.

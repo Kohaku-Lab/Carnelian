@@ -5,7 +5,7 @@ import re
 from programs import lines, run
 
 REGEX = r"""
-from std.regex import find, find_all, is_match, replace_first, replace_all, split
+from std.regex import find, find_iter, is_match, replace_first, replace_all, split
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
             print(found.text)
             print(found.start)
             print(found.end)
-        founds = find_all(pattern, text)
+        founds = list(find_iter(pattern, text))
         print([one.text for one in founds])
         print([one.start for one in founds])
         print([one.end for one in founds])
@@ -33,7 +33,9 @@ def main():
 def test_invalid_program_pattern_stops(folder):
     """A malformed pattern in the program stops with the regex diagnostic."""
     program = folder / "bad_pattern.crn"
-    program.write_text('from std.regex import find\n\ndef main():\n    find("[", "abc")\n')
+    program.write_text(
+        'from std.regex import find_iter\n\ndef main():\n    find_iter("[", "abc")\n'
+    )
     code, _, why = run(program)
     assert code != 0 and "unclosed character class" in why, why
 

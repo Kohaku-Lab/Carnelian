@@ -7,15 +7,17 @@ Where Python raises an error because there is no result, or one that is too larg
 PI = 3.141592653589793
 E = 2.718281828459045
 TAU = 6.283185307179586
+inf = _infinity()
+nan = _nan()
 
 
-def infinity() -> float:
+def _infinity() -> float:
     """What is larger than every number."""
     rust:
         f64::INFINITY
 
 
-def nan() -> float:
+def _nan() -> float:
     """What is not a number."""
     rust:
         f64::NAN
@@ -28,12 +30,12 @@ def isnan(value: float) -> bool:
 
 def isinf(value: float) -> bool:
     """Whether a value is infinite, on either side."""
-    return abs(value) == infinity()
+    return abs(value) == inf
 
 
 def isfinite(value: float) -> bool:
     """Whether a value is a number that is not infinite."""
-    return abs(value) < infinity()
+    return abs(value) < inf
 
 
 def floor(value: float) -> int:

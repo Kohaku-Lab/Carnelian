@@ -205,14 +205,14 @@ impl Checker {
         let mut types = head.params.iter().map(|one| one.ty.clone());
         let (first, second) = (types.next(), types.next());
         let value = self.value_as(value, second.as_ref());
+        let mut lines = Vec::new();
+        let value = self.item_input("value", value, &mut lines);
         let at = self.value_as(at, first.as_ref());
-        if value.does_something() && at.does_something() {
-            let message = "both of these do something, and Python begins on the right".to_owned();
-            self.wrong_type(at.span, message, "work one out before", "at = ...".to_owned());
-        }
-
+        self.item_change(&of);
+        let of = self.item_input("container", of, &mut lines);
         let one = self.special(&of, "__setitem__", vec![at, value], place.span)?;
-        Some(vec![StmtKind::Value(one)])
+        lines.push(StmtKind::Value(one));
+        Some(lines)
     }
 
     /// The value as text, where a class says how it is written. `is_part` says whether it stands in

@@ -236,15 +236,15 @@ A Cargo project needs `features = ["hashlib", "random"]` for `std.uuid`.
 |---|---|
 | `split_lines(text, keep_ends=False)` | the lines, optionally with their endings |
 | `split_once(text, separator)`, `rsplit_once(text, separator)` | split at the first or last separator, or give `None` |
-| `trim_start(text)`, `trim_end(text)` | strip whitespace on one side |
-| `trim_prefix(text, prefix)`, `trim_suffix(text, suffix)` | like `text.removeprefix(prefix)` and `text.removesuffix(suffix)` |
 | `position(text, needle, start=0)`, `last_position(text, needle)` | index or `None` where `text.find(needle)` gives `-1` |
-| `count(text, needle)` | number of occurrences |
-| `pad_left(text, width, fill=" ")`, `pad_right(text, width, fill=" ")`, `center(text, width, fill=" ")` | pad to width |
 | `indent(text, prefix, skip_blank=True)`, `dedent(text)` | add a prefix to lines or remove common indentation |
 | `wrap_words(text, width)` | a list of lines wrapped at word boundaries |
 | `upper_first(text)`, `title_case(text)`, `reverse_chars(text)` | capitalize the first letter, title-case words or reverse text |
-| `is_whitespace(text)`, `is_ascii_digit(text)`, `is_ascii_alpha(text)`, `is_ascii_alnum(text)` | test the characters |
+| `is_ascii_digit(text)`, `is_ascii_alpha(text)`, `is_ascii_alnum(text)` | test the characters |
+
+Use string methods for `text.lstrip()`, `text.rstrip()`, `text.isspace()`, `text.removeprefix(prefix)`,
+`text.removesuffix(suffix)` and `text.count(needle)`. To pad on the left, use `text.rjust(width)`;
+to pad on the right, use `text.ljust(width)`. `text.center(width, "-")` pads on both sides.
 
 `upper_first("aBC")` gives `"ABC"`; `"aBC".capitalize()` gives `"Abc"`.
 
@@ -255,14 +255,15 @@ A Cargo project needs `features = ["hashlib", "random"]` for `std.uuid`.
 | Name | What it does |
 |---|---|
 | `is_match(pattern, text)` | whether the pattern matches anywhere in the text |
-| `find(pattern, text)`, `find_all(pattern, text)` | the first `Match` or `None`, or a list of non-overlapping matches |
+| `find(pattern, text)`, `find_iter(pattern, text)` | the first `Match` or `None`, or an iterator over non-overlapping matches |
 | `Match` | `text`, `start`, `end`; the match owns its text and counts characters as in `text[start:end]` |
 | `replace_first(pattern, text, replacement)`, `replace_all(pattern, text, replacement)` | replace one or all matches |
 | `split(pattern, text)` | the pieces between matches |
 | `Regex(pattern)` | a compiled pattern with the same methods, as in `digits.find(text)` |
 | `parse_regex(text)` | a compiled pattern from external input, or `RegexError` |
 
-An invalid pattern stops the program. Use `parse_regex` for patterns supplied by users. Patterns follow
+`find_iter` compiles the pattern immediately and searches on demand. Positions count characters, not Rust byte offsets.
+Use `list(find_iter(pattern, text))` to keep the matches. An invalid pattern stops the program. Use `parse_regex` for patterns supplied by users. Patterns follow
 [Rust regex syntax](https://docs.rs/regex/latest/regex/#syntax). In replacements `$1` and `${name}` refer to
 captured text and `$$` gives a dollar sign. In a Cargo project run `cargo add regex`.
 
@@ -281,9 +282,13 @@ For `xs = [1, 1, 2, 1]`, `unique(xs)` gives `[1, 2]` and `remove_adjacent_duplic
 | `partition(items, predicate)` | two lists: matches first, then the rest |
 | `find(items, predicate)`, `find_index(items, predicate)` | the first match or its index, or `None` |
 | `count_where(items, predicate)` | counts matches |
-| `take_while(items, predicate)`, `drop_while(items, predicate)` | keeps or skips the matching prefix |
+| `takewhile(predicate, items)`, `dropwhile(predicate, items)` | yield the matching prefix or the items after it |
 | `bisect_left(items, value)`, `bisect_right(items, value)` | insertion index before or after equals in sorted items |
-| `fold(items, initial, step)` | combines the running result and the next item |
+| `reduce(step, items, initial)` | combine items from left to right; an empty input gives `initial` |
+
+`takewhile`, `dropwhile` and `reduce` accept a list or an iterator without errors. `reduce` requires an initial value.
+`takewhile` consumes the first item that fails the test. `dropwhile` gives that item and never tests another.
+`list(takewhile(lambda n: n < 5, [1, 4, 7, 2]))` gives `[1, 4]`.
 
 `grouped` puts all items with the same key together. `itertools.groupby` of Python only does that with neighbours.
 
@@ -294,11 +299,15 @@ For `xs = [1, 1, 2, 1]`, `unique(xs)` gives `[1, 2]` and `remove_adjacent_duplic
 | Name | What it does |
 |---|---|
 | `Heap(items=[])` | smallest first: `push(item)`, `peek()`, `pop()`, `pop_all()` |
-| `Deque(items=[])` | queue at both ends: `push_front(item)`, `push_back(item)`, `pop_front()`, `pop_back()` |
-| `front()`, `back()`, `get(at)`, `to_list()` | read a deque without removing anything |
+| `Deque(items=[])` | queue at both ends: `appendleft(item)`, `append(item)`, `popleft()`, `pop()` |
+| `d[0]`, `d[-1]`, `d[i]`, `d.to_list()` | read a deque without removing anything |
 | `clear()`, `is_empty()` | empty a heap or deque, or check whether it is empty |
-| `Counter(items=[])` | counts occurrences: `counts["tea"]`, `most_common(limit=None)`, `total()`, `keys()`, `items()` |
-| `add(item, amount=1)`, `add_many(items)`, `merge(other)`, `subtract(other)` | update a counter |
+| `Counter(items=[])` | counts occurrences: `counts["tea"]`, `most_common(n=None)`, `total()`, `keys()`, `items()` |
+| `counts[item] += 1`, `update(items)`, `subtract(other)` | count an item, add counts or subtract another counter |
+
+An empty deque cannot be popped. An invalid subscript stops the program, just as for a list.
+A missing counter key reads as zero without adding the key. `update` counts items of a list or adds the counts
+from a dictionary or another counter. Ties in `most_common` keep first-seen order. Zero and negative counts stay.
 
 All of them know `len(...)` and `==`. `Heap[int]()` is an empty one. To take the front item from a `list` moves all others,
 and a `Deque` does not.
@@ -323,7 +332,7 @@ A Cargo project needs `features = ["diff"]` on [its `carnelian-std` dependency](
 
 | Name | What it does |
 |---|---|
-| `PI`, `E`, `TAU`, `infinity()`, `nan()` | constants |
+| `PI`, `E`, `TAU`, `inf`, `nan` | constants |
 | `floor(value)`, `ceil(value)`, `trunc(value)` | round down, up or towards zero to an `int` |
 | `round_to(value, digits)` | `round(value, digits)` of Python |
 | `isclose(left, right, rel_tol=1e-9, abs_tol=0.0)` | compare within a tolerance |
@@ -464,11 +473,14 @@ or sets the flag if the program has called `std.signal.interrupted()`.
 | `exists(path)`, `is_file(path)`, `is_dir(path)`, `file_size(path)` | what is at a path and its size in bytes |
 | `list_dir(path)` | the names in this folder only |
 | `list_tree(path)` | all paths below it, each folder before its contents, without following links |
-| `mkdir(path)`, `mkdir_all(path)` | makes a folder, or all that lead to it |
+| `create_dir(path)`, `create_dir_all(path)` | makes a folder, or all that lead to it |
 | `copy_file(source, target)`, `replace(source, target)` | copies or moves a file, replacing any existing target file |
 | `append_text(path, text)`, `append_bytes(path, data)` | appends UTF-8 text or bytes without a newline, creating the file if needed |
 | `remove_file(path)`, `remove_dir(path)`, `remove_dir_all(path)` | removes a file, an empty folder, or a whole tree |
 | `temp_dir()`, `real_path(path)` | the folder for short-lived files, and a path without links and `..` |
+
+`list_dir` collects and sorts names. `copy_file` refuses to overwrite its source when it can identify the same file.
+On non-Unix systems it compares canonical paths and may not recognize two hard links to the same file.
 
 Paths are texts, as for `open`. Taking them apart is what `std.path` does.
 
@@ -480,12 +492,14 @@ Paths are texts, as for `open`. Taking them apart is what `std.path` does.
 |---|---|
 | `join(base, *parts)` | joins the parts in order; an absolute path starts over |
 | `parent(path)`, `name(path)` | the containing directory and final file name |
-| `stem(path)`, `extension(path)` | `tea.tar.gz` gives `tea.tar` and `.gz` |
+| `stem(path)`, `suffix(path)` | `tea.tar.gz` gives `tea.tar` and `.gz` |
 | `with_name(path, new_name)` | replaces the final name with one file name |
-| `with_extension(path, ext)` | replaces the suffix with `txt` or `.txt`, or removes it with `""` |
+| `with_suffix(path, suffix)` | replaces the suffix with `.txt`, or removes it with `""` |
 | `parts(path)`, `separator()`, `is_absolute(path)` | components, host separator and whether the path is absolute |
 | `relative_to(path, base)` | the remaining path under `base`, `.` for `base` itself, or `None` |
 
+As in Python 3.14, `suffix("a.")` gives `"."`, while `suffix("..env")` gives `""`.
+A nonempty suffix must include its leading dot.
 These calls follow the host's path rules without opening files. On Unix, `\` is part of a name.
 `relative_to` checks whole components and rejects `..` in the remainder. It does not follow links;
 use `real_path` from `std.fs` to resolve them.

@@ -56,31 +56,25 @@ def _check_deque():
     """Checks empty ends, indexing from either end and snapshots."""
     queue = Deque[str]()
     assert queue.is_empty() and len(queue) == 0
-    assert queue.front() is None and queue.back() is None
-    assert queue.get(0) is None and queue.get(-1) is None
-    first = queue.pop_front()
-    last = queue.pop_back()
-    assert first is None and last is None
     assert len(queue.to_list()) == 0
 
-    queue.push_front("b")
-    queue.push_back("c")
-    queue.push_front("a")
-    assert queue.front() == "a" and queue.back() == "c"
-    assert queue.get(1) == "b" and queue.get(-2) == "b"
-    assert queue.get(-3) == "a" and queue.get(-4) is None
-    assert queue.get(3) is None
+    queue.appendleft("b")
+    queue.append("c")
+    queue.appendleft("a")
+    assert queue[0] == "a" and queue[-1] == "c"
+    assert queue[1] == "b" and queue[-2] == "b"
+    assert queue[-len(queue)] == "a"
 
     snapshot = queue.to_list()
-    last = queue.pop_back()
-    first = queue.pop_front()
+    last = queue.pop()
+    first = queue.popleft()
     assert last == "c" and first == "a"
     assert snapshot == ["a", "b", "c"]
-    assert len(queue) == 1 and queue.front() == queue.back()
+    assert len(queue) == 1 and queue[0] == queue[-1]
     queue.clear()
     assert queue.is_empty() and len(queue.to_list()) == 0
-    queue.push_back("")
-    sole = queue.pop_front()
+    queue.append("")
+    sole = queue.popleft()
     assert sole == "" and queue.is_empty()
 
 
@@ -88,32 +82,31 @@ def _check_deque_wrap():
     """Rotates a full buffer in both directions and grows it while wrapped."""
     queue = Deque[int]()
     for i in range(8):
-        queue.push_back(i)
+        queue.append(i)
     for i in range(35):
-        first = queue.pop_front()
+        first = queue.popleft()
         assert first == i
-        queue.push_back(i + 8)
+        queue.append(i + 8)
     assert queue.to_list() == list(range(35, 43))
 
-    queue.push_front(34)
+    queue.appendleft(34)
     for i in range(43, 50):
-        queue.push_back(i)
+        queue.append(i)
     for i in range(21):
-        last = queue.pop_back()
+        last = queue.pop()
         assert last == 49 - i
-        queue.push_front(33 - i)
+        queue.appendleft(33 - i)
     assert queue.to_list() == list(range(13, 29))
 
-    queue.push_back(29)
+    queue.append(29)
     for i in range(17):
-        assert queue.get(i) == 13 + i
+        assert queue[i] == 13 + i
     for i in range(13, 30):
-        first = queue.pop_front()
+        first = queue.popleft()
         assert first == i
     assert queue.is_empty()
-    assert queue.get(0) is None and queue.front() is None
-    queue.push_front(0)
-    last = queue.pop_back()
+    queue.appendleft(0)
+    last = queue.pop()
     assert last == 0 and queue.is_empty()
 
 
@@ -125,16 +118,16 @@ def _check_counter():
     assert len(counts.keys()) == 0 and len(counts.items()) == 0
     assert len(counts.most_common()) == 0
 
-    counts.add("z")
-    counts.add_many(["a", "b", "a", "z", "c"])
-    counts.add("b", amount=3)
-    counts.add("c", -1)
+    counts["z"] += 1
+    counts.update(["a", "b", "a", "z", "c"])
+    counts["b"] += 3
+    counts["c"] -= 1
     assert counts["b"] == 4 and counts.total() == 8
     assert counts.keys() == ["z", "a", "b", "c"]
     assert counts.items() == [("z", 2), ("a", 2), ("b", 4), ("c", 0)]
     assert len(counts) == 4
     assert counts.most_common() == [("b", 4), ("z", 2), ("a", 2), ("c", 0)]
-    assert counts.most_common(limit=2) == [("b", 4), ("z", 2)]
+    assert counts.most_common(n=2) == [("b", 4), ("z", 2)]
     assert counts.most_common(100) == counts.most_common(None)
     assert len(counts.most_common(0)) == 0
     assert len(counts.most_common(-2)) == 0
@@ -145,7 +138,7 @@ def _check_counter_arithmetic():
     """Checks that merging and subtracting leave the other counter unchanged."""
     left = Counter([1, 2, 1])
     right = Counter([2, 3, 3])
-    left.merge(right)
+    left.update(right)
     assert left.items() == [(1, 2), (2, 2), (3, 2)]
     assert left.total() == 6
     left.subtract(right)
@@ -155,7 +148,7 @@ def _check_counter_arithmetic():
     assert right.items() == [(2, 1), (3, 2)]
 
     empty = Counter[int]()
-    left.merge(empty)
+    left.update(empty)
     left.subtract(empty)
     assert left[3] == -2
     empty.subtract(right)
@@ -173,14 +166,14 @@ def _check_equality():
     assert one != other
 
     left, right = Deque([1, 2, 3]), Deque([3])
-    right.push_front(2)
-    right.push_front(1)
+    right.appendleft(2)
+    right.appendleft(1)
     assert left == right and len(left) == 3
-    right.pop_back()
+    right.pop()
     assert left != right
 
     counts = Counter(["a"])
-    counts.add("b", 0)
+    counts["b"] += 0
     assert counts == Counter(["a"]) and Counter(["a"]) == counts
     assert counts != Counter(["a", "b"])
 
@@ -193,8 +186,8 @@ def _check_composite_types():
     assert counts == Counter([(2, "b"), (1, "a"), (1, "a")])
 
     queue = Deque[list[int]]()
-    queue.push_front([1, 2])
-    queue.push_back([3, 4])
+    queue.appendleft([1, 2])
+    queue.append([3, 4])
     assert queue.to_list() == [[1, 2], [3, 4]]
 
     tasks = Heap([(3, "z"), (1, "b"), (1, "a")])

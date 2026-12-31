@@ -128,6 +128,9 @@ impl Checker {
                 None => short(path).to_owned(),
             };
             let message = format!("`{source}` has no `{}`", name.text);
+            if let Some(new) = crate::stdlib::replacement(path, &name.text) {
+                return self.wrong_type(name.span, message, "use instead", new.to_owned());
+            }
             let known = known.iter().map(String::as_str);
             return self.unknown(name.span, message, &name.text, known);
         }

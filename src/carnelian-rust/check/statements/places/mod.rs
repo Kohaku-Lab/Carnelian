@@ -101,8 +101,13 @@ impl Checker {
 
     /// The value at a place that is to be changed. An entry of a dict may not be there yet.
     pub fn value_to_change(&mut self, place: &tree::Expr) -> Expr {
-        let target = as_it_is(self.value(place));
+        let target = self.value(place);
+        self.change_target(target, place)
+    }
 
+    /// A place already read, checked for assignment.
+    fn change_target(&mut self, target: Expr, place: &tree::Expr) -> Expr {
+        let target = as_it_is(target);
         let is_fixed = match &target.kind {
             ExprKind::Part { of, .. } => !matches!(&of.ty, Type::Rust(one) if one.can_change),
             ExprKind::Index { of, .. } => matches!(of.ty, Type::Bytes | Type::Str),

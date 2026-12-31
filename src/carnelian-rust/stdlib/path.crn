@@ -36,17 +36,20 @@ def name(path: str) -> str:
 
 def stem(path: str) -> str:
     """The name without its last extension."""
-    rust:
-        std::path::Path::new(path).file_stem().unwrap_or_default().to_str().unwrap().to_owned()
+    leaf = name(path)
+    return leaf[: _last_dot(leaf)]
 
 
-def extension(path: str) -> str:
-    """The last extension including its dot, or empty text when absent."""
-    rust:
-        match std::path::Path::new(path).extension() {
-            Some(ext) => format!(".{}", ext.to_str().unwrap()),
-            None => String::new(),
-        }
+def suffix(path: str) -> str:
+    """The last suffix including its dot, or empty text when absent."""
+    leaf = name(path)
+    return leaf[_last_dot(leaf) :]
+
+
+def _last_dot(leaf: str) -> int:
+    """The dot that starts the suffix, or the end for names without one."""
+    at = leaf.rfind(".")
+    return at if at > 0 and leaf[:at].lstrip(".") else len(leaf)
 
 
 def with_name(path: str, new_name: str) -> str:
@@ -62,11 +65,10 @@ def _replace_name(path: str, new_name: str) -> str:
         std::path::Path::new(path).with_file_name(new_name).into_os_string().into_string().unwrap()
 
 
-def with_extension(path: str, ext: str) -> str:
-    """Replace the final extension, or remove it when ext is empty."""
-    suffix = ext.removeprefix(".")
-    assert not ext.endswith("."), "an extension has no trailing dot"
-    return with_name(path, stem(path) + ("." + suffix if suffix else ""))
+def with_suffix(path: str, suffix: str) -> str:
+    """Replace the final suffix including its dot, or remove it with empty text."""
+    assert not suffix or suffix.startswith("."), 'a suffix starts with a dot, as in ".zip"'
+    return with_name(path, stem(path) + suffix)
 
 
 def is_absolute(path: str) -> bool:

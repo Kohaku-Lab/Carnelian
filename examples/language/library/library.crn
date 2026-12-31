@@ -7,7 +7,7 @@ from std.json import Json, JsonError, parse
 from std.math import PI, floor, round_to, sqrt
 from std.random import Rng
 from std.seq import chunked, grouped
-from std.text import center, wrap_words
+from std.text import wrap_words
 
 
 # A name that Python has, too, does what it does there.
@@ -80,4 +80,4 @@ def main():
 
     print(encode_query([("q", "tea & milk"), ("page", "2")]))
     for line in wrap_words("Modules that come with the compiler need nothing else.", 24):
-        print(f"|{center(line, 24)}|")
+        print(f"|{line.center(24)}|")

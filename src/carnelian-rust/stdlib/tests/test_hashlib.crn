@@ -1,6 +1,6 @@
 """Checks hash and HMAC vectors, streaming updates, independent copies and file reads."""
 
-from std.fs import mkdir_all, remove_dir_all, temp_dir
+from std.fs import create_dir_all, remove_dir_all, temp_dir
 from std.hashlib import Hash, blake2b, blake2s, blake3, crc32, file_digest, hmac, md5, sha1
 from std.hashlib import sha224, sha256, sha384, sha512, sha3_224, sha3_256, sha3_384, sha3_512
 from std.hashlib import shake_128, shake_256
@@ -142,7 +142,7 @@ def check_streaming():
 def check_file_digest():
     """Checks empty and multi-chunk files and the missing-file error."""
     folder = (temp_dir() or stop).replace("\\", "/") + f"/carnelian-hash-{_process_id()}"
-    mkdir_all(folder) or stop
+    create_dir_all(folder) or stop
     try:
         empty_path = f"{folder}/empty.bin"
         write_bytes(empty_path, b"") or stop

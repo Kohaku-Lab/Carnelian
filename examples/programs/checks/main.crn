@@ -4,7 +4,6 @@ from std.cli import CliError, Parsed, Parser
 from std.datetime import DateTime, DateTimeError, TimeDelta, now_utc, parse_datetime
 from std.env import args
 from std.logging import INFO, OFF, WARNING, set_level
-from std.text import pad_right
 
 from .history import HistoryError, format_history, format_span, parse_history
 from .runner import Check, Outcome, Status, run_all
@@ -72,7 +71,7 @@ def render_report(outcomes: list[Outcome], at: DateTime) -> str:
         if one.status == Status.Passed:
             last = "just now"
         lines.append(
-            f"  {pad_right(one.name, width)}  {pad_right(status_label(one.status), 22)}  last ok: {last}"
+            f"  {one.name.ljust(width)}  {status_label(one.status).ljust(22)}  last ok: {last}"
         )
 
     lines.append(f"Summary: {ok_count}/{len(outcomes)} ok")

@@ -1,7 +1,7 @@
 """Runnable tests for the standard process module."""
 
 from std.env import variable
-from std.fs import exists, mkdir_all, real_path, remove_dir_all, temp_dir
+from std.fs import exists, create_dir_all, real_path, remove_dir_all, temp_dir
 from std.process import Output, ProcessError, TimeoutError, output_of, run
 from std.time import Instant
 
@@ -103,7 +103,7 @@ def check_input_and_outputs(py: str):
 def check_cwd_and_env(py: str):
     """Checks running in another working folder and adding environment variables."""
     folder = (temp_dir() or stop).replace("\\", "/") + f"/carnelian-proc-{_process_id()}"
-    mkdir_all(folder) or stop
+    create_dir_all(folder) or stop
     try:
         expected = real_path(folder) or stop
         out = run([py, "-c", "import os; print(os.getcwd())"], cwd=folder) or stop
@@ -155,7 +155,7 @@ def check_timeout(py: str):
     assert fast.ok() and (fast.stdout_text() or stop).strip() == "fast"
 
     folder = (temp_dir() or stop).replace("\\", "/") + f"/carnelian-timeout-{_process_id()}"
-    mkdir_all(folder) or stop
+    create_dir_all(folder) or stop
     marker = f"{folder}/after.txt"
     try:
         started = Instant()

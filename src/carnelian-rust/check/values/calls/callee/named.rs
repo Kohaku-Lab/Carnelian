@@ -69,13 +69,20 @@ impl Checker {
             return self.call_of_value(name, callee, args, call);
         }
 
-        let full = self.full(name);
+        let (full, input) = self.sequence_call(self.full(name), args);
+        if matches!(full.as_str(), "__crn_std::math::inf" | "__crn_std::math::nan") {
+            let why = format!("`{name}` is a constant, not a function");
+            self.wrong_type(call.span, why, "use its value", name.to_owned());
+            return self.not_called(args);
+        }
+
         if let Some(head) = self.heads.get(&full).cloned() {
             let head = head.makes.as_deref().cloned().unwrap_or(head);
-            let choice = match brackets {
+            let mut choice = match brackets {
                 Some(at) => self.written_choice(name, &head, at),
                 None => Choice::new(&head, wanted),
             };
+            choice.input = input;
             return self.call_of(&full, &head, choice, args, call);
         }
 

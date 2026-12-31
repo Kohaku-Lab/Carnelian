@@ -11,8 +11,8 @@ from std.fs import (
     is_file,
     list_dir,
     list_tree,
-    mkdir,
-    mkdir_all,
+    create_dir,
+    create_dir_all,
 )
 from std.fs import real_path, remove_dir, remove_dir_all, remove_file, replace, temp_dir
 
@@ -81,7 +81,7 @@ def check_folders(root: str) raise IoError:
     remove_file(f"{root}/nested/data.txt") or raise
     remove_dir(f"{root}/nested") or raise
     try:
-        mkdir(f"{root}/a/b")
+        create_dir(f"{root}/a/b")
         assert False, "the folder for it is missing"
     except IoError:
         assert not exists(f"{root}/a")
@@ -94,8 +94,8 @@ def main() raise IoError:
     here = cwd() or raise
     assert is_dir(folder) and is_dir(here)
 
-    mkdir_all(f"{root}/nested") or raise
-    mkdir_all(f"{root}/nested") or raise
+    create_dir_all(f"{root}/nested") or raise
+    create_dir_all(f"{root}/nested") or raise
     try:
         check_files(root) or raise
         check_folders(root) or raise

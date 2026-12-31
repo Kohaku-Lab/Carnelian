@@ -30,6 +30,7 @@ impl Checker {
                 return self.call_instance_associated(of, name, &head, how);
             }
             self.is_of_this_file(&of.ty, name);
+
             if head.rust_contract.is_some() {
                 if let Some(call) = self.rust_default(&of, &name.text, how) {
                     return call;
@@ -38,6 +39,11 @@ impl Checker {
             return self.call_method((of, &written), &name.text, &head, how);
         }
 
+        if let Some(new) = of.ty.key().and_then(|key| crate::stdlib::member(key, &name.text)) {
+            let why = format!("{} has no `{}`", of.ty, name.text);
+            self.wrong_type(how.call.span, why, "use instead", format!("{written}{new}"));
+            return self.not_called(how.args);
+        }
         if let Some(ty) = self.field_type(&of.ty, &name.text) {
             if how.brackets.is_some() || matches!(ty.bare(), Type::Function(_)) {
                 return self.call_field(of, name, ty, how);

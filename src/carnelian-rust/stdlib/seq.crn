@@ -117,22 +117,40 @@ def count_where[T](items: list[T], predicate: (T) -> bool) -> int:
     return count
 
 
-def take_while[T](items: list[T], predicate: (T) -> bool) -> list[T]:
-    """Take the longest prefix whose items satisfy the predicate."""
-    result: list[T] = []
+def takewhile[T](predicate: (T) -> bool, items: list[T]) -> yield T:
+    """Give the matching prefix. Consume the first nonmatching item, if present."""
     for item in items:
         if not predicate(item):
             break
-        result.append(item)
-    return clone(result)
+        yield item
 
 
-def drop_while[T](items: list[T], predicate: (T) -> bool) -> list[T]:
-    """Drop the longest prefix whose items satisfy the predicate."""
-    at = 0
-    while at < len(items) and predicate(items[at]):
-        at += 1
-    return items[at:]
+def _takewhile[T](predicate: (T) -> bool, mutable items: Iterator[T]) -> yield T:
+    """Take the matching prefix from the current position of an iterator."""
+    for item in items:
+        if not predicate(item):
+            break
+        yield item
+
+
+def dropwhile[T](predicate: (T) -> bool, items: list[T]) -> yield T:
+    """Give the first nonmatching item and every item after it."""
+    skipping = True
+    for item in items:
+        if skipping and predicate(item):
+            continue
+        skipping = False
+        yield item
+
+
+def _dropwhile[T](predicate: (T) -> bool, mutable items: Iterator[T]) -> yield T:
+    """Drop the matching prefix from the current position of an iterator."""
+    skipping = True
+    for item in items:
+        if skipping and predicate(item):
+            continue
+        skipping = False
+        yield item
 
 
 def bisect_left[T: Ordered](items: list[T], value: T) -> int:
@@ -174,9 +192,17 @@ def interleave[T](first: list[T], second: list[T]) -> list[T]:
     return clone(result)
 
 
-def fold[T, U](items: list[T], initial: U, step: (U, T) -> U) -> U:
+def reduce[T, U](step: (U, T) -> U, items: list[T], initial: U) -> U:
     """Apply step from left to right, starting with initial, and return the result."""
     result = initial
     for item in items:
         result = step(result, item)
-    return clone(result)
+    return result
+
+
+def _reduce[T, U](step: (U, T) -> U, mutable items: Iterator[T], initial: U) -> U:
+    """Reduce the remaining items from left to right."""
+    result = initial
+    for item in items:
+        result = step(result, item)
+    return result

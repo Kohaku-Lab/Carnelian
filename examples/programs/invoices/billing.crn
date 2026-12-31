@@ -3,7 +3,6 @@
 from std.csv import write_dicts
 from std.decimal import Decimal, parse_decimal
 from std.seq import grouped
-from std.text import pad_left, pad_right
 
 from .items import LineItem
 
@@ -76,12 +75,12 @@ def summary_table(invoices: list[Invoice]) -> str:
     cents = _cents()
     name_width = max(max(len(one.client) for one in invoices), len("Client"))
     header = (
-        f"{pad_right('Client', name_width)}  "
-        + f"{pad_left('Lines', 5)}  "
-        + f"{pad_left('Subtotal', 10)}  "
-        + f"{pad_left('Discount', 10)}  "
-        + f"{pad_left('Tax', 9)}  "
-        + f"{pad_left('Total', 10)}"
+        f"{'Client'.ljust(name_width)}  "
+        + f"{'Lines'.rjust(5)}  "
+        + f"{'Subtotal'.rjust(10)}  "
+        + f"{'Discount'.rjust(10)}  "
+        + f"{'Tax'.rjust(9)}  "
+        + f"{'Total'.rjust(10)}"
     )
     rule = "-" * len(header)
     rows = [header, rule]
@@ -99,22 +98,22 @@ def summary_table(invoices: list[Invoice]) -> str:
         grand_tax = grand_tax + one.tax
         grand_total = grand_total + one.total
         rows.append(
-            f"{pad_right(one.client, name_width)}  "
-            + f"{pad_left(str(one.lines), 5)}  "
-            + f"{pad_left(str(one.subtotal), 10)}  "
-            + f"{pad_left(str(one.discount), 10)}  "
-            + f"{pad_left(str(one.tax), 9)}  "
-            + f"{pad_left(str(one.total), 10)}"
+            f"{one.client.ljust(name_width)}  "
+            + f"{str(one.lines).rjust(5)}  "
+            + f"{str(one.subtotal).rjust(10)}  "
+            + f"{str(one.discount).rjust(10)}  "
+            + f"{str(one.tax).rjust(9)}  "
+            + f"{str(one.total).rjust(10)}"
         )
 
     rows.append(rule)
     rows.append(
-        f"{pad_right('Total', name_width)}  "
-        + f"{pad_left(str(grand_lines), 5)}  "
-        + f"{pad_left(str(grand_sub), 10)}  "
-        + f"{pad_left(str(grand_disc), 10)}  "
-        + f"{pad_left(str(grand_tax), 9)}  "
-        + f"{pad_left(str(grand_total), 10)}"
+        f"{'Total'.ljust(name_width)}  "
+        + f"{str(grand_lines).rjust(5)}  "
+        + f"{str(grand_sub).rjust(10)}  "
+        + f"{str(grand_disc).rjust(10)}  "
+        + f"{str(grand_tax).rjust(9)}  "
+        + f"{str(grand_total).rjust(10)}"
     )
     return "\n".join(rows)
 

@@ -102,7 +102,7 @@ impl File<'_> {
                 }
 
                 None => {
-                    made.public = is_public(&made.name);
+                    made.public |= is_public(&made.name);
                     own.push(made);
                     let key = name_of(&method.name, Some(class));
                     if method.is_async && self.program.needs.cancellable.contains(&key) {
