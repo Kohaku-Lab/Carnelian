@@ -65,6 +65,13 @@ impl Checker {
             self.infer_collection(&left, &right.ty, span);
             self.infer_collection(&right, &left.ty, span);
         }
+
+        if op == tree::Op::Add {
+            if let Some(t) = [&left, &right].iter().find(|e| e.ty.template_item().is_some()) {
+                self.template_not_text(t.span);
+                return self.broken();
+            }
+        }
         self.calculated(op, left, right, span)
     }
 

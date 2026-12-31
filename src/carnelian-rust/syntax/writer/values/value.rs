@@ -59,7 +59,8 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::Comprehension(one) => format!("[{}]", comprehension(one)),
         ExprKind::Generator(one) => comprehension(one),
         ExprKind::DictComprehension(one) => dict_comprehension(one),
-        ExprKind::Format(parts) => formatted(parts),
+        ExprKind::Format(parts) => formatted('f', parts),
+        ExprKind::Template(parts) => formatted('t', parts),
     }
 }
 

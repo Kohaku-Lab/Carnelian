@@ -177,7 +177,7 @@ impl Checker {
             return ExprKind::Broken;
         }
 
-        let item = fitted(item, &wanted);
+        let item = self.fit(item, &wanted);
         let is_number_in_list = matches!(of.ty, Type::List(_)) && *wanted.widened() == item.ty;
         if !wanted.takes(&item.ty) && !is_number_in_list {
             let message = format!("a {} is never in a {}", item.ty, of.ty);

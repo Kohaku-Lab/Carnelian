@@ -42,6 +42,9 @@ impl Plain<'_> {
         let line = self.places.line(self.span);
 
         match link {
+            Link::Field(name) if self.body.slots[root].ty.template_item().is_some() => {
+                self.inside(root).method(name, Vec::new())
+            }
             Link::Field(name) => {
                 let of = Box::new(self.inside(root));
                 let name = self.field(root, name);
@@ -213,7 +216,6 @@ impl Plain<'_> {
             _ => return vec![StmtKind::Value(self.no_rust("a new value further in"))],
         };
 
-        let line_of = self.places.line(self.span);
         let there = match link {
             Link::Field(name) => {
                 let of = match self.is_own_field(root, name) {
@@ -224,20 +226,18 @@ impl Plain<'_> {
             }
 
             Link::Part(at) => {
-                let of = Box::new(self.inside_changed(root));
-                Expr::Field { of, name: at.to_string() }
+                Expr::Field { of: Box::new(self.inside_changed(root)), name: at.to_string() }
             }
 
             Link::Item(at) => {
-                let of = match self.has_names(root) {
-                    true => {
-                        let at = Expr::Array(vec![self.name(*at)]).borrow();
-                        let of = self.moving(root, "items", vec![at]);
-                        Expr::BorrowMut(Box::new(of.deref()))
-                    }
-                    false => self.changed(root),
+                let of = if self.has_names(root) {
+                    let at = Expr::Array(vec![self.name(*at)]).borrow();
+                    let of = self.moving(root, "items", vec![at]);
+                    Expr::BorrowMut(Box::new(of.deref()))
+                } else {
+                    self.changed(root)
                 };
-                let args = vec![of, self.name(*at), line_of];
+                let args = vec![of, self.name(*at), self.places.line(self.span)];
                 self.help(Helper::ItemMut, args).deref()
             }
 

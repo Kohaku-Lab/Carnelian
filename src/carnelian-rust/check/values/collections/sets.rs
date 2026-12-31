@@ -2,7 +2,6 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::collections::lists::common;
-use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Comprehension, Expr, ExprKind};
 use crate::source::Span;
@@ -90,7 +89,7 @@ impl Checker {
 
     /// A value as one of a set that holds `wanted`.
     fn in_set(&mut self, value: Expr, wanted: &Type) -> Expr {
-        let value = fitted(value, wanted);
+        let value = self.fit(value, wanted);
         if *wanted == Type::Broken || wanted.takes(&value.ty) && value.ty != Type::None {
             return value;
         }

@@ -127,6 +127,8 @@ pub enum ExprKind {
     Generator(Box<Comprehension>),
     /// `f"..."`
     Format(Vec<FormatPart>),
+    /// `t"..."`
+    Template(Vec<FormatPart>),
     Lambda(Box<Lambda>),
 }
 

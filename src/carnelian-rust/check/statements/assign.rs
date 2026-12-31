@@ -2,7 +2,6 @@
 
 use crate::check::checker::Checker;
 use crate::check::flow::Binding;
-use crate::check::values::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Role, StmtKind, VarId};
 use crate::syntax::tree;
@@ -62,7 +61,7 @@ impl Checker {
         let given = value.ty.clone();
         let ty = self.type_of_name(&name.text).unwrap_or(given.clone());
 
-        let value = fitted(value, &ty);
+        let value = self.fit(value, &ty);
         if !ty.takes(&value.ty) {
             let message = format!("`{}` is {ty}, and this is {given}", name.text);
             self.wrong(Kind::Type, name.span, message);

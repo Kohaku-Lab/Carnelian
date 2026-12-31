@@ -26,6 +26,20 @@ impl Writer {
         Place { root: of, path: vec![link] }
     }
 
+    /// Carries a loan through local names, but not through a handle in a sequence.
+    pub(crate) fn note_part(&mut self, into: Slot, place: &Place) {
+        let root = &self.slots[place.root];
+        let source = match place.path.as_slice() {
+            [] => root.sequence_of,
+            [Link::Field(_)] if root.ty.template_item().is_some() => Some(place.root),
+            _ => None,
+        };
+
+        self.slots[into].sequence_of = source.or(self.slots[into].sequence_of);
+        self.slots[into].is_part |= self.is_part(place);
+        self.slots[into].is_view |= source.is_some() || self.is_lent(place);
+    }
+
     /// A value that stays the same while the place is used, also when its variable gets another one.
     fn fixed(&mut self, value: &Expr) -> Slot {
         let from = self.value(value);

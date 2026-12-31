@@ -17,6 +17,11 @@ impl Checker {
     pub fn read_only_field(&mut self, field: &Expr, span: Span) -> bool {
         let ExprKind::Field { of, name } = &field.kind else { return false };
         let Type::Class(class, _) = of.ty.bare() else { return false };
+        if class.path == Type::TEMPLATE {
+            let message = format!("`Template.{name}` is read-only");
+            self.wrong_type(span, message, "make a new template", "t\"...\"".to_owned());
+            return true;
+        }
         if !class.starts_with(ROOT) {
             return false;
         }

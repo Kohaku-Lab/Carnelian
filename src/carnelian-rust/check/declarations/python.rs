@@ -233,8 +233,7 @@ impl Checker {
                 self.wrong_type(span, message, "take or give these", "bytes".to_owned());
             }
 
-            Type::List(item) | Type::Maybe(item) => self.goes_to_python(item, span),
-            Type::Set(item) => self.goes_to_python(item, span),
+            Type::List(x) | Type::Maybe(x) | Type::Set(x) => self.goes_to_python(x, span),
             Type::Tuple(parts) => parts.iter().for_each(|part| self.goes_to_python(part, span)),
             Type::Dict(key, value) => {
                 self.goes_to_python(key, span);
@@ -269,11 +268,13 @@ impl Checker {
 
     /// Checks that an `export` line shows a class.
     fn is_marked(&mut self, name: &str, span: Span) {
+        if name == Type::TEMPLATE {
+            let why = "Template cannot cross the Python boundary".to_owned();
+            return self.wrong_type(span, why, "make the template inside", "t\"...\"".to_owned());
+        }
         if self.pythons.contains(name) {
             return;
         }
-
-        // What the Rust of the project declares has no wrapper that Carnelian could make.
         if is_of_project(name) {
             let message = format!("Python cannot take or give `{}`, a type of Rust", short(name));
             let write = "class Order:".to_owned();
@@ -287,7 +288,6 @@ impl Checker {
             return self.wrong_type(span, message, "use a type Python knows", write);
         }
 
-        // The class of another file belongs into a line there.
         let is_near = name.contains("::");
         let before = if is_near { &[][..] } else { self.shown.as_slice() };
         let before: String = before.iter().map(|one| format!("{one}, ")).collect();

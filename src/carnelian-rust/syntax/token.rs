@@ -17,6 +17,8 @@ pub enum Kind {
     Bytes(Vec<u8>),
     /// `f"`
     FormatBegin,
+    /// `t"`
+    TemplateBegin,
     /// `{` in such a text
     FormatOpen,
     /// The spelling shown by `=`, the `!r` conversion and the spec after `:`.
@@ -109,6 +111,7 @@ impl Kind {
         match self {
             Kind::Word(text) | Kind::Int(text) | Kind::Float(text) => format!("`{text}`"),
             Kind::Text(_) | Kind::FormatBegin | Kind::FormatEnd => "a text".to_owned(),
+            Kind::TemplateBegin => "a template".to_owned(),
             Kind::Bytes(_) => "bytes".to_owned(),
             Kind::FormatOpen => "`{`".to_owned(),
             Kind::FormatClose { .. } => "`}`".to_owned(),

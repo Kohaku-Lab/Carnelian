@@ -33,6 +33,132 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_templates_hold_values_across_files(folder: Path):
+    """Segments include both ends, and each value is evaluated once in source order."""
+    (folder / "labels.crn").write_text(
+        '''trait Named:
+    def label(self) -> str
+
+
+def show(page: Template[any Named]):
+    for value in page.values:
+        print(value.label())
+
+
+def title(n: int) -> Template[int | str]:
+    return t"""{{
+{n}{'tea'}
+}}"""
+''',
+        encoding="utf-8",
+    )
+    program = """from .labels import Named, show, title
+
+
+class Count(Named):
+    n: int
+
+    def label(self) -> str:
+        return str(self.n)
+
+
+def number(n: int) -> int:
+    print(n)
+    return n
+
+
+def main():
+    page = t"{number(2)}{number(1)}{3.5}{None}"
+    print(page.strings, page.values)
+    label = title(3)
+    print(label.strings, label.values)
+    print(t"{label.values[0]}{1}".values)
+    xs = []
+    nested: Template[list[int]] = t"{xs}"
+    print(nested.values)
+    empty: Template[str] = t"menu"
+    print(empty.strings, empty.values)
+    show(t"{Count(4)}")
+"""
+    expected = (
+        "2\n1\n['', '', '', '', ''] [2, 1, 3.5, None]\n"
+        "['{\\n', '', '\\n}'] [3, 'tea']\n[3, 1]\n[[]]\n['menu'] []\n4\n"
+    )
+    assert run(folder, program) == (0, expected, "")
+
+
+def test_optional_values_convert_only_when_present(folder: Path):
+    """A conversion through a trait uses the same rule in calls, defaults and templates."""
+    program = """trait Named:
+    def name(self) -> str
+
+
+implement Named for int:
+    def name(self) -> str:
+        return str(self)
+
+
+def read(n: int) -> int | None:
+    print(n)
+    return None if n == 0 else n
+
+
+class Row:
+    value: any Named | None = read(9)
+
+
+def show(one: any Named | None) -> str:
+    return "-" if one is None else one.name()
+
+
+def label(one: int | None) -> any Named | None:
+    return one
+
+
+def example(n: int | None):
+    page: Template[any Named | None] = t"{n}"
+    xs: list[any Named | None] = [n]
+    xs.append(n)
+    row = Row(n)
+    print(show(page.values[0]), show(row.value), show(xs[1]), show(label(n)))
+    value: float | None = n
+    print(value)
+
+
+def main():
+    example(7)
+    example(None)
+    print(show(read(4)), show(read(0)), show(Row().value))
+"""
+    expected = "7 7 7 7\n7.0\n- - - -\nNone\n4\n0\n9\n4 - 9\n"
+    assert run(folder, program) == (0, expected, "")
+
+
+def test_template_holes_keep_the_original_objects(folder: Path):
+    """Changing a slot leaves the old handle with the template; a deep copy shares nothing."""
+    program = """class Player:
+    hp: int
+
+
+def replace_first(mutable xs: list[Player]) -> Player:
+    xs[0] = Player(2)
+    return xs[0]
+
+
+def main():
+    one = Player(1)
+    xs = [one]
+    p = t"{xs[0]}{replace_first(xs)}{one}"
+    q = clone(p)
+    q.values[0].hp += 4
+    items = list(p.values)
+    items[0].hp += 2
+    items[0] = Player(9)
+    print(p.values[0].hp, p.values[1].hp, q.values[2].hp, one.hp)
+"""
+    assert run(folder, program) == (0, "3 2 5 3\n", "")
+
+
 def test_url_edits_with_unit_errors(folder: Path):
     """Normalize a link in place and stop at the call that rejects an edit."""
     program = """from rust.url import Url

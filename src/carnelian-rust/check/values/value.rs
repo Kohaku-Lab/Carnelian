@@ -4,7 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::flow::canonical_place;
 use crate::check::near::bare_builtin;
 use crate::check::values::calls::widened;
-use crate::check::values::fitting::{fitted, owning};
+use crate::check::values::fitting::owning;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
@@ -45,7 +45,7 @@ impl Checker {
         }
         self.infer_collection(&value, wanted.bare(), value.span);
         let value = self.tuple_as(value, wanted.bare());
-        let value = self.as_function(fitted(self.as_any(value, wanted), wanted), wanted);
+        let value = self.fit(value, wanted);
 
         if !wanted.takes(&value.ty) {
             let before = self.found.len();
@@ -77,6 +77,8 @@ impl Checker {
                 let why = "a writable collection needs the same item type";
                 self.wrong(Kind::Type, value.span, format!("{}; {why}", differs(&value.ty)));
             }
+            (ty, Type::Str) if ty.template_item().is_some() => self.need_template(value, ty),
+            (Type::Str, ty) if ty.template_item().is_some() => self.template_not_text(value.span),
 
             (_, Type::Function(_)) if !matches!(wanted, Type::Function(_)) => self.is_called(value),
             (Type::Class(name, _), Type::Class(given, _)) if self.is_kind_of(given, name) => {
@@ -267,6 +269,7 @@ impl Checker {
                 self.dict_comprehension(&one.key, &one.value, &one.each, inside, span)
             }
             tree::ExprKind::Format(parts) => self.formatted(parts),
+            tree::ExprKind::Template(parts) => self.template(parts, inside, span),
             _ => unreachable!("only values that are made of others come here"),
         }
     }

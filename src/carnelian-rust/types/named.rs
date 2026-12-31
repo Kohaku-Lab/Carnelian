@@ -81,6 +81,30 @@ pub struct Named {
 }
 
 impl Type {
+    /// The class that holds the literal segments and values of a template.
+    pub const TEMPLATE: &'static str = "carnelian_std::Template";
+
+    /// A template with one type for all its holes.
+    pub fn template(item: Type) -> Type {
+        Type::Class(ClassName::of(Self::TEMPLATE, false, &Default::default()), vec![item])
+    }
+
+    /// The value type of a template.
+    pub fn template_item(&self) -> Option<&Type> {
+        match self {
+            Type::Class(name, args) if name.path == Self::TEMPLATE => args.first(),
+            _ => None,
+        }
+    }
+
+    /// Whether this type can be one member of a closed union.
+    pub fn union_member(&self) -> bool {
+        self.is_number()
+            || matches!(self, Type::Bool | Type::Str | Type::Bytes)
+            || matches!(self, Type::Enum(one) if one.members.is_empty())
+            || matches!(self, Type::Class(_, args) if args.is_empty())
+    }
+
     /// The alternatives when the type is a union.
     pub fn union(&self) -> Option<&Named> {
         match self {

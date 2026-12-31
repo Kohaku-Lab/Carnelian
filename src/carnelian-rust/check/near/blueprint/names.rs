@@ -10,7 +10,7 @@ use crate::types::builtins::{Function, ERRORS};
 use crate::types::{short, Size, Type};
 
 /// The collections, which are types and functions.
-const COLLECTIONS: [&str; 4] = ["list", "dict", "set", "tuple"];
+const COLLECTIONS: [&str; 5] = ["list", "dict", "set", "tuple", "Template"];
 
 /// Writes where each name comes from that is not given in the class itself.
 pub struct Qualify<'a> {

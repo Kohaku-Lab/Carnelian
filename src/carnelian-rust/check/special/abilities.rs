@@ -58,11 +58,15 @@ impl Checker {
                     return false;
                 }
                 seen.push(name.clone());
+
                 let fields = self.heads.get(&name).into_iter().flat_map(|head| &head.params);
                 let heads = self.variants.get(&name).into_iter().flatten();
                 let parts = heads.flat_map(|(_, head)| &head.params);
                 let mut all = fields.chain(parts).map(|one| self.inside(ty, &one.ty));
-                all.all(|one| matches!(one, Type::Param(_)) || self.is_comparable(&one, seen))
+                let equal =
+                    all.all(|one| matches!(one, Type::Param(_)) || self.is_comparable(&one, seen));
+                seen.pop();
+                equal
             }
 
             _ => true,

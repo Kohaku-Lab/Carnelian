@@ -3,7 +3,6 @@
 use std::collections::HashSet;
 
 use crate::check::checker::Checker;
-use crate::check::values::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, Role, Slot, StmtKind};
 use crate::source::Span;
@@ -152,7 +151,7 @@ impl Checker {
         }
 
         let given = part.ty.clone();
-        let part = fitted(part, &target.ty);
+        let part = self.fit(part, &target.ty);
         if !target.ty.takes(&part.ty) {
             let message = format!("`{}` is {}, and this is {given}", write_value(place), target.ty);
             self.wrong(Kind::Type, place.span, message);

@@ -54,7 +54,7 @@ pub fn visit_expr(expr: &mut Expr, visit: &mut impl VisitMut) {
         | ExprKind::Generator(one)
         | ExprKind::SetComprehension(one) => visit_comp(one, visit),
         ExprKind::DictComprehension(one) => visit_dict_comp(one, visit),
-        ExprKind::Format(parts) => visit_format(parts, visit),
+        ExprKind::Format(parts) | ExprKind::Template(parts) => visit_format(parts, visit),
     }
     visit.leave_expr(expr);
 }

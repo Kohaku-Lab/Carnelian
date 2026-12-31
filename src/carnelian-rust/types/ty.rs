@@ -47,9 +47,9 @@ pub enum Type {
 
 impl Type {
     /// The names of all types that no program has to declare.
-    pub const NAMES: [&'static str; 20] = [
-        "int", "bigint", "float", "bool", "str", "bytes", "list", "dict", "set", "tuple", "None",
-        "i8", "i16", "i32", "u8", "u16", "u32", "u64", "usize", "f32",
+    pub const NAMES: [&'static str; 21] = [
+        "int", "bigint", "float", "bool", "str", "bytes", "list", "dict", "set", "tuple",
+        "Template", "None", "i8", "i16", "i32", "u8", "u16", "u32", "u64", "usize", "f32",
     ];
 
     /// The type with this name, if it stands alone without brackets.

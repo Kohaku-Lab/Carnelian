@@ -1,0 +1,21 @@
+"""Escape text inside HTML elements, leaving the tags alone."""
+
+
+def escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def html(page: Template[str | int]) -> str:
+    parts: list[str] = []
+    for text, value in zip(page.strings, page.values):
+        parts.append(text)
+        parts.append(escape(str(value)))
+    # The closing tag comes after the last value.
+    parts.append(page.strings[-1])
+    return "".join(parts)
+
+
+def main():
+    title = "Tea & <milk>"
+    count = 2
+    print(html(t"<p>{title}: {count}</p>"))

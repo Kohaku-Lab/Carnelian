@@ -248,6 +248,10 @@ impl Checker {
     pub fn is_not_shown_only(&mut self, place: &Expr, span: Span) {
         let mut here = place;
         while let Some(of) = here.part_of() {
+            // A template keeps the original objects, not frozen copies.
+            if !std::ptr::eq(place, here) && of.ty.template_item().is_some() {
+                return;
+            }
             if self.read_only_field(here, span) {
                 return;
             }

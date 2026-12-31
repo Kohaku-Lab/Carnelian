@@ -1,0 +1,66 @@
+main.crn:10:17: type: the template holds int, and this is str
+   |
+10 |     page(t"{n} {'tea'}")
+   |                 ^^^^^
+
+main.crn:11:10: type: Template[int] keeps its values separate, but this is str
+   |
+11 |     page("tea")
+   |          ^^^^^
+   = use a template: t"..."
+
+main.crn:12:10: type: Template[int] keeps its values separate, but this is str
+   |
+12 |     page(f"{n}")
+   |          ^^^^^^
+   = use a template: t"..."
+
+main.crn:13:10: type: a template keeps its values separate; this needs str
+   |
+13 |     text(t"{n}")
+   |          ^^^^^^
+   = format the values: f"..."
+
+main.crn:14:11: type: a template keeps its values separate; this needs str
+   |
+14 |     print(t"{n}")
+   |           ^^^^^^
+   = format the values: f"..."
+
+main.crn:15:11: type: a template keeps its values separate; this needs str
+   |
+15 |     print(t"{n}" + "!")
+   |           ^^^^^^
+   = format the values: f"..."
+
+main.crn:16:13: type: nothing says what the template holds
+   |
+16 |     empty = t"hello"
+   |             ^^^^^^^^
+   = say it with the name: page: Template[str] = t"..."
+   = if you need text:     f"..."
+
+main.crn:17:12: type: nothing says what the template holds
+   |
+17 |     none = t"{None}"
+   |            ^^^^^^^^^
+   = say it with the name: page: Template[str | None] = t"..."
+   = if you need text:     f"..."
+
+main.crn:22:5: type: `Template.strings` is read-only
+   |
+22 |     body.strings.append("extra")
+   |     ^^^^^^^^^^^^
+   = make a new template: t"..."
+
+main.crn:23:5: type: `Template.values` is read-only
+   |
+23 |     body.values[0] = 2
+   |     ^^^^^^^^^^^^^^
+   = make a new template: t"..."
+
+main.crn:24:5: type: `Template.strings` is read-only
+   |
+24 |     body.strings = ["changed"]
+   |     ^^^^^^^^^^^^
+   = make a new template: t"..."

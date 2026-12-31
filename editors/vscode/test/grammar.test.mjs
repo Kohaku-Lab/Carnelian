@@ -98,6 +98,11 @@ test("a value in a text is a value", () => {
   assert.equal(pieces(line)[0].at(-1).scopes.length, 1);
 });
 
+test("a template keeps its values separate", () => {
+  assert.equal(scope('page: Template[int] = t"{count()}"', "Template"), "support.type");
+  assert.equal(scope('t"""one\n{count()}\ntwo"""', "count"), "entity.name.function.call");
+});
+
 test("a function decorator has a name", () => {
   assert.equal(scope("@trace", "trace"), "entity.name.function.decorator");
 });

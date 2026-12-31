@@ -1,0 +1,4 @@
+def conversions(n: int):
+    print(t"{n!r}")
+    print(t"{n:.2f}")
+    print(t"{n=}")

@@ -1,7 +1,6 @@
 //! The object that `__init__` makes.
 
 use crate::check::checker::Checker;
-use crate::check::values::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
@@ -67,7 +66,7 @@ impl Checker {
     /// The value for a field in `__init__`.
     pub fn for_field(&mut self, value: &tree::Expr, ty: &Type) -> Expr {
         let value = self.value_as(value, Some(ty));
-        let value = fitted(self.as_any(value, ty), ty);
+        let value = self.fit(value, ty);
         if !ty.takes(&value.ty) {
             let message = format!("this field is {ty}, and this is {}", value.ty);
             self.wrong(Kind::Type, value.span, message);

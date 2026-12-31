@@ -12,6 +12,7 @@ mod records;
 #[cfg(feature = "serde")]
 mod serialization;
 mod set;
+mod template;
 
 #[cfg(feature = "bigint")]
 pub mod bigint;
@@ -45,3 +46,4 @@ pub use once::Once;
 pub use records::{FieldError, FromJson, JsonReader, JsonToken, JsonWriter, ToJson};
 pub use set::{IntoMembers, Members, Set};
 pub use shared::plain::{List, Shared};
+pub use template::Template;

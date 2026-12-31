@@ -1,0 +1,20 @@
+def return_values(p: Template[int]) -> list[int]:
+    return p.values
+
+
+def changed(p: Template[int]):
+    values = p.values
+    alias = values
+    alias.append(2)
+
+
+def rebound():
+    p = t"{1}"
+    values = p.values
+    p = t"{2}"
+    print(values)
+
+
+def select(p: Template[int], q: Template[int], flag: bool):
+    s = p.values if flag else q.values
+    print(s)

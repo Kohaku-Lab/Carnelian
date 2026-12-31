@@ -1,11 +1,24 @@
 //! The one name for a list item that lives only for this round of a loop.
 
+use crate::contracts::Use;
 use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::ranges::Range;
 use crate::homes::choosing::touching::{reaches, with_slots};
+use crate::homes::choosing::uses::Want;
 use crate::homes::held::{Kind, Layer};
-use crate::steps::{Does, Link, Slot, Step};
+use crate::steps::{Body, Does, Link, Slot, Step};
 use crate::types::Type;
+
+/// What was made for somebody to have alone goes to him as it is.
+pub(super) fn take_fresh(body: &Body, wants: &mut [(Slot, Want)]) {
+    for (slot, want) in wants {
+        let kept = &body.slots[*slot];
+        let is_for_one = kept.is_own && kept.given.is_none() && kept.name.is_none();
+        if is_for_one && matches!(want, Want::Use(Use::Keep | Use::Reuse)) {
+            *want = Want::Use(Use::Take);
+        }
+    }
+}
 
 /// Whether an exclusive reference can stand for the item until the end of each round.
 pub fn alone(of: &Deciding, item: Slot, range: Range) -> bool {

@@ -95,7 +95,7 @@ impl Reader<'_> {
         for token in &tokens {
             // A text with values in it is one piece.
             match token.kind {
-                Token::FormatBegin => formats.push(token.span.start),
+                Token::FormatBegin | Token::TemplateBegin => formats.push(token.span.start),
                 Token::FormatEnd => {
                     let start = formats.pop().unwrap_or(token.span.start);
                     if formats.is_empty() {

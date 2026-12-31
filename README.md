@@ -464,6 +464,7 @@ The language, one topic in each file, in reading order:
 | [Choices](examples/language/choices/choices.crn) | `if`, `and` and `or`, what counts as true |
 | [Loops](examples/language/loops/loops.crn) | `for`, `while`, `range`, `enumerate`, `zip` |
 | [Texts](examples/language/texts/texts.crn) | f-strings, taking texts apart and together |
+| [Templates](examples/language/templates/templates.crn) | escape values in HTML without escaping the tags |
 | [Lists](examples/language/lists/lists.crn) | comprehensions, slices, sorting, sums |
 | [Tuples](examples/language/tuples/tuples.crn) | several values at once, and names for their parts |
 | [Dicts](examples/language/dicts/dicts.crn) | looking up, counting, grouping |

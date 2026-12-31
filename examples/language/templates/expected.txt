@@ -1,0 +1,1 @@
+<p>Tea &amp; &lt;milk&gt;: 2</p>

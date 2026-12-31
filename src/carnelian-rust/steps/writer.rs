@@ -93,6 +93,7 @@ impl Writer {
             is_view: var.is_view,
             is_own: var.role == Role::Param(Mode::Take) && var.ty.can_be_own(),
             is_part: false,
+            sequence_of: None,
             lent_by: None,
         });
 
@@ -146,8 +147,7 @@ impl Writer {
     /// A slot for something of this kind.
     pub fn slot_of(&mut self, ty: Type, kind: Kind, changes: bool) -> Slot {
         let ty = ty.held().clone();
-        let (is_view, is_own, is_part) = (false, false, false);
-        let given = None;
+        let (is_view, is_own, is_part, given) = (false, false, false, None);
         self.slots.push(Kept {
             name: None,
             ty,
@@ -159,6 +159,7 @@ impl Writer {
             is_view,
             is_own,
             is_part,
+            sequence_of: None,
             lent_by: None,
         });
         self.slots.len() - 1
@@ -204,7 +205,7 @@ impl Writer {
     }
 
     /// Whether a place is right inside of a list or a dict that has its things itself.
-    fn is_part(&self, place: &Place) -> bool {
+    pub(super) fn is_part(&self, place: &Place) -> bool {
         let root = &self.slots[place.root];
 
         match place.path.last() {
@@ -219,14 +220,14 @@ impl Writer {
     }
 
     /// Whether a place is that of something lent. A value or a pointer that stands in it is as good as any other.
-    fn is_lent(&self, place: &Place) -> bool {
+    pub(super) fn is_lent(&self, place: &Place) -> bool {
         let root = &self.slots[place.root];
         let is_inside = match place.path.as_slice() {
             [] | [Link::Known] => true,
             [Link::Item(_)] => !(root.is_part || root.ty.has_own_parts()) || self.is_part(place),
             _ => false,
         };
-        is_inside && root.is_view && root.given.is_none()
+        is_inside && root.is_view && root.given.is_none() && root.sequence_of.is_none()
     }
 
     /// The next step. Behind one that goes away there is none.
@@ -238,8 +239,7 @@ impl Writer {
             }
 
             Step::Name { into, place } => {
-                self.slots[into].is_part |= self.is_part(&place);
-                self.slots[into].is_view |= self.is_lent(&place);
+                self.note_part(into, &place);
                 Step::Name { into, place }
             }
 

@@ -3,8 +3,8 @@
 use crate::syntax::tree::FormatPart;
 use crate::syntax::writer::values::value::{escaped, value};
 
-/// `f"..."`.
-pub fn formatted(parts: &[FormatPart]) -> String {
+/// A formatted text or a template.
+pub fn formatted(prefix: char, parts: &[FormatPart]) -> String {
     let inner: String = parts
         .iter()
         .map(|part| match part {
@@ -21,5 +21,5 @@ pub fn formatted(parts: &[FormatPart]) -> String {
         })
         .collect();
 
-    format!("f\"{inner}\"")
+    format!("{prefix}\"{inner}\"")
 }

@@ -1,0 +1,23 @@
+main.crn:2:5: type: this sequence borrows the template
+  |
+2 |     return p.values
+  |     ^^^^^^^^^^^^^^^
+  = keep a list instead: list(p.values)
+
+main.crn:8:5: type: the sequences of a template are read-only
+  |
+8 |     alias.append(2)
+  |     ^^^^^^^^^^^^^^^
+  = change a new list instead: list(alias)
+
+main.crn:13:5: type: this sequence borrows the template
+   |
+13 |     values = p.values
+   |     ^^^^^^^^^^^^^^^^^
+   = keep a list instead: values = list(p.values)
+
+main.crn:19:9: type: this sequence borrows the template
+   |
+19 |     s = p.values if flag else q.values
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = copy just the selected sequence: s = list(p.values) if flag else list(q.values)

@@ -1,0 +1,24 @@
+def page(body: Template[int]):
+    print(body.values)
+
+
+def text(message: str):
+    print(message)
+
+
+def mistakes(n: int):
+    page(t"{n} {'tea'}")
+    page("tea")
+    page(f"{n}")
+    text(t"{n}")
+    print(t"{n}")
+    print(t"{n}" + "!")
+    empty = t"hello"
+    none = t"{None}"
+
+
+def immutable():
+    body = t"{1}"
+    body.strings.append("extra")
+    body.values[0] = 2
+    body.strings = ["changed"]

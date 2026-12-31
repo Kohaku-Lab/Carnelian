@@ -5,8 +5,9 @@ use crate::syntax::token::Kind;
 use crate::syntax::tree::FormatPart;
 
 impl Parser {
-    /// Reads the parts of one `f"..."`.
+    /// Reads the parts of one formatted text or template.
     pub fn format_parts(&mut self) -> Parsed<Vec<FormatPart>> {
+        let template = self.here().kind == Kind::TemplateBegin;
         self.step();
 
         let mut parts = Vec::new();
@@ -25,6 +26,12 @@ impl Parser {
                         return self
                             .fail_here(format!("the value should end here; here is {said}"));
                     };
+
+                    if template && (debug.is_some() || repr || spec.is_some()) {
+                        return self.fail_here(
+                            "a template passes values as they are; write just `{value}`",
+                        );
+                    }
                     self.step();
                     parts.push(FormatPart::Value { value, debug, repr, spec });
                 }

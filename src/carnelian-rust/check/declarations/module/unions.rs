@@ -16,9 +16,7 @@ impl Checker {
             match &ty {
                 Type::Broken => return Type::Broken,
                 Type::Enum(one) if !one.members.is_empty() => members.extend(one.members.clone()),
-                kind if kind.is_number() => members.push(ty),
-                Type::Bool | Type::Str | Type::Bytes | Type::Enum(_) => members.push(ty),
-                Type::Class(_, args) if args.is_empty() => members.push(ty),
+                kind if kind.union_member() => members.push(ty),
 
                 _ => {
                     self.wrong(
@@ -31,9 +29,13 @@ impl Checker {
             }
         }
 
+        self.closed_union(members, written.name.span)
+    }
+
+    /// A union of checked types, including one inferred from the values of a template.
+    pub fn closed_union(&mut self, mut members: Vec<Type>, span: Span) -> Type {
         members.sort_by_cached_key(|ty| (ty.key().map(|_| ty.tag()), ty.clone()));
         let tags: Vec<_> = members.iter().map(Type::tag).collect();
-        let span = written.name.span;
         for (i, tag) in tags.iter().enumerate() {
             if tags[..i].contains(tag) {
                 self.wrong(Kind::Type, span, format!("the union names {} twice", members[i]));

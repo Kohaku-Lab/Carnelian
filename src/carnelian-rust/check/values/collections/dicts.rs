@@ -2,7 +2,6 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::collections::lists::common;
-use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -53,7 +52,7 @@ impl Checker {
 
     /// A key or a value of a dict, where `wanted` belongs. `what` begins the message.
     fn entry(&mut self, value: Expr, wanted: &Type, what: &str) -> Expr {
-        let value = self.as_function(fitted(value, wanted), wanted);
+        let value = self.fit(value, wanted);
         if *wanted == Type::Broken || wanted.takes(&value.ty) && value.ty != Type::None {
             return value;
         }
