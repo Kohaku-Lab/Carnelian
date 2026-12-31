@@ -171,11 +171,12 @@ pub fn top_names(users: &crn::Shared<Vec<UserRef>>, limit: i64) -> crn::Shared<V
         |u| u.borrow().score,
         |a, b| crn::order(*b, *a, 9),
     );
-    let t25: Vec<String> = crn::slice(&active, 0, limit)
-        .iter()
-        .map(|u| u.borrow().name.clone())
-        .collect();
-    crn::shared(t25)
+    crn::shared(
+        crn::slice(&active, 0, limit)
+            .iter()
+            .map(|u| u.borrow().name.clone())
+            .collect(),
+    )
 }
 ```
 

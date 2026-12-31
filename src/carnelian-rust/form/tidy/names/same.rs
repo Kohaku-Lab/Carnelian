@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::form::cases::with_word;
+use crate::form::cases::{said_once_in, with_word};
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::form::tidy::going::{rename, times};
 use crate::types::rust::{choose, RustKind};
@@ -81,7 +81,7 @@ fn in_pattern(pattern: &mut String, body: &mut [Stmt]) {
             continue;
         }
         rename(body, &name, &short);
-        *pattern = with_word(pattern, &name, &short);
+        *pattern = said_once_in(&with_word(pattern, &name, &short), &short);
     }
 }
 

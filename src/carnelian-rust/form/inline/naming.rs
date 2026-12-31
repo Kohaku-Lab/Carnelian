@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
-use crate::form::cases::with_word;
-use crate::form::inline::said::said_once;
+use crate::form::cases::{said_once_in, with_word};
+use crate::form::inline::values::said::said_once;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// Lets the loops in these lines name what they get.
@@ -61,8 +61,7 @@ fn takes_parts(pattern: &mut String, body: &mut Vec<Stmt>, once: &HashSet<String
         }
 
         // A field that has the name already needs it only once.
-        *pattern = changed.replace(&format!(" {name}: {name},"), &format!(" {name},"));
-        *pattern = pattern.replace(&format!(" {name}: {name} }}"), &format!(" {name} }}"));
+        *pattern = said_once_in(&changed, name);
         body.remove(at);
     }
 }

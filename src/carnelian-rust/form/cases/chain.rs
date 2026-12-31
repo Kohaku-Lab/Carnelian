@@ -238,6 +238,12 @@ pub fn with_word(text: &str, from: &str, to: &str) -> String {
     out
 }
 
+/// A pattern in which a field with the name of its part says it once.
+pub fn said_once_in(pattern: &str, name: &str) -> String {
+    let comma = pattern.replace(&format!(" {name}: {name},"), &format!(" {name},"));
+    comma.replace(&format!(" {name}: {name} }}"), &format!(" {name} }}"))
+}
+
 /// Whether a line only leaves the block with this label.
 fn is_leave(label: &str, line: &Stmt) -> bool {
     matches!(&line.kind, StmtKind::Value(Expr::Leave { label: to, value: None }) if to == label)

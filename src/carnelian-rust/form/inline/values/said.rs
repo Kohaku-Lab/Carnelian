@@ -44,7 +44,9 @@ fn count(lines: &mut [Stmt], said: &mut HashMap<String, usize>) {
             StmtKind::Rust(text) | StmtKind::RustInText(text) => words(text, said),
 
             StmtKind::Match { takes, arms, .. } => {
-                takes.iter().for_each(|text| words(text, said));
+                // One that begins here is no use of it.
+                let uses = takes.iter().filter(|text| !text.starts_with("let "));
+                uses.for_each(|text| words(text, said));
                 // A pattern gives names, and uses none.
                 for arm in arms {
                     arm.guard.iter().for_each(|guard| count_value(guard, said));

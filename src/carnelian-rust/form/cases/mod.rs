@@ -12,6 +12,6 @@ mod choices;
 mod narrow;
 mod variants;
 
-pub use chain::{cases, with_word};
+pub use chain::{cases, said_once_in, with_word};
 pub use choices::choices;
 pub use narrow::narrow;

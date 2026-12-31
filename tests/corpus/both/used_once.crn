@@ -1,0 +1,175 @@
+"""Values that are used once, where they stand, and those that may not go there."""
+
+
+class Counter:
+    size: int
+    names: list[str]
+
+    def grow(mutable self) -> int:
+        self.size += 1
+        self.names.append(f"n{self.size}")
+        return self.size
+
+    def is_big(self) -> bool:
+        return self.size > 2
+
+
+class Loud:
+    word: str
+
+    def __repr__(self) -> str:
+        print(f"shows {self.word}")
+        return f"<{self.word}>"
+
+
+class Pair:
+    left: Loud
+    right: Loud
+
+
+class Node:
+    value: int
+    next: Node | None
+
+
+class Act:
+    run: (int) -> int
+
+
+def said(word: str) -> str:
+    print(f"says {word}")
+    return word
+
+
+def is_even(number: int) -> bool:
+    print(f"asks {number}")
+    return number % 2 == 0
+
+
+def half(number: int) -> float:
+    print(f"halves {number}")
+    return number / 2
+
+
+def boxed[T](items: list[T]) -> list[list[T]]:
+    return [items]
+
+
+def first[T](rows: list[list[T]]) -> T:
+    return rows[0][0]
+
+
+def kept[T](item: T) -> list[T]:
+    return [item]
+
+
+def at(items: list[int], place: int) -> int:
+    return items[place]
+
+
+def tries(act: () -> int) -> str:
+    return str(act() + act())
+
+
+def adder(step: int) -> (int) -> int:
+    return lambda number: number + step
+
+
+def order_of_print():
+    """What is worked out first is said first, and only then everything becomes text."""
+    counter = Counter(1, [])
+    print(counter.size, counter.grow(), counter.size, counter.is_big())
+    print(is_even(2), half(3), is_even(5), half(4))
+    print([str(Loud("a")), said("b"), str(Loud("c"))])
+    print(f"{Loud('d')} {said('e')} {is_even(4)}")
+    print(len(counter.names), counter.grow(), len(counter.names))
+
+
+def add(mutable items: list[int]) -> int:
+    items.append(len(items))
+    return len(items)
+
+
+def changed_later():
+    """A list shows what it became by the time that all is worked out."""
+    rows = [5]
+    print(rows, add(rows), rows)
+    print(rows, len(rows), rows.pop(), rows, [add(rows), 0])
+    print(f"{rows} {add(rows)} {rows}")
+    whole = [rows]
+    print(whole, add(rows), rows == [5], add(rows) > 3, whole)
+
+
+def lists():
+    """Items keep their type, wherever a list of them goes."""
+    big = 3000000000
+    rows = [[1], [2, big]]
+    print(rows, first(boxed([2, 3])) * big, first([[7], [8]]) * big)
+    print(boxed([5]), kept(kept(1)), kept([1.5]), len(boxed([big])))
+    none: list[list[int]] = [[], []]
+    none[0].append(4)
+    print(none, [[""], []], kept(("a", 1)))
+    pairs = [Pair(Loud("x"), Loud("y"))]
+    print(len(pairs), pairs[0].left.word)
+
+
+def functions():
+    """A function keeps what it was made with, and nothing in it runs before it is called."""
+    acts: list[(int) -> int] = []
+    for step in [1, 2]:
+        acts.append(adder(step))
+    acts.append(lambda number: number * 3)
+    print([act(5) for act in acts])
+
+    names = ["a", "b"]
+    sizes: list[() -> int] = [lambda: len(names), lambda: 7]
+    print(names, [size() for size in sizes])
+
+    counter = Counter(0, [])
+    grown = counter.grow()
+    print(tries(lambda: grown), counter.size)
+    print(Act(lambda number: number - grown).run(10), tries(lambda: counter.grow()), counter.size)
+
+
+def nodes():
+    """A name gets what it leads to itself."""
+    current = Node(1, Node(2, Node(3, None)))
+    total = current.value
+    while current.next is not None:
+        current = current.next
+        total += current.value
+    print(total, current.value)
+
+    rows = [[3, 1], [1, 2], [2, 3]]
+    rows.sort(key=lambda row: row[0])
+    print(rows)
+    rows.sort(key=lambda row: said(str(row[1])))
+    print(rows)
+
+
+def labels() -> list[str]:
+    """What a function gives may come from what ends with it."""
+    counter = Counter(3, ["z"])
+    counter.grow()
+    return [name + "!" for name in counter.names]
+
+
+def stops(place: int):
+    """The first thing that is wrong is the one that stops."""
+    try:
+        words = ["1", "x"]
+        print(is_even(place), int(words[place]), half(place))
+    except ParseError:
+        print("no number")
+
+
+def main():
+    order_of_print()
+    changed_later()
+    lists()
+    functions()
+    nodes()
+    print(labels())
+    stops(0)
+    stops(1)
+    print(at([1, 2], 1), at([3], 0))
