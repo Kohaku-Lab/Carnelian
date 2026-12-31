@@ -1457,10 +1457,13 @@ def main():
         "  main.crn:4, in countdown\n"
         "  main.crn:4, in countdown\n"
         "  main.crn:4, in countdown\n"
-        "  ... (previous line repeated 3 more times)\n"
+        "  [Previous line repeated 3 more times]\n"
         "  main.crn:3, in countdown\n"
         "main.crn:3: zero\n"
     )
+
+    _, _, err = run(folder, recursive.replace("countdown(6)", "countdown(4)"))
+    assert "\n  [Previous line repeated 1 more time]\n" in err
 
 
 def test_a_change_of_what_is_lent_stops_with_its_line(folder: Path):
