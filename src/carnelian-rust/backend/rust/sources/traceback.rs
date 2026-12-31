@@ -153,12 +153,18 @@ pub fn collect<'a>(trace: &str, map: &'a str) -> Vec<Entry<'a>> {
     found
 }
 
-/// Whether a line of a backtrace names a closure: `{{closure}}`, `{closure#0}`, or `closure$0` on Windows.
+/// Whether a line of a backtrace, such as `3: deep::{closure#0}`, names a closure: `{{closure}}`, `{closure#0}`, or
+/// `closure$0` on Windows. The path before it may be missing, and types may follow in `<...>`.
 fn is_closure(symbol: &str) -> bool {
-    let own = symbol.split('<').next().unwrap_or(symbol);
-    symbol.ends_with("{{closure}}")
-        || symbol.rsplit("::").next().is_some_and(|name| name.starts_with("{closure#"))
-        || own.rsplit("::").next().is_some_and(|name| name.starts_with("closure$"))
+    let path = symbol.split_once(": ").map_or(symbol, |(_, path)| path);
+    let without_types = path.split('<').next().unwrap_or(path);
+
+    // A function that takes a closure has the name of the closure among its types: `run::<main::{closure#0}>`.
+    let is_number = |text: &str| !text.is_empty() && text.bytes().all(|one| one.is_ascii_digit());
+    [path, without_types].iter().filter_map(|path| path.rsplit("::").next()).any(|name| {
+        let number = name.strip_prefix("{closure#").and_then(|rest| rest.strip_suffix('}'));
+        name == "{{closure}}" || number.or(name.strip_prefix("closure$")).is_some_and(is_number)
+    })
 }
 
 /// Splits a traceback map into file names, function names, and per-Rust-file rows.
@@ -234,7 +240,8 @@ fn format_frames(frames: &[Entry<'_>]) -> String {
             out.push(format!("  {file}:{line}, in {name}"));
         }
         if count > 3 {
-            out.push(format!("  ... (previous line repeated {} more times)", count - 3));
+            let times = if count == 4 { "time" } else { "times" };
+            out.push(format!("  [Previous line repeated {} more {times}]", count - 3));
         }
         at = end;
     }
