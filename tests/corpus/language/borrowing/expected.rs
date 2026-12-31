@@ -32,7 +32,7 @@ impl carnelian_std::Apart for Member {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Team {
     pub members: Vec<MemberRef>,
 }

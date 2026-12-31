@@ -121,7 +121,7 @@ impl Rule for LooseRef {
 }
 
 /// Things on top of each other.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Stack<T> {
     pub items: Vec<T>,
 }

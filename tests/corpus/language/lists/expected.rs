@@ -3,7 +3,7 @@
 #[allow(unused_imports)]
 use carnelian_std::own::At as _;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Team {
     pub name: String,
     pub members: Vec<MemberRef>,
@@ -32,7 +32,7 @@ impl carnelian_std::Apart for Team {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub struct Member {
     pub name: String,
     pub age: i64,
