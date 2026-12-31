@@ -7,7 +7,7 @@ use crate::types::rust::{module_path, reference, rust_ident, RustKind};
 use crate::types::{is_of_project, short, ClassName, Foreign, Signature, Taken, Type};
 
 /// The name of an item in the module that declares it.
-fn qualified(path: &str, name: String) -> String {
+pub(super) fn qualified(path: &str, name: String) -> String {
     match path.rsplit_once("::") {
         None => name,
         Some((prefix, _)) => format!("{}::{name}", module_path(prefix)),

@@ -109,9 +109,9 @@ fn sqlite(
         } else {
             line(2, "carnelian_std::sqlite::Value::Text(match self {");
             for v in variants {
-                line(3, &format!("Self::{} => {:?},", v.name, v.written));
+                line(3, &format!("Self::{} => {:?}.to_owned(),", v.name, v.written));
             }
-            line(2, "}.to_owned())");
+            line(2, "})");
         }
 
         line(1, "}");

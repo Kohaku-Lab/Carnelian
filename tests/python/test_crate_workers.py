@@ -17,9 +17,11 @@ PROJECTS = Path(__file__).resolve().parents[1] / "projects"
 
 
 def project(tmp_path: Path, name: str, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A local copy whose Rust dependencies must already be cached."""
+    """A local copy, built without the network once cargo has the crates that it locks."""
+    folder = shutil.copytree(PROJECTS / name, tmp_path / name)
+    subprocess.run(["cargo", "fetch", "--quiet", "--locked"], cwd=folder, check=True)
     monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
-    return shutil.copytree(PROJECTS / name, tmp_path / name)
+    return folder
 
 
 def binaries(folder: Path, name: str) -> tuple[Path, Path]:

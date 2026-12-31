@@ -27,6 +27,7 @@ edition = "2021"
 [dependencies]
 carnelian-std = {{ path = "{LIBRARY}", features = ["own"] }}
 regex = "1"
+tokio = {{ version = "1", features = ["rt", "time", "net"] }}
 
 [profile.dev]
 debug = false

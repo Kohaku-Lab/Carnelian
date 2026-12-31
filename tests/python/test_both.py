@@ -1,6 +1,8 @@
 """Programs in `tests/corpus/both`: Python and the Rust of each print the same."""
 
+import asyncio
 import contextlib
+import inspect
 import io
 import subprocess
 import tempfile
@@ -55,6 +57,8 @@ def test_python_and_rust_print_the_same(program: Path, binary: Path):
 
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
-        as_python(program.read_text(encoding="utf-8")).main()
+        result = as_python(program.read_text(encoding="utf-8")).main()
+        if inspect.iscoroutine(result):
+            asyncio.run(result)
     assert ran.stdout.splitlines() == said.getvalue().splitlines()
     assert ran.stdout

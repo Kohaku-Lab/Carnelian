@@ -84,8 +84,8 @@ async def main():
             assert unused.returncode == 0, unused.stderr
             assert unused.stdout == fresh.stdout
             alias = run(another + "        again = await other.send() or stop\n")
-            assert alias.returncode != 0 and "requests.crn:9:" in alias.stderr, alias.stderr
-            assert "something else still has it" in alias.stderr, alias.stderr
+            assert alias.returncode == 1 and "requests.crn:12:" in alias.stderr, alias.stderr
+            assert "`other` may already have been given away" in alias.stderr, alias.stderr
         finally:
             server.shutdown()
 

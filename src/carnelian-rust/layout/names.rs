@@ -2,7 +2,7 @@
 
 use crate::check;
 use crate::homes::Home;
-use crate::layout::types::class_name;
+use crate::layout::types::{class_name, qualified};
 use crate::layout::PARTS;
 use crate::program::Program;
 use crate::types::rust::{rust_ident, RustKind};
@@ -70,7 +70,7 @@ pub fn data_of(program: &Program, owner: &str) -> String {
 
 /// The handle to an object of exactly this class, where others are a kind of it.
 pub fn exact_name(class: &ClassName) -> String {
-    format!("{}Self", super::type_name(class))
+    qualified(class, rust_ident(&format!("{}Self", short(class)), RustKind::Type))
 }
 
 /// The function that asks an object for a constant or a method of its class, by its name in Rust.
@@ -83,15 +83,10 @@ pub fn by_object(program: &Program, class: &str, name: &str) -> String {
 
 /// The trait of every kind of a class.
 pub fn kind_name(class: &ClassName) -> String {
-    let whole = super::type_name(class);
-    let (way, name) = whole.rsplit_once("::").map_or(("", &*whole), |(way, name)| (way, name));
+    let name = short(class);
     let mark = if name.starts_with('_') { "_" } else { "" };
     let kind = format!("{mark}Any{}Kind", name.trim_start_matches('_'));
-    if way.is_empty() {
-        kind
-    } else {
-        format!("{way}::{kind}")
-    }
+    qualified(class, rust_ident(&kind, RustKind::Type))
 }
 
 /// A handle to a class instance, or the error itself.
