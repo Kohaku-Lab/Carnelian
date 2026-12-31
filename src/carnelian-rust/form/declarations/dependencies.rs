@@ -142,6 +142,16 @@ fn aliases(module: &mut Module, source: &str) -> Vec<(String, String)> {
     aliases.into_iter().map(|(ty, name)| (name, ty)).collect()
 }
 
+/// A callable whose type names have the same meaning at module and function scope.
+pub(super) fn closed(ty: &str) -> bool {
+    let Some(signature) = ty.strip_prefix("std::rc::Rc<dyn Fn(") else { return false };
+    let names = signature.split([' ', '(', ')', ',', '<', '>', '-', '&']);
+    names.filter(|word| !word.is_empty()).all(|name| {
+        matches!(name, "bool" | "i64" | "f64" | "str" | "String" | "Vec" | "Option")
+            || crate::types::Size::named(name).is_some()
+    })
+}
+
 /// Closed signatures occurring in fields, function heads and local bindings.
 fn signatures<'a>(
     module: &mut Module,
@@ -156,7 +166,7 @@ fn signatures<'a>(
             }
         }
 
-        if ty.starts_with("std::rc::Rc<dyn Fn(") {
+        if closed(ty) {
             if let Some(name) = visit(ty) {
                 *slot = slot.replacen(ty, name, 1);
             }
@@ -182,7 +192,9 @@ fn signatures<'a>(
         f.wrapped.iter_mut().for_each(&mut check);
         crate::form::tidy::each_block(&mut f.body, &mut |lines| {
             for line in lines {
-                if let StmtKind::Let { ty: Some(ty), .. } = &mut line.kind {
+                let StmtKind::Let { ty: Some(ty), value, .. } = &mut line.kind else { continue };
+                // An inline closure has no type annotation at its binding.
+                if !matches!(value, Some(crate::form::rust::Expr::Function { .. })) {
                     check(ty);
                 }
             }

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use crate::form::declarations::{defaults, imported_errors, module, Errors};
-use crate::form::rust::{Expr, Helper, Standard};
+use crate::form::rust::{Expr, Helper, Standard, Stmt, StmtKind};
 use crate::program::{self, Function, Mode, Param, Program};
 use crate::source::{SourceFile, Span};
 use crate::types::{Signature, Type};
@@ -68,6 +68,57 @@ fn borrowed_and_owned_callback_signatures() {
     assert_eq!(rust.functions[0].params[0].ty, "&Callback1");
     assert_eq!(rust.functions[0].params[1].ty, "&Callback1");
     assert_eq!(rust.functions[0].gives.as_deref(), Some("Callback1"));
+}
+
+/// Only closed callback types can leave the scope that supplies their names.
+#[test]
+fn callback_aliases_keep_their_scope() {
+    let closed = |args| super::dependencies::closed(&format!("std::rc::Rc<dyn Fn({args}>"));
+    assert!(closed("&str, u64) -> (Option<String>, Vec<u8>)"));
+    assert!(closed(") -> i64"));
+
+    for signature in [
+        "&str) -> Result<i64, SqlError>",
+        "&super::users::UserRef) -> i64",
+        "&str) -> Option<T>",
+        "&Self) -> bool",
+        "&'a str) -> i64",
+        "&rusqlite::Row<'_>) -> i64",
+        ") -> _",
+    ] {
+        assert!(!closed(signature), "{signature}");
+    }
+}
+
+/// Two closures without a printed binding type need no module-level alias.
+#[test]
+fn immediate_callbacks_are_not_alias_uses() {
+    let function = Function { name: "run".into(), ..Function::default() };
+    let program = Program { functions: vec![function], ..Program::default() };
+    let source = SourceFile::new("team.crn", "");
+
+    let fill = |made: &mut crate::form::rust::Function| {
+        for name in ["first", "next"] {
+            let value = Expr::Function { params: vec![], gives: Some("i64".into()), body: vec![] };
+            let kind = StmtKind::Let {
+                name: name.to_owned(),
+                mutable: false,
+                ty: Some("std::rc::Rc<dyn Fn() -> i64>".into()),
+                value: Some(value),
+            };
+            made.body.push(Stmt { kind, span: Span::default() });
+        }
+    };
+
+    let rust = module(
+        &program,
+        &source,
+        false,
+        |_, _, made, _, _| fill(made),
+        |_, _, _| Expr::Unit,
+        |p, _| render(p),
+    );
+    assert!(rust.callbacks.is_empty());
 }
 
 /// Several errors have a single return type and an alternative for each cause.

@@ -72,7 +72,9 @@ def test_calls_into_sqlite(tmp_path: Path):
     renew(src / "main.crn", programs["empty"] + CALLBACKS)
     renew(src / "database.crn", programs["database"])
     renew(src / "database.rs", to_rust(src / "database.crn"))
-    renew(src / "main.rs", "mod database;\n" + to_rust(src / "main.crn") + HOST)
+    rust = to_rust(src / "main.crn")
+    assert "type Callback" not in rust
+    renew(src / "main.rs", "mod database;\n" + rust + HOST)
     binary = cargo_build(project) / "callbacks"
     subprocess.run([binary], cwd=tmp_path, check=True)
 
