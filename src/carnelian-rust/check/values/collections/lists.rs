@@ -1,7 +1,6 @@
 //! Lists that are written out, and what a list holds.
 
 use crate::check::checker::Checker;
-use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -77,7 +76,7 @@ impl Checker {
 
     /// A value as an item of a list that holds `wanted`.
     pub fn item(&mut self, value: Expr, wanted: &Type) -> Expr {
-        let value = fitted(self.as_any(value, wanted), wanted);
+        let value = self.fit(value, wanted);
 
         let message = if value.ty == Type::None && *wanted != Type::Broken {
             "this gives nothing, and a list holds values".to_owned()
@@ -143,10 +142,10 @@ pub fn common(items: &[Expr]) -> Option<Type> {
     let present = || items.iter().filter(|one| !matches!(one.kind, ExprKind::Nothing));
     let Some(first) = present().next() else { return items.first().map(|one| one.ty.clone()) };
     let mut ty = first.ty.clone();
-    if present().all(|one| one.ty.is_number()) {
-        if present().any(|one| one.ty == Type::Float) {
+    if present().all(|one| one.ty.bare().is_number()) {
+        if present().any(|one| *one.ty.bare() == Type::Float) {
             ty = Type::Float;
-        } else if present().any(|one| one.ty == Type::BigInt) {
+        } else if present().any(|one| *one.ty.bare() == Type::BigInt) {
             ty = Type::BigInt;
         }
     }

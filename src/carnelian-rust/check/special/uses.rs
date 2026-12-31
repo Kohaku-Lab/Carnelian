@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::{with_types, SELF};
-use crate::check::values::{fitted, opened};
+use crate::check::values::opened;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Comparison, Expr, ExprKind, Mode};
 use crate::source::Span;
@@ -32,7 +32,7 @@ impl Checker {
         let class = self.owner_of(&of.ty, name);
 
         let args = args.into_iter().zip(&head.params).map(|(arg, param)| {
-            let arg = self.as_any(fitted(arg, &param.ty), &param.ty);
+            let arg = self.fit(arg, &param.ty);
             if !param.ty.takes(&arg.ty) {
                 let message = format!("`{name}` takes {} here, and this is {}", param.ty, arg.ty);
                 self.wrong(Kind::Type, arg.span, message);

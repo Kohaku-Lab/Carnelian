@@ -108,10 +108,11 @@ impl Checker {
             });
             let last = scope.map(|around| around.end).min().unwrap_or(usize::MAX);
             let later = self.vars.iter().any(|other| {
-                other.name == name
+                variable.role != Role::Waiting
+                    && other.name == name
                     && other.site > span.end
                     && other.site < last
-                    && other.role != Role::Item
+                    && !matches!(other.role, Role::Item | Role::Waiting)
             });
 
             let safe = matches!(seen.ty, Type::Int | Type::Float | Type::Bool | Type::Sized(_))

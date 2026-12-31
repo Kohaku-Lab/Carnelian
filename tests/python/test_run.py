@@ -87,6 +87,53 @@ def main():
     assert run(folder, program) == (0, expected, "")
 
 
+def test_optional_values_convert_only_when_present(folder: Path):
+    """A conversion through a trait uses the same rule in calls, defaults and templates."""
+    program = """trait Named:
+    def name(self) -> str
+
+
+implement Named for int:
+    def name(self) -> str:
+        return str(self)
+
+
+def read(n: int) -> int | None:
+    print(n)
+    return None if n == 0 else n
+
+
+class Row:
+    value: any Named | None = read(9)
+
+
+def show(one: any Named | None) -> str:
+    return "-" if one is None else one.name()
+
+
+def label(one: int | None) -> any Named | None:
+    return one
+
+
+def example(n: int | None):
+    page: Template[any Named | None] = t"{n}"
+    xs: list[any Named | None] = [n]
+    xs.append(n)
+    row = Row(n)
+    print(show(page.values[0]), show(row.value), show(xs[1]), show(label(n)))
+    value: float | None = n
+    print(value)
+
+
+def main():
+    example(7)
+    example(None)
+    print(show(read(4)), show(read(0)), show(Row().value))
+"""
+    expected = "7 7 7 7\n7.0\n- - - -\nNone\n4\n0\n9\n4 - 9\n"
+    assert run(folder, program) == (0, expected, "")
+
+
 def test_template_holes_keep_the_original_objects(folder: Path):
     """Changing a slot leaves the old handle with the template; a deep copy shares nothing."""
     program = """class Player:

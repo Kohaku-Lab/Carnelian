@@ -3,7 +3,6 @@
 use crate::check::checker::Checker;
 use crate::check::values::collections::lists::item_of;
 use crate::check::values::collections::sources::{Items, Part};
-use crate::check::values::fitting::fitted;
 use crate::diagnostics::{Kind, Repair};
 use crate::program::{Comprehension, DictComprehension, Each, Expr, ExprKind, Slot, Source, Test};
 use crate::source::Span;
@@ -103,7 +102,8 @@ impl Checker {
         let (each, (key, value)) = self.each(each, span, |checker| {
             let key = checker.value(key);
             let value = checker.value_as(value, wanted.map(|(_, value)| value));
-            let value = fitted(value, wanted.map_or(&Type::Broken, |(_, value)| value));
+            let key = checker.fit(key, wanted.map_or(&Type::Broken, |(key, _)| key));
+            let value = checker.fit(value, wanted.map_or(&Type::Broken, |(_, value)| value));
             (key, value)
         });
         self.pairs(each, key, value, span)

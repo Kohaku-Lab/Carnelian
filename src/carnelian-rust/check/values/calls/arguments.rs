@@ -4,7 +4,7 @@ use crate::check::checker::{Checker, Head};
 use crate::check::declarations::{with_types, Choice};
 use crate::check::values::calls::counts::missing;
 use crate::check::values::calls::packing::snapshot;
-use crate::check::values::{fitted, opened};
+use crate::check::values::opened;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Param, Role, VarId};
 use crate::source::Span;
@@ -160,7 +160,7 @@ impl Checker {
         wanted.learn(&value.ty, &choice.names, &mut choice.chosen);
         wanted = wanted.with(&choice.chosen);
 
-        let value = self.as_function(fitted(self.as_any(value, &wanted), &wanted), &wanted);
+        let value = self.fit(value, &wanted);
         if !wanted.takes(&value.ty) {
             let message = format!("`{}` is {wanted}, and this is {}", param.name, value.ty);
             self.wrong(Kind::Type, value.span, message);

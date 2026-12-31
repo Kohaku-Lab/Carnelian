@@ -262,6 +262,16 @@ impl Checker {
             return (body.kind, body.ty);
         }
 
+        self.held_once(name, value, body)
+    }
+
+    /// One fresh binding, even when the expression is a name that can be rebound.
+    pub fn held_once(
+        &mut self,
+        name: &str,
+        value: Expr,
+        body: impl FnOnce(&mut Self, Expr) -> Expr,
+    ) -> (ExprKind, Type) {
         let (ty, span) = (value.ty.clone(), value.span);
         let var = self.variable(name, ty, Role::Waiting, span);
 

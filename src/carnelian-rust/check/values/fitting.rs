@@ -1,9 +1,54 @@
 //! Values where another type is wanted that they fit into.
 
+use crate::check::checker::Checker;
 use crate::check::values::calls::written_in;
 use crate::program::{Expr, ExprKind};
 use crate::types::builtins::Function;
 use crate::types::Type;
+
+impl Checker {
+    /// The conversion at a place that takes a value, including the value inside an option.
+    pub fn fit(&mut self, value: Expr, wanted: &Type) -> Expr {
+        if value.ty == *wanted {
+            return value;
+        }
+        let Type::Maybe(inner) = wanted else {
+            let value = fitted(self.as_any(value, wanted), wanted);
+            return self.as_function(value, wanted);
+        };
+
+        if let (Type::Function(_), Type::Function(_)) = (&value.ty, &**inner) {
+            if value.ty != **inner && !matches!(value.kind, ExprKind::Closure(_)) {
+                let span = value.span;
+                let (kind, ty) = self.held_once("callback", value, |checker, one| {
+                    fitted(checker.as_function(one, inner), wanted)
+                });
+                return Expr { kind, ty, span };
+            }
+        }
+
+        if !matches!(value.ty, Type::Maybe(_)) {
+            let value = self.fit(value, inner);
+            return fitted(value, wanted);
+        }
+
+        let span = value.span;
+        let (kind, ty) = self.held_once("optional", value, |checker, one| {
+            let present = checker.fit(known(one.clone()), inner);
+            if !inner.takes(&present.ty) {
+                return one;
+            }
+
+            let kind = ExprKind::IsNone { of: Box::new(one), is_not: true };
+            let condition = Box::new(Expr { kind, ty: Type::Bool, span });
+            let yes = Box::new(fitted(present, wanted));
+            let no = Box::new(Expr { kind: ExprKind::Nothing, ty: wanted.clone(), span });
+            let kind = ExprKind::Choice { condition, yes, no };
+            Expr { kind, ty: wanted.clone(), span }
+        });
+        Expr { kind, ty, span }
+    }
+}
 
 /// The value as `wanted`, where an int stands for a float, and any value for one that may be `None`.
 pub fn fitted(value: Expr, wanted: &Type) -> Expr {

@@ -91,6 +91,10 @@ A dictionary can get its key and value types from different lines. `None` beside
 give `list[int | None]`. `slots = [None] * n` gets the same type from `slots[0] = 3` later.
 If nothing fills in the type, write it yourself: `slots: list[int | None] = [None] * n`.
 
+Where `T` fits `U`, `T | None` fits `U | None`. For example, an `int | None` can go in a
+`float | None` field. Only a present value is converted. A whole `list[int | None]` cannot stand
+for a writable `list[float | None]`: the second list could receive a fraction.
+
 Each tuple position has its own type. `(1, None)` gives `tuple[int, None]` and also fits
 `pair: tuple[int, str | None] = (1, None)`.
 

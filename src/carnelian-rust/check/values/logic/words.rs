@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::calls::{says_no_type, widened};
-use crate::check::values::fitting::{fitted, known};
+use crate::check::values::fitting::known;
 use crate::diagnostics::Kind;
 use crate::program::{Comparison, Expr, ExprKind, Logic};
 use crate::source::Span;
@@ -118,7 +118,7 @@ impl Checker {
             return self.or_else(asked, left, right);
         }
 
-        let left = fitted(left, wanted.unwrap_or(&Type::Broken));
+        let left = self.fit(left, wanted.unwrap_or(&Type::Broken));
         let ty = left.ty.clone();
         let right = self.supposing(asked, op == Logic::And, |checker| {
             checker.expected(right, &ty, |given| {
@@ -149,7 +149,8 @@ impl Checker {
         let wanted = if is_none { &whole } else { &inner };
 
         let right = self.supposing(asked, false, |checker| checker.value_as(right, Some(wanted)));
-        let right = fitted(right, &inner);
+        let target = if matches!(right.ty, Type::Maybe(_)) { &whole } else { &inner };
+        let right = self.fit(right, target);
         let ty = if inner.takes(&right.ty) { inner } else { whole };
         if !ty.takes(&right.ty) {
             let message = format!("`or` gives one of both, and they are {ty} and {}", right.ty);
@@ -190,7 +191,7 @@ impl Checker {
         if wanted.is_none() && is_none(no) {
             ty = ty.or_none();
         }
-        let yes = fitted(yes, &ty);
+        let yes = self.fit(yes, &ty);
         let ty = yes.ty.clone();
 
         let no = self.supposing(asked, false, |checker| {

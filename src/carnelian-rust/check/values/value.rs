@@ -4,7 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::flow::canonical_place;
 use crate::check::near::bare_builtin;
 use crate::check::values::calls::widened;
-use crate::check::values::fitting::{fitted, owning};
+use crate::check::values::fitting::owning;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
@@ -45,7 +45,7 @@ impl Checker {
         }
         self.infer_collection(&value, wanted.bare(), value.span);
         let value = self.tuple_as(value, wanted.bare());
-        let value = self.as_function(fitted(self.as_any(value, wanted), wanted), wanted);
+        let value = self.fit(value, wanted);
 
         if !wanted.takes(&value.ty) {
             let before = self.found.len();

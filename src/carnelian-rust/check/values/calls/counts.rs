@@ -1,7 +1,6 @@
 //! How many values a call has to give.
 
 use crate::check::checker::{Checker, Head};
-use crate::check::values::fitted;
 use crate::program::Expr;
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
@@ -95,7 +94,7 @@ impl Checker {
                 let mut value = default.value.clone();
                 value.span = span;
 
-                let value = fitted(value, &param.ty);
+                let value = self.fit(value, &param.ty);
                 self.passed_value(param, value)
             })
             .collect()
