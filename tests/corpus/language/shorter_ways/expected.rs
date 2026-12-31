@@ -6,7 +6,7 @@
 pub struct Bad {
     pub text: String,
     pub at: i64,
-    cause: Option<std::rc::Rc<dyn std::error::Error>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl Bad {
@@ -16,8 +16,8 @@ impl Bad {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
-        self.cause = Some(std::rc::Rc::new(cause));
+    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
+        self.cause = Some(std::sync::Arc::new(cause));
         self
     }
 }
@@ -37,7 +37,7 @@ impl std::error::Error for Bad {
 #[derive(Clone, Debug)]
 pub struct Worse {
     pub text: String,
-    cause: Option<std::rc::Rc<dyn std::error::Error>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl Worse {
@@ -47,8 +47,8 @@ impl Worse {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
-        self.cause = Some(std::rc::Rc::new(cause));
+    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
+        self.cause = Some(std::sync::Arc::new(cause));
         self
     }
 }

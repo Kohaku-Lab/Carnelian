@@ -54,12 +54,6 @@ main.crn:62:24: type: (int) -> bool is not written as text
 62 |     print(below(1, 2), below)
    |                        ^^^^^
 
-main.crn:64:9: type: a function in another one raises nothing so far
-   |
-64 |     def fails(x: int) -> int raise IoError:
-   |         ^^^^^
-   = put it beside this one: def _fails(...):
-
 main.crn:68:16: type: a function in another one cannot call itself so far
    |
 68 |         return again(x - 1)

@@ -60,7 +60,7 @@ pub mod hex {
 #[derive(Clone, Debug)]
 pub struct HexError {
     pub message: String,
-    cause: Option<std::rc::Rc<dyn std::error::Error>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl HexError {
@@ -70,8 +70,8 @@ impl HexError {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
-        self.cause = Some(std::rc::Rc::new(cause));
+    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
+        self.cause = Some(std::sync::Arc::new(cause));
         self
     }
 }
@@ -266,7 +266,7 @@ const _PERCENT: i64 = 37;
 #[derive(Clone, Debug)]
 pub struct UrlError {
     pub message: String,
-    cause: Option<std::rc::Rc<dyn std::error::Error>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl UrlError {
@@ -276,8 +276,8 @@ impl UrlError {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
-        self.cause = Some(std::rc::Rc::new(cause));
+    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
+        self.cause = Some(std::sync::Arc::new(cause));
         self
     }
 }

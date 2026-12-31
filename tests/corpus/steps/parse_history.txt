@@ -1,1 +1,14 @@
-42
+broken
+scope 1:
+  make t1 = Int(42)
+  make t2 = [t1]
+  call t3 = new Bad(t2)
+  leave failed to the caller with t3
+at last:
+  make t4 = Text("bad")
+  call t5 = Builtin(Int)(t4)
+  failed error6:
+    leave failed to the caller with error6
+
+main
+rust, 3 lines

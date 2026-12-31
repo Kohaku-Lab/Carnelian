@@ -1,5 +1,58 @@
-2 True
-Lost(line=10)
-1 True
-Closing(step=2)
-caught 2
+work
+make t2 = Int(1)
+call t3 = new Scope(t2)
+name with.held = t3
+make t4 = Nothing
+scope 1:
+  make t5 = Int(2)
+  call t6 = new Scope(t5)
+  name with.held2 = t6
+  make t7 = Nothing
+  scope 2:
+    make t8 = Int(10)
+    call t9 = new Lost(t8)
+    leave failed to the caller with t9
+  at last:
+    make t10 = Failed
+    make t11 = Exception
+    call t12 = Scope.__exit__(with.held2, t10, t11)
+    failed error13:
+      leave failed to the caller with error13
+at last:
+  make t14 = Failed
+  make t15 = Exception
+  call t16 = Scope.__exit__(with.held, t14, t15)
+  failed error17:
+    leave failed to the caller with error17
+
+main
+try 1:
+  call t1 = work()
+  failed error2:
+    leave failed to try 1 with error2
+except Closing in error3:
+  name error = error3
+  make t4 = Text("caught")
+  name t5 = error.step
+  call Builtin(Print)(t4, t5)
+except Lost in error6:
+  make t7 = Text("wrong")
+  call Builtin(Print)(t7)
+
+Scope.__enter__
+
+Scope.__exit__
+name t3 = self.step
+call Builtin(Print)(t3, failed)
+call t4 = IsNone { is_not: true }(error)
+if t4:
+  name t5 = error!
+  call t6 = Builtin(Str)(t5)
+  call Builtin(Print)(t6)
+name t7 = self.step
+make t8 = Int(2)
+call t9 = Compare(Equal)(t7, t8)
+if t9:
+  name t10 = self.step
+  call t11 = new Closing(t10)
+  leave failed to the caller with t11

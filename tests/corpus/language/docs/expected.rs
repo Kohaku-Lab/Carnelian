@@ -35,7 +35,7 @@ impl WordRef {
 #[derive(Clone, Debug)]
 pub struct NoWords {
     pub message: String,
-    cause: Option<std::rc::Rc<dyn std::error::Error>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl NoWords {
@@ -45,8 +45,8 @@ impl NoWords {
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
-        self.cause = Some(std::rc::Rc::new(cause));
+    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
+        self.cause = Some(std::sync::Arc::new(cause));
         self
     }
 }

@@ -1,1 +1,18 @@
-plain
+close
+make t0 = Int(8)
+call t1 = new Closed(t0)
+leave failed to the caller with t1
+
+run
+scope 1:
+  make t1 = Text("bad")
+  call t2 = Builtin(Int)(t1)
+  failed error3:
+    leave failed to the caller with error3
+at last:
+  call t4 = close()
+  failed error5:
+    leave failed to the caller with error5
+
+main
+rust, 4 lines

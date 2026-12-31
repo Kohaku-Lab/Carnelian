@@ -12,20 +12,6 @@ main.crn:72:13: type: `self` belongs to the caller, who would see the change
    = say so in the first line: mutable self
    = change one of your own:   own = clone(self)
 
-main.crn:72:13: type: `self` belongs to the caller, who would see the change
-   |
-72 |             self.head.next = before
-   |             ^^^^^^^^^^^^^^^^^^^^^^^
-   = say so in the first line: mutable self
-   = change one of your own:   own = clone(self)
-
-main.crn:74:13: type: `self` belongs to the caller, who would see the change
-   |
-74 |             self.head = rest
-   |             ^^^^^^^^^^^^^^^^
-   = say so in the first line: mutable self
-   = change one of your own:   own = clone(self)
-
 main.crn:74:13: type: `self` belongs to the caller, who would see the change
    |
 74 |             self.head = rest

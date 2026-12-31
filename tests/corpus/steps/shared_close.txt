@@ -1,4 +1,32 @@
-2 False
-3
--1 False
-7
+work
+call t3 = new Tx(n)
+name with.held = t3
+make t4 = Nothing
+scope 1:
+  make t5 = Int(0)
+  call t6 = Compare(Less)(n, t5)
+  if t6:
+    make t7 = Int(7)
+    leave to the caller with t7
+  make t8 = Int(1)
+  call t9 = Compute(Add)(n, t8)
+  put x = t9
+at last:
+  make t10 = Failed
+  make t11 = Exception
+  call Tx.__exit__(with.held, t10, t11)
+leave to the caller with x
+
+main
+make t0 = Int(2)
+call t1 = work(t0)
+call Builtin(Print)(t1)
+make t2 = Int(-1)
+call t3 = work(t2)
+call Builtin(Print)(t3)
+
+Tx.__enter__
+
+Tx.__exit__
+name t3 = self.n
+call Builtin(Print)(t3, failed)

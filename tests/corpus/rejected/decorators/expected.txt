@@ -22,11 +22,11 @@ main.crn:28:2: type: `generic` leaves a type open; a decorator needs a fixed sig
    |  ^^^^^
    = call it directly: remove `@twice`
 
-main.crn:33:2: type: `risky` can raise an error; a decorator needs a fixed signature
+main.crn:33:2: type: `@twice` must take and return the same function of type (int) -> int raise ParseError
    |
 33 | @twice
    |  ^^^^^
-   = call it directly: remove `@twice`
+   = use this signature: def twice(f: (int) -> int raise ParseError) -> ((int) -> int raise ParseError):
 
 main.crn:38:2: type: `change` changes or takes an argument; a decorator needs a fixed signature
    |

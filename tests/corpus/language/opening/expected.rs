@@ -5,18 +5,19 @@
 #[derive(Clone, Debug)]
 pub struct Bad {
     pub path: String,
-    cause: Option<std::rc::Rc<dyn std::error::Error>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
+    __prior: Vec<crn::Prior>,
 }
 
 impl Bad {
     pub fn new(path: String) -> Self {
-        Self { path, cause: None }
+        Self { path, __prior: Vec::new(), cause: None }
     }
 
     /// The same error with what caused it.
     #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + 'static) -> Self {
-        self.cause = Some(std::rc::Rc::new(cause));
+    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
+        self.cause = Some(std::sync::Arc::new(cause));
         self
     }
 }
@@ -33,31 +34,51 @@ impl std::error::Error for Bad {
     }
 }
 
+#[allow(dead_code)]
+impl Bad {
+    pub fn contexts(&self) -> impl Iterator<Item = &(dyn std::error::Error + 'static)> {
+        self.__prior.iter().map(|value| value.as_ref() as _)
+    }
+    #[doc(hidden)]
+    pub fn __history(self) -> Vec<crn::Prior> {
+        let mut history = self.__prior.clone();
+        history.insert(0, std::sync::Arc::new(self));
+        history
+    }
+
+    #[doc(hidden)]
+    pub fn __during(mut self, mut earlier: Vec<crn::Prior>, append: bool) -> Self {
+        if append { self.__prior.append(&mut earlier); }
+        else { earlier.append(&mut self.__prior); self.__prior = earlier; }
+        self
+    }
+}
+impl crn::Pending for Bad {
+    fn error(&self) -> &dyn std::error::Error { self }
+    fn history(self) -> Vec<crn::Prior> { self.__history() }
+}
+impl crn::Cleanup for Bad {
+    fn earlier(self, history: Vec<crn::Prior>) -> Self { self.__during(history, false) }
+}
+
 pub fn save(path: &str, words: &[String]) -> Result<(), std::io::Error> {
     let mut held = crn::open_to(path, false)?;
-    let failure = 'close1: {
+    let left: Result<_, std::io::Error> = 'close1: {
         for word in words.iter().map(String::as_str) {
             let t15: String = word.to_owned() + "\n";
-            let result = crn::write(&mut held, &t15);
-            let _t16 = match result {
-                Ok(value) => value,
-                Err(error17) => {
-                    break 'close1 Some(error17);
-                }
-            };
+            if let Err(error17) = crn::write(&mut held, &t15) {
+                break 'close1 Err(error17.into());
+            }
         }
-        None
+        Ok(())
     };
-    let _t19 = crn::close(held)?;
-    if let Some(value) = failure {
-        return Err(value);
-    }
+    crn::closed(left, |_, _| crn::close(held))?;
     Ok(())
 }
 
 pub fn more(path: &str, word: &str) -> Result<(), Bad> {
     let mut held = crn::open_to(path, true).map_err(|error| Bad::new(path.to_owned()).because(error))?;
-    let failure = 'close1: {
+    let left = 'close1: {
         let result = crn::write(&mut held, word);
         let _t8 = match result {
             Ok(value) => value,
@@ -68,9 +89,14 @@ pub fn more(path: &str, word: &str) -> Result<(), Bad> {
         };
         None
     };
-    let t12 = held;
-    let _t13 = crn::close(t12).map_err(|error| Bad::new(path.to_owned()).because(error))?;
-    if let Some(value) = failure {
+    let result = crn::close(held);
+    let _t13 = match result {
+        Ok(value) => value,
+        Err(error14) => {
+            return Err({ let closing = Bad::new(path.to_owned()).because(error14); let prior = left; match prior { Some(earlier) => crn::during(closing, earlier), _ => closing } });
+        }
+    };
+    if let Some(value) = left {
         return Err(value);
     }
     Ok(())
@@ -103,36 +129,20 @@ pub fn copied(source: &str, target: &str) -> Result<(), std::io::Error> {
     let mut held = crn::open(source)?;
     {
         let mut held2 = crn::open_to(target, false)?;
-        let failure = 'close2: {
+        let left: Result<_, std::io::Error> = 'close2: {
             let result = crn::read(&mut held);
             let t10 = match result {
                 Ok(value) => value,
                 Err(error11) => {
-                    break 'close2 Some(error11);
+                    break 'close2 Err(error11.into());
                 }
             };
-            let result = crn::write(&mut held2, &t10);
-            let _t12 = match result {
-                Ok(value) => value,
-                Err(error13) => {
-                    break 'close2 Some(error13);
-                }
-            };
-            None
-        };
-        let result = crn::close(held2);
-        let _t15 = match result {
-            Ok(value) => value,
-            Err(given) => {
-                std::mem::drop(held);
-                return Err(given);
+            if let Err(error13) = crn::write(&mut held2, &t10) {
+                break 'close2 Err(error13.into());
             }
+            Ok(())
         };
-        if let Some(value) = failure {
-            let given = value;
-            std::mem::drop(held);
-            return Err(given);
-        }
+        crn::closed(left, |_, _| crn::close(held2))?;
         std::mem::drop(held)
     };
     Ok(())
@@ -176,9 +186,8 @@ pub fn tried(path: &str) -> String {
         let result = crn::read(&mut held);
         let t5 = match result {
             Ok(value) => value,
-            Err(given) => {
-                std::mem::drop(held);
-                break 'tried1 Failed1::IoError(given);
+            Err(error6) => {
+                break 'tried1 Failed1::IoError(error6);
             }
         };
         return t5;
@@ -190,21 +199,14 @@ pub fn tried(path: &str) -> String {
 
 pub fn by_rust(path: &std::path::PathBuf) -> Result<(), std::io::Error> {
     let mut held = std::fs::File::create(path)?;
-    let failure = 'close1: {
+    let left: Result<_, std::io::Error> = 'close1: {
         let t6: &[u8] = b"raw".as_slice();
-        let result = std::io::Write::write_all(&mut held, t6);
-        let _t7 = match result {
-            Ok(value) => value,
-            Err(error8) => {
-                break 'close1 Some(error8);
-            }
-        };
-        None
+        if let Err(error8) = std::io::Write::write_all(&mut held, t6) {
+            break 'close1 Err(error8.into());
+        }
+        Ok(())
     };
-    let _t10 = crn::close(held)?;
-    if let Some(value) = failure {
-        return Err(value);
-    }
+    crn::closed(left, |_, _| crn::close(held))?;
     let mut held2 = crn::open(path)?;
     println!("{}", crn::read(&mut held2)?.as_str());
     std::mem::drop(held2);
@@ -213,23 +215,16 @@ pub fn by_rust(path: &std::path::PathBuf) -> Result<(), std::io::Error> {
 
 pub fn filled(path: &std::path::PathBuf, words: &[String]) -> Result<(), std::io::Error> {
     let mut held = std::io::BufWriter::new(std::fs::File::create(path)?);
-    let failure = 'close1: {
+    let left: Result<_, std::io::Error> = 'close1: {
         for word in words.iter().map(String::as_str) {
             let t16: Vec<u8> = word.as_bytes().to_vec();
-            let result = std::io::Write::write_all(&mut held, &t16);
-            let _t17 = match result {
-                Ok(value) => value,
-                Err(error18) => {
-                    break 'close1 Some(error18);
-                }
-            };
+            if let Err(error18) = std::io::Write::write_all(&mut held, &t16) {
+                break 'close1 Err(error18.into());
+            }
         }
-        None
+        Ok(())
     };
-    let _t20 = crn::close(held)?;
-    if let Some(value) = failure {
-        return Err(value);
-    }
+    crn::closed(left, |_, _| crn::close(held))?;
     Ok(())
 }
 
@@ -253,9 +248,8 @@ pub fn twice(path: &str) -> Result<i64, std::io::Error> {
                 let result = crn::read(&mut held);
                 let t9 = match result {
                     Ok(value) => value,
-                    Err(given) => {
-                        std::mem::drop(held);
-                        break 'tried1 Failed1::IoError(given);
+                    Err(error10) => {
+                        break 'tried1 Failed1::IoError(error10);
                     }
                 };
                 count = (crn::int(count) + (t9.chars().count() as i64)).at(87);
@@ -276,9 +270,8 @@ pub fn twice(path: &str) -> Result<i64, std::io::Error> {
                     let result = t17.next().transpose();
                     let t18 = match result {
                         Ok(value) => value,
-                        Err(given) => {
-                            std::mem::drop(held2);
-                            break 'tried1 Failed1::IoError(given);
+                        Err(error19) => {
+                            break 'tried1 Failed1::IoError(error19);
                         }
                     };
                     let Some(t20) = &t18 else {
@@ -314,7 +307,7 @@ pub fn full(path: &str) -> String {
                 }
             };
             let mut held = t2;
-            let failure = 'close1: {
+            let left = 'close1: {
                 let result = crn::write(&mut held, "lost");
                 let _t6 = match result {
                     Ok(value) => value,
@@ -328,10 +321,10 @@ pub fn full(path: &str) -> String {
             let _t9 = match result {
                 Ok(value) => value,
                 Err(error10) => {
-                    break 'tried1 Failed1::IoError(error10);
+                    break 'tried1 Failed1::IoError({ let closing = error10; let prior = left; match prior { Some(earlier) => crn::during(closing, earlier), _ => closing } });
                 }
             };
-            if let Some(value) = failure {
+            if let Some(value) = left {
                 break 'tried1 Failed1::IoError(value);
             }
             break 'done1;
@@ -360,9 +353,8 @@ pub fn found(path: &str, other: &str, word: &str) -> String {
             let result = crn::open_to(other, false);
             let t16 = match result {
                 Ok(value) => value,
-                Err(given) => {
-                    std::mem::drop(held);
-                    break 'tried1 Failed1::IoError(given);
+                Err(error17) => {
+                    break 'tried1 Failed1::IoError(error17);
                 }
             };
             let mut held2 = t16;
@@ -371,7 +363,7 @@ pub fn found(path: &str, other: &str, word: &str) -> String {
                 Continue(T1),
                 Return(T2),
             }
-            let next = 'close3: {
+            let left = 'close3: {
                 let mut t19 = crn::lines(&mut held);
                 loop {
                     let result = t19.next().transpose();
@@ -416,26 +408,16 @@ pub fn found(path: &str, other: &str, word: &str) -> String {
             let result = crn::close(held2);
             let _t36 = match result {
                 Ok(value) => value,
-                Err(given) => {
-                    std::mem::drop(held);
-                    break 'tried1 Failed1::IoError(given);
+                Err(error37) => {
+                    break 'tried1 Failed1::IoError({ let closing = error37; let prior = left; match prior { After3::Error(earlier) => crn::during(closing, earlier), _ => closing } });
                 }
             };
-            match next {
+            match left {
                 After3::Error(value) => {
-                    let given = value;
-                    std::mem::drop(held);
-                    break 'tried1 Failed1::IoError(given);
+                    break 'tried1 Failed1::IoError(value);
                 }
-                After3::Continue(_) => {
-                    std::mem::drop(held);
-                    continue 'way1;
-                }
-                After3::Return(value_) => {
-                    let given = value_;
-                    std::mem::drop(held);
-                    return given;
-                }
+                After3::Continue(_) => continue 'way1,
+                After3::Return(value) => return value,
             }
         };
         match failed {
@@ -455,6 +437,149 @@ mod crn {
     /// Makes an object that several names can hold.
     pub fn shared<T>(value: T) -> Shared<T> {
         std::rc::Rc::new(std::cell::RefCell::new(value))
+    }
+
+    /// An earlier error that can travel with an IO error or a worker result.
+    pub type Prior = std::sync::Arc<dyn std::error::Error + Send + Sync>;
+
+    /// An earlier error retained on this thread, possibly from a portable context.
+    #[derive(Clone, Debug)]
+    pub enum LocalPrior {
+        Local(std::rc::Rc<dyn std::error::Error>),
+        Portable(Prior),
+    }
+
+    impl LocalPrior {
+        /// The original concrete error.
+        pub fn error(&self) -> &(dyn std::error::Error + 'static) {
+            match self {
+                Self::Local(value) => value.as_ref(),
+                Self::Portable(value) => value.as_ref(),
+            }
+        }
+    }
+
+    /// An IO error with the other errors that were in flight when it occurred.
+    #[derive(Debug)]
+    struct Closing {
+        error: std::io::Error,
+        earlier: Vec<Prior>,
+    }
+
+    impl std::fmt::Display for Closing {
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Display::fmt(&self.error, out)
+        }
+    }
+
+    impl std::error::Error for Closing {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            self.error.source()
+        }
+    }
+
+    /// Earlier errors in exit order, independent of an explicit cause.
+    #[allow(dead_code)]
+    pub trait Contexts {
+        /// Every earlier error, including earlier cleanups.
+        fn contexts(&self) -> impl Iterator<Item = &(dyn std::error::Error + 'static)>;
+    }
+
+    impl Contexts for std::io::Error {
+        fn contexts(&self) -> impl Iterator<Item = &(dyn std::error::Error + 'static)> {
+            io_previous(self).iter().map(|error| error.as_ref() as _)
+        }
+    }
+
+    /// A writer's earlier errors, without interpreting a foreign IO payload.
+    #[allow(dead_code)]
+    pub fn io_previous(error: &std::io::Error) -> &[Prior] {
+        let closing = error.get_ref().and_then(|e| e.downcast_ref::<Closing>());
+        closing.map_or(&[], |e| e.earlier.as_slice())
+    }
+
+    /// The error of a writer, with its previous errors and those of the other branches.
+    #[allow(dead_code)]
+    pub fn io_failed(error: std::io::Error, mut earlier: Vec<Prior>, append: bool) -> std::io::Error {
+        if earlier.is_empty() {
+            return error;
+        }
+
+        let kind = error.kind();
+
+        let error = match error.downcast::<Closing>() {
+            Ok(mut closing) => {
+                if append {
+                    closing.earlier.append(&mut earlier);
+                    earlier = closing.earlier;
+                } else {
+                    earlier.append(&mut closing.earlier);
+                }
+                closing.error
+            }
+            Err(error) => error,
+        };
+
+        std::io::Error::new(kind, Closing { error, earlier })
+    }
+
+    /// The recorded class name and message of an error that cannot cross a thread boundary.
+    #[derive(Debug)]
+    pub struct Recorded(pub &'static str, pub String);
+
+    impl std::fmt::Display for Recorded {
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            out.write_str(&self.1)
+        }
+    }
+
+    impl std::error::Error for Recorded {}
+
+    /// The value a manager sees and the history retained if closing fails.
+    pub trait Pending {
+        /// The error as others see it.
+        fn error(&self) -> &dyn std::error::Error;
+        /// The error itself, and those that came before it.
+        fn history(self) -> Vec<Prior>;
+    }
+
+    /// A cleanup error that can take a portable history.
+    pub trait Cleanup {
+        /// The same error, after those of `history`.
+        fn earlier(self, history: Vec<Prior>) -> Self;
+    }
+
+    impl Pending for std::io::Error {
+        fn error(&self) -> &dyn std::error::Error { self }
+        fn history(self) -> Vec<Prior> {
+            let mut previous = io_previous(&self).to_vec();
+            previous.insert(0, std::sync::Arc::new(self));
+            previous
+        }
+    }
+
+    impl Cleanup for std::io::Error {
+        fn earlier(self, history: Vec<Prior>) -> Self { io_failed(self, history, false) }
+    }
+
+    /// A failed cleanup supersedes but does not discard the pending failure.
+    #[allow(dead_code)]
+    pub fn during<C: Cleanup>(closing: C, previous: impl Pending) -> C {
+        closing.earlier(previous.history())
+    }
+
+    /// Closes a completed result before resuming the original transfer.
+    #[allow(dead_code)]
+    pub fn closed<T, E, U, C>(left: Result<T, E>, close: impl FnOnce(bool, Option<&dyn std::error::Error>) -> Result<U, C>) -> Result<T, E>
+    where E: Pending + From<C>, C: Cleanup {
+        let error = left.as_ref().err().map(Pending::error);
+        match close(error.is_some(), error) {
+            Ok(_) => left,
+            Err(closing) => Err(match left {
+                Ok(_) => closing,
+                Err(earlier) => during(closing, earlier),
+            }.into()),
+        }
     }
 
     /// Writes what is still waiting, and closes the file.
@@ -812,3 +937,8 @@ mod crn {
         file.write_all(text.as_bytes())
     }
 }
+#[doc(hidden)]
+#[allow(unused_imports)]
+pub mod __crn_contexts { pub use super::crn::{Prior, LocalPrior, Recorded, Contexts, io_previous, io_failed, Pending, Cleanup, during, closed}; }
+#[allow(unused_imports)]
+pub use crn::Contexts;

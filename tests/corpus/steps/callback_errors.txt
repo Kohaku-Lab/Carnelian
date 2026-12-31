@@ -1,3 +1,61 @@
+number
+call t1 = Builtin(Int)(s)
+failed error2:
+  leave failed to the caller with error2
+leave to the caller with t1
+
 choose
--2 42
-5
+make t0 = Text("choose")
+call Builtin(Print)(t0)
+make t1 = Int(0)
+leave to the caller with t1
+
+attempt
+try 1:
+  call t2 = Value(f, s)
+  failed error3:
+    leave failed to try 1 with error3
+  leave to the caller with t2
+except IoError in error4:
+  make t5 = Int(-1)
+  leave to the caller with t5
+except ParseError in error6:
+  make t7 = Int(-2)
+  leave to the caller with t7
+
+main
+make t10 = lambda arg1#0:
+  call t8 = number(arg1#0)
+  failed error9:
+    leave failed to the caller with error9
+  leave to the caller with t8
+make t11 = [t10]
+name fs = t11
+call t12 = choose()
+name t13 = fs[t12]
+make t16 = lambda arg1#3 keeping t13:
+  call t14 = Value(t13, arg1#3)
+  failed error15:
+    leave failed to the caller with error15
+  leave to the caller with t14
+name parse = t16
+make t18 = lambda s:
+  call t17 = Builtin(Len)(s)
+  leave to the caller with t17
+make t19 = Int(0)
+put fs[t19] = t18
+make t20 = Text("wrong")
+call t21 = attempt(parse, t20)
+make t22 = Text("42")
+call t23 = attempt(parse, t22)
+call Builtin(Print)(t21, t23)
+make t24 = Int(0)
+name t25 = fs[t24]
+make t28 = lambda arg1#7 keeping t25:
+  call t26 = Value(t25, arg1#7)
+  failed error27:
+    leave failed to the caller with error27
+  leave to the caller with t26
+make t29 = Text("wrong")
+call t30 = attempt(t28, t29)
+call Builtin(Print)(t30)
