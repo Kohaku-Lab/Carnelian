@@ -30,6 +30,7 @@ impl Checker {
 
     /// The same, where the types in `seen` are looked into already.
     fn is_comparable(&self, ty: &Type, seen: &mut Vec<String>) -> bool {
+        let ty = ty.held();
         match ty {
             Type::Param(one) => one.can.equal,
             Type::Function(_) => false,
@@ -70,6 +71,7 @@ impl Checker {
 
     /// Whether values of a type can be put in order by a collection or an `Ordered` function.
     pub fn has_order(&self, ty: &Type) -> bool {
+        let ty = ty.held();
         match ty {
             Type::Class(name, open) => {
                 open.is_empty() && self.says(name).less && self.has_equal(ty)
@@ -84,8 +86,10 @@ impl Checker {
 
     /// Whether `<` works between two of a type.
     pub fn can_be_ordered(&self, ty: &Type) -> bool {
-        match ty {
-            Type::Rust(_) => self.has_rust_trait(ty, "std::cmp::PartialOrd") || self.has_order(ty),
+        match ty.held() {
+            Type::Rust(_) => {
+                self.has_rust_trait(ty.held(), "std::cmp::PartialOrd") || self.has_order(ty)
+            }
             ty => self.has_order(ty),
         }
     }

@@ -857,6 +857,69 @@ def main():
         assert "this would move what a name still stands for" in ran.stderr
 
 
+@pytest.mark.parametrize(
+    ("name", "action"),
+    [
+        ("team.all[0]", "team.all.pop(0)"),
+        ("team.all[1].at", "team.all.pop(0)"),
+        ("team.all[1].at", "for one in team.all:\n        one.at = Spot(9)"),
+        ("team.all[0].at", "all = team.all\n    all.reverse()"),
+        ("team.best", "team.best = Player(9, Spot(9))"),
+        ("team.best.at", "team.best.at = Spot(9)"),
+        ("team.named['a']", "team.named.pop('a')"),
+        ("team.named['a'].at", "team.named['a'] = Player(9, Spot(9))"),
+    ],
+    ids=["item", "in_item", "each", "other_name", "field", "in_field", "entry", "in_entry"],
+)
+@pytest.mark.parametrize("call", ["move(team)", "hand_on(team)"], ids=["call", "through"])
+def test_a_loan_of_an_object_cannot_redirect_a_name(
+    tmp_path: Path, fixed_folder: Path, name, action, call
+):
+    """No function moves what its caller has a name for, however deep in the object that stands."""
+    program = tmp_path / "moved.crn"
+    source = f"""class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+    at: own Spot
+
+
+class Team:
+    all: own list[own Player]
+    named: own dict[str, own Player]
+    best: own Player
+
+
+def move(mutable team: view Team):
+    {action}
+
+
+def hand_on(mutable team: view Team):
+    move(team)
+
+
+def main():
+    all: list[own Player] = [Player(1, Spot(1)), Player(2, Spot(2))]
+    teams: list[own Team] = [Team(all, {{'a': Player(3, Spot(3))}}, Player(4, Spot(4)))]
+    team = teams[0]
+    held = {name}
+    {call}
+    print(held)
+"""
+    program.write_text(source, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        cwd=fixed_folder,
+        check=False,
+    )
+    assert ran.returncode and not ran.stdout
+    assert "this would move what a name still stands for" in ran.stderr
+
+
 def test_clearing_an_occupied_field_stops_at_the_assignment(fixed_folder: Path):
     """A name for an owned item keeps the optional field in place."""
     program = STEPS / "stops/clear_members.crn"

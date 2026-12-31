@@ -28,6 +28,8 @@ fn object(ty: &Type) -> &Type {
 /// The types of the fields and parts of what a program declares.
 pub struct Reach {
     parts: HashMap<String, Vec<Type>>,
+    /// The fields with their things right in them, each with the class.
+    own_fields: HashSet<(String, String)>,
     /// The classes and enums that say themselves how to compare, show or count their objects.
     own_ways: HashSet<String>,
     /// Constructors that give a fresh object with no other names.
@@ -62,6 +64,12 @@ impl Reach {
             .filter(|class| class.methods.iter().any(|one| OWN_WAYS.contains(&one.name.as_str())));
         let own_ways = own_ways.chain(others.map(|class| class.name.path.clone())).collect();
 
+        let own_fields = program.classes.iter().chain(&program.others).flat_map(|one| {
+            let own = one.fields.iter().filter(|field| matches!(field.ty, Type::Own(_)));
+            own.map(|field| (one.name.path.clone(), field.name.clone()))
+        });
+        let own_fields = own_fields.collect();
+
         let makers = program
             .classes
             .iter()
@@ -69,7 +77,7 @@ impl Reach {
             .filter(|one| one.made_directly().is_some())
             .map(|one| format!("{}::new", one.name.path))
             .collect();
-        Self { parts: classes.chain(enums).collect(), own_ways, makers }
+        Self { parts: classes.chain(enums).collect(), own_fields, own_ways, makers }
     }
 
     /// Whether something of the type `wanted` can be a value of the type `from`, or be in one.
@@ -135,6 +143,23 @@ impl Reach {
             at += 1;
         }
         all
+    }
+
+    /// Whether a field has its thing right in it, where names may lead.
+    pub fn is_own_field(&self, of: &Type, name: &str) -> bool {
+        let Type::Class(class, _) = object(of) else { return false };
+        self.own_fields.contains(&(class.path.clone(), name.to_owned()))
+    }
+
+    /// Whether something stands right in a value of this type.
+    pub fn has_own_things(&self, ty: &Type) -> bool {
+        self.written(ty).iter().any(|one| matches!(one, Type::Own(_)))
+    }
+
+    /// Whether there may be names for what is one step inside. A number or a text has none.
+    pub fn has_things(&self, ty: &Type) -> bool {
+        let is_value = |one: &Type| one.is_plain() || matches!(one, Type::Str | Type::Bytes);
+        self.inside(ty).iter().any(|one| matches!(one, Type::Param(_)) || !is_value(one))
     }
 
     /// Whether values of these two types may be the same object.

@@ -1,0 +1,40 @@
+"""What a type cannot do, it cannot do where it stands right in another one either."""
+
+export Shelf, count to python
+
+
+class Way:
+    go: (int) -> int
+
+
+class Ways:
+    all: list[own Way]
+    first: own Way
+
+
+class Item:
+    count: int
+
+
+class Shelf:
+    first: own Item
+
+
+def count(items: view list[own Item]) -> int:
+    return len(items)
+
+
+def same(one: Ways, other: Ways) -> bool:
+    return one == other
+
+
+def same_lists(one: list[own Way]) -> bool:
+    return one == one
+
+
+def in_order(ways: list[own Way]) -> bool:
+    return ways[0] < ways[1]
+
+
+def first(items: view list[own Item]) -> view Item:
+    return items[0]

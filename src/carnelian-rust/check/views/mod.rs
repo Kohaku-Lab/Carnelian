@@ -98,7 +98,9 @@ impl Checker {
 
     /// Whether something of the type `wanted` may be in a value of type `of`.
     fn may_hold(&self, of: &Type, wanted: &Type, seen: &mut Vec<Type>) -> bool {
-        if of.bare() == wanted {
+        // What stands right in something can be looked at as well as what a pointer leads to.
+        let of = of.bare().held();
+        if of.bare() == wanted.held() {
             return true;
         }
         if seen.contains(of) {

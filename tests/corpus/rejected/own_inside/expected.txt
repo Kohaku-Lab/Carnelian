@@ -1,0 +1,33 @@
+main.crn:20:16: type: Python meets `Item` here, and may not use it
+   |
+20 |     first: own Item
+   |                ^^^^
+   = show it, too: export Shelf, count, Item to python
+
+main.crn:23:23: type: Python meets `Item` here, and may not use it
+   |
+23 | def count(items: view list[own Item]) -> int:
+   |                       ^^^^
+   = show it, too: export Shelf, count, Item to python
+
+main.crn:28:12: type: `==` cannot compare Ways and Ways
+   |
+28 |     return one == other
+   |            ^^^^^^^^^^^^
+
+main.crn:32:12: type: `==` cannot compare list[own Way] and list[own Way]
+   |
+32 |     return one == one
+   |            ^^^^^^^^^^
+
+main.crn:36:12: type: `<` cannot compare Way and Way
+   |
+36 |     return ways[0] < ways[1]
+   |            ^^^^^^^^^^^^^^^^^
+
+main.crn:40:12: type: `items[0]` stands right in a list or a dict, and cannot be elsewhere, too
+   |
+40 |     return items[0]
+   |            ^^^^^^^^
+   = give its number:            -> int
+   = let the list have pointers: list[Item]

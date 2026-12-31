@@ -601,6 +601,8 @@ class Stock:
 `list[view Item]` is a new list of the same items. You can also build it with `append`, `extend` and `insert`,
 or sort and join such lists.
 
+An `own` item or field cannot be such a result: return its number with `-> int`, or `clone(self.items[0])`.
+
 ### What is copied
 
 `carnelian explain shop.crn` lists the copies that a program makes, why, and which of them are in a loop. Most are
@@ -630,7 +632,7 @@ def restocked(names: view list[str]) -> own list[own Item]:
 ```
 
 `first` still refers to the first item. While a name does that, the program stops if the item would move, as with
-`items.pop(0)` or `items.sort()`. An item is in one such list only: `items.copy()` is an error, and
+`items.pop(0)` or `items.sort()`, also in a function that got the list. An item is in one such list only: `items.copy()` is an error, and
 `[clone(item) for item in items]` makes a second list.
 
 A function with a `view list[Item]` takes a `list[own Item]` as well if it leaves the items with the list.

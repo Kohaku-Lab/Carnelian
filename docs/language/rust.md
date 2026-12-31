@@ -611,7 +611,8 @@ both `PlayerRef` and `Player` are such cells, so `&team.borrow()` and `&players`
 `list[int] | None` an `Option<Rc<RefCell<Vec<i64>>>>`.
 
 - `-> view Player` gives the same `PlayerRef` as `-> Player`, `-> list[view Player]` the same as `-> list[Player]`, and
-  `-> view str` a `String`. The word says to Carnelian code that the result is there to look at.
+  `-> view str` a `String`. The word says to Carnelian code that the result is there to look at. An item of a
+  `list[own Player]` has no `PlayerRef`, so it cannot be a `-> view Player`.
 - An object with `next: Node | None` has a field of the type `Option<NodeRef>`.
 - Both `Player` and `PlayerRef` have `new`. If all fields have defaults, both have `Default` as well.
 - A number such as `Item.LIMIT` becomes `ItemRef::LIMIT`, and a list constant `Item.TAGS` the function `ItemRef::TAGS()`.

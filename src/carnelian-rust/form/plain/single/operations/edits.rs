@@ -123,7 +123,7 @@ impl Plain<'_> {
         let keyed = keys.then_some(key_slot);
         if words::asks(item) {
             let reverse = backwards.map_or(Expr::Bool(false), |slot| self.looked_at(slot));
-            let less = words::less(item);
+            let less = self.less_by_data(item).unwrap_or_else(|| words::less(item));
             return self.sorted_outside(line, slots, |this, work| {
                 let list = Expr::BorrowMut(Box::new(work));
                 if let Some(key) = keyed {

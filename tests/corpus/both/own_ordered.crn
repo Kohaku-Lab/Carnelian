@@ -1,0 +1,31 @@
+"""Objects compare, sort and print alike wherever they stand."""
+
+
+class Tag:
+    text: str
+
+
+class Item:
+    count: int
+    tag: own Tag
+
+    def __lt__(self, other: Item) -> bool:
+        return self.count < other.count
+
+
+class Shelf:
+    items: own list[own Item]
+
+
+def main():
+    items: list[own Item] = [Item(3, Tag("a")), Item(1, Tag("b")), Item(2, Tag("c"))]
+    print(items[1] < items[0], items[0] == Item(3, Tag("a")), Item(2, Tag("c")) in items)
+    items.sort()
+    print([item.tag.text for item in items])
+    items.sort(reverse=True)
+    shelf = Shelf(items)
+    print(shelf, shelf == Shelf([]))
+    first, tag = shelf.items[0], shelf.items[1].tag
+    print(first, tag, f"{first!r}", str(tag))
+    for item in shelf.items:
+        print(repr(item))

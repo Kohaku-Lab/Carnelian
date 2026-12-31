@@ -104,7 +104,7 @@ impl<'a> Flow<'a> {
                     self.check_walk(place.root);
                     self.gets(place.root, owned);
                 } else {
-                    self.changes(place.root);
+                    self.changes_at(place);
                     self.takes_in(place.root, &owned);
                 }
             }
@@ -135,7 +135,7 @@ impl<'a> Flow<'a> {
             }
 
             Step::Leave { to, with } => self.leaves(*to, *with),
-            Step::Rust(_) => self.state = None,
+            Step::Rust(_) => self.moves_all(),
             _ => self.nested(step),
         }
     }

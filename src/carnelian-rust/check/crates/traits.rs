@@ -31,7 +31,7 @@ impl Checker {
 
     /// Whether a value of this type, as somebody owns it, has a trait of Rust.
     pub fn has_rust_trait(&self, ty: &Type, of: &str) -> bool {
-        self.has_it(ty, of, DEEP)
+        self.has_it(ty.held(), of, DEEP)
     }
 
     /// The same, where at most `deep` rules may still ask for others.

@@ -1,0 +1,60 @@
+"""A function may move what stands right in something it is lent, as long as nobody has a name for it."""
+
+
+class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+    at: own Spot
+    bag: own list[int]
+
+
+class Team:
+    all: own list[own Player]
+    named: own dict[str, own Player]
+    best: own Player
+
+
+def new(n: int) -> own Player:
+    return Player(n, Spot(n), [n])
+
+
+def cut(mutable team: view Team):
+    team.all.pop(0)
+    team.best = new(7)
+    team.named.pop("a")
+
+
+def cut_later(mutable team: view Team, n: int):
+    if n > 0:
+        cut_later(team, n - 1)
+    else:
+        cut(team)
+
+
+def place(mutable team: view list[Player]):
+    for one in team:
+        one.at = Spot(20)
+
+
+def heal(mutable team: view Team):
+    team.best.hp += 1
+    team.all[0].bag.append(4)
+    team.all.append(new(9))
+
+
+def main():
+    team = Team([new(1), new(2)], {"a": new(3), "b": new(4)}, new(5))
+    first, best, bag = team.all[0], team.best, team.all[0].bag
+    first.hp += 1
+    heal(team)
+    best.hp += 1
+    print(first.hp, best.hp, bag, len(team.all))
+
+    cut_later(team, 2)
+    place(team.all)
+    second, spot = team.all[0], team.all[0].at
+    second.hp += 10
+    print(second.hp, spot.x, team.best.hp, list(team.named.keys()))

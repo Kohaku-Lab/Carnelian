@@ -2,9 +2,9 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::Expr;
-use crate::homes::{From, Home, Uses, Want};
+use crate::homes::{may_move, From, Home, Uses, Want};
 use crate::layout;
-use crate::steps::{Does, Line, Slot};
+use crate::steps::{Does, Line, Slot, Step};
 use crate::types::rust::module_path;
 use crate::types::Type;
 
@@ -170,7 +170,7 @@ impl Plain<'_> {
 
         let args = args.map(|(at, slot)| {
             let ty = &self.body.slots[*slot].ty;
-            if self.has_names(*slot) && self.moves_items(line, at) {
+            if self.may_move(line, at, *slot) {
                 return Expr::BorrowMut(Box::new(self.moving(*slot, "anything", vec![]).deref()));
             }
 
@@ -190,16 +190,13 @@ impl Plain<'_> {
         args.collect()
     }
 
-    /// Whether the callee may move any of the items it borrows.
-    fn moves_items(&self, line: &Line, at: usize) -> bool {
-        let name = match &line.step {
-            crate::steps::Step::Call { does, .. } | crate::steps::Step::Try { does, .. } => {
-                does.name()
-            }
-            _ => None,
-        };
-        let view = name.and_then(|name| self.program.views.get(&name)?.get(&at));
-        view.is_some_and(|view| view.moves)
+    /// Whether the callee is only lent an argument and may move what somebody has a name for.
+    fn may_move(&self, line: &Line, at: usize, slot: Slot) -> bool {
+        let (Step::Call { does, .. } | Step::Try { does, .. }) = &line.step else { return false };
+        let ty = &self.body.slots[slot].ty;
+        self.is_behind(slot)
+            && does.views().contains(&at)
+            && does.name().is_some_and(|name| may_move(self.program, self.reach, &name, at, ty))
     }
 
     /// A generic function borrows the handle that implements its Rust trait.

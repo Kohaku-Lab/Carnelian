@@ -100,11 +100,6 @@ fn forward(views: &mut Views, edges: &[(String, usize, String, usize)]) {
                 continue;
             };
 
-            if other.moves && !view.moves {
-                view.moves = true;
-                changed = true;
-            }
-
             let count = view.forwarded.len();
             view.forwarded.insert(other.id);
             view.forwarded.extend(other.forwarded);

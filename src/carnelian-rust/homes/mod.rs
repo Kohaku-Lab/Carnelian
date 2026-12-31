@@ -10,6 +10,7 @@
 //! - `reach`: which types a value of a type can hold
 //! - `held`: how each thing is had, and how it goes to a step that uses it
 //! - `lent`: what a function only borrows from its caller
+//! - `moves`: which things that stand right in others get another place
 //! - `refused`: what is said where a word does not hold
 
 mod calls;
@@ -17,6 +18,7 @@ mod choosing;
 mod flow;
 mod held;
 mod lent;
+mod moves;
 mod owners;
 mod reach;
 mod refused;
@@ -34,10 +36,11 @@ use crate::homes::calls::{above, stands_in, unknown, Above};
 use crate::homes::flow::Flow;
 use crate::program::{Function, Program};
 use crate::source::Span;
-use crate::steps::for_views;
+use crate::steps::{for_views, Body};
 
 pub use calls::Summary;
 pub use lent::{doubles, Lends};
+pub use moves::may_move;
 pub use reach::{is_behind, is_object, Reach};
 
 /// A callback whose current inputs are available only to its direct calls.
@@ -84,31 +87,35 @@ pub fn check(
         .filter(|(_, above)| !above.is_empty())
         .collect();
 
-    // What a function does depends on those that it calls, until nothing new is found.
-    let mut summaries = far.clone();
-    loop {
-        let mut next = summaries.clone();
-        for (name, body) in &bodies {
-            let summary = Flow::new(body, &reach, &summaries).go().0;
-            next.entry(name.clone()).or_default().joins(&summary);
-        }
-        for (name, above) in &above {
-            stands_in(&mut next, name, above);
-        }
-
-        if next == summaries {
-            break;
-        }
-        summaries = next;
-    }
-
+    let summaries = settled(far, &bodies, &above, &reach);
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
     let lends = lent::lends(program, &bodies, &above);
     let lent = lent::wrong(&bodies, &reach, &summaries, &lends);
     let cells = lent::cells(program, file, &bodies, &lends);
+    program.moved = moves::moved(&summaries);
     let found = found.chain(lent).chain(cells).chain(unsupported);
     let found = found.chain(unknown(program, &summaries, far)).collect();
     (found, lends, summaries)
+}
+
+/// What a function does depends on those that it calls, until nothing new is found.
+fn settled(far: &Summaries, bodies: &[(String, Body)], above: &Above, reach: &Reach) -> Summaries {
+    let mut summaries = far.clone();
+    loop {
+        let mut next = summaries.clone();
+        for (name, body) in bodies {
+            let summary = Flow::new(body, reach, &summaries).go().0;
+            next.entry(name.clone()).or_default().joins(&summary);
+        }
+        for (name, above) in above {
+            stands_in(&mut next, name, above);
+        }
+
+        if next == summaries {
+            return next;
+        }
+        summaries = next;
+    }
 }
 
 /// Whether a place is in a function.

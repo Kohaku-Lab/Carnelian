@@ -226,6 +226,7 @@ impl Checker {
 
     /// Checks that Python may use every class in a type.
     fn goes_to_python(&mut self, ty: &Type, span: Span) {
+        let ty = ty.held();
         match ty {
             Type::List(item) if **item == Type::Sized(Size::U8) => {
                 let message = "Python has the same for this as for bytes".to_owned();

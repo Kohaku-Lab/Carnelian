@@ -57,22 +57,6 @@ pub fn origins(body: &Body, lines: &[&Line], view: &mut CellView) {
     }
 
     mutations(body, lines, view);
-    view.moves = lines.iter().any(|line| moves(body, &line.step, view));
-}
-
-/// Whether this step may move or replace an existing item of a borrowed collection.
-fn moves(body: &Body, step: &Step, view: &CellView) -> bool {
-    match step {
-        Step::Rust(_) => true,
-        Step::Put { place, .. } => !place.path.is_empty() && view.collections.contains(&place.root),
-        Step::Call { does, args, into } | Step::Try { does, args, into, .. } => {
-            let receiver = args.first().is_some_and(|slot| view.collections.contains(slot));
-            receiver
-                && crate::homes::operation(body, does, args, *into)
-                    .is_some_and(|row| row.moves != crate::contracts::Moves::Nothing)
-        }
-        _ => false,
-    }
 }
 
 /// The cells needed for writing rather than reading.

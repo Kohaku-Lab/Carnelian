@@ -79,6 +79,7 @@ impl Checker {
         let mut seen = HashSet::new();
         let mut pending = vec![ty.clone()];
         while let Some(one) = pending.pop() {
+            let one = one.held().clone();
             if !seen.insert(one.clone()) {
                 continue;
             }

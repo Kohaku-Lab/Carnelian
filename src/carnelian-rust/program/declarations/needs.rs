@@ -14,7 +14,6 @@ pub type CellId = (String, String, usize);
 pub struct CellView {
     pub id: CellId,
     pub generic: bool,
-    pub moves: bool,
     pub fresh: BTreeSet<usize>,
     pub items: BTreeSet<usize>,
     pub changes: BTreeSet<usize>,
@@ -22,6 +21,18 @@ pub struct CellView {
     pub forwarded: BTreeSet<CellId>,
     pub kept: Option<(String, usize, String)>,
 }
+
+/// What a parameter loses of the things that stand right in it.
+#[derive(Clone, Debug)]
+pub struct Moved {
+    /// Whether it may be what the parameter itself has, whatever type the argument is of.
+    pub itself: bool,
+    /// The types of everything that has lost some.
+    pub types: Vec<Type>,
+}
+
+/// The same for the parameters of a function, by their places.
+pub type MovedAt = BTreeMap<usize, Moved>;
 
 /// Collection views indexed by function and argument position.
 pub type Views = BTreeMap<String, BTreeMap<usize, CellView>>;

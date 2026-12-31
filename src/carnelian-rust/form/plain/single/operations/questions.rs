@@ -134,6 +134,10 @@ impl Plain<'_> {
         if is_round && is_shared {
             return if contains_bytes(ty) { self.looked_at(slot) } else { self.lent(slot) };
         }
+        // The name of what stands right in something is a place, and not the object.
+        if self.homes.kinds[slot] == Home::Item {
+            return self.looked_at(slot);
+        }
         self.examined(slot)
     }
 

@@ -101,6 +101,11 @@ still knows of the names for its parts).
 the file, or somebody who only lent it. A change of something that the caller has needs `mutable` in the first line.
 What stands right in a thing (`own`) is as much of its owner as what it points to: `Reach::inside` gives both alike.
 
+A name for such a thing knows its place, so whoever moves things asks for names first. A function that is only lent
+something cannot see those of its callers. `moves.rs` notes for each parameter what loses things that stand right in it,
+also through further calls, and the caller asks before the call. It asks for any name in the argument, however deep:
+which place will move is known only while the function runs.
+
 What a call gives, keeps and changes is its `Summary`. The summaries of a file are worked out until nothing new is found, so
 functions can call each other in a circle. They go to the files that import it. Whatever a method does may also happen where
 the method above it is called (`calls/above.rs`).

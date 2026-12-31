@@ -197,6 +197,7 @@ impl Checker {
 
     /// Checks Eq inside each container, stopping at recursive fields.
     fn fields_have_eq(&self, ty: &Type, seen: &mut Vec<String>) -> bool {
+        let ty = ty.held();
         match ty {
             Type::List(item) | Type::Set(item) | Type::Maybe(item) => {
                 self.fields_have_eq(item, seen)

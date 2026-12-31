@@ -11,7 +11,7 @@ use crate::program::{CopiedSpan, Expr, Lent, MethodKind, Mode, Passing, Stmt, Va
 use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
 
-pub use needs::{placed, CellView, Needs, Views};
+pub use needs::{placed, CellView, Moved, MovedAt, Needs, Views};
 
 /// The standard library modules reachable from a file, each with its source.
 pub type Library = BTreeMap<String, Arc<(Program, SourceFile)>>;
@@ -40,6 +40,8 @@ pub struct Program {
     pub lends: BTreeMap<String, BTreeSet<usize>>,
     /// How each borrowed collection uses its cells.
     pub views: Views,
+    /// What the functions move of the things that stand right in what they get.
+    pub moved: BTreeMap<String, MovedAt>,
     /// The traits of other files that methods belong to, by the names of the type and the method.
     pub brought: BTreeMap<(String, String), String>,
     /// Distinct scalars with the types of their values.

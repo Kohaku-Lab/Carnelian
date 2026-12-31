@@ -25,6 +25,8 @@ pub struct Summary {
     pub keeps: BTreeMap<Slot, Owned>,
     /// For each parameter, the types of what changes in it.
     pub changes: BTreeMap<Slot, Vec<Type>>,
+    /// For each parameter, the types of the things in it that lose what stands right in them.
+    pub moves: BTreeMap<Slot, Vec<Type>>,
 }
 
 impl Summary {
@@ -37,6 +39,7 @@ impl Summary {
             gives: self.gives.seen_by(path),
             keeps: self.keeps.iter().map(|(at, owned)| (*at, owned.seen_by(path))).collect(),
             changes: self.changes.iter().map(|(at, all)| (*at, types(all))).collect(),
+            moves: self.moves.iter().map(|(at, all)| (*at, types(all))).collect(),
         }
     }
 
@@ -57,11 +60,13 @@ impl Summary {
             self.keeps.entry(*into).or_default().joins(owned);
         }
 
-        for (param, types) in &other.changes {
-            let all = self.changes.entry(*param).or_default();
-            for ty in types {
-                if !all.contains(ty) {
-                    all.push(ty.clone());
+        for (all, more) in [(&mut self.changes, &other.changes), (&mut self.moves, &other.moves)] {
+            for (param, types) in more {
+                let all = all.entry(*param).or_default();
+                for ty in types {
+                    if !all.contains(ty) {
+                        all.push(ty.clone());
+                    }
                 }
             }
         }
@@ -92,6 +97,7 @@ impl Flow<'_> {
 
     /// A call: first what it changes, then what it keeps, and then what it gives.
     pub fn call(&mut self, into: Option<Slot>, does: &Does, args: &[Slot]) {
+        self.moves_by(does, args, into);
         let mut gives = match does.itself() {
             Does::Function { name, changes, .. } => self.of_program(name, changes, args),
             Does::Method { class, name, changes, .. }
@@ -173,8 +179,10 @@ impl Flow<'_> {
     /// What changes the places of things in a list or a dict.
     fn edits(&mut self, does: &Does, args: &[Slot]) {
         self.changes(args[0]);
+
         match does {
             Does::MovesAll => {
+                self.moves(args[1]);
                 let items = self.of(args[0]).fresh();
                 self.takes_in(args[1], &items);
             }
@@ -218,6 +226,8 @@ impl Flow<'_> {
             let own = vec![self.body.slots[args[*at]].ty.bare().clone()];
             let types = summary.changes.get(at).unwrap_or(&own);
             types.iter().for_each(|ty| self.changes_of(args[*at], ty));
+            let moved = summary.moves.get(at).into_iter().flatten();
+            moved.for_each(|ty| self.moves_of(args[*at], ty));
         }
 
         // A parameter itself is the argument, and anything else of it is a part of that.

@@ -122,7 +122,7 @@ impl Checker {
 
     /// Walks `ty` and records every reachable public class from another file without custom `__repr__`.
     fn note_shown_in(&mut self, ty: &Type, seen: &mut HashSet<String>) {
-        match ty {
+        match ty.held() {
             Type::Maybe(inner)
             | Type::List(inner)
             | Type::Set(inner)

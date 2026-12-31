@@ -63,12 +63,14 @@ impl Summary {
             _ => ty.clone(),
         };
         let owned = |one: &Owned| one.with_types(&given);
+
         Self {
             names: self.names.clone(),
             takes: takes.to_vec(),
             gives: owned(&self.gives),
             keeps: self.keeps.iter().map(|(at, one)| (*at, owned(one))).collect(),
             changes: self.changes.clone(),
+            moves: self.moves.clone(),
         }
     }
 }

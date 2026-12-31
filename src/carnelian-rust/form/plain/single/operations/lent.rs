@@ -75,7 +75,7 @@ impl Plain<'_> {
     /// The same for a key of a dict or a set.
     pub(in crate::form::plain::single) fn seen_key(&mut self, slot: Slot) -> Expr {
         let (one, equals) = (self.lent(slot), self.equality(slot));
-        let hashed = self.taking_data(slot, "__hash__", 1);
+        let hashed = self.taking_data(&self.body.slots[slot].ty, "__hash__", 1).map(Expr::Name);
         let hashed = hashed.unwrap_or_else(|| self.no_rust("this key, which is only lent"));
         self.needs(Helper::Seen);
         self.needs(Helper::SeenKey);
@@ -88,18 +88,30 @@ impl Plain<'_> {
         if !self.has_equals(&self.body.slots[slot].ty) {
             return Expr::name("|one, other| *one.borrow() == *other.borrow()");
         }
-        let own = self.taking_data(slot, "__eq__", 2);
+        let own = self.taking_data(&self.body.slots[slot].ty, "__eq__", 2).map(Expr::Name);
         own.unwrap_or_else(|| self.no_rust("this comparison, whose `__eq__` keeps an object"))
     }
 
+    /// The `__lt__` of the class of items that stand right in a list.
+    pub(super) fn less_by_data(&mut self, item: &Type) -> Option<Expr> {
+        let Type::Own(item) = item else { return None };
+        let Some(function) = self.taking_data(item, "__lt__", 2) else {
+            return Some(self.no_rust("this order, whose `__lt__` keeps an object"));
+        };
+
+        let lent = |name| Expr::call("carnelian_std::own::Lent::new", Expr::name(name)).borrow();
+        let value = Box::new(Expr::Call { function, args: vec![lent("a"), lent("b")] });
+        Some(Expr::Closure { params: vec!["a".to_owned(), "b".to_owned()], value })
+    }
+
     /// A method of a class as a function, if it takes its first `count` arguments wherever they stand.
-    fn taking_data(&self, slot: Slot, method: &str, count: usize) -> Option<Expr> {
-        let ty = self.body.slots[slot].ty.bare();
+    fn taking_data(&self, ty: &Type, method: &str, count: usize) -> Option<String> {
+        let ty = ty.bare();
         let Type::Class(class, _) = ty else { return None };
         let name = name_of(method, Some(&class.path));
         let takes = (0..count).all(|at| self.program.takes_anywhere(&name, at, ty));
 
         let data = layout::data_of(self.program, &class.path);
-        takes.then(|| Expr::Name(format!("{data}::{}", layout::method_name(method))))
+        takes.then(|| format!("{data}::{}", layout::method_name(method)))
     }
 }
