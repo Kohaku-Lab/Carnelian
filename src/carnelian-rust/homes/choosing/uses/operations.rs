@@ -107,7 +107,7 @@ fn display(does: &Does) -> Option<Contract> {
     Some(match does {
         Does::HashOwn => Contract::of("crn::hash_own({0})"),
         Does::Format(_) => Contract::of("{format}").runs(&[Runs::Shows]),
-        Does::Because => Contract::of("{0}.because({1})").uses(&[Use::Keep]),
+        Does::Because => Contract::of("{0}.because({1})").uses(&[Use::Keep, Use::Keep]),
         Does::Says => Contract::of("{0}.to_string()").runs(&[Runs::Shows]),
         Does::Options(_) => Contract::of("{options}").gives(Gives::Shared),
         _ => return None,

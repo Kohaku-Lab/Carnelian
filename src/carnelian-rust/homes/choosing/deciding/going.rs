@@ -6,6 +6,7 @@ use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::uses::Want;
 use crate::homes::held::{Held, Kind, Layer};
 use crate::homes::reach::is_object;
+use crate::steps::Kind as SlotKind;
 use crate::steps::{Does, Slot, Step};
 use crate::types::Type;
 
@@ -15,7 +16,7 @@ impl Deciding<'_> {
         let wants = &self.uses[line].wants;
         !self.behind[line][slot]
             && wants[at + 1..].iter().all(|(other, _)| *other != slot)
-            && !borrowing.is_borrowed(slot, line)
+            && !borrowing.is_borrowed(self, slot, line)
     }
 
     /// How a slot goes to the argument at `at` of a line, or `None` where its kind does not do.
@@ -74,7 +75,16 @@ impl Deciding<'_> {
             Want::Name(into) => {
                 let is_handed_on = matches!(kind, Kind::Change(_)) && kind == self.kinds[into];
                 let is_last = is_last || is_handed_on && !self.behind[line][slot];
-                kind.named(self.kinds[into], is_last)
+                // An error never changes, so that a second one is as good.
+                let is_error = matches!(kept.kind, SlotKind::Error(_));
+                match (kind, self.kinds[into]) {
+                    (Kind::Own | Kind::Value, Kind::Own | Kind::Value | Kind::Shared)
+                        if is_error && !is_last =>
+                    {
+                        Some(Held::Copy)
+                    }
+                    (_, other) => kind.named(other, is_last),
+                }
             }
         }
     }
