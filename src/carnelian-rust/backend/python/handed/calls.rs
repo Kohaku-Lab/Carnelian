@@ -78,11 +78,11 @@ pub fn argument(one: &PyFunction, param: &PyParam, how: Placing) -> String {
         Placing::Keep => format!("&carnelian_std::own::python::shared({name})"),
 
         Placing::Anywhere => place,
-        Placing::Look => format!("&*{name}.borrow()"),
-        Placing::Change => format!("&mut *{name}.borrow_mut()"),
+        Placing::Look => format!("&{name}.borrow()"),
+        Placing::Change => format!("&mut {name}.borrow_mut()"),
         Placing::Move => {
             let what = format!("{}()", one.name);
-            format!("&mut *carnelian_std::own::moving::anything({place}, {what:?})")
+            format!("&mut carnelian_std::own::moving::anything({place}, {what:?})")
         }
     }
 }

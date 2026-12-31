@@ -76,3 +76,13 @@ impl carnelian_std::own::handed::Part<crn::Here> for super::{DATA} {
         given.stands_at(place)
     }
 }
+
+/// A copy of the data for a function in Rust that somebody wrote by hand, wherever the object stands.
+impl<'a, 'py> pyo3::FromPyObject<'a, 'py> for super::{DATA} {
+    type Error = pyo3::PyErr;
+
+    fn extract(given: pyo3::Borrowed<'a, 'py, pyo3::PyAny>) -> pyo3::PyResult<Self> {
+        let place = crn::live(&given.cast::<{TYPE}>()?.get().value)?;
+        crn::run(|| Clone::clone(&*place.borrow()))
+    }
+}
