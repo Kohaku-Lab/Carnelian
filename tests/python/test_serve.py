@@ -343,7 +343,8 @@ def test_library_completions_use_current_names(editor: Editor):
         ("math", {"inf", "nan"}, {"infinity"}),
         ("path", {"suffix", "with_suffix"}, {"extension", "with_extension"}),
         ("fs", {"create_dir", "create_dir_all", "list_dir"}, {"mkdir", "mkdir_all"}),
-        ("seq", {"takewhile", "dropwhile", "reduce"}, {"take_while", "fold", "_reduce"}),
+        ("seq", {"windowed", "partition", "reduce"}, {"takewhile", "dropwhile", "fold", "_reduce"}),
+        ("itertools", {"takewhile", "dropwhile", "islice", "groupby"}, {"_walk", "_filled"}),
         ("text", {"wrap_words", "position"}, {"center", "pad_right", "trim_end"}),
         ("regex", {"find_iter"}, {"find_all"}),
     ]:

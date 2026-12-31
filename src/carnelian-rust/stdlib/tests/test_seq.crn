@@ -5,7 +5,6 @@ from std.seq import (
     bisect_right,
     chunked,
     count_where,
-    dropwhile,
     find,
     find_index,
     flatten,
@@ -16,7 +15,6 @@ from std.seq import (
     partition,
     remove_adjacent_duplicates,
     reversed,
-    takewhile,
     unique,
     windowed,
 )
@@ -97,13 +95,6 @@ def main():
     assert find_index[int]([], lambda number: True) is None
     assert count_where(numbers, lambda number: number % 2 == 1) == 3
     assert count_where[int]([], lambda number: True) == 0
-    assert list(takewhile(lambda number: number % 2 == 0, [2, 4, 6, 7, 8])) == [2, 4, 6]
-    assert list(takewhile(lambda number: number % 2 == 0, [2, 3, 4])) == [2]
-    assert list(dropwhile(lambda number: number % 2 == 0, [2, 3, 4])) == [3, 4]
-    assert len(list(takewhile[int](lambda number: True, []))) == 0
-    assert list(dropwhile(lambda number: number % 2 == 0, [2, 4, 6, 7, 8])) == [7, 8]
-    assert len(list(dropwhile(lambda number: number < 10, numbers))) == 0
-    assert len(list(dropwhile[int](lambda number: True, []))) == 0
     assert partition(entries, lambda entry: entry.score >= 6)[0][0].name == "b"
 
     assert bisect_left([], 4) == 0

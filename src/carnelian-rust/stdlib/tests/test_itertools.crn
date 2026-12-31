@@ -1,0 +1,86 @@
+"""Check when iterator tools save a handle, take an item or invalidate a group."""
+
+from std.itertools import chain, count, cycle, dropwhile, groupby, islice, pairwise, product, repeat
+from std.itertools import takewhile, zip_longest
+
+
+class Point:
+    x: int
+
+
+def check_handles():
+    """Repeated and cached items retain their identity."""
+    p = Point(1)
+    xs = [p]
+    copies = repeat(p, 2)
+    saved = product(xs, [1, 2])
+    loop = cycle(xs)
+    first = next(loop)
+    xs[0] = Point(7)
+    first.x = 4
+    assert next(copies).x == 4
+    assert next(loop).x == 4
+    assert [a.x for a, b in saved] == [4, 4]
+
+    values = [1, 2]
+    pairs = pairwise(values)
+    values[0] = 5
+    values.append(3)
+    values = [6]
+    assert list(pairs) == [(5, 2), (2, 3)]
+    assert list(chain(values, [7], [8])) == [6, 7, 8]
+
+
+def check_shared():
+    """Two walks of a list do not share progress. Two handles on an iterator do."""
+    xs = [1, 2, 3]
+    parallel = list(zip_longest(xs, xs, fillvalue=0))
+    assert parallel == [(1, 1), (2, 2), (3, 3)]
+    g = (x for x in xs)
+    together_items = list(zip_longest(g, g, fillvalue=0))
+    assert together_items == [(1, 2), (3, 0)]
+    h = (x for x in xs)
+    once = list(chain(h, h))
+    assert once == xs
+    k = (x for x in xs)
+    empty = product(k, k)
+    assert not list(k) and not list(empty)
+
+
+def check_groups():
+    """A retained group survives closing the outer iterator, not advancing it."""
+    groups = groupby([1, 1, 2])
+    key, members = next(groups)
+    groups.close()
+    assert key == 1 and list(members) == [1, 1]
+    other = groupby([1, 2, 1])
+    first = next(other)[1]
+    second = next(other)[1]
+    last = next(other)[1]
+    assert not list(first) and not list(second) and list(last) == [1]
+
+
+def check_prefix():
+    """A prefix ends with the first failed test, even if later items pass."""
+    for values in [[2, 4, 6, 7, 8], [2, 3, 4]]:
+        before = list(takewhile(lambda n: n % 2 == 0, values))
+        after = list(dropwhile(lambda n: n % 2 == 0, values))
+        assert before == values[:-2] and after == values[-2:]
+    empty = list(takewhile[int](lambda n: True, []))
+    none_left = list(dropwhile(lambda n: n < 10, [1, 2, 3]))
+    no_items = list(dropwhile[int](lambda n: True, []))
+    assert not empty and not none_left and not no_items
+
+
+def main():
+    """Take finite prefixes of unbounded sources."""
+    check_handles()
+    check_shared()
+    check_groups()
+    check_prefix()
+    few = list(islice(count(), 2, 7, 9223372036854775807))
+    four = list(islice(repeat(3), 4))
+    empty = list(cycle[int]([]))
+    pairs = list(pairwise([1]))
+    assert few == [2] and four == [3, 3, 3, 3]
+    assert not empty and not pairs

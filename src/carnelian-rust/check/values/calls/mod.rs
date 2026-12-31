@@ -11,6 +11,6 @@ mod packing;
 mod sizes;
 mod sorting;
 
-pub use arguments::{says_no_type, Given};
-pub use counts::many;
+pub use arguments::Given;
+pub use counts::{many, says_no_type};
 pub use sizes::{as_it_is, kept_in, widened, written_in};

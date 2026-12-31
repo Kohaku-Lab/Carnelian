@@ -117,42 +117,6 @@ def count_where[T](items: list[T], predicate: (T) -> bool) -> int:
     return count
 
 
-def takewhile[T](predicate: (T) -> bool, items: list[T]) -> yield T:
-    """Give the matching prefix. Consume the first nonmatching item, if present."""
-    for item in items:
-        if not predicate(item):
-            break
-        yield item
-
-
-def _takewhile[T](predicate: (T) -> bool, mutable items: Iterator[T]) -> yield T:
-    """Take the matching prefix from the current position of an iterator."""
-    for item in items:
-        if not predicate(item):
-            break
-        yield item
-
-
-def dropwhile[T](predicate: (T) -> bool, items: list[T]) -> yield T:
-    """Give the first nonmatching item and every item after it."""
-    skipping = True
-    for item in items:
-        if skipping and predicate(item):
-            continue
-        skipping = False
-        yield item
-
-
-def _dropwhile[T](predicate: (T) -> bool, mutable items: Iterator[T]) -> yield T:
-    """Drop the matching prefix from the current position of an iterator."""
-    skipping = True
-    for item in items:
-        if skipping and predicate(item):
-            continue
-        skipping = False
-        yield item
-
-
 def bisect_left[T: Ordered](items: list[T], value: T) -> int:
     """Find the position before the equal values where value can be inserted."""
     low = 0

@@ -314,6 +314,40 @@ Use `list(find_iter(pattern, text))` to keep the matches. An invalid pattern sto
 [Rust regex syntax](https://docs.rs/regex/latest/regex/#syntax). In replacements `$1` and `${name}` refer to
 captured text and `$$` gives a dollar sign. In a Cargo project run `cargo add regex`.
 
+### `std.itertools`
+
+`list(islice(count(5, 2), 4))` gives `[5, 7, 9, 11]`. The tools return iterators. Use `next` or `for` to
+read one item at a time. `list` needs a finite source.
+
+Pass a list or an iterator that can advance without raising. Each list argument starts a separate walk of the
+original list. Passing an iterator shares its current position. For other sources, write `(x for x in source)`.
+
+| Call | What it gives |
+|---|---|
+| `count(start=0, step=1)` | integers, adding the step on each advance |
+| `cycle(items)` | the first pass as it arrives, then replays of the saved items; an empty input ends immediately |
+| `repeat(object, times)` | the same object each time; omit `times` to repeat indefinitely |
+| `chain(first, second)` | both sources in order; also accepts any number of same-type lists |
+| `accumulate(items, func, initial=...)` | running results with a binary function, or running integer sums without `func` |
+| `pairwise(items)` | overlapping pairs; zero or one item gives no pairs |
+| `islice(items, stop)`, `islice(items, start, stop, step)` | a slice with nonnegative indices and a positive step (default 1); `None` for stop means no limit |
+| `takewhile(predicate, items)`, `dropwhile(predicate, items)` | the matching prefix or the items after it |
+| `filterfalse(predicate, items)` | the items for which the predicate is false |
+| `starmap(function, items)` | the results of calling a two-argument function on each pair |
+| `groupby(items, key=...)` | a key and an iterator for each consecutive run; the key defaults to the item |
+| `zip_longest(first, second, fillvalue=...)` | pairs through the longer input, using `None` for missing items by default |
+| `product(first, second)` | every pair, with the right input changing fastest; collects both finite inputs at the call |
+
+`takewhile` consumes the first item that fails the test. `dropwhile` gives that item and never tests another.
+`islice` consumes skipped items only as requested. Exhausting it consumes up to the larger of start and stop.
+`cycle` keeps all the items seen so far. Each advancing `groupby` invalidates the previous group, even if the
+same key occurs again. Collect a group before asking for the next one if you need to keep its items.
+
+A custom accumulator takes and returns the item type. Omit `initial` for optional items. For `zip_longest`,
+use same-type inputs and an explicit fill value if items can be `None`. Without a fill value the two item
+types may differ. `product` and `zip_longest` take two sources. Batches and combinations of variable tuple
+length are not available. Use `std.seq.chunked` for a list of lists.
+
 ### `std.seq`
 
 For `xs = [1, 1, 2, 1]`, `unique(xs)` gives `[1, 2]` and `remove_adjacent_duplicates(xs)` gives `[1, 2, 1]`.
@@ -329,15 +363,11 @@ For `xs = [1, 1, 2, 1]`, `unique(xs)` gives `[1, 2]` and `remove_adjacent_duplic
 | `partition(items, predicate)` | two lists: matches first, then the rest |
 | `find(items, predicate)`, `find_index(items, predicate)` | the first match or its index, or `None` |
 | `count_where(items, predicate)` | counts matches |
-| `takewhile(predicate, items)`, `dropwhile(predicate, items)` | yield the matching prefix or the items after it |
 | `bisect_left(items, value)`, `bisect_right(items, value)` | insertion index before or after equals in sorted items |
 | `reduce(step, items, initial)` | combine items from left to right; an empty input gives `initial` |
 
-`takewhile`, `dropwhile` and `reduce` accept a list or an iterator without errors. `reduce` requires an initial value.
-`takewhile` consumes the first item that fails the test. `dropwhile` gives that item and never tests another.
-`list(takewhile(lambda n: n < 5, [1, 4, 7, 2]))` gives `[1, 4]`.
-
-`grouped` puts all items with the same key together. `itertools.groupby` of Python only does that with neighbours.
+`reduce` accepts a list or an iterator without errors and requires an initial value.
+`grouped` puts all items with the same key together. `std.itertools.groupby` only does that with neighbours.
 
 ### `std.collections`
 

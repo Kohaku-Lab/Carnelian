@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::{with_types, Choice};
-use crate::check::values::calls::counts::missing;
+use crate::check::values::calls::counts::{missing, says_no_type};
 use crate::check::values::calls::packing::snapshot;
 use crate::check::values::opened;
 use crate::diagnostics::Kind;
@@ -118,7 +118,9 @@ impl Checker {
 
         // What it is tells the open types that nothing before it told.
         let wanted = param.ty.with(&choice.chosen);
-        if let Some(value) = self.range_argument(arg, &wanted, choice) {
+        if key.1.starts_with("__crn_std::itertools::") && matches!(param.ty, Type::Iterator(_)) {
+            choice.input = Some(Box::new(self.iterator_input(&key.1, arg, &wanted, choice)));
+        } else if let Some(value) = self.range_argument(arg, &wanted, choice) {
             return self.passed(key, param, value, arg);
         }
 
@@ -190,7 +192,8 @@ impl Checker {
             _ => Self::template_place(&value).unwrap_or(&value),
         };
         let progress = matches!(value.ty, Type::Iterator(_))
-            && matches!(_arg.kind, tree::ExprKind::Generator(_));
+            && (matches!(_arg.kind, tree::ExprKind::Generator(_))
+                || _key.1.starts_with("__crn_std::itertools::") && value.is_temporary());
         if !progress && !self.need_place(place) {
             return self.broken_at(value.span);
         }
@@ -225,8 +228,10 @@ impl Checker {
 
     /// Preserves the order of effects across named arguments.
     fn waiting(&mut self, head: &Head, order: &[usize], args: &mut [Expr]) -> Vec<(VarId, Expr)> {
-        let is_active = |arg: &Expr| {
-            !matches!(arg.kind, ExprKind::Lend(_) | ExprKind::Closure(_)) && arg.may_act_or_stop()
+        let is_active = |arg: &Expr| match &arg.kind {
+            ExprKind::Lend(inner) => matches!(arg.ty, Type::Iterator(_)) && inner.may_act_or_stop(),
+            ExprKind::Closure(_) => false,
+            _ => arg.may_act_or_stop(),
         };
         let active: Vec<_> = order.iter().copied().filter(|at| is_active(&args[*at])).collect();
         if active.is_sorted() {
@@ -247,6 +252,7 @@ impl Checker {
         reads: bool,
     ) -> (VarId, Expr) {
         let value = match &mut arg.kind {
+            ExprKind::Lend(inner) if matches!(arg.ty, Type::Iterator(_)) => inner.as_mut(),
             ExprKind::Give(inner) | ExprKind::Own(inner) | ExprKind::View(inner) => inner.as_mut(),
             _ => arg,
         };
@@ -279,16 +285,6 @@ impl Checker {
             self.unknown(name.span, message, &name.text, known);
         }
         found
-    }
-}
-
-/// Whether a value alone does not tell its type: a `lambda`, `None`, and what is empty.
-pub fn says_no_type(value: &tree::Expr) -> bool {
-    match &value.kind {
-        tree::ExprKind::Lambda(_) | tree::ExprKind::None => true,
-        tree::ExprKind::List(items) => items.is_empty(),
-        tree::ExprKind::Dict(entries) => entries.is_empty(),
-        _ => false,
     }
 }
 

@@ -125,7 +125,8 @@ def main():
 
 def test_prefix_iterators_stop_testing_at_the_boundary(folder: Path):
     """A prefix advances a shared cursor only on demand, not when created or closed."""
-    program = """from std.seq import takewhile as take, dropwhile, reduce
+    program = """from std.itertools import takewhile as take, dropwhile
+from std.seq import reduce
 
 
 def even(n: int) -> bool:
