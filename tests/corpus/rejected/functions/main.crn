@@ -65,4 +65,5 @@ def main():
         return x
 
     def again(x: int) -> int:
-        return again(x - 1)
+        other = again
+        return x

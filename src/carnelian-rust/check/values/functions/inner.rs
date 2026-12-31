@@ -4,7 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::flow::Binding;
 use crate::check::values::functions::names::given_in;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, Role, StmtKind};
+use crate::program::{Expr, ExprKind, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree::{self, TypeForm};
 use crate::types::{Taken, Type};
@@ -14,10 +14,10 @@ impl Checker {
     pub fn inner_function(&mut self, one: &tree::Function) -> Vec<StmtKind> {
         let span = one.name.span;
         self.is_simple(one);
+        self.replacing_function(&one.name);
 
         let params = self.inner_parameters(one);
 
-        // Without `->` it gives what its first `return` gives.
         let said = one.gives.as_ref().map(|written| self.type_of(written));
         let given = given_in(&one.body);
         let names = self.names.clone();
@@ -25,15 +25,18 @@ impl Checker {
 
         let gives = std::mem::take(&mut self.gives);
         self.inside.push(one.name.text.clone());
-        let (result, raises) = self.factory_result(one, said.clone().unwrap_or_default(), &[]);
+        let given = said.clone().unwrap_or(Type::Broken);
+        let (result, raises) = self.factory_result(one, given, &[]);
+        let pending = self.begin_local(one, &params, &result, &raises);
         let outer = self.yields.take();
+
         let (mut kind, ty) = self.closure(&params, &raises, span, |checker| {
             checker.prepare_producer(one, &result);
             if checker.yields.is_some() {
                 return (checker.block(&one.body), None, result);
             }
 
-            checker.gives = said.clone().unwrap_or_else(|| checker.first_given(&one.body));
+            checker.gives = checker.local_result(one, said, pending);
             let lines = checker.block(&one.body);
             checker.gives_something(one, &lines);
             (lines, None, checker.gives.clone())
@@ -53,14 +56,19 @@ impl Checker {
         self.gives = gives;
         self.names = names;
 
-        let value = Expr { kind, ty: ty.clone(), span };
-        let var = self.variable(&one.name.text, ty, Role::Local, span);
+        let mut value = Expr { kind, ty, span };
+        let var = self.end_local(one, pending, &mut value);
         self.name_var(&one.name, var);
+        self.unknown_parameters(one, var);
+        vec![StmtKind::Set { var, value, is_first: true }]
+    }
+
+    /// Only a use outside the definition can supply missing parameter types.
+    fn unknown_parameters(&mut self, one: &tree::Function, var: crate::program::VarId) {
         if one.params.iter().any(|param| matches!(param.ty.form, TypeForm::LeftOut)) {
             let params = one.params.iter().map(|param| param.name.clone());
             self.left_out.insert(var, (params.collect(), None));
         }
-        vec![StmtKind::Set { var, value, is_first: true }]
     }
 
     /// Parameters as declared or inferred at the first call.
@@ -247,7 +255,7 @@ impl Checker {
     }
 
     /// What the first `return` with a value gives, or nothing.
-    fn first_given(&mut self, lines: &[tree::Stmt]) -> Type {
+    pub(super) fn first_given(&mut self, lines: &[tree::Stmt]) -> Type {
         let Some(value) = returned(lines) else {
             return Type::None;
         };
@@ -256,9 +264,9 @@ impl Checker {
         let (found, vars) = (self.found.len(), self.vars.len());
         let (state, names) = (self.state.clone(), self.names.clone());
         self.gives = Type::Broken;
-        self.guessed = Some((value.span, Type::Broken));
-        self.block(lines);
-        let ty = self.guessed.take().map_or(Type::Broken, |(_, ty)| ty);
+        let outer = self.guessed.replace((value.span, Type::Broken));
+        self.with_local_functions(|checker| checker.block(lines));
+        let ty = std::mem::replace(&mut self.guessed, outer).map_or(Type::Broken, |(_, ty)| ty);
 
         self.found.truncate(found);
         self.vars.truncate(vars);

@@ -10,6 +10,7 @@ impl Writer {
     /// A line that gives something another value. That is worked out before the place.
     pub fn assigns(&mut self, line: &StmtKind) {
         match line {
+            StmtKind::Set { var, .. } if self.direct.contains(var) => {}
             StmtKind::Set { var, value, is_first: true } if self.is_same(*var, value) => {}
             StmtKind::Set { var, value, is_first } => {
                 let from = self.definition(*var, value);

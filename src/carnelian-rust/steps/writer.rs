@@ -49,6 +49,7 @@ pub struct Writer {
     pub cells: bool,
     /// Extra arguments read when a local function is called.
     pub late: BTreeMap<Slot, Vec<Slot>>,
+    pub direct: BTreeSet<Slot>,
     /// The parameters that variables are only other names for.
     pub same: BTreeMap<Slot, Slot>,
     /// The variables that are something else later on.
@@ -96,6 +97,7 @@ impl Writer {
             slots: slots.collect(),
             cells,
             late: BTreeMap::new(),
+            direct: vars.iter().enumerate().filter_map(|(i, v)| v.direct.then_some(i)).collect(),
             same: BTreeMap::new(),
             rebound: BTreeSet::new(),
             gives_own: None,

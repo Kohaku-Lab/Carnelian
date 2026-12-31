@@ -23,6 +23,8 @@ pub struct Variable {
     pub looks_into: Vec<VarId>,
     /// Whether this function value has to own the names it captures.
     pub stored: bool,
+    /// A local recursive function used only in calls of its named body.
+    pub direct: bool,
     /// Whether something looks into it, so that it stays where it is.
     pub is_lent: bool,
     /// Whether it is a parameter that is a `view`.
@@ -58,6 +60,7 @@ impl Variable {
             changes: false,
             looks_into: Vec::new(),
             stored: false,
+            direct: false,
             is_lent: false,
             is_view: false,
             from: None,

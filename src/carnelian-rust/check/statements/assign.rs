@@ -18,6 +18,7 @@ impl Checker {
         value: &tree::Expr,
     ) -> StmtKind {
         self.is_not_const(name);
+        self.replacing_function(name);
         let said = ty.map(|written| self.type_of(written));
         if self.discarded_name(&name.text) {
             let value = self.assigned("_", said.as_ref(), value);
@@ -59,6 +60,7 @@ impl Checker {
 
     /// Gives a name a value that is there already.
     pub fn assign_made(&mut self, name: &tree::Name, value: Expr) -> StmtKind {
+        self.replacing_function(name);
         let before = self.names.get(&name.text).cloned();
         let given = value.ty.clone();
         let ty = self.type_of_name(&name.text).unwrap_or(given.clone());

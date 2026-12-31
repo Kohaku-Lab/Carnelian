@@ -40,6 +40,24 @@ def qualifying(users: list[User], least: float) -> list[str]:
 
 `return False` leaves `qualifies`, not `qualifying`. An inner function can omit types when the call site supplies them.
 
+An inner function can call itself. For example, `paths("home", {"home": ["docs", "src"]})` visits the root
+and both children and returns `3`.
+
+```python
+def paths(root: str, children: dict[str, list[str]]) -> int:
+    def count(name: str) -> int:
+        if name not in children:
+            return 1
+        return 1 + sum(count(child) for child in children[name])
+
+    return count(root)
+```
+
+A direct call sees the current values of the surrounding names. Each recursive call has its own arguments
+and local variables. You can return `count` instead of calling it; the returned function keeps `children`.
+If the result type depends entirely on recursive calls, write it after `->`. Call the function directly
+inside its body rather than passing it as a callback. Put two functions that call each other at module scope.
+
 ## Storing and returning functions
 
 ```python

@@ -82,6 +82,9 @@ impl Checker {
 
         if let Some(mut place) = self.place_of(name, false) {
             place.span = span;
+            if !self.local_read(&place, name) {
+                return self.broken();
+            }
             let place = self.narrowed(place);
 
             if let Some(item) = place.root().and_then(|root| self.borrowed_entry(root, self.line)) {

@@ -36,6 +36,7 @@ impl Checker {
     fn changes(&mut self, var: VarId) {
         for one in self.above(var) {
             self.vars[one].changes = true;
+            self.changed_in_body(one);
         }
     }
 }

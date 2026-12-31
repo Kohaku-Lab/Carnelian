@@ -81,10 +81,12 @@ impl Checker {
             self.callback_issues.clear();
             self.again = false;
 
-            let lines = self.with_open(&head.generics, |checker| {
-                let mut lines = checker.open_function(function, head, class);
-                lines.extend(checker.block(&function.body));
-                lines
+            let lines = self.with_local_functions(|checker| {
+                checker.with_open(&head.generics, |checker| {
+                    let mut lines = checker.open_function(function, head, class);
+                    lines.extend(checker.block(&function.body));
+                    lines
+                })
             });
 
             if !self.again {

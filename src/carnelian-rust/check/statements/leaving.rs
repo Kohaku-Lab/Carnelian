@@ -55,11 +55,15 @@ impl Checker {
             return StmtKind::Return(None);
         };
 
+        if self.probing_return(value) {
+            return StmtKind::Return(None);
+        }
         if self.guessed.as_ref().is_some_and(|(span, _)| *span == value.span) {
             let value = self.value(value);
             self.guessed = Some((value.span, value.ty.clone()));
             return StmtKind::Return(Some(value));
         }
+
         if gives != Type::None {
             let value = self.expected(value, &gives, differs);
             self.callback_at(&value, &gives, Accepts::Result);

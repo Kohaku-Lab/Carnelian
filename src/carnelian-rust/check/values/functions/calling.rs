@@ -84,6 +84,9 @@ impl Checker {
 
     /// The call with its values.
     pub fn called_value(&mut self, of: Expr, args: Vec<Expr>, gives: Type) -> (ExprKind, Type) {
+        if let Some(direct) = self.local_call(&of, &args) {
+            return (direct, gives);
+        }
         (ExprKind::CallValue { of: Box::new(of), args }, gives)
     }
 
@@ -237,7 +240,7 @@ impl Checker {
 }
 
 /// The body of such a function: the call, whose errors go on to its caller.
-fn forward(kind: ExprKind, signature: &Signature, span: Span) -> ExprKind {
+pub(super) fn forward(kind: ExprKind, signature: &Signature, span: Span) -> ExprKind {
     if signature.raises.is_empty() {
         return kind;
     }

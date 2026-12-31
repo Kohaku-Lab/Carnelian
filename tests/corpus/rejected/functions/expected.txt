@@ -54,8 +54,8 @@ main.crn:62:24: type: (int) -> bool is not written as text
 62 |     print(below(1, 2), below)
    |                        ^^^^^
 
-main.crn:68:16: type: a function in another one cannot call itself so far
+main.crn:68:17: type: `again` can only call itself directly
    |
-68 |         return again(x - 1)
-   |                ^^^^^
-   = put it beside this one: def _again(...):
+68 |         other = again
+   |                 ^^^^^
+   = call it for each item: [again(x) for x in xs]

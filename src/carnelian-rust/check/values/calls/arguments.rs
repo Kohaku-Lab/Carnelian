@@ -198,7 +198,7 @@ impl Checker {
     }
 
     /// How a parameter receives a value, whether written or supplied by its default.
-    pub(super) fn passed_value(&mut self, param: &Param, value: Expr) -> Expr {
+    pub(in crate::check::values) fn passed_value(&mut self, param: &Param, value: Expr) -> Expr {
         let (ty, span) = (value.ty.clone(), value.span);
         let kind = match param.mode {
             Mode::Take => {

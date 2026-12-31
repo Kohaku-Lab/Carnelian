@@ -10,7 +10,7 @@ use crate::check::flow::{Binding, Entered, KnownPlace, Loop, Mention, State};
 use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
 use crate::check::statements::Empty;
-use crate::check::values::Frame;
+use crate::check::values::{Frame, Recursive};
 use crate::check::views::View;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
@@ -85,6 +85,7 @@ pub struct Checker {
     pub derived_traits: HashMap<String, BTreeSet<String>>,
     /// The functions in other ones whose lines are read.
     pub inside: Vec<String>,
+    pub recursive: Recursive,
     /// The types whose `__enter__` gives the object itself, and whether that is all it does.
     pub entering: HashMap<String, bool>,
     /// The class that each class is a kind of, if it is one.

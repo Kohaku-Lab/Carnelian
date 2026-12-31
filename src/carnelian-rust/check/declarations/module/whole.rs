@@ -161,6 +161,7 @@ impl Checker {
             }
         }
 
+        self.local_functions(&mut program);
         self.complete_program(&mut program);
         program
     }

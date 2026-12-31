@@ -132,6 +132,9 @@ impl Checker {
         args: &[tree::Arg],
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
+        if let Some(of) = self.recursive_call(name, callee.span) {
+            return self.call_value(of, name, args, call);
+        }
         let (kind, ty) = self.name(name, callee.span);
         if matches!(ty.bare(), Type::Function(_)) {
             return self.call_value(Expr { kind, ty, span: callee.span }, name, args, call);
@@ -246,7 +249,7 @@ impl Checker {
     /// Says that there is no function with this name.
     fn no_function(&mut self, name: &str, span: Span) {
         if self.inside.iter().any(|one| one == name) {
-            let message = "a function in another one cannot call itself so far".to_owned();
+            let message = format!("`{name}` cannot call through another local function");
             let write = format!("def _{name}(...):");
             return self.wrong_type(span, message, "put it beside this one", write);
         }
