@@ -123,6 +123,21 @@ fn cow(doc: Doc, path: &Json, ty: &Json) -> Result<Shape, String> {
     Err("`Cow`".to_owned())
 }
 
+/// What is given where `AsRef<T>` is asked for.
+pub(super) fn as_ref(doc: Doc, ty: &Json) -> Option<Shape> {
+    if ty.get("primitive").text() == "str" {
+        return Some(Shape::Text);
+    }
+    if ty.get("slice").get("primitive").text() == "u8" {
+        return Some(Shape::Bytes);
+    }
+
+    let path = doc.path(ty.get("resolved_path").get("id"))?;
+    ["std::path::Path", "std::ffi::OsStr", "std::ffi::os_str::OsStr"]
+        .contains(&path.as_str())
+        .then_some(Shape::Text)
+}
+
 /// A type with a name: one that every program knows, or one of a crate.
 fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
     let ty = resolved(doc, ty);
@@ -154,7 +169,7 @@ fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
         ("Vec", Some(ty)) => return Ok(Shape::List(Box::new(plain(shape(doc, ty, scope)?)?))),
         ("Cow", Some(ty)) => return cow(doc, inner, ty),
         (_, None) if doc.is_buffer(inner.get("id")) => return Ok(Shape::Buffer),
-        ("Box" | "Rc" | "Arc" | "Cow" | "Pin", _) => return Err(format!("`{name}`")),
+        ("Box" | "Rc" | "Cow" | "Pin", _) => return Err(format!("`{name}`")),
         _ => {}
     }
 
@@ -163,19 +178,54 @@ fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
     let known = doc.item(inner.get("id")).map(|(_, item)| said(item.get("inner").only().1));
     let count = known.unwrap_or(types.len());
     let args = types.iter().take(count).map(|ty| shape(doc, ty, scope));
-    let args = args.collect::<Result<Vec<Shape>, String>>()?;
+    let mut args = args.collect::<Result<Vec<Shape>, String>>()?;
+
+    if args.len() < count && omitted_units(doc, inner, args.len(), count) {
+        args.resize(count, Shape::Nothing);
+    }
     match args.len() == count {
         true => Ok(Shape::Type(path, args)),
         false => Err(format!("`{name}` of another type")),
     }
 }
 
+/// Whether every omitted argument has a declared unit default.
+fn omitted_units(doc: Doc, inner: &Json, start: usize, end: usize) -> bool {
+    let Some((_, item)) = doc.item(inner.get("id")) else { return false };
+    let params = item.get("inner").only().1.get("generics").get("params").items();
+    let mut named = params.iter().filter(|p| p.get("kind").only().0 == "type").skip(start);
+    (start..end).all(|_| named.next().is_some_and(defaults_to_unit))
+}
+
+/// Parameters of the public type, including unit defaults that calls can refine.
+pub(super) fn required(param: &Json) -> bool {
+    *param.get("kind").get("type").get("default") == Json::Null || defaults_to_unit(param)
+}
+
+/// Whether the type argument can be omitted in favour of `()`.
+pub(super) fn defaults_to_unit(param: &Json) -> bool {
+    let default = param.get("kind").get("type").get("default");
+    default.only().0 == "tuple" && default.get("tuple").items().is_empty()
+}
+
+/// The argument tuple and the state required of an HTTP handler.
+pub(super) fn handler(doc: Doc, of: &Json, scope: &Scope) -> Result<Option<Shape>, String> {
+    let types = types_of(of);
+    if doc.path(of.get("id")).as_deref() != Some("axum::handler::Handler") {
+        return Ok(None);
+    }
+    let [tuple, state] = types.as_slice() else { return Ok(None) };
+    let tuple = Box::new(shape(doc, tuple, scope)?);
+    let state = Box::new(shape(doc, state, scope)?);
+    Ok(Some(Shape::Handler(tuple, state)))
+}
+
 /// How many open types of a type have to be said, because nothing stands for them otherwise.
 fn said(inner: &Json) -> usize {
     let params = inner.get("generics").get("params").items().iter();
     let is_said = |one: &&Json| {
-        let (kind, ty) = one.get("kind").only();
-        kind == "const" || kind == "type" && *ty.get("default") == Json::Null
+        let (kind, _) = one.get("kind").only();
+        kind == "const" || kind == "type" && required(one)
     };
     params.filter(is_said).count()
 }

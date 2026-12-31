@@ -13,7 +13,7 @@ use crate::steps::{ends, Caught, Does, Line, Slot, Step, Way};
 use crate::types::Type;
 
 impl<'a> Plain<'a> {
-    /// A call that may fail. Whatever it looks at is free again before anything else happens.
+    /// A call that may fail, with its failure path.
     pub fn tries(
         &mut self,
         line: &Line,
@@ -84,17 +84,15 @@ impl<'a> Plain<'a> {
     }
 
     /// The value of a call, or a stop that says the error.
-    pub(in crate::form::plain) fn or_stops(
-        &mut self,
-        does: &Does,
-        error: Slot,
-        made: Expr,
-    ) -> Expr {
+    pub(crate) fn or_stops(&mut self, does: &Does, error: Slot, made: Expr) -> Expr {
         let line = self.places.line(self.span);
         match does.itself() {
             Does::Crate(call) if self.errors_in(error).as_slice() == [UNIT_ERROR] => {
                 let name = Expr::Text(call.written().to_owned());
                 self.help(Helper::StopUnit, vec![made, name, line])
+            }
+            Does::Crate(_) if self.errors_in(error).as_slice() == [crate::imports::PANIC_ERROR] => {
+                self.help(Helper::StopPanic, vec![made, line])
             }
             _ => self.help(Helper::Stop, vec![made, line]),
         }

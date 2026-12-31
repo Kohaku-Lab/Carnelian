@@ -243,6 +243,7 @@ impl Writer {
                 }
 
                 Make::Closure {
+                    once: false,
                     yields: one.yields,
                     params: one.params.clone(),
                     captures,

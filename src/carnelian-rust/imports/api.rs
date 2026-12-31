@@ -17,6 +17,9 @@ pub const STANDARD: &str = "std";
 /// A Rust failure with no error object, as in `Result<T, ()>`.
 pub const UNIT_ERROR: &str = "()";
 
+/// The unnamed `Box<dyn Any + Send + 'static>` in the result of a thread.
+pub const PANIC_ERROR: &str = "Box<dyn_Any+Send>";
+
 /// Why nobody knows what a crate offers.
 #[derive(Clone, Debug)]
 pub struct Missing {
@@ -73,6 +76,8 @@ pub struct RustType {
     pub open: Vec<String>,
     /// Whether omitting trailing type arguments selects Rust defaults.
     pub has_defaults: bool,
+    /// The trailing open parameters whose default is the unit type.
+    pub unit_defaults: usize,
     /// Whether the name also denotes a public unit value.
     pub is_unit: bool,
     /// The reason Rust requires a use, empty when the attribute has no message.
@@ -170,6 +175,8 @@ pub struct Signature {
     pub gives: Shape,
     /// The path of the error that it may give instead.
     pub raises: Option<String>,
+    /// The arguments of the error type, before substitution at the call.
+    pub error_args: Vec<Shape>,
     /// Which parameters the result looks into.
     pub lends: Vec<usize>,
     /// Whether the result looks into the value that the method is called on.
@@ -177,6 +184,24 @@ pub struct Signature {
 }
 
 impl Signature {
+    /// A direct call with no open types or failures.
+    pub fn direct(receiver: Option<Receiver>, gives: Shape) -> Self {
+        Self {
+            is_async: false,
+            must_use: None,
+            receiver,
+            open: Vec::new(),
+            generics: Vec::new(),
+            params: Vec::new(),
+
+            gives,
+            raises: None,
+            error_args: Vec::new(),
+            lends: Vec::new(),
+            lends_itself: false,
+        }
+    }
+
     /// The inputs borrowed by the result in call order, with the receiver first.
     pub fn borrowed_inputs(&self) -> Vec<usize> {
         let first = usize::from(self.receiver.is_some());

@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::imports::{Callable, Item, RustType};
-use crate::program::Expr;
+use crate::imports::{Callable, Item, RustType, Shape};
+use crate::program::{Expr, RustCall, RustName};
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
-use crate::types::{is_of_project, Foreign, Type};
+use crate::types::{is_of_project, Chosen, Foreign, Type};
 
 impl Checker {
     /// What is known about something of a crate, by its path.
@@ -45,6 +45,38 @@ impl Checker {
         ty.bare().key().is_some_and(is_of_project)
     }
 
+    /// The values that may be discarded explicitly and the orderings of atomic operations.
+    pub(super) fn check_effects(&mut self, call: &RustCall) {
+        if matches!(&call.name, RustName::Path(p) if p == "std::mem::drop") {
+            let Some(arg) = call.args.first() else { return };
+            if !self.has_copy(&arg.ty) && !call.drops_resource() {
+                let message = "`drop` needs one Rust value it can take, not a shared object";
+                let wrong = Diagnostic::new(Kind::Type, arg.span, message);
+                self.found.push(wrong.or("take out the resource first", "drop(resource)"));
+            }
+            return;
+        }
+
+        let Some((at, invalid)) = call.ordering() else { return };
+        let Some(order) = call.named_order(at) else { return };
+        if invalid.contains(&order) {
+            let message = format!("`{}` cannot use the `{order}` ordering", call.written());
+            let hint = Diagnostic::new(Kind::Type, call.args[at].span, message);
+            self.found.push(hint.or("use a valid ordering", "Ordering.SeqCst"));
+        }
+    }
+
+    /// A concrete instantiation of a generic error that `or stop` can report.
+    pub(super) fn can_stop_with(&self, path: &str, args: &[Shape], known: &Chosen) -> bool {
+        if args.is_empty() || !self.stops_here() {
+            return false;
+        }
+        let shape = Shape::Type(path.to_owned(), args.to_vec());
+        let Some(ty) = self.type_of_shape(&shape, known) else { return false };
+
+        ty.foreign_in(|one| one.borrows).is_none() && self.has_rust_trait(&ty, "std::error::Error")
+    }
+
     /// The functions of the trait with this path.
     pub fn trait_at(&self, path: &str) -> Option<&BTreeMap<String, Callable>> {
         Some(&self.rust_trait(path)?.functions)
@@ -62,7 +94,10 @@ impl Checker {
     pub fn written_rust(&mut self, path: &str, written: &tree::TypeName) -> Type {
         let open = self.type_at(path).map(|one| one.open.clone()).unwrap_or_default();
         let (name, span) = (&written.name.text, written.name.span);
-        if open.len() != written.args.len() {
+        let defaults = self.type_at(path).map_or(0, |ty| ty.unit_defaults);
+        let n = written.args.len();
+
+        if n > open.len() || n + defaults < open.len() {
             let names = vec!["int"; open.len()].join(", ");
             match open.is_empty() {
                 true => self.wrong(Kind::Type, span, format!("`{name}` has no type in brackets")),
@@ -75,7 +110,8 @@ impl Checker {
             return Type::Broken;
         }
 
-        let args: Vec<Type> = written.args.iter().map(|arg| self.type_of(arg)).collect();
+        let mut args: Vec<Type> = written.args.iter().map(|arg| self.type_of(arg)).collect();
+        args.resize(open.len(), Type::None);
         for (ty, arg) in args.iter().zip(&written.args) {
             self.can_leave(ty, arg.name.span);
         }

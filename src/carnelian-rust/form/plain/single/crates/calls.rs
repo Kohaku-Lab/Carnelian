@@ -9,6 +9,16 @@ use crate::program::{FileCall, RustCall, RustName};
 use crate::steps::{Line, Slot, Step};
 use crate::types::Type;
 
+/// The one evaluation of a dynamically chosen atomic ordering.
+fn guard_order(value: &mut Expr, invalid: &[&str], place: &str) {
+    let choices = invalid.iter().map(|s| format!("std::sync::atomic::Ordering::{s}"));
+    let choices = choices.collect::<Vec<_>>().join(" | ");
+    let message = format!("{place}: invalid atomic ordering");
+    let body = format!(" {{ {choices} => panic!(\"{{}}\", {message:?}), order => order }}");
+    let input = std::mem::replace(value, Expr::Unit);
+    *value = Expr::Written(vec![Ok("match ".to_owned()), Err(input), Ok(body)]);
+}
+
 impl Plain<'_> {
     /// A crate call and the conversion of its successful result.
     pub(in crate::form::plain::single) fn of_crate(
@@ -41,7 +51,14 @@ impl Plain<'_> {
             inputs.push(value);
         }
 
-        let made = self.rust_call(call, inputs);
+        if let Some((at, invalid)) = call.ordering() {
+            if call.named_order(at).is_none() {
+                let place = self.places.site(line.span);
+                guard_order(&mut inputs[at + offset], invalid, &place);
+            }
+        }
+
+        let made = self.applied(call, inputs);
         let made = if call.is_async { made.awaited() } else { made };
         let Some(into) = target(line) else { return made };
         let before = count(&made);
@@ -50,12 +67,31 @@ impl Plain<'_> {
         made
     }
 
+    /// An explicit discard still evaluates a copyable argument once.
+    fn applied(&mut self, call: &RustCall, mut args: Vec<Expr>) -> Expr {
+        if matches!(&call.name, RustName::Path(p) if p == "std::mem::drop")
+            && !call.drops_resource()
+        {
+            if let Some(value) = args.pop() {
+                return Expr::Written(vec![Ok("{ let _ = ".into()), Err(value), Ok("; }".into())]);
+            }
+        }
+        self.rust_call(call, args)
+    }
+
+    /// A registration taking a named function by value.
+    fn register_handler(&self, path: &str, handler: &str) -> Expr {
+        let name = self.program.handlers.get(handler).map_or(handler, String::as_str);
+        Expr::call(path, Expr::name(&layout::name(name)))
+    }
+
     /// A function, method, associated item or field.
     fn rust_call(&mut self, call: &RustCall, mut args: Vec<Expr>) -> Expr {
         let types = generic_args(&call.types);
         let path = match &call.name {
             RustName::Path(path) | RustName::Tuple(path) => path.clone(),
             RustName::Constant(path) => return Expr::name(path),
+            RustName::Handler(path, handler) => return self.register_handler(path, handler),
             RustName::OfTrait(path, name) => format!("{path}::{}", layout::name(name)),
             RustName::Associated(ty, path, name) => {
                 let ty = layout::rust(ty, Home::Own);

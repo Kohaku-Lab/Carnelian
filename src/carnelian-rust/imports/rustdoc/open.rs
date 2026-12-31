@@ -178,6 +178,10 @@ pub(super) fn traits(
     for bound in bounds {
         let (kind, one) = bound.only();
         if kind == "outlives" && one.text() == "'static" {
+            found.push("'static".to_owned());
+            continue;
+        }
+        if tail(bound) == "Borrow" {
             continue;
         }
         if kind != "trait_bound" {
@@ -188,10 +192,6 @@ pub(super) fn traits(
             found.push("?Sized".to_owned());
             continue;
         }
-        if tail(bound) == "Borrow" {
-            continue;
-        }
-
         let of = one.get("trait");
         if let Some(view) = view_bound(doc, bound) {
             found.push(view.to_owned());
@@ -224,7 +224,9 @@ fn converted_of(doc: Doc, bounds: &[&Json], scope: &Scope) -> Result<Option<Shap
     let of = bound.get("trait_bound").get("trait");
     let first = types_of(of).first().copied().unwrap_or(&Json::Null);
     match tail(bound) {
-        "AsRef" => Ok(as_ref(doc, first)),
+        "Handler" => super::shapes::handler(doc, of, scope),
+
+        "AsRef" => Ok(super::shapes::as_ref(doc, first)),
         "RangeBounds" | "SampleRange" => super::associated::range(doc, of, first, scope),
         "Into" => match shape(doc, first, scope)? {
             Shape::Type(path, _) if path == "std::path::PathBuf" => Ok(Some(Shape::OwnText)),
@@ -241,38 +243,26 @@ fn converted_of(doc: Doc, bounds: &[&Json], scope: &Scope) -> Result<Option<Shap
             Ok((rules.len() == 1).then(|| Shape::List(Box::new(item))))
         }
 
-        "Fn" | "FnMut" | "FnOnce" => {
-            let kind = match tail(bound) {
-                "FnOnce" => CallKind::FnOnce,
-                "FnMut" => CallKind::FnMut,
-                _ => CallKind::Fn,
-            };
+        "FnOnce" if bounds.iter().any(|one| tail(one) == "Clone") => {
+            Err("it can copy a function that takes its captures".to_owned())
+        }
 
+        "Fn" | "FnMut" | "FnOnce" => {
             let needs = Bounds {
-                kind,
+                kind: match tail(bound) {
+                    "FnOnce" => CallKind::FnOnce,
+                    "FnMut" => CallKind::FnMut,
+                    _ => CallKind::Fn,
+                },
                 is_static: bounds.iter().any(|one| one.get("outlives").text() == "'static"),
                 send: bounds.iter().any(|one| tail(one) == "Send"),
                 sync: bounds.iter().any(|one| tail(one) == "Sync"),
             };
+
             function(doc, of.get("args").get("parenthesized"), scope, needs).map(Some)
         }
         _ => Ok(None),
     }
-}
-
-/// What is given where `AsRef<T>` is asked for.
-fn as_ref(doc: Doc, ty: &Json) -> Option<Shape> {
-    if ty.get("primitive").text() == "str" {
-        return Some(Shape::Text);
-    }
-    if ty.get("slice").get("primitive").text() == "u8" {
-        return Some(Shape::Bytes);
-    }
-
-    let path = doc.path(ty.get("resolved_path").get("id"))?;
-    ["std::path::Path", "std::ffi::OsStr", "std::ffi::os_str::OsStr"]
-        .contains(&path.as_str())
-        .then_some(Shape::Text)
 }
 
 /// A function that the crate calls.

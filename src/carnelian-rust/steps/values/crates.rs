@@ -1,16 +1,26 @@
 //! What a function of a crate gets.
 
-use crate::imports::Shape;
+use crate::imports::{CallKind, Shape};
 use crate::program::{Expr, ExprKind, FileCall, Mode, RustCall, RustName};
+use crate::steps::closures::rename;
 use crate::steps::writer::Writer;
-use crate::steps::{Does, Kind, Slot};
+use crate::steps::{Does, Kind, Make, Slot};
 use crate::types::Type;
 
 impl Writer {
     /// All arguments are ready before Rust takes ownership of the ones it cannot copy.
     pub(super) fn crate_inputs(&mut self, call: &RustCall, result: &Type) -> Vec<Slot> {
         let values = call.values();
-        let mut args: Vec<_> = values.iter().map(|value| self.value(value)).collect();
+        let mut args = Vec::new();
+        if let Some(receiver) = &call.of {
+            args.push(self.value(receiver));
+        }
+        for (i, arg) in call.args.iter().enumerate() {
+            args.push(self.crate_input(arg, call.takes.get(i)));
+        }
+        if call.drops_resource() {
+            return vec![self.hands_over(args[0])];
+        }
         let inputs = args.iter().skip(usize::from(call.of.is_some()));
         for ((value, shape), &slot) in call.args.iter().zip(&call.takes).zip(inputs) {
             self.callback(value, shape, slot);
@@ -52,6 +62,34 @@ impl Writer {
         }
 
         args
+    }
+
+    /// A direct once-only closure owns the foreign values it takes at creation.
+    fn crate_input(&mut self, arg: &Expr, shape: Option<&Shape>) -> Slot {
+        let Some(Shape::Function(one)) = shape else { return self.value(arg) };
+        if !one.bounds.is_static
+            || one.bounds.kind != CallKind::FnOnce
+            || !matches!(arg.kind, ExprKind::Closure(_))
+        {
+            return self.value(arg);
+        }
+
+        let around = std::mem::replace(&mut self.span, arg.span);
+        let Some(mut what) = self.composed(&arg.kind) else { unreachable!() };
+        if let Make::Closure { captures, body, once, .. } = &mut what {
+            *once = true;
+            for slot in captures {
+                if self.slots[*slot].ty.foreign().is_some_and(|one| !one.is_copy) {
+                    let given = self.hands_over(*slot);
+                    rename(body, *slot, given);
+                    *slot = given;
+                }
+            }
+        }
+
+        let into = self.make(what, arg.ty.clone());
+        self.span = around;
+        into
     }
 
     /// A callback that Rust calls here takes the references supplied by the crate.

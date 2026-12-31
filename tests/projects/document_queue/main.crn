@@ -1,0 +1,33 @@
+"""Count words in a bounded work queue shared by two workers."""
+
+from rust.crossbeam_channel import Receiver, bounded
+from rust.std.clone import Clone
+from rust.std.mem import drop
+from rust.std.thread import spawn
+from std.env import args
+
+
+def count(jobs: own Receiver[str]) -> tuple[int, int]:
+    """Drain pending documents until all senders have closed."""
+    documents = 0
+    words = 0
+    for text in jobs:
+        documents += 1
+        words += len(text.split())
+    return documents, words
+
+
+def main():
+    """Submit each argument as a document and combine both workers' totals."""
+    sender, left = bounded[str](2)
+    right = left.clone()
+    first = spawn(lambda: count(left))
+    second = spawn(lambda: count(right))
+
+    for document in args():
+        sender.send(document) or stop
+    drop(sender)
+
+    a, x = first.join() or stop
+    b, y = second.join() or stop
+    print("documents", a + b, "words", x + y)

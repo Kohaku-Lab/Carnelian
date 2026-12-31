@@ -220,6 +220,7 @@ pub enum Helper {
     Stop,
     /// Stops with the name of a Rust call that supplies no error message.
     StopUnit,
+    StopPanic,
     /// Takes the space off both ends of a text.
     Strip,
     /// Removes every member of one set from another.

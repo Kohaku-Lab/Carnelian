@@ -145,6 +145,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::SplitSpace, "split_space"),
     (Helper::Stop, "stop"),
     (Helper::StopUnit, "stop_unit"),
+    (Helper::StopPanic, "stop_panic"),
     (Helper::Strip, "strip"),
     (Helper::Swapcase, "swapcase"),
     (Helper::SubtractSet, "subtract_set"),

@@ -34,6 +34,7 @@ impl<'a> Plain<'a> {
 
         match self.errors_in(*error).as_slice() {
             [one] if one == UNIT_ERROR => "()".into(),
+            [one] if one == crate::imports::PANIC_ERROR => "Box<dyn std::any::Any + Send>".into(),
             [one] => self.errors.type_of(self.program, one),
             _ => "_".into(),
         }

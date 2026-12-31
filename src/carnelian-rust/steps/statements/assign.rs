@@ -182,10 +182,39 @@ impl Writer {
             self.misses("these names for the parts");
         }
 
+        let endpoints =
+            |ty: &Type| matches!(ty, Type::Rust(value) if !value.borrows && !value.is_copy);
+        let fresh = types.iter().all(endpoints) && self.received_tuple(from);
+        let from =
+            if fresh && self.slots[from].name.is_some() { self.hands_over(from) } else { from };
         for (at, (one, ty)) in names.iter().zip(types).enumerate() {
             let part = self.part(from, Link::Part(at), ty);
+            if fresh {
+                self.slots[part].is_own = true;
+            }
             self.bind(one, Got::One(part));
         }
+    }
+
+    /// A result of a crate, through any plain local names leading to the tuple.
+    fn received_tuple(&self, mut source: Slot) -> bool {
+        for line in self.lines.iter().rev() {
+            match &line.step {
+                Step::Call { into: Some(i), does: Does::Crate(_), .. }
+                | Step::Try { into: Some(i), does: Does::Crate(_), .. }
+                    if *i == source =>
+                {
+                    return true
+                }
+
+                Step::Name { into, place } if *into == source && place.path.is_empty() => {
+                    source = place.root
+                }
+                Step::Put { place, .. } if place.root == source => return false,
+                _ => {}
+            }
+        }
+        false
     }
 
     /// Gives names to the items of a list, which has to have just as many.

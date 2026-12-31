@@ -121,8 +121,8 @@ impl Checker {
             Shape::Int(_) => Type::Int,
             Shape::Path => self.rust_type("std::path::PathBuf", Vec::new())?,
             Shape::Text | Shape::OwnText | Shape::Char | Shape::EitherText => Type::Str,
-            Shape::Bytes | Shape::OwnBytes | Shape::Array { .. } => Type::Bytes,
-            Shape::EitherBytes | Shape::Buffer => Type::Bytes,
+            Shape::Bytes | Shape::OwnBytes | Shape::EitherBytes | Shape::Buffer => Type::Bytes,
+            Shape::Array { .. } => Type::Bytes,
 
             Shape::Items(item) | Shape::List(item) => Type::List(Box::new(one(item)?)),
             Shape::Maybe(inner) => one(inner)?.or_none(),
@@ -145,10 +145,10 @@ impl Checker {
                 }
             },
 
+            Shape::Handler(..) => return None,
             Shape::Function(closure) => {
                 let takes = closure.takes.iter().map(|one| {
                     let ty = self.type_of_shape(one, chosen)?;
-                    // Even a small value is lent where Rust says `&T`.
                     let is_open = matches!(one, Shape::OpenRef(_) | Shape::Seen(_));
                     Some(Taken { ty, is_open, is_own: one.is_kept() })
                 });
@@ -174,7 +174,7 @@ impl Checker {
 
         let mut raises = Vec::new();
         if let Some(path) = &signature.raises {
-            self.is_an_error(path)?;
+            self.is_an_error(path, signature, known)?;
             raises.push(self.name_of(path));
         }
 
@@ -245,8 +245,9 @@ impl Checker {
     }
 
     /// Checks that a function can fail with the type at this path.
-    fn is_an_error(&self, path: &str) -> Result<(), String> {
-        if path == IO_ERROR || path == UNIT_ERROR {
+    fn is_an_error(&self, path: &str, sig: &Signature, known: &Chosen) -> Result<(), String> {
+        let concrete = self.can_stop_with(path, &sig.error_args, known);
+        if matches!(path, IO_ERROR | UNIT_ERROR | crate::imports::PANIC_ERROR) || concrete {
             return Ok(());
         }
 
@@ -267,10 +268,8 @@ impl Checker {
             if self.stops_here() {
                 return Ok(());
             }
-            return Err(format!(
-                "`{}` has type parameters; handle it here with `or stop`",
-                ty.path
-            ));
+            let name = &ty.path;
+            return Err(format!("`{name}` has type parameters; handle it here with `or stop`"));
         }
 
         let is_error = ty

@@ -180,9 +180,9 @@ impl Uses {
         }
 
         let parts = what.parts().into_iter();
-        let raw =
-            matches!(what, Make::Variant { .. }) && matches!(body.slots[into].ty, Type::Rust(_));
-        let how = if raw { Use::Take } else { Use::Keep };
+        let raw = matches!(what, Make::Variant { .. }) && body.slots[into].ty.foreign().is_some();
+        let once = matches!(what, Make::Closure { once: true, .. });
+        let how = if raw || once { Use::Take } else { Use::Keep };
         self.wants.extend(parts.map(|part| (part, Want::Use(how))));
 
         let from = match what {

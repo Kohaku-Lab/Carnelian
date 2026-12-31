@@ -3,6 +3,7 @@
 //! `standard.txt` is that of the standard library, whose source is not on every machine. `docs/internals/crates.md`
 //! says how it is made.
 
+mod callbacks;
 mod reader;
 mod writer;
 

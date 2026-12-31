@@ -156,18 +156,9 @@ impl Checker {
         gives: Shape,
         whole: &tree::Expr,
     ) -> (ExprKind, Type) {
-        let signature = Signature {
-            is_async: false,
-            must_use: None,
-            receiver: called.of.as_ref().map(|_| Receiver::Looks),
-            generics: Vec::new(),
-            open: Vec::new(),
-            params: Vec::new(),
-            gives,
-            raises: None,
-            lends: Vec::new(),
-            lends_itself: called.of.is_some(),
-        };
+        let receiver = called.of.as_ref().map(|_| Receiver::Looks);
+        let signature =
+            Signature { lends_itself: called.of.is_some(), ..Signature::direct(receiver, gives) };
 
         let written = Written { args: &[], brackets: None, wanted: None, call: whole };
         self.call_rust(called, &Ok(signature), written)

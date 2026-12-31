@@ -7,6 +7,7 @@ mod forms;
 mod given;
 mod iterators;
 mod parts;
+mod registration;
 
 pub use calling::only_lent;
 pub use finding::{traits_said, Called, Written};

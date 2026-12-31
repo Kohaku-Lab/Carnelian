@@ -122,7 +122,8 @@ impl Checker {
     /// A call that may raise `raises`, with what the program says about that. `written` is how the
     /// program says the call.
     pub fn handled(&mut self, call: Expr, raises: &[String], written: &str) -> (ExprKind, Type) {
-        if raises == [UNIT_ERROR] && !self.stops_here() {
+        if (raises == [UNIT_ERROR] || raises == [crate::imports::PANIC_ERROR]) && !self.stops_here()
+        {
             self.mark_rescue_used();
             let message = "this Rust call can fail but gives no error to pass on".to_owned();
             self.wrong_type(call.span, message, "stop there", format!("{written} or stop"));

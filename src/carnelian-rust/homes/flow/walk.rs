@@ -45,7 +45,17 @@ impl<'a> Flow<'a> {
     /// A walk that begins with what the caller gives.
     pub fn new(body: &'a Body, reach: &'a Reach, summaries: &'a Summaries) -> Self {
         let owned = body.slots.iter().enumerate().map(|(slot, kept)| match kept.given {
-            Some(_) if kept.ty.can_change() => Owned::by(&Owner::Param(slot), &kept.ty, reach),
+            Some(_) => {
+                let mut owned = Owned::default();
+                if kept.ty.can_change() {
+                    owned = Owned::by(&Owner::Param(slot), &kept.ty, reach);
+                }
+
+                if kept.ty.foreign().is_some_and(|one| !one.is_copy) {
+                    owned.endpoints.push(slot);
+                }
+                owned
+            }
             _ => Owned::default(),
         });
 
@@ -231,17 +241,26 @@ impl<'a> Flow<'a> {
             Make::Dict(entries) => entries.iter().flat_map(|(key, one)| [*key, *one]).collect(),
 
             // It may run whenever somebody calls it, with what is around it now.
-            Make::Closure { captures, body, .. } => {
+            Make::Closure { captures, body, once, .. } => {
                 let around = std::mem::take(&mut self.around);
                 let state = self.state.clone();
                 let before = self.captured.len();
 
-                self.captured.extend(captures);
+                if !once {
+                    self.captured.extend(captures);
+                }
                 self.lines(body);
                 self.captured.truncate(before);
                 self.state = state;
                 self.around = around;
-                Vec::new()
+
+                let mut value = Owned::default();
+                if !once {
+                    for &slot in captures {
+                        value.also(&self.of(slot));
+                    }
+                }
+                return self.gets(into, value);
             }
             _ => Vec::new(),
         };

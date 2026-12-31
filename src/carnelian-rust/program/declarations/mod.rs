@@ -41,6 +41,8 @@ pub struct Program {
     /// Slots whose stored callbacks are made for a crate that can run them off-thread.
     pub threaded: BTreeMap<String, BTreeSet<usize>>,
     pub thread_bounds: BTreeSet<String>,
+    /// Named HTTP handlers with an owned Rust entry point.
+    pub handlers: BTreeMap<String, String>,
     /// Private versions of functions returning those callbacks.
     pub threaded_makers: BTreeMap<String, String>,
     /// The places of the parameters that stay with the caller, by the names of the functions.

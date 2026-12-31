@@ -5,6 +5,7 @@ mod errors;
 mod futures;
 mod inputs;
 mod seen;
+mod services;
 mod unpin;
 
 use std::collections::{BTreeMap, HashMap};
@@ -259,7 +260,10 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
             Item::Type(structure(doc, path, item, impls))
         }
 
-        "function" => Item::Function(signature(doc, item, None)),
+        "function" => Item::Function(match services::serving(doc, item) {
+            Some(service) => Ok(service),
+            None => signature(doc, item, None),
+        }),
         "trait" => {
             impls_of_trait(doc, inner, impls);
             Item::Trait(rust_trait(doc, inner))
@@ -274,7 +278,8 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
         },
 
         "static" => other("a value that others may change"),
-        "type_alias" => super::aliases::alias(doc, inner),
+        "type_alias" => super::aliases::specialized(doc, path, inner, impls)
+            .unwrap_or_else(|| super::aliases::alias(doc, inner)),
         _ => other("no type and no function"),
     }
 }

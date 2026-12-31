@@ -26,6 +26,10 @@ impl Checker {
         };
 
         let Some(ty) = self.type_at(owner) else { return ordinary.clone() };
+        if let (Ok(sig), None) = (ordinary, written.brackets) {
+            self.result_defaults(sig, &mut called.known, written.wanted);
+        }
+
         let Some(forms) = ty.forms.get(name) else { return ordinary.clone() };
         let mut fitting = forms.iter().filter_map(|(args, sig)| {
             let concrete = args.iter().map(|arg| {
@@ -50,6 +54,22 @@ impl Checker {
         }
         called.known = known;
         Ok(signature.clone())
+    }
+
+    /// Open result parameters which default to unit when no argument specifies them.
+    fn result_defaults(&self, sig: &Signature, known: &mut Chosen, wanted: Option<&Type>) {
+        let Shape::Type(path, parts) = &sig.gives else { return };
+        let Some(owner) = self.type_at(path) else { return };
+        let result = wanted.and_then(Type::foreign).filter(|ty| ty.path == *path);
+
+        for (i, shape) in parts.iter().enumerate().rev().take(owner.unit_defaults) {
+            let Shape::Open(param) = shape else { continue };
+            if sig.params.iter().any(|(_, ty)| ty.has(&|part| part == shape)) {
+                continue;
+            }
+            let value = result.and_then(|ty| ty.args.get(i)).cloned().unwrap_or(Type::None);
+            known.entry(param.clone()).or_insert(value);
+        }
     }
 
     /// Whether the already known types in a call agree with this alternative.

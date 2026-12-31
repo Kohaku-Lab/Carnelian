@@ -15,8 +15,8 @@ use crate::syntax::{tree, write_value};
 use crate::types::{Chosen, Foreign, Type};
 
 impl Checker {
-    /// A call of a function that is `signature`, or nothing that the language can call.
-    pub fn call_rust(
+    /// A call that converts the parameters and result using the crate signature.
+    pub(super) fn ordinary_call(
         &mut self,
         mut called: Called,
         signature: &Callable,
@@ -68,6 +68,7 @@ impl Checker {
             must_use: signature.must_use.clone(),
         };
 
+        self.check_effects(&kind);
         self.tuple_inputs(&chosen.gives, &signature, &mut kind);
         self.called(ExprKind::Rust(Box::new(kind)), &chosen, waiting, written.call)
     }

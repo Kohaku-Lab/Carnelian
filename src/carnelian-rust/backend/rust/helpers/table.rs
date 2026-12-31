@@ -149,6 +149,7 @@ const TABLE: &[Row] = &[
     (Helper::SplitSpace, include_str!("sources/texts/parts/split_space.rs")),
     (Helper::Stop, include_str!("sources/stops/stop.rs")),
     (Helper::StopUnit, include_str!("sources/stops/stop_unit.rs")),
+    (Helper::StopPanic, include_str!("sources/stops/stop_panic.rs")),
     (Helper::Strip, include_str!("sources/texts/parts/strip.rs")),
     (Helper::Swapcase, include_str!("sources/texts/case/swapcase.rs")),
     (Helper::SubtractSet, include_str!("sources/sets/subtract_set.rs")),

@@ -58,6 +58,8 @@ path alloc::string::FromUtf8Error std::string::FromUtf8Error
 path alloc::string::ParseError std::string::ParseError
 path alloc::string::String std::string::String
 path alloc::string::ToString std::string::ToString
+path alloc::sync::Arc std::sync::Arc
+path alloc::sync::Weak std::sync::Weak
 path core::char std::char
 path core::char::EscapeDebug std::char::EscapeDebug
 path core::char::EscapeDefault std::char::EscapeDefault
@@ -151,6 +153,7 @@ path core::hash::Hash std::hash::Hash
 path core::hash::Hasher std::hash::Hasher
 path core::hash::macros::Hash std::hash::Hash
 path core::hash::sip::SipHasher std::hash::SipHasher
+path core::intrinsics::transmute std::mem::transmute
 path core::io::cursor::Cursor std::io::Cursor
 path core::io::error::ErrorKind std::io::ErrorKind
 path core::io::util::Chain std::io::Chain
@@ -219,6 +222,27 @@ path core::marker::Send std::marker::Send
 path core::marker::Sized std::marker::Sized
 path core::marker::Sync std::marker::Sync
 path core::marker::Unpin std::marker::Unpin
+path core::mem std::mem
+path core::mem::Discriminant std::mem::Discriminant
+path core::mem::align_of std::mem::align_of
+path core::mem::align_of_val std::mem::align_of_val
+path core::mem::discriminant std::mem::discriminant
+path core::mem::drop std::mem::drop
+path core::mem::forget std::mem::forget
+path core::mem::manually_drop::ManuallyDrop std::mem::ManuallyDrop
+path core::mem::maybe_uninit::MaybeUninit std::mem::MaybeUninit
+path core::mem::min_align_of std::mem::min_align_of
+path core::mem::min_align_of_val std::mem::min_align_of_val
+path core::mem::needs_drop std::mem::needs_drop
+path core::mem::offset_of std::mem::offset_of
+path core::mem::replace std::mem::replace
+path core::mem::size_of std::mem::size_of
+path core::mem::size_of_val std::mem::size_of_val
+path core::mem::swap std::mem::swap
+path core::mem::take std::mem::take
+path core::mem::transmute_copy std::mem::transmute_copy
+path core::mem::uninitialized std::mem::uninitialized
+path core::mem::zeroed std::mem::zeroed
 path core::net::ip_addr::IpAddr std::net::IpAddr
 path core::net::ip_addr::Ipv4Addr std::net::Ipv4Addr
 path core::net::ip_addr::Ipv6Addr std::net::Ipv6Addr
@@ -317,6 +341,26 @@ path core::str::iter::SplitWhitespace std::str::SplitWhitespace
 path core::str::lossy::Utf8Chunk std::str::Utf8Chunk
 path core::str::lossy::Utf8Chunks std::str::Utf8Chunks
 path core::str::traits::FromStr std::str::FromStr
+path core::sync::atomic std::sync::atomic
+path core::sync::atomic::ATOMIC_BOOL_INIT std::sync::atomic::ATOMIC_BOOL_INIT
+path core::sync::atomic::ATOMIC_ISIZE_INIT std::sync::atomic::ATOMIC_ISIZE_INIT
+path core::sync::atomic::ATOMIC_USIZE_INIT std::sync::atomic::ATOMIC_USIZE_INIT
+path core::sync::atomic::AtomicBool std::sync::atomic::AtomicBool
+path core::sync::atomic::AtomicI16 std::sync::atomic::AtomicI16
+path core::sync::atomic::AtomicI32 std::sync::atomic::AtomicI32
+path core::sync::atomic::AtomicI64 std::sync::atomic::AtomicI64
+path core::sync::atomic::AtomicI8 std::sync::atomic::AtomicI8
+path core::sync::atomic::AtomicIsize std::sync::atomic::AtomicIsize
+path core::sync::atomic::AtomicPtr std::sync::atomic::AtomicPtr
+path core::sync::atomic::AtomicU16 std::sync::atomic::AtomicU16
+path core::sync::atomic::AtomicU32 std::sync::atomic::AtomicU32
+path core::sync::atomic::AtomicU64 std::sync::atomic::AtomicU64
+path core::sync::atomic::AtomicU8 std::sync::atomic::AtomicU8
+path core::sync::atomic::AtomicUsize std::sync::atomic::AtomicUsize
+path core::sync::atomic::Ordering std::sync::atomic::Ordering
+path core::sync::atomic::compiler_fence std::sync::atomic::compiler_fence
+path core::sync::atomic::fence std::sync::atomic::fence
+path core::sync::atomic::spin_loop_hint std::sync::atomic::spin_loop_hint
 path core::time::Duration std::time::Duration
 path core::time::TryFromFloatSecsError std::time::TryFromFloatSecsError
 path std::collections::hash::map::Drain std::collections::hash_map::Drain
@@ -372,6 +416,23 @@ path std::net::tcp::Incoming std::net::Incoming
 path std::net::tcp::TcpListener std::net::TcpListener
 path std::net::tcp::TcpStream std::net::TcpStream
 path std::net::udp::UdpSocket std::net::UdpSocket
+path std::sync::barrier::Barrier std::sync::Barrier
+path std::sync::barrier::BarrierWaitResult std::sync::BarrierWaitResult
+path std::sync::lazy_lock::LazyLock std::sync::LazyLock
+path std::sync::once::ONCE_INIT std::sync::ONCE_INIT
+path std::sync::once::Once std::sync::Once
+path std::sync::once::OnceState std::sync::OnceState
+path std::sync::once_lock::OnceLock std::sync::OnceLock
+path std::sync::poison::LockResult std::sync::LockResult
+path std::sync::poison::PoisonError std::sync::PoisonError
+path std::sync::poison::TryLockError std::sync::TryLockError
+path std::sync::poison::TryLockResult std::sync::TryLockResult
+path std::sync::poison::condvar::Condvar std::sync::Condvar
+path std::sync::poison::mutex::Mutex std::sync::Mutex
+path std::sync::poison::mutex::MutexGuard std::sync::MutexGuard
+path std::sync::poison::rwlock::RwLock std::sync::RwLock
+path std::sync::poison::rwlock::RwLockReadGuard std::sync::RwLockReadGuard
+path std::sync::poison::rwlock::RwLockWriteGuard std::sync::RwLockWriteGuard
 path std::thread::builder::Builder std::thread::Builder
 path std::thread::current::current std::thread::current
 path std::thread::functions::available_parallelism std::thread::available_parallelism
@@ -1484,7 +1545,7 @@ fn buffer looks 0 1 W 2 ?Sized std::io::Write 0 &bytes - 0 lends
 fn capacity looks 0 1 W 2 ?Sized std::io::Write 0 int usize - 0 -
 no get_mut it gives something that it changes
 fn get_ref looks 0 1 W 2 ?Sized std::io::Write 0 openref W - 0 lends
-fn into_inner uses 0 1 W 1 std::io::Write 0 open W std::io::IntoInnerError 0 -
+fn into_inner uses 0 1 W 1 std::io::Write 0 open W std::io::IntoInnerError with 1 type std::io::BufWriter 1 open W 0 -
 fn into_parts uses 0 1 W 1 std::io::Write 0 tuple 2 open W type core::result::Result 2 bytes type std::io::WriterPanicked 0 - 0 -
 fn new none 0 1 W 1 std::io::Write 1 inner open W type std::io::BufWriter 1 open W - 0 -
 fn with_capacity none 0 1 W 1 std::io::Write 2 capacity int usize inner open W type std::io::BufWriter 1 open W - 0 -
@@ -1502,7 +1563,7 @@ fn position looks 0 1 T 0 0 int u64 - 0 -
 fn set_position changes 0 1 T 0 1 pos int u64 () - 0 -
 type std::io::Empty owns 0 more
 type std::io::Error owns 0
-fn downcast uses 1 E 1 E 3 std::error::Error std::marker::Send std::marker::Sync 0 open E std::io::Error 0 -
+fn downcast uses 1 E 1 E 4 std::error::Error std::marker::Send std::marker::Sync 'static 0 open E std::io::Error 0 -
 fn from_raw_os_error none 0 0 1 code int i32 type std::io::Error 0 - 0 - must
 no get_mut it gives something that it changes
 no get_ref it gives a value that is any of several
@@ -1572,7 +1633,7 @@ fn is_terminal looks 0 0 0 bool - 0 -
 type std::io::LineWriter owns 1 W
 no get_mut it gives something that it changes
 fn get_ref looks 0 1 W 2 ?Sized std::io::Write 0 openref W - 0 lends
-fn into_inner uses 0 1 W 1 std::io::Write 0 open W std::io::IntoInnerError 0 -
+fn into_inner uses 0 1 W 1 std::io::Write 0 open W std::io::IntoInnerError with 1 type std::io::LineWriter 1 open W 0 -
 fn new none 0 1 W 1 std::io::Write 1 inner open W type std::io::LineWriter 1 open W - 0 -
 fn with_capacity none 0 1 W 1 std::io::Write 2 capacity int usize inner open W type std::io::LineWriter 1 open W - 0 -
 type std::io::Lines owns 1 B
@@ -1831,6 +1892,32 @@ trait std::marker::Send blocked it is not for you to implement
 trait std::marker::Sized blocked it also requires `MetaSized`
 trait std::marker::Sync blocked it is not for you to implement
 trait std::marker::Unpin blocked it is not for you to implement
+other std::mem a module
+type std::mem::Discriminant owns 1 T
+type std::mem::ManuallyDrop owns 1 T
+no drop it is `unsafe`
+fn into_inner none 0 1 T 0 1 slot type std::mem::ManuallyDrop 1 open T open T - 0 -
+fn new none 0 1 T 0 1 value open T type std::mem::ManuallyDrop 1 open T - 0 - must if you don't need the wrapper, you can use `mem::forget` instead
+no take it is `unsafe`
+other std::mem::MaybeUninit no type and no function
+no std::mem::align_of it is for types that the call does not say
+fn std::mem::align_of_val none 1 T 1 T 1 ?Sized 1 val openref T int usize - 0 - must
+fn std::mem::discriminant none 1 T 1 T 0 1 v openref T type std::mem::Discriminant 1 open T - 0 -
+fn std::mem::drop none 1 T 1 T 0 1 _x open T () - 0 -
+fn std::mem::forget none 1 T 1 T 0 1 t open T () - 0 -
+no std::mem::min_align_of its crate says that it is outdated
+no std::mem::min_align_of_val its crate says that it is outdated
+no std::mem::needs_drop it is for types that the call does not say
+other std::mem::offset_of a macro
+no std::mem::replace it takes something that it changes
+no std::mem::size_of it is for types that the call does not say
+fn std::mem::size_of_val none 1 T 1 T 1 ?Sized 1 val openref T int usize - 0 - must
+no std::mem::swap it takes something that it changes
+no std::mem::take it takes something that it changes
+no std::mem::transmute it is `unsafe`
+no std::mem::transmute_copy it is `unsafe`
+no std::mem::uninitialized it is `unsafe`
+no std::mem::zeroed it is `unsafe`
 other std::net a module
 type std::net::AddrParseError owns 0
 type std::net::Incoming borrows 0
@@ -2261,16 +2348,16 @@ type std::ops::Bound owns 1 T
 fn as_ref looks 0 1 T 0 0 type std::ops::Bound 1 openref T - 0 lends
 no cloned it belongs to one form of a type that has several
 fn map uses 2 U F 2 T 0 U 0 1 f fnonce 1 open T open U - type std::ops::Bound 1 open U - 0 -
-type std::ops::ControlFlow owns 1 B defaults
+type std::ops::ControlFlow owns 2 B C units=1
 must std::ops::ControlFlow
 no break_ok it fails with an error that is no type of a crate
-fn break_value uses 0 2 B 0 Self 0 0 maybe open B - 0 -
+fn break_value uses 0 3 B 0 C 0 Self 0 0 maybe open B - 0 -
 no continue_ok it fails with an error that is no type of a crate
-no continue_value it gives an `Option` that says two things
-fn is_break looks 0 1 B 0 0 bool - 0 -
-fn is_continue looks 0 1 B 0 0 bool - 0 -
-fn map_break uses 2 T F 2 B 0 T 0 1 f fnonce 1 open B open T - type std::ops::ControlFlow 1 open T - 0 -
-fn map_continue uses 2 T F 2 B 0 T 0 1 f fnonce 1 () open T - type std::ops::ControlFlow 1 open B - 0 -
+fn continue_value uses 0 3 B 0 C 0 Self 0 0 maybe open C - 0 -
+fn is_break looks 0 2 B 0 C 0 0 bool - 0 -
+fn is_continue looks 0 2 B 0 C 0 0 bool - 0 -
+fn map_break uses 2 T F 3 B 0 C 0 T 0 1 f fnonce 1 open B open T - type std::ops::ControlFlow 2 open T open C - 0 -
+fn map_continue uses 2 T F 3 B 0 C 0 T 0 1 f fnonce 1 open C open T - type std::ops::ControlFlow 2 open B open T - 0 -
 trait std::ops::Deref blocked it declares an associated item `Target`
 no deref it gives a type that the language does not have
 trait std::ops::DerefMut blocked it also requires `Deref`
@@ -2467,8 +2554,8 @@ fn null none 0 0 0 type std::process::Stdio 0 - 0 - must
 fn piped none 0 0 0 type std::process::Stdio 0 - 0 - must
 trait std::process::Termination needs report
 fn report uses 0 0 0 type std::process::ExitCode 0 - 0 -
-no std::process::abort it gives `never`
-no std::process::exit it gives `never`
+fn std::process::abort none 0 0 0 type std::convert::Infallible 0 - 0 -
+fn std::process::exit none 0 0 1 code int i32 type std::convert::Infallible 0 - 0 -
 fn std::process::id none 0 0 0 int u32 - 0 - must
 other std::str no type and no function
 type std::str::Bytes borrows 0
@@ -2566,19 +2653,418 @@ fn try_reserve_exact changes 0 0 1 additional int usize () std::collections::Try
 fn with_capacity none 0 0 1 capacity int usize String - 0 - must
 trait std::string::ToString needs to_string
 fn to_string looks 0 0 0 String - 0 -
+other std::sync a module
+type std::sync::Arc owns 1 T defaults
+no as_ptr it gives a type that the language does not have
+no assume_init it belongs to one form of a type that has several
+no decrement_strong_count it is `unsafe`
+no downcast it belongs to one form of a type that has several
+fn downgrade none 0 1 T 1 ?Sized 1 this ref std::sync::Arc 1 open T type std::sync::Weak 1 open T - 0 - must this returns a new `Weak` pointer, without modifying the original `Arc`
+no from_raw it is `unsafe`
+no get_mut it gives something that it changes
+no increment_strong_count it is `unsafe`
+fn into_inner none 0 1 T 0 1 this type std::sync::Arc 1 open T maybe open T - 0 -
+no into_raw it gives a type that the language does not have
+no make_mut it gives something that it changes
+fn new none 0 1 T 0 1 data open T type std::sync::Arc 1 open T - 0 -
+fn new_cyclic none 1 F 1 T 0 1 data_fn fnonce 1 ref std::sync::Weak 1 open T open T - type std::sync::Arc 1 open T - 0 -
+fn new_uninit none 0 1 T 0 0 type std::sync::Arc 1 type std::mem::MaybeUninit 1 open T - 0 - must
+no new_uninit_slice it belongs to one form of a type that has several
+fn new_zeroed none 0 1 T 0 0 type std::sync::Arc 1 type std::mem::MaybeUninit 1 open T - 0 - must
+no new_zeroed_slice it belongs to one form of a type that has several
+no pin it gives `Pin`
+fn ptr_eq none 0 1 T 1 ?Sized 2 this ref std::sync::Arc 1 open T other ref std::sync::Arc 1 open T bool - 0 - must
+fn strong_count none 0 1 T 1 ?Sized 1 this ref std::sync::Arc 1 open T int usize - 0 - must
+fn try_unwrap none 0 1 T 0 1 this type std::sync::Arc 1 open T open T std::sync::Arc with 1 open T 0 -
+fn unwrap_or_clone none 0 1 T 1 std::clone::Clone 1 this type std::sync::Arc 1 open T open T - 0 -
+fn weak_count none 0 1 T 1 ?Sized 1 this ref std::sync::Arc 1 open T int usize - 0 - must
+type std::sync::Barrier owns 0
+fn new none 0 0 1 n int usize type std::sync::Barrier 0 - 0 - must
+fn wait looks 0 0 0 type std::sync::BarrierWaitResult 0 - 0 -
+type std::sync::BarrierWaitResult owns 0
+fn is_leader looks 0 0 0 bool - 0 - must
+type std::sync::Condvar owns 0
+fn new none 0 0 0 type std::sync::Condvar 0 - 0 - must
+fn notify_all looks 0 0 0 () - 0 -
+fn notify_one looks 0 0 0 () - 0 -
+fn wait looks 1 T 1 T 0 1 guard type std::sync::MutexGuard 1 open T type std::sync::MutexGuard 1 open T std::sync::PoisonError with 1 type std::sync::MutexGuard 1 open T 1 0 -
+fn wait_timeout looks 1 T 1 T 0 2 guard type std::sync::MutexGuard 1 open T dur type std::time::Duration 0 tuple 2 type std::sync::MutexGuard 1 open T type std::sync::WaitTimeoutResult 0 std::sync::PoisonError with 1 tuple 2 type std::sync::MutexGuard 1 open T type std::sync::WaitTimeoutResult 0 1 0 -
+no wait_timeout_ms its crate says that it is outdated
+no wait_timeout_while something that it changes
+no wait_while something that it changes
+type std::sync::LazyLock owns 1 T defaults
+fn force none 0 1 T 0 1 this ref std::sync::LazyLock 1 open T openref T - 1 0 -
+no force_mut it gives something that it changes
+fn get none 0 1 T 0 1 this ref std::sync::LazyLock 1 open T maybe openref T - 1 0 -
+no get_mut it gives something that it changes
+fn new none 0 1 T 0 1 f type F 0 type std::sync::LazyLock 1 open T - 0 -
+other std::sync::LockResult another name for `Result<T, PoisonError<T>>`
+type std::sync::Mutex owns 1 T
+fn clear_poison looks 0 1 T 1 ?Sized 0 () - 0 -
+no get_mut it fails with an error that is no type of a crate
+fn into_inner uses 0 1 T 2 ?Sized std::marker::Sized 0 open T std::sync::PoisonError with 1 open T 0 -
+fn is_poisoned looks 0 1 T 1 ?Sized 0 bool - 0 -
+fn lock looks 0 1 T 1 ?Sized 0 type std::sync::MutexGuard 1 open T std::sync::PoisonError with 1 type std::sync::MutexGuard 1 open T 0 lends
+fn new none 0 1 T 0 1 t open T type std::sync::Mutex 1 open T - 0 -
+fn try_lock looks 0 1 T 1 ?Sized 0 type std::sync::MutexGuard 1 open T std::sync::TryLockError with 1 type std::sync::MutexGuard 1 open T 0 lends
+type std::sync::MutexGuard borrows 1 T
+must std::sync::MutexGuard if unused the Mutex will immediately unlock
+const std::sync::ONCE_INIT type std::sync::Once 0
+type std::sync::Once owns 0
+fn call_once looks 1 F 0 1 f fnonce 0 () - () - 0 -
+fn call_once_force looks 1 F 0 1 f fnonce 1 ref std::sync::OnceState 0 () - () - 0 -
+fn is_completed looks 0 0 0 bool - 0 -
+fn new none 0 0 0 type std::sync::Once 0 - 0 - must
+fn wait looks 0 0 0 () - 0 -
+fn wait_force looks 0 0 0 () - 0 -
+type std::sync::OnceLock owns 1 T
+fn get looks 0 1 T 0 0 maybe openref T - 0 lends
+no get_mut it gives something that it changes
+fn get_or_init looks 1 F 1 T 0 1 f fnonce 0 open T - openref T - 0 lends
+fn into_inner uses 0 1 T 0 0 maybe open T - 0 -
+fn new none 0 1 T 0 0 type std::sync::OnceLock 1 open T - 0 - must
+no set it fails with an error that is no type of a crate
+fn take changes 0 1 T 0 0 maybe open T - 0 -
+fn wait looks 0 1 T 0 0 openref T - 0 lends
+type std::sync::OnceState owns 0
+fn is_poisoned looks 0 0 0 bool - 0 -
+type std::sync::PoisonError owns 1 T
+no get_mut it gives something that it changes
+fn get_ref looks 0 1 T 0 0 openref T - 0 lends
+fn into_inner uses 0 1 T 0 0 open T - 0 -
+fn new none 0 1 T 0 1 data open T type std::sync::PoisonError 1 open T - 0 -
+type std::sync::RwLock owns 1 T
+fn clear_poison looks 0 1 T 1 ?Sized 0 () - 0 -
+no get_mut it fails with an error that is no type of a crate
+fn into_inner uses 0 1 T 2 ?Sized std::marker::Sized 0 open T std::sync::PoisonError with 1 open T 0 -
+fn is_poisoned looks 0 1 T 1 ?Sized 0 bool - 0 -
+fn new none 0 1 T 0 1 t open T type std::sync::RwLock 1 open T - 0 -
+fn read looks 0 1 T 1 ?Sized 0 type std::sync::RwLockReadGuard 1 open T std::sync::PoisonError with 1 type std::sync::RwLockReadGuard 1 open T 0 lends
+fn try_read looks 0 1 T 1 ?Sized 0 type std::sync::RwLockReadGuard 1 open T std::sync::TryLockError with 1 type std::sync::RwLockReadGuard 1 open T 0 lends
+fn try_write looks 0 1 T 1 ?Sized 0 type std::sync::RwLockWriteGuard 1 open T std::sync::TryLockError with 1 type std::sync::RwLockWriteGuard 1 open T 0 lends
+fn write looks 0 1 T 1 ?Sized 0 type std::sync::RwLockWriteGuard 1 open T std::sync::PoisonError with 1 type std::sync::RwLockWriteGuard 1 open T 0 lends
+type std::sync::RwLockReadGuard borrows 1 T
+must std::sync::RwLockReadGuard if unused the RwLock will immediately unlock
+type std::sync::RwLockWriteGuard borrows 1 T
+must std::sync::RwLockWriteGuard if unused the RwLock will immediately unlock
+fn downgrade none 0 1 T 1 ?Sized 1 s type std::sync::RwLockWriteGuard 1 open T type std::sync::RwLockReadGuard 1 open T - 0 -
+type std::sync::TryLockError owns 1 T
+other std::sync::TryLockResult another name for `Result<Guard, TryLockError<Guard>>`
+type std::sync::WaitTimeoutResult owns 0
+fn timed_out looks 0 0 0 bool - 0 - must
+type std::sync::Weak owns 1 T defaults
+no as_ptr it gives a type that the language does not have
+no from_raw it is `unsafe`
+no into_raw it gives a type that the language does not have
+fn new none 0 1 T 0 0 type std::sync::Weak 1 open T - 0 - must
+fn ptr_eq looks 0 1 T 1 ?Sized 1 other ref std::sync::Weak 1 open T bool - 0 - must
+fn strong_count looks 0 1 T 1 ?Sized 0 int usize - 0 - must
+fn upgrade looks 0 1 T 1 ?Sized 0 maybe type std::sync::Arc 1 open T - 0 - must this returns a new `Arc`, without modifying the original weak pointer
+fn weak_count looks 0 1 T 1 ?Sized 0 int usize - 0 - must
+other std::sync::atomic a module
+const std::sync::atomic::ATOMIC_BOOL_INIT type core::sync::atomic::Atomic 1 bool
+const std::sync::atomic::ATOMIC_ISIZE_INIT type core::sync::atomic::Atomic 1 int isize
+const std::sync::atomic::ATOMIC_USIZE_INIT type core::sync::atomic::Atomic 1 int usize
+type std::sync::atomic::AtomicBool owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_and looks 0 0 2 val bool order type std::sync::atomic::Ordering 0 bool - 0 -
+fn fetch_nand looks 0 0 2 val bool order type std::sync::atomic::Ordering 0 bool - 0 -
+fn fetch_not looks 0 0 1 order type std::sync::atomic::Ordering 0 bool - 0 -
+fn fetch_or looks 0 0 2 val bool order type std::sync::atomic::Ordering 0 bool - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val bool order type std::sync::atomic::Ordering 0 bool - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 bool - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 bool - 0 -
+fn new none 0 0 1 v bool type std::sync::atomic::AtomicBool 0 - 0 - must
+fn store looks 0 0 2 val bool order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val bool order type std::sync::atomic::Ordering 0 bool - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 bool bool - bool - 0 -
+type std::sync::atomic::AtomicI16 owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+fn fetch_and looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+fn fetch_max looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+fn fetch_min looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+fn fetch_nand looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+fn fetch_or looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+fn fetch_sub looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int i16 - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+fn new none 0 0 1 v int i16 type std::sync::atomic::AtomicI16 0 - 0 - must
+fn store looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int i16 order type std::sync::atomic::Ordering 0 int i16 - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int i16 int i16 - int i16 - 0 -
+type std::sync::atomic::AtomicI32 owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+fn fetch_and looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+fn fetch_max looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+fn fetch_min looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+fn fetch_nand looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+fn fetch_or looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+fn fetch_sub looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int i32 - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+fn new none 0 0 1 v int i32 type std::sync::atomic::AtomicI32 0 - 0 - must
+fn store looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int i32 order type std::sync::atomic::Ordering 0 int i32 - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int i32 int i32 - int i32 - 0 -
+type std::sync::atomic::AtomicI64 owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+fn fetch_and looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+fn fetch_max looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+fn fetch_min looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+fn fetch_nand looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+fn fetch_or looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+fn fetch_sub looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int i64 - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+fn new none 0 0 1 v int i64 type std::sync::atomic::AtomicI64 0 - 0 - must
+fn store looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int i64 order type std::sync::atomic::Ordering 0 int i64 - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int i64 int i64 - int i64 - 0 -
+type std::sync::atomic::AtomicI8 owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+fn fetch_and looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+fn fetch_max looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+fn fetch_min looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+fn fetch_nand looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+fn fetch_or looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+fn fetch_sub looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int i8 - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+fn new none 0 0 1 v int i8 type std::sync::atomic::AtomicI8 0 - 0 - must
+fn store looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int i8 order type std::sync::atomic::Ordering 0 int i8 - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int i8 int i8 - int i8 - 0 -
+type std::sync::atomic::AtomicIsize owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 int isize - 0 -
+fn fetch_and looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 int isize - 0 -
+fn fetch_max looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 int isize - 0 -
+fn fetch_min looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 int isize - 0 -
+fn fetch_nand looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 int isize - 0 -
+fn fetch_or looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 int isize - 0 -
+fn fetch_sub looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 int isize - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 int isize - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int isize - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int isize - 0 -
+fn new none 0 0 1 v int isize type std::sync::atomic::AtomicIsize 0 - 0 - must
+fn store looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int isize order type std::sync::atomic::Ordering 0 int isize - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int isize int isize - int isize - 0 -
+other std::sync::atomic::AtomicPtr another name for `Atomic<raw_pointer>`
+type std::sync::atomic::AtomicU16 owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+fn fetch_and looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+fn fetch_max looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+fn fetch_min looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+fn fetch_nand looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+fn fetch_or looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+fn fetch_sub looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int u16 - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+fn new none 0 0 1 v int u16 type std::sync::atomic::AtomicU16 0 - 0 - must
+fn store looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int u16 order type std::sync::atomic::Ordering 0 int u16 - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int u16 int u16 - int u16 - 0 -
+type std::sync::atomic::AtomicU32 owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+fn fetch_and looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+fn fetch_max looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+fn fetch_min looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+fn fetch_nand looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+fn fetch_or looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+fn fetch_sub looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int u32 - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+fn new none 0 0 1 v int u32 type std::sync::atomic::AtomicU32 0 - 0 - must
+fn store looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int u32 order type std::sync::atomic::Ordering 0 int u32 - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int u32 int u32 - int u32 - 0 -
+type std::sync::atomic::AtomicU64 owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+fn fetch_and looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+fn fetch_max looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+fn fetch_min looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+fn fetch_nand looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+fn fetch_or looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+fn fetch_sub looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int u64 - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+fn new none 0 0 1 v int u64 type std::sync::atomic::AtomicU64 0 - 0 - must
+fn store looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int u64 order type std::sync::atomic::Ordering 0 int u64 - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int u64 int u64 - int u64 - 0 -
+type std::sync::atomic::AtomicU8 owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+fn fetch_and looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+fn fetch_max looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+fn fetch_min looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+fn fetch_nand looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+fn fetch_or looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+fn fetch_sub looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int u8 - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+fn new none 0 0 1 v int u8 type std::sync::atomic::AtomicU8 0 - 0 - must
+fn store looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int u8 order type std::sync::atomic::Ordering 0 int u8 - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int u8 int u8 - int u8 - 0 -
+type std::sync::atomic::AtomicUsize owns 0
+no as_ptr it gives a type that the language does not have
+no compare_and_swap its crate says that it is outdated
+no compare_exchange it fails with an error that is no type of a crate
+no compare_exchange_weak it fails with an error that is no type of a crate
+fn fetch_add looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 int usize - 0 -
+fn fetch_and looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 int usize - 0 -
+fn fetch_max looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 int usize - 0 -
+fn fetch_min looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 int usize - 0 -
+fn fetch_nand looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 int usize - 0 -
+fn fetch_or looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 int usize - 0 -
+fn fetch_sub looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 int usize - 0 -
+no fetch_update its crate says that it is outdated
+fn fetch_xor looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 int usize - 0 -
+no from_ptr it is `unsafe`
+no get_mut it gives something that it changes
+fn into_inner uses 0 0 0 int usize - 0 -
+fn load looks 0 0 1 order type std::sync::atomic::Ordering 0 int usize - 0 -
+fn new none 0 0 1 v int usize type std::sync::atomic::AtomicUsize 0 - 0 - must
+fn store looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 () - 0 -
+fn swap looks 0 0 2 val int usize order type std::sync::atomic::Ordering 0 int usize - 0 -
+no try_update it fails with an error that is no type of a crate
+fn update looks 0 0 3 set_order type std::sync::atomic::Ordering 0 fetch_order type std::sync::atomic::Ordering 0 f fnmut 1 int usize int usize - int usize - 0 -
+type std::sync::atomic::Ordering owns 0 more
+variant Relaxed 0
+variant Release 0
+variant Acquire 0
+variant AcqRel 0
+variant SeqCst 0
+fn std::sync::atomic::compiler_fence none 0 0 1 order type std::sync::atomic::Ordering 0 () - 0 -
+fn std::sync::atomic::fence none 0 0 1 order type std::sync::atomic::Ordering 0 () - 0 -
+no std::sync::atomic::spin_loop_hint its crate says that it is outdated
+other std::sync::mpsc a module
+type std::sync::mpsc::IntoIter owns 1 T
+type std::sync::mpsc::Iter borrows 1 T
+type std::sync::mpsc::Receiver owns 1 T
+fn iter looks 0 1 T 0 0 type std::sync::mpsc::Iter 1 open T - 0 lends
+fn recv looks 0 1 T 0 0 open T std::sync::mpsc::RecvError 0 -
+fn recv_timeout looks 0 1 T 0 1 timeout type std::time::Duration 0 open T std::sync::mpsc::RecvTimeoutError 0 -
+fn try_iter looks 0 1 T 0 0 type std::sync::mpsc::TryIter 1 open T - 0 lends
+fn try_recv looks 0 1 T 0 0 open T std::sync::mpsc::TryRecvError 0 -
+type std::sync::mpsc::RecvError owns 0 unit
+type std::sync::mpsc::RecvTimeoutError owns 0
+variant Timeout 0
+variant Disconnected 0
+type std::sync::mpsc::SendError owns 1 T
+tuple std::sync::mpsc::SendError none 1 T 1 T 0 1 0 open T type std::sync::mpsc::SendError 1 open T - 0 -
+type std::sync::mpsc::Sender owns 1 T
+fn send looks 0 1 T 0 1 t open T () std::sync::mpsc::SendError with 1 open T 0 -
+type std::sync::mpsc::SyncSender owns 1 T
+fn send looks 0 1 T 0 1 t open T () std::sync::mpsc::SendError with 1 open T 0 -
+fn try_send looks 0 1 T 0 1 t open T () std::sync::mpsc::TrySendError with 1 open T 0 -
+type std::sync::mpsc::TryIter borrows 1 T
+type std::sync::mpsc::TryRecvError owns 0
+variant Empty 0
+variant Disconnected 0
+type std::sync::mpsc::TrySendError owns 1 T
+fn std::sync::mpsc::channel none 1 T 1 T 0 0 tuple 2 type std::sync::mpsc::Sender 1 open T type std::sync::mpsc::Receiver 1 open T - 0 - must
+fn std::sync::mpsc::sync_channel none 1 T 1 T 0 1 bound int usize tuple 2 type std::sync::mpsc::SyncSender 1 open T type std::sync::mpsc::Receiver 1 open T - 0 - must
 other std::thread a module
 type std::thread::AccessError owns 0 more
 type std::thread::Builder owns 0
 must std::thread::Builder must eventually spawn the thread
 fn name uses 0 0 1 name String type std::thread::Builder 0 - 0 -
 fn new none 0 0 0 type std::thread::Builder 0 - 0 -
-fn spawn uses 2 F T 1 T 1 std::marker::Send 1 f fnonce+static+send 0 open T - type std::thread::JoinHandle 1 open T std::io::Error 0 -
+fn spawn uses 2 F T 1 T 2 std::marker::Send 'static 1 f fnonce+static+send 0 open T - type std::thread::JoinHandle 1 open T std::io::Error 0 -
 no spawn_scoped it asks how long a type lasts
 no spawn_unchecked it is `unsafe`
 fn stack_size uses 0 0 1 size int usize type std::thread::Builder 0 - 0 -
 type std::thread::JoinHandle owns 1 T
 fn is_finished looks 0 1 T 0 0 bool - 0 -
-no join it fails with an error that is no type of a crate
+fn join uses 0 1 T 0 0 open T Box<dyn_Any+Send> 0 -
 fn thread looks 0 1 T 0 0 ref std::thread::Thread 0 - 0 lends must
 type std::thread::LocalKey owns 1 T
 no get it belongs to one form of a type that has several
@@ -2594,7 +3080,7 @@ type std::thread::Scope 2 0
 no spawn it asks how long a type lasts
 type std::thread::ScopedJoinHandle borrows 1 T
 fn is_finished looks 0 1 T 0 0 bool - 0 -
-no join it fails with an error that is no type of a crate
+fn join uses 0 1 T 0 0 open T Box<dyn_Any+Send> 0 -
 fn thread looks 0 1 T 0 0 ref std::thread::Thread 0 - 0 lends must
 type std::thread::Thread owns 0
 fn id looks 0 0 0 type std::thread::ThreadId 0 - 0 - must
@@ -2610,7 +3096,7 @@ no std::thread::park_timeout_ms its crate says that it is outdated
 fn std::thread::scope none 2 F T 1 T 0 1 f fnonce 1 ref std::thread::Scope 0 open T - open T - 0 -
 fn std::thread::sleep none 0 0 1 dur type std::time::Duration 0 () - 0 -
 no std::thread::sleep_ms its crate says that it is outdated
-fn std::thread::spawn none 2 F T 1 T 1 std::marker::Send 1 f fnonce+static+send 0 open T - type std::thread::JoinHandle 1 open T - 0 -
+fn std::thread::spawn none 2 F T 1 T 2 std::marker::Send 'static 1 f fnonce+static+send 0 open T - type std::thread::JoinHandle 1 open T - 0 -
 fn std::thread::yield_now none 0 0 0 () - 0 -
 other std::time a module
 type std::time::Duration owns 0
@@ -2773,6 +3259,9 @@ impl std::clone::Clone type std::iter::TakeWhile 2 open I open P 2 I 1 std::clon
 impl std::clone::Clone type std::iter::Zip 2 open A open B 2 A 1 std::clone::Clone B 1 std::clone::Clone -
 impl std::clone::Clone type std::marker::PhantomData 1 open T 1 T 1 core::marker::PointeeSized -
 impl std::clone::Clone type std::marker::PhantomPinned 0 0 -
+impl std::clone::Clone type std::mem::Discriminant 1 open T 1 T 0 -
+impl std::clone::Clone type std::mem::ManuallyDrop 1 open T 1 T 2 std::clone::Clone ?Sized -
+impl std::clone::Clone type std::mem::MaybeUninit 1 open T 1 T 1 std::marker::Copy -
 impl std::clone::Clone type std::net::AddrParseError 0 0 -
 impl std::clone::Clone type std::net::IpAddr 0 0 -
 impl std::clone::Clone type std::net::Ipv4Addr 0 0 -
@@ -2790,7 +3279,7 @@ impl std::clone::Clone type std::num::Saturating 1 open T 1 T 1 std::clone::Clon
 impl std::clone::Clone type std::num::TryFromIntError 0 0 -
 impl std::clone::Clone type std::num::Wrapping 1 open T 1 T 1 std::clone::Clone -
 impl std::clone::Clone type std::ops::Bound 1 open T 1 T 1 std::clone::Clone -
-impl std::clone::Clone type std::ops::ControlFlow 1 open B 1 B 1 std::clone::Clone -
+impl std::clone::Clone type std::ops::ControlFlow 2 open B open C 2 B 1 std::clone::Clone C 1 std::clone::Clone -
 impl std::clone::Clone type std::ops::Range 1 open Idx 1 Idx 1 std::clone::Clone -
 impl std::clone::Clone type std::ops::RangeFrom 1 open Idx 1 Idx 1 std::clone::Clone -
 impl std::clone::Clone type std::ops::RangeFull 0 0 -
@@ -2824,6 +3313,18 @@ impl std::clone::Clone type std::str::Utf8Chunk 0 0 -
 impl std::clone::Clone type std::str::Utf8Chunks 0 0 -
 impl std::clone::Clone type std::str::Utf8Error 0 0 -
 impl std::clone::Clone type std::string::FromUtf8Error 0 0 -
+impl std::clone::Clone type std::sync::Arc 1 open T 1 T 1 ?Sized -
+impl std::clone::Clone type std::sync::OnceLock 1 open T 1 T 1 std::clone::Clone -
+impl std::clone::Clone type std::sync::WaitTimeoutResult 0 0 -
+impl std::clone::Clone type std::sync::Weak 1 open T 1 T 1 ?Sized -
+impl std::clone::Clone type std::sync::atomic::Ordering 0 0 -
+impl std::clone::Clone type std::sync::mpsc::RecvError 0 0 -
+impl std::clone::Clone type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::clone::Clone type std::sync::mpsc::SendError 1 open T 1 T 1 std::clone::Clone -
+impl std::clone::Clone type std::sync::mpsc::Sender 1 open T 1 T 0 -
+impl std::clone::Clone type std::sync::mpsc::SyncSender 1 open T 1 T 0 -
+impl std::clone::Clone type std::sync::mpsc::TryRecvError 0 0 -
+impl std::clone::Clone type std::sync::mpsc::TrySendError 1 open T 1 T 1 std::clone::Clone -
 impl std::clone::Clone type std::thread::AccessError 0 0 -
 impl std::clone::Clone type std::thread::Thread 0 0 -
 impl std::clone::Clone type std::thread::ThreadId 0 0 -
@@ -2866,6 +3367,8 @@ impl std::cmp::Eq type std::io::ErrorKind 0 0 -
 impl std::cmp::Eq type std::io::SeekFrom 0 0 -
 impl std::cmp::Eq type std::marker::PhantomData 1 open T 1 T 1 core::marker::PointeeSized -
 impl std::cmp::Eq type std::marker::PhantomPinned 0 0 -
+impl std::cmp::Eq type std::mem::Discriminant 1 open T 1 T 0 -
+impl std::cmp::Eq type std::mem::ManuallyDrop 1 open T 1 T 2 ?Sized std::cmp::Eq -
 impl std::cmp::Eq type std::net::AddrParseError 0 0 -
 impl std::cmp::Eq type std::net::IpAddr 0 0 -
 impl std::cmp::Eq type std::net::Ipv4Addr 0 0 -
@@ -2883,7 +3386,7 @@ impl std::cmp::Eq type std::num::Saturating 1 open T 1 T 1 std::cmp::Eq -
 impl std::cmp::Eq type std::num::TryFromIntError 0 0 -
 impl std::cmp::Eq type std::num::Wrapping 1 open T 1 T 1 std::cmp::Eq -
 impl std::cmp::Eq type std::ops::Bound 1 open T 1 T 1 std::cmp::Eq -
-impl std::cmp::Eq type std::ops::ControlFlow 1 open B 1 B 1 std::cmp::Eq -
+impl std::cmp::Eq type std::ops::ControlFlow 2 open B open C 2 B 1 std::cmp::Eq C 1 std::cmp::Eq -
 impl std::cmp::Eq type std::ops::Range 1 open Idx 1 Idx 1 std::cmp::Eq -
 impl std::cmp::Eq type std::ops::RangeFrom 1 open Idx 1 Idx 1 std::cmp::Eq -
 impl std::cmp::Eq type std::ops::RangeFull 0 0 -
@@ -2903,6 +3406,15 @@ impl std::cmp::Eq type std::str::ParseBoolError 0 0 -
 impl std::cmp::Eq type std::str::Utf8Chunk 0 0 -
 impl std::cmp::Eq type std::str::Utf8Error 0 0 -
 impl std::cmp::Eq type std::string::FromUtf8Error 0 0 -
+impl std::cmp::Eq type std::sync::Arc 1 open T 1 T 2 ?Sized std::cmp::Eq -
+impl std::cmp::Eq type std::sync::OnceLock 1 open T 1 T 1 std::cmp::Eq -
+impl std::cmp::Eq type std::sync::WaitTimeoutResult 0 0 -
+impl std::cmp::Eq type std::sync::atomic::Ordering 0 0 -
+impl std::cmp::Eq type std::sync::mpsc::RecvError 0 0 -
+impl std::cmp::Eq type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::cmp::Eq type std::sync::mpsc::SendError 1 open T 1 T 1 std::cmp::Eq -
+impl std::cmp::Eq type std::sync::mpsc::TryRecvError 0 0 -
+impl std::cmp::Eq type std::sync::mpsc::TrySendError 1 open T 1 T 1 std::cmp::Eq -
 impl std::cmp::Eq type std::thread::AccessError 0 0 -
 impl std::cmp::Eq type std::thread::ThreadId 0 0 -
 impl std::cmp::Eq type std::time::Duration 0 0 -
@@ -2924,6 +3436,7 @@ impl std::cmp::Ord type std::fmt::Error 0 0 -
 impl std::cmp::Ord type std::io::ErrorKind 0 0 -
 impl std::cmp::Ord type std::marker::PhantomData 1 open T 1 T 1 core::marker::PointeeSized -
 impl std::cmp::Ord type std::marker::PhantomPinned 0 0 -
+impl std::cmp::Ord type std::mem::ManuallyDrop 1 open T 1 T 2 ?Sized std::cmp::Ord -
 impl std::cmp::Ord type std::net::IpAddr 0 0 -
 impl std::cmp::Ord type std::net::Ipv4Addr 0 0 -
 impl std::cmp::Ord type std::net::Ipv6Addr 0 0 -
@@ -2939,6 +3452,7 @@ impl std::cmp::Ord type std::path::Path 0 0 -
 impl std::cmp::Ord type std::path::PathBuf 0 0 -
 impl std::cmp::Ord type std::path::Prefix 0 0 -
 impl std::cmp::Ord type std::path::PrefixComponent 0 0 -
+impl std::cmp::Ord type std::sync::Arc 1 open T 1 T 2 ?Sized std::cmp::Ord -
 impl std::cmp::Ord type std::time::Duration 0 0 -
 impl std::cmp::Ord type std::time::Instant 0 0 -
 impl std::cmp::Ord type std::time::SystemTime 0 0 -
@@ -2976,6 +3490,8 @@ impl std::cmp::PartialEq type std::io::ErrorKind 0 0 -
 impl std::cmp::PartialEq type std::io::SeekFrom 0 0 -
 impl std::cmp::PartialEq type std::marker::PhantomData 1 open T 1 T 1 core::marker::PointeeSized -
 impl std::cmp::PartialEq type std::marker::PhantomPinned 0 0 -
+impl std::cmp::PartialEq type std::mem::Discriminant 1 open T 1 T 0 -
+impl std::cmp::PartialEq type std::mem::ManuallyDrop 1 open T 1 T 2 ?Sized std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::net::AddrParseError 0 0 -
 impl std::cmp::PartialEq type std::net::IpAddr 0 0 -
 impl std::cmp::PartialEq type std::net::Ipv4Addr 0 0 -
@@ -2993,7 +3509,7 @@ impl std::cmp::PartialEq type std::num::Saturating 1 open T 1 T 1 std::cmp::Part
 impl std::cmp::PartialEq type std::num::TryFromIntError 0 0 -
 impl std::cmp::PartialEq type std::num::Wrapping 1 open T 1 T 1 std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::ops::Bound 1 open T 1 T 1 std::cmp::PartialEq -
-impl std::cmp::PartialEq type std::ops::ControlFlow 1 open B 1 B 1 std::cmp::PartialEq -
+impl std::cmp::PartialEq type std::ops::ControlFlow 2 open B open C 2 B 1 std::cmp::PartialEq C 1 std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::ops::Range 1 open Idx 1 Idx 1 std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::ops::RangeFrom 1 open Idx 1 Idx 1 std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::ops::RangeFull 0 0 -
@@ -3014,6 +3530,15 @@ impl std::cmp::PartialEq type std::str::ParseBoolError 0 0 -
 impl std::cmp::PartialEq type std::str::Utf8Chunk 0 0 -
 impl std::cmp::PartialEq type std::str::Utf8Error 0 0 -
 impl std::cmp::PartialEq type std::string::FromUtf8Error 0 0 -
+impl std::cmp::PartialEq type std::sync::Arc 1 open T 1 T 2 ?Sized std::cmp::PartialEq -
+impl std::cmp::PartialEq type std::sync::OnceLock 1 open T 1 T 1 std::cmp::PartialEq -
+impl std::cmp::PartialEq type std::sync::WaitTimeoutResult 0 0 -
+impl std::cmp::PartialEq type std::sync::atomic::Ordering 0 0 -
+impl std::cmp::PartialEq type std::sync::mpsc::RecvError 0 0 -
+impl std::cmp::PartialEq type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::cmp::PartialEq type std::sync::mpsc::SendError 1 open T 1 T 1 std::cmp::PartialEq -
+impl std::cmp::PartialEq type std::sync::mpsc::TryRecvError 0 0 -
+impl std::cmp::PartialEq type std::sync::mpsc::TrySendError 1 open T 1 T 1 std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::thread::AccessError 0 0 -
 impl std::cmp::PartialEq type std::thread::ThreadId 0 0 -
 impl std::cmp::PartialEq type std::time::Duration 0 0 -
@@ -3035,6 +3560,7 @@ impl std::cmp::PartialOrd type std::fmt::Error 0 0 -
 impl std::cmp::PartialOrd type std::io::ErrorKind 0 0 -
 impl std::cmp::PartialOrd type std::marker::PhantomData 1 open T 1 T 1 core::marker::PointeeSized -
 impl std::cmp::PartialOrd type std::marker::PhantomPinned 0 0 -
+impl std::cmp::PartialOrd type std::mem::ManuallyDrop 1 open T 1 T 2 ?Sized std::cmp::PartialOrd -
 impl std::cmp::PartialOrd type std::net::IpAddr 0 0 -
 impl std::cmp::PartialOrd type std::net::Ipv4Addr 0 0 -
 impl std::cmp::PartialOrd type std::net::Ipv6Addr 0 0 -
@@ -3050,6 +3576,7 @@ impl std::cmp::PartialOrd type std::path::Path 0 0 -
 impl std::cmp::PartialOrd type std::path::PathBuf 0 0 -
 impl std::cmp::PartialOrd type std::path::Prefix 0 0 -
 impl std::cmp::PartialOrd type std::path::PrefixComponent 0 0 -
+impl std::cmp::PartialOrd type std::sync::Arc 1 open T 1 T 2 ?Sized std::cmp::PartialOrd -
 impl std::cmp::PartialOrd type std::time::Duration 0 0 -
 impl std::cmp::PartialOrd type std::time::Instant 0 0 -
 impl std::cmp::PartialOrd type std::time::SystemTime 0 0 -
@@ -3058,6 +3585,7 @@ impl std::convert::AsRef type std::ffi::OsStr 0 0 -
 impl std::convert::AsRef type std::path::Path 0 0 -
 impl std::convert::From type std::collections::BinaryHeap 1 open T 1 T 1 std::cmp::Ord + list open T
 impl std::convert::From type std::collections::VecDeque 1 open T 1 T 0 + list open T
+impl std::convert::From type std::convert::Infallible 0 0 + type std::convert::Infallible 0
 impl std::convert::From type std::ffi::CString 0 0 + list type std::num::NonZero 1 int u8
 impl std::convert::From type std::ffi::CString 0 0 + ref std::ffi::CStr 0
 impl std::convert::From type std::ffi::CString 0 0 + list type std::num::NonZero 1 int u8
@@ -3217,6 +3745,28 @@ impl std::convert::From type std::process::Stdio 0 0 + type std::io::Stdout 0
 impl std::convert::From type std::process::Stdio 0 0 + type std::io::Stderr 0
 impl std::convert::From type std::process::Stdio 0 0 + type std::io::PipeWriter 0
 impl std::convert::From type std::process::Stdio 0 0 + type std::io::PipeReader 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::CStr 0 0 + type std::ffi::CString 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::CStr 0 0 + ref std::ffi::CStr 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::CStr 0 0 + mut std::ffi::CStr 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::CStr 0 0 + type std::ffi::CString 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::OsStr 0 0 + ref std::ffi::OsStr 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::OsStr 0 0 + mut std::ffi::OsStr 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::OsStr 0 0 + type std::ffi::OsString 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::OsStr 0 0 + ref std::ffi::OsStr 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::OsStr 0 0 + mut std::ffi::OsStr 0
+impl std::convert::From type std::sync::Arc 1 type std::ffi::OsStr 0 0 + type std::ffi::OsString 0
+impl std::convert::From type std::sync::Arc 1 type std::path::Path 0 0 + &path
+impl std::convert::From type std::sync::Arc 1 type std::path::Path 0 0 + mut std::path::Path 0
+impl std::convert::From type std::sync::Arc 1 type std::path::Path 0 0 + type std::path::PathBuf 0
+impl std::convert::From type std::sync::Arc 1 open T 1 T 0 + open T
+impl std::convert::From type std::sync::LazyLock 1 open T 1 T 0 + open T
+impl std::convert::From type std::sync::Mutex 1 open T 1 T 0 + open T
+impl std::convert::From type std::sync::OnceLock 1 open T 1 T 0 + open T
+impl std::convert::From type std::sync::RwLock 1 open T 1 T 0 + open T
+impl std::convert::From type std::sync::TryLockError 1 open T 1 T 0 + type std::sync::PoisonError 1 open T
+impl std::convert::From type std::sync::mpsc::RecvTimeoutError 0 0 + type std::sync::mpsc::RecvError 0
+impl std::convert::From type std::sync::mpsc::TryRecvError 0 0 + type std::sync::mpsc::RecvError 0
+impl std::convert::From type std::sync::mpsc::TrySendError 1 open T 1 T 0 + type std::sync::mpsc::SendError 1 open T
 impl std::default::Default type std::cmp::Reverse 1 open T 1 T 1 std::default::Default -
 impl std::default::Default type std::collections::BTreeMap 2 open K open V 2 K 0 V 0 -
 impl std::default::Default type std::collections::BTreeSet 1 open T 1 T 0 -
@@ -3274,6 +3824,7 @@ impl std::default::Default type std::iter::RepeatN 1 open A 1 A 0 -
 impl std::default::Default type std::iter::Rev 1 open I 1 I 1 std::default::Default -
 impl std::default::Default type std::marker::PhantomData 1 open T 1 T 1 core::marker::PointeeSized -
 impl std::default::Default type std::marker::PhantomPinned 0 0 -
+impl std::default::Default type std::mem::ManuallyDrop 1 open T 1 T 2 std::default::Default ?Sized -
 impl std::default::Default type std::num::Saturating 1 open T 1 T 1 std::default::Default -
 impl std::default::Default type std::num::Wrapping 1 open T 1 T 1 std::default::Default -
 impl std::default::Default type std::ops::Range 1 open Idx 1 Idx 1 std::default::Default -
@@ -3281,6 +3832,14 @@ impl std::default::Default type std::ops::RangeFull 0 0 -
 impl std::default::Default type std::path::PathBuf 0 0 -
 impl std::default::Default type std::process::ExitCode 0 0 -
 impl std::default::Default type std::process::ExitStatus 0 0 -
+impl std::default::Default type std::sync::Arc 1 type std::ffi::CStr 0 0 -
+impl std::default::Default type std::sync::Arc 1 open T 1 T 1 std::default::Default -
+impl std::default::Default type std::sync::Condvar 0 0 -
+impl std::default::Default type std::sync::LazyLock 1 open T 1 T 1 std::default::Default -
+impl std::default::Default type std::sync::Mutex 1 open T 1 T 1 std::default::Default -
+impl std::default::Default type std::sync::OnceLock 1 open T 1 T 0 -
+impl std::default::Default type std::sync::RwLock 1 open T 1 T 1 std::default::Default -
+impl std::default::Default type std::sync::Weak 1 open T 1 T 0 -
 impl std::default::Default type std::time::Duration 0 0 -
 impl std::error::Error type std::char::CharTryFromError 0 0 -
 impl std::error::Error type std::char::DecodeUtf16Error 0 0 -
@@ -3309,6 +3868,14 @@ impl std::error::Error type std::str::ParseBoolError 0 0 -
 impl std::error::Error type std::str::Utf8Error 0 0 -
 impl std::error::Error type std::string::FromUtf16Error 0 0 -
 impl std::error::Error type std::string::FromUtf8Error 0 0 -
+impl std::error::Error type std::sync::Arc 1 open T 1 T 2 std::error::Error ?Sized -
+impl std::error::Error type std::sync::PoisonError 1 open T 1 T 0 -
+impl std::error::Error type std::sync::TryLockError 1 open T 1 T 0 -
+impl std::error::Error type std::sync::mpsc::RecvError 0 0 -
+impl std::error::Error type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::error::Error type std::sync::mpsc::SendError 1 open T 1 T 0 -
+impl std::error::Error type std::sync::mpsc::TryRecvError 0 0 -
+impl std::error::Error type std::sync::mpsc::TrySendError 1 open T 1 T 0 -
 impl std::error::Error type std::thread::AccessError 0 0 -
 impl std::error::Error type std::time::SystemTimeError 0 0 -
 impl std::error::Error type std::time::TryFromFloatSecsError 0 0 -
@@ -3483,6 +4050,9 @@ impl std::fmt::Debug type std::iter::TakeWhile 2 open I open P 2 I 1 std::fmt::D
 impl std::fmt::Debug type std::iter::Zip 2 open A open B 2 A 1 std::fmt::Debug B 1 std::fmt::Debug -
 impl std::fmt::Debug type std::marker::PhantomData 1 open T 1 T 1 ?Sized -
 impl std::fmt::Debug type std::marker::PhantomPinned 0 0 -
+impl std::fmt::Debug type std::mem::Discriminant 1 open T 1 T 0 -
+impl std::fmt::Debug type std::mem::ManuallyDrop 1 open T 1 T 2 std::fmt::Debug ?Sized -
+impl std::fmt::Debug type std::mem::MaybeUninit 1 open T 1 T 0 -
 impl std::fmt::Debug type std::net::AddrParseError 0 0 -
 impl std::fmt::Debug type std::net::Incoming 0 0 -
 impl std::fmt::Debug type std::net::IpAddr 0 0 -
@@ -3504,7 +4074,7 @@ impl std::fmt::Debug type std::num::Saturating 1 open T 1 T 1 std::fmt::Debug -
 impl std::fmt::Debug type std::num::TryFromIntError 0 0 -
 impl std::fmt::Debug type std::num::Wrapping 1 open T 1 T 1 std::fmt::Debug -
 impl std::fmt::Debug type std::ops::Bound 1 open T 1 T 1 std::fmt::Debug -
-impl std::fmt::Debug type std::ops::ControlFlow 1 open B 1 B 1 std::fmt::Debug -
+impl std::fmt::Debug type std::ops::ControlFlow 2 open B open C 2 B 1 std::fmt::Debug C 1 std::fmt::Debug -
 impl std::fmt::Debug type std::ops::Range 1 open Idx 1 Idx 1 std::fmt::Debug -
 impl std::fmt::Debug type std::ops::RangeFrom 1 open Idx 1 Idx 1 std::fmt::Debug -
 impl std::fmt::Debug type std::ops::RangeFull 0 0 -
@@ -3550,10 +4120,37 @@ impl std::fmt::Debug type std::str::Utf8Error 0 0 -
 impl std::fmt::Debug type std::string::Drain 0 0 -
 impl std::fmt::Debug type std::string::FromUtf16Error 0 0 -
 impl std::fmt::Debug type std::string::FromUtf8Error 0 0 -
+impl std::fmt::Debug type std::sync::Arc 1 open T 1 T 2 ?Sized std::fmt::Debug -
+impl std::fmt::Debug type std::sync::Barrier 0 0 -
+impl std::fmt::Debug type std::sync::BarrierWaitResult 0 0 -
+impl std::fmt::Debug type std::sync::Condvar 0 0 -
+impl std::fmt::Debug type std::sync::LazyLock 1 open T 1 T 1 std::fmt::Debug -
+impl std::fmt::Debug type std::sync::Mutex 1 open T 1 T 2 ?Sized std::fmt::Debug -
+impl std::fmt::Debug type std::sync::MutexGuard 1 open T 1 T 2 ?Sized std::fmt::Debug -
+impl std::fmt::Debug type std::sync::Once 0 0 -
+impl std::fmt::Debug type std::sync::OnceLock 1 open T 1 T 1 std::fmt::Debug -
+impl std::fmt::Debug type std::sync::OnceState 0 0 -
+impl std::fmt::Debug type std::sync::PoisonError 1 open T 1 T 0 -
+impl std::fmt::Debug type std::sync::RwLock 1 open T 1 T 2 ?Sized std::fmt::Debug -
+impl std::fmt::Debug type std::sync::RwLockReadGuard 1 open T 1 T 2 ?Sized std::fmt::Debug -
+impl std::fmt::Debug type std::sync::RwLockWriteGuard 1 open T 1 T 2 ?Sized std::fmt::Debug -
+impl std::fmt::Debug type std::sync::TryLockError 1 open T 1 T 0 -
+impl std::fmt::Debug type std::sync::WaitTimeoutResult 0 0 -
+impl std::fmt::Debug type std::sync::Weak 1 open T 1 T 1 ?Sized -
+impl std::fmt::Debug type std::sync::atomic::Ordering 0 0 -
+impl std::fmt::Debug type std::sync::mpsc::IntoIter 1 open T 1 T 1 std::fmt::Debug -
+impl std::fmt::Debug type std::sync::mpsc::Receiver 1 open T 1 T 0 -
+impl std::fmt::Debug type std::sync::mpsc::RecvError 0 0 -
+impl std::fmt::Debug type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::fmt::Debug type std::sync::mpsc::SendError 1 open T 1 T 0 -
+impl std::fmt::Debug type std::sync::mpsc::Sender 1 open T 1 T 0 -
+impl std::fmt::Debug type std::sync::mpsc::SyncSender 1 open T 1 T 0 -
+impl std::fmt::Debug type std::sync::mpsc::TryRecvError 0 0 -
+impl std::fmt::Debug type std::sync::mpsc::TrySendError 1 open T 1 T 0 -
 impl std::fmt::Debug type std::thread::AccessError 0 0 -
 impl std::fmt::Debug type std::thread::Builder 0 0 -
 impl std::fmt::Debug type std::thread::JoinHandle 1 open T 1 T 0 -
-impl std::fmt::Debug type std::thread::LocalKey 1 open T 1 T 0 -
+impl std::fmt::Debug type std::thread::LocalKey 1 open T 1 T 1 'static -
 impl std::fmt::Debug type std::thread::Scope 0 0 -
 impl std::fmt::Debug type std::thread::ScopedJoinHandle 1 open T 1 T 0 -
 impl std::fmt::Debug type std::thread::Thread 0 0 -
@@ -3613,6 +4210,17 @@ impl std::fmt::Display type std::str::ParseBoolError 0 0 -
 impl std::fmt::Display type std::str::Utf8Error 0 0 -
 impl std::fmt::Display type std::string::FromUtf16Error 0 0 -
 impl std::fmt::Display type std::string::FromUtf8Error 0 0 -
+impl std::fmt::Display type std::sync::Arc 1 open T 1 T 2 ?Sized std::fmt::Display -
+impl std::fmt::Display type std::sync::MutexGuard 1 open T 1 T 2 ?Sized std::fmt::Display -
+impl std::fmt::Display type std::sync::PoisonError 1 open T 1 T 0 -
+impl std::fmt::Display type std::sync::RwLockReadGuard 1 open T 1 T 2 ?Sized std::fmt::Display -
+impl std::fmt::Display type std::sync::RwLockWriteGuard 1 open T 1 T 2 ?Sized std::fmt::Display -
+impl std::fmt::Display type std::sync::TryLockError 1 open T 1 T 0 -
+impl std::fmt::Display type std::sync::mpsc::RecvError 0 0 -
+impl std::fmt::Display type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::fmt::Display type std::sync::mpsc::SendError 1 open T 1 T 0 -
+impl std::fmt::Display type std::sync::mpsc::TryRecvError 0 0 -
+impl std::fmt::Display type std::sync::mpsc::TrySendError 1 open T 1 T 0 -
 impl std::fmt::Display type std::thread::AccessError 0 0 -
 impl std::fmt::Display type std::time::SystemTimeError 0 0 -
 impl std::fmt::Display type std::time::TryFromFloatSecsError 0 0 -
@@ -3623,6 +4231,7 @@ impl std::fmt::LowerHex type std::num::Wrapping 1 open T 1 T 1 std::fmt::LowerHe
 impl std::fmt::Octal type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::Octal -
 impl std::fmt::Octal type std::num::Saturating 1 open T 1 T 1 std::fmt::Octal -
 impl std::fmt::Octal type std::num::Wrapping 1 open T 1 T 1 std::fmt::Octal -
+impl std::fmt::Pointer type std::sync::Arc 1 open T 1 T 1 ?Sized -
 impl std::fmt::UpperExp type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::UpperExp -
 impl std::fmt::UpperHex type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::UpperHex -
 impl std::fmt::UpperHex type std::num::Saturating 1 open T 1 T 1 std::fmt::UpperHex -
@@ -3647,6 +4256,8 @@ impl std::hash::Hash type std::fs::FileType 0 0 -
 impl std::hash::Hash type std::io::ErrorKind 0 0 -
 impl std::hash::Hash type std::marker::PhantomData 1 open T 1 T 1 core::marker::PointeeSized -
 impl std::hash::Hash type std::marker::PhantomPinned 0 0 -
+impl std::hash::Hash type std::mem::Discriminant 1 open T 1 T 0 -
+impl std::hash::Hash type std::mem::ManuallyDrop 1 open T 1 T 2 ?Sized std::hash::Hash -
 impl std::hash::Hash type std::net::IpAddr 0 0 -
 impl std::hash::Hash type std::net::Ipv4Addr 0 0 -
 impl std::hash::Hash type std::net::Ipv6Addr 0 0 -
@@ -3658,7 +4269,7 @@ impl std::hash::Hash type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::Z
 impl std::hash::Hash type std::num::Saturating 1 open T 1 T 1 std::hash::Hash -
 impl std::hash::Hash type std::num::Wrapping 1 open T 1 T 1 std::hash::Hash -
 impl std::hash::Hash type std::ops::Bound 1 open T 1 T 1 std::hash::Hash -
-impl std::hash::Hash type std::ops::ControlFlow 1 open B 1 B 1 std::hash::Hash -
+impl std::hash::Hash type std::ops::ControlFlow 2 open B open C 2 B 1 std::hash::Hash C 1 std::hash::Hash -
 impl std::hash::Hash type std::ops::Range 1 open Idx 1 Idx 1 std::hash::Hash -
 impl std::hash::Hash type std::ops::RangeFrom 1 open Idx 1 Idx 1 std::hash::Hash -
 impl std::hash::Hash type std::ops::RangeFull 0 0 -
@@ -3670,6 +4281,8 @@ impl std::hash::Hash type std::path::Path 0 0 -
 impl std::hash::Hash type std::path::PathBuf 0 0 -
 impl std::hash::Hash type std::path::Prefix 0 0 -
 impl std::hash::Hash type std::path::PrefixComponent 0 0 -
+impl std::hash::Hash type std::sync::Arc 1 open T 1 T 2 ?Sized std::hash::Hash -
+impl std::hash::Hash type std::sync::atomic::Ordering 0 0 -
 impl std::hash::Hash type std::thread::ThreadId 0 0 -
 impl std::hash::Hash type std::time::Duration 0 0 -
 impl std::hash::Hash type std::time::Instant 0 0 -
@@ -3951,6 +4564,7 @@ impl std::iter::IntoIterator type std::collections::HashMap 2 open K open V 2 K 
 impl std::iter::IntoIterator type std::collections::HashSet 1 open T 1 T 0 + open T IntoIter type std::collections::hash_set::IntoIter 1 open T
 impl std::iter::IntoIterator type std::collections::LinkedList 1 open T 1 T 0 + open T IntoIter type std::collections::linked_list::IntoIter 1 open T
 impl std::iter::IntoIterator type std::collections::VecDeque 1 open T 1 T 0 + open T IntoIter type std::collections::vec_deque::IntoIter 1 open T
+impl std::iter::IntoIterator type std::sync::mpsc::Receiver 1 open T 1 T 0 + open T IntoIter type std::sync::mpsc::IntoIter 1 open T
 impl std::iter::Iterator type std::char::DecodeUtf16 1 open I 1 I 1 std::iter::Iterator = std::iter::Iterator Item int u16 + may std::char::DecodeUtf16Error char
 impl std::iter::Iterator type std::char::EscapeDebug 0 0 + char
 impl std::iter::Iterator type std::char::EscapeDefault 0 0 + char
@@ -4055,6 +4669,9 @@ impl std::iter::Iterator type std::str::SplitTerminator 1 open P 1 P 1 core::str
 impl std::iter::Iterator type std::str::SplitWhitespace 0 0 + &str
 impl std::iter::Iterator type std::str::Utf8Chunks 0 0 + type std::str::Utf8Chunk 0
 impl std::iter::Iterator type std::string::Drain 0 0 + char
+impl std::iter::Iterator type std::sync::mpsc::IntoIter 1 open T 1 T 0 + open T
+impl std::iter::Iterator type std::sync::mpsc::Iter 1 open T 1 T 0 + open T
+impl std::iter::Iterator type std::sync::mpsc::TryIter 1 open T 1 T 0 + open T
 impl std::iter::Product type std::num::Saturating 1 int u128 0 -
 impl std::iter::Product type std::num::Saturating 1 int u16 0 -
 impl std::iter::Product type std::num::Saturating 1 int u32 0 -
@@ -4112,6 +4729,9 @@ impl std::marker::Copy type std::io::Sink 0 0 -
 impl std::marker::Copy type std::iter::RepeatWith 1 open F 1 F 1 std::marker::Copy -
 impl std::marker::Copy type std::marker::PhantomData 1 open T 1 T 1 core::marker::PointeeSized -
 impl std::marker::Copy type std::marker::PhantomPinned 0 0 -
+impl std::marker::Copy type std::mem::Discriminant 1 open T 1 T 0 -
+impl std::marker::Copy type std::mem::ManuallyDrop 1 open T 1 T 2 std::marker::Copy ?Sized -
+impl std::marker::Copy type std::mem::MaybeUninit 1 open T 1 T 1 std::marker::Copy -
 impl std::marker::Copy type std::net::IpAddr 0 0 -
 impl std::marker::Copy type std::net::Ipv4Addr 0 0 -
 impl std::marker::Copy type std::net::Ipv6Addr 0 0 -
@@ -4126,7 +4746,7 @@ impl std::marker::Copy type std::num::Saturating 1 open T 1 T 1 std::marker::Cop
 impl std::marker::Copy type std::num::TryFromIntError 0 0 -
 impl std::marker::Copy type std::num::Wrapping 1 open T 1 T 1 std::marker::Copy -
 impl std::marker::Copy type std::ops::Bound 1 open T 1 T 1 std::marker::Copy -
-impl std::marker::Copy type std::ops::ControlFlow 1 open B 1 B 1 std::marker::Copy -
+impl std::marker::Copy type std::ops::ControlFlow 2 open B open C 2 B 1 std::marker::Copy C 1 std::marker::Copy -
 impl std::marker::Copy type std::ops::RangeFull 0 0 -
 impl std::marker::Copy type std::ops::RangeTo 1 open Idx 1 Idx 1 std::marker::Copy -
 impl std::marker::Copy type std::ops::RangeToInclusive 1 open Idx 1 Idx 1 std::marker::Copy -
@@ -4137,6 +4757,13 @@ impl std::marker::Copy type std::path::PrefixComponent 0 0 -
 impl std::marker::Copy type std::process::ExitCode 0 0 -
 impl std::marker::Copy type std::process::ExitStatus 0 0 -
 impl std::marker::Copy type std::str::Utf8Error 0 0 -
+impl std::marker::Copy type std::sync::WaitTimeoutResult 0 0 -
+impl std::marker::Copy type std::sync::atomic::Ordering 0 0 -
+impl std::marker::Copy type std::sync::mpsc::RecvError 0 0 -
+impl std::marker::Copy type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::marker::Copy type std::sync::mpsc::SendError 1 open T 1 T 1 std::marker::Copy -
+impl std::marker::Copy type std::sync::mpsc::TryRecvError 0 0 -
+impl std::marker::Copy type std::sync::mpsc::TrySendError 1 open T 1 T 1 std::marker::Copy -
 impl std::marker::Copy type std::thread::AccessError 0 0 -
 impl std::marker::Copy type std::thread::ThreadId 0 0 -
 impl std::marker::Copy type std::time::Duration 0 0 -
@@ -4303,6 +4930,9 @@ impl std::marker::Send type std::iter::TakeWhile 2 open I open P 2 I 1 std::mark
 impl std::marker::Send type std::iter::Zip 2 open A open B 2 A 1 std::marker::Send B 1 std::marker::Send -
 impl std::marker::Send type std::marker::PhantomData 1 open T 1 T 2 std::marker::Send ?Sized -
 impl std::marker::Send type std::marker::PhantomPinned 0 0 -
+impl std::marker::Send type std::mem::Discriminant 1 open T 1 T 0 -
+impl std::marker::Send type std::mem::ManuallyDrop 1 open T 1 T 2 std::marker::Send ?Sized -
+impl std::marker::Send type std::mem::MaybeUninit 1 open T 1 T 1 std::marker::Send -
 impl std::marker::Send type std::net::AddrParseError 0 0 -
 impl std::marker::Send type std::net::Incoming 0 0 -
 impl std::marker::Send type std::net::IpAddr 0 0 -
@@ -4324,7 +4954,7 @@ impl std::marker::Send type std::num::Saturating 1 open T 1 T 1 std::marker::Sen
 impl std::marker::Send type std::num::TryFromIntError 0 0 -
 impl std::marker::Send type std::num::Wrapping 1 open T 1 T 1 std::marker::Send -
 impl std::marker::Send type std::ops::Bound 1 open T 1 T 1 std::marker::Send -
-impl std::marker::Send type std::ops::ControlFlow 1 open B 1 B 1 std::marker::Send -
+impl std::marker::Send type std::ops::ControlFlow 2 open B open C 2 B 1 std::marker::Send C 1 std::marker::Send -
 impl std::marker::Send type std::ops::Range 1 open Idx 1 Idx 1 std::marker::Send -
 impl std::marker::Send type std::ops::RangeFrom 1 open Idx 1 Idx 1 std::marker::Send -
 impl std::marker::Send type std::ops::RangeFull 0 0 -
@@ -4370,6 +5000,41 @@ impl std::marker::Send type std::str::Utf8Error 0 0 -
 impl std::marker::Send type std::string::Drain 0 0 -
 impl std::marker::Send type std::string::FromUtf16Error 0 0 -
 impl std::marker::Send type std::string::FromUtf8Error 0 0 -
+impl std::marker::Send type std::sync::Arc 1 open T 1 T 3 ?Sized std::marker::Sync std::marker::Send -
+impl std::marker::Send type std::sync::Barrier 0 0 -
+impl std::marker::Send type std::sync::BarrierWaitResult 0 0 -
+impl std::marker::Send type std::sync::Condvar 0 0 -
+impl std::marker::Send type std::sync::LazyLock 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::sync::Mutex 1 open T 1 T 2 ?Sized std::marker::Send -
+impl std::marker::Send type std::sync::Once 0 0 -
+impl std::marker::Send type std::sync::OnceLock 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::sync::OnceState 0 0 -
+impl std::marker::Send type std::sync::PoisonError 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::sync::RwLock 1 open T 1 T 2 ?Sized std::marker::Send -
+impl std::marker::Send type std::sync::TryLockError 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::sync::WaitTimeoutResult 0 0 -
+impl std::marker::Send type std::sync::Weak 1 open T 1 T 3 ?Sized std::marker::Sync std::marker::Send -
+impl std::marker::Send type std::sync::atomic::AtomicBool 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicI16 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicI32 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicI64 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicI8 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicIsize 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicU16 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicU32 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicU64 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicU8 0 0 -
+impl std::marker::Send type std::sync::atomic::AtomicUsize 0 0 -
+impl std::marker::Send type std::sync::atomic::Ordering 0 0 -
+impl std::marker::Send type std::sync::mpsc::IntoIter 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::sync::mpsc::Receiver 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::sync::mpsc::RecvError 0 0 -
+impl std::marker::Send type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::marker::Send type std::sync::mpsc::SendError 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::sync::mpsc::Sender 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::sync::mpsc::SyncSender 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::sync::mpsc::TryRecvError 0 0 -
+impl std::marker::Send type std::sync::mpsc::TrySendError 1 open T 1 T 1 std::marker::Send -
 impl std::marker::Send type std::thread::AccessError 0 0 -
 impl std::marker::Send type std::thread::Builder 0 0 -
 impl std::marker::Send type std::thread::JoinHandle 1 open T 1 T 0 -
@@ -4545,6 +5210,9 @@ impl std::marker::Sync type std::iter::TakeWhile 2 open I open P 2 I 1 std::mark
 impl std::marker::Sync type std::iter::Zip 2 open A open B 2 A 1 std::marker::Sync B 1 std::marker::Sync -
 impl std::marker::Sync type std::marker::PhantomData 1 open T 1 T 2 std::marker::Sync ?Sized -
 impl std::marker::Sync type std::marker::PhantomPinned 0 0 -
+impl std::marker::Sync type std::mem::Discriminant 1 open T 1 T 0 -
+impl std::marker::Sync type std::mem::ManuallyDrop 1 open T 1 T 2 std::marker::Sync ?Sized -
+impl std::marker::Sync type std::mem::MaybeUninit 1 open T 1 T 1 std::marker::Sync -
 impl std::marker::Sync type std::net::AddrParseError 0 0 -
 impl std::marker::Sync type std::net::Incoming 0 0 -
 impl std::marker::Sync type std::net::IpAddr 0 0 -
@@ -4566,7 +5234,7 @@ impl std::marker::Sync type std::num::Saturating 1 open T 1 T 1 std::marker::Syn
 impl std::marker::Sync type std::num::TryFromIntError 0 0 -
 impl std::marker::Sync type std::num::Wrapping 1 open T 1 T 1 std::marker::Sync -
 impl std::marker::Sync type std::ops::Bound 1 open T 1 T 1 std::marker::Sync -
-impl std::marker::Sync type std::ops::ControlFlow 1 open B 1 B 1 std::marker::Sync -
+impl std::marker::Sync type std::ops::ControlFlow 2 open B open C 2 B 1 std::marker::Sync C 1 std::marker::Sync -
 impl std::marker::Sync type std::ops::Range 1 open Idx 1 Idx 1 std::marker::Sync -
 impl std::marker::Sync type std::ops::RangeFrom 1 open Idx 1 Idx 1 std::marker::Sync -
 impl std::marker::Sync type std::ops::RangeFull 0 0 -
@@ -4612,6 +5280,41 @@ impl std::marker::Sync type std::str::Utf8Error 0 0 -
 impl std::marker::Sync type std::string::Drain 0 0 -
 impl std::marker::Sync type std::string::FromUtf16Error 0 0 -
 impl std::marker::Sync type std::string::FromUtf8Error 0 0 -
+impl std::marker::Sync type std::sync::Arc 1 open T 1 T 3 ?Sized std::marker::Sync std::marker::Send -
+impl std::marker::Sync type std::sync::Barrier 0 0 -
+impl std::marker::Sync type std::sync::BarrierWaitResult 0 0 -
+impl std::marker::Sync type std::sync::Condvar 0 0 -
+impl std::marker::Sync type std::sync::LazyLock 1 open T 1 T 2 std::marker::Sync std::marker::Send -
+impl std::marker::Sync type std::sync::Mutex 1 open T 1 T 2 ?Sized std::marker::Send -
+impl std::marker::Sync type std::sync::MutexGuard 1 open T 1 T 2 ?Sized std::marker::Sync -
+impl std::marker::Sync type std::sync::Once 0 0 -
+impl std::marker::Sync type std::sync::OnceLock 1 open T 1 T 2 std::marker::Sync std::marker::Send -
+impl std::marker::Sync type std::sync::PoisonError 1 open T 1 T 1 std::marker::Sync -
+impl std::marker::Sync type std::sync::RwLock 1 open T 1 T 3 ?Sized std::marker::Send std::marker::Sync -
+impl std::marker::Sync type std::sync::RwLockReadGuard 1 open T 1 T 2 ?Sized std::marker::Sync -
+impl std::marker::Sync type std::sync::RwLockWriteGuard 1 open T 1 T 2 ?Sized std::marker::Sync -
+impl std::marker::Sync type std::sync::TryLockError 1 open T 1 T 1 std::marker::Sync -
+impl std::marker::Sync type std::sync::WaitTimeoutResult 0 0 -
+impl std::marker::Sync type std::sync::Weak 1 open T 1 T 3 ?Sized std::marker::Sync std::marker::Send -
+impl std::marker::Sync type std::sync::atomic::AtomicBool 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicI16 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicI32 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicI64 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicI8 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicIsize 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicU16 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicU32 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicU64 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicU8 0 0 -
+impl std::marker::Sync type std::sync::atomic::AtomicUsize 0 0 -
+impl std::marker::Sync type std::sync::atomic::Ordering 0 0 -
+impl std::marker::Sync type std::sync::mpsc::RecvError 0 0 -
+impl std::marker::Sync type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::marker::Sync type std::sync::mpsc::SendError 1 open T 1 T 1 std::marker::Sync -
+impl std::marker::Sync type std::sync::mpsc::Sender 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Sync type std::sync::mpsc::SyncSender 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Sync type std::sync::mpsc::TryRecvError 0 0 -
+impl std::marker::Sync type std::sync::mpsc::TrySendError 1 open T 1 T 1 std::marker::Sync -
 impl std::marker::Sync type std::thread::AccessError 0 0 -
 impl std::marker::Sync type std::thread::Builder 0 0 -
 impl std::marker::Sync type std::thread::JoinHandle 1 open T 1 T 0 -
@@ -4800,6 +5503,9 @@ impl std::marker::Unpin type std::iter::Take 1 open I 1 I 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::TakeWhile 2 open I open P 2 I 1 std::marker::Unpin P 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::Zip 2 open A open B 2 A 1 std::marker::Unpin B 1 std::marker::Unpin -
 impl std::marker::Unpin type std::marker::PhantomData 1 open T 1 T 2 std::marker::Unpin ?Sized -
+impl std::marker::Unpin type std::mem::Discriminant 1 open T 1 T 0 -
+impl std::marker::Unpin type std::mem::ManuallyDrop 1 open T 1 T 2 std::marker::Unpin ?Sized -
+impl std::marker::Unpin type std::mem::MaybeUninit 1 open T 1 T 1 std::marker::Unpin -
 impl std::marker::Unpin type std::net::AddrParseError 0 0 -
 impl std::marker::Unpin type std::net::Incoming 0 0 -
 impl std::marker::Unpin type std::net::IpAddr 0 0 -
@@ -4821,7 +5527,7 @@ impl std::marker::Unpin type std::num::Saturating 1 open T 1 T 1 std::marker::Un
 impl std::marker::Unpin type std::num::TryFromIntError 0 0 -
 impl std::marker::Unpin type std::num::Wrapping 1 open T 1 T 1 std::marker::Unpin -
 impl std::marker::Unpin type std::ops::Bound 1 open T 1 T 1 std::marker::Unpin -
-impl std::marker::Unpin type std::ops::ControlFlow 1 open B 1 B 1 std::marker::Unpin -
+impl std::marker::Unpin type std::ops::ControlFlow 2 open B open C 2 B 1 std::marker::Unpin C 1 std::marker::Unpin -
 impl std::marker::Unpin type std::ops::Range 1 open Idx 1 Idx 1 std::marker::Unpin -
 impl std::marker::Unpin type std::ops::RangeFrom 1 open Idx 1 Idx 1 std::marker::Unpin -
 impl std::marker::Unpin type std::ops::RangeFull 0 0 -
@@ -4867,6 +5573,35 @@ impl std::marker::Unpin type std::str::Utf8Error 0 0 -
 impl std::marker::Unpin type std::string::Drain 0 0 -
 impl std::marker::Unpin type std::string::FromUtf16Error 0 0 -
 impl std::marker::Unpin type std::string::FromUtf8Error 0 0 -
+impl std::marker::Unpin type std::sync::Arc 1 open T 1 T 1 ?Sized -
+impl std::marker::Unpin type std::sync::Barrier 0 0 -
+impl std::marker::Unpin type std::sync::BarrierWaitResult 0 0 -
+impl std::marker::Unpin type std::sync::Condvar 0 0 -
+impl std::marker::Unpin type std::sync::LazyLock 1 open T 1 T 1 std::marker::Unpin -
+impl std::marker::Unpin type std::sync::Mutex 1 open T 1 T 2 std::marker::Unpin ?Sized -
+impl std::marker::Unpin type std::sync::MutexGuard 1 open T 1 T 1 ?Sized -
+impl std::marker::Unpin type std::sync::Once 0 0 -
+impl std::marker::Unpin type std::sync::OnceLock 1 open T 1 T 1 std::marker::Unpin -
+impl std::marker::Unpin type std::sync::OnceState 0 0 -
+impl std::marker::Unpin type std::sync::PoisonError 1 open T 1 T 1 std::marker::Unpin -
+impl std::marker::Unpin type std::sync::RwLock 1 open T 1 T 2 std::marker::Unpin ?Sized -
+impl std::marker::Unpin type std::sync::RwLockReadGuard 1 open T 1 T 1 ?Sized -
+impl std::marker::Unpin type std::sync::RwLockWriteGuard 1 open T 1 T 1 ?Sized -
+impl std::marker::Unpin type std::sync::TryLockError 1 open T 1 T 1 std::marker::Unpin -
+impl std::marker::Unpin type std::sync::WaitTimeoutResult 0 0 -
+impl std::marker::Unpin type std::sync::Weak 1 open T 1 T 1 ?Sized -
+impl std::marker::Unpin type std::sync::atomic::Ordering 0 0 -
+impl std::marker::Unpin type std::sync::mpsc::IntoIter 1 open T 1 T 0 -
+impl std::marker::Unpin type std::sync::mpsc::Iter 1 open T 1 T 0 -
+impl std::marker::Unpin type std::sync::mpsc::Receiver 1 open T 1 T 0 -
+impl std::marker::Unpin type std::sync::mpsc::RecvError 0 0 -
+impl std::marker::Unpin type std::sync::mpsc::RecvTimeoutError 0 0 -
+impl std::marker::Unpin type std::sync::mpsc::SendError 1 open T 1 T 1 std::marker::Unpin -
+impl std::marker::Unpin type std::sync::mpsc::Sender 1 open T 1 T 0 -
+impl std::marker::Unpin type std::sync::mpsc::SyncSender 1 open T 1 T 0 -
+impl std::marker::Unpin type std::sync::mpsc::TryIter 1 open T 1 T 0 -
+impl std::marker::Unpin type std::sync::mpsc::TryRecvError 0 0 -
+impl std::marker::Unpin type std::sync::mpsc::TrySendError 1 open T 1 T 1 std::marker::Unpin -
 impl std::marker::Unpin type std::thread::AccessError 0 0 -
 impl std::marker::Unpin type std::thread::Builder 0 0 -
 impl std::marker::Unpin type std::thread::JoinHandle 1 open T 1 T 0 -
@@ -5189,11 +5924,21 @@ impl std::ops::Deref type std::ffi::CString 0 0 + type std::ffi::CStr 0
 impl std::ops::Deref type std::ffi::OsString 0 0 + type std::ffi::OsStr 0
 impl std::ops::Deref type std::io::IoSlice 0 0 -
 impl std::ops::Deref type std::io::IoSliceMut 0 0 -
+impl std::ops::Deref type std::mem::ManuallyDrop 1 open T 1 T 1 ?Sized + open T
 impl std::ops::Deref type std::path::PathBuf 0 0 + type std::path::Path 0
+impl std::ops::Deref type std::sync::Arc 1 open T 1 T 1 ?Sized + open T
+impl std::ops::Deref type std::sync::LazyLock 1 open T 1 T 0 + open T
+impl std::ops::Deref type std::sync::MutexGuard 1 open T 1 T 1 ?Sized + open T
+impl std::ops::Deref type std::sync::RwLockReadGuard 1 open T 1 T 1 ?Sized + open T
+impl std::ops::Deref type std::sync::RwLockWriteGuard 1 open T 1 T 1 ?Sized + open T
 impl std::ops::DerefMut type std::collections::binary_heap::PeekMut 1 open T 1 T 1 std::cmp::Ord -
 impl std::ops::DerefMut type std::ffi::OsString 0 0 -
 impl std::ops::DerefMut type std::io::IoSliceMut 0 0 -
+impl std::ops::DerefMut type std::mem::ManuallyDrop 1 open T 1 T 1 ?Sized -
 impl std::ops::DerefMut type std::path::PathBuf 0 0 -
+impl std::ops::DerefMut type std::sync::LazyLock 1 open T 1 T 0 -
+impl std::ops::DerefMut type std::sync::MutexGuard 1 open T 1 T 1 ?Sized -
+impl std::ops::DerefMut type std::sync::RwLockWriteGuard 1 open T 1 T 1 ?Sized -
 impl std::ops::Div int u128 0 + type std::num::NonZero 1 int u128 Output int u128
 impl std::ops::Div int u16 0 + type std::num::NonZero 1 int u16 Output int u16
 impl std::ops::Div int u32 0 + type std::num::NonZero 1 int u32 Output int u32
@@ -5354,6 +6099,13 @@ impl std::ops::Drop type std::collections::vec_deque::Drain 1 open T 1 T 0 -
 impl std::ops::Drop type std::ffi::CString 0 0 -
 impl std::ops::Drop type std::io::BufWriter 1 open W 1 W 2 ?Sized std::io::Write -
 impl std::ops::Drop type std::string::Drain 0 0 -
+impl std::ops::Drop type std::sync::Arc 1 open T 1 T 1 ?Sized -
+impl std::ops::Drop type std::sync::LazyLock 1 open T 1 T 0 -
+impl std::ops::Drop type std::sync::MutexGuard 1 open T 1 T 1 ?Sized -
+impl std::ops::Drop type std::sync::OnceLock 1 open T 1 T 0 -
+impl std::ops::Drop type std::sync::RwLockReadGuard 1 open T 1 T 1 ?Sized -
+impl std::ops::Drop type std::sync::RwLockWriteGuard 1 open T 1 T 1 ?Sized -
+impl std::ops::Drop type std::sync::Weak 1 open T 1 T 1 ?Sized -
 impl std::ops::Mul int u32 0 + type std::time::Duration 0 Output type std::time::Duration 0
 impl std::ops::Mul type std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128 Output type std::num::Saturating 1 int i128
 impl std::ops::Mul type std::num::Saturating 1 int i128 0 + ref std::num::Saturating 1 int i128
@@ -5524,6 +6276,7 @@ impl std::ops::Neg type std::num::Wrapping 1 int u32 0 - Output type std::num::W
 impl std::ops::Neg type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
 impl std::ops::Neg type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
 impl std::ops::Neg type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
+impl std::ops::Not type std::convert::Infallible 0 0 - Output type std::convert::Infallible 0
 impl std::ops::Not type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
 impl std::ops::Not type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
 impl std::ops::Not type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128

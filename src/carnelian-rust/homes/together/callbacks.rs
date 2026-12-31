@@ -17,10 +17,13 @@ pub fn callbacks(
     out: &mut Vec<Diagnostic>,
 ) {
     for (name, body) in bodies {
+        handlers(program, &body.lines);
         each(&body.lines, &mut |line, slot| {
             if body.slots[slot].kind == crate::steps::Kind::Retained {
+                check_direct(reach, body, &body.lines, slot, out);
                 return;
             }
+
             let mut slots = BTreeSet::new();
             if let Some(producer) = origin(reach, body, slot, &mut slots) {
                 if producer.is_empty() || specialize(program, reach, bodies, producer) {
@@ -32,6 +35,51 @@ pub fn callbacks(
             let text = "cannot send this stored function across threads; write a lambda here";
             out.push(Diagnostic::new(Kind::Type, line.span, text));
         });
+    }
+    super::handlers::check(program, reach, bodies, out);
+}
+
+/// The private owned entry points requested by registrations in these lines.
+fn handlers(program: &mut Program, lines: &[Line]) {
+    for line in lines {
+        if let Step::Call { does: Does::Crate(call), .. } = &line.step {
+            if let crate::program::RustName::Handler(_, handler) = &call.name {
+                let mut entry = format!("__crn_route_{handler}");
+                while program.functions.iter().any(|f| f.name == entry) {
+                    entry.push('_');
+                }
+                program.handlers.insert(handler.clone(), entry);
+            }
+        }
+
+        for inner in line.step.below() {
+            handlers(program, inner);
+        }
+    }
+}
+
+/// The captures and return value of a direct callback must travel as safely as a worker's.
+fn check_direct(reach: &Reach, body: &Body, lines: &[Line], slot: Slot, out: &mut Vec<Diagnostic>) {
+    for line in lines {
+        if let Step::Make { into, what: Make::Closure { captures, gives, .. } } = &line.step {
+            if *into == slot {
+                let bad = captures.iter().find_map(|&i| {
+                    let kept = &body.slots[i];
+                    super::local(reach, &kept.ty, kept.is_own)
+                });
+
+                if let Some(ty) = bad.or_else(|| super::local(reach, gives, false)) {
+                    let message =
+                        format!("`{ty}` cannot cross threads here; pass a number or text instead");
+                    out.push(Diagnostic::new(Kind::Type, line.span, message));
+                }
+                return;
+            }
+        }
+
+        for below in line.step.below() {
+            check_direct(reach, body, below, slot, out);
+        }
     }
 }
 

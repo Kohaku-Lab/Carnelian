@@ -61,7 +61,11 @@ fn type_head(lines: &mut Vec<String>, path: &str, one: &crate::imports::RustType
     let more = if one.non_exhaustive { " more" } else { "" };
     let defaults = if one.has_defaults { " defaults" } else { "" };
     let unit = if one.is_unit { " unit" } else { "" };
-    lines.push(format!("type {path} {borrows} {}{more}{defaults}{unit}", counted(&one.open)));
+    let mut header = format!("type {path} {borrows} {}{more}{defaults}{unit}", counted(&one.open));
+    if one.unit_defaults != 0 {
+        header.push_str(&format!(" units={}", one.unit_defaults));
+    }
+    lines.push(header);
 
     if let Some(reason) = &one.must_use {
         lines.push(format!("must {path} {reason}"));
@@ -121,13 +125,19 @@ fn written(one: &Signature) -> String {
         one.params.iter().map(|(name, ty)| format!("{name} {}", shape(ty))).collect();
     let lends: Vec<String> = one.lends.iter().map(ToString::to_string).collect();
 
+    let mut failure = one.raises.clone().unwrap_or("-".to_owned());
+    if !one.error_args.is_empty() {
+        let args: Vec<_> = one.error_args.iter().map(shape).collect();
+        failure.push_str(&format!(" with {}", counted(&args)));
+    }
+
     let parts = [
         if one.is_async { format!("async {receiver}") } else { receiver.to_owned() },
         counted(&one.generics),
         open(&one.open),
         counted(&params),
         shape(&one.gives),
-        one.raises.clone().unwrap_or("-".to_owned()),
+        failure,
         counted(&lends),
         if one.lends_itself { "lends".to_owned() } else { "-".to_owned() },
     ];
@@ -217,6 +227,7 @@ fn shape(one: &Shape) -> String {
         Shape::Open(name) => format!("open {name}"),
         Shape::OpenRef(name) => format!("openref {name}"),
         Shape::Seen(inner) => word("seen", inner),
+        Shape::Handler(t, s) => format!("handler {} {}", shape(t), shape(s)),
         Shape::Function(one) => {
             let raises = one.raises.as_deref().unwrap_or("-");
             format!("{} {} {raises}", many(&callback(one.bounds), &one.takes), shape(&one.gives))
