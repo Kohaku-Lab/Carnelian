@@ -54,7 +54,7 @@ impl Plain<'_> {
             Link::Part(at) => {
                 let of = Box::new(self.inside(root));
                 let name = self.part_name(root, *at);
-                self.tuple_part(into, Expr::Field { of, name })
+                self.tuple_part(into, root, *at, Expr::Field { of, name })
             }
 
             Link::Item(at) => {

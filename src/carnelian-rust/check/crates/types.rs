@@ -45,6 +45,26 @@ impl Checker {
         ty.bare().key().is_some_and(is_of_project)
     }
 
+    /// Whether a foreign value dereferences to bytes rather than a named container.
+    pub fn byte_slice(&self, ty: &Type) -> bool {
+        let Some((rule, _)) = self.rule_for(ty, "std::ops::Deref", super::traits::DEEP) else {
+            return false;
+        };
+        rule.item == Some(Shape::Bytes)
+    }
+
+    /// A byte buffer that Rust can change through a slice of its initialized data.
+    pub(super) fn writable_bytes(&self) -> Option<Type> {
+        let ty = self.rust_type("bytes::BytesMut", vec![])?;
+        (self.byte_slice(&ty) && self.has_rust_trait(&ty, "std::ops::DerefMut")).then_some(ty)
+    }
+
+    /// A trait in a dependency may be recorded by its definition instead of its public path.
+    pub(super) fn trait_path<'a>(&'a self, path: &'a str) -> &'a str {
+        let Some((name, _)) = path.split_once("::") else { return path };
+        self.api(name).and_then(|api| api.known_as.get(path)).map_or(path, String::as_str)
+    }
+
     /// A borrowed slice copied into a list needs independently storable elements.
     pub(super) fn check_snapshot(&mut self, shape: &Shape, ty: &Type, span: Span) {
         let (Shape::Items(_), Type::List(item)) = (shape, ty) else { return };
@@ -69,6 +89,35 @@ impl Checker {
                 self.found.push(wrong.or("take out the resource first", "drop(resource)"));
             }
             return;
+        }
+
+        for (shape, arg) in call.takes.iter().zip(&call.args) {
+            if matches!(shape, Shape::OpenMut(_)) && !arg.ty.can_change() && arg.ty != Type::Broken
+            {
+                let why = format!(
+                    "`{}` needs writable storage, and {} is immutable",
+                    call.written(),
+                    arg.ty
+                );
+                self.wrong_type(
+                    arg.span,
+                    why,
+                    "supply a mutable buffer",
+                    "BytesMut.with_capacity(8)".into(),
+                );
+            }
+        }
+
+        if call.is_async && (!call.borrows.is_empty() || call.gives.has(&Shape::is_reference)) {
+            let message = "the result of this wait may keep its inputs borrowed during cleanup";
+            if let Some(input) = call.of.as_ref().or_else(|| call.args.first()) {
+                self.wrong_type(
+                    input.span,
+                    message.into(),
+                    "return an owned result from",
+                    "rust:".into(),
+                );
+            }
         }
 
         let Some((at, invalid)) = call.ordering() else { return };

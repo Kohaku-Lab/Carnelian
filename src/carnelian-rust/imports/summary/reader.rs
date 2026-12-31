@@ -258,6 +258,7 @@ fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
         "String" => Shape::OwnText,
         "text" => Shape::EitherText,
         "&bytes" => Shape::Bytes,
+        "mutbytes" => Shape::MutBytes,
         "bytes" => Shape::OwnBytes,
         "cow-bytes" => Shape::EitherBytes,
         "buffer" => Shape::Buffer,
@@ -282,6 +283,7 @@ fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
 
         "open" => Shape::Open(name(words)?),
         "openref" => Shape::OpenRef(name(words)?),
+        "openmut" => Shape::OpenMut(name(words)?),
         "seen" => Shape::Seen(Box::new(shape(words)?)),
         "handler" => Shape::Handler(Box::new(shape(words)?), Box::new(shape(words)?)),
         word => {

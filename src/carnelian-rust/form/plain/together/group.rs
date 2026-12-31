@@ -97,7 +97,7 @@ impl<'a> Plain<'a> {
             out.push(self.at_hand(StmtKind::If { condition, body, otherwise: vec![] }));
         }
         for (job, name) in jobs.iter().zip(names) {
-            self.jobs.joined.insert(job.number, format!("{name}.unwrap()"));
+            self.jobs.resumed.insert(job.number, format!("{name}.unwrap()"));
         }
         let was = std::mem::replace(&mut self.jobs.shielded, true);
         out.extend(self.in_block(jobs, false));

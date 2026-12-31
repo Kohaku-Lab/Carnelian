@@ -49,7 +49,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
 
     let open = needed(&scope, &params, &gives, block.is_some());
 
-    Ok(Signature {
+    Signature {
         is_async,
         must_use: super::docs::must_use(item),
         receiver,
@@ -62,7 +62,8 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
         error_args,
         lends,
         lends_itself,
-    })
+    }
+    .checked_loans()
 }
 
 /// All remaining type parameters must be determined by the call.
@@ -157,7 +158,7 @@ fn needed(
 
 /// Whether an open type is in this one.
 fn names(shape: &Shape, name: &str) -> bool {
-    shape.has(&|one| matches!(one, Shape::Open(of) | Shape::OpenRef(of) if of == name))
+    shape.has(&|one| matches!(one, Shape::Open(of) | Shape::OpenRef(of) | Shape::OpenMut(of) if of == name))
 }
 
 /// What a method does with its value.

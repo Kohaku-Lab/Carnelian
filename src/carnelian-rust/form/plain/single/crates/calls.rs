@@ -6,7 +6,7 @@ use crate::homes::{Home, Uses};
 use crate::imports::Receiver;
 use crate::layout;
 use crate::program::{FileCall, RustCall, RustName};
-use crate::steps::{Line, Slot, Step};
+use crate::steps::{Does, Line, Slot, Step};
 use crate::types::Type;
 
 /// The one evaluation of a dynamically chosen atomic ordering.
@@ -20,6 +20,35 @@ fn guard_order(value: &mut Expr, invalid: &[&str], place: &str) {
 }
 
 impl Plain<'_> {
+    /// An unconverted future for a cooperative wait or an asynchronous group.
+    pub(in crate::form::plain) fn pending_call(&mut self, line: &Line) -> Expr {
+        match &line.step {
+            Step::Call { does: Does::Crate(call), args, .. }
+            | Step::Try { does: Does::Crate(call), args, .. }
+                if call.is_async =>
+            {
+                self.raw_crate(line, call, args).awaited()
+            }
+            _ => self.made(line),
+        }
+    }
+
+    /// A completed job, with a Rust conversion only for the value of a resumed future.
+    pub(in crate::form::plain::single) fn joined_call(
+        &mut self,
+        line: &Line,
+        does: &Does,
+    ) -> Option<Expr> {
+        if let Some(name) = self.jobs.joined.remove(&line.number) {
+            return Some(Expr::Name(name));
+        }
+        let value = Expr::Name(self.jobs.resumed.remove(&line.number)?);
+        Some(match does {
+            Does::Crate(call) if call.is_async => self.finished_crate(line, call, value),
+            _ => value,
+        })
+    }
+
     /// A crate call and the conversion of its successful result.
     pub(in crate::form::plain::single) fn of_crate(
         &mut self,
@@ -27,6 +56,13 @@ impl Plain<'_> {
         call: &RustCall,
         args: &[Slot],
     ) -> Expr {
+        let made = self.raw_crate(line, call, args);
+        let made = if call.is_async { made.awaited() } else { made };
+        self.finished_crate(line, call, made)
+    }
+
+    /// The Rust call, before awaiting it or converting its result.
+    fn raw_crate(&mut self, line: &Line, call: &RustCall, args: &[Slot]) -> Expr {
         let offset = usize::from(call.receiver.is_some());
         if args.len() != call.takes.len() + offset || call.args.len() != call.takes.len() {
             return self.no_rust("a crate call with missing inputs");
@@ -42,6 +78,7 @@ impl Plain<'_> {
                 of
             });
         }
+
         let arguments = call.args.iter().zip(&call.takes);
         for (at, (source, shape)) in (offset..).zip(arguments) {
             let value = self.given_as(line, at, uses.wants[at].1);
@@ -58,8 +95,16 @@ impl Plain<'_> {
             }
         }
 
-        let made = self.applied(call, inputs);
-        let made = if call.is_async { made.awaited() } else { made };
+        self.applied(call, inputs)
+    }
+
+    /// The conversion after a crate call has completed, including a resumed wait.
+    pub(in crate::form::plain::single) fn finished_crate(
+        &mut self,
+        line: &Line,
+        call: &RustCall,
+        made: Expr,
+    ) -> Expr {
         let Some(into) = target(line) else { return made };
         let before = count(&made);
         let made = self.crate_result(into, made, &call.gives, call.raises);

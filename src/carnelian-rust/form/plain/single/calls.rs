@@ -25,8 +25,8 @@ impl Plain<'_> {
         let from = fills.into_iter().find(|(slot, _)| Some(*slot) == into);
         self.comes = from.map_or(From::New, |(_, from)| from);
 
-        if let Some(name) = self.jobs.joined.remove(&line.number) {
-            return Expr::Name(name);
+        if let Some(result) = self.joined_call(line, does) {
+            return result;
         }
         let made = self.call(line, does, args, into);
         match does {

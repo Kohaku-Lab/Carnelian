@@ -8,6 +8,24 @@ use crate::imports::{Json, Open, Shape};
 
 /// An argument type, with its own open parameter for `impl Trait`.
 pub fn input(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
+    let borrow = ty.get("borrowed_ref");
+    if borrow.get("is_mutable").is_true() {
+        let data = borrow.get("type");
+        if data.get("slice").get("primitive").text() == "u8" {
+            return Ok(Shape::MutBytes);
+        }
+
+        if let Ok(Shape::Open(name)) = scope.meaning(data.get("generic").text()) {
+            if scope
+                .open
+                .iter()
+                .any(|p| p.name == name && p.traits.iter().any(|t| is_buffer_bound(t)))
+            {
+                return Ok(Shape::OpenMut(name));
+            }
+        }
+    }
+
     let bounds = ty.get("impl_trait").items();
     if bounds.is_empty() {
         return shape(doc, ty, scope);
@@ -37,6 +55,11 @@ pub fn input(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
     let name = format!("#{}", scope.open.len());
     scope.open.push(Open { name: name.clone(), traits, equalities });
     Ok(Shape::Open(name))
+}
+
+/// The public BufMut trait and its definition in the bytes crate.
+fn is_buffer_bound(path: &str) -> bool {
+    matches!(path, "bytes::BufMut" | "bytes::buf::BufMut" | "bytes::buf::buf_mut::BufMut")
 }
 
 /// A concrete implementation of `Trait<T> for T`, such as a flag's action or short name.

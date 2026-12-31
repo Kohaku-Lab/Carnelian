@@ -202,6 +202,15 @@ impl Signature {
         }
     }
 
+    /// An exclusive byte-buffer loan may not outlive the operation that fills it.
+    pub(super) fn checked_loans(self) -> Result<Self, String> {
+        let buffer = |&i: &usize| matches!(self.params[i].1, Shape::MutBytes | Shape::OpenMut(_));
+        if self.lends.iter().any(buffer) {
+            return Err("the result keeps an exclusive borrow of a byte buffer".into());
+        }
+        Ok(self)
+    }
+
     /// The inputs borrowed by the result in call order, with the receiver first.
     pub fn borrowed_inputs(&self) -> Vec<usize> {
         let first = usize::from(self.receiver.is_some());

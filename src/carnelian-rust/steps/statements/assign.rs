@@ -184,12 +184,25 @@ impl Writer {
 
         let endpoints =
             |ty: &Type| matches!(ty, Type::Rust(value) if !value.borrows && !value.is_copy);
-        let fresh = types.iter().all(endpoints) && self.received_tuple(from);
-        let from =
-            if fresh && self.slots[from].name.is_some() { self.hands_over(from) } else { from };
+        let received = types.iter().any(endpoints) && self.received_tuple(from);
+        let unpack = received && self.slots[from].name.is_none();
+
+        if unpack {
+            let stored = types.iter().cloned().map(|ty| {
+                if endpoints(&ty) {
+                    Type::Own(Box::new(ty))
+                } else {
+                    ty
+                }
+            });
+            self.slots[from].ty = Type::Tuple(stored.collect());
+        }
+
+        let from = if received && !unpack { self.hands_over(from) } else { from };
         for (at, (one, ty)) in names.iter().zip(types).enumerate() {
+            let take = received && endpoints(&ty);
             let part = self.part(from, Link::Part(at), ty);
-            if fresh {
+            if take {
                 self.slots[part].is_own = true;
             }
             self.bind(one, Got::One(part));
@@ -200,11 +213,13 @@ impl Writer {
     fn received_tuple(&self, mut source: Slot) -> bool {
         for line in self.lines.iter().rev() {
             match &line.step {
-                Step::Call { into: Some(i), does: Does::Crate(_), .. }
-                | Step::Try { into: Some(i), does: Does::Crate(_), .. }
+                Step::Call { into: Some(i), does: Does::Crate(call), .. }
+                | Step::Try { into: Some(i), does: Does::Crate(call), .. }
                     if *i == source =>
                 {
-                    return true
+                    return matches!(call.gives, crate::imports::Shape::Tuple(_))
+                        && call.borrows.is_empty()
+                        && !call.gives.has(&crate::imports::Shape::is_reference);
                 }
 
                 Step::Name { into, place } if *into == source && place.path.is_empty() => {

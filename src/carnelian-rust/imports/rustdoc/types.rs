@@ -265,7 +265,7 @@ fn item_of(doc: Doc, one: &Json, scope: &Scope, name: &str) -> Option<Shape> {
     let mut items = items.filter(|(_, item)| item.get("name").text() == name);
     let (doc, item) = items.next()?;
     let ty = item.get("inner").get("assoc_type").get("type");
-    item_shape(doc, ty, scope)
+    super::associated::deref_target(name, ty).or_else(|| item_shape(doc, ty, scope))
 }
 
 /// The item type declared on an opaque iterator result.

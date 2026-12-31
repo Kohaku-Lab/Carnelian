@@ -138,12 +138,12 @@ impl Checker {
                 self.rust_type(path, all(args)?)?
             }
 
-            Shape::Open(name) | Shape::OpenRef(name) => match chosen.get(name) {
-                Some(ty) => ty.clone(),
-                None => {
+            Shape::MutBytes => self.writable_bytes()?,
+            Shape::Open(name) | Shape::OpenRef(name) | Shape::OpenMut(name) => {
+                chosen.get(name).cloned().unwrap_or_else(|| {
                     Type::Param(Box::new(TypeParam { name: marked(name), ..TypeParam::default() }))
-                }
-            },
+                })
+            }
 
             Shape::Handler(..) => return None,
             Shape::Function(closure) => {
@@ -222,7 +222,7 @@ impl Checker {
         };
         let mode = match shape {
             Shape::Open(name) if is_looked_at(name) => Mode::Read,
-            Shape::TypeMut(..) => Mode::Mutable,
+            Shape::TypeMut(..) | Shape::OpenMut(_) | Shape::MutBytes => Mode::Mutable,
             _ if shape.is_kept() => Mode::Take,
             _ => Mode::Read,
         };

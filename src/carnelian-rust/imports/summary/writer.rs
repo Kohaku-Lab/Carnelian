@@ -209,6 +209,7 @@ fn shape(one: &Shape) -> String {
         Shape::OwnBytes => "bytes".to_owned(),
         Shape::EitherBytes => "cow-bytes".to_owned(),
         Shape::Buffer => "buffer".to_owned(),
+        Shape::MutBytes => "mutbytes".to_owned(),
         Shape::Array { len, borrowed: true } => format!("&array {len}"),
         Shape::Array { len, borrowed: false } => format!("array {len}"),
         Shape::Path => "&path".to_owned(),
@@ -226,6 +227,7 @@ fn shape(one: &Shape) -> String {
 
         Shape::Open(name) => format!("open {name}"),
         Shape::OpenRef(name) => format!("openref {name}"),
+        Shape::OpenMut(name) => format!("openmut {name}"),
         Shape::Seen(inner) => word("seen", inner),
         Shape::Handler(t, s) => format!("handler {} {}", shape(t), shape(s)),
         Shape::Function(one) => {

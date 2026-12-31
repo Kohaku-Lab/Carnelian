@@ -56,6 +56,7 @@ impl Checker {
         let of = self.value(of);
         let ty = match of.ty {
             Type::Bytes => Type::Bytes,
+            Type::Rust(_) if self.byte_slice(&of.ty) => Type::Bytes,
             Type::Str => Type::Str,
             _ => Type::List(Box::new(self.need_list(&of, "a slice is taken from"))),
         };
