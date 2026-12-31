@@ -283,7 +283,7 @@ fn function(doc: Doc, args: &Json, scope: &Scope, bounds: Bounds) -> Result<Shap
     if bounds.is_static && raises.is_some() {
         return Err("it keeps a function that may fail".to_owned());
     }
-    match gives.clone().owned() == gives {
+    match !gives.is_reference() && gives.clone().owned() == gives {
         true => Ok(Shape::Function(Box::new(Closure { bounds, takes, gives, raises }))),
         false => Err("it calls a function that lends something".to_owned()),
     }

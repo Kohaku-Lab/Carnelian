@@ -141,6 +141,7 @@ impl Checker {
     /// A value whose items are gone through.
     fn gone_through_as(&mut self, of: Expr, needs: Option<&str>) -> (Source, Part) {
         if let Some((item, convert, ty)) = self.iteration(&of) {
+            self.check_item_storage(&item, of.span);
             let owners = self.owners(&of);
             self.pin(&owners);
 

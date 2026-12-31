@@ -86,6 +86,14 @@ impl Checker {
         None
     }
 
+    /// A reference inside an item's generic arguments cannot become its owned counterpart.
+    pub fn check_item_storage(&mut self, item: &Shape, span: Span) {
+        if item.has(&Shape::has_borrowed_argument) {
+            let why = "this iterator gives a Rust type with a borrowed type argument";
+            self.wrong_type(span, why.to_owned(), "return owned items from", "rust:".into());
+        }
+    }
+
     /// Whether this Rust result must be consumed directly by a loop.
     pub fn must_iterate(&self, value: &Expr) -> bool {
         opaque_item(value).is_some() || self.item_shape(&value.ty).is_some()

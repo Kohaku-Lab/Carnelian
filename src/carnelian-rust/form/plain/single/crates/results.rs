@@ -130,9 +130,22 @@ impl Plain<'_> {
             return value.borrow();
         }
 
+        if self.homes.kinds[slot] == Home::Own {
+            if matches!(shape, Shape::Maybe(item) if matches!(**item, Shape::Type(..))) {
+                return value;
+            }
+            if matches!(shape, Shape::Items(_)) {
+                return if fails {
+                    mapped(value, Expr::name("one").method("to_vec", vec![]))
+                } else {
+                    value.method("to_vec", vec![])
+                };
+            }
+        }
+
         let snapshot = matches!(shape, Shape::TypeRef(..))
             && ty.foreign().is_some_and(|one| one.is_clone && !one.borrows);
-        if (matches!(ty, Type::Str | Type::Bytes) || snapshot)
+        if (matches!(ty, Type::Str | Type::Bytes) || matches!(shape, Shape::Items(_)) || snapshot)
             && borrowed(shape, ty)
             && !matches!(self.comes, From::Inside(_))
         {

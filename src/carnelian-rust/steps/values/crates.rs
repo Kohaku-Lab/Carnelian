@@ -10,7 +10,9 @@ impl Writer {
     /// All arguments are ready before Rust takes ownership of the ones it cannot copy.
     pub(super) fn crate_inputs(&mut self, call: &RustCall, result: &Type) -> Vec<Slot> {
         let values = call.values();
-        let mut args: Vec<_> = values.iter().map(|value| self.value(value)).collect();
+        let shapes = call.of.iter().map(|_| None).chain(call.takes.iter().map(Some));
+        let mut args: Vec<_> =
+            values.iter().zip(shapes.clone()).map(|(v, s)| self.crate_value(v, s)).collect();
         if call.drops_resource() {
             return vec![self.hands_over(args[0])];
         }
@@ -22,8 +24,6 @@ impl Writer {
         if matches!(call.name, RustName::OfFile(FileCall::Drop | FileCall::Lines)) {
             return args;
         }
-
-        let shapes = call.of.iter().map(|_| None).chain(call.takes.iter().map(Some));
 
         for ((slot, value), shape) in args.iter_mut().zip(values).zip(shapes) {
             if let Some(Shape::Function(wants)) = shape {
@@ -55,6 +55,20 @@ impl Writer {
         }
 
         args
+    }
+
+    /// A callback giving a Rust object by value transfers that result to its caller.
+    fn crate_value(&mut self, value: &Expr, shape: Option<&Shape>) -> Slot {
+        let Some(Shape::Function(closure)) = shape else { return self.value(value) };
+        let (ExprKind::Closure(_), Type::Function(sig)) = (&value.kind, &value.ty) else {
+            return self.value(value);
+        };
+        let native = matches!(closure.gives, Shape::Type(..)) && matches!(sig.gives, Type::Rust(_));
+        let own = native.then(|| sig.gives.clone());
+        let outer = std::mem::replace(&mut self.gives_own, own);
+        let slot = self.value(value);
+        self.gives_own = outer;
+        slot
     }
 
     /// A callback that Rust calls here takes the references supplied by the crate.
