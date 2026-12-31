@@ -1,0 +1,59 @@
+"""What would stand right inside of itself has no end. A pointer, a list or a dict on the way ends it."""
+
+
+class Node:
+    value: int
+    next: own Node | None
+
+
+class Box:
+    inside: own Box
+
+
+class Tree:
+    left: own Tree | None
+    right: own Tree | None
+
+
+class Road:
+    town: own Town | None
+
+
+class Town:
+    square: own Square
+
+
+class Square:
+    road: own Road | None
+
+
+enum Shape:
+    Group(all: own Picture)
+    Dot
+
+
+class Picture:
+    shape: Shape
+
+
+class Animal:
+    child: own Dog | None
+
+
+class Dog(Animal):
+    name: str
+
+
+class Folder:
+    folders: own list[own Folder]
+    by_name: own dict[str, own Folder]
+    above: Folder | None
+
+
+class Shop:
+    lead: own Clerk | None
+
+
+class Clerk:
+    shop: Shop | None
+    others: own list[own Shop]

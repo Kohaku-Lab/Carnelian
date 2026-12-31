@@ -32,6 +32,8 @@ pub enum Moves {
     Behind(usize),
     /// The one for the key in this argument.
     Key(usize),
+    /// The two with the numbers in these arguments.
+    Both(usize, usize),
     All,
 }
 

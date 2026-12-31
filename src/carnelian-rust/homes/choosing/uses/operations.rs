@@ -84,7 +84,7 @@ fn row(
         Delete => deleted(first),
         DeleteSlice { .. } => Contract::change("{slice}", Moves::All),
         PutSlice { .. } => Contract::change("{slice}", Moves::All).shares(),
-        Swap => Contract::change("crn::swap({0}, {1}, {2}, {line})", Moves::All),
+        Swap => Contract::change("crn::swap({0}, {1}, {2}, {line})", Moves::Both(1, 2)),
 
         Best { .. } | Order { .. } | Consider { .. } => ordered(does),
         Winner => Contract::of("crn::winner({0}, {line})").uses(&[Use::Keep]).fails(),

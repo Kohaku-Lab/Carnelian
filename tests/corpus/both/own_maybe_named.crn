@@ -1,0 +1,93 @@
+"""A name for an `own` field that may be `None`, and two items that change places under a name for a third."""
+
+
+class Spot:
+    x: int
+
+
+class Player:
+    hp: int
+    at: own Spot
+
+
+class Team:
+    wins: int
+    lead: own Player | None
+
+
+def new(hp: int) -> own Player:
+    return Player(hp, Spot(hp))
+
+
+def win(mutable team: view Team):
+    team.wins += 1
+
+
+def looked_at():
+    team = Team(0, new(4))
+    lead = team.lead
+    win(team)
+    if lead is not None:
+        print(lead.hp, lead.at.x)
+
+
+def changed():
+    team = Team(0, new(4))
+    lead = team.lead
+    win(team)
+    if lead is not None:
+        lead.at.x += 5
+        lead.at = Spot(lead.at.x + 1)
+        print(lead.at.x)
+    if team.lead is not None:
+        print(team.lead.at.x)
+
+
+def in_between():
+    team = Team(0, new(4))
+    lead = team.lead
+    if lead is None:
+        return
+    win(team)
+    lead.hp += 1
+    win(team)
+    print(lead.hp, team.wins)
+
+
+def of_a_parameter(mutable team: view Team) -> int:
+    lead = team.lead
+    win(team)
+    return 0 if lead is None else lead.hp
+
+
+def swapped():
+    players: list[own Player] = [new(3), new(1), new(2)]
+    last = players[2]
+    players[0], players[1] = players[1], players[0]
+    last.hp += 100
+    print([one.hp for one in players])
+
+
+def swapped_from_the_end():
+    players: list[own Player] = [new(3), new(1), new(2)]
+    first = players[0]
+    players[-1], players[1] = players[1], players[-1]
+    print(first.hp, [one.hp for one in players])
+
+
+def swapped_with_itself(at: int):
+    players: list[own Player] = [new(3), new(1), new(2)]
+    first = players[0]
+    players[0], players[at] = players[at], players[0]
+    print(first.hp)
+
+
+def main():
+    looked_at()
+    changed()
+    in_between()
+    team = Team(0, new(6))
+    print(of_a_parameter(team), team.wins)
+    swapped()
+    swapped_from_the_end()
+    swapped_with_itself(0)

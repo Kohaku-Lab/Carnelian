@@ -158,7 +158,7 @@ impl Checker {
     }
 
     /// Whether objects of this class stand somewhere else than what holds them.
-    fn is_apart(&self, name: &str) -> bool {
+    pub fn is_apart(&self, name: &str) -> bool {
         self.heads.get(name).is_some_and(|head| head.is_class && !head.is_error)
     }
 

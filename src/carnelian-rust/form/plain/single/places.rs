@@ -146,7 +146,7 @@ impl Plain<'_> {
 
         let nothing = Box::new(self.help(Helper::Nothing, vec![line]));
         let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
-        let of = self.name(root);
+        let of = self.inside(root);
 
         if self.body.slots[into].ty.is_plain() {
             return of.method("unwrap_or_else", vec![otherwise]);

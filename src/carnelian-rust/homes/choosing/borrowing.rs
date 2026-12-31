@@ -8,6 +8,7 @@ use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Held, Kind, Layer, Opened};
 use crate::homes::reach::{is_behind, is_object};
 use crate::steps::Slot;
+use crate::types::Type;
 
 /// The borrows of a function, by the kinds of now.
 pub struct Borrowing {
@@ -53,8 +54,8 @@ impl Borrowing {
             let mut leads = self.leads[*slot].iter();
             leads.any(|(root, is_inside)| {
                 let ty = &of.body.slots[*root].ty;
-                let data = matches!(ty, crate::types::Type::Rust(one) if one.stored.is_empty())
-                    || matches!(ty, crate::types::Type::Class(n, _) if crate::types::is_of_project(n));
+                let data = matches!(ty, Type::Rust(one) if one.stored.is_empty())
+                    || matches!(ty, Type::Class(n, _) if crate::types::is_of_project(n));
                 *is_inside && data || !is_inside && of.kinds[*root] == Kind::Own
             })
         };
@@ -162,12 +163,17 @@ impl Borrowing {
 
         for (leads, range) in self.leads.iter().zip(&self.ranges) {
             let Some(range) = range else { continue };
+
             for (root, _) in leads.iter().filter(|(root, is_inside)| {
                 let is_pointer = matches!(
                     of.kinds[*root],
                     Kind::Shared | Kind::Item | Kind::View(Layer::Pointer)
                 );
-                *is_inside && is_pointer && is_behind(&of.body.slots[*root].ty)
+
+                let ty = &of.body.slots[*root].ty;
+                // A name for a place leads to what may be nothing, too.
+                let is_maybe = of.kinds[*root] == Kind::Item && matches!(ty, Type::Maybe(_));
+                *is_inside && is_pointer && (is_behind(ty) || is_maybe)
             }) {
                 join(of, &mut all, *root, widest(of, quiet, *root, *range));
             }

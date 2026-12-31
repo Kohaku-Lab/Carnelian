@@ -34,6 +34,7 @@ impl Checker {
 
         let mut heads = self.heads_of_items(module);
         self.mark_boxed_fields(module, &mut heads);
+        self.refuse_endless(module);
         self.what_types_have(module);
         for (item, head) in module.items.iter().zip(&heads) {
             self.for_python(item, head.as_ref());

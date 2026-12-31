@@ -723,7 +723,8 @@ def restocked(names: view list[str]) -> own list[own Item]:
 
 `first` still refers to the first item. While a name does that, the program stops if the item would move, as with
 `items.pop(0)` or `items.sort()`, also in a function that got the list. An item is in one such list only: `items.copy()` is an error, and
-`[clone(item) for item in items]` makes a second list.
+`[clone(item) for item in items]` makes a second list. A class cannot have an `own` field of itself, which would
+have no end: write `next: Node | None`, or `children: own list[own Node]`.
 
 A function with a `view list[Item]` takes a `list[own Item]` as well if it leaves the items with the list.
 It can read `items[0].count` or, with `mutable`, change it. To give the first item back, return `clone(items[0])`.

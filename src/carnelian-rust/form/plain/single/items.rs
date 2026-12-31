@@ -90,6 +90,10 @@ impl Plain<'_> {
                 let key = args.get(at).map(|key| self.looked_at(*key));
                 self.moving(slot, "key", key.into_iter().collect())
             }
+            Moves::Both(one, other) => {
+                let both = [one, other].map(|at| self.name(args[at])).to_vec();
+                self.moving(slot, "swapped", both)
+            }
             Moves::All => self.moving(slot, "anything", Vec::new()),
         }
     }
