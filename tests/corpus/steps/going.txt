@@ -1,15 +1,14 @@
 hit
-name t3 = all
-call walk4 = Walk(t3)
+call walk3 = Walk(all)
 loop 1:
-  call t5 = Entry(Values)(walk4, t3)
-  open t5 as Some(t6), or
+  call t4 = Entry(Values)(walk3, all)
+  open t4 as Some(t5), or
     leave behind 1
-  name one = t6
+  name one = t5
   name old = one.hp
-  make t7 = Int(1)
-  call t8 = Compute(Subtract)(old, t7)
-  put one.hp = t8
+  make t6 = Int(1)
+  call t7 = Compute(Subtract)(old, t6)
+  put one.hp = t7
 
 main
 make t18 = Int(1)

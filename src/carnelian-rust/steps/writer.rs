@@ -114,7 +114,10 @@ impl Writer {
 
     /// What a slot has now, also when the variable gets another value later.
     pub fn still(&mut self, slot: Slot) -> Slot {
-        if self.slots[slot].name.is_none() || !self.slots[slot].changes {
+        // Nobody can let a `mutable` parameter be another thing, so its name says which one it is.
+        let kept = &self.slots[slot];
+        let is_lent = kept.given == Some(Mode::Mutable) && !kept.ty.is_plain();
+        if kept.name.is_none() || !kept.changes || is_lent {
             return slot;
         }
 

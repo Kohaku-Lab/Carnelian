@@ -2,33 +2,31 @@ update
 call t4 = Part(Copy)(right)
 call Part(Update)(left, t4)
 make t5 = []
-name t6 = left
-call walk7 = Walk(t6)
+call walk6 = Walk(left)
 loop 1:
-  call t8 = Entry(Keys)(walk7, t6)
-  open t8 as Some(t9), or
+  call t7 = Entry(Keys)(walk6, left)
+  open t7 as Some(t8), or
     leave behind 1
-  name one#2 = t9
+  name one#2 = t8
   call Part(Append)(t5, one#2)
-call t10 = Items(t5)
-call Order { by_keys: false, has_reverse: false }(t10)
-call Builtin(Print)(t10)
-call t11 = Part(Copy)(right)
-call Part(IntersectionUpdate)(left, t11)
-make t12 = []
-name t13 = left
-call walk14 = Walk(t13)
+call t9 = Items(t5)
+call Order { by_keys: false, has_reverse: false }(t9)
+call Builtin(Print)(t9)
+call t10 = Part(Copy)(right)
+call Part(IntersectionUpdate)(left, t10)
+make t11 = []
+call walk12 = Walk(left)
 loop 2:
-  call t15 = Entry(Keys)(walk14, t13)
-  open t15 as Some(t16), or
+  call t13 = Entry(Keys)(walk12, left)
+  open t13 as Some(t14), or
     leave behind 2
-  name one#3 = t16
-  call Part(Append)(t12, one#3)
-call t17 = Items(t12)
-call Order { by_keys: false, has_reverse: false }(t17)
-call Builtin(Print)(t17)
-call t18 = Part(Copy)(right)
-call Part(SymmetricDifferenceUpdate)(left, t18)
+  name one#3 = t14
+  call Part(Append)(t11, one#3)
+call t15 = Items(t11)
+call Order { by_keys: false, has_reverse: false }(t15)
+call Builtin(Print)(t15)
+call t16 = Part(Copy)(right)
+call Part(SymmetricDifferenceUpdate)(left, t16)
 
 main
 make t4 = Int(1)

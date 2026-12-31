@@ -1,0 +1,47 @@
+"""Every way through what is lent to be changed, and changes while somebody goes through it."""
+
+
+class Player:
+    hp: int
+
+
+def grow(
+    mutable players: view list[Player],
+    mutable seen: view dict[str, Player],
+    mutable ids: view set[int],
+):
+    for one in players:
+        if len(players) < 4:
+            players.append(Player(one.hp + 1))
+        one.hp += 1
+    for name, one in seen.items():
+        one.hp += len(name)
+    for name in seen:
+        seen[name].hp += 1
+    for at, one in enumerate(players):
+        one.hp += at
+    for one, other in zip(players, players[1:]):
+        one.hp += other.hp
+    total = 0
+    for id in ids:
+        total += id
+    ids.add(total)
+    for one in reversed(players):
+        one.hp += 1
+    for one in seen.values():
+        one.hp *= 2
+
+
+def main():
+    ann = Player(1)
+    all = [ann, Player(5)]
+    seen = {"ann": ann}
+    ids = {1, 2}
+    grow(all, seen, ids)
+    print([one.hp for one in all])
+    print(ann.hp, ids, seen["ann"].hp)
+    print(len(all), len(seen), len(ids))
+    print(all[0] == ann, seen["ann"] == ann)
+    grow(all, seen, ids)
+    print([one.hp for one in all], ids)
+    print(ann.hp)
