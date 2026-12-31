@@ -11,6 +11,7 @@ use crate::types::{Chosen, Type};
 
 /// The extractors which the language can check against a concrete router state.
 const STATE: &str = "axum::extract::State";
+/// The extractor that consumes the request body.
 const JSON: &str = "axum::Json";
 
 impl Checker {
