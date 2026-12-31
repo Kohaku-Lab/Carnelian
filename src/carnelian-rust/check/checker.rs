@@ -215,6 +215,8 @@ pub struct Checker {
     pub sealed: Option<usize>,
     /// Where the callback at hand stands.
     pub callback_site: Option<usize>,
+    pub delayed: Option<usize>,
+    pub acquiring: bool,
     /// By that place, the errors of callbacks whose type is not known yet.
     pub callback_issues: HashMap<usize, Vec<CallbackIssue>>,
     /// Where the first `return` of such a function stands, and what that gives.

@@ -31,6 +31,9 @@ impl Deciding<'_> {
         let kept = &self.body.slots[slot];
         let named_iter = kept.name.is_some() && matches!(kept.ty, Type::Iterator(_));
         if named_iter && matches!(want, Want::Name(_) | Want::Use(Use::Keep)) {
+            if kept.kind == crate::steps::Kind::Prepared {
+                return Some(Held::Move);
+            }
             return Some(Held::Copy);
         }
         let is_last = self.is_last(line, at, slot, borrowing);

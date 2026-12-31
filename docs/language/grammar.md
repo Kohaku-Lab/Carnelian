@@ -117,7 +117,7 @@ named     = NAME "=" value | "**" value ;
 place     = "[" values "]" | "[" [ value ] ":" [ value ] [ ":" [ value ] ] "]" ;
 
 atom      = INT | FLOAT | text | TEMPLATE | bytes | "True" | "False" | "None" | NAME | "(" value ")"
-          | tuple | list | dict | set | "(" NAME ":=" value ")" ;
+          | tuple | list | dict | set | "(" value each ")" | "(" NAME ":=" value ")" ;
 text      = ( TEXT | FORMAT ) { TEXT | FORMAT } ;
 bytes     = BYTES { BYTES } ;
 tuple     = "(" value "," [ value { "," value } [ "," ] ] ")" ;

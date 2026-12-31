@@ -32,7 +32,7 @@ impl Parser {
     fn args(&mut self) -> Parsed<Vec<Arg>> {
         let mut args = self.list(")", Self::arg)?;
 
-        // `f(a for b in c)` stands for a list without its brackets.
+        // A sole generator argument needs no second pair of parentheses.
         if args.len() == 1 && args[0].name.is_none() && self.is_word("for") {
             let element = args.remove(0).value;
             let start = element.span;

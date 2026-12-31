@@ -89,6 +89,13 @@ impl<'a> Plain<'a> {
         }
 
         let kinds = match &line.step {
+            Step::Begin => {
+                let out = Expr::name(self.output.as_deref().expect("a generator"));
+                let condition = out.method("closing", vec![]);
+                let body = self.leave_with(Way::Cancelled, None, None);
+                vec![StmtKind::If { condition, body, otherwise: Vec::new() }]
+            }
+
             Step::Suspend(_) => {
                 let out = Expr::name(self.output.as_deref().expect("a producer"));
                 let value = self.given(line, 0);

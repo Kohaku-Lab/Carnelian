@@ -38,6 +38,9 @@ impl Writer {
                 self.value_into(*var, value);
                 self.value(body)
             }
+            ExprKind::Acquire { var, value, body, release } => {
+                self.acquired(*var, value, body, release.as_deref())
+            }
 
             ExprKind::Known(_)
             | ExprKind::Field { .. }

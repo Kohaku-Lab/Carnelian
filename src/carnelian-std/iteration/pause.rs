@@ -15,6 +15,11 @@ struct Pause<T> {
 pub struct Output<T>(Rc<Pause<T>>);
 
 impl<T> Output<T> {
+    /// Whether a prepared source must be released without taking an item.
+    pub fn closing(&self) -> bool {
+        self.0.closing.get()
+    }
+
     /// Gives one item. On the next poll `false` means leave through the cleanup path.
     pub async fn give(&self, item: T) -> bool {
         assert!(!self.0.closing.get(), "cannot yield while closing");
@@ -34,13 +39,13 @@ impl<T> Output<T> {
 /// A synchronous step of the state machine Rust generates for the producing function.
 pub(super) fn machine<T, E, F>(
     start: impl FnOnce(Output<T>) -> F,
+    mut started: bool,
 ) -> impl FnMut(bool) -> Result<Option<T>, E>
 where
     F: Future<Output = Result<(), E>>,
 {
     let pause = Rc::new(Pause { item: Cell::new(None), closing: Cell::new(false) });
     let mut body = Box::pin(start(Output(pause.clone())));
-    let mut started = false;
 
     move |close| {
         if close && !started {

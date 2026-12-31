@@ -264,11 +264,7 @@ impl Checker {
             tree::ExprKind::Dict(entries) => self.dict(entries, inside, span),
             tree::ExprKind::Comprehension(one) => self.comprehension(one, inside, span),
 
-            tree::ExprKind::Generator(_) => {
-                let message = "for a lazy sequence use an inner `def` with `-> yield T`";
-                self.wrong(Kind::Type, span, message);
-                self.broken()
-            }
+            tree::ExprKind::Generator(one) => self.generator(one, inside, span),
             tree::ExprKind::DictComprehension(one) => {
                 self.dict_comprehension(&one.key, &one.value, &one.each, inside, span)
             }

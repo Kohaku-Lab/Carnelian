@@ -87,7 +87,18 @@ impl<T, E, const FAILS: bool> Iter<T, E, FAILS> {
         E: Display + 'static,
         F: Future<Output = Result<(), E>> + 'static,
     {
-        let mut run = machine(start);
+        let mut run = machine(start, false);
+        Self::from_resume(site, Box::new(move |request| run(request != Request::Next)))
+    }
+
+    /// A generator whose outer source is already held. Its first poll checks `Output::closing`.
+    pub fn prepared<F>(site: &'static str, start: impl FnOnce(Output<T>) -> F + 'static) -> Self
+    where
+        T: 'static,
+        E: Display + 'static,
+        F: Future<Output = Result<(), E>> + 'static,
+    {
+        let mut run = machine(start, true);
         Self::from_resume(site, Box::new(move |request| run(request != Request::Next)))
     }
 

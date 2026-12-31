@@ -59,6 +59,13 @@ pub enum ExprKind {
         value: Box<Expr>,
         body: Box<Expr>,
     },
+    /// A source held for a generator, released if a later source fails to open.
+    Acquire {
+        var: VarId,
+        value: Box<Expr>,
+        body: Box<Expr>,
+        release: Option<Box<crate::program::Failing>>,
+    },
     /// `None`
     Nothing,
     /// A value where it could be `None`.
@@ -258,6 +265,12 @@ pub enum ExprKind {
         method: Method,
         of: Box<Expr>,
         args: Vec<Expr>,
+    },
+    /// A method that consumes a walk incrementally, not a finished list.
+    Feed {
+        method: Method,
+        of: Box<Expr>,
+        items: Box<Expr>,
     },
     Comprehension(Box<Comprehension>),
     DictComprehension(Box<DictComprehension>),

@@ -89,6 +89,13 @@ impl Checker {
         }
     }
 
+    /// A receiver that will change while this method runs.
+    fn changed_receiver(&mut self, method: Method, of: &Expr) {
+        if changes(method, &of.ty) && self.need_place(of) {
+            self.change(of, of.span);
+        }
+    }
+
     /// A method of the language.
     fn of_the_language(
         &mut self,
@@ -100,6 +107,13 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let before = self.found.len();
         let mut form = form(method, &of.ty, args.len());
+        if let Some(items) = self.feed_items(method, &of.ty, &form, name, args) {
+            self.changed_receiver(method, &of);
+            self.infer_method(&of, method, std::slice::from_ref(&items), &mut form.gives, before);
+            let kind = ExprKind::Feed { method, of: Box::new(of), items: Box::new(items) };
+            return (kind, form.gives);
+        }
+
         let Some(args) = self.method_args(method, &of.ty, &form, name, args) else {
             return (ExprKind::Broken, form.gives);
         };
@@ -128,9 +142,7 @@ impl Checker {
             }
         }
 
-        if changes(method, &of.ty) && self.need_place(&of) {
-            self.change(&of, of.span);
-        }
+        self.changed_receiver(method, &of);
 
         let kind = ExprKind::Method { method, of: Box::new(of), args };
         if method != Method::Decode {

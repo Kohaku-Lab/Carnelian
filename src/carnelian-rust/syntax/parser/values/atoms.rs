@@ -134,6 +134,11 @@ impl Parser {
 
         let mut all = self.list(")", Self::value)?;
         let is_open = self.tokens[self.at - 1].kind == Kind::Mark(",");
+        if all.len() == 1 && !is_open && self.is_word("for") {
+            let kind = ExprKind::Generator(Box::new(self.comprehension(all.remove(0))?));
+            self.need(")", "after the generator expression")?;
+            return Ok(Expr { kind, span: start.to(self.behind()) });
+        }
         self.need(")", "after the value in brackets")?;
 
         let span = start.to(self.behind());

@@ -1,12 +1,63 @@
 //! The release of a producer handle on every way out of a walk.
 
 use super::Walk;
-use crate::program::Iteration;
+use crate::program::{Expr, Failing, Iteration, Source};
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::Type;
 
 impl Writer {
+    /// Holds one operand and protects it while evaluating the remaining operands.
+    pub fn acquired(
+        &mut self,
+        var: Slot,
+        value: &Expr,
+        body: &Expr,
+        release: Option<&Failing>,
+    ) -> Slot {
+        self.value_into(var, value);
+        if matches!(value.ty, Type::Iterator(_)) {
+            self.slots[var].kind = crate::steps::Kind::Prepared;
+        }
+        let Some(fails) = release else { return self.value(body) };
+        let at = self.lines.len();
+        let result = self.value(body);
+        let mut lines = self.lines.split_off(at);
+        self.protect(&mut lines, var, fails);
+        self.lines.extend(lines);
+        result
+    }
+
+    /// On an acquisition failure the innermost release runs first, before the outer error handler.
+    fn protect(&mut self, lines: &mut [Line], var: Slot, fails: &Failing) {
+        for line in lines {
+            match &mut line.step {
+                Step::Make { what: crate::steps::Make::Closure { .. }, .. } => {}
+                Step::Try { failed, .. } => {
+                    let closes = self.block(|writer| {
+                        let does = Does::Iterate(Iteration::Release);
+                        let args = vec![var];
+
+                        if fails.errors.is_empty() {
+                            writer.push(Step::Call { into: None, does, args });
+                        } else {
+                            writer.tries(None, (does, args), &fails.errors, &fails.how, fails.exit);
+                        }
+                    });
+
+                    let body = std::mem::take(failed);
+                    let step = Step::Scope { way: self.way(), body, closes };
+                    failed.push(Line { number: 0, step, span: line.span });
+                }
+                step => {
+                    for block in step.below_mut() {
+                        self.protect(block, var, fails);
+                    }
+                }
+            }
+        }
+    }
+
     /// A release for each iterator that a walk asks, from left to right.
     pub(super) fn releases(&mut self, walk: &Walk<'_>) -> Vec<(Slot, Vec<Line>)> {
         match walk {
@@ -30,8 +81,21 @@ impl Writer {
     }
 
     /// Puts a scope around a walk for each of its iterators.
-    pub(super) fn walk_scope(&mut self, step: Step, cleanup: Vec<(Slot, Vec<Line>)>) {
+    pub(super) fn walk_scope(
+        &mut self,
+        source: &Source,
+        step: Step,
+        cleanup: Vec<(Slot, Vec<Line>)>,
+    ) {
+        if !cleanup.is_empty()
+            && source.values().iter().any(|e| {
+                e.root().is_some_and(|v| self.slots[v].kind == crate::steps::Kind::Prepared)
+            })
+        {
+            self.push(Step::Begin);
+        }
         self.push(step);
+
         for (slot, closes) in cleanup.into_iter().rev() {
             // A later source can fail while being evaluated, before the loop begins.
             let acquired = self

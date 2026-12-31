@@ -6,7 +6,7 @@ use crate::form::questions::{asking, Known};
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::homes::{Home, Layer};
 use crate::layout;
-use crate::steps::{ends, Body, Kind, Line, Make, Slot, Step};
+use crate::steps::{ends, Kind, Line, Make, Slot, Step};
 use crate::types::{Signature, Type};
 
 impl<'a> Plain<'a> {
@@ -18,8 +18,10 @@ impl<'a> Plain<'a> {
         params: &[Slot],
         lines: &'a [Line],
     ) -> StmtKind {
-        let body: &'a Body = self.body;
-        let kept = &body.slots[into];
+        let kept = &self.body.slots[into];
+        if let Type::Iterator(item) = &kept.ty {
+            return self.generator(line, into, item, lines);
+        }
         let Type::Function(signature) = &kept.ty else {
             return StmtKind::Value(self.no_rust("a closure without a signature"));
         };
@@ -68,6 +70,24 @@ impl<'a> Plain<'a> {
         self.fill(into, made)
     }
 
+    /// A generator expression holds its inputs directly in a single progress handle.
+    fn generator(
+        &mut self,
+        line: &Line,
+        into: Slot,
+        item: &Signature,
+        lines: &'a [Line],
+    ) -> StmtKind {
+        let (setup, mut inside) = self.captures(line);
+        let output = self.names.fresh("out");
+        let outer = self.output.replace(output.clone());
+        inside.extend(self.own_lines(item, lines));
+        self.output = outer;
+        let start = if prepared(lines) { "prepared" } else { "new" };
+        let value = self.progress(line, start, &output, inside);
+        self.fill(into, Expr::block(setup, value))
+    }
+
     /// The lines of a closure. One with a `yield` makes an iterator.
     fn closure_body(&mut self, line: &Line, sig: &Signature, lines: &'a [Line]) -> Vec<Stmt> {
         let outer = self.output.take();
@@ -98,9 +118,16 @@ impl<'a> Plain<'a> {
             }
         }
 
+        let code = self.progress(line, "new", &output, body);
+        setup.push(self.at_hand(StmtKind::Return(Some(code))));
+        setup
+    }
+
+    /// The shared progress value for a producer or a generator expression.
+    fn progress(&mut self, line: &Line, start: &str, output: &str, mut body: Vec<Stmt>) -> Expr {
         let site = self.places.site(line.span);
         let head =
-            format!("carnelian_std::Iterating::new({site:?}, move |{output}| async move {{ ");
+            format!("carnelian_std::Iterating::{start}({site:?}, move |{output}| async move {{");
 
         let result = match body.last().map(|line| &line.kind) {
             Some(StmtKind::Return(Some(_))) => {
@@ -113,9 +140,7 @@ impl<'a> Plain<'a> {
         };
 
         let block = Expr::block(body, result);
-        let code = Expr::Written(vec![Ok(head), Err(block), Ok(" })".into())]);
-        setup.push(self.at_hand(StmtKind::Return(Some(code))));
-        setup
+        Expr::Written(vec![Ok(head), Err(block), Ok("})".into())])
     }
 
     /// The lines of a closure. What leaves in them leaves only the closure.
@@ -180,6 +205,15 @@ impl<'a> Plain<'a> {
         let name = self.names.of(slot).to_owned();
         self.at_hand(StmtKind::Let { mutable: false, name, ty: None, value: Some(value) })
     }
+}
+
+/// Whether the outer walk can release a source on its first poll.
+fn prepared(lines: &[Line]) -> bool {
+    lines.iter().any(|line| match &line.step {
+        Step::Begin => true,
+        Step::Make { what: Make::Closure { .. }, .. } => false,
+        step => step.below().into_iter().any(prepared),
+    })
 }
 
 /// Whether this body itself gives an item, excluding local functions.

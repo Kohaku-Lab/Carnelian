@@ -117,6 +117,13 @@ impl Checker {
 
             let rebound =
                 stored.assignments.iter().any(|&(id, at)| id == var && span.end < at && at < last);
+
+            if closure.yields && matches!(closure.gives, Type::Iterator(_)) {
+                let changes = rebound || later || stored.rebound_in_loop(var, variable.site, span);
+                self.generator_capture(var, changes, span);
+                continue;
+            }
+
             let changed = if shared { rebound } else { variable.changes };
             if changed || later || !(safe || shared) {
                 self.capture_error(closure, span, var, safe || shared);
@@ -169,6 +176,19 @@ fn needed_part(closure: &Closure, var: VarId) -> Option<String> {
 }
 
 impl<'a> Stored<'a> {
+    /// An assignment before a capture is also a later assignment on the next turn.
+    fn rebound_in_loop(&self, var: VarId, site: usize, span: Span) -> bool {
+        self.loops.iter().any(|around| {
+            site < around.start
+                && around.start <= span.start
+                && span.end <= around.end
+                && self
+                    .assignments
+                    .iter()
+                    .any(|&(id, at)| id == var && around.start <= at && at < span.start)
+        })
+    }
+
     /// Records the local definitions and the uses that keep a callback.
     fn lines(&mut self, lines: &'a [Stmt]) {
         for line in lines {
@@ -182,10 +202,15 @@ impl<'a> Stored<'a> {
                 }
 
                 if let ExprKind::Closure(one) = &value.kind {
-                    self.definitions.push((*var, one, value.span));
+                    if matches!(value.ty, Type::Iterator(_)) {
+                        self.captures.push((one, value.span));
+                    } else {
+                        self.definitions.push((*var, one, value.span));
+                    }
                     self.lines(&one.body);
                     continue;
                 }
+
                 if matches!(value.ty, Type::Function(_)) {
                     self.vars.insert(*var);
                 }
@@ -204,7 +229,7 @@ impl<'a> Stored<'a> {
     fn value(&mut self, value: &'a Expr, keeps: bool) {
         match &value.kind {
             ExprKind::Closure(one) => {
-                if keeps {
+                if keeps || matches!(value.ty, Type::Iterator(_)) {
                     self.captures.push((one, value.span));
                 }
 

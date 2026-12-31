@@ -29,6 +29,7 @@ impl Writer {
                 into
             }
 
+            ExprKind::Feed { of, items, method } => self.feed(of, items, *method),
             ExprKind::Spread(parts) => self.expanded(parts, &value.ty),
             ExprKind::Options { parts, reserved } => self.options(parts, reserved, &value.ty),
             ExprKind::Test(test) => self.tested(test),
@@ -81,6 +82,64 @@ impl Writer {
             options = Some(self.call(Does::Options(fixed), args, ty.clone()));
         }
         options.unwrap_or_else(|| self.make(Make::Dict(Vec::new()), ty.clone()))
+    }
+
+    /// A method applied incrementally. Each change finishes before the next item is requested.
+    fn feed(&mut self, of: &Expr, items: &Expr, method: Method) -> Slot {
+        let receiver = self.value(of);
+        let receiver = self.still(receiver);
+        match &items.kind {
+            ExprKind::DictComprehension(made) => {
+                self.each(&made.each, &mut |writer, _| {
+                    let key = writer.value(&made.key);
+                    let from = writer.value(&made.value);
+                    let place = Place { root: receiver, path: vec![Link::Key(key)] };
+                    writer.push(Step::Put { place, from });
+                });
+            }
+
+            ExprKind::Comprehension(made) if method == Method::Join => {
+                return self.joined(receiver, made);
+            }
+
+            ExprKind::Comprehension(made) => {
+                let add = if method == Method::Extend { Method::Append } else { Method::Add };
+                self.each(&made.each, &mut |writer, _| {
+                    let item = writer.value(&made.element);
+                    let args = vec![receiver, item];
+                    writer.push(Step::Call { into: None, does: Does::Part(add), args });
+                });
+            }
+            _ => return self.misses("this iterator argument"),
+        }
+        receiver
+    }
+
+    /// String pieces and their separator, with none before the first piece.
+    fn joined(&mut self, separator: Slot, made: &Comprehension) -> Slot {
+        let into = self.changing(Type::Str);
+        let empty = self.make(Make::Text(String::new()), Type::Str);
+        self.name(into, empty);
+        let more = self.changing(Type::Bool);
+        let first = self.bool(false);
+        self.name(more, first);
+
+        self.each(&made.each, &mut |writer, _| {
+            let item = writer.value(&made.element);
+            let yes = writer.block(|writer| {
+                let text = writer.call(Does::Join, vec![into, separator], Type::Str);
+                writer.put(into, text);
+            });
+            let no = writer.block(|writer| {
+                let next = writer.bool(true);
+                writer.put(more, next);
+            });
+            writer.push(Step::Choose { on: more, yes, no });
+
+            let text = writer.call(Does::Join, vec![into, item], Type::Str);
+            writer.put(into, text);
+        });
+        into
     }
 
     /// A list or a set with a value for each item.

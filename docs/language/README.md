@@ -451,6 +451,30 @@ Read each `for` and `if` from left to right. Use braces for a set (`{len(w) for 
 (`{w: len(w) for w in words}`). `sum`, `min`, `max`, `any` and `all` also accept a generator expression:
 `any(price < 100 for price in prices)`. `max(prices, default=0)` evaluates the default even for a nonempty list.
 
+A generator expression is an `Iterator[T]`. Save it, pass it to a function or return it:
+
+```python
+def squares(n: int) -> Iterator[int]:
+    return (i * i for i in range(n))
+
+
+def main():
+    g = squares(4)
+    h = g
+    print(next(h))  # 0
+    print(list(g))  # [1, 4, 9]
+    print(list(h))  # []
+```
+
+The first `for` gets its source immediately. Each request runs the filters, inner loops and item expression
+only until the next match. Replacing the source name does not replace the source, but appending to a list
+can add items to the walk. Use `[i * i for i in range(n)]` to get all the values now.
+
+For `g = (int(s) for s in rows)`, handle `ParseError` **when reading**: `list(g) or raise`.
+The return type is `(Iterator[int] raise ParseError)`. Errors while getting the outer source belong to
+construction. The same [iterator](#giving-one-item-at-a-time) rules apply to closing, sharing and borrowing.
+`join`, `extend` and `update` can consume a generator directly. If a later item fails, earlier updates remain.
+
 `sorted` returns a new list; `xs.sort()` changes `xs`. Both are stable and accept `key` and `reverse`, as in
 `sorted(words, key=len)`, `sorted(words, key=str.lower)`, or `sorted(words, key=lambda word: len(word))`.
 `min` and `max` also accept a key or several values.
@@ -850,6 +874,7 @@ Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before
 | `class Child(Base):` | Inherited constants are in scope. Class constants take priority over file constants. |
 | `ticket: Ticket` | The parameter takes exactly `Ticket`. Use `any Ticket` for subclasses too. |
 | `fs.append(lambda: i)` in a loop | Each function remembers its own iteration's `i`. |
+| `p = next(g)` then `g = (x for x in g if x % p != 0)` in a loop | Each expression remembers its own iteration's `p`. Outside the loop, rebinding a name used in a delayed calculation is an error. Use a separate name to keep its value. |
 | `match value:` | Every alternative needs a case. A guard alone does not cover a case. |
 | `items = {3, 1, 2}` | Iteration preserves insertion order. |
 | `def f(xs: list[int]):` | `f` cannot change `xs`. Write `mutable xs` if it should. |

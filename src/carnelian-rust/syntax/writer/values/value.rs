@@ -31,10 +31,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::Binary { op, left, right } => binary(*op, left, right, around),
         ExprKind::Lambda(one) => bracketed(lambda(one), 0, around),
 
-        ExprKind::Call { callee, args } => {
-            let args: Vec<String> = args.iter().map(arg).collect();
-            format!("{}({})", value(callee, TIGHTEST), args.join(", "))
-        }
+        ExprKind::Call { callee, args } => call(callee, args),
         ExprKind::Attribute { of, name } => format!("{}.{}", value(of, TIGHTEST), name.text),
         ExprKind::Index { of, at } => format!("{}[{}]", value(of, TIGHTEST), value(at, 0)),
 
@@ -57,11 +54,22 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::SetComprehension(one) => format!("{{{}}}", comprehension(one)),
         ExprKind::Dict(entries) => dict(entries),
         ExprKind::Comprehension(one) => format!("[{}]", comprehension(one)),
-        ExprKind::Generator(one) => comprehension(one),
+        ExprKind::Generator(one) => format!("({})", comprehension(one)),
         ExprKind::DictComprehension(one) => dict_comprehension(one),
         ExprKind::Format(parts) => formatted('f', parts),
         ExprKind::Template(parts) => formatted('t', parts),
     }
+}
+
+/// A call shares its parentheses with a sole generator argument.
+fn call(callee: &Expr, args: &[Arg]) -> String {
+    let args = match args {
+        [Arg { name: None, value: Expr { kind: ExprKind::Generator(one), .. } }] => {
+            comprehension(one)
+        }
+        _ => args.iter().map(arg).collect::<Vec<_>>().join(", "),
+    };
+    format!("{}({})", value(callee, TIGHTEST), args)
 }
 
 /// A minus before an expression.
