@@ -1,0 +1,58 @@
+"""Names that a loop or a case takes over, where no function that runs later looks at what they meant before."""
+
+
+def area(size: int) -> int:
+    return size * size
+
+
+def done_before():
+    size = 3
+
+    def double() -> int:
+        return size * 2
+
+    for size in range(double()):
+        print(size, end=" ")
+    print()
+
+
+def own_names():
+    size = 1
+
+    def shown(size: int) -> str:
+        return f"<{size}>"
+
+    def sizes() -> list[int]:
+        return [size for size in [7, 8]]
+
+    print(shown(size), sizes())
+    for size in [2, 3]:
+        print(shown(size), sizes())
+
+
+def from_the_loop():
+    for size in [1, 2]:
+
+        def double() -> int:
+            return size * 2
+
+        print(double())
+    for size in [5, 6]:
+        print(size)
+
+
+def other_function():
+    print(area(2))
+
+    def of_its_own() -> int:
+        area = 7
+        return area
+
+    print(of_its_own(), area(3), [area for area in [1]])
+
+
+def main():
+    done_before()
+    own_names()
+    from_the_loop()
+    other_function()

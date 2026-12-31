@@ -103,20 +103,13 @@ impl Checker {
                 continue;
             }
             let variable = &self.vars[var];
-            let name = variable.name.clone();
 
             let scope = stored.loops.iter().filter(|around| {
                 let inside = |site| around.start <= site && site < around.end;
                 inside(variable.site) && inside(span.start)
             });
             let last = scope.map(|around| around.end).min().unwrap_or(usize::MAX);
-            let later = self.vars.iter().any(|other| {
-                variable.role != Role::Waiting
-                    && other.name == name
-                    && other.site > span.end
-                    && other.site < last
-                    && !matches!(other.role, Role::Item | Role::Waiting)
-            });
+            let later = self.gets_another(var, span.end + 1..last);
 
             let safe = matches!(seen.ty, Type::Int | Type::Float | Type::Bool | Type::Sized(_))
                 || matches!(seen.ty, Type::Str | Type::Bytes | Type::Function(_));

@@ -148,14 +148,6 @@ impl Borrowing {
         all
     }
 
-    /// Whether something borrows from a slot at a line.
-    pub fn is_borrowed(&self, slot: Slot, line: usize) -> bool {
-        self.leads.iter().zip(&self.ranges).any(|(leads, range)| {
-            leads.iter().any(|(root, _)| *root == slot)
-                && range.is_some_and(|range| range.has(line))
-        })
-    }
-
     /// The things behind pointers that names lead into, each for as long as any of these is needed. What is
     /// `quiet` in a loop is opened once for all of its rounds.
     pub fn opened(&self, of: &Deciding, quiet: &[(usize, Slot)]) -> Vec<Opened> {

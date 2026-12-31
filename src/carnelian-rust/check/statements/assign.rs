@@ -208,6 +208,12 @@ impl Checker {
             }
         }
 
+        let is_with = self.is_only_held(&name.text, name.span.start, None);
+        self.hides(
+            name,
+            (name.span.start, value.span.end),
+            if is_with { "as other:" } else { "other = ..." },
+        );
         let var = self.variable(&name.text, ty, Role::Local, name.span);
 
         let line = self.fill(name, var, value, true);

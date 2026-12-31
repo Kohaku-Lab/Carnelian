@@ -131,6 +131,7 @@ impl Checker {
             self.check_exit_borrows(&body);
         }
         self.check_stored(&body);
+        self.check_hidden(&body);
         let lent = self.lending(function, &head, &body);
 
         let is_spare = function.is_copy && !function.is_added
@@ -211,6 +212,7 @@ impl Checker {
         self.vars.clear();
 
         self.names.clear();
+        self.hidden.clear();
         self.gone.clear();
         self.past.clear();
         self.closed.clear();

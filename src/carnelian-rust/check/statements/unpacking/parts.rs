@@ -106,6 +106,7 @@ impl Checker {
             self.is_not_const(&name);
 
             if !self.names.contains_key(text) {
+                self.hides(&name, (name.span.start, name.span.end), "other, more = ...");
                 let var = self.variable(text, ty.clone(), Role::Local, name.span);
                 self.name_var(&name, var);
                 return Slot::One(var);

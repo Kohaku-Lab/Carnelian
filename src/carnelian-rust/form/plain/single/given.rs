@@ -5,7 +5,7 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Expr, StmtKind};
 use crate::homes::{is_behind, From, Held, Home, Layer, Uses, Want};
 use crate::layout;
-use crate::steps::{Line, Slot};
+use crate::steps::{Kind, Line, Slot};
 use crate::types::{is_of_project, Type};
 
 /// Changes the representation of a present value without changing an absent one.
@@ -121,6 +121,10 @@ impl Plain<'_> {
     pub fn another(&mut self, slot: Slot) -> Expr {
         let name = self.name(slot);
         let is_borrowed = matches!(self.homes.kinds[slot], Home::View(_) | Home::Change(_));
+        if matches!(self.body.slots[slot].kind, Kind::Error(_)) {
+            return name.method("clone", vec![]);
+        }
+
         match &self.body.slots[slot].ty {
             ty if ty.is_plain() => name,
             // One more reference is as good as this one.

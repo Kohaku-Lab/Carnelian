@@ -24,6 +24,12 @@ impl Checker {
         self.vars.len() - 1
     }
 
+    /// Forgets the variables of lines that are read again, except the first `count`.
+    pub fn forget_vars(&mut self, count: usize) {
+        self.vars.truncate(count);
+        self.hidden.retain(|one| one.var.is_none_or(|var| var < count));
+    }
+
     /// Whether a binding discards its value instead of introducing a name.
     pub fn discarded_name(&self, name: &str) -> bool {
         name == "_" && !self.mentions.iter().any(|one| one.name == "_")

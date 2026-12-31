@@ -1,0 +1,59 @@
+main.crn:32:9: type: `shown` looks at the `size` from before, and Python would show it the new one
+   |
+32 |     for size in range(twice()):
+   |         ^^^^
+   = use another name: for one in
+
+main.crn:38:13: type: `double` looks at the `size` from before, and Python would show it the new one
+   |
+38 |     for at, size in enumerate([3, 4]):
+   |             ^^^^
+   = use another name: for one in
+
+main.crn:46:25: type: `double` looks at the `size` from before, and Python would show it the new one
+   |
+46 |         case Shape.Line(size):
+   |                         ^^^^
+   = use another name: case other:
+
+main.crn:55:21: type: `double` looks at the `size` from before, and Python would show it the new one
+   |
+55 |     with Held(4) as size:
+   |                     ^^^^
+   = use another name: as other:
+
+main.crn:61:29: type: a stored function needs a value that stays the same, but looks at `size`
+   |
+61 |     all: list[() -> int] = [lambda: size]
+   |                             ^^^^^^^^^^^^
+   = give a function the value, and return this one: def make(size: int) -> () -> int:
+
+main.crn:74:9: type: `double` looks at the `size` from before, and Python would show it the new one
+   |
+74 |     def size() -> int:
+   |         ^^^^
+   = use another name: def other_size(...):
+
+main.crn:86:9: type: `down` looks at the `size` from before, and Python would show it the new one
+   |
+86 |     for size in [2, 3]:
+   |         ^^^^
+   = use another name: for one in
+
+main.crn:94:9: type: `area` is called before it gets this value, and Python looks for this one there, too
+   |
+94 |     def area(size: int) -> int:
+   |         ^^^^
+   = use another name: def other_area(...):
+
+main.crn:101:5: type: `area` is called before it gets this value, and Python looks for this one there, too
+    |
+101 |     area = area(3)
+    |     ^^^^
+    = use another name: other = ...
+
+main.crn:107:15: type: a stored iterator needs a value that stays the same, but looks at `size`
+    |
+107 |     doubled = (item * size for item in [1, 2])
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = keep a separate name: step = size

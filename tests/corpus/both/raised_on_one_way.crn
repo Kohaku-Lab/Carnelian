@@ -1,0 +1,71 @@
+"""An error that is the cause on one way out of an `except`, and is looked at on another."""
+
+
+class Failed(Exception):
+    code: int
+
+
+class Gone(Exception):
+    text: str
+
+
+def fails(code: int) -> int raise Failed:
+    raise Failed(code)
+
+
+def again(code: int) -> int raise Failed:
+    try:
+        return fails(code)
+    except Failed as error:
+        if error.code == 0:
+            raise Failed(50)
+        elif error.code == 1:
+            raise
+        elif error.code == 2:
+            raise Failed(error.code * 2) from error
+        return error.code
+
+
+def other(code: int) -> int raise Gone:
+    try:
+        return fails(code)
+    except Failed as error:
+        for at in range(3):
+            if at == error.code:
+                raise Gone(f"{at} of {error.code}")
+        return error.code
+
+
+def looked_at_behind(code: int) -> int raise Failed:
+    try:
+        return fails(code)
+    except Failed as error:
+        try:
+            if error.code < 2:
+                raise Failed(error.code + 10)
+            return error.code
+        finally:
+            print("left", error.code)
+
+
+def seen_by_a_function(code: int) -> int raise Failed:
+    try:
+        return fails(code)
+    except Failed as error:
+        more = lambda: error.code + 1
+        if more() < 3:
+            raise Failed(more())
+        return more()
+
+
+def main():
+    for code in range(4):
+        for call in [again, looked_at_behind, seen_by_a_function]:
+            try:
+                print(call(code))
+            except Failed as error:
+                print("failed", error.code)
+        try:
+            print(other(code))
+        except Gone as error:
+            print(error.text)

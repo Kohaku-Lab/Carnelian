@@ -1,0 +1,109 @@
+"""Names that get something else, while a function above still looks at what they meant before."""
+
+
+class Held:
+    size: int
+
+    def __enter__(self) -> int:
+        return self.size
+
+    def __exit__(mutable self):
+        pass
+
+
+enum Shape:
+    Dot
+    Line(size: int)
+
+
+def area(size: int) -> int:
+    return size * size
+
+
+def loops():
+    size = 1
+
+    def twice() -> int:
+        return size * 2
+
+    def shown() -> str:
+        return f"{twice()}"
+
+    for size in range(twice()):
+        print(shown())
+
+
+def pairs(size: int):
+    double = lambda: size * 2
+    for at, size in enumerate([3, 4]):
+        print(at, double())
+
+
+def cases(shape: Shape):
+    size = 1
+    double = lambda: size * 2
+    match shape:
+        case Shape.Line(size):
+            print(double())
+        case Shape.Dot:
+            print(size)
+
+
+def held():
+    size = 1
+    double = lambda: size * 2
+    with Held(4) as size:
+        print(double())
+
+
+def kept() -> list[() -> int]:
+    size = 1
+    all: list[() -> int] = [lambda: size]
+    for size in [2, 3]:
+        print(size)
+    return all
+
+
+def again():
+    def size() -> int:
+        return 1
+
+    def double() -> int:
+        return size() * 2
+
+    def size() -> int:
+        return 5
+
+    print(double())
+
+
+def recursive():
+    size = 1
+
+    def down(steps: int) -> int:
+        return size if steps == 0 else down(steps - 1)
+
+    for size in [2, 3]:
+        print(down(size))
+
+
+def own_area():
+    def double() -> int:
+        return area(2) * 2
+
+    def area(size: int) -> int:
+        return size
+
+    print(double())
+
+
+def same_line():
+    area = area(3)
+    print(area)
+
+
+def later_items():
+    size = 2
+    doubled = (item * size for item in [1, 2])
+    for size in [10]:
+        print(list(doubled))

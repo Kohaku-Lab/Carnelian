@@ -201,7 +201,7 @@ impl Checker {
         });
         if let Some(name) = &handler.name {
             let end = handler.body.last().map_or(name.span, |line| line.span);
-            self.stays_hidden(name, name.span.to(end), "as other:");
+            self.stays_hidden(name, (name.span.to(end), name.span.end), "as other:");
         }
 
         if let Some(name) =
