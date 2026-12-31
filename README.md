@@ -105,9 +105,9 @@ except BadLine as error:
 These 47 lines become about 150 lines of Rust, and the binding comes on top. There is no runtime. Dicts, sets and what
 `yield` and `own` need come from one small crate, `carnelian-std`, and `carnelian eject` leaves you with the Rust alone.
 
-Loops over numbers and objects gain most: to find the closest two of 3,000 places takes Python 840 ms, and this 13 ms
-([measure it](tests/speed/places.py)). Reading a million lines from a file took 0.47 seconds in Python and
-0.27 seconds in Carnelian.
+Loops over numbers and objects gain most: to find the closest two of 3,000 places takes Python 816 ms, and this 24 ms
+([measure it](tests/speed/places.py)). A program that reads a million lines took 0.19 seconds in Python and
+0.07 seconds in Carnelian.
 
 **Status: early.** What the [table below](#what-works) names works and is tested; the language still changes.
 
