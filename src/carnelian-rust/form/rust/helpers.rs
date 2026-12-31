@@ -207,7 +207,7 @@ pub enum Helper {
     SliceSet,
     /// Copies items from a stepped slice of a list or bytes.
     SliceStep,
-    /// Puts a list in the order of keys that were worked out before.
+    SortByKey,
     SortByKeys,
     /// Splits a text by separator, limit, line boundary, or whitespace.
     Split,

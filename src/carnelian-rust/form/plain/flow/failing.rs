@@ -125,6 +125,11 @@ impl<'a> Plain<'a> {
         self.frames.push(Frame::Catch(number));
         let mut lines = self.lines(body);
         self.frames.pop();
+        if self.questions {
+            if let Some(direct) = self.direct(number, body, handlers, &lines) {
+                return direct;
+            }
+        }
 
         // Without an error nothing of the rest runs.
         let done = format!("done{number}");
@@ -149,6 +154,60 @@ impl<'a> Plain<'a> {
         vec![labelled(done, all)]
     }
 
+    /// The two arms of a single fallible call carry the continuation and the handler.
+    fn direct(
+        &mut self,
+        number: usize,
+        body: &[Line],
+        handlers: &'a [Caught],
+        lines: &[Stmt],
+    ) -> Option<Vec<StmtKind>> {
+        let [handler] = handlers else { return None };
+        let [error] = handler.errors.as_slice() else { return None };
+        let at = body.iter().position(|one| matches!(one.step, Step::Try { .. }))?;
+        if body[..at].iter().any(|l| !matches!(l.step, Step::Make { .. })) {
+            return None;
+        }
+        let Step::Try { error: slot, failed, .. } = &body[at].step else { return None };
+
+        let [Line {
+            step: Step::Leave { to: Way::Failed(crate::program::Exit::Try(id)), with }, ..
+        }] = failed.as_slice()
+        else {
+            return None;
+        };
+
+        if *id != number
+            || *with != Some(*slot)
+            || self.errors_in(*slot) != std::slice::from_ref(error)
+        {
+            return None;
+        }
+
+        if body[at + 1..].iter().any(|line| !straight(line)) {
+            return None;
+        }
+        let at = lines.iter().position(|line| matches!(line.kind, StmtKind::Match { .. }))?;
+        let StmtKind::Match { takes, subject, arms, .. } = &lines[at].kind else { return None };
+        let [ok, _] = arms.as_slice() else { return None };
+        let pattern = success(takes.as_deref(), ok)?;
+        let good = Arm { pattern, guard: None, body: lines[at + 1..].to_vec() };
+
+        let mut bad = self.handler(number, handler).pop()?;
+        bad.pattern = format!("Err({})", self.names.of(handler.into));
+        let mut before = lines[..at].to_vec();
+        let subject = result(&mut before, subject);
+
+        let arms = vec![good, bad];
+        let at = Some(lines[at].span);
+        let kind = StmtKind::Match { takes: None, subject, arms, at };
+        if before.is_empty() {
+            return Some(vec![kind]);
+        }
+        before.push(self.at_hand(kind));
+        Some(vec![StmtKind::Value(Expr::Block { body: before, value: Box::new(Expr::Unit) })])
+    }
+
     /// The lines of an `except`, once for each error that it is for: there it is known which one it is.
     fn handler(&mut self, number: usize, one: &'a Caught) -> Vec<Arm> {
         let names: Vec<Slot> = one.body.iter().filter_map(|line| same(line, one.into)).collect();
@@ -166,6 +225,48 @@ impl<'a> Plain<'a> {
         self.exact = around;
         arms
     }
+}
+
+/// A step with no other route to the handler.
+fn straight(line: &Line) -> bool {
+    matches!(
+        line.step,
+        Step::Make { .. }
+            | Step::Name { .. }
+            | Step::Put { .. }
+            | Step::Call { .. }
+            | Step::Leave { to: Way::Caller, .. }
+    )
+}
+
+/// A plain binding that can be moved from the left of the match to its success pattern.
+fn success(takes: Option<&str>, ok: &Arm) -> Option<String> {
+    match (takes, ok.body.as_slice()) {
+        (None, []) => Some("Ok(_)".into()),
+        (Some(takes), [Stmt { kind: StmtKind::Last(Expr::Name(value)), .. }])
+            if value == "value" =>
+        {
+            let binding = takes.strip_prefix("let ")?.strip_suffix(" = ")?;
+            Some(format!("Ok({binding})"))
+        }
+        _ => None,
+    }
+}
+
+/// A call that borrows a cell gives back its loan before the first line of either arm.
+fn result(before: &mut Vec<Stmt>, subject: &Expr) -> Expr {
+    if let (
+        Some(Stmt { kind: StmtKind::Let { name, value: Some(call), .. }, .. }),
+        Expr::Name(result),
+    ) = (before.last(), subject)
+    {
+        if name == result && !crate::form::inline::holds(call) {
+            let value = call.clone();
+            before.pop();
+            return value;
+        }
+    }
+    subject.clone()
 }
 
 /// Whether these lines only stop the program with the error.

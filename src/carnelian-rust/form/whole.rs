@@ -142,6 +142,7 @@ impl<'a> Whole<'a> {
         plain.sources = self.nicer.sources(&body, &homes);
         plain.sorts = self.nicer.sorts;
         plain.cases = self.nicer.cases;
+        plain.questions = self.nicer.questions;
         if self.nicer.updates {
             plain.updates = Updates::new(&body, &homes);
         }

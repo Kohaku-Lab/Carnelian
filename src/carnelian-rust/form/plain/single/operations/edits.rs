@@ -187,6 +187,7 @@ impl Plain<'_> {
     ) -> Expr {
         let list = self.moved_list(line, slots);
         if let Some(keys) = keys {
+            self.needs(Helper::SortByKey);
             let keys = self.looked_at(keys).method("to_vec", vec![]);
             return self.help(Helper::SortByKeys, vec![list, keys, order]);
         }

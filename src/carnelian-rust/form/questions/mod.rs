@@ -6,8 +6,10 @@
 
 mod asking;
 mod closing;
+mod exits;
 mod known;
 
 pub use asking::{asking, handing};
 pub use closing::closing;
-pub use known::Known;
+pub use exits::Exits;
+pub use known::{quiet, Known};

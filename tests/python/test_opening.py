@@ -76,6 +76,42 @@ def test_python_and_rust_use_a_file_in_the_same_way():
     assert "banana" in ran.stdout and ran.stdout.endswith("not there\n")
 
 
+def test_one_cleanup_for_loop_exits_and_errors(tmp_path: Path, monkeypatch):
+    """A writer closes before continuing or returning, and failed opens go to the handler."""
+    case = tmp_path / "writer.crn"
+    case.write_text(
+        """def write(path: str) -> str:
+    for n in range(2):
+        try:
+            with open(path, "a") as file:
+                file.write(f"{n}")
+                if n == 0:
+                    continue
+                file.write("!")
+                return "done"
+        except IoError:
+            return "not open"
+    return "missed"
+""",
+        encoding="utf-8",
+    )
+    host = """
+fn main() {
+    assert_eq!(made::write("out"), "done");
+    assert_eq!(std::fs::read_to_string("out").unwrap(), "01!");
+    assert_eq!(made::write("out/no"), "not open");
+    std::fs::remove_file("out").unwrap();
+}
+"""
+    for plain in ("", "questions"):
+        monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+        generated = to_rust(case)
+        assert (generated.count("crn::close(") == 1) == (not plain)
+        rust = f"pub mod made {{\n{generated}\n}}\n{host}"
+        binary = build("closing", {"closing": rust})["closing"]
+        subprocess.run([binary], check=True, cwd=tmp_path)
+
+
 def test_break_leaves_the_next_line_for_the_file(tmp_path: Path):
     """Read again after a break, including when CR and LF span two buffers."""
     source = Path(__file__).resolve().parents[1] / "corpus/steps/line_breaks.crn"

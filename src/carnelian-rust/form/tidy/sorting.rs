@@ -8,7 +8,7 @@ pub fn sorting(lines: &mut Vec<Stmt>) {
     each_block(lines, &mut |lines| {
         let mut at = 1;
         while at < lines.len() {
-            match in_place(lines, at) {
+            match in_place(lines, at) || with_item(lines, at) {
                 true => at = 1,
                 false => at += 1,
             }
@@ -47,7 +47,7 @@ fn in_place(lines: &mut Vec<Stmt>, at: usize) -> bool {
         // Nobody else can look at a variable that nobody names.
         Some(name) => times(between, name) == 0,
         None => match between {
-            [keys, _] => makes_keys(keys, &work) && opened(&list).is_some(),
+            [keys, _] => key_of(keys, &work).is_some() && opened(&list).is_some(),
             _ => false,
         },
     };
@@ -100,22 +100,47 @@ fn opened(list: &Expr) -> Option<&Expr> {
     }
 }
 
-/// Whether a line only makes keys, looks at nothing but the item of each, and gives keys that open nothing when
-/// they are compared.
-fn makes_keys(line: &Stmt, work: &str) -> bool {
-    let StmtKind::Let { ty: Some(ty), value: Some(value), .. } = &line.kind else { return false };
-    let words = ty.split(|one: char| !one.is_alphanumeric()).filter(|word| !word.is_empty());
-    if !words.into_iter().all(|word| PLAIN.contains(&word)) {
+/// Each pure key goes straight beside its item instead of into a separate list.
+fn with_item(lines: &mut Vec<Stmt>, at: usize) -> bool {
+    let StmtKind::Value(Expr::Help { helper: Helper::SortByKeys, args }) = &lines[at].kind else {
+        return false;
+    };
+    let [list, keys, order] = args.as_slice() else { return false };
+    let Some(work) = name_of(list) else { return false };
+    let Some((name, key)) = key_of(&lines[at - 1], work) else { return false };
+    let keys = match keys {
+        Expr::Method { on, name, args } if name == "to_vec" && args.is_empty() => on,
+        keys => keys,
+    };
+
+    if !is_name(keys, |used| used == name) || times(&lines[at + 1..], name) != 0 {
         return false;
     }
 
-    let Expr::Method { on: made, name: collect, .. } = value else { return false };
-    let Expr::Method { on: items, name: map, args } = &**made else { return false };
-    let Expr::Method { on: list, name: iter, .. } = &**items else { return false };
-    let [Expr::Closure { params, value }] = args.as_slice() else { return false };
+    let args = vec![list.clone(), key.clone(), order.clone()];
+    lines[at].kind = StmtKind::Value(Expr::Help { helper: Helper::SortByKey, args });
+    lines.remove(at - 1);
+    true
+}
+
+/// A projection of each item, producing plain data without looking at the list.
+fn key_of<'a>(line: &'a Stmt, work: &str) -> Option<(&'a str, &'a Expr)> {
+    let StmtKind::Let { name, ty: Some(ty), value: Some(value), .. } = &line.kind else {
+        return None;
+    };
+    let words = ty.split(|one: char| !one.is_alphanumeric()).filter(|word| !word.is_empty());
+    if !words.into_iter().all(|word| PLAIN.contains(&word)) {
+        return None;
+    }
+
+    let Expr::Method { on: made, name: collect, .. } = value else { return None };
+    let Expr::Method { on: items, name: map, args } = &**made else { return None };
+    let Expr::Method { on: list, name: iter, .. } = &**items else { return None };
+    let [key @ Expr::Closure { params, value }] = args.as_slice() else { return None };
     let is_each = [collect, map, iter] == ["collect", "map", "iter"];
 
-    is_each && is_name(list, |name| name == work) && looks_only_at(value, params)
+    (is_each && is_name(list, |name| name == work) && looks_only_at(value, params))
+        .then_some((name, key))
 }
 
 /// Whether a value is such a name, or a reference to it.
@@ -134,7 +159,8 @@ const PLAIN: [&str; 7] = ["Option", "String", "Vec", "bool", "f64", "i64", "str"
 fn looks_only_at(value: &Expr, items: &[String]) -> bool {
     let each = |parts: &[&Expr]| parts.iter().all(|part| looks_only_at(part, items));
     match value {
-        Expr::Int(_) | Expr::Float(_) | Expr::Bool(_) | Expr::Text(_) | Expr::Name(_) => true,
+        Expr::Int(_) | Expr::Float(_) | Expr::Bool(_) | Expr::Text(_) => true,
+        Expr::Name(name) => items.contains(name),
         Expr::Field { of, .. } => each(&[of]),
         Expr::Borrow(inner) | Expr::Deref(inner) | Expr::Not(inner) => each(&[inner]),
         Expr::Tuple(parts) => parts.iter().all(|part| looks_only_at(part, items)),

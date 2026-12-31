@@ -44,7 +44,7 @@ impl Known {
             if is_value && (matches!(home, Home::View(_)) || kept.ty.is_plain()) {
                 known.copied.insert(name.clone());
             }
-            let is_quiet = is_lent || is_data(plain.program, &kept.ty, &mut HashSet::new());
+            let is_quiet = is_lent || quiet(plain.program, &kept.ty);
             if kept.kind == Kind::Walk || (is_value && is_quiet) {
                 known.quiet.insert(name);
             }
@@ -62,6 +62,11 @@ fn simple_copy(item: &Type, program: &Program) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether dropping a local value before cleanup has no observable effect.
+pub fn quiet(program: &Program, ty: &Type) -> bool {
+    is_data(program, ty, &mut HashSet::new())
 }
 
 /// Whether a value is only data, which goes away without a sign.

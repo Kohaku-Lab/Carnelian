@@ -1,12 +1,13 @@
 //! The ways out of a line, past everything that runs on the way.
 
 use crate::form::plain::Plain;
-use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
+use crate::form::questions::Exits;
+use crate::form::rust::{Arm, Expr, Helper, Stmt, StmtKind};
 use crate::program::Exit;
-use crate::steps::{Kind, Line, Slot, Way};
+use crate::steps::{Kind, Line, Slot, Step, Way};
 
 /// Something around a line that a way out of it passes.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum Frame<'a> {
     /// A loop or a scope with its number.
     Way(usize),
@@ -14,13 +15,27 @@ pub enum Frame<'a> {
     Closes(&'a [Line]),
     /// A `try` with its number.
     Catch(usize),
+    /// The destinations that pass one cleanup.
+    Joining(Exits),
 }
 
 impl<'a> Plain<'a> {
     /// Goes on somewhere else. The value is there before anything runs on the way.
     pub fn leave(&mut self, line: &Line, to: Way, with: Option<Slot>) -> Vec<Stmt> {
+        let value = with.map(|_| self.given(line, 0));
+        for frame in self.frames.iter().rev() {
+            if let Frame::Joining(exits) = frame {
+                if let Some(left) = exits.leave(to, &value) {
+                    return vec![self.at_hand(left)];
+                }
+            }
+        }
+        self.leave_with(to, with, value)
+    }
+
+    /// Gives a computed value to the destination after crossing the remaining scopes.
+    fn leave_with(&mut self, to: Way, with: Option<Slot>, mut value: Option<Expr>) -> Vec<Stmt> {
         let span = self.span;
-        let mut value = with.map(|_| self.given(line, 0));
         let mut lines = Vec::new();
 
         let passed = self.passed(to);
@@ -51,6 +66,73 @@ impl<'a> Plain<'a> {
         let goes = self.goes(to, with, value);
         lines.push(self.at_hand(goes));
         lines
+    }
+
+    /// Closes a writer once before dispatching the value and destination from its body.
+    pub(super) fn shared_close(
+        &mut self,
+        way: usize,
+        body: &'a [Line],
+        closes: &'a [Line],
+    ) -> Option<Vec<Stmt>> {
+        let exits = Exits::of(way, body, closes, |slot| self.errors_in(slot))?;
+        if !self.begins.before(self.number).is_empty() || !self.can_close_after(body) {
+            return None;
+        }
+
+        let span = self.span;
+        let mut all: Vec<_> =
+            exits.declaration().into_iter().map(|kind| self.at_hand(kind)).collect();
+        self.frames.push(Frame::Joining(exits.clone()));
+        let lines = self.lines(body);
+        self.frames.pop();
+
+        let name = self.names.fresh(if exits.through { "failure" } else { "next" });
+        let label = exits.label.clone();
+        let end = exits.through.then(|| Box::new(Expr::name("None")));
+        let value = Expr::Labelled { label, body: lines, end };
+        let held =
+            StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(value) };
+        all.push(Stmt { kind: held, span });
+        all.extend(self.lines(closes));
+        self.span = span;
+
+        let mut arms = Vec::new();
+        for (i, &(to, slot)) in exits.routes.iter().enumerate() {
+            let binding = if slot.is_some() { self.names.fresh("value") } else { "_".to_owned() };
+            let pattern = format!("{}({binding})", exits.path(i));
+            let body = self.leave_with(to, slot, slot.map(|_| Expr::name(&binding)));
+            arms.push(Arm { pattern, guard: None, body });
+            if exits.through {
+                arms.push(Arm { pattern: "None".into(), guard: None, body: Vec::new() });
+                break;
+            }
+        }
+
+        let subject = Expr::Name(name);
+        let kind = StmtKind::Match { takes: None, subject, arms, at: None };
+        all.push(Stmt { kind, span });
+        Some(all)
+    }
+
+    /// Keep the cleanup in the body if leaving it could drop a local resource first.
+    fn can_close_after(&self, body: &[Line]) -> bool {
+        body.iter().all(|line| {
+            let made = match &line.step {
+                Step::Name { into, .. } | Step::Make { into, .. } => Some(*into),
+                Step::Call { into, .. } | Step::Try { into, .. } => *into,
+                _ => None,
+            };
+
+            if let Some(slot) = made {
+                let kept = &self.body.slots[slot];
+                if kept.kind != Kind::Walk && !crate::form::questions::quiet(self.program, &kept.ty)
+                {
+                    return false;
+                }
+            }
+            line.step.below().iter().all(|lines| self.can_close_after(lines))
+        })
     }
 
     /// The lines that a way out passes, from the inside out, with how many frames are around each.

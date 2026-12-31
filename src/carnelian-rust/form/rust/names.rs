@@ -132,6 +132,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::SliceMut, "slice_mut"),
     (Helper::SliceSet, "slice_set"),
     (Helper::SliceStep, "slice_step"),
+    (Helper::SortByKey, "sort_by_key"),
     (Helper::SortByKeys, "sort_by_keys"),
     (Helper::Split, "split"),
     (Helper::SplitLines, "splitlines"),

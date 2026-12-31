@@ -135,6 +135,12 @@ impl<'a> Plain<'a> {
     /// Lines that something leaves, with what runs on every way out.
     fn scope(&mut self, way: usize, body: &'a [Line], closes: &'a [Line]) -> Vec<Stmt> {
         let span = self.span;
+        if self.questions {
+            if let Some(lines) = self.shared_close(way, body, closes) {
+                return lines;
+            }
+        }
+
         self.frames.push(Frame::Way(way));
         self.frames.push(Frame::Closes(closes));
         let mut lines = self.lines(body);

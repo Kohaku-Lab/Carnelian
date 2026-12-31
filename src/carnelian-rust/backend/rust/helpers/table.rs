@@ -136,6 +136,7 @@ const TABLE: &[Row] = &[
     (Helper::SliceMut, include_str!("sources/lists/parts/slice_mut.rs")),
     (Helper::SliceSet, include_str!("sources/lists/edit/slice_set.rs")),
     (Helper::SliceStep, include_str!("sources/lists/edit/slice_step.rs")),
+    (Helper::SortByKey, include_str!("sources/lists/ordered/sort_by_key.rs")),
     (Helper::SortByKeys, include_str!("sources/lists/ordered/sort_by_keys.rs")),
     (Helper::Split, include_str!("sources/texts/parts/split.rs")),
     (Helper::SplitLines, include_str!("sources/texts/slice/splitlines.rs")),
