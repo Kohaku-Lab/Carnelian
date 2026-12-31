@@ -1,0 +1,21 @@
+"""The two managers both change the same caller parameter."""
+
+
+class Tx:
+    name: str
+    log: list[str]
+
+    def __enter__(self) -> Tx:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None):
+        self.log.append(self.name)
+
+
+def work(log: list[str], n: int) -> int:  # wrong
+    with Tx("outer", log), Tx("inner", log):
+        if n == 1:
+            return 10
+        if n == 2:
+            return 20
+    return n

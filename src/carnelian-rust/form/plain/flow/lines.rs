@@ -151,10 +151,8 @@ impl<'a> Plain<'a> {
     /// Lines that something leaves, with what runs on every way out.
     fn scope(&mut self, way: usize, body: &'a [Line], closes: &'a [Line]) -> Vec<Stmt> {
         let span = self.span;
-        if self.questions {
-            if let Some(lines) = self.shared_close(way, body, closes) {
-                return lines;
-            }
+        if let Some(lines) = self.shared_close(way, body, closes) {
+            return lines;
         }
 
         self.frames.push(Frame::Way(way));
@@ -165,11 +163,7 @@ impl<'a> Plain<'a> {
 
         // Whoever goes behind the scope passed these lines already.
         if !ends(body) {
-            let was = std::mem::replace(&mut self.jobs.shielded, true);
-            let reason = self.departing.take();
-            lines.extend(self.lines(closes));
-            self.departing = reason;
-            self.jobs.shielded = was;
+            lines.extend(self.normal_close(closes));
         }
         let kind = match self.label(way) {
             Some(label) => labelled(label, lines),

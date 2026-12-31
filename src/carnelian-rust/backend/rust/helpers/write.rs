@@ -77,7 +77,7 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
     out.line(1, all.join("\n").trim_end(), None);
     out.line(0, "}", None);
     if module.needs.contexts {
-        out.line(0, "#[doc(hidden)]\n#[allow(unused_imports)]\npub mod __crn_contexts { pub use super::crn::{Prior, LocalPrior, Recorded, Contexts, io_previous, io_failed}; }", None);
+        out.line(0, "#[doc(hidden)]\n#[allow(unused_imports)]\npub mod __crn_contexts { pub use super::crn::{Prior, LocalPrior, Recorded, Contexts, io_previous, io_failed, Pending, Cleanup, during, closed}; }", None);
         out.line(0, "#[allow(unused_imports)]\npub use crn::Contexts;", None);
     }
 }

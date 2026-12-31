@@ -1,0 +1,24 @@
+"""Only the fall-through path needs the name made after a possible early return."""
+
+
+class Tx:
+    n: int
+
+    def __enter__(self) -> Tx:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None):
+        print(self.n, failed)
+
+
+def work(n: int) -> int:
+    with Tx(n):
+        if n < 0:
+            return 7
+        x = n + 1
+    return x
+
+
+def main():
+    print(work(2))
+    print(work(-1))

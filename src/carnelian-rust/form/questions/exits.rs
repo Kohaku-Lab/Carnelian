@@ -1,139 +1,153 @@
-//! Destinations that carry a value across a common cleanup.
+//! Destinations and payloads carried through one shared cleanup.
 
 use crate::form::rust::{Expr, StmtKind};
-use crate::program::{FileCall, RustName};
-use crate::steps::{ends, Does, Line, Make, Slot, Step, Way};
+use crate::program::Exit;
+use crate::steps::{ends, Line, Make, Slot, Step, Way};
+
+/// A continuation outside a scope. Its argument is the value computed before cleanup.
+#[derive(Clone, Debug)]
+pub struct Route {
+    pub to: Way,
+    pub slot: Option<Slot>,
+    pub known: Option<String>,
+    pub errors: Vec<String>,
+    pub source: Option<String>,
+}
+
+impl Route {
+    /// Whether the manager sees an actual error on this path.
+    pub fn failed(&self) -> bool {
+        matches!(self.to, Way::Failed(_) | Way::Cancelled)
+    }
+
+    /// The Rust type and the destination are the same, even for different occurrences.
+    fn same(&self, other: &Self) -> bool {
+        self.to == other.to
+            && self.slot.is_some() == other.slot.is_some()
+            && self.errors == other.errors
+            && self.source == other.source
+    }
+}
 
 /// The different ways out of one block, including reaching its end.
 #[derive(Clone, Debug)]
 pub struct Exits {
-    pub routes: Vec<(Way, Option<Slot>)>,
+    pub routes: Vec<Route>,
     pub through: bool,
+    pub direct: bool,
     pub label: String,
+    pub left: String,
     name: String,
 }
 
 impl Exits {
-    /// The places the body of a writer can go, each with its payload.
-    pub fn of(
-        way: usize,
-        body: &[Line],
-        closes: &[Line],
-        errors: impl Fn(Slot) -> Vec<String>,
-    ) -> Option<Self> {
-        let Step::Try { does: Does::Crate(call), .. } = &closes.last()?.step else {
-            return None;
-        };
+    /// A body needs a join if it can reach its cleanup in more than one place.
+    pub fn shared(body: &[Line], cooperative: bool) -> bool {
+        count(body, &mut Vec::new(), cooperative) + usize::from(!ends(body)) > 1
+    }
 
-        if !matches!(call.name, RustName::OfFile(FileCall::Close)) {
-            return None;
-        }
-
-        let mut exits = Self {
-            routes: Vec::new(),
+    /// A block with no recorded transfers yet.
+    pub fn new(way: usize, body: &[Line], left: String) -> Self {
+        Self {
+            routes: vec![],
+            direct: false,
             through: !ends(body),
             label: format!("close{way}"),
             name: format!("After{way}"),
-        };
-        exits.collect(body, &mut Vec::new())?;
-
-        let mut error = None;
-        for &(to, slot) in &exits.routes {
-            if matches!(to, Way::Failed(_)) {
-                let types = errors(slot?);
-                if types.len() != 1 || *error.get_or_insert((to, types.clone())) != (to, types) {
-                    return None;
-                }
-            } else if exits.through {
-                return None;
-            }
+            left,
         }
-
-        let mut destinations = Vec::new();
-        for &(way, slot) in &exits.routes {
-            if !destinations.iter().any(|&(to, _)| to == way) {
-                destinations.push((way, slot));
-            }
-        }
-        exits.routes = destinations;
-        (exits.routes.len() + usize::from(exits.through) > 1).then_some(exits)
     }
 
-    /// Only leaves that cross this scope count. An inner scope handles its own exits.
-    fn collect(&mut self, lines: &[Line], loops: &mut Vec<usize>) -> Option<()> {
-        for line in lines {
-            match &line.step {
-                Step::Batch { .. }
-                | Step::Together(_)
-                | Step::Catch { .. }
-                | Step::Scope { .. }
-                | Step::Rust(_) => return None,
-
-                Step::Make { what: Make::Closure { .. }, .. } => continue,
-                Step::Loop { way, body } => {
-                    loops.push(*way);
-                    self.collect(body, loops)?;
-                    loops.pop();
-                }
-
-                Step::Leave { to, with } => {
-                    match to {
-                        Way::Cancelled => return None,
-                        Way::Stop | Way::Never => continue,
-                        Way::Again(n) | Way::Behind(n) if loops.contains(n) => continue,
-                        _ => {}
-                    }
-                    if !self.routes.contains(&(*to, *with)) {
-                        self.routes.push((*to, *with));
-                    }
-                }
-
-                step => {
-                    for block in step.below() {
-                        self.collect(block, loops)?;
-                    }
-                }
-            }
-        }
-        Some(())
+    /// The case that carries this transfer past the shared cleanup.
+    pub fn leave(&mut self, route: Route, value: Option<Expr>) -> StmtKind {
+        let at = self.routes.iter().position(|one| one.same(&route)).unwrap_or_else(|| {
+            self.routes.push(route);
+            self.routes.len() - 1
+        });
+        let payload = Expr::call(&self.path(at), value.unwrap_or(Expr::Unit));
+        let value = Some(Box::new(payload));
+        StmtKind::Value(Expr::Leave { label: self.label.clone(), value })
     }
 
-    /// The payload type of each route is inferred from the exit that takes it.
-    pub fn declaration(&self) -> Option<StmtKind> {
-        if self.through {
-            return None;
+    /// An enum whose generic payloads are inferred from the transfers.
+    pub fn declaration(&self, carries: bool) -> StmtKind {
+        let mut types: Vec<_> = (0..self.routes.len()).map(|i| format!("T{i}")).collect();
+        if carries {
+            types.push("NextValue".to_owned());
         }
-        let types: Vec<_> = (0..self.routes.len()).map(|i| format!("T{i}")).collect();
         let name = format!("{}<{}>", self.name, types.join(", "));
-        let cases = types.into_iter().enumerate().map(|(i, ty)| (self.case(i), ty)).collect();
-        Some(StmtKind::OneOf { name, cases, is_read: true })
+        if carries {
+            types.pop();
+        }
+        let mut cases: Vec<_> =
+            types.into_iter().enumerate().map(|(i, ty)| (self.case(i), ty)).collect();
+        if self.through {
+            let ty = if carries { "NextValue" } else { "()" };
+            cases.push(("Next".into(), ty.into()));
+        }
+        StmtKind::OneOf { name, cases, is_read: true }
     }
 
     /// A route's name in its declaration.
     fn case(&self, i: usize) -> String {
-        match self.routes[i].0 {
+        let what = match self.routes[i].to {
             Way::Caller => "Return",
             Way::Failed(_) => "Error",
+            Way::Cancelled => "Cancelled",
             Way::Again(_) => "Continue",
             _ => "Break",
-        }
-        .to_owned()
-    }
-
-    /// The constructor on the way out, and the matching pattern after cleanup.
-    pub fn path(&self, i: usize) -> String {
-        if self.through {
-            "Some".into()
+        };
+        if self.routes[..i].iter().any(|r| {
+            r.to == self.routes[i].to
+                || matches!((r.to, self.routes[i].to), (Way::Failed(_), Way::Failed(_)))
+        }) {
+            format!("{what}{i}")
         } else {
-            format!("{}::{}", self.name, self.case(i))
+            what.to_owned()
         }
     }
 
-    /// The value of the block before its common cleanup.
-    pub fn leave(&self, to: Way, value: &Option<Expr>) -> Option<StmtKind> {
-        let at = self.routes.iter().position(|one| one.0 == to)?;
-        let payload = Expr::call(&self.path(at), value.clone().unwrap_or(Expr::Unit));
-        let value = Some(Box::new(payload));
-        Some(StmtKind::Value(Expr::Leave { label: self.label.clone(), value }))
+    /// The constructor on the way out, and the pattern after cleanup.
+    pub fn path(&self, i: usize) -> String {
+        let case = if i == self.routes.len() { "Next".into() } else { self.case(i) };
+        format!("{}::{case}", self.name)
     }
+}
+
+/// The exits that cross this boundary, excluding an inner loop or a catch in the body.
+fn count(lines: &[Line], local: &mut Vec<Way>, cooperative: bool) -> usize {
+    let mut n = 0;
+    for line in lines {
+        match &line.step {
+            Step::Make { what: Make::Closure { .. }, .. } => continue,
+            Step::Leave { to: Way::Stop | Way::Never, .. } => continue,
+            Step::Leave { to, .. } => n += usize::from(!local.contains(to)),
+            Step::Catch { number, body, handlers } => {
+                local.push(Way::Failed(Exit::Try(*number)));
+                n += count(body, local, cooperative);
+                local.pop();
+                for arm in handlers {
+                    n += count(&arm.body, local, cooperative) * arm.errors.len().max(1);
+                }
+            }
+
+            step => {
+                if step.cancelled().is_some() && (cooperative || !step.waits()) {
+                    return 2;
+                }
+                let before = local.len();
+                if let Step::Loop { way, .. } | Step::Scope { way, .. } = step {
+                    local.extend([Way::Again(*way), Way::Behind(*way)]);
+                }
+                for block in step.below() {
+                    n += count(block, local, cooperative);
+                }
+                local.truncate(before);
+            }
+        }
+        if n > 1 {
+            break;
+        }
+    }
+    n
 }
