@@ -59,16 +59,25 @@ fn collect<'a>(lines: &'a [Line], steps: &mut Vec<&'a Step>) {
 
 /// Whether a slot is a name for something in `whole`.
 fn comes_from(fills: &Fills, slot: Slot, whole: Slot) -> bool {
-    let steps = fills.get(&slot).into_iter().flatten();
-    steps.into_iter().any(|step| match step {
-        Step::Name { place, .. } => {
-            place.root == whole || place.root != slot && comes_from(fills, place.root, whole)
+    let mut seen = HashSet::new();
+    let mut open = vec![slot];
+
+    while let Some(slot) = open.pop() {
+        if !seen.insert(slot) {
+            continue;
         }
-        Step::Call { does: Does::Holds, args, .. } => {
-            args[0] == whole || comes_from(fills, args[0], whole)
+        for step in fills.get(&slot).into_iter().flatten() {
+            match step {
+                Step::Name { place, .. } => open.push(place.root),
+                Step::Call { does: Does::Holds, args, .. } => open.push(args[0]),
+                _ => {}
+            }
         }
-        _ => false,
-    })
+        if open.contains(&whole) {
+            return true;
+        }
+    }
+    false
 }
 
 /// The values without a name among `open`, and among all that they are made of, that are read from a slot which
