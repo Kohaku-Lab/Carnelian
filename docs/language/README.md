@@ -310,6 +310,8 @@ A bare `return` or the end of the function finishes the iterator. `yield None` g
   Without a default, asking past the end stops the program. Use `for` if `None` is also an item.
 - `other = queue` shares the same position. `list(other)` collects the remaining songs. To start
   over, call `songs` again. You cannot `clone` an iterator.
+- `title in queue` searches from the current position and stops at the first match. It consumes
+  that song too. `title not in queue` consumes the same songs and reverses the answer.
 - `break` leaves the remaining items for another request if somebody still holds the iterator.
   `queue.close()` ends it for everyone. `with queue as it:` closes it when the block ends, even
   on `return` or error. Closing before the first request never enters the body.

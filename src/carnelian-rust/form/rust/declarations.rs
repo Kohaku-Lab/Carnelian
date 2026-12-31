@@ -211,9 +211,10 @@ pub struct Variant {
 /// `enum name`, one of several errors that a function gives.
 #[derive(Clone, Debug)]
 pub struct ErrorSet {
+    pub aliases: Vec<String>,
+    pub cleanup: bool,
     pub public: bool,
     pub name: String,
-    /// The name and the type of each.
     pub errors: Vec<(String, String)>,
     /// The types of other files that are its `ParseError`, too.
     pub parses: Vec<String>,

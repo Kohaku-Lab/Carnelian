@@ -2,9 +2,10 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::calls::{as_it_is, written_in};
+use crate::check::values::collections::Part;
 use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
-use crate::program::{Comparison, Expr, ExprKind};
+use crate::program::{Comparison, Expr, ExprKind, Source, Test};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -16,9 +17,9 @@ impl Checker {
         }
 
         match op {
-            Comparison::In => return self.contained(left, right),
+            Comparison::In => return self.contained(left, right, span),
             Comparison::NotIn => {
-                let kind = self.contained(left, right);
+                let kind = self.contained(left, right, span);
                 return ExprKind::Not(Box::new(Expr { kind, ty: Type::Bool, span }));
             }
             _ => {}
@@ -113,8 +114,43 @@ impl Checker {
         }
     }
 
+    /// `in` stops at the first equal item. Only the comparison repeats.
+    fn search_iterator(&mut self, item: Expr, of: Expr, span: Span) -> ExprKind {
+        let Type::Iterator(one) = &of.ty else { return ExprKind::Broken };
+        let ty = one.gives.clone();
+        let part = Part::of(ty.clone(), &of);
+        let fails = if one.raises.is_empty() {
+            None
+        } else {
+            let site = self.broken_at(span);
+            self.failures(&site, &one.raises, "item in iterator")
+        };
+
+        self.change_by_call(&of, span);
+        let source = Source::Iter { of, ty, fails };
+        let (each, candidate) = self.every_item(source, &part, span);
+        // Keep the original width when comparing two numbers.
+        let item = if item.ty.is_number() && candidate.ty.is_number() {
+            item
+        } else {
+            self.fit(item, &candidate.ty)
+        };
+
+        self.once("item", item, |c, item| {
+            let kind = c.compare(Comparison::Equal, candidate, item, span);
+            let condition = Expr { kind, ty: Type::Bool, span };
+            let kind = ExprKind::Test(Box::new(Test { is_all: false, each, condition }));
+            Expr { kind, ty: Type::Bool, span }
+        })
+        .0
+    }
+
     /// `item in of` evaluates the left operand before the receiver.
-    fn contained(&mut self, item: Expr, of: Expr) -> ExprKind {
+    fn contained(&mut self, item: Expr, of: Expr, span: Span) -> ExprKind {
+        if matches!(of.ty, Type::Iterator(_)) {
+            return self.search_iterator(item, of, span);
+        }
+
         let item = match (&item.kind, &of.ty) {
             (ExprKind::Widened(one), Type::List(t) | Type::Set(t) | Type::Dict(t, _))
                 if one.ty == **t =>

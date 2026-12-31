@@ -208,6 +208,7 @@ pub(super) fn touched(of: &Deciding, slot: Slot, range: Range, alone: Option<Slo
                 let gives_name =
                     alone.is_some_and(|who| uses.fills.iter().any(|(one, _)| *one == who));
                 let mut wants = uses.wants.iter().filter(|(one, _)| *one == slot);
+
                 // A name that can change a part needs the whole thing alone as well.
                 let is_open = uses.fills.iter().any(|(into, from)| {
                     matches!(of.kinds[*into], Kind::Change(_))
@@ -247,8 +248,10 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
     let is_borrow = |slot: Slot| matches!(of.kinds[slot], Kind::View(_) | Kind::Change(_));
     let mut found = Vec::new();
     let is_alone = matches!(of.kinds[slot], Kind::Change(_)) && of.is_guess(slot);
-    let carries = of.body.slots[slot].ty.foreign().is_some_and(|one| one.borrows)
-        || of.body.slots[slot].kind == crate::steps::Kind::Walk;
+    // A producer walk owns its handle, even when it came from a borrowed cell.
+    let kept = &of.body.slots[slot];
+    let carries = kept.ty.foreign().is_some_and(|one| one.borrows)
+        || kept.kind == crate::steps::Kind::Walk && !matches!(kept.ty, Type::Iterator(_));
     let mut open = if is_borrow(slot) || carries { vec![slot] } else { Vec::new() };
     let mut seen = open.clone();
 
@@ -277,17 +280,14 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
                 // Whoever changes it has every name on the way there alone. A name on the way that can
                 // change it does not do so meanwhile.
                 let is_open = is_alone || matches!(of.kinds[root], Kind::Change(_));
-                if is_open && passes && !found.contains(&(root, is_inside)) {
+                let follows = passes && of.body.slots[root].given.is_none();
+                if (!follows || is_open) && !found.contains(&(root, is_inside)) {
                     found.push((root, is_inside));
                 }
-                if passes && of.body.slots[root].given.is_none() {
-                    if !seen.contains(&root) {
-                        seen.push(root);
 
-                        open.push(root);
-                    }
-                } else if !found.contains(&(root, is_inside)) {
-                    found.push((root, is_inside));
+                if follows && !seen.contains(&root) {
+                    seen.push(root);
+                    open.push(root);
                 }
             }
         }

@@ -38,6 +38,16 @@ impl Checker {
         errors: &[String],
         span: crate::source::Span,
     ) -> Option<String> {
+        self.named_failure(errors, span, None)
+    }
+
+    /// A producer can give a shared set its public name at its declaration.
+    pub fn named_failure(
+        &mut self,
+        errors: &[String],
+        span: crate::source::Span,
+        producer: Option<&str>,
+    ) -> Option<String> {
         let mut key = errors.to_vec();
         key.sort();
         if let Some((name, _)) = self.callback_errors.get(&key) {
@@ -50,17 +60,23 @@ impl Checker {
             [error] if error == "ParseError" => return Some("crn::ParseError".to_owned()),
             [error] => return Some(self.taken_type(error).unwrap_or(error).to_owned()),
             _ => {
-                let mut name = format!("CallbackErrors{}", self.callback_errors.len() + 1);
+                let mut name = match producer {
+                    Some(name) => crate::types::rust::error_name(name, None),
+                    None => format!("CallbackErrors{}", self.callback_errors.len() + 1),
+                };
+
                 while self.classes.contains(&name)
                     || self.enums.contains_key(&name)
                     || self.written_types.contains_key(&name)
                     || self.traits.contains_key(&name)
+                    || self.callback_errors.values().any(|(used, _)| *used == name)
                 {
                     name.push('_');
                 }
                 name
             }
         };
+
         self.callback_errors.insert(key, (name.clone(), span));
         Some(name)
     }

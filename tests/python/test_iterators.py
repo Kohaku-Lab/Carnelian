@@ -34,6 +34,82 @@ def main():
     assert run(tmp_path, program) == (0, expected, "")
 
 
+def test_membership_consumes_through_the_match(tmp_path: Path):
+    """Search evaluates both operands once and releases just the handle it took."""
+    program = """def needle() -> int:
+    print("needle")
+    return 2
+
+
+def values() -> yield int:
+    try:
+        for i in range(5):
+            print("give", i)
+            yield i
+    finally:
+        print("closed")
+
+
+def source() -> Iterator[int]:
+    print("source")
+    return values()
+
+
+def main():
+    print(needle() in source())
+    g = values()
+    h = g
+    print(1 not in g, next(h))
+    print(0 in h, list(g))
+"""
+    expected = (
+        "needle\nsource\ngive 0\ngive 1\ngive 2\nclosed\nTrue\n"
+        "give 0\ngive 1\ngive 2\nFalse 2\ngive 3\ngive 4\nclosed\nFalse []\n"
+    )
+    assert run(tmp_path, program) == (0, expected, "")
+
+
+def test_membership_compares_without_rounding_the_needle(tmp_path: Path):
+    """The nearest representable float is not equal to this integer."""
+    program = """def values() -> yield float:
+    yield 9007199254740992.0
+    yield 2.0
+
+
+def main():
+    g = values()
+    print(9007199254740993 in g, list(g))
+    print(9007199254740993 not in values(), 2 in values())
+"""
+    assert run(tmp_path, program) == (0, "False []\nTrue True\n", "")
+
+
+def test_walk_releases_the_cell_before_it_asks_for_items(tmp_path: Path):
+    """Replacing a cell changes the list, not the walk that already took its handle."""
+    program = """def values(i: int) -> yield int:
+    try:
+        yield i
+        yield i + 1
+    finally:
+        print("closed", i)
+
+
+def replace(mutable sources: list[Iterator[int]]):
+    for i in sources[0]:
+        print(i)
+        sources[0] = values(8)
+    print("after")
+
+
+def main():
+    sources = [values(1)]
+    replace(sources)
+    print(list(sources[0]))
+"""
+    expected = "1\n2\nclosed 1\nafter\nclosed 8\n[8, 9]\n"
+    assert run(tmp_path, program) == (0, expected, "")
+
+
 def test_live_source_and_item_identity(tmp_path: Path):
     """A retained item stays the same even when the list is changed during a pause."""
     program = """class Player:
@@ -146,12 +222,16 @@ def main():
         print(next(items()))
     except Bad as e:
         print("caught", e.n)
+    try:
+        print(1 in items())
+    except Bad as e:
+        print("search", e.n)
     g = items()
     print(next(g) or stop)
     print("done")
 """
     code, output, error = run(tmp_path, program)
-    assert (code, output) == (0, "caught 4\n1\ndone\n")
+    assert (code, output) == (0, "caught 4\nsearch 4\n1\ndone\n")
     assert "main.crn:" in error
     assert error.count("closing an iterator: Bad(n=4)") == 1
 

@@ -7,7 +7,7 @@ use crate::check::moved;
 use crate::form::rust::ErrorSet;
 use crate::layout::type_name;
 use crate::program::{is_public, Function, Program, Raised};
-use crate::types::rust::{choose, RustKind};
+use crate::types::rust::{choose, error_name, RustKind};
 use crate::types::short;
 
 /// One name for every set in a signature and in the bodies that use it.
@@ -15,6 +15,8 @@ use crate::types::short;
 pub struct Errors {
     pub entries: BTreeMap<String, Raised>,
     pub sets: Vec<ErrorSet>,
+    pub cleanup: RefCell<BTreeSet<String>>,
+    producers: BTreeMap<String, String>,
     needed: RefCell<BTreeSet<(String, String)>>,
 }
 
@@ -22,8 +24,25 @@ impl Errors {
     /// The type names of every fallible operation in a file.
     pub fn new(program: &Program) -> Self {
         let (mut errors, mut taken) = Self::callbacks(program);
+        for (one, class) in program.all_functions().filter(|(f, _)| f.yields) {
+            errors.producer(one, class, &mut taken);
+        }
         errors.functions(program, &mut taken);
         errors
+    }
+
+    /// Two factories with the same alternatives share an enum but each has its own public name.
+    fn producer(&mut self, one: &Function, class: Option<&str>, taken: &mut HashSet<String>) {
+        let crate::types::Type::Iterator(sig) = &one.gives else { return };
+        let Some(failure) = sig.failure.as_ref().filter(|_| sig.raises.len() > 1) else { return };
+        let Some(set) = self.sets.iter_mut().find(|set| &set.name == failure) else { return };
+        let base = error_name(&one.name, class);
+        if &base != failure {
+            let alias = choose(&base, RustKind::Type, taken);
+            taken.insert(alias.clone());
+            set.aliases.push(alias.clone());
+            self.producers.insert(full(one, class), alias);
+        }
     }
 
     /// The callback enum for each declared set and all occupied Rust type names.
@@ -43,6 +62,8 @@ impl Errors {
 
             errors.sets.push(ErrorSet {
                 name: name.clone(),
+                aliases: Vec::new(),
+                cleanup: false,
                 public: true,
                 errors: variants,
                 span: *span,
@@ -85,12 +106,8 @@ impl Errors {
                 _ => {
                     let set = error_set(program, function, class, taken);
 
-                    let cases = function
-                        .raises
-                        .iter()
-                        .cloned()
-                        .zip(set.errors.iter().map(|(case, _)| case.clone()))
-                        .collect();
+                    let names = set.errors.iter().map(|(case, _)| case.clone());
+                    let cases = function.raises.iter().cloned().zip(names).collect();
                     let ty = set.name.clone();
                     taken.insert(ty.clone());
                     self.sets.push(set);
@@ -130,8 +147,8 @@ impl Errors {
         format!("|error| match error {{ {} }}", arms.collect::<Vec<_>>().join(", "))
     }
 
-    /// A whole error set handed unchanged to another function of this file.
-    pub fn conversion(&self, source: &str, target: &str) -> Option<String> {
+    /// Which two local sets can use a direct conversion, without requesting it yet.
+    pub fn convertible(&self, source: &str, target: &str) -> Option<(&Raised, &Raised)> {
         let from = self.entries.get(source)?;
         let to = self.entries.get(target)?;
         if from.ty == to.ty || from.cases.is_empty() || from.ty.contains("::") {
@@ -143,12 +160,21 @@ impl Errors {
             return None;
         }
 
+        Some((from, to))
+    }
+
+    /// A whole error set handed unchanged to another function of this file.
+    pub fn conversion(&self, source: &str, target: &str) -> Option<String> {
+        let (from, to) = self.convertible(source, target)?;
         self.needed.borrow_mut().insert((to.ty.clone(), from.ty.clone()));
         Some(format!("{}::from", to.ty))
     }
 
     /// Conversions used by the bodies, once each in source variant order.
     pub fn conversions(&self, sets: &mut [ErrorSet]) {
+        for set in sets.iter_mut() {
+            set.cleanup = self.cleanup.borrow().contains(&set.name);
+        }
         for (to, from) in self.needed.borrow().iter() {
             let Some(source) = self.sets.iter().find(|set| set.name == *from) else { continue };
             if let Some(target) = sets.iter_mut().find(|set| set.name == *to) {
@@ -160,7 +186,8 @@ impl Errors {
 
     /// The error in a function's `Result`, if any.
     pub fn of(&self, function: &Function, class: Option<&str>) -> Option<&str> {
-        self.lookup(&full(function, class))
+        let key = full(function, class);
+        self.producers.get(&key).map(String::as_str).or_else(|| self.lookup(&key))
     }
 
     /// The Rust error type of a function by its qualified name.
@@ -218,10 +245,7 @@ pub fn imported_errors(
 
 /// A function name, with the type of its receiver when it is a method.
 fn full(function: &Function, class: Option<&str>) -> String {
-    match class {
-        Some(name) => format!("{name}.{}", function.name),
-        None => function.name.clone(),
-    }
+    crate::homes::name_of(&function.name, class)
 }
 
 /// An imported error type or the name of a class declared here.
@@ -246,28 +270,16 @@ fn error_set(
     class: Option<&str>,
     taken: &HashSet<String>,
 ) -> ErrorSet {
-    let mut name = class.map(short).unwrap_or_default().to_owned();
-    for part in one.name.split('_') {
-        let mut chars = part.chars();
-        if let Some(first) = chars.next() {
-            name.extend(first.to_uppercase());
-            name.push_str(chars.as_str());
-        }
-    }
-
-    name.push_str("Error");
-    let name = choose(&name, RustKind::Type, taken);
-
-    let errors = variants(program, &one.raises);
-
-    // Who makes an object of a public class can name what goes wrong there.
+    let name = choose(&error_name(&one.name, class), RustKind::Type, taken);
     let is_special = one.name.starts_with("__") && one.name.ends_with("__");
     let is_known = is_special && class.is_none_or(|name| is_public(short(name)));
 
     ErrorSet {
         public: is_public(&one.name) || is_known,
+        aliases: Vec::new(),
+        cleanup: false,
         name,
-        errors,
+        errors: variants(program, &one.raises),
         parses: Vec::new(),
         from: Vec::new(),
         span: one.span,

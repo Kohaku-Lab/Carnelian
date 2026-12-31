@@ -32,6 +32,7 @@ impl<'a> Plain<'a> {
                     (self.span, self.number) = (line.span, line.number);
                 }
 
+                Step::Scope { body, closes, .. } if self.direct_walk(body, closes, &mut out) => {}
                 Step::Rust(written) => out.extend(written.iter().map(|one| {
                     let kind = if one.in_text { StmtKind::RustInText } else { StmtKind::Rust };
                     Stmt { kind: kind(one.text.clone()), span: one.span }
@@ -213,7 +214,7 @@ impl<'a> Plain<'a> {
     }
 
     /// The label of a loop or a scope, if something goes there.
-    fn label(&self, way: usize) -> Option<String> {
+    pub(super) fn label(&self, way: usize) -> Option<String> {
         let label = format!("way{way}");
         self.labels.contains(&label).then_some(label)
     }

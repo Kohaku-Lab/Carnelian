@@ -63,7 +63,7 @@ impl Checker {
         }
 
         if let Type::Iterator(one) = &mut ty {
-            one.failure = self.callback_failure(&raises, span);
+            one.failure = self.named_failure(&raises, span, Some(&function.name.text));
             one.raises = raises;
         }
         (ty, Vec::new())

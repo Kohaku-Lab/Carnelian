@@ -119,6 +119,20 @@ pub fn reference(name: &str) -> String {
     rust_ident(&format!("{name}Ref"), RustKind::Type)
 }
 
+/// The error type of a function or a producer, qualified by its class for a method.
+pub fn error_name(function: &str, class: Option<&str>) -> String {
+    let mut name = class.map(crate::types::short).unwrap_or_default().to_owned();
+    for part in function.split('_') {
+        let mut chars = part.chars();
+        if let Some(first) = chars.next() {
+            name.extend(first.to_uppercase());
+            name.push_str(chars.as_str());
+        }
+    }
+    name.push_str("Error");
+    name
+}
+
 /// The Rust identifier for `text` of `kind`, appending `_` until not present in `taken`.
 pub fn choose(text: &str, kind: RustKind, taken: &HashSet<String>) -> String {
     let mut out = rust_ident(text, kind);

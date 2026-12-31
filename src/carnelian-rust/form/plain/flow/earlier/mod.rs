@@ -3,5 +3,6 @@
 mod failures;
 mod results;
 mod scopes;
+mod walks;
 
 pub(in crate::form::plain) use failures::attach;

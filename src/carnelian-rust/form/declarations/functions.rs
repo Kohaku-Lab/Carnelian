@@ -85,11 +85,7 @@ impl File<'_> {
             None => layout::name(&one.name),
         };
         let error = self.errors.of(one, class);
-        let producer = self.program.producers.values().any(|name| *name == one.name);
-        let gives = match &one.gives {
-            Type::Function(sig) if producer => Some(layout::thread_callback(sig)),
-            _ => result(one, error),
-        };
+        let gives = self.return_type(one, error);
 
         let borrowed = one.vars.first().is_some_and(|var| var.is_view);
         let external = one.contract.as_deref().is_some_and(|name| name.starts_with("::"));
@@ -128,6 +124,21 @@ impl File<'_> {
             has_lower_type: one.generics.iter().any(|t| is_lower_type(&t.name)),
             body: Vec::new(),
             span: one.span,
+        }
+    }
+
+    /// The public result, including the factory's own name for shared iteration errors.
+    fn return_type(&self, one: &program::Function, error: Option<&str>) -> Option<String> {
+        match (&one.gives, error) {
+            (Type::Function(sig), _) if self.program.producers.values().any(|n| *n == one.name) => {
+                Some(layout::thread_callback(sig))
+            }
+            (Type::Iterator(sig), Some(name)) if one.yields => {
+                let mut sig = sig.clone();
+                sig.failure = Some(name.to_owned());
+                Some(layout::stored(&Type::Iterator(sig)))
+            }
+            _ => result(one, error),
         }
     }
 

@@ -33,13 +33,15 @@ impl<'a> Plain<'a> {
         }
 
         let ty = self.errors_in(*error);
-        if ty.len() != 1 || !self.portable_history(&ty[0]) {
+        if ty.is_empty() || !ty.iter().all(|err| self.portable_history(err)) {
             return None;
         }
 
+        let cleanup = if ty.len() > 1 { Some(self.walk_error(last)?) } else { None };
         if !inputs.iter().all(prepares_call) {
             return None;
         }
+
         let ty = if let Some(function) = &self.raises.several {
             let cases = self.cases_of(function);
             if cases.iter().any(|(name, _)| name.contains("::") || !self.portable_history(name)) {
@@ -50,14 +52,26 @@ impl<'a> Plain<'a> {
             self.errors.type_of(self.program, &ty[0])
         };
 
-        if !self.program.needs.contexts || !self.only_returns(body, &mut vec![]) {
+        let mut conversions = Vec::new();
+        if !self.program.needs.contexts || !self.only_returns(body, &mut vec![], &mut conversions) {
             return None;
         }
+        if let Some(to) = &self.raises.several {
+            for from in conversions.iter().chain(&cleanup) {
+                self.errors.conversion(from, to)?;
+            }
+        }
+        self.errors.cleanup.borrow_mut().extend(cleanup);
         Some(self.closed_result(way, body, inputs, last, &ty))
     }
 
     /// All jumps outside the body are returns, or errors in the declared set.
-    fn only_returns(&self, lines: &[Line], local: &mut Vec<Way>) -> bool {
+    fn only_returns(
+        &self,
+        lines: &[Line],
+        local: &mut Vec<Way>,
+        conversions: &mut Vec<String>,
+    ) -> bool {
         for line in lines {
             let start = local.len();
             match &line.step {
@@ -69,14 +83,22 @@ impl<'a> Plain<'a> {
                     continue
                 }
 
+                Step::Try { .. } => {
+                    if let Some(name) = self.walk_error(line) {
+                        conversions.push(name);
+                        continue;
+                    }
+                }
+
                 Step::Leave { .. } | Step::Batch { .. } | Step::Together(_) => return false,
                 Step::Make { what: Make::Closure { .. }, .. } => continue,
                 Step::Loop { way, .. } => local.extend([Way::Behind(*way), Way::Again(*way)]),
                 Step::Catch { number, .. } => local.push(Way::Failed(Exit::Try(*number))),
                 _ => {}
             }
+
             for block in line.step.below() {
-                if !self.only_returns(block, local) {
+                if !self.only_returns(block, local, conversions) {
                     return false;
                 }
             }
@@ -123,6 +145,7 @@ impl<'a> Plain<'a> {
         if !observes {
             out.extend(self.lines(inputs));
         }
+
         (self.span, self.number) = (close.span, close.number);
         let closed = self.closing_call(close, &left, observes);
         let next = self.next_after(closed, through, has_return);
@@ -158,6 +181,7 @@ impl<'a> Plain<'a> {
             Frame::Result { label, through } => Some((label, *through)),
             _ => None,
         });
+
         if !through {
             let Some((label, wrap)) = outer else { return self.returned(Some(closed)) };
             let value = if has_return && wrap {
@@ -180,6 +204,7 @@ impl<'a> Plain<'a> {
             } else {
                 format!(" {{ Ok(()) => (), Err(e) => break '{label} Err(e) }}")
             };
+
             Expr::Written(vec![Ok("match ".into()), Err(closed), Ok(tail)])
         } else if has_return {
             Expr::Written(vec![

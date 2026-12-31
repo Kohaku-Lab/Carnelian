@@ -93,13 +93,9 @@ impl Checker {
     /// Iteration errors come from the next item or the release of the last handle.
     pub fn iteration_errors(&mut self, source: &tree::Expr, raises: &[String]) -> Option<Failing> {
         raises.first()?;
-        if let Some(frame) = self.rescues.last_mut() {
-            frame.is_used = true;
-            let (how, mut exit) = (frame.how.clone(), frame.exit);
-            if matches!(how, Rescue::Pass) {
-                exit = self.pass_call(raises, source.span, &write_value(source));
-            }
-            return Some(Failing { errors: raises.to_vec(), how, exit });
+        if !self.rescues.is_empty() {
+            let of = self.broken_at(source.span);
+            return self.failures(&of, raises, &write_value(source));
         }
         self.item_errors(source, raises)
     }
@@ -144,6 +140,14 @@ impl Checker {
         }
 
         let ty = call.ty.clone();
+        let Some(Failing { how, exit, errors }) = self.failures(&call, raises, written) else {
+            return (ExprKind::Broken, ty);
+        };
+        (ExprKind::Handled { call: Box::new(call), raises: errors, how, exit }, ty)
+    }
+
+    /// The handler for a call or for a walk inside an expression.
+    pub fn failures(&mut self, call: &Expr, raises: &[String], written: &str) -> Option<Failing> {
         let is_caught = self.is_caught(raises);
         let (how, mut exit) = match self.rescues.last_mut() {
             Some(frame) => {
@@ -154,8 +158,8 @@ impl Checker {
             // An `except` below says what happens.
             None if is_caught => (Rescue::Pass, Exit::Caller),
             None => {
-                self.not_handled(&call, raises, written);
-                return (ExprKind::Broken, ty);
+                self.not_handled(call, raises, written);
+                return None;
             }
         };
 
@@ -163,7 +167,7 @@ impl Checker {
             exit = self.pass_call(raises, call.span, written);
         }
 
-        (ExprKind::Handled { call: Box::new(call), raises: raises.to_vec(), how, exit }, ty)
+        Some(Failing { errors: raises.to_vec(), how, exit })
     }
 
     /// The caller of a callback may be a different function from the one around it.
