@@ -198,11 +198,8 @@ impl Checker {
         users.filter(|binding| self.is_used(binding, end)).map(|one| one.name.clone()).min()
     }
 
-    /// Checks a value that is given away by what ends at `end`. One that nobody can copy is gone then.
-    pub fn hands_on(&mut self, value: &Expr, end: usize) {
-        let Some(name) = self.never_copied(&value.ty) else {
-            return;
-        };
+    /// Checks the last use of a value that a call consumes.
+    pub(super) fn require_transfer(&mut self, value: &Expr, end: usize, name: &str) {
         let Some(root) = value.root().filter(|_| value.is_place()) else {
             return;
         };
@@ -220,7 +217,7 @@ impl Checker {
             (Some(again), _) => format!("this uses up the `{name}`, and `{again}` is used later"),
             (_, Some(looker)) => format!("this uses up the `{name}`, and {looker}"),
             _ if self.is_own_name(value, root) => return,
-            _ => return self.not_its_own(&name, value.span),
+            _ => return self.not_its_own(name, value.span),
         };
         let wrong = Diagnostic::new(Kind::Type, value.span, message);
         self.found.push(wrong.or("make another one for that", "other = ..."));

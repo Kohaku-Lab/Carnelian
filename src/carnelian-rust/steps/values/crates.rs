@@ -26,7 +26,7 @@ impl Writer {
             return args;
         }
 
-        for ((slot, value), shape) in args.iter_mut().zip(values).zip(shapes) {
+        for (at, ((slot, value), shape)) in args.iter_mut().zip(values).zip(shapes).enumerate() {
             if let Some(Shape::Function(wants)) = shape {
                 if wants.bounds.is_static && matches!(value.kind, ExprKind::Closure(_)) {
                     self.slots[*slot].kind = Kind::Retained;
@@ -38,8 +38,9 @@ impl Writer {
                 continue;
             }
 
-            if matches!(value.kind, ExprKind::Give(_) | ExprKind::Own(_))
-                && matches!(&value.ty, Type::Rust(ty) if !ty.is_clone)
+            if call.consumes_object(at, value)
+                || matches!(value.kind, ExprKind::Give(_) | ExprKind::Own(_))
+                    && matches!(&value.ty, Type::Rust(ty) if !ty.is_clone)
             {
                 *slot = self.hands_over(*slot);
                 continue;

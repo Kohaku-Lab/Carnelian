@@ -4,13 +4,18 @@ use super::conversions::{has_handle, mapped};
 use crate::contracts::{crate_use, to_rust, Conversion, Use};
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper};
-use crate::homes::is_object;
+use crate::homes::{is_object, Home, Layer};
 use crate::imports::{Closure, Shape};
 use crate::program::{self, ExprKind};
 use crate::steps::Slot;
 use crate::types::Type;
 
 impl Plain<'_> {
+    /// A Rust Copy value passed by value while the shared object stays in place.
+    pub(super) fn copy_from_handle(&self, slot: Slot) -> bool {
+        self.is_behind(slot) && self.body.slots[slot].ty.foreign().is_some_and(|ty| ty.is_copy)
+    }
+
     /// One argument, including closures and literal-only Rust inputs.
     pub(super) fn crate_arg(
         &mut self,
@@ -24,13 +29,19 @@ impl Plain<'_> {
             && crate_use(shape) == Use::Take
             && has_handle(ty.bare())
         {
+            let kind = self.homes.kinds[slot];
+            let shared = matches!(
+                kind,
+                Home::Shared | Home::View(Layer::Pointer) | Home::Change(Layer::Pointer)
+            );
+            if shared && ty.bare().foreign().is_some_and(|one| one.is_copy) {
+                let source = self.name(slot).method("as_ref", vec![]);
+                return mapped(source, Expr::name("one").method("borrow", vec![]).deref());
+            }
             return value;
         }
 
-        if matches!(shape, Shape::Type(..))
-            && ty.foreign().is_some_and(|one| one.is_copy)
-            && self.is_behind(slot)
-        {
+        if matches!(shape, Shape::Type(..)) && self.copy_from_handle(slot) {
             return self.inside(slot).deref();
         }
 

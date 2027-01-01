@@ -251,6 +251,22 @@ pub enum FileCall {
 }
 
 impl RustCall {
+    /// A concrete Rust input that needs the object itself, not its shared handle.
+    pub fn consumes_object(&self, at: usize, input: &Expr) -> bool {
+        let Type::Rust(one) = input.ty.bare() else { return false };
+        if !one.can_change || one.borrows || one.is_copy || !one.is_clone {
+            return false;
+        }
+        let Some(index) = at.checked_sub(usize::from(self.of.is_some())) else {
+            return self.receiver == Some(Receiver::UsesUp);
+        };
+        match self.takes.get(index) {
+            Some(Shape::Type(..)) => true,
+            Some(Shape::Maybe(inside)) => matches!(**inside, Shape::Type(..)),
+            _ => false,
+        }
+    }
+
     /// The values that it gets.
     pub fn values(&self) -> Vec<&Expr> {
         self.of.iter().chain(&self.args).collect()
