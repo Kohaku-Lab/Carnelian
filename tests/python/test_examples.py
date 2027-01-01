@@ -538,7 +538,7 @@ def test_every_page_is_in_a_chapter():
     """A page that no chapter names would have programs that nobody runs."""
     for folder, names in [
         ("language", [*LANGUAGE_PAGES, *ABSTRACTION_PAGES, "grammar"]),
-        ("rust", [*RUST_PAGES, "when-stuck"]),
+        ("rust", [*RUST_PAGES, "when-stuck", "other-languages"]),
         ("python", PYTHON_PAGES),
         ("library", LIBRARY_PAGES),
     ]:

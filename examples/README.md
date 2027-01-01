@@ -105,6 +105,11 @@ cargo run --manifest-path examples/programs/Cargo.toml --bin word_count
 
 The first line writes the module, and `mod word_count;` in `main.rs` uses it. Git ignores the written file.
 
+## Other languages
+
+[One receipt module](other_languages/shop/src/shop.crn) runs in Node.js, a browser or a program that calls C.
+[Build and call it](../docs/rust/other-languages.md) with the Rust wrappers in [other_languages/](other_languages/).
+
 ## Showcases
 
 Each folder has its own instructions. Start with the first two for a terminal picture.

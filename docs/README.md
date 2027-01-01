@@ -31,6 +31,7 @@ flowchart LR
 | pass functions, or write one function for many types | [Functions, types and what they share](language/abstractions.md) |
 | speed up a Python project | [For Python](python/README.md) |
 | add a module to a Rust project | [In a Cargo project](rust/cargo-project.md) |
+| call Carnelian from Node.js, a browser or C | [Other languages](rust/other-languages.md) |
 | call a Rust crate | [Rust crates](rust/crates.md), and [when a crate does not fit](rust/when-stuck.md) |
 | read JSON, call a web API or use SQLite | [The standard library](library/README.md) |
 | see whole programs | [Examples](../examples/README.md) |

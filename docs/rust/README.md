@@ -9,6 +9,7 @@ Rust receives.
 | [Rust crates](crates.md) | call a crate, add a trait, give it a function |
 | [When a crate does not fit](when-stuck.md) | what to try, in order |
 | [In a Cargo project](cargo-project.md) | a module in a Rust project, and Rust in a module |
+| [Other languages](other-languages.md) | use one library from Node.js, a browser or a language that calls C |
 | [Types at the boundary](types.md) | what Rust sees of each type |
 | [Async calls](async.md) | Tokio and futures |
 

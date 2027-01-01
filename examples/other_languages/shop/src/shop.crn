@@ -1,0 +1,40 @@
+"""Make a receipt from lines of product, quantity and unit price in cents."""
+
+
+class BadOrder(Exception):
+    """An invalid row in the order."""
+
+    line: int
+
+    def __str__(self) -> str:
+        return f"Invalid order on line {self.line}"
+
+
+def receipt(text: str) -> str raise BadOrder:
+    """Check the whole order before returning the receipt."""
+    lines = items(text.splitlines()) or raise
+    return "\n".join(lines)
+
+
+def items(rows: view list[str]) -> own list[str] raise BadOrder:
+    """Calculate line totals and the grand total for up to 1000 items."""
+    lines: list[str] = []
+    total = 0
+    for number, row in enumerate(rows, 1):
+        if not row.strip():
+            continue
+        fields = row.split()
+        if len(fields) != 3 or len(lines) == 1000:
+            raise BadOrder(number)
+        name, count, price = fields
+        units = int(count) or raise BadOrder(number)
+        cents = int(price) or raise BadOrder(number)
+        if not (1 <= units <= 10000 and 0 <= cents <= 1000000):
+            raise BadOrder(number)
+
+        amount = units * cents
+        total += amount
+        lines.append(f"{name} x{units}: {amount}")
+
+    lines.append(f"Total: {total} cents")
+    return lines
