@@ -63,6 +63,8 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::Fit, "fit"),
     (Helper::Fixed, "fixed"),
     (Helper::FormatSize, "format_size"),
+    (Helper::Radix, "radix"),
+    (Helper::Numeral, "numeral"),
     (Helper::FloatText, "float_text"),
     (Helper::FloorDivide, "floor_divide"),
     (Helper::Grouped, "grouped"),

@@ -12,9 +12,19 @@ fn already_text(value: &Expr) -> bool {
     match value {
         Expr::Format { prints: false, .. } => true,
         Expr::Method { name, .. } => name == "to_string",
+
         Expr::Help { helper, .. } => {
-            matches!(helper, Helper::Repr | Helper::FloatText | Helper::Zeros | Helper::Grouped)
+            matches!(
+                helper,
+                Helper::Repr
+                    | Helper::FloatText
+                    | Helper::Zeros
+                    | Helper::Grouped
+                    | Helper::Radix
+                    | Helper::Numeral
+            )
         }
+
         _ => false,
     }
 }
@@ -115,12 +125,15 @@ impl Words<'_> {
                 let count = digits.unwrap_or(Expr::Int(n as i64));
                 self.fixed(ty, value, count, spec.is_percent)
             }
+            None if spec.radix.is_some() => self.radix(ty, value, spec.radix),
             None if spec.repr => self.repr(ty, value),
             None => self.display(ty, value),
         };
 
         let number = spec.digits.is_some() || matches!(ty, Type::Int | Type::BigInt);
-        if number && (spec.is_grouped || spec.has_zeros && !spec.is_percent) {
+        let marked = spec.sign.is_some() || spec.alternate || spec.radix.is_some();
+        let needs_text = marked || spec.is_grouped || spec.has_zeros && !spec.is_percent;
+        if number && spec.radix.is_none() && needs_text {
             part = part.method("to_string", vec![]);
         }
         if spec.is_grouped {
@@ -130,6 +143,12 @@ impl Words<'_> {
             part = Expr::Format { prints: false, template: "{}%".into(), args: vec![part] };
         }
 
+        if marked {
+            part = self.marked(part, spec, width);
+            if spec.has_zeros {
+                return (part, String::new());
+            }
+        }
         if spec.width == 0 && width.is_none() {
             return (part, String::new());
         }
@@ -145,6 +164,47 @@ impl Words<'_> {
         let fill = spec.fill.map_or_else(String::new, String::from);
         let literal = if width.is_none() { spec.width.to_string() } else { String::new() };
         (part, format!(":{fill}{align}{literal}"))
+    }
+
+    /// The digits of a signed magnitude in the requested base.
+    fn radix(&mut self, ty: &Type, value: Expr, code: Option<char>) -> Expr {
+        let base = match code {
+            Some('b') => 2,
+            Some('o') => 8,
+            _ => 16,
+        };
+        let digits = if *ty == Type::BigInt {
+            value.method("to_str_radix", vec![Expr::Int(base)])
+        } else {
+            self.help(Helper::Radix, vec![value, Expr::Int(base)])
+        };
+
+        match code {
+            Some('X') => digits.method("to_ascii_uppercase", vec![]),
+            _ => digits,
+        }
+    }
+
+    /// The sign and base prefix stand to the left of any leading zeros.
+    fn marked(&mut self, part: Expr, spec: &Spec, width: &Option<Expr>) -> Expr {
+        let sign = match spec.sign {
+            Some(c @ ('+' | ' ')) => c.to_string(),
+            _ => String::new(),
+        };
+        let prefix = match spec.radix {
+            Some(base) if spec.alternate => format!("0{base}"),
+            _ => String::new(),
+        };
+        if sign.is_empty() && prefix.is_empty() && !spec.has_zeros {
+            return part;
+        }
+
+        let count = if spec.has_zeros {
+            width.clone().unwrap_or(Expr::Int(spec.width as i64))
+        } else {
+            Expr::Int(0)
+        };
+        self.help(Helper::Numeral, vec![part.borrow(), Expr::Text(sign), Expr::Text(prefix), count])
     }
 
     /// A number with a fixed number of decimal places, optionally in hundredths.

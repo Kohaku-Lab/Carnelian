@@ -97,6 +97,8 @@ pub enum Helper {
     /// Writes a float with a number of digits behind the point.
     Fixed,
     FormatSize,
+    Radix,
+    Numeral,
     /// Writes a float as text.
     FloatText,
     /// Divides two floats and rounds down.

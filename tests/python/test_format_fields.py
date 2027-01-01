@@ -25,6 +25,22 @@ def main():
 """
 
 
+def test_bases_and_signs(tmp_path: Path):
+    """The sign and base prefix precede the zeros, including at the lower int limit."""
+    program = """def main():
+    w = 12
+    for n in [-9223372036854775808, -42, 0, 42]:
+        print(f"{n:x} {n:X} {n:08x} {n:#o} {n:b} {n:+#08X} {n:0{w}o} {n:+}")
+    big = bigint(2) ** 110 + 3
+    print(f"{-big:#b} {big:+x} {big:#o}")
+    print(f"{1.25:+} {-0.0:+.1f} {42:+#08x}")
+"""
+    expected = subprocess.check_output(
+        [sys.executable, "-c", "bigint = int\n" + program + "\nmain()"], encoding="utf-8"
+    )
+    assert run(tmp_path, program) == (0, expected, "")
+
+
 def test_computed_sizes_and_their_order(tmp_path: Path):
     """The sizes are evaluated once and before the next field."""
     expected = subprocess.check_output(

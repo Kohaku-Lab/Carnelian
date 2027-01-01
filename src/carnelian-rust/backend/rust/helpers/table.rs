@@ -67,6 +67,8 @@ const TABLE: &[Row] = &[
     (Helper::Fit, include_str!("sources/numbers/ints/sizes/fit.rs")),
     (Helper::Fixed, include_str!("sources/texts/writing/fixed.rs")),
     (Helper::FormatSize, include_str!("sources/texts/writing/fields/size.rs")),
+    (Helper::Radix, include_str!("sources/texts/writing/fields/radix.rs")),
+    (Helper::Numeral, include_str!("sources/texts/writing/fields/numeral.rs")),
     (Helper::FloatText, include_str!("sources/texts/writing/float_text.rs")),
     (Helper::FloorDivide, include_str!("sources/numbers/floats/floor_divide.rs")),
     (Helper::Grouped, include_str!("sources/texts/writing/grouped.rs")),
