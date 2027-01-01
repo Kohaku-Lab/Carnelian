@@ -91,7 +91,8 @@ piece of SQL. Do not add placeholders or use the reserved prefix `:crn_`.
 - `db.transaction()` starts one `Transaction` on this connection. A normal exit, including `return` or `break`,
   commits it. An error leaving the block, cancellation or a stop rolls it back. Catch errors **outside** if
   the whole block should roll back. Nested transactions and manual transaction control are rejected, as are
-  changes to protected settings such as `foreign_keys`, `journal_mode` and `count_changes`. A transaction is
+  changes to protected settings such as `foreign_keys`, `journal_mode` and `count_changes`.
+  `PRAGMA foreign_keys = ON` is accepted: foreign keys are already on. A transaction is
   single-use: entering the same manager twice stops the program. If SQLite itself aborts a transaction,
   no more statements can run until the block ends.
 - `SqliteError` has `message`, `code` (the extended SQLite code or `None`) and `is_constraint`.

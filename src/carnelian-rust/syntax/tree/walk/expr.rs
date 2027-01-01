@@ -124,7 +124,10 @@ fn visit_format(parts: &mut [FormatPart], visit: &mut impl VisitMut) {
     for part in parts {
         match part {
             FormatPart::Text(_) => {}
-            FormatPart::Value { value, debug: _, repr: _, spec: _ } => visit_expr(value, visit),
+            FormatPart::Value { value, sizes, .. } => {
+                visit_expr(value, visit);
+                sizes.iter_mut().for_each(|size| visit_expr(size, visit));
+            }
         }
     }
 }

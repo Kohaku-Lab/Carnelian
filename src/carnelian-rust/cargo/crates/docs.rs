@@ -6,6 +6,7 @@ use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::Path;
 
+use crate::cargo::command::output;
 use crate::cargo::crates::metadata::{cargo, package_of, Package};
 use crate::cargo::crates::platform::Platform;
 use crate::cargo::crates::{cache, failed};
@@ -72,10 +73,9 @@ fn written(package: &Package, project: &Path, platform: &Platform) -> Result<Str
         .args(["--", private, "-Zunstable-options", "--output-format", "json"])
         .args(hidden.then_some("--document-hidden-items"))
         .env("RUSTC_BOOTSTRAP", "1")
-        .current_dir(project)
-        .output();
+        .current_dir(project);
 
-    let asked = asked.map_err(|why| failed(name, &why.to_string()))?;
+    let asked = output(asked).map_err(|why| failed(name, &why.to_string()))?;
     if !asked.status.success() {
         return Err(failed(name, &String::from_utf8_lossy(&asked.stderr)));
     }

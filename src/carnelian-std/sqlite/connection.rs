@@ -3,7 +3,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
@@ -16,6 +16,7 @@ use super::Error;
 pub struct Session {
     db: Connection,
     control: Arc<AtomicBool>,
+    denied: Arc<Mutex<Option<String>>>,
     managed: Cell<bool>,
     unusable: Cell<bool>,
 }
@@ -53,31 +54,71 @@ pub fn open(path: &str, timeout: f64) -> Result<Rc<Session>, Error> {
 
     let control = Arc::new(AtomicBool::new(false));
     let allowed = control.clone();
+    let denied = Arc::new(Mutex::new(None));
+    let reason = denied.clone();
     db.authorizer(Some(move |ctx: AuthContext<'_>| {
         use Authorization::{Allow, Deny};
 
-        match ctx.action {
-            AuthAction::Transaction { .. } if allowed.load(Ordering::Relaxed) => Allow,
-            AuthAction::Transaction { .. } | AuthAction::Savepoint { .. } => Deny,
-            AuthAction::Pragma { pragma_name, pragma_value: Some(_) } if protected(pragma_name) => {
-                Deny
+        let message = match ctx.action {
+            AuthAction::Transaction { .. } if allowed.load(Ordering::Relaxed) => return Allow,
+            AuthAction::Transaction { .. } | AuthAction::Savepoint { .. } => {
+                "manual transaction control is not allowed; use `with (db.transaction() or raise):` \
+                 to commit on success or roll back on error"
+                    .to_owned()
             }
-            _ => Allow,
-        }
+
+            AuthAction::Pragma { pragma_name, pragma_value: Some(value) } => {
+                let Some(why) = protected(pragma_name, value) else { return Allow };
+                format!("PRAGMA {pragma_name} is protected: {why}")
+            }
+            _ => return Allow,
+        };
+
+        *reason.lock().unwrap() = Some(message);
+        Deny
     }))?;
 
     let (managed, unusable) = (Cell::new(false), Cell::new(false));
-    Ok(Rc::new(Session { db, control, managed, unusable }))
+    Ok(Rc::new(Session { db, control, denied, managed, unusable }))
 }
 
 /// Settings that would invalidate constraints, rollback or statement results.
-fn protected(name: &str) -> bool {
-    let settings = "foreign_keys count_changes journal_mode writable_schema \
-                    ignore_check_constraints synchronous busy_timeout schema_version";
-    settings.split_ascii_whitespace().any(|s| name.eq_ignore_ascii_case(s))
+fn protected(name: &str, value: &str) -> Option<&'static str> {
+    let reason = match name.to_ascii_lowercase().as_str() {
+        "foreign_keys" => {
+            if ["1", "on", "yes", "true"].iter().any(|v| value.eq_ignore_ascii_case(v)) {
+                return None;
+            }
+            "foreign keys are always enforced; leave foreign_keys ON"
+        }
+        "busy_timeout" => "set the wait in seconds with `connect(path, timeout=...)` instead",
+        "count_changes" => "execute returns the change count; remove this PRAGMA",
+        "ignore_check_constraints" => "CHECK constraints must hold; remove this PRAGMA",
+
+        "journal_mode" | "synchronous" => "keep transaction recovery enabled; remove this PRAGMA",
+        "writable_schema" | "schema_version" => "use CREATE or ALTER to change the schema instead",
+        _ => return None,
+    };
+    Some(reason)
 }
 
 impl Session {
+    /// Clears any message left by a separate SQLite operation.
+    pub(super) fn clear_denial(&self) {
+        self.denied.lock().unwrap().take();
+    }
+
+    /// The authorizer's explanation of a failed statement, with SQLite's original code.
+    pub(super) fn failure(&self, error: rusqlite::Error) -> Error {
+        let mut failure = Error::from(error);
+        if failure.code == Some(23) {
+            if let Some(message) = self.denied.lock().unwrap().take() {
+                failure.message = message;
+            }
+        }
+        failure
+    }
+
     /// Allows public SQL only while the engine agrees with the block's state.
     pub(super) fn connection(&self) -> Result<&Connection, Error> {
         if self.unusable.get() || self.managed.get() == self.db.is_autocommit() {

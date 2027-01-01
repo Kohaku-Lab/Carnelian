@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::{env, fs, io};
 
+use crate::cargo::command::output;
 use crate::cargo::files::renew;
 use crate::cargo::messages::{shown, Shown};
 use crate::cargo::running::library;
@@ -116,7 +117,7 @@ impl Project {
             cargo.env("PYO3_PYTHON", python);
         }
 
-        let built = cargo.current_dir(&self.folder).env_remove("CARGO_BUILD_TARGET").output()?;
+        let built = output(cargo.current_dir(&self.folder).env_remove("CARGO_BUILD_TARGET"))?;
         if built.status.success() {
             let made = target_dir.join(target.unwrap_or_default()).join(self.makes.profile());
 

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::SystemTime;
 
+use crate::cargo::command::output;
 use crate::cargo::crates::metadata::cargo;
 use crate::imports::Json;
 
@@ -42,7 +43,7 @@ pub fn metadata(folder: &Path, target: Option<&str>) -> Result<Rc<Json>, String>
         } else {
             command.arg("--no-deps");
         }
-        let asked = command.output().map_err(|why| why.to_string())?;
+        let asked = output(&mut command).map_err(|why| why.to_string())?;
         if !asked.status.success() {
             return Err(String::from_utf8_lossy(&asked.stderr).into_owned());
         }

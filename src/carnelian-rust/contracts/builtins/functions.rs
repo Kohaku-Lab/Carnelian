@@ -27,9 +27,11 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::IsInstance => Contract::of("{0:is}"),
 
         Function::Abs | Function::Round | Function::Sum | Function::Divmod | Function::Pow => {
-            of_numbers(function, first)
+            of_numbers(function, first, arity)
         }
+        Function::Int if arity == 2 => Contract::of("crn::parse_base({0}, {1})").fails(),
         Function::Int | Function::Float | Function::BigInt => made_number(function, first),
+
         Function::Ord if *first == Type::Bytes => Contract::of("crn::ord_byte({0}, {line})"),
         Function::Ord => Contract::of("crn::ord({0}, {line})"),
         Function::Chr => Contract::of("crn::chr({0}, {line})"),
@@ -47,7 +49,7 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::List | Function::Set | Function::Dict => in_steps(Gives::Shared),
         Function::Sorted => in_steps(Gives::Shared).runs(&[Runs::Orders, Runs::Calls]),
         Function::All | Function::Any => in_steps(Gives::Value).runs(&[Runs::Shows]),
-        Function::Range => in_steps(Gives::Value),
+        Function::Base(_) | Function::Range => in_steps(Gives::Value),
         Function::Enumerate | Function::Reversed | Function::Zip => in_steps(Gives::Part(0)),
         Function::Filter => in_steps(Gives::Part(1)).runs(&[Runs::Calls]),
         Function::Map => in_steps(Gives::Shared).runs(&[Runs::Calls]),
@@ -82,7 +84,7 @@ fn of_best(arity: usize) -> Contract {
 }
 
 /// A function of numbers that gives a number.
-fn of_numbers(function: Function, first: &Type) -> Contract {
+fn of_numbers(function: Function, first: &Type, arity: usize) -> Contract {
     let item = match first {
         Type::List(item) => item,
         one => one,
@@ -93,6 +95,9 @@ fn of_numbers(function: Function, first: &Type) -> Contract {
         (Function::Abs, Type::BigInt) => "carnelian_std::bigint::absolute({0})",
         (Function::Abs, _) => "f64::abs({0})",
 
+        (Function::Round, Type::BigInt) if arity == 2 => "carnelian_std::bigint::round({0}, {1})",
+        (Function::Round, Type::Int) if arity == 2 => "crn::round_int({0}, {1}, {line})",
+        (Function::Round, Type::Float) if arity == 2 => "crn::round_float({0}, {1}, {line})",
         (Function::Round, Type::Int | Type::BigInt) => "{0}",
         (Function::Round, _) => "crn::round({0}, {line})",
 

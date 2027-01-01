@@ -208,35 +208,44 @@ impl Writer {
 
     /// `f"..."`.
     fn formatted(&mut self, pieces: &[Piece]) -> (Does, Vec<Slot>) {
-        let acts =
-            |piece: &Piece| matches!(piece, Piece::Value { value, .. } if value.may_act_or_stop());
+        let acts = |piece: &Piece| match piece {
+            Piece::Text(_) => false,
+            Piece::Value { value, sizes, .. } => {
+                value.may_act_or_stop() || sizes.iter().any(Expr::may_act_or_stop)
+            }
+        };
         let last = pieces.iter().rposition(acts).unwrap_or_default();
 
         let mut args = Vec::new();
         let mut parts = Vec::new();
         for (at, piece) in pieces.iter().enumerate() {
-            let (value, spec) = match piece {
+            let (value, spec, sizes) = match piece {
                 Piece::Text(text) => {
                     parts.push(Ok(text.clone()));
                     continue;
                 }
-                Piece::Value { value, spec } => (value, spec),
+                Piece::Value { value, spec, sizes } => (value, spec, sizes),
             };
 
             // Each one is a text before the next is worked out, which may change it.
-            let one = self.value(value);
-            let is_changed =
-                at < last && !matches!(value.kind, ExprKind::Text(_) | ExprKind::Int(_));
+            let start = args.len();
+            args.push(self.value(value));
+            for (i, size) in sizes.iter().enumerate() {
+                let slot = self.value(size);
+                let does = Does::FormatSize { width: i == 0 && spec.takes_width };
+                args.push(self.call(does, vec![slot], Type::Int));
+            }
 
-            if is_changed {
+            if at < last && !matches!(value.kind, ExprKind::Text(_) | ExprKind::Int(_)) {
                 let does = Does::Format(vec![Err((**spec).clone())]);
-                args.push(self.call(does, vec![one], Type::Str));
+                let inputs = args.split_off(start);
+                args.push(self.call(does, inputs, Type::Str));
                 parts.push(Err(Spec::default()));
             } else {
-                args.push(one);
                 parts.push(Err((**spec).clone()));
             }
         }
+
         (Does::Format(parts), args)
     }
 

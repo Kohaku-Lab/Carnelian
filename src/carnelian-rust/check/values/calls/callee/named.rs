@@ -43,7 +43,9 @@ impl Checker {
                     let name = write_value(callee);
                     return self.call_value(value, &name, args, call);
                 }
-                self.wrong(Kind::Type, callee.span, "only a function can be called");
+                if value.ty != Type::Broken {
+                    self.wrong(Kind::Type, callee.span, "only a function can be called");
+                }
                 return self.not_called(args);
             }
         };
@@ -154,8 +156,10 @@ impl Checker {
             return self.method(callee, &own, written);
         }
 
-        let message = format!("`{name}` is a value here, and only a function can be called");
-        self.wrong(Kind::Type, callee.span, message);
+        if ty != Type::Broken {
+            let message = format!("`{name}` is a value here, and only a function can be called");
+            self.wrong(Kind::Type, callee.span, message);
+        }
         self.not_called(args)
     }
 
@@ -265,7 +269,7 @@ impl Checker {
 
         if name == "open" {
             let message = "a file is opened by `with`, which closes it again".to_owned();
-            let write = "with open(path) as file:".to_owned();
+            let write = "with (open(path) or raise) as file:".to_owned();
             return self.wrong_type(span, message, "how it is written", write);
         }
 

@@ -81,7 +81,9 @@ impl Checker {
     /// A call that returns nothing cannot supply a collection item.
     pub fn missing_value(&mut self, items: &[Expr], kind: &str) -> bool {
         let missing = |one: &&Expr| one.ty == Type::None && !matches!(one.kind, ExprKind::Nothing);
-        let Some(one) = items.iter().find(missing) else { return false };
+        let Some(one) = items.iter().find(missing) else {
+            return !items.is_empty() && items.iter().all(|item| item.ty == Type::Broken);
+        };
         self.wrong(Kind::Type, one.span, format!("this gives nothing, and a {kind} holds values"));
         true
     }

@@ -146,7 +146,7 @@ impl Lexer<'_> {
                 Some('{') => {
                     self.at += 1;
                     self.push(Kind::FormatOpen, here);
-                    if !self.value_part(here) && matches!(self.next(), None | Some('\n')) {
+                    if !self.value_part(here, false) && matches!(self.next(), None | Some('\n')) {
                         return self.push(Kind::FormatEnd, self.at);
                     }
                 }
@@ -194,7 +194,7 @@ impl Lexer<'_> {
 
     /// Reads the tokens of a value, and what stands behind its `:`. `start` is where its `{` is. Gives
     /// whether it ends.
-    fn value_part(&mut self, start: usize) -> bool {
+    pub(super) fn value_part(&mut self, start: usize, nested: bool) -> bool {
         let around = self.open;
 
         while !matches!(self.next(), None | Some('\n')) {
@@ -218,10 +218,7 @@ impl Lexer<'_> {
         };
 
         let repr = self.conversion();
-        let spec = (self.next() == Some(':')).then(|| {
-            self.at += 1;
-            self.take_while(|one| one != '}' && one != '\n')
-        });
+        let spec = (self.next() == Some(':')).then(|| self.specification(nested));
 
         let has_end = self.next() == Some('}');
         match has_end {

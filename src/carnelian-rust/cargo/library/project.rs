@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use crate::cargo::command::output;
 use crate::cargo::crates::{cargo, package};
 use crate::cargo::library::Library;
 use crate::imports::Json;
@@ -105,11 +106,9 @@ pub fn is_listed(manifest: &str) -> bool {
 
 /// What cargo can tell without changing the lock file or fetching anything.
 fn metadata(project: &Path, scope: &str) -> Option<Json> {
-    let asked = cargo()
-        .args(["metadata", "--format-version", "1", "--frozen", scope])
-        .current_dir(project)
-        .output()
-        .ok()?;
+    let mut command = cargo();
+    command.args(["metadata", "--format-version", "1", "--frozen", scope]);
+    let asked = output(command.current_dir(project)).ok()?;
     if !asked.status.success() {
         return None;
     }

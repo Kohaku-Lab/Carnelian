@@ -6,6 +6,25 @@ use crate::check::special::says_a_number;
 use crate::diagnostics::Kind;
 use crate::syntax::tree::{self, Item};
 
+/// A top-level function whose only return is one unchanged input. Earlier expressions
+/// may have effects, but cannot rebind it. Callers still evaluate the call each time.
+fn projected_input(item: &Item) -> Option<(String, usize)> {
+    let Item::Function(f) = item else { return None };
+    let (last, before) = f.body.split_last()?;
+    if f.is_async
+        || !f.decorators.is_empty()
+        || !f.raises.is_empty()
+        || !before.iter().all(|s| matches!(s.kind, tree::StmtKind::Value(_) | tree::StmtKind::Pass))
+    {
+        return None;
+    }
+
+    let tree::StmtKind::Return(Some(value)) = &last.kind else { return None };
+    let name = value.name()?;
+    let at = f.params.iter().position(|p| p.name.text == name)?;
+    Some((f.name.text.clone(), at))
+}
+
 impl Checker {
     /// What the types are, and what each function takes and gives.
     pub(super) fn all_heads(&mut self, module: &tree::Module) -> Vec<Option<Head>> {
@@ -34,6 +53,7 @@ impl Checker {
         self.type_names(&module.items);
 
         let mut heads = self.heads_of_items(module);
+        self.projections_of_inputs = module.items.iter().filter_map(projected_input).collect();
         self.mark_boxed_fields(module, &mut heads);
         self.refuse_endless(module);
         self.what_types_have(module);

@@ -1,5 +1,6 @@
 //! Text to tokens.
 
+mod formats;
 mod indentation;
 mod inline;
 mod pieces;

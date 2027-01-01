@@ -45,7 +45,7 @@ pub enum Exit {
 #[derive(Clone, Debug)]
 pub enum Piece {
     Text(String),
-    Value { value: Expr, spec: Box<Spec> },
+    Value { value: Expr, spec: Box<Spec>, sizes: Vec<Expr> },
 }
 
 /// How a value is written in a text.
@@ -57,7 +57,13 @@ pub struct Spec {
     pub fill: Option<char>,
     /// `<`, `>` or `^`.
     pub align: Option<char>,
+    pub sign: Option<char>,
+    pub alternate: bool,
+    pub radix: Option<char>,
+    pub exponent: Option<char>,
     pub width: usize,
+    pub takes_width: bool,
+    pub takes_digits: bool,
     /// Whether zeros fill it up, behind the sign.
     pub has_zeros: bool,
     /// Whether commas stand between the thousands.

@@ -5,6 +5,7 @@ use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::{env, fs, io};
 
+use crate::cargo::command::output;
 use crate::cargo::crates::cache;
 use crate::cargo::crates::metadata::{cargo, own_package, OwnPackage};
 use crate::cargo::crates::platform::Platform;
@@ -71,7 +72,7 @@ fn written(folder: &Path, package: &OwnPackage, platform: &Platform) -> Result<S
     let form = ["--output-format", "json", "--document-private-items"];
     let asked = asked.args(["--", "-Zunstable-options"]).args(form);
     let asked = asked.env("RUSTC_BOOTSTRAP", "1").env(LOOKS, "1").current_dir(folder);
-    let asked = asked.output().map_err(say)?;
+    let asked = output(asked).map_err(say)?;
     if !asked.status.success() {
         return Err(first_error(&String::from_utf8_lossy(&asked.stderr)));
     }

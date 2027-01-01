@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::cargo::command::output;
 use crate::cargo::crates::metadata::cargo;
 use crate::imports::Json;
 
@@ -51,12 +52,10 @@ impl Platform {
 
 /// The merged build settings, including parent directories and Cargo home.
 fn settings(folder: &Path) -> Result<Json, String> {
-    let reply = cargo()
-        .args(["-Zunstable-options", "config", "get", "build", "--format", "json-value"])
-        .env("RUSTC_BOOTSTRAP", "1")
-        .current_dir(folder)
-        .output()
-        .map_err(|why| why.to_string())?;
+    let mut command = cargo();
+    command.args(["-Zunstable-options", "config", "get", "build", "--format", "json-value"]);
+    command.env("RUSTC_BOOTSTRAP", "1").current_dir(folder);
+    let reply = output(&mut command).map_err(|why| why.to_string())?;
 
     if !reply.status.success() {
         let why = String::from_utf8_lossy(&reply.stderr);
@@ -71,12 +70,10 @@ fn settings(folder: &Path) -> Result<Json, String> {
 
 /// The host of the Rust compiler in the project.
 fn host(folder: &Path) -> Result<String, String> {
-    let reply = cargo()
-        .args(["-Zunstable-options", "rustc", "--print", "host-tuple"])
-        .env("RUSTC_BOOTSTRAP", "1")
-        .current_dir(folder)
-        .output()
-        .map_err(|why| why.to_string())?;
+    let mut command = cargo();
+    command.args(["-Zunstable-options", "rustc", "--print", "host-tuple"]);
+    command.env("RUSTC_BOOTSTRAP", "1").current_dir(folder);
+    let reply = output(&mut command).map_err(|why| why.to_string())?;
 
     if !reply.status.success() {
         return Err(String::from_utf8_lossy(&reply.stderr).into_owned());

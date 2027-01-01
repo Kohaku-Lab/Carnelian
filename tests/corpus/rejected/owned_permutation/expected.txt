@@ -1,0 +1,4 @@
+main.crn:11:5: type: assigning owned items is not supported yet unless the indices prove a swap
+   |
+11 |     cards[pick(keys)], cards[pick(keys)] = cards[pick(keys)], cards[pick(keys)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

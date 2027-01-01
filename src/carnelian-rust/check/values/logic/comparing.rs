@@ -25,10 +25,6 @@ impl Checker {
             _ => {}
         }
 
-        if let Some(kind) = self.compared_by(op, &left, &right, span) {
-            return kind;
-        }
-
         let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
         if is_equality && [&left, &right].iter().any(|one| matches!(one.kind, ExprKind::Nothing)) {
             let write = if op == Comparison::Equal { "x is None" } else { "x is not None" };
@@ -37,15 +33,11 @@ impl Checker {
             return ExprKind::Broken;
         }
 
-        // Wrap a single member for comparison with its union or optional type.
-        let target = [&left.ty, &right.ty].into_iter().find(|ty| {
-            ty.bare().union().is_some()
-                || matches!(ty, Type::Maybe(_)) && left.ty.bare() == right.ty.bare()
-        });
-        let (left, right) = match target.cloned() {
-            Some(ty) if is_equality => (fitted(left, &ty), fitted(right, &ty)),
-            _ => (left, right),
-        };
+        let (left, right) = if is_equality { self.as_cases(left, right) } else { (left, right) };
+
+        if let Some(kind) = self.compared_by(op, &left, &right, span) {
+            return kind;
+        }
 
         let (left, right) = self.of_one_class(left, right);
         let has_equal = self.has_equal(&left.ty) && self.has_equal(&right.ty);
@@ -62,6 +54,36 @@ impl Checker {
 
         self.asks(&left.ty, Ask::Compared, span);
         Self::comparison(op, left, right)
+    }
+
+    /// Wrap a member before looking for `__eq__`: only two present values of the same case ask it.
+    fn as_cases(&mut self, left: Expr, right: Expr) -> (Expr, Expr) {
+        let (a, b) = (&left.ty, &right.ty);
+        let optional = matches!(a, Type::Maybe(_)) || matches!(b, Type::Maybe(_));
+        if a == b
+            || !optional
+                && a.union().is_none()
+                && b.union().is_none()
+                && !matches!((a, b), (Type::Class(..), Type::Class(..)))
+        {
+            return (left, right);
+        }
+
+        // Try both declared alternatives, lifting either when the other value may be absent.
+        // Numeric equality keeps its own widths: fitting a large integer to a float loses precision.
+        for base in [a.bare(), b.bare()] {
+            if base.is_number() && a.bare() != b.bare() {
+                continue;
+            }
+
+            let target = if optional { base.clone().or_none() } else { base.clone() };
+            let x = self.fit(left.clone(), &target);
+            let y = self.fit(right.clone(), &target);
+            if x.ty == target && y.ty == target {
+                return (x, y);
+            }
+        }
+        (left, right)
     }
 
     /// Two objects as those of one class, if one of them is of a kind of the other's.

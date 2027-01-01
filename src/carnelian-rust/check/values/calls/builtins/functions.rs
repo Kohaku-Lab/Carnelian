@@ -1,7 +1,7 @@
 //! Functions of the language.
 
 use crate::check::checker::Checker;
-use crate::check::values::calls::counts::many;
+use crate::check::values::calls::counts::optional;
 use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
@@ -37,27 +37,18 @@ impl Checker {
             return self.best_options(function, args, call);
         }
 
-        let is_right = match function {
-            Function::Min | Function::Max => !args.is_empty(),
-            _ => args.len() == written(function).split(", ").count(),
-        };
-
-        if !is_right {
-            let (name, written) = (function.name(), written(function));
-            let (count, given) = (many(written.split(", ").count()), many(args.len()));
-            let message = format!("`{name}` takes {count}, and gets {given}");
-            self.wrong_type(call.span, message, "what it takes", written.to_owned());
+        if !self.builtin_count(function, written(function), args.len(), call.span) {
             return self.not_called(args);
         }
 
-        let first = &args[0].value;
         match function {
             Function::Any | Function::All => {
-                let test = self.test(function == Function::All, first, call.span);
+                let test = self.test(function == Function::All, &args[0].value, call.span);
                 (test, Type::Bool)
             }
-            Function::List => self.new_list(first, call.span),
-            Function::Dict => self.new_dict(first, wanted, call.span),
+            Function::Base(code) => self.base_text(code, &args[0].value),
+            Function::List => self.new_list(&args[0].value, call.span),
+            Function::Dict => self.new_dict(&args[0].value, wanted, call.span),
             _ => self.call_values(function, args, call),
         }
     }
@@ -85,18 +76,25 @@ impl Checker {
         let takes_list = function == Function::Bytes
             || (matches!(function, Function::Min | Function::Max) && args.len() == 1);
 
-        let args = args.iter().map(|arg| &arg.value);
-        let given = args.map(|value| match function {
-            Function::Sum => {
-                let list = self.as_list(value);
-                self.all_widened(list)
+        let mut given = Vec::new();
+        for (i, arg) in args.iter().enumerate() {
+            let value = &arg.value;
+            if let (1, Some((name, ty))) = (i, optional(function)) {
+                let why = |got: &Type| format!("`{name}` takes {ty}, not {got}");
+                given.push(self.expected(value, &ty, why));
+                continue;
             }
-            _ if takes_list => self.as_list(value),
-            Function::BigInt => self.value_as(value, Some(&Type::BigInt)),
-            Function::Hash => super::numbers::hash_value(self.value(value)),
-            _ => self.value(value),
-        });
-        given.collect()
+
+            given.push(match function {
+                Function::Sum => self.sum_items(value),
+                Function::Int if args.len() == 2 => self.digits_in(value),
+                _ if takes_list => self.as_list(value),
+                Function::BigInt => self.value_as(value, Some(&Type::BigInt)),
+                Function::Hash => super::numbers::hash_value(self.value(value)),
+                _ => self.value(value),
+            });
+        }
+        given
     }
 
     /// `list(value)`, which is always a new list.
@@ -111,10 +109,10 @@ impl Checker {
     }
 
     /// The type of what a function of the language gives for a value of the type `first`.
-    fn what_it_gives(&self, function: Function, first: &Type) -> Type {
+    fn what_it_gives(&self, function: Function, first: &Type, count: usize) -> Type {
         match function {
             Function::Abs => first.clone(),
-            Function::Round if *first == Type::BigInt => Type::BigInt,
+            Function::Round if count == 2 || *first == Type::BigInt => first.clone(),
             Function::BigInt => Type::BigInt,
             Function::Clone => self.of_its_own(first),
             Function::Float => Type::Float,
@@ -144,7 +142,7 @@ impl Checker {
         }
         let args = match (function, args.as_slice()) {
             (Function::Int | Function::Float, [arg]) if matches!(arg.ty, Type::Distinct(..)) => {
-                let wanted = self.what_it_gives(function, &arg.ty);
+                let wanted = self.what_it_gives(function, &arg.ty, 1);
                 return self.scalar_inside(arg, wanted, call.span);
             }
 
@@ -157,7 +155,7 @@ impl Checker {
         };
 
         let first = args.first().map_or(Type::None, |arg| arg.ty.clone());
-        let gives = self.what_it_gives(function, &first);
+        let gives = self.what_it_gives(function, &first, args.len());
         if function == Function::Clone {
             self.check_iterator_copy(&first, call.span);
             self.copies_deeply(&gives, call.span);
@@ -168,6 +166,8 @@ impl Checker {
         }
         if function == Function::WriteBytes {
             self.path_and_bytes(&args, call.span);
+        } else if optional(function).is_some() {
+            self.right_value(function, &args[0]);
         } else {
             args.iter().for_each(|arg| self.right_value(function, arg));
         }
@@ -270,6 +270,7 @@ fn written(function: Function) -> &'static str {
         Function::Abs => "abs(x)",
         Function::All => "all(x > 0 for x in xs)",
         Function::Any => "any(x > 0 for x in xs)",
+        Function::Base(code) => super::numbers::base_call(code),
         Function::Bool => "bool(x)",
         Function::Dict => "dict(pairs)",
         Function::Divmod => "divmod(a, b)",

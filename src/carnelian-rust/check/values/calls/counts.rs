@@ -5,6 +5,7 @@ use crate::program::Expr;
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
 use crate::types::builtins::Function;
+use crate::types::Type;
 
 /// Whether a value alone does not tell its type: a `lambda`, `None`, and what is empty.
 pub fn says_no_type(value: &tree::Expr) -> bool {
@@ -16,7 +17,44 @@ pub fn says_no_type(value: &tree::Expr) -> bool {
     }
 }
 
+/// Optional trailing parameters of ordinary builtins, after the positional arguments.
+pub(super) fn optional(function: Function) -> Option<(&'static str, Type)> {
+    match function {
+        Function::Round => Some(("ndigits", Type::Int)),
+        Function::Int => Some(("base", Type::Int)),
+        _ => None,
+    }
+}
+
 impl Checker {
+    /// Checks the required positional arguments and any optional trailing value.
+    pub(super) fn builtin_count(
+        &mut self,
+        function: Function,
+        written: &str,
+        count: usize,
+        span: Span,
+    ) -> bool {
+        let required = written.split(", ").count();
+        let extra = optional(function);
+        if (required..=required + usize::from(extra.is_some())).contains(&count)
+            || matches!(function, Function::Min | Function::Max) && count > 0
+        {
+            return true;
+        }
+
+        let (takes, example) = match extra {
+            Some((name, _)) => {
+                let example = format!("{}, {name})", written.trim_end_matches(')'));
+                (format!("{required} or {} values", required + 1), example)
+            }
+            None => (many(required).to_string(), written.to_owned()),
+        };
+        let message = format!("`{}` takes {takes}, and gets {}", function.name(), many(count));
+        self.wrong_type(span, message, "what it takes", example);
+        false
+    }
+
     /// Checks names before arity, with dict literals as the repair for named entries.
     pub fn wrong_keywords(&mut self, function: Function, args: &[tree::Arg], span: Span) -> bool {
         let first = args.iter().find_map(|arg| arg.name.as_ref());
@@ -38,10 +76,14 @@ impl Checker {
             return true;
         }
 
+        let trailing = optional(function).map(|(name, _)| name);
         let options: &[&str] = match function {
             Function::Sorted => &["key", "reverse"],
             Function::Min | Function::Max => &["key", "default"],
             Function::Enumerate => &["start"],
+            _ if trailing.is_some() && args.len() == 2 && args[0].name.is_none() => {
+                trailing.as_slice()
+            }
             Function::Print => return false,
             _ => return self.has_keyword(function.name(), args),
         };

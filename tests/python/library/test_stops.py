@@ -27,6 +27,8 @@ STOPS = {
     "log(0.0)": "too large",
     "exp(1000.0)": "too large",
     "float(floor(nan))": "",
+    "float(trunc_div(1, 0))": "division by zero",
+    "float(trunc_div(-9223372036854775808, -1))": "",
     "float(factorial(-1))": "no factorial",
     "float(factorial(21))": "",
     "seconds(-1).total_seconds()": "never negative",
@@ -129,7 +131,7 @@ from std.diff import unified_diff
 from std.env import program, variable_or
 from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify
-from std.math import exp, factorial, floor, inf, log, nan, sqrt
+from std.math import exp, factorial, floor, inf, log, nan, sqrt, trunc_div
 from std.path import with_name, with_suffix
 from std.process import run
 from std.random import choice, randint, sample

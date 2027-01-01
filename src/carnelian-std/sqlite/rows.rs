@@ -53,7 +53,7 @@ impl Session {
     pub fn rows<T: FromSqlite>(&self, query: &Query, extra: bool) -> Result<Vec<T>, Error> {
         let mut stmt = self.prepare(query, true)?;
         let mut rows = stmt.raw_query();
-        let Some(first) = rows.next()? else {
+        let Some(first) = rows.next().map_err(|e| self.failure(e))? else {
             drop(rows);
             columns::<T>(&stmt, extra)?;
             return Ok(Vec::new());
@@ -61,7 +61,7 @@ impl Session {
 
         let columns = columns::<T>(first.as_ref(), extra)?;
         let mut items = vec![T::from_sqlite(&Row { row: first, columns: &columns, number: 1 })?];
-        while let Some(row) = rows.next()? {
+        while let Some(row) = rows.next().map_err(|e| self.failure(e))? {
             items.push(T::from_sqlite(&Row { row, columns: &columns, number: items.len() + 1 })?);
         }
         Ok(items)

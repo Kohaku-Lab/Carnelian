@@ -115,7 +115,9 @@ impl Checker {
         if let Some(value) = self.unit_value(name, span) {
             return value;
         }
-        self.no_value(name, span);
+        if !self.missing_import(name) {
+            self.no_value(name, span);
+        }
         self.broken()
     }
 

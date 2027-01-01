@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::check::checker::Checker;
+use crate::check::declarations::params::borrowed_when_plain;
 use crate::diagnostics::Kind;
 use crate::source::Span;
 use crate::syntax::tree::{self, Generic, TypeForm, TypeName};
@@ -65,6 +66,9 @@ impl Checker {
             return None;
         }
 
+        if self.missing_import(&name.text) {
+            return None;
+        }
         if let Some(why) = other_python_error(&name.text) {
             let message = format!("`{}` cannot stand above an error of your own: {why}", name.text);
             let write = "(Exception)".to_owned();
@@ -90,7 +94,7 @@ impl Checker {
     ) -> Type {
         let takes = written.args.iter().map(|one| {
             let ty = self.type_of(one);
-            let is_open = matches!(ty.bare(), Type::Param(_));
+            let is_open = borrowed_when_plain(&ty);
             Taken { ty, is_open, is_own: false }
         });
         let takes: Vec<Taken> = takes.collect();

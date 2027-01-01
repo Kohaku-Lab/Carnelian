@@ -69,6 +69,8 @@ pub struct Head {
 pub struct Checker {
     /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
+    /// Functions that return an unchanged scalar argument without seeing the caller's objects.
+    pub projections_of_inputs: HashMap<String, usize>,
     /// Registered handlers whose request or response is handed over whole.
     pub handoffs: HashSet<String>,
     /// Async functions whose suspended states may move between workers.
@@ -199,8 +201,6 @@ pub struct Checker {
     pub entered: Vec<Entered>,
     /// Whether the function is a test.
     pub is_in_test: bool,
-    /// The value behind the `with` at hand.
-    pub with_value: Span,
     /// How many blocks are around this line.
     pub depth: usize,
     /// The loops around this line, from the outside in.
