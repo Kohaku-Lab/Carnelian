@@ -16,6 +16,10 @@ impl Expr {
     /// Whether this reads an object as one of the class that the program asked it for.
     pub fn is_kind_read(&self) -> bool {
         let ExprKind::Known(of) = &self.kind else { return false };
+        if of.ty.error_family().is_some() {
+            return self.ty.error_family().is_some()
+                || matches!(&self.ty, Type::Rust(one) if one.path == "crn::ParseError");
+        }
         matches!((&of.ty, &self.ty), (Type::Class(one, _), Type::Class(other, _)) if one != other)
     }
 

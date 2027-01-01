@@ -136,6 +136,7 @@ impl<'a> Plain<'a> {
     ) -> Vec<StmtKind> {
         let errors: Vec<String> = handlers.iter().flat_map(|one| one.errors.clone()).collect();
         self.caught.insert(number, errors.clone());
+        self.keep_open_errors(number, handlers);
         let cases = errors
             .iter()
             .map(|error| (self.case_in(number, error), self.caught_type(handlers, error)));
@@ -178,18 +179,26 @@ impl<'a> Plain<'a> {
     /// The lines of an `except`, once for each error that it is for: there it is known which one it is.
     pub(super) fn handler(&mut self, number: usize, one: &'a Caught) -> Vec<Arm> {
         let names: Vec<Slot> = one.body.iter().filter_map(|line| same(line, one.into)).collect();
-        let around = self.exact.clone();
+        let around = self.payloads.exact.clone();
 
         let arms = one.errors.iter().map(|error| {
             for slot in names.iter().chain([&one.into]) {
-                self.exact.insert(*slot, error.clone());
+                let held = self.borrowed_payload(number, error).is_some();
+                let ty = if held { crate::types::builtins::ROOT_ERROR } else { error };
+                self.payloads.exact.insert(*slot, ty.to_owned());
             }
+            self.payloads.carriers.remove(&one.into);
+            let concrete = one.concrete.iter().find(|(key, _)| key == error);
+            if let Some([ty]) = concrete.and_then(|(_, ty)| ty.alternatives()) {
+                self.payloads.carriers.insert(one.into, ty.clone());
+            }
+
             let (case, name) = (self.case_in(number, error), self.names.of(one.into));
             let pattern = format!("{}::{case}({name})", tried(number));
             Arm { pattern, guard: None, body: self.lines(&one.body) }
         });
         let arms = arms.collect();
-        self.exact = around;
+        self.payloads.exact = around;
         arms
     }
 }

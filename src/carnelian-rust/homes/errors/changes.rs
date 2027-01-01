@@ -1,12 +1,16 @@
 //! What cannot change, because something else has it, too.
 
+use crate::check::original_error;
+use crate::contracts::Use;
 use crate::diagnostics::{Diagnostic, Kind};
+use crate::homes::choosing::{Uses, Want};
 use crate::homes::errors::lines::Lines;
-use crate::homes::errors::same::{as_above, errors, Same};
+use crate::homes::errors::same::{as_above, errors, projection, Same};
 use crate::homes::reach::Reach;
 use crate::program::{Ask, Lacking, Program};
 use crate::source::SourceFile;
 use crate::steps::{Body, Slot};
+use crate::types::Type;
 
 /// The changes of errors that something else has. What a function keeps and raises, and what it changes, is noted for
 /// the other ones.
@@ -19,6 +23,7 @@ pub fn changes(
     let mut found = Vec::new();
     for (_, body) in bodies {
         let lines = Lines::new(&body.lines);
+        originals(body, &lines, &mut found);
         for one in errors(body, &lines, reach) {
             let all =
                 one.changed.iter().filter_map(|change| refused(file, body, &lines, &one, *change));
@@ -27,6 +32,32 @@ pub fn changes(
         }
     }
     found
+}
+
+/// Uses of a borrowed payload that require an owned value, including an optional value.
+fn originals(body: &Body, lines: &Lines, found: &mut Vec<Diagnostic>) {
+    let mut borrowed = vec![false; body.slots.len()];
+    for line in &lines.all {
+        if let Some((_, into)) = projection(body, &line.step) {
+            borrowed[into] = true;
+        }
+        for (slot, want) in Uses::of(body, &line.step).wants {
+            if !borrowed[slot] {
+                continue;
+            }
+
+            match want {
+                Want::Use(Use::Keep | Use::Take | Use::Reuse) => {}
+                Want::Name(into) if matches!(body.slots[into].ty, Type::Maybe(_)) => {}
+                Want::Name(into) => {
+                    borrowed[into] = true;
+                    continue;
+                }
+                _ => continue,
+            }
+            found.extend(original_error(&body.slots[slot].ty, line.span));
+        }
+    }
 }
 
 /// What is said of a change that something else would not see.
@@ -85,10 +116,16 @@ fn other_class(body: &Body, lines: &Lines, one: &Same, slot: Slot) -> Option<Dia
 
 /// The line that gives it another name, where one of the two is used after the other one changed.
 fn other_name(body: &Body, lines: &Lines, one: &Same, (slot, at): (Slot, usize)) -> Option<usize> {
+    let mut alias = lines.all.iter().filter_map(|line| projection(body, &line.step));
+    let root = alias.find(|(_, into)| *into == slot).map(|(root, _)| root);
     let is_used = |other: Slot| {
+        if Some(other) == root {
+            return false;
+        }
         let mut later = one.used.iter().filter(|(used, _)| *used == other);
         later.any(|(_, line)| *line != at && lines.is_before(at, *line, &one.begins))
     };
+
     let is_there = |other: Slot| {
         let mut named = one.named.iter().filter(|(named, _)| *named == other);
         body.slots[other].given.is_some()
@@ -102,6 +139,9 @@ fn other_name(body: &Body, lines: &Lines, one: &Same, (slot, at): (Slot, usize))
 /// Notes for the other functions that this one keeps an error that it raises, or changes one that it got.
 fn note(program: &mut Program, file: &SourceFile, body: &Body, lines: &Lines, one: &Same) {
     let Some(class) = one.slots.iter().find_map(|slot| body.slots[*slot].ty.key()) else { return };
+    if crate::types::builtins::family(class).is_some() {
+        return;
+    }
     let top = program.top_of(class).map_or(class, |top| top.path.as_str()).to_owned();
 
     let goes_on = |kept: &&usize| {

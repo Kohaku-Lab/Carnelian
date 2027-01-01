@@ -19,5 +19,5 @@ mod opening;
 mod sources;
 
 pub(super) use closures::suspends;
-pub use errors::Raises;
+pub use errors::{Payloads, Raises};
 pub use leaving::Frame;

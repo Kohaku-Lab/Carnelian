@@ -276,7 +276,7 @@ impl Checker {
 }
 
 /// The default `message: str = ""` field of an error class declared without fields.
-fn error_message_field(span: crate::source::Span) -> Param {
+pub(super) fn error_message_field(span: crate::source::Span) -> Param {
     let value = Expr { kind: ExprKind::Text(String::new()), ty: Type::Str, span };
     Param {
         mode: Mode::Read,

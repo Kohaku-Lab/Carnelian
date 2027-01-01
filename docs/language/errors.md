@@ -1,6 +1,16 @@
 # Errors
 
-A function lists the errors it can pass to its caller after `raise`.
+Write `raise` in the first line of a function that can pass an error to its caller. This means
+`raise Exception`: any error can come back. A function without `raise` must handle its errors itself.
+
+```python
+def halve_even(n: int) -> int raise:
+    if n % 2:
+        raise ValueError(f"{n} is odd")
+    return n // 2
+```
+
+To tell the caller which errors can come back, list them after `raise`:
 
 ```python
 class ConfigError(Exception):
@@ -118,6 +128,22 @@ handles all errors. A bare `raise` passes on the current error. `raise Other() f
 `str(error)` is that message, or the class with its fields, as in `Low(level=-3)`, unless the class has a `__str__`.
 After `raise Low()` with no message it is empty, as in Python. A program that stops with such an error names its class.
 
+The name after `as` holds the error itself. You can print it, pass it on or use its fields.
+If more than one class can arrive, read a field they share with the same type, or test the class first:
+
+```python
+def describe(path: str) -> str:
+    try:
+        return str(load_port(path))
+    except (ConfigError, ParseError) as error:
+        if isinstance(error, ParseError):
+            return error.message
+        return f"configuration: {error}"
+```
+
+`except Exception as error` covers any remaining errors. A call declared with just `raise` may return
+an error you do not know about, so put handlers for individual classes before `except Exception`.
+
 ### Errors are values
 
 `raise` takes an error value, whether it comes from a name, a field or a call. The function must list its type or a
@@ -138,8 +164,24 @@ The cause replaces any previous cause. Even `raise problem from problem` adds a 
 not a cycle. `from None` clears the cause. Changing a field of `problem` later in `finally` does not change the
 value already raised.
 
-Rust errors such as `IoError` can be raised or used as a cause. They cannot yet store a cause supplied with `from`:
-write `raise problem` or `raise ConfigError("cannot read configuration") from problem`.
+An `Exception` can be a parameter, a field or a list item. The same spelling on a function type,
+`(str) -> int raise`, admits a callback that can raise any error and one that cannot fail.
+
+A function declared with `raise` returns a Rust `Result` whose error is `crn::Exception`. It keeps the
+original payload, even a Rust error such as `IoError`, and can carry a cause supplied with `from`.
+For example, `raise io from problem` can pass both on. Writing `raise IoError` in the first line instead
+keeps the original `std::io::Error` result type. That type has nowhere to store a replacement cause:
+write `raise io` or declare an error of your own and use `raise ConfigError("cannot read") from io`.
+
+When a call can raise any error, `except IoError as io` lets you read the original I/O failure, even
+if another name still holds it. A bare `raise` or `raise io` can pass it on with `raise Exception` in
+the first line. A concrete Rust result needs the original rather than a borrow. If the error may be
+shared and cannot be copied, `check` asks for `raise Exception` instead.
+
+A handler borrows the actual error. Updating a field or calling a method that changes it requires
+exclusive access. For example, if you put an error in a list and then change it, `check` points to
+the earlier use. If the list belongs to another function and the compiler cannot tell whether it
+still holds the error, the program stops at the update rather than changing a copy.
 
 ### Error subclasses
 
@@ -191,9 +233,12 @@ def count(text: str) -> int raise BadCount:
     return len(text)
 ```
 
-That says what Python catches it as, once it is exported. In Carnelian it is an error like any other: raise and catch
-`BadCount`, and not `ValueError`, which does not compile there. `KeyError` and `OSError` write their text in another way,
-so they cannot stand there. A class of your own that is called `ValueError` is the one that counts.
+You can raise and catch all four directly. `except ValueError` catches `BadCount` and `ParseError`,
+including the error from `int("abc")`. A class of your own with the name `ValueError` takes precedence.
+`KeyError` and `OSError` have other message formats and are not built in.
+
+`IndexError` is for errors a function raises explicitly. An out-of-range subscript stops the program;
+`except IndexError` cannot catch it.
 
 Change an error (`error.code += 1`) before you store it in a list or a field, use it in a `lambda` or give it a second name.
 Each of these has a copy of its own, so a later change would be lost, and does not compile.

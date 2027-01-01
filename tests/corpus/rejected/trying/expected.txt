@@ -57,16 +57,10 @@ main.crn:77:5: type: this says no error, and stands in no `except`
    |     ^^^^^
    = say which: raise SomeError(...)
 
-main.crn:84:21: name: str has no `name`
+main.crn:84:21: name: Exception[Missing, Closed] has no `name`
    |
 84 |         print(error.name)
    |                     ^^^^
-
-main.crn:85:9: type: nobody knows which of several errors goes on here
-   |
-85 |         raise
-   |         ^^^^^
-   = write one for each: except OneError:
 
 main.crn:92:32: type: `from` needs an error, and this is str
    |

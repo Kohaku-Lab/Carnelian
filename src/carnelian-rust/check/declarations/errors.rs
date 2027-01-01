@@ -1,12 +1,13 @@
 //! Which classes are errors, and which errors a function may raise.
 
-use crate::check::checker::Checker;
-use crate::diagnostics::{Diagnostic, Kind};
+use crate::check::checker::{Checker, Head};
+use crate::check::declarations::classes::error_message_field;
+use crate::diagnostics::Kind;
 use crate::source::Span;
 use crate::syntax::tree::{Item, Name, TypeName};
-use crate::types::builtins::{ERRORS, PYTHON_ERRORS};
+use crate::types::builtins::{family, ERRORS, PYTHON_ERRORS, ROOT_ERROR};
 use crate::types::rust::error_name;
-use crate::types::short;
+use crate::types::{short, ClassName, Type};
 
 /// The class that every error is a kind of.
 const BASE: &str = "Exception";
@@ -36,6 +37,29 @@ impl Checker {
             let Item::Class(one) = item else { continue };
             let above = one.bases.iter().find_map(|base| self.python_error(&base.name.text));
             self.above_errors.extend(above.map(|above| (one.name.text.clone(), above)));
+        }
+    }
+
+    /// The built-in error constructors, under the same canonical names in every file.
+    pub fn builtin_errors(&mut self) {
+        let names = std::iter::once(BASE).chain(self.python_names.iter().copied());
+        for name in names {
+            let path = format!("crn::{name}");
+            let class = ClassName::of(&path, true, &Default::default());
+            let head = Head {
+                params: vec![error_message_field(Span::default())],
+                written: vec!["message: str".into()],
+                gives: Type::Class(class.clone(), Vec::new()),
+                is_class: true,
+                is_error: true,
+                ..Head::default()
+            };
+
+            self.near.insert(name.to_owned(), path.clone());
+            self.classes.insert(path.clone());
+            self.errors.insert(path.clone());
+            self.class_names.insert(path.clone(), class);
+            self.heads.insert(path, head);
         }
     }
 
@@ -72,7 +96,9 @@ impl Checker {
 
     /// Whether `error` is one of those that `declared` stands for: this one, or a kind of it.
     pub fn covers(&self, declared: &str, error: &str) -> bool {
-        self.is_kind_of(error, declared)
+        declared == ROOT_ERROR
+            || family(declared).is_some_and(|name| self.kind_in_python(error) == Some(name))
+            || self.is_kind_of(error, declared)
     }
 
     /// Whether what stands for one of these may be the other one as well.
@@ -83,6 +109,11 @@ impl Checker {
     /// Notes that an error goes by the name of one above it, or is told apart there.
     pub fn error_by(&mut self, below: &str, above: &str) {
         if below == above {
+            return;
+        }
+        if family(above).is_some() {
+            let parents: Vec<_> = self.classes_above(below).cloned().collect();
+            self.kinds.asked.used.extend(parents);
             return;
         }
         let line = self.classes_above(below).take_while(|one| *one != above).cloned();
@@ -183,10 +214,6 @@ impl Checker {
         if self.missing_import(&name.text) {
             return false;
         }
-        if let Some(above) = self.python_error(&name.text) {
-            self.only_above(name.span, above, None);
-            return false;
-        }
 
         if self.classes.contains(&full) {
             let message = format!("`{}` is no error, and only an error is raised", name.text);
@@ -199,26 +226,6 @@ impl Checker {
             self.unknown(name.span, message, &name.text, names);
         }
         false
-    }
-
-    /// A call of an error base that does not have its own constructor.
-    pub fn called_error_base(&mut self, name: &str, callee: Span, call: Span) -> bool {
-        let Some(above) = self.python_error(name) else { return false };
-        let given = self.own_source.text.get(callee.end..call.end).map(str::to_owned);
-        self.only_above(call, above, given.as_deref());
-        true
-    }
-
-    /// Says that an error of Python only stands above one of the program, which `made` would make.
-    pub fn only_above(&mut self, span: Span, above: &str, made: Option<&str>) {
-        let own = above.replace("Error", "");
-        let message =
-            format!("`{above}` is one of Python, and an error of your own can be a kind of it");
-        let wrong = Diagnostic::new(Kind::Error, span, message);
-        let wrong = wrong.or("make one", format!("class Bad{own}({above}):"));
-
-        let raised = format!("raise Bad{own}{}", made.unwrap_or_default());
-        self.found.push(wrong.or("and use that", raised));
     }
 }
 

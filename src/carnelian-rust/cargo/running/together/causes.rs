@@ -19,6 +19,9 @@ fn key(here: &Path, name: &str) -> String {
 /// Adds what one file knows about the causes of each error.
 pub fn note(all: &mut Causes, program: &Program, here: &Path) {
     all.include(&program.causes, |one| key(here, one));
+    let own = &program.causes;
+    let stored = own.caused.intersection(&own.cleared).filter(|name| own.local.contains_key(*name));
+    all.caused.extend(stored.map(|name| key(here, name)));
 }
 
 /// Gives a file the errors of the whole project that stay on one thread.
@@ -34,8 +37,13 @@ pub fn share(all: &mut Causes, program: &mut Program, here: &Path) {
     }
 
     for name in program.causes.edges.keys() {
-        if let Some(path) = all.local.get(&key(here, name)) {
+        let identifier = key(here, name);
+        if let Some(path) = all.local.get(&identifier) {
             program.causes.local.insert(name.clone(), path.clone());
+        }
+        if all.caused.contains(&identifier) {
+            program.causes.caused.insert(name.clone());
+            program.causes.cleared.insert(name.clone());
         }
     }
 

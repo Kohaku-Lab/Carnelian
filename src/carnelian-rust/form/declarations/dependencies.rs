@@ -63,6 +63,17 @@ fn mentions_parse(function: &Function) -> bool {
         || function.params.iter().any(|p| p.ty.has(&mentions))
 }
 
+impl Program {
+    /// The path to this module's parse failure, using the public name when it exports one.
+    pub fn parse_path(&self) -> &'static str {
+        if self.all_functions().any(|(f, _)| mentions_parse(f)) {
+            "ParseError"
+        } else {
+            "crn::ParseError"
+        }
+    }
+}
+
 impl File<'_> {
     /// Finishes the module after all declarations and bodies have recorded their helpers.
     pub fn dependencies(&mut self, result: &mut Module, source: &SourceFile) {

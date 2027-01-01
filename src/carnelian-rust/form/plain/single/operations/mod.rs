@@ -43,7 +43,15 @@ impl Plain<'_> {
             ("as", _) => {
                 let Some(into) = into else { return self.no_rust("conversion without a result") };
                 let x = self.given(line, 0);
-                self.converted_slot(x, &body.slots[args[0]].ty, &body.slots[into].ty)
+                let source = &body.slots[args[0]];
+                let target = &body.slots[into].ty;
+                if matches!(source.kind, crate::steps::Kind::Error(_))
+                    && target.error_family().is_some()
+                {
+                    let names = self.errors_in(args[0]);
+                    return self.as_above(&names[0], target.key().unwrap(), x);
+                }
+                self.converted_slot(x, &source.ty, target)
             }
 
             ("stored", _) => match into {

@@ -8,6 +8,7 @@ impl Checker {
     /// The classes of other files that are known here.
     pub fn others(&self) -> Vec<Class> {
         let all = self.classes.iter().filter(|name| name.contains("::"));
+        let all = all.filter(|name| crate::types::builtins::family(name).is_none());
         let all = all.filter_map(|name| Some((name, self.heads.get(name)?)));
 
         let made = all.map(|(name, head)| Class {

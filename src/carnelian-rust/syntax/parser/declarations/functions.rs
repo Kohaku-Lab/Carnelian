@@ -65,10 +65,7 @@ impl Parser {
             false => None,
         };
 
-        let mut raises = Vec::new();
-        if self.eat_raise() {
-            raises = self.list(":", |parser| parser.name("the error"))?;
-        }
+        let raises = self.error_clause(true)?;
 
         Ok(Function {
             is_async,

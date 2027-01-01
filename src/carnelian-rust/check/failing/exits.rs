@@ -3,9 +3,21 @@
 use crate::check::checker::Checker;
 use crate::check::flow::State;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::Exit;
+use crate::program::{ErrorValue, Exit, ExprKind, Role, VarId};
 use crate::source::Span;
-use crate::types::said;
+use crate::types::builtins::{family, ROOT_ERROR};
+use crate::types::{said, Type};
+
+/// A borrowed native payload cannot supply an owned value unless it can be copied.
+pub fn original_error(ty: &Type, span: Span) -> Option<Diagnostic> {
+    let Type::Rust(one) = ty.bare() else { return None };
+    if one.is_clone || one.is_copy || one.path == "crn::ParseError" {
+        return None;
+    }
+    let message = format!("`{ty}` may be shared; this needs the original error");
+    let wrong = Diagnostic::new(Kind::Type, span, message);
+    Some(wrong.or("keep the shared error in the first line", "raise Exception"))
+}
 
 /// A `try`, while its lines are read.
 pub struct Catching {
@@ -22,6 +34,8 @@ pub struct Catching {
 
     /// The errors that came, each once.
     pub came: Vec<String>,
+    /// Narrowed types arriving inside an existing carrier.
+    pub forwarded: Vec<String>,
     /// The concrete instantiation of each generic crate error reaching this block.
     pub concrete: Vec<(String, crate::types::Type)>,
     /// What is known where one of them is raised.
@@ -35,6 +49,129 @@ pub struct Catching {
 }
 
 impl Checker {
+    /// The concrete generic Rust payloads of this handler.
+    pub fn handler_payloads(&self, errors: &[String]) -> Vec<(String, Type)> {
+        self.tries
+            .last()
+            .into_iter()
+            .flat_map(|t| &t.concrete)
+            .filter(|(name, _)| errors.contains(name))
+            .cloned()
+            .collect()
+    }
+
+    /// A typed handler of an open error keeps the carrier and a proof of the payload type.
+    pub fn shared_payloads(&self, came: &[String], errors: &[String]) -> Vec<(String, Type)> {
+        let shared = |name: &String| {
+            let open = |base: &String| family(base).is_some() && self.covers(base, name);
+            let forwarded = self
+                .tries
+                .last()
+                .is_some_and(|one| one.forwarded.iter().any(|given| self.may_meet(name, given)));
+            if family(name).is_some() || !(forwarded || came.iter().any(open)) {
+                return None;
+            }
+
+            let ty = self.error_type(name)?;
+            if matches!(&ty, Type::Rust(one) if one.path == "crn::ParseError") {
+                return None;
+            }
+            let root = Type::Class(self.class_names[ROOT_ERROR].clone(), vec![ty]);
+            Some((name.clone(), root))
+        };
+        errors.iter().filter_map(shared).collect()
+    }
+
+    /// A field shared by every concrete error still possible at this point.
+    pub fn error_field(&self, of: &Type, name: &str) -> Option<Option<Type>> {
+        if matches!(of, Type::Rust(one) if one.path == "crn::ParseError") {
+            return Some((name == "message").then_some(Type::Str));
+        }
+        let types = of.alternatives()?;
+        let field = |one: &Type| self.field_type(one, name);
+        let first = field(types.first()?);
+        Some(first.filter(|ty| types.iter().skip(1).all(|one| field(one).as_ref() == Some(ty))))
+    }
+
+    /// The original handle with a proof of the type selected by `except`.
+    pub fn borrowed_error(&mut self, name: &crate::syntax::tree::Name, ty: &Type) -> (VarId, bool) {
+        let var = self.variable(&name.text, ty.clone(), Role::Item, name.span);
+        self.name_var(name, var);
+        if let Some(place) = crate::check::flow::canonical_place(&self.local(var, name.span)) {
+            let member = ty.alternatives().and_then(|types| types.first()).cloned();
+            self.state.known.entry(place).or_default().kind = member;
+        }
+        (var, false)
+    }
+
+    /// Which alternatives can reach their destination still inside the carrier.
+    pub fn destination(&mut self, exit: Exit, names: &[String], shared: bool, span: Span) -> bool {
+        let target = self.tries.iter_mut().find(|one| Exit::Try(one.number) == exit);
+        if let Some(one) = target {
+            one.forwarded.extend_from_slice(names);
+            return true;
+        }
+
+        let mut carries = true;
+        for name in names {
+            if self.raises.iter().any(|to| family(to).is_some() && self.covers(to, name)) {
+                continue;
+            }
+
+            carries = false;
+            if shared {
+                if let Some(ty) = self.error_type(name) {
+                    self.found.extend(original_error(&ty, span));
+                }
+            }
+        }
+        carries
+    }
+
+    /// The error and the alternatives it still has when raised, with or without a new cause.
+    pub fn sent_error(&mut self, error: &mut ErrorValue, replace: bool) -> Exit {
+        let exit = self.raised_exit(error);
+        let span = error.value.span;
+        let value = &error.value;
+        let source = match &value.kind {
+            ExprKind::Known(of) if of.ty.error_family().is_some() => Some(of.as_ref()),
+            _ if value.ty.alternatives().is_some() => Some(value),
+            _ if replace && matches!(value.ty, Type::Rust(_)) => None,
+            _ => return exit,
+        };
+
+        let members = value.ty.alternatives().unwrap_or(std::slice::from_ref(&value.ty));
+        let names: Vec<_> = members.iter().filter_map(|ty| self.exception_name(ty)).collect();
+        let shared = source
+            .is_some_and(|of| of.ty.alternatives().is_none() || self.caught.iter().any(|c| c.open));
+        if self.destination(exit, &names, shared, span) {
+            let ty = Type::Class(self.class_names[ROOT_ERROR].clone(), members.to_vec());
+            error.value = self.as_any(source.unwrap_or(value).clone(), &ty);
+            error.name = ROOT_ERROR.to_owned();
+        }
+        exit
+    }
+
+    /// The destination of a checked error, including a concrete Rust instantiation.
+    pub fn raised_exit(&mut self, error: &ErrorValue) -> Exit {
+        let span = error.value.span;
+        let ty = &error.value.ty;
+        let Some(types) = ty.alternatives() else {
+            if matches!(ty, Type::Rust(one) if !one.args.is_empty()) {
+                self.reaching_error(error.name.clone(), ty.clone(), span);
+            }
+            return self.exit_for(std::slice::from_ref(&error.name), span);
+        };
+
+        let names: Vec<_> = types.iter().filter_map(|one| self.exception_name(one)).collect();
+        for (one, name) in types.iter().zip(&names) {
+            if matches!(one, Type::Rust(foreign) if !foreign.args.is_empty()) {
+                self.reaching_error(name.clone(), one.clone(), span);
+            }
+        }
+        self.exit_for(&names, span)
+    }
+
     /// Where these errors go that are raised at `span`. When they go to several places, or to a caller
     /// who does not know of them, that is said.
     pub fn exit_for(&mut self, errors: &[String], span: Span) -> Exit {

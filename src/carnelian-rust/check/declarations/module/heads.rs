@@ -43,6 +43,7 @@ impl Checker {
 
         self.errors_below(&module.items);
         self.name_classes();
+        self.builtin_errors();
         for item in &module.items {
             if let Item::Class(one) = item {
                 let open = self.type_params(&one.generics);

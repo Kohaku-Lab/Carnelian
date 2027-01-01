@@ -10,6 +10,17 @@ use crate::steps::{Body, Line, Make, Slot, Step, Way};
 /// Joins the possible earlier errors of each cleanup with its other locality constraints.
 pub fn contexts(program: &mut Program, bodies: &[(String, Body)], found: &mut Vec<Diagnostic>) {
     for (_, body) in bodies {
+        for slot in &body.slots {
+            if let crate::steps::Kind::Error(errors) = &slot.kind {
+                for name in errors {
+                    register(program, name);
+                }
+            }
+            if let Some(name) = slot.ty.key() {
+                register(program, name);
+            }
+        }
+
         visit(program, body, &body.lines, found);
     }
     program.needs.parse_history |= program.causes.edges.contains_key("ParseError");
@@ -18,6 +29,14 @@ pub fn contexts(program: &mut Program, bodies: &[(String, Body)], found: &mut Ve
     let local = program.causes.edges.keys().any(|name| program.causes.local.contains_key(name));
     program.needs.local_history |= local;
     program.needs.recorded |= program.causes.records();
+}
+
+/// Built-in error families carry the entire local history of a cleanup.
+fn register(program: &mut Program, name: &str) {
+    if let Some(family) = crate::types::builtins::family(name) {
+        program.causes.local.insert(name.to_owned(), family.to_owned());
+        program.causes.edges.entry(name.to_owned()).or_default();
+    }
 }
 
 /// The error at one exit, after handling all catches inside these lines.

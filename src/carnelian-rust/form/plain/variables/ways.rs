@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use crate::form::plain::variables::begins::{params, Begins};
 use crate::form::plain::variables::seen::{fills, uses};
 use crate::homes::{backwards, Graph, Held, Home, Homes};
-use crate::steps::{Body, Slot, Step};
+use crate::steps::{Body, Link, Slot, Step};
 
 /// For each slot, whether its variable needs `mut`: it gets a value where it may have one already, or
 /// somebody borrows it to change what it has itself.
@@ -62,7 +62,21 @@ pub fn changing(
             }
         }
     }
+
+    changed_errors(body, &graph, &mut changing);
     changing
+}
+
+/// The carrier must also be mutable for a field written through its narrowed name.
+fn changed_errors(body: &Body, graph: &Graph, changing: &mut [bool]) {
+    for line in &graph.lines {
+        let Step::Name { into, place } = &line.step else { continue };
+        if matches!(&place.path[..], [Link::Known])
+            && body.slots[place.root].ty.error_family().is_some()
+        {
+            changing[place.root] |= changing[*into];
+        }
+    }
 }
 
 /// Mutable loans except for the implicit publication of a comprehension item.

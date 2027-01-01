@@ -44,12 +44,6 @@ main.crn:64:16: error: `ConfigError` does not cover every `AppError`
    |                ^^^^^^^
    = say what happens to the others: except AppError:
 
-main.crn:73:12: type: an `except` finds out whether this is `ConfigError`
-   |
-73 |         if isinstance(e, ConfigError):
-   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = put one before this one: except ConfigError as e:
-
 main.crn:90:15: type: this function may raise `AppError`, which the expected function type does not allow
    |
 90 |     print(run(fails), ConfigError(4))

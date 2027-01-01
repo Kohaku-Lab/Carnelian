@@ -43,7 +43,7 @@ try 1:
   make t6 = Text("fine")
   put text = t6
 except Low, High in error7:
-  call t8 = Says(error7)
+  call t8 = As(error7)
   name error = t8
   make t9 = Text("both: ")
   call t10 = Builtin(Str)(error)

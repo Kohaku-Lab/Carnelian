@@ -28,7 +28,7 @@ pub(super) fn raising(raises: &[String]) -> String {
 /// The name of something as a message says it: what is in another file has its own name, and what is in
 /// a crate has the path to it.
 pub fn said(name: &str) -> &str {
-    if in_file(name) {
+    if in_file(name) || crate::types::builtins::family(name).is_some() {
         short(name)
     } else {
         name

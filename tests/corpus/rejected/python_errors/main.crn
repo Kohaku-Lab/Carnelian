@@ -1,4 +1,4 @@
-# An error of Python only stands above one of the program.
+# A built-in error covers its subclasses, not the other way around.
 class BadCount(ValueError):
     pass
 

@@ -104,13 +104,19 @@ impl Plain<'_> {
             let mut classes = self.program.classes.iter().chain(&self.program.others);
             let class = classes.find(|one| one.name.path == ty);
             let inherited = class.is_some_and(|one| self.program.inherited_cause(one));
-            if !self.program.changes_cause(ty) && !inherited {
+
+            if !self.program.changes_cause(ty)
+                && !inherited
+                && crate::types::builtins::family(ty).is_none()
+            {
                 return value;
             }
             return value.method("__set_cause", vec![Expr::name("None")]);
         }
 
-        let (pointer, kept) = match self.program.causes.local.contains_key(ty) {
+        let local = self.program.causes.local.contains_key(ty)
+            || crate::types::builtins::family(ty).is_some();
+        let (pointer, kept) = match local {
             true => ("std::rc::Rc::new", "__local_cause"),
             false => ("std::sync::Arc::new", "__cause"),
         };

@@ -4,7 +4,7 @@ use crate::contracts::Use;
 use crate::homes::choosing::{From, Uses, Want};
 use crate::homes::errors::lines::Lines;
 use crate::homes::reach::{is_error, Reach};
-use crate::steps::{Body, Does, Kind, Slot, Step, Way};
+use crate::steps::{Body, Does, Kind, Link, Slot, Step, Way};
 use crate::types::Type;
 
 /// What happens to one error, by the slots and the lines.
@@ -38,7 +38,10 @@ pub fn errors(body: &Body, lines: &Lines, reach: &Reach) -> Vec<Same> {
         Want::Name(into) => Some((*slot, *into)),
         _ => None,
     });
-    let above = lines.all.iter().filter_map(|line| as_above(&line.step));
+    let above = lines
+        .all
+        .iter()
+        .filter_map(|line| projection(body, &line.step).or_else(|| as_above(&line.step)));
     for (slot, into) in names.chain(above.filter(|(slot, _)| holds(slot))) {
         let (from, to) = (groups[slot], groups[into]);
         groups.iter_mut().filter(|group| **group == from).for_each(|group| *group = to);
@@ -57,7 +60,9 @@ pub fn errors(body: &Body, lines: &Lines, reach: &Reach) -> Vec<Same> {
             all[groups[*slot]].note((body, reach), step, (*slot, at), *want);
         }
         for (slot, from) in one.fills.iter().filter(|(slot, _)| holds(slot)) {
-            all[groups[*slot]].begin(step, (*slot, at), from);
+            if projection(body, step).is_none() {
+                all[groups[*slot]].begin(step, (*slot, at), from);
+            }
         }
     }
 
@@ -89,6 +94,16 @@ impl Same {
             _ => self.copied.push(at),
         }
     }
+}
+
+/// A typed borrow of the error that still belongs to the same carrier.
+pub fn projection(body: &Body, step: &Step) -> Option<(Slot, Slot)> {
+    let Step::Name { into, place } = step else { return None };
+    if !matches!(place.path.as_slice(), [Link::Known]) {
+        return None;
+    }
+    body.slots[place.root].ty.error_family()?;
+    Some((place.root, *into))
 }
 
 /// The slots of an error and of the same one as one above it.

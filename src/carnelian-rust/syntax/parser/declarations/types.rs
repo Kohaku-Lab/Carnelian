@@ -7,6 +7,22 @@ use crate::syntax::tree::{Generic, Name, TypeForm, TypeName};
 use crate::syntax::write_type;
 
 impl Parser {
+    /// The error clause of a function or a function type. A bare clause names the root.
+    pub(super) fn error_clause(&mut self, in_head: bool) -> Parsed<Vec<Name>> {
+        if !self.eat_raise() {
+            return Ok(Vec::new());
+        }
+        if in_head && !self.is_mark(":") {
+            return self.list(":", |parser| parser.name("the error"));
+        }
+
+        let name = match self.here().kind {
+            Kind::Word(_) => self.name("the error")?,
+            _ => Name { text: "Exception".to_owned(), span: self.behind() },
+        };
+        Ok(vec![name])
+    }
+
     /// Reads a type, with the types in its brackets.
     pub fn type_name(&mut self) -> Parsed<TypeName> {
         self.read_type(true)
@@ -16,8 +32,8 @@ impl Parser {
     fn read_type(&mut self, nested: bool) -> Parsed<TypeName> {
         let mut first = self.single_type()?;
         if let TypeForm::Iteration { raises, grouped: false, .. } = &mut first.form {
-            if nested && self.eat_raise() {
-                raises.push(self.name("the error")?);
+            if nested {
+                *raises = self.error_clause(false)?;
             }
         }
 
@@ -191,10 +207,7 @@ impl Parser {
             true => Some(Box::new(self.given_type()?)),
             false => None,
         };
-        let mut raises = Vec::new();
-        if self.eat_raise() {
-            raises.push(self.name("the error")?);
-        }
+        let raises = self.error_clause(false)?;
         let name = Name { text: "def".to_owned(), span: start.to(self.behind()) };
         let form = TypeForm::Function { gives, raises, grouped: false };
         Ok(TypeName { form, name, args, or_none: false, is_view: false, is_own: false })

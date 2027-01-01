@@ -7,7 +7,7 @@ use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree::{Arg, Expr as Written, ExprKind as Form};
 use crate::types::builtins::Function;
-use crate::types::{short, Type};
+use crate::types::Type;
 
 impl Checker {
     /// Whether this call means the builtin rather than an ordinary function.
@@ -62,6 +62,8 @@ impl Checker {
 
         let target = if let Some(ty) = Type::named(bare_builtin(name)).or(ty) {
             ty
+        } else if let Some(error) = self.error_type(&full) {
+            error
         } else if self.classes.contains(&full) || self.enums.contains_key(&full) {
             self.own_type(&full)
         } else if self.traits.contains_key(&full) {
@@ -70,6 +72,7 @@ impl Checker {
             self.wrong(Kind::Type, span, format!("`{name}` does not name a type"));
             return None;
         };
+
         Some(target)
     }
 
@@ -94,28 +97,11 @@ impl Checker {
             return (ExprKind::IsNone { of: Box::new(value), is_not: true }, Type::Bool);
         }
 
-        if !same && self.is_error_below(subject, &target, span) {
-            return self.broken();
-        }
-
         if !same && self.can_test_kind(subject, &target, span) {
             let kind = ExprKind::IsInstance { of: Box::new(value), target };
             return (kind, Type::Bool);
         }
         self.fixed_test(same, span)
-    }
-
-    /// Whether this asks an error for a kind of it, which is said then.
-    fn is_error_below(&mut self, subject: &Type, target: &Type, span: Span) -> bool {
-        let (Type::Class(of, _), Type::Class(kind, _)) = (subject, target) else { return false };
-        if !of.is_error || !self.covers(&of.path, &kind.path) {
-            return false;
-        }
-
-        let kind = short(&kind.path);
-        let message = format!("an `except` finds out whether this is `{kind}`");
-        self.wrong_type(span, message, "put one before this one", format!("except {kind} as e:"));
-        true
     }
 
     /// A copied method still asks about the family, even when its receiver is a subclass.
@@ -132,6 +118,12 @@ impl Checker {
 
     /// Records a possible runtime type question in an `isinstance` or a class pattern.
     pub fn can_test_kind(&mut self, subject: &Type, target: &Type, span: Span) -> bool {
+        if let Type::Class(class, _) = subject {
+            if class.is_error {
+                return self.test_error(subject, target, span);
+            }
+        }
+
         let of = match subject {
             Type::Any(of) => of.as_str(),
             Type::Class(of, _) if !of.is_error => of.path.as_str(),

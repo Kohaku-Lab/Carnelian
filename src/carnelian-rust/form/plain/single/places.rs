@@ -19,6 +19,10 @@ impl Plain<'_> {
             return self.fill(into, getter);
         }
 
+        let error = self.body.slots[place.root].ty.error_family().is_some();
+        if error && matches!(&place.path[..], [Link::Known]) {
+            return self.proved_error(place.root, into);
+        }
         if self.homes.kinds[into] == Home::Item {
             let value = self.item(into, place);
             return self.fill(into, value);
@@ -45,11 +49,7 @@ impl Plain<'_> {
             Link::Field(name) if self.body.slots[root].ty.template_item().is_some() => {
                 self.inside(root).method(name, Vec::new())
             }
-            Link::Field(name) => {
-                let of = Box::new(self.inside(root));
-                let name = self.field(root, name);
-                self.at_place(into, Expr::Field { of, name })
-            }
+            Link::Field(name) => self.read_field(into, root, name),
 
             Link::Part(at) => {
                 let of = Box::new(self.inside(root));
@@ -100,10 +100,7 @@ impl Plain<'_> {
                 self.help(Helper::EntryMut, vec![of, key, line])
             }
 
-            Link::Field(name) => {
-                let (of, name) = (Box::new(self.name(root)), self.field(root, name));
-                Expr::BorrowMut(Box::new(Expr::Field { of, name }))
-            }
+            Link::Field(name) => Expr::BorrowMut(Box::new(self.changed_field(root, name))),
             Link::Known => {
                 let nothing = Box::new(self.help(Helper::Nothing, vec![line]));
                 let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
@@ -172,6 +169,9 @@ impl Plain<'_> {
                 self.help(Helper::Entry, vec![of, key, line])
             }
 
+            Link::Field(name) if self.payloads.projected.contains(&root) => {
+                self.projected_field(root, name, false)
+            }
             Link::Field(name) => {
                 let (of, name) = (Box::new(of), self.field(root, name));
                 Expr::Field { of, name }.borrow()
@@ -217,13 +217,7 @@ impl Plain<'_> {
         };
 
         let there = match link {
-            Link::Field(name) => {
-                let of = match self.is_own_field(root, name) {
-                    true => self.moving(root, "field", vec![Expr::Text(name.clone())]),
-                    false => self.inside_changed(root),
-                };
-                Expr::Field { of: Box::new(of), name: self.field(root, name) }
-            }
+            Link::Field(name) => self.changed_field(root, name),
 
             Link::Part(at) => {
                 Expr::Field { of: Box::new(self.inside_changed(root)), name: at.to_string() }

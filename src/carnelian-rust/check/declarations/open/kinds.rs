@@ -82,6 +82,14 @@ impl Checker {
 
     /// Whether a class is another one, or a kind of it.
     pub fn is_kind_of(&self, class: &str, of: &str) -> bool {
+        if self.errors.contains(class) {
+            if of == crate::types::builtins::ROOT_ERROR {
+                return true;
+            }
+            if let Some(family) = crate::types::builtins::family(of) {
+                return class == of || self.kind_in_python(class) == Some(family);
+            }
+        }
         class == of || self.classes_above(class).any(|above| above == of)
     }
 
@@ -148,6 +156,18 @@ impl Checker {
 
     /// The value as any of several types, where that is `wanted` and it is one of them.
     pub fn as_any(&mut self, value: Expr, wanted: &Type) -> Expr {
+        if wanted.bare().error_family().is_some() {
+            if let Some(error) = self.exception_name(&value.ty) {
+                let target = wanted.bare().key().unwrap();
+                if self.covers(target, &error) && value.ty != *wanted.bare() {
+                    self.error_by(&error, target);
+                    let span = value.span;
+                    let kind = ExprKind::AsAny(Box::new(value));
+                    return Expr { kind, ty: wanted.bare().clone(), span };
+                }
+            }
+        }
+
         if let (Type::Class(given, _), Type::Class(of, _)) = (&value.ty, wanted.bare()) {
             if of.is_error && given != of && self.covers(&of.path, &given.path) {
                 self.error_by(&given.path, &of.path);

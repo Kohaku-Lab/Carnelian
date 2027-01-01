@@ -117,6 +117,11 @@ impl Checker {
             }
         }
 
+        if let Some(ty) = self.narrowed_error(&expr.ty, facts.kind.as_ref(), &facts.excluded) {
+            let span = expr.span;
+            return program::Expr { kind: Checked::Known(Box::new(expr)), ty, span };
+        }
+
         if let (Some(Type::Class(kind, _)), Type::Class(of, _)) = (&facts.kind, &expr.ty) {
             if !self.is_kind_of(of, kind) {
                 let (ty, span) = (self.own_type(kind), expr.span);

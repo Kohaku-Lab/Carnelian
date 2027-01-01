@@ -47,6 +47,7 @@ pub use csv::{CsvError, CsvReader, CsvRow, CsvWriter, FromCell, FromCsv, ToCell,
 pub use dict::{
     Changed, Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut, Walk,
 };
+pub use errors::{Exception, IndexError, Parsed, RuntimeError, TypeError, ValueError};
 pub use hashbrown::Equivalent;
 pub use iteration::{Iter as Iterating, PlainIter};
 pub use once::Once;

@@ -34,12 +34,36 @@ pub fn causes(program: &mut Program, reach: &Reach, bodies: &[(String, Body)]) {
     for (_, body) in bodies {
         edges(causes, body, &body.lines);
     }
+    family_causes(program);
+    let causes = &mut program.causes;
     for kept in causes.edges.values().flatten() {
         if !causes.edges.contains_key(kept) && !causes.portable.contains(kept) {
             causes.local.insert(kept.clone(), kept.clone());
         }
     }
     causes.settle();
+}
+
+/// An explicit `from` on a family belongs to the concrete error retrieved from it.
+fn family_causes(program: &mut Program) {
+    let families = program.causes.caused.iter().chain(&program.causes.cleared);
+    let families: Vec<_> = families.filter_map(|s| crate::types::builtins::family(s)).collect();
+    if families.is_empty() {
+        return;
+    }
+
+    let classes = program.classes.iter().chain(&program.others);
+    for class in classes.filter(|one| one.is_error) {
+        let name = &class.name.path;
+        let applies =
+            |family: &&str| *family == "Exception" || program.error_family(name) == Some(*family);
+        if let Some(family) = families.iter().find(|family| applies(family)) {
+            let causes = &mut program.causes;
+            causes.caused.insert(name.clone());
+            causes.cleared.insert(name.clone());
+            causes.local.insert(name.clone(), (*family).to_owned());
+        }
+    }
 }
 
 /// Includes errors nested in directly stored values and record fields.
@@ -96,6 +120,11 @@ pub(super) fn blocked(program: &Program, body: &Body, step: &Step) -> Option<Str
     let Kind::Error(errors) = &body.slots[*error].kind else { return None };
     for error in errors {
         let causes = &program.causes;
+        if let Some(name) = crate::types::builtins::family(error) {
+            return Some(format!(
+                "`{name}` cannot cross threads; handle `{name}` inside the function"
+            ));
+        }
         let reason = match causes.local.get(error) {
             Some(path) => path,
             None if causes.edges.contains_key(error) || causes.portable.contains(error) => continue,

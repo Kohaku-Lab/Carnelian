@@ -125,6 +125,10 @@ impl Plain<'_> {
         }
 
         let name = layout::method_name(name);
+        if self.payloads.projected.contains(&args[0]) {
+            let values = self.arguments(line, args, open, 1);
+            return self.projected_method(args[0], &(name + &in_brackets(types)), values);
+        }
         if self.is_in_enum(args[0]) || self.stands(args[0]) {
             let me = self.place_of(args[0]);
             let args = self.arguments(line, args, open, 1);

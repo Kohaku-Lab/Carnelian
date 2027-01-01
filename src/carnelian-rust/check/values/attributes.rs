@@ -196,15 +196,15 @@ impl Checker {
 
     /// The type of a field, if the class has it.
     pub fn field_type(&self, of: &Type, name: &str) -> Option<Type> {
+        if let Some(field) = self.error_field(of, name) {
+            return field;
+        }
         let class = match of {
             Type::Class(class, _) => &class.path,
-            // Every kind of a class has its fields.
             Type::Any(class) if self.classes.contains(class) => class,
             _ => return None,
         };
-
-        let head = self.heads.get(class)?;
-        let field = head.params.iter().find(|field| field.name == name)?;
+        let field = self.heads.get(class)?.params.iter().find(|field| field.name == name)?;
         Some(self.inside(of, &field.ty))
     }
 

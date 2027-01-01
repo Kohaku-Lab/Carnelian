@@ -20,7 +20,27 @@ impl Program {
     pub fn is_below(&self, class: &str, of: &str) -> bool {
         let mut all = self.classes.iter().chain(&self.others);
         let one = all.find(|one| one.name.path == class);
-        class == of || one.is_some_and(|one| self.above(one).any(|above| above == of))
+        if class == of || of == crate::types::builtins::ROOT_ERROR {
+            return true;
+        }
+        if let Some(base) = crate::types::builtins::family(of) {
+            return self.error_family(class) == Some(base);
+        }
+        one.is_some_and(|one| self.above(one).any(|above| above == of))
+    }
+
+    /// The built-in family of a concrete failure.
+    pub fn error_family(&self, class: &str) -> Option<&'static str> {
+        if class == "ParseError" {
+            return Some("ValueError");
+        }
+        if let Some(name) = crate::types::builtins::family(class) {
+            return Some(name);
+        }
+        let find =
+            |key: &str| self.classes.iter().chain(&self.others).find(|one| one.name.path == key);
+        let first = find(class)?;
+        first.above.or_else(|| self.above(first).find_map(|key| find(key)?.above))
     }
 
     /// Whether this error is assigned a cause or needs to forward a clear to a subclass.
