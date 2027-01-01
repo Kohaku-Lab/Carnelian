@@ -210,7 +210,13 @@ impl Each {
     /// The values in it, those of the source first.
     pub fn values(&self) -> Vec<&Expr> {
         self.levels()
-            .flat_map(|each| each.source.values().into_iter().chain(&each.conditions))
+            .flat_map(|each| {
+                each.source
+                    .values()
+                    .into_iter()
+                    .chain(each.bindings.iter().flat_map(|line| line.values()))
+                    .chain(&each.conditions)
+            })
             .collect()
     }
 }

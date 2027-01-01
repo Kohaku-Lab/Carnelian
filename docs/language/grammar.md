@@ -64,25 +64,28 @@ open      = NAME | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;
 line      = "pass" | "break" | "continue" | "return" [ values ] | "yield" values | "raise" [ value [ "from" value ] ]
-          | "del" value | "assert" value [ "," value ]
-          | NAME [ ":" type ] "=" values | target "=" values | targets "=" values
-          | ( starred | "(" starred ")" ) "=" values
+          | "del" deletions | "assert" value [ "," value ]
+          | NAME ":" type "=" values | targets "=" { targets "=" } values
           | target update value | value ;
 values    = value { "," value } ;
-target    = NAME | NAME "." NAME | NAME "[" value "]" | NAME "[" [ value ] ":" [ value ] [ ":" [ value ] ] "]" ;
-targets   = several "," several { "," several } ;
-starred   = NAME "," { NAME "," } "*" NAME { "," NAME } [ "," ] | "*" NAME "," [ NAME { "," NAME } [ "," ] ] ;
-several   = target | "(" target "," target { "," target } ")" ;
+target    = NAME | part "." NAME | part place ;
+destination = target | "(" targets ")" | "[" targets "]" ;
+targets   = destination { "," destination } [ "," ] | starred ;
+starred   = destination "," { destination "," } "*" destination { "," destination } [ "," ]
+          | "*" destination "," [ destination { "," destination } [ "," ] ] ;
+deletions = deletion { "," deletion } ;
+deletion  = target | "(" deletions ")" | "[" deletions "]" ;
 update    = "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" | "|=" | "&=" | "^=" | "<<=" | ">>=" ;
 flow      = "if" test block { "elif" test block } [ "else" block ]
           | "together" block
           | "while" test block
-          | "for" names "in" value block
+          | "for" targets "in" value block
           | "try" block ( handler { handler } [ "else" block ] [ "finally" block ] | "finally" block )
-          | "with" context { "," context } block
+          | "with" ( contexts | "(" contexts [ "," ] ")" ) block
           | "match" value ":" NEWLINE INDENT arm { arm } DEDENT ;
 handler   = "except" ( NAME | "(" NAME { "," NAME } ")" ) [ "as" NAME ] block ;
-context   = value | part "as" NAME ;
+contexts  = context { "," context } ;
+context   = value | part "as" destination ;
 test      = value | NAME ":=" value ;
 arm       = "case" cases [ "if" value ] block ;
 cases     = case | case "," case { "," piece } ;
@@ -91,8 +94,6 @@ case      = part-case { "|" part-case } [ "as" NAME ] ;
 part-case = "None" | "True" | "False" | TEXT { TEXT } | bytes | [ "-" ] ( INT | FLOAT ) | NAME | NAME "." NAME [ parts ] | NAME parts
           | "[" [ piece { "," piece } [ "," ] ] "]" | "(" case ")" | "(" case "," [ piece { "," piece } ] ")" ;
 parts     = "(" [ case { "," case } { "," NAME "=" case } | NAME "=" case { "," NAME "=" case } ] ")" ;
-names     = name { "," name } ;
-name      = NAME | "(" name "," name { "," name } [ "," ] ")" ;
 
 value     = either [ "if" either "else" value ] | lambda ;
 lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
@@ -129,8 +130,15 @@ dict-part = "**" value | entry ;
 set       = "{" value { "," value } [ "," ] "}" | "{" value each "}" ;
 entry     = value ":" value ;
 each      = clause { clause } ;
-clause    = "for" names "in" either { "if" either } ;
+clause    = "for" targets "in" either { "if" either } ;
 ```
+
+Assignments, `for` and `with ... as` take the same destinations. A pair of brackets
+like `[a, b]` unpacks as `(a, b)` does. In `with`, put the sequence in brackets:
+`with (A() as (x, y), B() as p.z):`. One `*` collects the remaining items of a sequence.
+In a comprehension a target may only bind names: to write a field or an item, use a `for` loop.
+`a = b = make()` evaluates `make()` once and binds the same result to both names, left to right.
+`del xs[0], xs[0]` deletes the first item twice, finding each place when it is reached.
 
 `:=` may bind the first value tested by `if`, `elif` or `while`, including the leftmost
 operand of a comparison. In `while` the assignment runs at every test, including after `continue`.

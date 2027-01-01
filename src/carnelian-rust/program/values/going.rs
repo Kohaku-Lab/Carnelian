@@ -38,6 +38,8 @@ pub struct Each {
     /// The same names for each thing that is gone through, as its items are made.
     pub slots: Vec<Slot>,
     pub source: Source,
+    /// Destructuring of the current item before any filter runs.
+    pub bindings: Vec<crate::program::Stmt>,
     pub conditions: Vec<Expr>,
     pub next: Option<Box<Each>>,
 }

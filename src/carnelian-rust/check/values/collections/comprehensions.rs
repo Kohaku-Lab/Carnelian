@@ -32,6 +32,7 @@ fn can_short_circuit(made: &Comprehension) -> bool {
     simple
         && !made.together
         && each.next.is_none()
+        && each.bindings.is_empty()
         && !each.slots.iter().any(Slot::has_list)
         && !each.conditions.iter().any(Expr::may_act_or_stop)
         && !made.element.may_act_or_stop()
@@ -198,7 +199,8 @@ impl Checker {
                 (items, (key, value))
             });
 
-        let each = Each { items, slots, source, conditions: Vec::new(), next: None };
+        let each =
+            Each { items, slots, source, bindings: Vec::new(), conditions: Vec::new(), next: None };
         self.pairs(each, key, value, span)
     }
 
@@ -259,9 +261,10 @@ impl Checker {
         (source, part): (Source, Part),
         inside: &dyn Fn(&mut Self) -> T,
     ) -> (Each, T) {
-        let ((items, slots), conditions, next, made) =
+        let ((items, slots, bindings), conditions, next, made) =
             self.repeated(part.places(), span, |checker| {
-                let Items { vars: items, slots } = checker.items(&each.target, &part);
+                let (Items { vars: items, slots }, bindings) =
+                    checker.target_items(&each.target, &part, true);
                 let mut conditions: Vec<Expr> = Vec::new();
                 for one in &each.conditions {
                     conditions.push(checker.condition(one));
@@ -276,10 +279,10 @@ impl Checker {
                         (Some(Box::new(next)), made)
                     }
                 };
-                ((items, slots), conditions, next, made)
+                ((items, slots, bindings), conditions, next, made)
             });
 
-        (Each { items, slots, source, conditions, next }, made)
+        (Each { items, slots, source, bindings, conditions, next }, made)
     }
 }
 

@@ -17,8 +17,15 @@ pub fn given_in(lines: &[Stmt]) -> Vec<String> {
                 found.extend(target.names().into_iter().map(|name| name.text.clone()));
             }
             StmtKind::With { items, .. } => {
-                found
-                    .extend(items.iter().filter_map(|item| Some(item.name.as_ref()?.text.clone())));
+                for t in items.iter().filter_map(|item| item.target.as_ref()) {
+                    found.extend(t.names().into_iter().map(|n| n.text.clone()));
+                }
+            }
+
+            StmtKind::Chain { targets, .. } => {
+                for t in targets {
+                    found.extend(t.names().into_iter().map(|n| n.text.clone()));
+                }
             }
 
             StmtKind::Try { handlers, .. } => {
