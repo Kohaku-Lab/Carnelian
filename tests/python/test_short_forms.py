@@ -51,6 +51,20 @@ def test_local_parameters(tmp_path: Path):
         assert code == 1 and "default" in error, (new, error)
 
 
+def test_local_rebinding(tmp_path: Path):
+    """A replacement must not change the defaults of the function on another path."""
+    for body in [
+        "f = lambda x=1: x\nif flag:\n    f = lambda x=2: x",
+        "if flag:\n    f = lambda x=1: x\nelse:\n    f = lambda x=2: x",
+        "f = lambda x=1: x\nf = lambda x: x * 10",
+        "f = lambda x=1: x\nprint(f())\nf = lambda x=2, y=3: x + y",
+    ]:
+        lines = body.replace("\n", "\n    ")
+        source = f"def main():\n    flag = False\n    {lines}\n    print(f(), flag)\n"
+        code, _, error = run(tmp_path, source)
+        assert code == 1 and "local parameter list" in error and "panic" not in error, error
+
+
 def test_bound_defaults(tmp_path: Path):
     """A default reading a local is evaluated at definition and keeps the object itself."""
     program = """def stamp(n: int) -> int:

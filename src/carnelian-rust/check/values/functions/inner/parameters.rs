@@ -35,7 +35,20 @@ impl Checker {
         if let tree::ExprKind::Lambda(one) = &value.kind {
             if ty.is_none() && special(&one.params) && !self.discarded_name(&name.text) {
                 self.is_not_const(name);
-                self.replacing_function(name);
+                if self.names.contains_key(&name.text) {
+                    let why = format!(
+                        "`{}` cannot acquire a different local parameter list yet",
+                        name.text
+                    );
+
+                    self.wrong_type(
+                        name.span,
+                        why,
+                        "use another name",
+                        "other = lambda ...".into(),
+                    );
+                    return vec![];
+                }
                 return self.declared_lambda(name, one, value.span);
             }
         }

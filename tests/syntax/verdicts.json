@@ -176,10 +176,8 @@
       "field": "body",
       "shape": "nested inner function with default param",
       "code": "def main():\n    def inner(y: int = 1) -> int:\n        return y\n    print(inner())\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "default parameters on inner functions are planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "FunctionDef.inner_vararg",
@@ -187,10 +185,8 @@
       "field": "body",
       "shape": "nested inner function with *args",
       "code": "def main():\n    def inner(*xs: int) -> int:\n        return len(xs)\n    print(inner(1, 2))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "starred parameters on inner functions are planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "FunctionDef.decorator_name",
@@ -2321,10 +2317,8 @@
       "field": "args",
       "shape": "lambda with default argument",
       "code": "def main():\n    f = lambda x, y=10: x + y\n    print(f(1))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "default parameters on lambdas are planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Lambda.vararg",
@@ -2332,10 +2326,8 @@
       "field": "args",
       "shape": "lambda with *args",
       "code": "def main():\n    f = lambda *xs: len(xs)\n    print(f(1, 2, 3))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "starred parameters on lambdas are planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Lambda.loop_capture",

@@ -184,7 +184,9 @@ impl Checker {
 
         names.enumerate().filter(move |(at, name)| {
             let is_said = match function {
-                Some(Type::Function(one)) => one.takes[*at].ty != Type::Broken,
+                Some(Type::Function(one)) => {
+                    one.takes.get(*at).is_none_or(|p| p.ty != Type::Broken)
+                }
                 _ => true,
             };
             !is_said && !self.told.contains_key(&name.span.start)
