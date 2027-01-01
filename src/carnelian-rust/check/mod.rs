@@ -9,6 +9,7 @@ mod failing;
 mod flow;
 mod near;
 mod nearest;
+mod noting;
 mod special;
 mod statements;
 mod values;
