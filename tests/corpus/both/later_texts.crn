@@ -1,0 +1,135 @@
+# A function that looks at a name which is something else by the time of the call, whatever its type.
+enum E:
+    A(s: str)
+    B
+
+
+def text():
+    q = "a"
+
+    def f() -> str:
+        return q + "!"
+
+    q = "abc"
+    print(f(), q)
+
+
+def grows():
+    q = ""
+    f = lambda: q + "!"
+    for c in "ab":
+        q = q + c
+        print(f())
+
+
+def text_and_args():
+    a, b = "a", "b"
+    f = lambda x, y: a + x + b + y
+    a = a + "1"
+    b += "2"
+    print(f("x", "y"), f(a, b))
+
+
+def bytes():
+    b = b"ab"
+    f = lambda: b + b"c"
+    b = b"z"
+    print(f(), len(b))
+
+
+def maybe():
+    p: str | None = None
+    f = lambda: p + "!" if p is not None else "-"
+    g = lambda: p
+    print(f(), g())
+    p = "x"
+    print(f(), g())
+
+
+def pair():
+    t = ([1], "a")
+
+    def f() -> tuple[list[int], str]:
+        t[0].append(3)
+        return t
+
+    t = ([2], "b")
+    f()
+    print(f(), t)
+
+
+def one_of():
+    e = E.B
+
+    def f() -> str:
+        match e:
+            case E.A(s):
+                return s + "!"
+            case E.B:
+                return "b"
+
+    print(f())
+    e = E.A("q")
+    print(f())
+
+
+def nested():
+    q = "a"
+
+    def f() -> str:
+        r = q
+        r += "r"
+        g = lambda: r + q
+        return g()
+
+    q = "b"
+    print(f(), q)
+
+
+def gathers():
+    q = "a"
+    xs: list[str] = []
+
+    def f():
+        xs.append(q)
+
+    for c in "xyz":
+        q = c
+        f()
+    print(xs, q)
+
+
+def given_back():
+    q = "a"
+    f = lambda n: q if n == 0 else q + str(n)
+    q = "c"
+    r = f(0)
+    q = "d"
+    print(r, f(0), f(1), q)
+
+
+def same_list():
+    xs = [1]
+
+    def f():
+        xs.append(9)
+
+    f()
+    ys = xs
+    xs = [5]
+    f()
+    print(xs, ys)
+
+
+def main():
+    text()
+    grows()
+    text_and_args()
+    bytes()
+    maybe()
+    pair()
+    one_of()
+    nested()
+    gathers()
+    given_back()
+    same_list()

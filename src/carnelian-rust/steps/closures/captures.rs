@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::program::{Expr, ExprKind, Function, Stmt, StmtKind};
+use crate::program::{Expr, ExprKind, Function, Mode, Stmt, StmtKind};
 use crate::steps::closures::rename;
 use crate::steps::writer::Writer;
 use crate::steps::{Kept, Make, Slot, Step};
@@ -71,8 +71,7 @@ impl Writer {
 
         for &slot in inputs {
             let ty = self.slots[slot].ty.clone();
-            let is_open = !ty.is_plain() && self.slots[slot].given.is_none();
-            signature.takes.push(Taken { ty, is_open, is_own: false });
+            signature.takes.push(Taken { ty, is_open: false, is_own: false });
             one.params.push(slot);
         }
         self.slots[var].ty = lifted.ty.clone();
@@ -85,7 +84,12 @@ impl Writer {
     /// Lets a function have a slot of its own for an input that is called like a name around it.
     fn inner_slot(&mut self, function: Slot, input: Slot) {
         let inner = self.slots.len();
-        self.slots.push(Kept { given: None, changes: false, ..self.slots[input].clone() });
+        let of = self.slots[input].clone();
+
+        // A number is a copy, and what can change is the same object as outside, which the function may change.
+        let is_lent = !of.ty.is_plain() && !of.ty.can_change();
+        let given = is_lent.then_some(Mode::Read);
+        self.slots.push(Kept { given, changes: false, ..of });
 
         let made = self.lines.iter_mut().rev().find_map(|line| match &mut line.step {
             Step::Make { into, what: Make::Closure { params, body, .. } } if *into == function => {
