@@ -87,22 +87,31 @@ def _load(file: Path, name: str):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    # The folder that Python looks for `name` in.
-    package = file.stem == "__init__"
-    top = file.parents[above + 1 if package else above]
     for path, part in parts:
         made = getattr(module, part)
-        _name(made, Path(path), top)
+        public = _public(Path(path), file, name)
+        if public is not None:
+            _name(made, public)
         _loaded[Path(path)] = made
 
 
-def _name(made: ModuleType, file: Path, top: Path):
-    """Names the module that all exports of a file can be imported from."""
-    if not file.is_relative_to(top):
-        return
-    names = file.relative_to(top).with_suffix("").parts
-    name = ".".join(names[:-1] if names[-1] == "__init__" else names)
+def _public(path: Path, file: Path, name: str) -> str | None:
+    """The name that `path` is imported by, if `file` is imported as `name`."""
+    if path == file:
+        return name
 
+    # Below the first package of `name`, or beside the file.
+    levels = name.count(".") + (file.stem == "__init__")
+    home = file.parents[levels - 1] if levels else file.parent
+    if not path.is_relative_to(home):
+        return None
+    names = path.relative_to(home).with_suffix("").parts
+    names = names[:-1] if names[-1] == "__init__" else names
+    return ".".join([*name.split(".")[: min(levels, 1)], *names])
+
+
+def _name(made: ModuleType, name: str):
+    """Says for all that a file exports that it can be imported from the module `name`."""
     made.__name__ = name
     for one in vars(made).values():
         if hasattr(one, "__module__"):

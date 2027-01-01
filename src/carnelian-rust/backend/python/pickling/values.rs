@@ -82,7 +82,7 @@ impl Known {
             Type::Class(..) => {
                 let wrapper = self.wrapper(ty).unwrap_or_default();
                 match is_own {
-                    true => format!("{wrapper}::crn_parts({value}, from).map(pyo3::Py::into_any)"),
+                    true => format!("{wrapper}::crn_parts({value}, from)"),
                     false => format!("{wrapper}::crn_kept({value}, from)"),
                 }
             }
@@ -191,7 +191,7 @@ impl Known {
             format!("{union}::{tag}(one) => from.all({:?}, [{out}]), ", ty.to_string())
         });
         let ways: String = ways.collect();
-        format!("match {value} {{ {ways} }}.map(pyo3::Py::into_any)")
+        format!("match {value} {{ {ways} }}")
     }
 
     /// The Rust that makes a value of a union again.

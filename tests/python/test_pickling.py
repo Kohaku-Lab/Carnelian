@@ -11,7 +11,8 @@ import pytest
 ZOO = """
 from .price import Price
 
-export Kind, Shape, Animal, Item, Box, Team, Node, Counted, started, shown, Lost, lose to python
+export Kind, Shape, Animal, Item, Box, Team, Node, Pair, Words, Alone, Parts to python
+export Counted, started, shown, Lost, lose to python
 
 enum Kind:
     Small
@@ -66,6 +67,21 @@ class Team:
 class Node:
     value: int
     next: Node | None
+
+class Pair:
+    first: Node
+    second: Node
+
+class Words:
+    object: int
+    shared: str
+    whole: bool
+
+class Alone:
+    shared: int
+
+class Parts:
+    parts: list[int]
 
 class Counted:
     big: bigint
@@ -314,7 +330,7 @@ from shop.zoo import *
 
 node = Node(1, None)
 node.next = Node(2, node)
-for one in [node, node.next, [node]]:
+for one in [node, node.next, [node], Pair(node, node.next), [node.next, node]]:
     try:
         pickle.dumps(one)
     except ValueError as error:
@@ -343,7 +359,85 @@ for one in [chain, tree]:
 def test_circles_are_refused(folder: Path, both):
     """A circle has an error of its own, and a long chain the one that Python has for its own."""
     circle = "this leads back to itself, which cannot be pickled"
-    assert says(folder, ROUNDS) == [circle] * 3 + ["too deep"] * 2
+    assert says(folder, ROUNDS) == [circle] * 5 + ["too deep"] * 2
+
+
+AGAIN = """
+import io
+import threading
+
+from shop.zoo import *
+
+# What one pickler met says nothing about the way of the next.
+one = Node(1, None)
+two = Node(2, one)
+before = pickle.Pickler(io.BytesIO())
+before.dump(two)
+two.next = None
+one.next = two
+for protocol in range(6):
+    again = pickle.loads(pickle.dumps([one, two], protocol))
+    again[1].value = 9
+    assert again[0].next.value == 9
+before.dump(one)
+two.next = one
+for root in [one, two]:
+    try:
+        print("took", pickle.dumps(root))
+    except ValueError:
+        pass
+
+end = Node(0, None)
+team = [Pair(Node(at, end), Node(-at, end)) for at in range(300)]
+wrong = []
+
+
+def work():
+    for _ in range(20):
+        again = pickle.loads(pickle.dumps(team))
+        again[0].first.next.value = 5
+        if again != team and again[299].second.next.value == 5:
+            continue
+        wrong.append(again)
+
+
+threads = [threading.Thread(target=work) for _ in range(6)]
+threading.excepthook = lambda args: wrong.append(args.exc_value)
+for one in threads:
+    one.start()
+for one in threads:
+    one.join()
+print(wrong[:1])
+
+for protocol in range(6):
+    for one in [Words(1, "a", True), Alone(3), Parts([1])]:
+        assert pickle.loads(pickle.dumps(one, protocol)) == one
+"""
+
+
+def test_picklers_do_not_disturb_each_other(folder: Path, both):
+    """Several picklers and threads at once, and fields with the names of the steps."""
+    assert says(folder, AGAIN) == ["[]"]
+
+
+LINKED = """
+from linked.zoo import *
+import linked.zoo
+
+team = started("ann")
+print(Team.__module__, type(team.price).__module__, type(Shape.Empty).__module__)
+assert pickle.loads(pickle.dumps(team)) == team
+"""
+
+
+def test_a_link_gives_the_name(folder: Path):
+    """A folder that a link leads to has the name of the link, as that is what Python imports."""
+    link, real = folder / "linked", folder / "shop"
+    if sys.platform == "win32":
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, real], check=True, capture_output=True)
+    else:
+        link.symlink_to(real, target_is_directory=True)
+    assert says(folder, LINKED)[-1] == "linked.zoo linked.price linked.zoo"
 
 
 NAMES = """
@@ -428,17 +522,21 @@ def refuses(make, *args):
 
 make = Plan.__crn_unpickle
 size = "Plain(size)"
-for args in [(), (size,), (size, "x"), (size, 1, 2), ("Round", 1), ("shared",)]:
-    refuses(make, *args)
-assert make(size, 3) == Plan.Plain(3)
+for args in [(), (size,), (size, "x"), (size, 1, 2), ("Round", 1), (3, 4)]:
+    refuses(make, "parts", args)
+for step, given in [("parts", 3), ("whole", 3), ("other", (size, 3))]:
+    refuses(make, step, given)
+assert make("parts", (size, 3)) == Plan.Plain(3)
 
 from shop.zoo import Animal, Item, Node
 names = "name, _age"
-for args in [(names, "x"), ("name", "x"), (names, 1, 2), ("object", 3), ("object",), ("shared",)]:
-    refuses(Animal.__crn_unpickle, *args)
-print(refuses(Animal.__crn_unpickle, "name", "x"))
+for args in [(), (names, "x"), ("name", "x"), (names, 1, 2)]:
+    refuses(Animal.__crn_unpickle, "parts", args)
+for step, given in [("whole", 3), ("whole", None), ("other", (names, "x", 1)), ("parts", "x")]:
+    refuses(Animal.__crn_unpickle, step, given)
+print(refuses(Animal.__crn_unpickle, "parts", ("name", "x")))
 for what in [Node.__crn_unpickle("shared", ["a", 3]), ["a"], 3]:
-    refuses(Item.__crn_unpickle, "id, tags", 1, what)
+    refuses(Item.__crn_unpickle, "parts", ("id, tags", 1, what))
 """
 
 

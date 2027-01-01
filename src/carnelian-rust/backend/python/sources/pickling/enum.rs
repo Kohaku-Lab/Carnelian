@@ -4,27 +4,25 @@
 fn __reduce__(
     &self,
     py: pyo3::Python<'_>,
-) -> pyo3::PyResult<(pyo3::Py<pyo3::PyAny>, pyo3::Py<pyo3::types::PyTuple>)> {
+) -> pyo3::PyResult<{AT}::Again> {
     let from = {AT}::Leaving::of::<Self>(py, "__crn_unpickle")?;
     let parts = Self::crn_parts(&self.value, &from)?;
-    Ok(from.with(parts))
+    Ok(from.again({AT}::PARTS, parts))
 }
 
 /// Makes a value again, or something that it holds.
 #[staticmethod]
-#[pyo3(signature = (what, *parts))]
 fn __crn_unpickle(
-    what: &str,
-    parts: &pyo3::Bound<'_, pyo3::types::PyTuple>,
+    step: &str,
+    given: &pyo3::Bound<'_, pyo3::PyAny>,
 ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
     use {AT} as pickled;
-    let value = match what {
-        pickled::SHARED => return pickled::collection(parts),
-        {BACK}
-        _ => {
-            let message = format!("this version of {PYTHON} has no {what}");
-            return Err(pyo3::exceptions::PyTypeError::new_err(message));
+    match step {
+        pickled::SHARED => pickled::collection(given),
+        pickled::PARTS => {
+            let value = pickled::named(given, Self::crn_filled)?;
+            value.to_python(given.py(), crn::Owns::All)
         }
-    };
-    value.to_python(parts.py(), crn::Owns::All)
+        _ => Err(pickled::other()),
+    }
 }

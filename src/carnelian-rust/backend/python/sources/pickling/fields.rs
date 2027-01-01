@@ -17,8 +17,8 @@ impl {TYPE} {
         from: &{AT}::Leaving<'_>,
     ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
         {FIND}let place = std::ptr::from_ref(&*value.borrow()).addr();
-        let from = from.to::<Self>("__crn_unpickle")?;
-        from.kept(place, value.clone(), |value: &{HANDLE}, from| {
+        let way = Self::crn_leaving(from.py())?;
+        way.kept({AT}::PARTS, place, value.clone(), |value: &{HANDLE}, from| {
             Self::crn_parts(&value.borrow(), from)
         })
     }
@@ -34,7 +34,7 @@ impl {TYPE} {
     pub(crate) fn crn_parts(
         me: &super::{DATA},
         from: &{AT}::Leaving<'_>,
-    ) -> pyo3::PyResult<pyo3::Py<pyo3::types::PyTuple>> {
+    ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
         {ME}from.all(&Self::CRN_FIELDS.join(", "), [{PARTS}])
     }
 
@@ -51,20 +51,18 @@ impl {TYPE} {
 
     /// What `pickle` asks for when it makes something again.
     fn crn_unpickled(
-        what: &str,
-        parts: &pyo3::Bound<'_, pyo3::types::PyTuple>,
+        step: &str,
+        given: &pyo3::Bound<'_, pyo3::PyAny>,
     ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
         use {AT} as pickled;
-        match what {
-            pickled::WHOLE => {
-                let value = Self::crn_back(&pickled::sized(parts, 1)?.get_item(0)?)?;
-                value.to_python(parts.py(), crn::Owns::All)
+        match step {
+            pickled::WHOLE => Self::crn_back(given)?.to_python(given.py(), crn::Owns::All),
+            pickled::SHARED => pickled::collection(given),
+            pickled::PARTS => {
+                let value = {HANDLE}::from(pickled::named(given, Self::crn_filled)?);
+                pickled::object(given.py(), value)
             }
-            pickled::SHARED => pickled::collection(parts),
-            _ => {
-                let value = {HANDLE}::from(Self::crn_filled(what, parts)?);
-                pickled::object(parts.py(), value)
-            }
+            _ => Err(pickled::other()),
         }
     }
 }

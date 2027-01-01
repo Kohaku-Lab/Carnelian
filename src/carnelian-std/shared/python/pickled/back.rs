@@ -15,10 +15,9 @@ pub fn object<T: Send + Sync + 'static>(py: Python<'_>, value: T) -> PyResult<Py
 }
 
 /// What stands for a collection, until something says the type of it.
-pub fn collection(parts: &Bound<'_, PyTuple>) -> PyResult<Py<PyAny>> {
-    let raw = Some(sized(parts, 1)?.get_item(0)?.unbind());
-    let one = Kept(Way::In { raw, made: OnceLock::new() });
-    Ok(Py::new(parts.py(), one)?.into_any())
+pub fn collection(items: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let one = Kept(Way::In { raw: Some(items.clone().unbind()), made: OnceLock::new() });
+    Ok(Py::new(items.py(), one)?.into_any())
 }
 
 /// The value for which one stands. The first one that asks makes it.
@@ -60,6 +59,9 @@ pub fn named<T>(
     make: impl FnOnce(&str, &Bound<'_, PyTuple>) -> PyResult<T>,
 ) -> PyResult<T> {
     let parts = given.cast::<PyTuple>()?;
+    if parts.is_empty() {
+        return Err(other());
+    }
     let what: String = parts.get_item(0)?.extract()?;
     make(&what, &parts.get_slice(1, parts.len()))
 }
