@@ -206,7 +206,7 @@ pub struct Function {
     pub releases: Option<bool>,
     pub name: Name,
     pub generics: Vec<Generic>,
-    /// Whether `@staticmethod` or `@classmethod` stands above this method.
+    /// How an attribute of this method is read or called.
     pub method_kind: MethodKind,
     /// The `self` or `cls` of a method.
     pub receiver: Option<Receiver>,
@@ -237,8 +237,26 @@ pub struct Function {
 pub enum MethodKind {
     #[default]
     Instance,
+    Property,
     Static,
     Class,
+}
+
+impl MethodKind {
+    /// Whether the receiver is the object itself.
+    pub fn on_instance(self) -> bool {
+        matches!(self, Self::Instance | Self::Property)
+    }
+
+    /// The method marker, including its `@`, or none for ordinary methods.
+    pub fn mark(self) -> Option<&'static str> {
+        match self {
+            Self::Instance => None,
+            Self::Property => Some("@property"),
+            Self::Static => Some("@staticmethod"),
+            Self::Class => Some("@classmethod"),
+        }
+    }
 }
 
 /// `self`, `mutable self`, or `cls`.

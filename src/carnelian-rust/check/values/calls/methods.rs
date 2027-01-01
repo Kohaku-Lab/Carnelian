@@ -49,7 +49,10 @@ impl Checker {
         }
 
         if let Some(head) = self.method_of(&of.ty, &name.text) {
-            if head.method_kind != MethodKind::Instance {
+            if head.method_kind == MethodKind::Property {
+                return self.called_property(&written, name, how);
+            }
+            if !head.method_kind.on_instance() {
                 return self.call_instance_associated(of, name, &head, how);
             }
             self.is_of_this_file(&of.ty, name);

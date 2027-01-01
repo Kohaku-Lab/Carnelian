@@ -14,6 +14,7 @@ use crate::types::{short, Type};
 impl Checker {
     /// What a function takes and gives.
     pub fn function_head(&mut self, function: &tree::Function) -> Head {
+        self.property_head(function);
         let mut generics = self.type_params(&function.generics);
         for one in &mut generics {
             let is_of_crate = one.traits.iter().any(|of| of.starts_with("::"));
@@ -124,6 +125,7 @@ impl Checker {
     ) -> Function {
         self.prepare_function(function, &head, class);
         let body = self.body(function, &head, class);
+        self.property_body(function, &body);
         self.cls_owner = None;
         self.all_are_told();
 

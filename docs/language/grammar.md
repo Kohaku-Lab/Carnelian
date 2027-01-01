@@ -49,7 +49,8 @@ class-method = method
              | "@classmethod" NEWLINE [ "async" ] "def" NAME [ generics ] "(" "cls" [ "," parameter { "," parameter } ] ")" head body ;
 method    = promised body ;
 promise   = promised NEWLINE ;
-promised  = [ "async" ] "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameters ] ")" head ;
+promised  = [ "async" ] "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameters ] ")" head
+          | "@property" NEWLINE "def" NAME "(" "self" ")" "->" result ;
 
 function  = { decorator } [ "async" ] "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
 decorator = "@" NAME NEWLINE ;

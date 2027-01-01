@@ -9,6 +9,7 @@ mod named;
 mod open;
 mod params;
 mod projections;
+mod properties;
 mod python;
 mod shaped;
 mod types;

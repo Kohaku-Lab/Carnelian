@@ -113,7 +113,7 @@ def variant(of: type, name: str, parts: list[str]) -> object:
 def as_enum(found: re.Match[str]) -> str:
     """An enum as a class with its methods, and its variants below that."""
     name, body = found.groups()
-    first = re.search(r"^    (?:@(?:static|class)method|def )", body, re.MULTILINE)
+    first = re.search(r"^    (?:@(?:static|class)method|@property|def )", body, re.MULTILINE)
     head, rest = (body[: first.start()], body[first.start() :]) if first else (body, "")
     consts = [line for line in head.splitlines() if re.match(r"^    \w+ = ", line)]
     header = "\n".join(consts) if consts else "    pass"
@@ -141,7 +141,7 @@ def add(of: type, more: type, contract: type | None = None) -> None:
     for source in (more, contract or more):
         for name, one in vars(source).items():
             is_new = source is more or not hasattr(of, name)
-            if (callable(one) or isinstance(one, staticmethod | classmethod)) and is_new:
+            if (callable(one) or isinstance(one, staticmethod | classmethod | property)) and is_new:
                 setattr(of, name, one)
 
 

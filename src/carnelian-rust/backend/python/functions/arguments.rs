@@ -121,10 +121,12 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
     let of = match (class, one.method_kind, one.changes) {
         (None, _, _) => "super::".to_owned(),
         (Some(class), MethodKind::Static | MethodKind::Class, _) => format!("super::{class}::"),
-        (Some(_), MethodKind::Instance, _) if one.on_handle || one.changes => {
+        (Some(_), MethodKind::Instance | MethodKind::Property, _)
+            if one.on_handle || one.changes =>
+        {
             format!("{}.", free(one, "me"))
         }
-        (Some(_), MethodKind::Instance, _) => "self.value.".to_owned(),
+        (Some(_), MethodKind::Instance | MethodKind::Property, _) => "self.value.".to_owned(),
     };
     format!("{of}{}({args})", one.rust)
 }

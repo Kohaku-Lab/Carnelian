@@ -183,12 +183,13 @@ impl Parser {
         Ok(Param { mode, passing: Passing::Either, name, ty, default: None })
     }
 
-    /// Reads `@staticmethod` or `@classmethod` above a method, rejecting duplicates or unknown marks.
+    /// Reads a single method marker.
     pub fn method_marks(&mut self) -> Parsed<MethodKind> {
         let mut kind = MethodKind::Instance;
         while self.eat_mark("@") {
             let mark = self.name("the mark")?;
             let found = match mark.text.as_str() {
+                "property" => MethodKind::Property,
                 "staticmethod" => MethodKind::Static,
                 "classmethod" => MethodKind::Class,
                 other => {
@@ -198,7 +199,11 @@ impl Parser {
             };
 
             if kind != MethodKind::Instance {
-                let message = "a method can have only one of `@staticmethod` or `@classmethod`";
+                let message = if [kind, found].contains(&MethodKind::Property) {
+                    "a property takes no other marker; use a regular method instead"
+                } else {
+                    "a method can have only one of `@staticmethod` or `@classmethod`"
+                };
                 return self.fail(Diagnostic::new(Wrong::Syntax, mark.span, message));
             }
             if !matches!(self.here().kind, Kind::Newline | Kind::End) {

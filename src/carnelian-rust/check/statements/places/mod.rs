@@ -96,6 +96,9 @@ impl Checker {
             return parts.iter().flat_map(|p| self.delete(p)).collect();
         }
         let target = self.value(place);
+        if self.property_write(&target) {
+            return vec![];
+        }
 
         if let ExprKind::Slice { of, .. } = &target.kind {
             return self.delete_slice(of, target.clone(), place);
@@ -137,6 +140,9 @@ impl Checker {
     /// A place already read, checked for assignment.
     fn change_target(&mut self, target: Expr, place: &tree::Expr) -> Expr {
         let target = as_it_is(target);
+        if self.property_write(&target) {
+            return self.broken_at(place.span);
+        }
         let is_fixed = match &target.kind {
             ExprKind::Part { of, .. } => !matches!(&of.ty, Type::Rust(one) if one.can_change),
             ExprKind::Index { of, .. } => matches!(of.ty, Type::Bytes | Type::Str),

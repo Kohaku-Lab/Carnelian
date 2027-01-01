@@ -77,7 +77,7 @@ impl Qualify<'_> {
         function.raises.iter_mut().for_each(|one| self.error_name(one));
 
         let own: &[&str] = match function.method_kind {
-            MethodKind::Instance => &["self", "super"],
+            MethodKind::Instance | MethodKind::Property => &["self", "super"],
             MethodKind::Class => &["cls"],
             MethodKind::Static => &[],
         };

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use crate::backend::rust::declarations::functions::{function, head, public};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{Abilities, Added, Contract, Function, Module};
+use crate::form::rust::{Abilities, Added, Contract, Function, Module, Struct};
 use crate::layout::{is_lower_type, PARTS};
 use crate::source::Span;
 
@@ -171,6 +171,7 @@ fn one_method(out: &mut Rust, one: &Abilities, of: &str, [head, line]: [&str; 2]
 pub fn abilities(
     out: &mut Rust,
     one: &Abilities,
+    class: Option<&Struct>,
     is_open_text: bool,
     parents: Option<&BTreeMap<String, String>>,
 ) {
@@ -182,7 +183,7 @@ pub fn abilities(
         if let Some(parents) = parents.filter(|_| !of.starts_with("::")) {
             test_type(out, Some((&one.name, parents)), one.span);
         }
-        methods(out, all);
+        method_lines(out, all, class);
         out.line(0, "}", origin);
     }
 
@@ -232,11 +233,20 @@ pub fn shown_impl(out: &mut Rust, one: &Abilities) {
 
 /// Writes methods with a line between them.
 pub fn methods(out: &mut Rust, all: &[Function]) {
+    method_lines(out, all, None);
+}
+
+/// Concrete implementations can also take an object that lives in an owned slot.
+fn method_lines(out: &mut Rust, all: &[Function], class: Option<&Struct>) {
     for (at, method) in all.iter().enumerate() {
         if at > 0 {
             out.line(0, "", None);
         }
-        function(out, 1, method);
+        if let Some(class) = class.filter(|_| method.anywhere.is_some()) {
+            super::classes::passes_on(out, class, method);
+        } else {
+            function(out, 1, method);
+        }
     }
 }
 

@@ -511,10 +511,8 @@
       "field": "body",
       "shape": "@property getter",
       "code": "class P:\n    x: int\n    def __init__(self, x: int):\n        self.x = x\n    @property\n    def twice(self) -> int:\n        return self.x * 2\n\ndef main():\n    p = P(3)\n    print(p.twice)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "E",
-      "why": "read-only @property is planned in batch E"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "ClassDef.bases_single",

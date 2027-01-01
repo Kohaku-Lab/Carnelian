@@ -1,0 +1,78 @@
+"""Reading a property calls the getter on the object at hand, every time."""
+
+
+trait Measured:
+    @property
+    def area(self) -> int
+
+
+class Rect(Measured):
+    width: int
+    height: int
+
+    @property
+    def area(self) -> int:
+        return self.width * self.height
+
+    def doubled(self) -> int:
+        return self.area * 2
+
+
+class Framed(Rect):
+    @property
+    def area(self) -> int:
+        return super().area + 1
+
+
+class Box[T]:
+    item: T
+
+    @property
+    def first(self) -> T:
+        return self.item
+
+
+class Holder:
+    value: int | None
+
+    @property
+    def optional(self) -> int | None:
+        return self.value
+
+
+def area_of(r: any Measured) -> int:
+    return r.area
+
+
+def by_trait[T: Measured](r: T) -> int:
+    return r.area
+
+
+def by_parent(r: any Rect) -> int:
+    return r.area
+
+
+def borrowed(r: view Rect) -> int:
+    return r.area
+
+
+def taken(r: own Rect) -> int:
+    return r.area
+
+
+def main():
+    r = Rect(2, 3)
+    print(r.area)
+    r.width = 4
+    print(r.area, r.doubled())
+    f = Framed(2, 3)
+    print(f.area, f.doubled(), by_parent(f))
+    print(area_of(r), by_trait(r))
+    print(borrowed(r), taken(Rect(3, 4)))
+    rows: list[own Rect] = [Rect(2, 4)]
+    print(rows[0].area)
+    print(Box(3).first, Box("tea").first)
+    h = Holder(8)
+    value = h.optional
+    if value is not None:
+        print(value + 1)
