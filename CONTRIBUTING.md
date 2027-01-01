@@ -32,7 +32,8 @@ pip install -e ".[dev]"
 ```
 
 You need Rust, Python and Git, as [Install](docs/start/install.md#what-you-need) says. On Linux, the tests also need a C
-compiler and the development files of OpenSSL: `sudo apt install build-essential pkg-config libssl-dev` on Debian and Ubuntu.
+compiler and the development files of OpenSSL and Python. On Debian and Ubuntu that is
+`sudo apt install build-essential pkg-config libssl-dev python3-dev python3-venv`.
 
 The install builds the compiler for Python. Run it again after a change of the Rust source.
 
@@ -47,8 +48,9 @@ ruff check src tests
 pytest
 ```
 
-`cargo test` takes some minutes, and `pytest` longer, as it builds extension modules. While you work, run only the tests that
-your change touches.
+`pytest` takes long, as it builds many programs and extension modules. In a new clone on a workstation with Windows, `cargo test`
+took about 5 minutes and `pytest` about 41. While you work, run only the tests that your change touches, such as
+`pytest tests/python/test_both.py`.
 
 - A rule needs a program that keeps it and one that breaks it.
 - What you add to the language also goes into the [grammar](docs/language/grammar.md) and the page of the [language guide](docs/language/README.md).
