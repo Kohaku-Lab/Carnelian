@@ -183,6 +183,12 @@ impl Checker {
         if n > open.len() || n + defaults < open.len() {
             let names = vec!["int"; open.len()].join(", ");
             match open.is_empty() {
+                _ if n > open.len() && self.type_at(path).is_some_and(|ty| ty.has_defaults) => {
+                    let message =
+                        format!("`{name}` only supports the crate's default trailing types");
+                    self.wrong(Kind::Type, span, message);
+                }
+
                 true => self.wrong(Kind::Type, span, format!("`{name}` has no type in brackets")),
                 false => {
                     let message = format!("`{name}` says what it is made for");

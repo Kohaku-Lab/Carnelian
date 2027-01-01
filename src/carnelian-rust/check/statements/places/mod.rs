@@ -128,6 +128,10 @@ impl Checker {
                 self.refused_class_const_write(of, name, ty, place.span);
                 return self.broken_at(place.span);
             }
+            (ExprKind::Rust(call), _) if Self::read_only_index(call) => {
+                "this item is read-only; update it through a method of the object"
+            }
+
             (ExprKind::Const(_) | ExprKind::Rust(_) | ExprKind::Field { .. }, _) => {
                 self.need_place(&target);
                 return self.broken_at(place.span);

@@ -28,6 +28,11 @@ pub struct Foreign {
 }
 
 impl Type {
+    /// A concrete slice inside a Rust type, distinct from a language string or bytes value.
+    pub fn slice_argument(&self) -> bool {
+        matches!(self, Self::Rust(one) if matches!(one.path.as_str(), "&[u8]" | "&str"))
+    }
+
     /// The output and error type of an unpolled call supplied directly to Rust.
     pub fn work_output(&self) -> Option<&super::Signature> {
         let Type::Rust(one) = self else { return None };

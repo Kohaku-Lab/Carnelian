@@ -14,6 +14,7 @@ macro_rules! not_of_bytes {
             | Method::Get
             | Method::Items
             | Method::Keys
+            | Method::PopOptional
             | Method::PopItem
             | Method::SetDefault
             | Method::Values
@@ -70,6 +71,7 @@ macro_rules! not_of_texts {
             | Method::Get
             | Method::Items
             | Method::Keys
+            | Method::PopOptional
             | Method::PopItem
             | Method::SetDefault
             | Method::Values
@@ -110,6 +112,7 @@ macro_rules! not_of_numbers {
             | Method::Get
             | Method::Items
             | Method::Keys
+            | Method::PopOptional
             | Method::PopItem
             | Method::SetDefault
             | Method::Values

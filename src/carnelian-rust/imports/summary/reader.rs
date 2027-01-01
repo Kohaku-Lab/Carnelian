@@ -60,9 +60,13 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
             of.unavailable.insert(name, rest(words));
         }
 
-        "trait" => {
+        "textfn" => {
+            let Some(Item::Trait(one)) = api.items.get_mut(last) else { return None };
+            one.text.insert(name, signature(&mut words)?);
+        }
+        "trait" | "texttrait" => {
             last.clone_from(&name);
-            api.items.insert(name, Item::Trait(contract(words)?));
+            api.items.insert(name, Item::Trait(contract(words, kind == "texttrait")?));
         }
         "const" => drop(api.items.insert(name, Item::Constant(shape(&mut words)?))),
         "alias" => drop(api.items.insert(name, Item::Alias(shape(&mut words)?))),
@@ -73,10 +77,7 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
 
         "impl" => {
             let (target, open) = (shape(&mut words)?, open(&mut words)?);
-            let item = match words.next()? {
-                "+" => Some(shape(&mut words)?),
-                _ => None,
-            };
+            let item = if words.next()? == "+" { Some(shape(&mut words)?) } else { None };
             let associated = associations(&mut words)?;
             api.impls.push(Impl { of: name, target, open, item, associated });
         }
@@ -131,8 +132,8 @@ fn member(
 }
 
 /// What the trait requires from an implementation.
-fn contract(mut words: SplitWhitespace) -> Option<crate::imports::RustTrait> {
-    let mut one = crate::imports::RustTrait::default();
+fn contract(mut words: SplitWhitespace, on_text: bool) -> Option<crate::imports::RustTrait> {
+    let mut one = crate::imports::RustTrait { on_text, ..Default::default() };
     match words.next()? {
         "needs" => one.required = words.map(str::to_owned).collect(),
         "blocked" => one.blocked = Some(rest(words)),

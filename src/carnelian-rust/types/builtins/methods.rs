@@ -20,6 +20,7 @@ pub enum Method {
     Items,
     Keys,
     PopItem,
+    PopOptional,
     SetDefault,
     Values,
 

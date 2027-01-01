@@ -42,9 +42,11 @@ pub fn origins(body: &Body, lines: &[&Line], view: &mut CellView) {
                     view.collections.insert(args[1]);
                 }
 
-                Step::Call { into: Some(slot), does: Does::Part(Method::Pop), args }
-                    if view.collections.contains(&args[0]) =>
-                {
+                Step::Call {
+                    into: Some(slot),
+                    does: Does::Part(Method::Pop | Method::PopOptional),
+                    args,
+                } if view.collections.contains(&args[0]) => {
                     view.items.insert(*slot);
                 }
                 _ => {}

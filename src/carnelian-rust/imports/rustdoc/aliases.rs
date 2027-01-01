@@ -70,10 +70,20 @@ pub(super) fn alias(doc: Doc, inner: &Json) -> Item {
     let ty = inner.get("type");
     let mut scope = Scope::default();
     let params = inner.get("generics").get("params").items();
+    let target = ty.get("resolved_path");
+    let known = doc.item(target.get("id")).map(|(_, item)| item.get("inner").only().1);
+    let Some(visible) = super::defaults::alias_prefix(known, params) else {
+        return unsupported(ty);
+    };
     let mut expected = Vec::new();
-    for param in params {
-        if param.get("kind").only().0 == "type" {
-            let name = param.get("name").text();
+
+    for (i, param) in params.iter().enumerate() {
+        let ("type", kind) = param.get("kind").only() else { return unsupported(ty) };
+        let name = param.get("name").text();
+        if i >= visible {
+            let Some(value) = marker(doc, kind.get("default")) else { return unsupported(ty) };
+            scope.name(name, value);
+        } else {
             let open = Shape::Open(name.to_owned());
             scope.name(name, open.clone());
             expected.push(open);
@@ -85,12 +95,45 @@ pub(super) fn alias(doc: Doc, inner: &Json) -> Item {
             return Item::Alias(target);
         }
         if let Shape::Type(path, args) = target {
-            if args == expected && expected.len() == params.len() {
+            if args == expected {
                 return Item::Alias(Shape::Type(path, Vec::new()));
             }
         }
     }
+    unsupported(ty)
+}
+
+/// A non-forwarding alias cannot be used as its target's constructor.
+fn unsupported(ty: &Json) -> Item {
     Item::Other(format!("another name for `{}`", spelling(ty)))
+}
+
+/// A primitive or a named marker with no further arguments, under its defining identity.
+pub(super) fn marker(doc: Doc, ty: &Json) -> Option<Shape> {
+    let mut doc = doc;
+    let mut actual = ty;
+    for _ in 0..16 {
+        match actual.only() {
+            ("primitive", _) => return shape(doc, actual, &Scope::default()).ok(),
+            ("resolved_path", path) if *path.get("args") == Json::Null => {
+                let id = path.get("id");
+                if let Some((owner, item)) = doc.item(id) {
+                    if let ("type_alias", alias) = item.get("inner").only() {
+                        if !alias.get("generics").get("params").items().is_empty() {
+                            return None;
+                        }
+                        actual = alias.get("type");
+                        doc = owner;
+                        continue;
+                    }
+                }
+
+                return Some(Shape::Type(doc.path(id)?, Vec::new()));
+            }
+            _ => return None,
+        }
+    }
+    None
 }
 
 /// The Rust target in a diagnostic for an alias that needs more than direct substitution.
@@ -169,9 +212,12 @@ pub enum Parts {
 /// The type behind another name, as often as there is one.
 pub fn resolved(doc: Doc, ty: &Json) -> Json {
     let path = ty.get("resolved_path");
-    let Some((_, item)) = doc.item(path.get("id")) else {
+    let Some((owner, item)) = doc.item(path.get("id")) else {
         return ty.clone();
     };
+    if !doc.same_part(owner) {
+        return ty.clone();
+    }
     let ("type_alias", alias) = item.get("inner").only() else {
         return ty.clone();
     };

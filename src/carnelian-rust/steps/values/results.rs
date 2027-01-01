@@ -14,7 +14,9 @@ pub fn gives_own(value: &Expr) -> Option<Type> {
             return Some(value.ty.clone());
         }
 
-        ExprKind::Method { method: Method::Pop, of, .. } if of.ty.has_own_parts() => {
+        ExprKind::Method { method: Method::Pop | Method::PopOptional, of, .. }
+            if of.ty.has_own_parts() =>
+        {
             return Some(value.ty.clone());
         }
         ExprKind::Call { gives_own, .. } | ExprKind::CallMethod { gives_own, .. } => gives_own,

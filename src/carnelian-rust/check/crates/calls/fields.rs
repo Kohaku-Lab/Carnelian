@@ -110,6 +110,25 @@ impl Checker {
         sig.params.iter().map(field).collect()
     }
 
+    /// A tuple struct with accessible fields always uses positional subscripts.
+    pub fn has_positional_fields(&self, path: &str) -> bool {
+        self.type_at(path).is_some_and(|one| one.fields.keys().any(|k| k.parse::<usize>().is_ok()))
+    }
+
+    /// A publicly readable borrowed field at a constant position.
+    pub fn read_position(&mut self, of: Expr, at: &tree::Expr) -> (ExprKind, Type) {
+        if let tree::ExprKind::Int(index) = &at.kind {
+            if let Some(shape) = self.rust_field(&of.ty, index) {
+                let name = tree::Name { text: index.clone(), span: at.span };
+                return self.read_field(of, &name, shape, at);
+            }
+        }
+
+        let why = format!("{} needs the literal number of a public tuple field", of.ty);
+        self.wrong(Kind::Type, at.span, why);
+        self.broken()
+    }
+
     /// What a field of a crate's type holds, if everybody can read it.
     pub fn rust_field(&self, of: &Type, name: &str) -> Option<Shape> {
         let Type::Rust(one) = of else {

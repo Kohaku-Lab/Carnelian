@@ -154,7 +154,7 @@ fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<
         .collect();
     scope.me = Some(Shape::Type(of.path.clone(), args));
     super::associated::read(&mut scope, doc, one.get("generics"))?;
-    Ok(Block { scope, generics: one.get("generics") })
+    Ok(Block { scope, declaration: one })
 }
 
 /// A trait with its functions, of which `Self` is open.
@@ -162,7 +162,7 @@ pub fn rust_trait(doc: Doc, inner: &Json) -> RustTrait {
     let mut scope = Scope::default();
     scope.me = Some(Shape::Open("Self".to_owned()));
     let is_simple = scope.read(doc, inner.get("generics"));
-    let block = Block { scope, generics: inner.get("generics") };
+    let block = Block { scope, declaration: inner };
 
     let mut found = RustTrait { blocked: blocked(inner), ..RustTrait::default() };
     for id in inner.get("items").items() {
@@ -224,7 +224,7 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
 
     let binary = Impl::binary(&path);
     let is_itself = |ty: &&Json| **ty == *one.get("for") || ty.get("generic").text() == "Self";
-    let accepts = matches!(path.as_str(), FROM | "futures_sink::Sink");
+    let accepts = matches!(path.as_str(), FROM | "futures_sink::Sink" | "std::ops::Index");
     if !binary && !accepts && !types_of(of).iter().all(is_itself) {
         return None;
     }
@@ -239,7 +239,7 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
         };
         scope = valid;
     }
-    let target = shape(doc, one.get("for"), &scope).ok()?;
+    let target = super::defaults::subject(doc, one, &mut scope)?;
     scope.me = Some(target.clone());
     let item = match path.as_str() {
         _ if accepts => Some(shape(doc, types_of(of).first()?, &scope).ok()?),

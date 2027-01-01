@@ -35,6 +35,12 @@ impl Checker {
             return self.part_at(of, &parts, at);
         }
 
+        if let Type::Rust(owner) = &of.ty {
+            if self.has_positional_fields(&owner.path) {
+                return self.read_position(of, at);
+            }
+            return self.foreign_index(of, at);
+        }
         if of.ty == Type::Bytes {
             let at = self.place(at);
             return (ExprKind::Index { of: Box::new(of), at: Box::new(at) }, Type::Int);

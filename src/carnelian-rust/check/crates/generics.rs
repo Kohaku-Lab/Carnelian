@@ -52,8 +52,8 @@ impl Checker {
         let made = Foreign {
             stored: self.stored_fields(path, &args),
             path: one.path.clone(),
+            borrows: one.lifetimes > 0 || args.iter().any(Type::slice_argument),
             args,
-            borrows: one.lifetimes > 0,
             lifetimes: one.lifetimes,
             ..Foreign::default()
         };
@@ -135,7 +135,7 @@ impl Checker {
             Shape::Seen(inner) | Shape::Fallible(inner, _) => one(inner)?,
             Shape::Tuple(parts) => Type::Tuple(all(parts)?),
             Shape::Type(path, args) | Shape::TypeRef(path, args) | Shape::TypeMut(path, args) => {
-                self.rust_type(path, all(args)?)?
+                self.concrete_type(path, args, chosen)?
             }
 
             Shape::MutBytes => self.writable_bytes()?,
