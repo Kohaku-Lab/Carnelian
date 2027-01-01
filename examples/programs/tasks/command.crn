@@ -49,7 +49,4 @@ def _task(words: list[str]) -> Task raise Misunderstood:
 
 
 def _number(text: str) -> int raise Misunderstood:
-    try:
-        return int(text)
-    except ParseError:
-        raise Misunderstood(f"{text} is not the number of a task")
+    return int(text) or raise Misunderstood(f"{text} is not the number of a task")

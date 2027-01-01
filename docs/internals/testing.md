@@ -13,6 +13,7 @@
 | `tests/corpus/both/` | Python and the Rust of a program print the same |
 | `tests/corpus/parity/` | Python runs a `.crn` file as it is, and the Rust of it gives the same for every line of its `cases.py` |
 | `tests/corpus/python/` | the stub, and in `test_binding.py` the extension module that Python imports |
+| `tests/syntax/verdicts.json` | each form of the syntax of Python 3.13 is taken and prints the same, or is refused for the reason that stands there |
 | `tests/projects/` | whole projects as a user has them: a Cargo project, and a package that becomes a wheel. `karyo` has three parts of a crate in use: two with the tests of that crate, and one whose bytes are compared with those of the version in Rust. In `own_rust` both languages use the types of the other. `own_python` has a class in one file and what owns its objects in another, for Python |
 | `tests/speed/` | how long a program takes, next to Python; run by hand |
 | `tests/python/` | the installed package and its command, the parity cases, and sharing |

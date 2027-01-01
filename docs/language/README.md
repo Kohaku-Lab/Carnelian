@@ -9,6 +9,7 @@ or look up the words that change how you read a line.
 | [`own`](sharing.md#hand-over-with-own) | The object moves to the function, or to its caller. |
 | [`view`](sharing.md#lend-with-view) | Borrowed to read. The function cannot keep it. |
 | [`any`](abstractions.md#traits) | Accept any type with this trait. |
+| [`fallback`](errors.md#a-value-on-failure) | Use this value if the call fails. |
 | [`or raise`](errors.md) | Pass an error on to the caller. |
 | [`or stop`](errors.md) | Stop the program and report the error. |
 | [`raise`](errors.md) | These are the errors the caller may receive. |
@@ -47,7 +48,7 @@ and `carnelian run shop.crn -- tea` give `["tea"]`. To pass `--` itself first, w
 | [Classes](classes.md) | fields and methods |
 | [More about classes](objects.md) | `__init__`, inheritance, special methods, `with` |
 | [Enums, match and unions](matching.md) | one of several kinds, and how to tell them apart |
-| [Errors](errors.md) | `raise`, `or raise`, `or stop`, `try`, files |
+| [Errors](errors.md) | `raise`, `fallback`, `or raise`, `or stop`, `try`, files |
 | [Giving one item at a time](iterators.md) | `yield` |
 | [Waiting, and work side by side](async.md) | `async`, `await`, `together` |
 | [Changes, sharing and copies](sharing.md) | `mutable`, `view`, `own`, and what is copied |

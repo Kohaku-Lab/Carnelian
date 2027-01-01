@@ -21,7 +21,7 @@ after `other = turn`, the program may copy the player, too.
 
 ## Match
 
-`match` takes the first case that fits. Cover every alternative. A guard (`if`) can fail, so give that case a fallback.
+`match` takes the first case that fits. Cover every alternative. A case with a guard (`if`) may not fit, so another case has to cover the rest.
 
 ```python
 def destination(delivery: Delivery) -> str:
