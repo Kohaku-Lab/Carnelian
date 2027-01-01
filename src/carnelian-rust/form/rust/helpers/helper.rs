@@ -91,6 +91,8 @@ pub enum Helper {
     ByteArray,
     /// Gives an int as one of another size.
     Fit,
+    /// Checks the finite range on a write to single precision.
+    FitFloat,
     /// The number by which a dict finds something.
     Hash,
     HashAll,

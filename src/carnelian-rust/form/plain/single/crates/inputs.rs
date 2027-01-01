@@ -81,6 +81,7 @@ impl Plain<'_> {
             Conversion::Fit(size) if matches!(ty, Type::Sized(actual) if actual.name()==size) => {
                 value
             }
+            Conversion::Fit("f32") => self.small_float(value),
             Conversion::Fit(size) => self.sized(Helper::Fit, size.to_owned(), value),
 
             Conversion::Array { len, borrowed } => {
@@ -113,7 +114,6 @@ impl Plain<'_> {
             }
 
             Conversion::Vector(item) => self.vector(item, ty, value),
-
             Conversion::Optional(item) => self.optional_input(item, ty, value, false),
 
             Conversion::Tuple(parts) => {

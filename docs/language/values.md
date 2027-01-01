@@ -143,6 +143,23 @@ Use `&`, `|`, `^`, `<<` and `>>` on integers: `flags & 0b100` selects one bit.
 A sized number specifies storage: `u8`, `u16`, `u32`, `u64`, `usize`, `i8`, `i16`, `i32`, `i64`, `f32` or `f64`.
 Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before storing the result.
 
+Arithmetic on values of one storage width can go back into that width. For example:
+
+```python
+def half(x: f32) -> f32:
+    return x / 2
+```
+
+The calculation still uses `float`. The result is rounded to `f32` only once, at the return.
+The same rule applies to a typed variable, field, list item or argument. At least one operand
+must have that width. Other operands must have the same width or be literals that fit exactly.
+For `x / n` with `n: int`, use `f32(x / n)` to choose the conversion explicitly. Assigning
+to a wider variable and reading it back does not preserve the narrower width.
+
+A fixed-width integer result outside its range stops the program. So does converting a finite
+`float` to `f32` when it would become infinite. Floating-point arithmetic itself may produce
+infinity; `1e308 * 2.0` gives `inf`. Converting infinity or NaN to `f32` keeps it nonfinite.
+
 Choose a width to call Rust's numeric methods. For an ordinary `int` or `float`, convert first:
 `u32(n).rotate_left(3)` rotates 32 bits and `f64(x).to_bits()` gives the full `u64` bit pattern.
 A name bound to a method result keeps its Rust width. Chained calls also use that width. In ordinary

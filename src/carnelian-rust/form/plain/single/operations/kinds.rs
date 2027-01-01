@@ -7,6 +7,15 @@ use crate::steps::Slot;
 use crate::types::{ClassName, Size, Type};
 
 impl Plain<'_> {
+    /// Stores an already evaluated float, checking values not known at compile time.
+    pub(in crate::form::plain) fn small_float(&mut self, value: Expr) -> Expr {
+        if matches!(value, Expr::Float(n) if Size::F32.holds_float(n)) {
+            return value.cast("f32");
+        }
+        let line = self.places.line(self.span);
+        self.help(Helper::FitFloat, vec![value, line])
+    }
+
     /// A conversion to the type named at the destination.
     pub(super) fn converted_slot(&mut self, value: Expr, source: &Type, target: &Type) -> Expr {
         let line = self.places.line(self.span);
@@ -22,6 +31,7 @@ impl Plain<'_> {
             (Type::Float, Type::Sized(Size::F64)) | (Type::Sized(Size::F64), Type::Float) => value,
             (_, Type::Float | Type::Sized(Size::F64)) => value.cast("f64"),
             (_, Type::Int) => value.cast("i64"),
+            (Type::Float, Type::Sized(Size::F32)) => self.small_float(value),
             (_, Type::Sized(Size::F32)) => value.cast("f32"),
 
             (_, Type::Sized(_)) => {

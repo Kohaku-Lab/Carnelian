@@ -175,6 +175,12 @@ impl Checker {
         if !matches!(made.ty, Type::Function(_)) {
             self.can_leave(&made.ty, span);
         }
+
+        if let Some(Type::Sized(size)) = inside {
+            if made.ty.is_number() {
+                return crate::check::values::operators::write_number(made, *size);
+            }
+        }
         match inside == Some(&made.ty) || makes_a_size(written) {
             true => made,
             false => widened(made),

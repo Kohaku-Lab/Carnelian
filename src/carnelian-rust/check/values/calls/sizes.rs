@@ -198,6 +198,5 @@ pub fn written_in(value: Expr, size: Size) -> Expr {
         return value;
     }
 
-    let span = value.span;
-    Expr { kind: ExprKind::Narrowed(Box::new(value)), ty: Type::Sized(size), span }
+    crate::check::values::operators::at_width(value, size)
 }

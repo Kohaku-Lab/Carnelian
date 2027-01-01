@@ -1,7 +1,7 @@
 //! `place op= value`.
 
 use crate::check::checker::Checker;
-use crate::check::values::{fitted, widened};
+use crate::check::values::{as_it_is, fitted, widened};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Made, Op, Role, StmtKind};
 use crate::source::Span;
@@ -21,7 +21,7 @@ impl Checker {
         let (left, right) = (Box::new(place.clone()), Box::new(value.clone()));
         let sum = tree::Expr { kind: tree::ExprKind::Binary { op, left, right }, span };
         self.not_everywhere(place);
-        let target = self.value(place);
+        let target = as_it_is(self.value(place));
         if let Some(lines) = self.update_item(&target, place, (op, value), span) {
             return lines;
         }
