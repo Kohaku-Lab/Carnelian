@@ -72,6 +72,10 @@ test("what may fail stands out", () => {
 test("fallback after a call is a handler, elsewhere it can be a name", () => {
   assert.equal(scope("port = int(text) fallback 5", "fallback"), "keyword.control.exception");
   assert.equal(scope("remove_file(path) fallback pass", "fallback"), "keyword.control.exception");
+  assert.equal(scope("int(t) + 1 fallback -1", "fallback"), "keyword.control.exception");
+  assert.equal(scope("int(t) if ok else a fallback 0", "fallback"), "keyword.control.exception");
+  assert.equal(scope("return fallback(x)", "fallback"), "entity.name.function.call");
+  assert.notEqual(scope("x or fallback", "fallback"), "keyword.control.exception");
   assert.equal(scope("def fallback():", "fallback"), "entity.name.function");
   assert.notEqual(scope("return fallback", "fallback"), "keyword.control.exception");
 });
