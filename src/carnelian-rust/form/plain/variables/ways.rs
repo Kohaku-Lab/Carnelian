@@ -36,7 +36,6 @@ pub fn changing(
         let step = &graph.lines[at].step;
 
         let mut now = there[at].clone();
-        begins.before(at).iter().for_each(|slot| now[*slot] = false);
         let around = now.clone();
 
         for (slot, how) in fills(step) {
@@ -47,11 +46,17 @@ pub fn changing(
         for &to in &graph.next[at] {
             let has = if is_other(step, to) { &around } else { &now };
             let mut is_new = !came[to];
+            let back = at >= to && matches!(graph.lines[to].step, Step::Loop { .. });
+            let fresh = if back { &[][..] } else { begins.before(to) };
 
-            for (one, has) in there[to].iter_mut().zip(has) {
+            for (i, (one, has)) in there[to].iter_mut().zip(has).enumerate() {
+                if fresh.contains(&i) {
+                    continue;
+                }
                 is_new |= *has && !*one;
                 *one |= *has;
             }
+
             if is_new {
                 open.push(to);
             }

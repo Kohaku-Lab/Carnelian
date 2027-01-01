@@ -3,14 +3,51 @@
 use crate::check::checker::Checker;
 use crate::check::values::Items;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Each, Expr, Role, Stmt, StmtKind, VarId};
+use crate::program::{Each, Expr, ExprKind, Role, Stmt, StmtKind, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::types::Type;
 
 /// What changes the items that it goes through, for a message.
 pub const LOOP: &str = "the loop";
 
 impl Checker {
+    /// A loop whose first test can also give a name a value on each visit.
+    pub fn test_loop(
+        &mut self,
+        asked: &tree::Expr,
+        body: &[tree::Stmt],
+        span: Span,
+    ) -> Vec<StmtKind> {
+        let mut test = asked.clone();
+        let Some(set) = crate::check::declarations::binding(&mut test) else {
+            return vec![self.while_loop(asked, body, span)];
+        };
+        let tree::StmtKind::Assign { name, .. } = &set.kind else { unreachable!() };
+        let mut lines = Vec::new();
+        if !self.names.contains_key(&name.text) {
+            lines.push(self.declare(name));
+        }
+
+        let repeated = self.repeated(Vec::new(), span, |checker| {
+            let mut turn = checker.block(std::slice::from_ref(&set));
+            let condition = checker.condition(&test);
+            checker.assume(&test, true);
+            let body = checker.block(body);
+            let otherwise = vec![Stmt { kind: StmtKind::Break, span: test.span }];
+            let kind = StmtKind::If { condition, body, otherwise };
+            turn.push(Stmt { kind, span: test.span });
+            turn
+        });
+
+        if let Some(var) = self.names.get(&name.text).and_then(|b| b.place.root()) {
+            self.state.unset.remove(&var);
+        }
+        let condition = Expr { kind: ExprKind::Bool(true), ty: Type::Bool, span: test.span };
+        lines.push(StmtKind::While { condition, body: repeated });
+        lines
+    }
+
     /// `while condition:`, which stands at `span`.
     pub fn while_loop(
         &mut self,

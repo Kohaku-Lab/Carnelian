@@ -12,7 +12,7 @@ mod shown;
 
 pub use above::ABOVE;
 pub use constants::constants;
-pub use held::{held, is_entered, BEFORE, BEGIN, ENTERED, GIVEN, LEFT, OPEN};
+pub use held::{binding, held, is_entered, BEFORE, BEGIN, ENTERED, GIVEN, LEFT, OPEN};
 pub use inherit::kinds;
 pub use joined::joined;
 pub use making::{makers, INIT, NEW};

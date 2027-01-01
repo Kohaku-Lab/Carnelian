@@ -1,0 +1,33 @@
+"""A loop tests one fresh value at a time, including on continue and normal exit."""
+
+
+def read(n: int) -> int | None:
+    print("read", n)
+    if n > 0:
+        return n
+    return None
+
+
+def main():
+    n = 3
+    while (entry := read(n)) is not None:
+        n -= 1
+        if n == 1:
+            continue
+        print(entry + 10)
+    print(entry)
+
+    while (first := read(3)) is not None:
+        first = 8
+        break
+    print(first)
+
+    turn = 2
+    while (row := turn) and turn > 0:
+        turn -= 1
+        col = 2
+        while (value := read(col)) is not None:
+            col -= 1
+            print(row, value)
+        print(value)
+    print(row)

@@ -131,6 +131,9 @@ each      = clause { clause } ;
 clause    = "for" names "in" either { "if" either } ;
 ```
 
+`:=` may bind the first value tested by `if`, `elif` or `while`, including the leftmost
+operand of a comparison. In `while` the assignment runs at every test, including after `continue`.
+
 In `-> yield T raise E`, advancing or closing may raise `E`. In `-> Iterator[T] raise E`, the call
 may raise `E`. Write `-> (Iterator[T] raise E)` to return an iterator whose steps can fail.
 

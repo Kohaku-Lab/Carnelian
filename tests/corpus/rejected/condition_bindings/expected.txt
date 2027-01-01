@@ -1,16 +1,16 @@
-main.crn:5:18: type: `:=` must be the first value tested by `if` or `elif`
+main.crn:5:18: type: `:=` must be the first value tested by `if`, `elif` or `while`
   |
 5 |     if ready and (n := 1):
   |                  ^^^^^^^^
   = give it a line of its own: n = 1
 
-main.crn:10:12: type: `:=` must be the first value tested by `if` or `elif`
+main.crn:10:12: type: `:=` must be the first value tested by `if`, `elif` or `while`
    |
 10 |     if x > (n := 2):
    |            ^^^^^^^^
    = give it a line of its own: n = 2
 
-main.crn:15:12: type: `:=` must be the first value tested by `if` or `elif`
+main.crn:15:12: type: `:=` must be the first value tested by `if`, `elif` or `while`
    |
 15 |     return (n := 3)
    |            ^^^^^^^^

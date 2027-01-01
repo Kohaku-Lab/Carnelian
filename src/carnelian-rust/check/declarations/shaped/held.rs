@@ -128,7 +128,7 @@ fn bindings(branches: &mut Vec<(Expr, Vec<Stmt>)>, otherwise: &mut Vec<Stmt>) ->
 }
 
 /// Replaces the first unconditional binding by its name and gives the assignment that defines it.
-fn binding(condition: &mut Expr) -> Option<Stmt> {
+pub fn binding(condition: &mut Expr) -> Option<Stmt> {
     let (name, value) = match &mut condition.kind {
         ExprKind::Bind { name, value } => (name.clone(), (**value).clone()),
         ExprKind::Not(one) | ExprKind::Negate(one) => return binding(one),
