@@ -251,6 +251,10 @@ impl Writer {
 
     /// A value that nobody takes.
     pub fn done(&mut self, value: &Expr) {
+        if value.ty == Type::None && matches!(value.kind, ExprKind::Fallback { .. }) {
+            return self.fallback(value, None);
+        }
+
         let is_call = value.ty == Type::None && !matches!(value.kind, ExprKind::Handled { .. });
         let call = if is_call { self.does(value) } else { None };
 

@@ -1,0 +1,60 @@
+main.crn:33:11: error: this may raise `Bad`, and nothing says what happens then
+   |
+33 |     print(count() + 1)
+   |           ^^^^^^^
+   = pass it on to the caller:   count() or raise
+   = raise an error of your own: count() or raise SomeError(...)
+   = use another value instead:  count() fallback 0
+   = end the program there:      count() or stop
+
+main.crn:34:17: error: this may raise `Bad`, and nothing says what happens then
+   |
+34 |     for name in names():
+   |                 ^^^^^^^
+   = pass it on to the caller:   names() or raise
+   = raise an error of your own: names() or raise SomeError(...)
+   = use another value instead:  names() fallback []
+   = end the program there:      names() or stop
+
+main.crn:36:11: error: this may raise `Bad`, and nothing says what happens then
+   |
+36 |     print(part().n)
+   |           ^^^^^^
+   = pass it on to the caller:   part() or raise
+   = raise an error of your own: part() or raise SomeError(...)
+   = use another value instead:  part() fallback ...
+   = end the program there:      part() or stop
+
+main.crn:38:5: error: this may raise `Bad`, and nothing says what happens then
+   |
+38 |     save()
+   |     ^^^^^^
+   = pass it on to the caller:   save() or raise
+   = raise an error of your own: save() or raise SomeError(...)
+   = go on without it:           save() fallback pass
+   = end the program there:      save() or stop
+
+main.crn:39:5: error: this may raise `Bad`, and nothing says what happens then
+   |
+39 |     count()
+   |     ^^^^^^^
+   = pass it on to the caller:   count() or raise
+   = raise an error of your own: count() or raise SomeError(...)
+   = go on without it:           count() fallback pass
+   = end the program there:      count() or stop
+
+main.crn:41:14: error: this may raise `Bad`, and nothing says what happens then
+   |
+41 |     for n in each():
+   |              ^^^^^^
+   = pass it on to the caller:   each() or raise
+   = raise an error of your own: each() or raise SomeError(...)
+   = end the program there:      each() or stop
+
+main.crn:43:10: error: this may raise `IoError`, and nothing says what happens then
+   |
+43 |     with open("a") as file:
+   |          ^^^^^^^^^
+   = pass it on to the caller:   with (open("a") or raise) as file:
+   = raise an error of your own: with (open("a") or raise SomeError(...)) as file:
+   = end the program there:      with (open("a") or stop) as file:

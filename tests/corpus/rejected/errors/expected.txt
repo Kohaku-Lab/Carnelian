@@ -9,6 +9,7 @@ main.crn:14:12: error: this may raise `IoError`, and nothing says what happens t
    |            ^^^^^^^^^^^^^^^
    = pass it on to the caller:   read_text(path) or raise
    = raise an error of your own: read_text(path) or raise SomeError(...)
+   = use another value instead:  read_text(path) fallback ""
    = end the program there:      read_text(path) or stop
 
 main.crn:18:16: error: `IoError` goes to the caller, and the function does not say so

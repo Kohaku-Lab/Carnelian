@@ -165,7 +165,7 @@ impl Writer {
                 let no = self.block(|writer| writer.value_into(into, no));
                 self.push(Step::Choose { on, yes, no });
             }
-            ExprKind::Fallback { .. } => self.fallback(value, into),
+            ExprKind::Fallback { .. } => self.fallback(value, Some(into)),
             _ => unreachable!("only these have two sides"),
         }
         into

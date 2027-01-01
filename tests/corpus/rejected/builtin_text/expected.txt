@@ -44,4 +44,5 @@ main.crn:7:11: error: this may raise `IoError`, and nothing says what happens th
   |           ^^^^^^^
   = pass it on to the caller:   input() or raise
   = raise an error of your own: input() or raise SomeError(...)
+  = use another value instead:  input() fallback ""
   = end the program there:      input() or stop
