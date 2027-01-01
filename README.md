@@ -50,8 +50,8 @@ Cargo project, and it can call many crates without a binding. There are no lifet
 
 ## Is it for you?
 
-**Status: early.** The language still changes, and there is no release yet. All tests run on Windows and Linux.
-macOS is not tested.
+**Status: early.** The language still changes, and there is no release yet. The tests run on Windows,
+Linux and macOS.
 
 It fits when you
 
