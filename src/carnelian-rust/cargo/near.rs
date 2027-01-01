@@ -38,7 +38,7 @@ pub enum Location {
 #[derive(Default)]
 pub struct Files {
     /// The folder that the names of files begin in.
-    root: PathBuf,
+    pub(super) root: PathBuf,
     /// What is written in files that an editor has open, which may not be on the disk yet.
     pub opened: BTreeMap<PathBuf, String>,
     /// What each file offers, or why it cannot be used.

@@ -169,9 +169,8 @@ struct Read {
 fn checked(file: &SourceFile, crates: &mut Crates) -> Result<Read, Vec<Diagnostic>> {
     let (mut module, found) = syntax::parse(file);
     if !found.is_empty() {
-        return Err(found);
+        return Err(crates.with_manifest_error(found));
     }
-
     if let Some(key) = crates.files.standard() {
         for import in &mut module.imports {
             stdlib::absolute(key, import).map_err(|wrong| vec![wrong])?;
@@ -187,10 +186,12 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<Read, Vec<Diagnosti
 
 /// The checked parts of a file, including what an editor can use while there are mistakes.
 fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates) -> Read {
-    let choice = crates.module_conflict(&file.name).map_or_else(|| crates.numbers(), Err);
-    match choice {
+    if let Some(wrong) = crates.module_conflict(&file.name) {
+        return Read { found: crates.with_manifest_error(vec![wrong]), ..Read::default() };
+    }
+    match crates.numbers() {
         Ok(numbers) => analyze_imports(file, module, crates, numbers),
-        Err(wrong) => Read { found: vec![wrong], ..Read::default() },
+        Err(wrong) => crates.recover(file, module, wrong),
     }
 }
 
@@ -202,9 +203,8 @@ fn analyze_imports(
     numbers: Numbers,
 ) -> Read {
     let (mut library, mut raised) = (Library::new(), BTreeMap::new());
-    let (mut near, mut lends) = (Near::new(), Lends::new());
-    let (mut views, mut summaries) = (program::Views::new(), Summaries::new());
-    let mut causes = program::Causes::default();
+    let (mut near, mut lends, mut views) = (Near::new(), Lends::new(), program::Views::new());
+    let (mut causes, mut summaries) = (program::Causes::default(), Summaries::new());
     let sqlite = (crates.files.standard() == Some("sqlite")).then(imports::Api::sqlite);
 
     for import in &module.imports {
@@ -245,6 +245,7 @@ fn analyze_imports(
 
     let mut read = Read { program, found, exports, summaries };
     read.homes(file);
+    read.found.retain(|d| Some(&d.message) != crates.blocked.as_ref());
     read
 }
 

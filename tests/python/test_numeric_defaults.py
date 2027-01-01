@@ -32,12 +32,14 @@ def main():
 
 def cli(source: Path, action: str, *flags: str, after=()):
     """Invoke the current interpreter even when there is no console script next to it."""
-    return subprocess.run(
+    result = subprocess.run(
         [sys.executable, "-m", "carnelian", action, *flags, str(source), *after],
         capture_output=True,
         encoding="utf-8",
         check=False,
     )
+    assert "this is a bug in Carnelian" not in result.stderr + result.stdout, result.stderr
+    return result
 
 
 @pytest.mark.parametrize("integer", ["i64", "i32", "bigint"])
@@ -99,6 +101,78 @@ def test_bad_manifest_points_to_manifest(tmp_path: Path, bad: str, detail: str):
     assert result.returncode != 0
     assert "Cargo.toml:3" in result.stderr, result.stderr
     assert detail in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize("action", ["check", "run", "build", "explain", "steps", "stubs"])
+def test_unknown_width_keeps_independent_diagnostics(tmp_path: Path, action: str):
+    """A broken manifest is reported once alongside independent source diagnostics."""
+    (tmp_path / "Cargo.toml").write_text("[dependencies\n")
+    source = tmp_path / "main.crn"
+    source.write_text("""from rust.strsim import levenshtein
+from rust.either import Either
+
+
+def main():
+    print(levenshtein("a", "b"), typo)
+    bad: str = 42
+    print(bad)
+""")
+    result = cli(source, action)
+    assert result.returncode == 1, result
+    if action in ("build", "run"):
+        assert not result.stdout
+    assert result.stderr.count("Cargo.toml:") == 1, result.stderr
+    assert result.stderr.count("main.crn:") == 2, result.stderr
+    assert "main.crn:6:" in result.stderr and "typo" in result.stderr
+    assert "main.crn:7:" in result.stderr and "str" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        'from rust.strsim import levenshtein\n\ndef main():\n    print(levenshtein("a", "b"))\n',
+        "from rust.crate import helper\n\ndef main():\n    x = helper()\n    print(x)\n",
+    ],
+)
+def test_unavailable_crate_in_complete_file(tmp_path: Path, program: str):
+    """Skip the incomplete body but still check ownership in a separate function."""
+    (tmp_path / "Cargo.toml").write_text("[dependencies\n")
+    source = tmp_path / "main.crn"
+    source.write_text(program)
+    result = cli(source, "check")
+    assert result.returncode == 1 and result.stderr.count("Cargo.toml:") == 1
+    assert "main.crn:" not in result.stderr, result.stderr
+    source.write_text(program + "\n\ndef bad(xs: list[int]):\n    xs.append(1)\n")
+    result = cli(source, "check")
+    assert result.stderr.count("Cargo.toml:") == 1
+    assert result.stderr.count("main.crn:") == 1 and "mutable" in result.stderr, result.stderr
+
+
+def test_unavailable_crate_in_neighbor(tmp_path: Path):
+    """A local function's signature is available even if its Rust dependency is not."""
+    (tmp_path / "Cargo.toml").write_text("[dependencies\n")
+    (tmp_path / "helper.crn").write_text(
+        "from rust.strsim import levenshtein\n\n"
+        'def f(n: int):\n    print(levenshtein("a", "b"), n)\n'
+    )
+    source = tmp_path / "main.crn"
+    source.write_text('from .helper import f\n\ndef main():\n    f("wrong")\n')
+    result = cli(source, "check")
+    assert result.returncode == 1 and result.stderr.count("Cargo.toml:") == 1
+    assert "helper.crn" not in result.stderr and "main.crn:4:" in result.stderr, result.stderr
+    assert "int" in result.stderr and "str" in result.stderr
+
+
+def test_invalid_settings_and_syntax(tmp_path: Path):
+    (tmp_path / "Cargo.toml").write_text('package.metadata.carnelian.int = "narrow"\n')
+    source = tmp_path / "main.crn"
+    source.write_text("def f(x):\n    pass\n")
+    result = cli(source, "check")
+    assert "Cargo.toml:1:" in result.stderr and "main.crn:1:" in result.stderr
+    source.write_text("def f(n: int) -> i32:\n    return n\n")
+    assert "main.crn:2:" in cli(source, "check").stderr
+    forced = cli(source, "check", "--int", "i32")
+    assert "Cargo.toml:1:" in forced.stderr and "main.crn:" not in forced.stderr
 
 
 def test_same_file_and_settings_change(tmp_path: Path):

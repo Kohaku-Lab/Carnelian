@@ -36,6 +36,8 @@ pub struct Crates {
     platform: OnceCell<Result<Platform, String>>,
     pointer_bytes: OnceCell<PointerBytes>,
     settings: OnceCell<Result<numbers::Settings, Diagnostic>>,
+    /// The project diagnostic that also explains why Cargo cannot resolve imports.
+    pub(crate) blocked: Option<String>,
     options: Numbers,
     requested: Option<String>,
     /// Whether a crate that this does not name is missing. Otherwise the newest one is taken.
@@ -78,6 +80,7 @@ impl Crates {
             pointer_bytes: OnceCell::new(),
 
             settings: OnceCell::new(),
+            blocked: None,
             options: Numbers::default(),
             requested: None,
         }
@@ -167,6 +170,9 @@ impl Crates {
 
     /// The crate that a project means by a name, and the folder of the project.
     fn find(&self, name: &str) -> Result<(Package, PathBuf, Platform), Missing> {
+        if let Some(message) = &self.blocked {
+            return Err(Missing { message: message.clone(), repair: None });
+        }
         if let Some(folder) = &self.project {
             let error = |why: String| failed(name, &why);
 

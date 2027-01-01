@@ -12,13 +12,17 @@ use toml::de::DeTable;
 use crate::cargo::crates::Crates;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::source::{SourceFile, Span};
+use crate::syntax::tree::Module;
 use crate::types::Numbers;
+use crate::Read;
 
 /// The manifest's identity and its choices, shared by all local files.
 #[derive(Default)]
 pub(super) struct Settings {
     choices: Numbers,
     stamp: u64,
+    /// Invalid numeric settings in otherwise readable TOML do not prevent crate lookups.
+    invalid: Option<Diagnostic>,
 }
 
 impl Crates {
@@ -33,7 +37,35 @@ impl Crates {
         if self.files.standard().is_some() {
             return Ok(Numbers::default());
         }
-        self.settings().map(|s| s.choices.with(self.options))
+        let settings = self.settings()?;
+        match &settings.invalid {
+            Some(wrong) => Err(wrong.clone()),
+            None => Ok(settings.choices.with(self.options)),
+        }
+    }
+
+    /// An early diagnostic does not hide an independent problem in the project settings.
+    pub(crate) fn with_manifest_error(&self, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
+        if let Err(wrong) = self.numbers() {
+            found.insert(0, wrong);
+        }
+        found
+    }
+
+    /// Check once with the defaults and command-line overrides, including local imports.
+    /// The project error still prevents compilation.
+    pub(crate) fn recover(&self, file: &SourceFile, module: &Module, wrong: Diagnostic) -> Read {
+        let mut fallback = Self::new(self.project.clone(), self.is_strict, self.files.root.clone());
+        fallback.files.opened = self.files.opened.clone();
+        fallback.blocked = self.settings().err().map(|why| why.message);
+        fallback.own = fallback.blocked.clone().map(Err);
+        fallback.requested = self.requested.clone();
+        fallback.options = self.options;
+        fallback.settings = Ok(Settings::default()).into();
+
+        let mut read = crate::analyze_imports(file, module, &mut fallback, self.options);
+        read.found.insert(0, wrong);
+        read
     }
 
     /// The cache key also changes when only the manifest changes.
@@ -74,17 +106,23 @@ fn read_settings(path: &Path) -> Result<Settings, Diagnostic> {
         mistake(&SourceFile::new(name.as_ref(), ""), 0..0, format!("cannot read {name}: {why}"))
     })?;
     let source = SourceFile::new(name.as_ref(), &text);
-    let choices = parse(&source)?;
+    let doc = DeTable::parse(&source.text).map_err(|why| {
+        mistake(&source, why.span().unwrap_or_default(), why.message().to_owned())
+    })?;
+    let choices = parse(&source, doc.get_ref());
+
     let mut stamp = DefaultHasher::new();
     (path, text).hash(&mut stamp);
-    Ok(Settings { choices, stamp: stamp.finish() })
+    let mut settings = Settings { stamp: stamp.finish(), ..Settings::default() };
+    match choices {
+        Ok(numbers) => settings.choices = numbers,
+        Err(wrong) => settings.invalid = Some(wrong),
+    }
+    Ok(settings)
 }
 
 /// Only `[package.metadata.carnelian]` is a source of numeric defaults.
-fn parse(file: &SourceFile) -> Result<Numbers, Diagnostic> {
-    let doc = DeTable::parse(&file.text)
-        .map_err(|why| mistake(file, why.span().unwrap_or_default(), why.message().to_owned()))?;
-    let mut table = doc.get_ref();
+fn parse(file: &SourceFile, mut table: &DeTable<'_>) -> Result<Numbers, Diagnostic> {
     for path in ["package", "metadata", "carnelian"] {
         let entry = table.iter().find(|(k, _)| k.get_ref().as_ref() == path);
         let Some((_, part)) = entry else { return Ok(Numbers::default()) };

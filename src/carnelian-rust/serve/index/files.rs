@@ -76,6 +76,8 @@ impl Page {
         let crate::Read { program, found, .. } = crate::analyze(&self.file, module, &mut crates);
         if self.diagnostics.is_empty() {
             self.diagnostics = found;
+        } else {
+            self.diagnostics = crates.with_manifest_error(std::mem::take(&mut self.diagnostics));
         }
 
         let symbols = self.symbols.iter().flat_map(|s| std::iter::once(s).chain(&s.members));
