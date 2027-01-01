@@ -22,19 +22,27 @@ impl Checker {
         for part in parts {
             match part {
                 FormatPart::Text(text) => pieces.push(Piece::Text(text.clone())),
-                FormatPart::Value { value, debug, repr, spec, sizes } => {
+                FormatPart::Value { value, debug, conversion, spec, sizes } => {
                     if let Some(prefix) = debug {
                         pieces.push(Piece::Text(prefix.clone()));
                     }
 
-                    let repr = *repr || debug.is_some() && spec.is_none();
+                    let repr = *conversion == Some('r')
+                        || conversion.is_none() && debug.is_some() && spec.is_none();
                     let value = self.value(value);
-                    let value = if repr { value } else { self.as_text(value) };
-                    match repr {
-                        true if value.ty == Type::None => {}
-                        true => self.need_repr(&value),
-                        false => self.need_text(&value),
-                    }
+
+                    let value = if repr {
+                        if value.ty != Type::None {
+                            self.need_repr(&value);
+                        }
+                        value
+                    } else if *conversion == Some('s') && spec.is_some() {
+                        self.printed_text(value)
+                    } else {
+                        let value = self.as_text(value);
+                        self.need_text(&value);
+                        value
+                    };
 
                     let spec = self.spec(spec.as_deref().unwrap_or(""), &value, repr);
                     let sizes = self.sizes(sizes, &spec);

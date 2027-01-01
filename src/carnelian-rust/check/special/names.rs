@@ -15,7 +15,7 @@ struct Row {
 }
 
 /// All of them.
-const TABLE: [Row; 27] = [
+const TABLE: [Row; 29] = [
     row("__str__", "def __str__(self) -> str:", "text"),
     row("__int__", "def __int__(self) -> int:", "integer"),
     row("__float__", "def __float__(self) -> float:", "floating"),
@@ -35,6 +35,8 @@ const TABLE: [Row; 27] = [
     row("__enter__", "def __enter__(mutable self) -> T:", "enter"),
     row("__exit__", "def __exit__(mutable self):", "exit"),
     row("__neg__", "def __neg__(self) -> T:", "negated"),
+    row("__pos__", "def __pos__(self) -> T:", "positive"),
+    row("__invert__", "def __invert__(self) -> T:", "inverted"),
     row("__add__", "def __add__(self, other: T) -> T:", "plus"),
     row("__sub__", "def __sub__(self, other: T) -> T:", "minus"),
     row("__mul__", "def __mul__(self, other: T) -> T:", "times"),

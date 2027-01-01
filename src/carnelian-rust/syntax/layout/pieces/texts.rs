@@ -18,14 +18,16 @@ pub fn number(written: &str) -> String {
     let small = written.to_lowercase();
     match small.strip_prefix("0x") {
         Some(digits) => format!("0x{}", digits.to_uppercase()),
-        None => small,
+        None => crate::syntax::lexer::decimal(small),
     }
 }
 
 /// A text between `"`, unless that needs more backslashes.
 pub fn quoted(written: &str) -> String {
     let begin = written.find(['"', '\'']).unwrap_or(0);
-    let (kind, rest) = written.split_at(begin);
+    let (prefix, rest) = written.split_at(begin);
+    let prefix = prefix.to_ascii_lowercase();
+    let kind = prefix.strip_prefix('u').unwrap_or(&prefix);
     let quote = &rest[..1];
     if rest.len() >= 6 && rest.starts_with(&quote.repeat(3)) {
         return long(kind, rest);
@@ -36,7 +38,7 @@ pub fn quoted(written: &str) -> String {
     if kind.contains(['r', 'f', 't']) {
         let has_escape = kind.contains(['f', 't']) && body.contains("\\'");
         let is_free = quote == "'" && !body.contains('"') && !has_escape;
-        return if is_free { format!("{kind}\"{body}\"") } else { written.to_owned() };
+        return if is_free { format!("{kind}\"{body}\"") } else { format!("{kind}{rest}") };
     }
 
     let other = if quote == "\"" { '\'' } else { '"' };

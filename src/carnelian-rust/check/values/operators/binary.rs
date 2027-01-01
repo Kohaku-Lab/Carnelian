@@ -1,4 +1,4 @@
-//! Operators and what they work with.
+//! Binary operators and what they work with.
 
 use crate::check::checker::Checker;
 use crate::check::special::BOTH;
@@ -8,43 +8,9 @@ use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::types::{Size, Type};
+use crate::types::Type;
 
 impl Checker {
-    /// A value with a `-` before it. The sign of a number belongs to its digits.
-    pub fn negated(
-        &mut self,
-        inner: &tree::Expr,
-        span: Span,
-        wanted: Option<&Type>,
-    ) -> (ExprKind, Type) {
-        if let tree::ExprKind::Int(digits) = &inner.kind {
-            return self.int(&format!("-{digits}"), span, wanted);
-        }
-        if let tree::ExprKind::Float(digits) = &inner.kind {
-            return self.float(&format!("-{digits}"), span);
-        }
-
-        let narrow = wanted.filter(|ty| matches!(ty, Type::Sized(Size::F32)));
-        let inner = self.value_as(inner, narrow);
-        if inner.ty == Type::Sized(Size::F32) {
-            return (ExprKind::Negate(Box::new(inner)), Type::Sized(Size::F32));
-        }
-        if let Some(one) = self.special(&inner, "__neg__", Vec::new(), span) {
-            return (one.kind, one.ty);
-        }
-
-        if matches!(inner.ty, Type::Rust(_)) {
-            if let Some(ty) = self.rust_negative(&inner.ty) {
-                self.hands_on(&inner, span.end);
-                return (ExprKind::Negate(Box::new(inner)), ty);
-            }
-        }
-        let inner = self.number(inner, "-");
-        let ty = inner.ty.clone();
-        (ExprKind::Negate(Box::new(inner)), ty)
-    }
-
     /// Two values with an operator between them.
     pub fn binary(
         &mut self,
@@ -269,7 +235,7 @@ impl Checker {
     }
 
     /// A value that has to be a number, because `mark` works with it.
-    fn number(&mut self, value: Expr, mark: &str) -> Expr {
+    pub(super) fn number(&mut self, value: Expr, mark: &str) -> Expr {
         if value.ty.is_number() {
             return value;
         }

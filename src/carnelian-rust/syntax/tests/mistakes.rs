@@ -31,7 +31,7 @@ fn every_mistake_is_said_and_the_rest_is_read() {
     let expected = [
         (1, "the parameter `a` has no type"),
         (3, "`:` is missing at the end of the line"),
-        (6, "a value is missing; here is `+`"),
+        (6, "a value is missing; here is the end of the line"),
     ];
     assert_eq!(said, expected.map(|(line, message)| (line, message.to_owned())));
     assert_eq!(read, ["h", "last"]);
@@ -121,8 +121,8 @@ fn a_line_that_python_knows_and_this_does_not_yet() {
     );
     assert_eq!(first("def f():\n    \"\"\"a\n"), "the text does not end; `\"\"\"` is missing");
 
-    let formatted = first("def f() -> str:\n    return f\"\"\"a\"\"\"\n");
-    assert_eq!(formatted, "a text with values in it stands on one line");
+    let formatted = first("def f() -> str:\n    return f\"\"\"a\n");
+    assert_eq!(formatted, "the text does not end; `\"\"\"` is missing");
 
     assert_eq!(
         first("def f() -> str:\n    return \"a\" b\"b\"\n"),

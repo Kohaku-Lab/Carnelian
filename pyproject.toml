@@ -13,7 +13,11 @@ authors = [
     { name = "Shih-Ying Yeh(KohakuBlueLeaf)", email = "apolloyeh0123@gmail.com" },
 ]
 license = "Apache-2.0"
-license-files = ["LICENSE", "src/carnelian-rust/syntax/layout/splitting/LICENSE-BLACK"]
+license-files = [
+    "LICENSE",
+    "src/carnelian-rust/syntax/layout/splitting/LICENSE-BLACK",
+    "src/carnelian-rust/syntax/lexer/texts/unicode/LICENSE-UNICODE",
+]
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

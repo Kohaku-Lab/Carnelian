@@ -1,7 +1,7 @@
 //! Any value.
 
 use crate::source::Span;
-use crate::syntax::tree::{Comparison, Logic, Name, Op, Rescue};
+use crate::syntax::tree::{Comparison, Logic, Name, Op, Rescue, Unary};
 
 /// A value, and where it stands.
 #[derive(Clone, Debug)]
@@ -47,7 +47,7 @@ pub enum ExprKind {
         value: Box<Expr>,
     },
     Await(Box<Expr>),
-    Negate(Box<Expr>),
+    Unary(Unary, Box<Expr>),
     Binary {
         op: Op,
         left: Box<Expr>,
@@ -180,7 +180,7 @@ pub enum FormatPart {
     Value {
         value: Expr,
         debug: Option<String>,
-        repr: bool,
+        conversion: Option<char>,
         spec: Option<String>,
         /// Width and precision expressions, in order of appearance.
         sizes: Vec<Expr>,

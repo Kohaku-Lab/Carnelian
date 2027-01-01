@@ -2254,10 +2254,8 @@
       "field": "op=UAdd",
       "shape": "unary plus (+x)",
       "code": "def main():\n    x = 5\n    print(+x)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "B",
-      "why": "unary + on numbers is planned in batch B"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "UnaryOp.Invert",
@@ -2265,10 +2263,8 @@
       "field": "op=Invert",
       "shape": "bitwise invert (~x)",
       "code": "def main():\n    print(~5)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "B",
-      "why": "bitwise ~ on integers is planned in batch B"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "UnaryOp.Not",
@@ -2797,10 +2793,8 @@
       "field": "conversion",
       "shape": "conversion !s (conversion=115)",
       "code": "def main():\n    s = \"hi\"\n    print(f\"{s!s}\")\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "B",
-      "why": "f-string !s conversion is planned in batch B"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "FormattedValue.conv_a",
@@ -2887,10 +2881,8 @@
       "field": "values",
       "shape": "raw f-string (rf\"\\n{x}\")",
       "code": "def main():\n    x = 1\n    print(rf\"\\n{x}\")\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "B",
-      "why": "raw f-strings (rf\"...\") are planned in batch B"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "JoinedStr.implicit_concat",
@@ -2925,10 +2917,8 @@
       "field": "value=float",
       "shape": "leading/trailing dot floats (.5, 5.)",
       "code": "def main():\n    print(.5, 5.)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "B",
-      "why": "leading/trailing dot floats (.5, 5.) are planned in batch B"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Constant.complex",
@@ -2956,10 +2946,8 @@
       "field": "value=str",
       "shape": "32-bit Unicode escape \\U0001F600",
       "code": "def main():\n    print(len(\"\\U0001F600\"))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "B",
-      "why": "32-bit \\U Unicode escapes are planned in batch B"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Constant.str_escapes_N",
@@ -2967,10 +2955,8 @@
       "field": "value=str",
       "shape": "named Unicode escape \\N{SNOWMAN}",
       "code": "def main():\n    print(len(\"\\N{SNOWMAN}\"))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "B",
-      "why": "named \\N{...} Unicode escapes are planned in batch B"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Constant.bytes",
@@ -2987,10 +2973,8 @@
       "field": "value=bytes",
       "shape": "raw bytes literal (rb\"\\n\")",
       "code": "def main():\n    b = rb\"\\n\"\n    print(len(b))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "B",
-      "why": "raw bytes literals (rb\"...\") are planned in batch B"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Constant.ellipsis",

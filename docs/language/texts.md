@@ -9,7 +9,7 @@ def receipt(name: str, price: float) -> str:
 Use `>` to align right, `^` to center, `f"{n:05}"` for leading zeros and `f"{part:.1%}"` for a percentage.
 `repr(name)` and `f"{name!r}"` include quotes and escapes: `repr("tea")` gives `"'tea'"`.
 Of an error it gives the name and what it holds, as in `PathError(path='a')`, also where `str` gives a text of its own.
-`f"{name=}"` adds the name as well.
+`f"{name=}"` adds the name as well. `f"{name=!s}"` prints the name and value without the quotes.
 
 Use `f"{name:>{width}}"` to take the width from a variable. `f"{price:{width + 1}.{digits}f}"` evaluates
 `price`, `width + 1` and `digits` once each, in that order. Width must be an `int` from 0 to 999, and
@@ -24,6 +24,8 @@ or exponential notation after rounding. `f"{999999.5:g}"` gives `1e+06`. `#` kee
 and trailing zeros. `E` and `G` use uppercase letters.
 
 - Use either quote, triple quotes for multiple lines and raw strings such as `r"C:\tea"` for literal backslashes.
+- Write `"\N{SNOWMAN}"` for `"☃"` or `"\U0001F600"` for `"😀"`. Use `b"\xff"` for a non-ASCII byte.
+- Combine `r` with `b`, `f` or `t` in either order. `rf"\n{name}"` keeps the backslash and still inserts the name.
 - Adjacent literals join: `"tea " "shop"` gives `"tea shop"`. You can also join f-strings or adjacent byte literals.
 - `len("café")` is `4`. Indexes and slices count characters: `"café"[-1]` is `"é"`. `ord("é")` is `233` and
   `chr(233)` returns `"é"`.
@@ -67,7 +69,7 @@ This example escapes text between tags, not URLs or attributes.
 - `strings` and `values` are read-only. There is one more string than values: `zip` leaves the final string,
   here `"</p>"`, for the last `append`. Adjacent values have `""` between them.
 - Each expression runs once, from left to right. The receiver gets the values, not their formatted text.
-  Use an f-string instead for `!r`, `:spec` or `=`.
+  Use an f-string instead for `!r`, `!s`, `:spec` or `=`.
 - `Template[V]` accepts a `V` at each position. Without an annotation, mixed values infer a union:
   `t"{name}: {2}"` has type `Template[str | int]`. With no values, supply the type: `title: Template[str] = t"Menu"`.
 - If every value is `None`, write the type too: `page: Template[int | None] = t"{None}"`.
