@@ -6,8 +6,9 @@ use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::program::Expr;
 use crate::source::Span;
 use crate::syntax::tree::{self, Name};
-use crate::syntax::{lex, Kind as Token, Token as Piece};
+use crate::syntax::{lex, write_value, Kind as Token, Token as Piece};
 use crate::types::builtins::ERRORS;
+use crate::types::Type;
 
 /// What is written at each place.
 type Changes = Vec<(Span, String)>;
@@ -40,6 +41,29 @@ impl Checker {
             .or("end the program there", write("stop"))
             .edit(stops);
         self.found.push(wrong);
+    }
+
+    /// A handler needs either an error or a value that may be absent.
+    pub(super) fn no_failure(&mut self, value: &Expr, how: &tree::Rescue, span: Span) {
+        let left = self.own_source.text.get(value.span.start..value.span.end).unwrap_or("value");
+        let missing = format!("{left} or raise Missing(\"missing value\")");
+        if matches!(value.ty, Type::Maybe(_)) {
+            let message = "`None` has no error to pass on with `or raise`";
+            self.wrong_type(span, message.to_owned(), "raise an error of your own", missing);
+            return;
+        }
+
+        let why = format!("this is {}, cannot fail and cannot be None", value.ty);
+        let wrong = Diagnostic::new(Kind::Type, span, why);
+        let repair = match how {
+            tree::Rescue::Other(error) => {
+                let write = format!("if not {left}:\n    raise {}", write_value(error));
+                wrong.or("test the value before using it", write)
+            }
+            tree::Rescue::Stop => wrong.or("test the value explicitly", format!("assert {left}")),
+            tree::Rescue::Pass => wrong.or("remove `or raise`", left),
+        };
+        self.found.push(repair);
     }
 
     /// The changes after which the function at hand may raise these errors, too. `None` where its first line cannot say

@@ -44,16 +44,17 @@ pub fn logic(one: &Expr, around: u8) -> String {
 
         ExprKind::Choice { condition, yes, no } => {
             let (condition, yes) = (value(condition, OR), value(yes, OR));
-            bracketed(format!("{yes} if {condition} else {}", value(no, 0)), CHOICE, around)
+            bracketed(format!("{yes} if {condition} else {}", value(no, CHOICE)), CHOICE, around)
         }
 
         ExprKind::Rescue { value: tried, how } => {
             let how = match how {
-                Rescue::Pass => "raise".to_owned(),
-                Rescue::Other(error) => format!("raise {}", value(error, TIGHTEST)),
-                Rescue::Stop => "stop".to_owned(),
+                Rescue::Pass => "or raise".to_owned(),
+                Rescue::Other(error) => format!("or raise {}", value(error, TIGHTEST)),
+                Rescue::Stop => "or stop".to_owned(),
             };
-            bracketed(format!("{} or {how}", value(tried, OR)), OR, around)
+            let left = value(tried, u8::from(matches!(tried.kind, ExprKind::Lambda(_))));
+            bracketed(format!("{left} {how}"), 0, around)
         }
         _ => value(one, around),
     }

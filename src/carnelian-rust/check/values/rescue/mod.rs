@@ -38,8 +38,7 @@ impl Checker {
         }
     }
 
-    /// `value or how`. It is for every call in `value` that may fail. When there is none, it is for
-    /// a value that does not count as true.
+    /// One handler covers failures first, or an absent result if no call can fail.
     pub fn rescued(
         &mut self,
         value: &tree::Expr,
@@ -49,6 +48,7 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let (is_given, is_left) = (is_word(value, GIVEN), is_word(value, LEFT));
         let found = self.found.len();
+        let written = how;
         let (how, exit) = self.rescue_action(how);
 
         self.rescues.push(Frame { how: how.clone(), exit, is_used: false });
@@ -71,19 +71,18 @@ impl Checker {
         if has_reason || value.ty == Type::Broken {
             return (value.kind, value.ty);
         }
-        if matches!(how, Rescue::Pass) {
-            let message = "nothing here can fail, so there is nothing to pass on".to_owned();
-            let write = "or raise SomeError(...)".to_owned();
-            self.wrong_type(span, message, "raise an error of your own", write);
+        if !matches!(value.ty, Type::Maybe(_)) || matches!(how, Rescue::Pass) {
+            self.no_failure(&value, written, span);
             return self.broken();
         }
-        self.insisted(value, how, exit)
+        self.present(value, how, exit)
     }
 
-    /// `value` if it counts as true, and `how` otherwise.
-    fn insisted(&mut self, value: Expr, how: Rescue, exit: Exit) -> (ExprKind, Type) {
-        self.once("value", value, |checker, value| {
-            let condition = Box::new(checker.truth(value.clone()));
+    /// Keep the value, including zero and empty containers. Only `None` takes the other branch.
+    fn present(&mut self, value: Expr, how: Rescue, exit: Exit) -> (ExprKind, Type) {
+        self.once("value", value, |_, value| {
+            let kind = ExprKind::IsNone { of: Box::new(value.clone()), is_not: true };
+            let condition = Box::new(Expr { kind, ty: Type::Bool, span: value.span });
             let value = known(value);
             let (ty, span) = (value.ty.clone(), value.span);
 

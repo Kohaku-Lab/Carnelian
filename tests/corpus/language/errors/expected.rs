@@ -211,14 +211,10 @@ pub fn by_number(texts: &[String]) -> Result<Vec<String>, crn::ParseError> {
 }
 
 pub fn named(name: &str) -> Result<String, NotFound> {
-    let holds: bool = !name.is_empty();
-    let text: &str;
-    if holds {
-        text = name;
-    } else {
+    if name.is_empty() {
         return Err(NotFound::new(name.to_owned(), 2_i64));
     }
-    Ok(text.to_owned())
+    Ok(name.to_owned())
 }
 
 pub fn everything(path: &str, more: &str) -> Result<f64, EverythingError> {
@@ -230,7 +226,7 @@ pub fn never() -> Result<(), ConfigError> {
 }
 
 pub fn whole(number: f64) -> i64 {
-    (crn::int(crn::whole(number, 56)) + i64::from(true)).at(56)
+    (crn::int(crn::whole(number, 58)) + i64::from(true)).at(58)
 }
 
 mod crn {

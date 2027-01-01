@@ -6,6 +6,7 @@ use crate::source::Span;
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::{is_keyword, Kind};
 use crate::syntax::tree::{Comparison, Expr, ExprKind, Logic, Rescue};
+use crate::syntax::write_value;
 
 /// The keywords a value can begin with.
 const BEGINS: [&str; 5] = ["None", "True", "False", "lambda", "not"];
@@ -13,6 +14,32 @@ const BEGINS: [&str; 5] = ["None", "True", "False", "lambda", "not"];
 impl Parser {
     /// Reads a value.
     pub fn value(&mut self) -> Parsed<Expr> {
+        self.handled(true)
+    }
+
+    /// Error handlers apply to the whole preceding value, from left to right.
+    pub fn handled(&mut self, choice: bool) -> Parsed<Expr> {
+        let mut left = if choice { self.choice()? } else { self.either()? };
+        while self.starts_handler() {
+            self.step();
+            let how = self.rescue()?;
+            let span = left.span.to(self.behind());
+            left = Expr { kind: ExprKind::Rescue { value: Box::new(left), how }, span };
+        }
+
+        if self.is_word("or") {
+            let at = self.step();
+            let next = self.both()?;
+            let message = "put the handled value in parentheses before `or`";
+            let write = format!("({}) or {}", write_value(&left), write_value(&next));
+            return self
+                .fail(Diagnostic::new(Wrong::Syntax, at, message).or("group the value", write));
+        }
+        Ok(left)
+    }
+
+    /// A conditional expression, or a lambda with a complete value for its body.
+    fn choice(&mut self) -> Parsed<Expr> {
         if self.is_word("lambda") {
             return self.lambda();
         }
@@ -26,46 +53,44 @@ impl Parser {
         if !self.eat_word("else") {
             return self.fail_here("`else` is missing: `a if condition else b`");
         }
-        let no = Box::new(self.value()?);
+        let no = Box::new(self.choice()?);
 
         let span = yes.span.to(no.span);
         Ok(Expr { kind: ExprKind::Choice { condition, yes: Box::new(yes), no }, span })
     }
 
-    /// Reads values with `or` between them. It stops before an `if`.
-    pub fn either(&mut self) -> Parsed<Expr> {
+    /// Reads ordinary `or`, stopping before `or raise` or `or stop`.
+    fn either(&mut self) -> Parsed<Expr> {
         let mut left = self.both()?;
-
-        while self.eat_word("or") {
-            let start = left.span;
-            let value = Box::new(left);
-
-            let kind = match self.rescue()? {
-                Some(how) => ExprKind::Rescue { value, how },
-                None => {
-                    let right = Box::new(self.both()?);
-                    ExprKind::Logic { op: Logic::Or, left: value, right }
-                }
-            };
-            left = Expr { kind, span: start.to(self.behind()) };
+        while !self.starts_handler() && self.eat_word("or") {
+            let right = self.both()?;
+            let span = left.span.to(right.span);
+            let kind =
+                ExprKind::Logic { op: Logic::Or, left: Box::new(left), right: Box::new(right) };
+            left = Expr { kind, span };
         }
-
         Ok(left)
     }
 
-    /// Reads `raise`, `raise error` or `stop`, if one stands behind an `or`.
-    fn rescue(&mut self) -> Parsed<Option<Rescue>> {
+    /// Whether the next two words name an error handler.
+    fn starts_handler(&self) -> bool {
+        self.is_word("or")
+            && matches!(
+                &self.tokens[self.at + 1].kind, Kind::Word(word) if word == "raise" || word == "stop"
+            )
+    }
+
+    /// Reads the second word of `or stop` or `or raise` and an optional new error.
+    fn rescue(&mut self) -> Parsed<Rescue> {
         if self.eat_word("stop") {
-            return Ok(Some(Rescue::Stop));
+            return Ok(Rescue::Stop);
         }
-        if !self.eat_word("raise") {
-            return Ok(None);
-        }
+        self.step();
 
         if self.is_word("together")
             && matches!(&self.tokens[self.at + 1].kind, Kind::Word(word) if word == "for")
         {
-            return Ok(Some(Rescue::Pass));
+            return Ok(Rescue::Pass);
         }
 
         let has_error = match &self.here().kind {
@@ -75,10 +100,10 @@ impl Parser {
             Kind::Mark(mark) => ["(", "[", "{", "-"].contains(mark),
             _ => false,
         };
-        Ok(Some(match has_error {
+        Ok(match has_error {
             true => Rescue::Other(Box::new(self.called()?)),
             false => Rescue::Pass,
-        }))
+        })
     }
 
     /// Reads values with `and` between them.
