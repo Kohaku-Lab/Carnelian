@@ -6,6 +6,7 @@ mod copies;
 mod generics;
 mod lending;
 mod names;
+mod projections;
 mod traits;
 mod types;
 

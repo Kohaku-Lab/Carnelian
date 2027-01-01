@@ -19,19 +19,12 @@ pub(in crate::check::crates) fn function_shape(one: &crate::types::Signature) ->
 }
 
 impl Checker {
-    /// The nominal type with borrowed type arguments preserved.
-    pub(in crate::check::crates) fn concrete_type(
-        &self,
-        path: &str,
-        args: &[Shape],
-        chosen: &Chosen,
-    ) -> Option<Type> {
-        let types = args.iter().map(|s| self.rust_argument(s, chosen));
-        self.rust_type(path, types.collect::<Option<_>>()?)
-    }
-
     /// A type argument that must preserve its original Rust representation.
-    fn rust_argument(&self, shape: &Shape, known: &Chosen) -> Option<Type> {
+    pub(in crate::check::crates) fn rust_argument(
+        &self,
+        shape: &Shape,
+        known: &Chosen,
+    ) -> Option<Type> {
         let path = match shape {
             Shape::Bytes => "&[u8]",
             Shape::Text => "&str",
@@ -68,6 +61,10 @@ impl Checker {
         }
 
         let Some(forms) = ty.forms.get(name) else { return ordinary.clone() };
+        let receiver = called.of.as_ref().and_then(|value| value.ty.foreign());
+        if receiver.is_some_and(|one| one.args.len() > ty.open.len()) {
+            return Err(format!("`{name}` needs the default type arguments of `{owner}`"));
+        }
         let mut fitting = forms.iter().filter_map(|(args, sig)| {
             let concrete = args.iter().map(|arg| {
                 let ty = self.rust_argument(arg, &Chosen::new())?;

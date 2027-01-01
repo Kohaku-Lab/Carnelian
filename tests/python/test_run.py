@@ -588,6 +588,13 @@ def main():
     print(word.find(" abc ".strip()) is not None)
 """
     assert run(folder, program) == (0, "example.test\nTrue\n", "")
+    borrowed = """    host = url.host() or stop
+    url.set_host("other.test") or stop
+    print(host.to_string())
+"""
+    code, _, error = run(folder, program + borrowed)
+    assert code != 0 and "`host` still looks into `url`" in error, error
+
     kept = '    found = word.find(" abc ".strip())\n    print(found is not None)\n'
     code, _, error = run(folder, program + kept)
     assert code != 0 and "has no name that stays" in error, error

@@ -158,15 +158,13 @@ impl Checker {
     /// What a type can be made of by `From`: a text where that is one of several.
     pub fn made_from(&self, path: &str) -> Option<Shape> {
         let is_it = |one: &&Impl| {
-            let is_target =
-                matches!(&one.target, Shape::Type(of, args) if of == path && args.is_empty());
-            one.of == "std::convert::From" && is_target
+            one.of == "std::convert::From"
+                && matches!(&one.target, Shape::Type(of, args) if of == path && args.is_empty())
         };
         let rules = self.all_apis().flat_map(|api| &api.impls).filter(is_it);
         let sources: Vec<&Shape> = rules.filter_map(|one| one.item.as_ref()).collect();
 
-        let texts = [Shape::Text, Shape::OwnText];
-        let text = texts.iter().find(|text| sources.contains(text));
+        let text = [Shape::Text, Shape::OwnText].iter().find(|text| sources.contains(text));
         match (text, sources.as_slice()) {
             (Some(text), _) => Some(text.clone()),
             (None, [only]) => Some((*only).clone()),

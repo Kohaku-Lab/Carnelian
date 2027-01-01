@@ -5,10 +5,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from crates import cargo_build, to_rust
+from crates import LIBRARY, cargo_build, to_rust
 from test_crate_checks import PACKAGE, check
 
-LIBRARY = """use std::marker::PhantomData;
+SHEETS = """use std::marker::PhantomData;
 
 pub struct Sorted;
 pub struct Unordered;
@@ -67,6 +67,39 @@ pub fn pair() -> Twin<String> { Twin(PhantomData) }
 pub fn twin(_: &Twin<String,String>) -> i64 { 7 }
 pub fn unknown<M>(_: &Table<String,i64,M>) -> i64 { 8 }
 pub struct Reader<T>(PhantomData<T>);
+pub struct Page<T=fn(i64)->i64>(T);
+pub fn page() -> Page<i64> {Page(13)}
+pub fn read_page(p: &Page<i64>) -> i64 {p.0}
+pub fn default_page(p: &Page) -> i64 {(p.0)(1)}
+pub trait Mark {fn apply(&self, i:i64) -> i64;}
+impl Mark for Page<i64> {fn apply(&self, _:i64) -> i64 {42}}
+pub struct Duo<K,T=String>(K,T);
+pub fn duo(word: &str) -> Duo<&str,i64> {Duo(word,8)}
+pub fn accept(_: &Duo<String,i64>) -> i64 {1}
+pub fn read(d:&Duo<&str,i64>) -> i64 {d.0.len() as i64}
+pub fn expects_ref(_: &Duo<&String,i64>) -> i64 {2}
+impl Page { pub fn apply(&self, i: i64) -> i64 {(self.0)(i)} }
+impl Duo<i64> {pub fn only_here(&self) -> i64 {self.0}}
+pub fn different() -> Duo<i64,bool> {Duo(1,true)}
+pub fn fixed() -> Duo<i64> {Duo(2,String::new())}
+pub fn nested(s: &str) -> Reader<Duo<&str,i64>> {let _=s; Reader(PhantomData)}
+pub fn needs_static<T:'static>(_:T) -> i64 {3}
+pub fn pair_view(s: &str) -> Duo<(&str,i64),String> {Duo((s,7),String::new())}
+pub fn pair_owned(_: &Duo<(String,i64)>) -> i64 {4}
+pub fn generic<K>(d: &Duo<K,i64>) -> i64 {d.1}
+
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault,DefaultHasher};
+pub fn prices() -> HashMap<i64,i64,BuildHasherDefault<DefaultHasher>> {
+    let mut values = HashMap::default();
+    values.insert(7,11);
+    values
+}
+pub fn read_price(m: &HashMap<i64,i64,BuildHasherDefault<DefaultHasher>>) -> i64 {m[&7]}
+pub fn other_price(m: &HashMap<i64,i64>) -> i64 {m[&7]}
+pub fn plain() -> HashMap<i64,i64> { HashMap::from([(7, 12)]) }
+pub fn spelled() -> HashMap<i64,i64,std::hash::RandomState> { HashMap::from([(7, 13)]) }
+pub fn explicit(m:&HashMap<i64,i64,std::hash::RandomState>) -> i64 {m[&7]}
 pub fn data(_: Reader<&[u8]>) -> i64 { 9 }
 
 pub fn total(_: &Report<String,i64,u32>) -> i64 { 4 }
@@ -84,7 +117,7 @@ def table(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     dependency = tmp_path / "sheets"
     (dependency / "src").mkdir(parents=True)
     (dependency / "Cargo.toml").write_text(PACKAGE.replace('"shop"', '"sheets"'))
-    (dependency / "src/lib.rs").write_text(LIBRARY)
+    (dependency / "src/lib.rs").write_text(SHEETS)
     manifest = PACKAGE + '\n[workspace]\n[dependencies]\nsheets = { path = "sheets" }\n'
     (tmp_path / "Cargo.toml").write_text(manifest)
     (tmp_path / "src").mkdir()
@@ -108,6 +141,97 @@ def main():
     target = cargo_build(table.parents[1], "--offline")
     name = "shop.exe" if os.name == "nt" else "shop"
     assert subprocess.check_output([target / name], text=True) == "4 5 7\n42\n"
+
+
+def test_explicit_arguments(table: Path):
+    """A readable argument wins even if the default is a function pointer."""
+    header = """from rust.sheets import page, read_page, default_page
+from rust.sheets import prices, read_price, other_price, Mark, duo, accept, read, expects_ref
+
+
+def main():
+    p = page()
+    m = prices()
+    word = "tea" + str(1)
+    d = duo(word)
+"""
+    table.write_text(header + "    print(read_page(p), read_price(m), read(d))\n")
+    table.with_suffix(".rs").write_text(to_rust(table), encoding="utf-8")
+    target = cargo_build(table.parents[1], "--offline")
+    name = "shop.exe" if os.name == "nt" else "shop"
+    assert subprocess.check_output([target / name], text=True) == "13 11 4\n"
+
+    table.write_text(header + '    word += "x"\n    print(read(d), word)\n')
+    table.with_suffix(".rs").write_text(to_rust(table), encoding="utf-8")
+    target = cargo_build(table.parents[1], "--offline")
+    assert subprocess.check_output([target / name], text=True) == "4 tea1x\n"
+
+    for call in ["p.apply(3)", "default_page(p)", "other_price(m)", "accept(d)", "expects_ref(d)"]:
+        table.write_text(header + f"    print({call})\n")
+        result = check(table.parents[1], "src/main.crn")
+        assert result.returncode == 1 and "type:" in result.stderr, (call, result.stderr)
+
+
+def test_default_receiver_and_nested_inputs(table: Path):
+    """A non-default receiver cannot call a default method or conceal a nested loan."""
+    header = """from rust.sheets import fixed, different, needs_static, nested
+from rust.sheets import generic, duo, pair_view, pair_owned
+
+
+def main():
+    word = "tea" + str(1)
+"""
+    table.write_text(header + "    print(fixed().only_here(), generic(duo(word)))\n")
+    table.with_suffix(".rs").write_text(to_rust(table), encoding="utf-8")
+    target = cargo_build(table.parents[1], "--offline")
+    name = "shop.exe" if os.name == "nt" else "shop"
+    assert subprocess.check_output([target / name], text=True) == "2 8\n"
+    for call in [
+        "different().only_here()",
+        "needs_static(nested(word))",
+        "pair_owned(pair_view(word))",
+    ]:
+        table.write_text(header + f"    print({call})\n")
+        result = check(table.parents[1], "src/main.crn")
+        assert result.returncode == 1 and "type:" in result.stderr, (call, result.stderr)
+
+
+def test_map_defaults(table: Path):
+    """Rust defaults agree in parameters, fields, results and lists, not with another hasher."""
+    with (table.parents[1] / "Cargo.toml").open("a", encoding="utf-8") as file:
+        file.write(f'\n[dependencies.carnelian-std]\npath = "{LIBRARY}"\nfeatures = ["own"]\n')
+    code = """from rust.std.collections import HashMap
+from rust.sheets import plain, spelled, prices, other_price, explicit
+
+
+class Stock:
+    items: HashMap[int, int]
+
+
+def value(items: HashMap[int, int]) -> int:
+    return explicit(items)
+
+
+def make() -> HashMap[int, int]:
+    return spelled()
+
+
+def main():
+    stock = Stock(spelled())
+    maps: list[HashMap[int, int]] = [plain(), spelled()]
+    print(value(spelled()), other_price(stock.items), explicit(make()))
+    print(explicit(maps[0]), other_price(maps[1]))
+"""
+    table.write_text(code)
+    table.with_suffix(".rs").write_text(to_rust(table), encoding="utf-8")
+    target = cargo_build(table.parents[1], "--offline")
+    name = "shop.exe" if os.name == "nt" else "shop"
+    assert subprocess.check_output([target / name], text=True) == "13 13 13\n12 13\n"
+
+    for prefix in ["value(", "Stock(", "return ", "[plain(), "]:
+        table.write_text(code.replace(prefix + "spelled()", prefix + "prices()"))
+        result = check(table.parents[1], "src/main.crn")
+        assert result.returncode == 1 and "type:" in result.stderr, (prefix, result.stderr)
 
 
 def test_read_only_index(table: Path):

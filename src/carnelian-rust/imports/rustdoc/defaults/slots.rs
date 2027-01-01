@@ -3,7 +3,7 @@
 use crate::imports::rustdoc::aliases::marker;
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::open::Scope;
-use crate::imports::rustdoc::shapes::{defaults_to_unit, required, said};
+use crate::imports::rustdoc::shapes::{defaults_to_unit, required, said, shape};
 use crate::imports::{Json, Shape};
 
 /// A default that cannot be compared by identity in this signature.
@@ -40,6 +40,44 @@ pub(in crate::imports::rustdoc) fn alias_prefix(
     Some(visible)
 }
 
+/// Generic arguments do not allow the deref coercions available to ordinary call arguments.
+pub(in crate::imports::rustdoc) fn argument_shape(
+    doc: Doc,
+    ty: &Json,
+    scope: &Scope,
+) -> Result<Shape, String> {
+    let found = shape(doc, ty, scope)?;
+    let referent = ty.get("borrowed_ref").get("type");
+    if *referent != Json::Null {
+        let valid = match found {
+            Shape::Text => referent.get("primitive").text() == "str",
+            Shape::Bytes => referent.get("slice").get("primitive").text() == "u8",
+            _ => true,
+        };
+        if !valid {
+            return Err("a borrowed type argument that requires a conversion".to_owned());
+        }
+    }
+    Ok(found)
+}
+
+/// Omit known standard defaults when only the public summary of the type is available.
+pub(in crate::imports::rustdoc) fn standard_count(doc: Doc, path: &str, args: &[&Json]) -> usize {
+    let n = args.len();
+    let expected = match (path, n) {
+        ("std::collections::HashMap", 3) | ("std::collections::HashSet", 2) => {
+            "std::hash::RandomState"
+        }
+        _ => return n,
+    };
+    let actual = marker(doc, args[n - 1]);
+    if matches!(actual, Some(Shape::Type(name, _)) if name == expected) {
+        n - 1
+    } else {
+        n
+    }
+}
+
 /// The actual value of a type argument, before integer widths or marker paths are discarded.
 fn argument(doc: Doc, ty: &Json, scope: &Scope) -> Option<Shape> {
     match ty.only() {
@@ -63,21 +101,28 @@ fn expected(
     argument(doc, args.get(source)?, scope)
 }
 
-/// Every omitted type slot must agree with the value Rust would supply there.
-pub(in crate::imports::rustdoc) fn check_tail(
+/// Keep explicit arguments unless Rust would supply the same type when omitted.
+pub(in crate::imports::rustdoc) fn argument_count(
     doc: Doc,
     owner: Doc,
     def: &Json,
     args: &[&Json],
     scope: &Scope,
-) -> Result<(), &'static str> {
+    direct: bool,
+) -> Result<usize, &'static str> {
     let slots = positions(def).ok_or(UNKNOWN)?;
-    for (at, arg) in args.iter().enumerate().skip(said(def)) {
-        let default = expected(doc, owner, &slots, args, at, scope).ok_or(UNKNOWN)?;
-        let actual = argument(doc, arg, scope).ok_or(UNKNOWN)?;
-        if actual != default {
+    let mut count = said(def);
+    for (at, arg) in args.iter().enumerate().skip(count) {
+        let actual = argument(doc, arg, scope);
+        if actual.is_some() && actual == expected(doc, owner, &slots, args, at, scope) {
+            continue;
+        }
+
+        let open = matches!(actual, Some(Shape::Open(_)));
+        if !direct || open {
             return Err("with non-default type arguments");
         }
+        count = at + 1;
     }
-    Ok(())
+    Ok(count)
 }

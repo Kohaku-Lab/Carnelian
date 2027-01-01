@@ -161,6 +161,7 @@ pub(super) fn as_ref(doc: Doc, ty: &Json) -> Option<Shape> {
 
 /// A type with a name: one that every program knows, or one of a crate.
 fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
+    let original = ty.get("resolved_path").get("id");
     let ty = resolved(doc, ty);
     let inner = ty.get("resolved_path");
     if *inner == Json::Null {
@@ -175,9 +176,16 @@ fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
     }
 
     let types = types_of(inner);
-    let text = doc.written_at(inner.get("id")).as_deref() == Some("alloc::string::String");
+    let written = doc.written_at(inner.get("id"));
+    let special = matches!(written.as_deref(), Some("alloc::vec::Vec" | "alloc::boxed::Box"));
+    if matches!(name, "Vec" | "Box") && (!special || types.len() > 1) {
+        return public_type(doc, inner, name, &types, scope, original == inner.get("id"));
+    }
+
     match (name, types.first()) {
-        (_, None) if text => return Ok(Shape::OwnText),
+        (_, None) if written.as_deref() == Some("alloc::string::String") => {
+            return Ok(Shape::OwnText)
+        }
         ("Option", Some(ty)) => {
             return match shape(doc, ty, scope)? {
                 Shape::Maybe(_) | Shape::Nothing => {
@@ -195,7 +203,7 @@ fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
         _ => {}
     }
 
-    public_type(doc, inner, name, &types, scope)
+    public_type(doc, inner, name, &types, scope, original == inner.get("id"))
 }
 
 /// A type with the parameters that the public constructor exposes.
@@ -205,10 +213,11 @@ fn public_type(
     name: &str,
     types: &[&Json],
     scope: &Scope,
+    direct: bool,
 ) -> Result<Shape, String> {
     let path = doc.path(inner.get("id")).ok_or_else(|| format!("`{name}`"))?;
     let count = match doc.item(inner.get("id")) {
-        None => types.len(),
+        None => super::defaults::standard_count(doc, &path, types),
         Some((owner, item)) => {
             let (kind, def) = item.get("inner").only();
             if kind == "type_alias" && !owner.same_part(doc) {
@@ -217,14 +226,15 @@ fn public_type(
             let count = said(def);
 
             if types.len() > count {
-                super::defaults::check_tail(doc, owner, def, types, scope)
-                    .map_err(|why| format!("`{name}` {why}"))?;
+                super::defaults::argument_count(doc, owner, def, types, scope, direct)
+                    .map_err(|why| format!("`{name}` {why}"))?
+            } else {
+                count
             }
-            count
         }
     };
 
-    let args = types.iter().take(count).map(|ty| shape(doc, ty, scope));
+    let args = types.iter().take(count).map(|ty| super::defaults::argument_shape(doc, ty, scope));
     let mut args = args.collect::<Result<Vec<Shape>, String>>()?;
 
     if args.len() < count && omitted_units(doc, inner, args.len(), count) {

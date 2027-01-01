@@ -197,6 +197,9 @@ pub fn constraints(doc: Doc, of: &Json, scope: &Scope) -> Result<Vec<Equality>, 
                 return Err("it needs a bound on an associated type".to_owned());
             }
 
+            if super::defaults::needs_static(doc, ty) {
+                return Err("its associated type requires a borrow for the whole program".into());
+            }
             let name = one.get("name").text();
             let id = of.get("id");
             let owner = declares(doc, id, name).or_else(|| doc.path(id));
@@ -237,6 +240,10 @@ pub fn forwarded(doc: Doc, one: &Json, path: &str) -> Option<Impl> {
     let [rule] = one.get("generics").get("where_predicates").items() else { return None };
     let rule = rule.get("bound_predicate");
     let borrow = rule.get("type").get("borrowed_ref");
+    if !super::defaults::same_borrow(doc, one, rule) {
+        return None;
+    }
+
     if borrow.get("is_mutable").is_true() || borrow.get("type").get("generic").text() != name {
         return None;
     }

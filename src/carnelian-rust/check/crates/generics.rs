@@ -45,14 +45,14 @@ impl Checker {
         }
 
         let one = self.type_at(path)?;
-        if one.open.len() != args.len() {
+        if one.open.len() != args.len() && !(one.has_defaults && args.len() > one.open.len()) {
             return None;
         }
 
         let made = Foreign {
             stored: self.stored_fields(path, &args),
             path: one.path.clone(),
-            borrows: one.lifetimes > 0 || args.iter().any(Type::slice_argument),
+            borrows: super::projections::looks_into(one, &args),
             args,
             lifetimes: one.lifetimes,
             ..Foreign::default()
@@ -135,7 +135,7 @@ impl Checker {
             Shape::Seen(inner) | Shape::Fallible(inner, _) => one(inner)?,
             Shape::Tuple(parts) => Type::Tuple(all(parts)?),
             Shape::Type(path, args) | Shape::TypeRef(path, args) | Shape::TypeMut(path, args) => {
-                self.concrete_type(path, args, chosen)?
+                self.applied_type(path, args, chosen)?
             }
 
             Shape::MutBytes => self.writable_bytes()?,

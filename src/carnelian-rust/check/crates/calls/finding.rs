@@ -1,6 +1,7 @@
 //! What a call of something from a crate means.
 
 use crate::check::checker::Checker;
+use crate::check::crates::projections::inherent;
 use crate::check::crates::Taken;
 use crate::diagnostics::Kind;
 use crate::imports::{Callable, Receiver, Shape, Signature};
@@ -167,7 +168,7 @@ impl Checker {
 
         // Its own functions come first, as in Rust.
         let one = self.type_at(&ty.path);
-        let own = one.and_then(|one| one.functions.get(&name.text)).cloned();
+        let own = one.and_then(|one| inherent(one, &ty, &name.text));
         let open = one.map(|one| one.open.clone()).unwrap_or_default();
         let (path, signature, known) = match own {
             Some(signature) => {

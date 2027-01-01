@@ -21,8 +21,8 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     can_be_called(item, inner.get("header"))?;
 
     let mut scope = block.map(|block| block.scope.clone()).unwrap_or_default();
-    super::associated::read(&mut scope, doc, inner.get("generics"))?;
-
+    let prepared = super::defaults::prepare(doc, inner, &mut scope, block.is_none())?;
+    let inner = prepared.as_ref();
     let sig = inner.get("sig");
     let mut inputs = sig.get("inputs").items().iter().map(Json::items).peekable();
     let itself = inputs.next_if(|one| one.first().is_some_and(|name| name.text() == "self"));
@@ -49,7 +49,6 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     check_known(&generics, &scope, &gives, &params)?;
 
     let open = needed(&scope, &params, &gives, block.is_some());
-
     Signature {
         is_async,
         must_use: super::docs::must_use(item),

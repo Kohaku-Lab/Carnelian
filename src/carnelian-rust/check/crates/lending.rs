@@ -143,6 +143,17 @@ impl Checker {
         }
     }
 
+    /// A method that changes its receiver needs any view of it to have ended.
+    pub fn change_receiver(&mut self, of: &Expr, end: usize) {
+        if let Some(root) = of.root().filter(|&root| self.vars[root].is_lent) {
+            if let Some(why) = self.named_loan(root, &self.vars[root].name, end) {
+                self.wrong(Kind::Type, of.span, why);
+            }
+        }
+        self.change(of, of.span);
+        self.invalidate_under(of);
+    }
+
     /// Checks writes to a list while a parallel iterator still borrows its storage.
     pub fn check_iteration(&mut self, root: VarId, span: Span) {
         if !self.lists.borrowed {
@@ -168,15 +179,16 @@ impl Checker {
             return None;
         }
 
-        // What the loops around this line go through, and what has a name.
         let mut places = self.loops.iter().flat_map(|one| &one.places);
         let is_walked = places.any(|gone| self.owners(&gone.place).contains(&var));
-        let looks = |one: VarId| self.vars[one].looks_into.contains(&var);
+        self.named_loan(var, name, end)
+            .or_else(|| is_walked.then(|| format!("the loop still looks into `{name}`")))
+    }
 
-        match self.name_used(looks, end) {
-            Some(user) => Some(format!("`{user}` still looks into `{name}`")),
-            None => is_walked.then(|| format!("the loop still looks into `{name}`")),
-        }
+    /// A named view used after a change of its owner.
+    fn named_loan(&self, var: VarId, name: &str, end: usize) -> Option<String> {
+        let user = self.name_used(|id| self.vars[id].looks_into.contains(&var), end)?;
+        Some(format!("`{user}` still looks into `{name}`"))
     }
 
     /// The first name for one of these variables that the program says behind the place `end`.

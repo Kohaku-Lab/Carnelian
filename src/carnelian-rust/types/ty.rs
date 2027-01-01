@@ -174,7 +174,9 @@ impl Type {
 
             (Type::Rust(wanted), Type::Rust(given)) => {
                 let mut args = wanted.args.iter().zip(&given.args);
-                wanted.path == given.path && args.all(|(one, given)| one.takes(given))
+                wanted.path == given.path
+                    && wanted.args.len() == given.args.len()
+                    && args.all(|(one, given)| one.takes(given))
             }
 
             (Type::Function(wanted), Type::Function(given)) => {
