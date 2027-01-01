@@ -133,8 +133,8 @@ def test_new_projects_build_and_run():
 
 def test_shop_from_the_rust_guide(fixed_folder: Path):
     """The guide's Carnelian entry point calls a Rust module beside it."""
-    guide = (ROOT / "docs/language/rust.md").read_text(encoding="utf-8")
-    section = guide.split("### Your own Rust in a program")[1].split("### ")[0]
+    guide = (ROOT / "docs/rust/cargo-project.md").read_text(encoding="utf-8")
+    section = guide.split("## Your own Rust in a program")[1].split("\n## ")[0]
     catalog, declaration, program = re.findall(r"```(?:rust|python)\n(.*?)```", section, re.S)
     made = run(sys.executable, "-m", "carnelian", "new", "shop", at=fixed_folder)
     assert made.returncode == 0, made.stderr
@@ -212,8 +212,8 @@ def test_carnelian_and_rust_module_names(fixed_folder: Path):
 
 def test_freight_from_the_rust_guide(fixed_folder: Path):
     """The guide's Rust caller passes its own Ticket to a crate-level Carnelian function."""
-    guide = (ROOT / "docs/language/rust.md").read_text(encoding="utf-8")
-    section = guide.split("### Types from the Rust beside it")[1].split("### ")[0]
+    guide = (ROOT / "docs/rust/cargo-project.md").read_text(encoding="utf-8")
+    section = guide.split("## Types from the Rust beside it")[1].split("\n## ")[0]
     model, declaration, program, main = re.findall(r"```(?:rust|python)\n(.*?)```", section, re.S)
     made = run(sys.executable, "-m", "carnelian", "new", "freight", "--lib", at=fixed_folder)
     assert made.returncode == 0, made.stderr
@@ -290,8 +290,8 @@ def test_new_program_tracebacks_and_eject():
 
 def test_a_class_from_the_rust_guide(fixed_folder: Path):
     """The guide's Rust caller shares a player with a list and changes it."""
-    guide = (ROOT / "docs/language/rust.md").read_text(encoding="utf-8")
-    section = guide.split("### Calling a class from Rust")[1].split("### ")[0]
+    guide = (ROOT / "docs/rust/types.md").read_text(encoding="utf-8")
+    section = guide.split("## Calling a class from Rust")[1].split("\n## ")[0]
     program, main = re.findall(r"```(?:rust|python)\n(.*?)```", section, re.S)
     made = run(sys.executable, "-m", "carnelian", "new", "team", "--lib", at=fixed_folder)
     assert made.returncode == 0, made.stderr

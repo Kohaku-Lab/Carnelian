@@ -29,9 +29,9 @@ flowchart LR
 |---|---|
 | look up how the language works | [The language](language/README.md) |
 | pass functions, or write one function for many types | [Functions, types and what they share](language/abstractions.md) |
-| speed up a Python project | [For Python](language/python.md) |
-| add a module to a Rust project | [In a Cargo project](language/rust.md#in-a-cargo-project) |
-| call a Rust crate | [Rust crates](language/rust.md#rust-crates), and [when a crate does not fit](rust/when-stuck.md) |
+| speed up a Python project | [For Python](python/README.md) |
+| add a module to a Rust project | [In a Cargo project](rust/cargo-project.md) |
+| call a Rust crate | [Rust crates](rust/crates.md), and [when a crate does not fit](rust/when-stuck.md) |
 | read JSON, call a web API or use SQLite | [The standard library](library/README.md) |
 | see whole programs | [Examples](../examples/README.md) |
 | know the exact syntax | [Grammar](language/grammar.md) |

@@ -1,0 +1,75 @@
+# Waiting, and work side by side
+
+## Waiting for a result
+
+Call an `async def` with `await`, inside another `async def`. This applies to methods too,
+including those in `implement`. Write `await fetch(url) or raise` to wait and then pass on the
+error. `try` and `or stop` also handle errors after the wait. A loop that uses `await` waits for
+one call to finish before it starts the next. Use `together` for independent calls.
+
+`async def main()` starts one Tokio runtime on the current thread. `carnelian run` adds Tokio
+and reports an error that escapes `main` with a nonzero exit code. In a Cargo project, run
+`cargo add tokio --features rt,time,net`. The Rust entry point still calls `shop::main()`.
+To reuse its work, move it to another `async def` and await that function instead of `main`.
+
+An `async def` can also stand inside a function. A direct `await` borrows the names it reads
+from outside until it returns. You can call it again. Passing its call to `tokio.spawn` instead
+hands the task those names and the function itself. Neither can be used after that handoff.
+See [Async calls in Rust](../rust/async.md) for the difference between starting and waiting.
+
+An async function cannot call itself, even indirectly. It cannot be stored as a callback,
+be decorated or be exported to Python.
+
+## Independent calls
+
+A `together:` block starts one call per line. Give the results new names and use them after the
+block. Calls may also stand alone, or give a tuple to several new names.
+
+```python
+def subtotal(xs: view list[int]) -> int:
+    return sum(xs)
+
+
+def compare(left: list[int], right: list[int]) -> int:
+    together:
+        a = subtotal(left)
+        b = subtotal(right)
+    return a - b
+```
+
+The caller prepares the calls in order, including their receivers, arguments and defaults.
+If preparation fails, none starts. Otherwise each line runs on a separate thread; the last
+runs on the caller's thread. All finish before the first error in source order is reported.
+Changes already made are not undone.
+
+A shared list cannot cross threads. `view list[int]` lets `subtotal` read the numbers without
+sending the list's handle or copying it. The caller keeps the guard until both calls finish.
+`view` and `own` describe one layer: items must also be safe to send. A line cannot change
+or take what another uses, even through a different name.
+
+For network or file waits, put `await` on **every** call instead. All waits share one task.
+If one fails, the others are cancelled. Entered `with` blocks and `finally` clauses finish
+from the inside out before an outer `except` gets the error. Do not block the task to wait
+for another line. This example reads two files. In a Cargo project, enable Tokio's `fs` feature.
+
+```python
+from rust.tokio.fs import read_to_string
+
+
+async def read_pair(left: str, right: str) -> tuple[str, str] raise IoError:
+    together:
+        a = await read_to_string(left) or raise
+        b = await read_to_string(right) or raise
+    return a, b
+```
+
+Use `[size(path) together for path in paths]` for a list, or
+`[await fetch(url) together for url in urls]` for independent waits. The source and filters
+run first, in order. Each accepted item gets a job, with arguments evaluated when the job
+starts. After an error no new job starts. Results follow input order, not completion order.
+Synchronous comprehensions use at most the available parallelism. **Items must not wait for
+one another**: use a block when threads need to coordinate.
+
+---
+
+[The language: all pages](README.md)

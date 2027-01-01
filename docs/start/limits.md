@@ -17,7 +17,7 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 
 | Not there | Instead |
 |---|---|
-| importing Python packages | let Python call a Carnelian module, or use a [Rust crate](../language/rust.md#rust-crates) |
+| importing Python packages | let Python call a Carnelian module, or use a [Rust crate](../rust/crates.md) |
 | `eval`, changing a class at run time, attributes that are made up as you go | a dict, or an enum |
 | `@property` | a method |
 | `global`, `nonlocal` | return the value, or keep it in an object |
@@ -28,7 +28,7 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | an inner function with defaults, `*args`, its own `[T]`, or that changes what it is given | put the function beside the outer one |
 | an `async def` that calls itself, is stored, or has a decorator | a loop, or a list of the work that is left |
 | tuples of more than eight values | a class |
-| time zones by name | a fixed offset in [`std.datetime`](../library/README.md#stddatetime), or a crate |
+| time zones by name | a fixed offset in [`std.datetime`](../library/time.md#stddatetime), or a crate |
 
 ## Python
 
@@ -41,7 +41,7 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | call an `async def` | export an ordinary function |
 | pass an array to a method | export a function that takes it |
 
-[For Python](../language/python.md) says what works.
+[For Python](../python/README.md) says what works.
 
 ## Very deep values
 
@@ -67,7 +67,7 @@ Carnelian had to learn.
 ## Threads
 
 Lists, dicts and objects belong to one thread. `together` lends them to several, and `own` hands them over.
-[The language](../language/README.md#independent-calls) says when each works.
+[The language](../language/async.md#independent-calls) says when each works.
 
 ## WebAssembly
 

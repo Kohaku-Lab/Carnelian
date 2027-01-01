@@ -19,9 +19,10 @@ def test_a_module_passes_its_own_tests(program: Path):
     assert code == 0, why
 
 
-def test_the_document_tells_of_every_name():
-    text = (ROOT / "docs" / "library" / "README.md").read_text(encoding="utf-8")
-    parts = dict(re.findall(r"^### `(std\.\w+)`\n(.*?)(?=^##|\Z)", text, re.MULTILINE | re.DOTALL))
+def test_the_documents_tell_of_every_name():
+    pages = [page.read_text(encoding="utf-8") for page in (ROOT / "docs/library").glob("*.md")]
+    section = re.compile(r"^## `(std\.\w+)`\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+    parts = dict(found for page in pages for found in section.findall(page))
     modules = [file for file in LIBRARY.rglob("*.crn") if TESTS not in file.parents]
     assert len(modules) == 33
 

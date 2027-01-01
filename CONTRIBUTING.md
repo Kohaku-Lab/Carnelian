@@ -48,7 +48,7 @@ pytest
 your change touches.
 
 - A rule needs a program that keeps it and one that breaks it.
-- What you add to the language also goes into the [grammar](docs/language/grammar.md) and the [language guide](docs/language/README.md).
+- What you add to the language also goes into the [grammar](docs/language/grammar.md) and the page of the [language guide](docs/language/README.md).
 - Comments say what the code does. Why it does so stands in [`docs/internals/`](docs/internals/README.md).
 - Code, comments and documents are in English.
 

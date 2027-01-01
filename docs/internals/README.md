@@ -103,7 +103,7 @@ table of them. `check/declarations/shaped` turns a tree into a simpler one befor
 
 A program that uses it comes first, in `tests/corpus/both/`, where Python and the Rust have to print the same.
 `CARNELIAN_BLESS=1 cargo test` writes the expected files of the other corpora. Read them before you keep them. At the end,
-`docs/language/README.md` says what a user can do. `docs/start/limits.md` and `docs/start/from-python.md` may have to change, too.
+The page in `docs/language/` says what a user can do. `docs/start/limits.md` and `docs/start/from-python.md` may have to change, too.
 
 ### An operation
 

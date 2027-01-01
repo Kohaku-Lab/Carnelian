@@ -280,7 +280,8 @@ def readme_blocks(language: str, path: str | Path = "README.md", *, section: str
     """The blocks of a document or one of its sections in a language."""
     text = (ROOT / path).read_text(encoding="utf-8")
     if section:
-        text = text.split(f"### {section}\n", 1)[1].split("\n### ", 1)[0]
+        text = re.split(rf"^#+ {section}\n", text, maxsplit=1, flags=re.M)[1]
+        text = re.split(r"^#{1,3} ", text, maxsplit=1, flags=re.M)[0]
     return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
 
@@ -339,7 +340,7 @@ def test_the_readme_shows_what_two_words_change(folder: Path):
 
 def test_the_rust_guide_shows_what_traits_and_open_types_become(folder: Path):
     file = folder / "prices.crn"
-    guide = "docs/language/rust.md"
+    guide = "docs/rust/types.md"
     program = block_with("trait Discount", path=guide)
     file.write_text(program, encoding="utf-8")
 
@@ -480,7 +481,7 @@ fn main() {
 
 def rust_demos() -> list[str]:
     """The complete programs that run outside the guide's Cargo project."""
-    return readme_blocks("python", "docs/language/rust.md", section="Five standalone examples")
+    return readme_blocks("python", "docs/rust/crates.md", section="Five standalone examples")
 
 
 def test_standalone_rust_guide(folder: Path, monkeypatch: pytest.MonkeyPatch):
@@ -515,12 +516,39 @@ def test_standalone_rust_guide(folder: Path, monkeypatch: pytest.MonkeyPatch):
             thread.join()
 
 
+def chapter(folder: str, *names: str) -> list[str]:
+    """The programs of these pages, one after the other."""
+    return [
+        block for name in names for block in readme_blocks("python", f"docs/{folder}/{name}.md")
+    ]
+
+
+# The pages whose programs make one file together.
+LANGUAGE_PAGES = [
+    *["README", "functions", "async", "values", "texts", "control-flow", "iterators"],
+    *["collections", "classes", "sharing", "matching", "errors", "files"],
+]
+ABSTRACTION_PAGES = ["objects", "abstractions"]
+RUST_PAGES = ["README", "crates", "cargo-project", "types", "async"]
+PYTHON_PAGES = ["README", "arrays", "values", "objects", "pickle", "wheels", "threads"]
+LIBRARY_PAGES = ["README", "data", "text", "numbers", "system", "time"]
+
+
+def test_every_page_is_in_a_chapter():
+    """A page that no chapter names would have programs that nobody runs."""
+    for folder, names in [
+        ("language", [*LANGUAGE_PAGES, *ABSTRACTION_PAGES, "grammar"]),
+        ("rust", [*RUST_PAGES, "when-stuck"]),
+        ("python", PYTHON_PAGES),
+        ("library", LIBRARY_PAGES),
+    ]:
+        assert {page.stem for page in (ROOT / "docs" / folder).glob("*.md")} == set(names)
+
+
 def guide_programs() -> dict[str, str]:
     """Group dependent snippets in document order, with separate files for each main."""
-    docs = ROOT / "docs/language"
-    pages = {p.stem: readme_blocks("python", p) for p in docs.glob("*.md")}
-    assert not pages.pop("grammar")
-    blocks = pages.pop("README")
+    assert not chapter("language", "grammar")
+    blocks = chapter("language", *LANGUAGE_PAGES)
     statements = next(b for b in blocks if b.startswith("orders ="))
     blocks.remove(statements)
     blocks.append(
@@ -530,8 +558,8 @@ def guide_programs() -> dict[str, str]:
     blocks.remove(imports)
     pair = next(b for b in blocks if b.startswith("from rust.tokio.fs import read_to_string"))
     blocks.remove(pair)
-    *classes, derive = pages.pop("abstractions")
-    weather, digest, greeting = readme_blocks("python", "docs/library/README.md")
+    *classes, derive = chapter("language", *ABSTRACTION_PAGES)
+    weather, digest, greeting = chapter("library", *LIBRARY_PAGES)
     empty, users = block_with("def scalar"), block_with("class User")
     stuck = block_with("rust:", path="docs/rust/when-stuck.md")
     programs = {
@@ -553,12 +581,12 @@ def guide_programs() -> dict[str, str]:
         "faster": faster_users() + USERS,
         "stuck": stuck
         + '\n\ndef main():\n    assert distinct_words(["b", "a", "b"]) == ["a", "b"]\n',
-        "discount": block_with("trait Discount", path="docs/language/rust.md")
+        "discount": block_with("trait Discount", path="docs/rust/types.md")
         + "\n\ndef main():\n    assert best_price(10.0, [Percent(0.5), Voucher(3.0)]) == 5.0\n",
     }
     # test_new.py runs these three examples in a new Cargo program and libraries.
-    *rust, shop, freight, team, readings, _ = pages.pop("rust")
-    rust.append(readings)
+    *rust, shop, freight, energy, team, readings, _ = chapter("rust", *RUST_PAGES)
+    rust += [energy, readings]
     for demo in rust_demos():
         rust.remove(demo)
     assert shop.startswith("from rust.crate.catalog") and team.startswith("class Player")
@@ -576,8 +604,7 @@ def guide_programs() -> dict[str, str]:
         "readings",
     ]
     programs.update(zip(names, rust, strict=True))
-    programs["shop"], programs["index"] = pages.pop("python")
-    assert not pages
+    programs["shop"], programs["index"] = chapter("python", *PYTHON_PAGES)
     return programs
 
 

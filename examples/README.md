@@ -59,7 +59,7 @@ holds what it says then.
 `crates.crn` uses the crate `regex`, which cargo loads the first time.
 
 `python.crn` has no `main`: `use.py` beside it is the Python that uses it, as an
-extension module with the name `shop`. [For Python](../docs/language/python.md) says how to
+extension module with the name `shop`. [For Python](../docs/python/README.md) says how to
 build one.
 
 `files.crn` takes names from `shapes.crn` beside it and from `text/boxes.crn`. `carnelian run` finds them.

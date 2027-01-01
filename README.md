@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-1b6b5a?labelColor=4a4038" alt="License: Apache 2.0"></a>
-  <a href="docs/language/rust.md"><img src="https://img.shields.io/badge/compiles_to-Rust-966200?labelColor=4a4038" alt="Compiles to Rust"></a>
-  <a href="docs/language/python.md"><img src="https://img.shields.io/badge/Python-3.11%2B-0f52ba?labelColor=4a4038" alt="Python 3.11 or later"></a>
+  <a href="docs/rust/README.md"><img src="https://img.shields.io/badge/compiles_to-Rust-966200?labelColor=4a4038" alt="Compiles to Rust"></a>
+  <a href="docs/python/README.md"><img src="https://img.shields.io/badge/Python-3.11%2B-0f52ba?labelColor=4a4038" alt="Python 3.11 or later"></a>
 </p>
 
 ```python
@@ -174,7 +174,7 @@ except BadLine as error:
     print(f"line {error.number} makes no sense")
 ```
 
-[In a Cargo project](docs/language/rust.md#in-a-cargo-project) · [For Python](docs/language/python.md)
+[In a Cargo project](docs/rust/cargo-project.md) · [For Python](docs/python/README.md)
 
 ## Rust crates
 
@@ -198,7 +198,7 @@ def is_empty(db: Connection) -> bool raise SqlError:
 ```
 
 Most functions of common crates work, but not all of them: expect to work around something when you use a crate for the first
-time. [When a crate does not fit](docs/rust/when-stuck.md) says how. [Rust crates](docs/language/rust.md#rust-crates) has more examples.
+time. [When a crate does not fit](docs/rust/when-stuck.md) says how. [Rust crates](docs/rust/crates.md) has more examples.
 
 ## The Rust it becomes
 

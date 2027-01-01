@@ -48,7 +48,7 @@ def distinct_words(words: own list[str]) -> own list[str]:
         words
 ```
 
-`own list[str]` is a `Vec<String>` here. The [table of types](../language/rust.md#types-at-the-boundary) has the others. The compiler
+`own list[str]` is a `Vec<String>` here. The [table of types](types.md) has the others. The compiler
 believes the first line, so let it say what the Rust does.
 
 ## 4. Put a Rust file beside it
@@ -59,9 +59,13 @@ For more than a few lines, write a `.rs` file in the same Cargo project, and imp
 from rust.crate.catalog import normalize
 ```
 
-[Your own Rust in a program](../language/rust.md#your-own-rust-in-a-program) has all the files.
+[Your own Rust in a program](cargo-project.md#your-own-rust-in-a-program) has all the files.
 
 ## 5. Tell us
 
 [Report it](../../CONTRIBUTING.md#report-a-problem) with the crate, its version and the call. Such reports decide which
 signatures come next.
+
+---
+
+[For Rust: all pages](README.md)

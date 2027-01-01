@@ -75,12 +75,12 @@ These are refused as well:
 
 | Word | Meaning |
 |---|---|
-| [`mutable`](../language/README.md#what-a-function-changes) | The caller sees the changes. |
-| [`or raise`, `or stop`](../language/README.md#errors) | What happens when a call fails: pass the error on, or end the program. |
-| [`raise` in the first line](../language/README.md#errors) | The errors that a caller may get. |
-| [`enum`](../language/README.md#enums) | A value that is one of several kinds, each with its own data. |
-| [`view`, `own`](../language/README.md#sharing-and-copies) | Lend something, or give it away. Only for speed, or for Rust. |
+| [`mutable`](../language/sharing.md#what-a-function-changes) | The caller sees the changes. |
+| [`or raise`, `or stop`](../language/errors.md) | What happens when a call fails: pass the error on, or end the program. |
+| [`raise` in the first line](../language/errors.md) | The errors that a caller may get. |
+| [`enum`](../language/matching.md#enums) | A value that is one of several kinds, each with its own data. |
+| [`view`, `own`](../language/sharing.md#sharing-and-copies) | Lend something, or give it away. Only for speed, or for Rust. |
 | [`trait`, `implement`, `any`](../language/abstractions.md#traits) | What different types can do in the same way. |
-| [`export`](../language/python.md) | What Python may use. |
+| [`export`](../python/README.md) | What Python may use. |
 
 What is missing altogether stands under [limits](limits.md).
