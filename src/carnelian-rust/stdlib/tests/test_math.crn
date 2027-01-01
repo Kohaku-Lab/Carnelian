@@ -33,6 +33,7 @@ from std.math import (
     log10,
 )
 from std.math import log2, log_base, nan, pow, radians, round_to, sin, sinh, sqrt, tan, tanh, trunc
+from std.math import trunc_div
 
 
 def check_constants():
@@ -63,6 +64,13 @@ def check_basic_operations():
     assert ceil(-2.9) == -2
     assert trunc(2.9) == 2
     assert trunc(-2.9) == -2
+    assert trunc_div(-7, 3) == -2
+    assert trunc_div(7, -3) == -2
+    assert trunc_div(-7, -3) == 2
+    assert trunc_div(6, -3) == -2
+    assert trunc_div(0, -3) == 0
+    assert trunc_div(9223372036854775807, 3) == 3074457345618258602
+    assert trunc_div(-9223372036854775808, 3) == -3074457345618258602
     assert round_to(12.345, 2) == 12.35
     assert round_to(123.0, -1) == 120.0
     assert copysign(3.0, -1.0) == -3.0

@@ -9,7 +9,8 @@ reader. `TEXT` stands between `"` or `'` on one line, or between three of them o
 none of these, and a backslash stands for itself. `BYTES` is such a text behind a `b`.
 `FORMAT` is one behind an `f`, in which a value stands between braces and `{{` is a brace. A value may be
 followed by `=` to show its spelling, `!r` to show its representation, and `:spec` to say how to format it,
-in that order, as in `f"{name= !r:>10}"`.
+in that order, as in `f"{name= !r:>10}"`. A width or precision in `spec` may be an integer expression
+between braces, as in `f"{price:>{width}.{digits}f}"`. These inner braces take no format of their own.
 `TEMPLATE` starts with `t` and uses single or triple quotes. It has the same braces as `FORMAT`,
 but a value stands alone between them, as in `t"<p>{name}</p>"`.
 `RUST` is lines that are deeper than the one above them, and nobody looks into them.

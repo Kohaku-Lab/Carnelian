@@ -65,6 +65,10 @@ Use `or stop` for a call that can fail.
 | `2 ** 3`, `pow(2, 3)` | `8` |
 | `int(1.9)`, `round(1.9)`, `float(2)` | `1`, `2`, `2.0` |
 
+With a second argument, `round` keeps the type of its input. `round(2.675, 2)` is `2.67`: the float is
+just below the midpoint. An exact tie goes to the even choice, so `round(125, -1)` is `120`.
+`round(3.5, 0)` gives `4.0`, while `round(3.5)` gives the integer `4`.
+
 For integers of any size, start with a `bigint`: `n = bigint(2) ** 200`. `bigint(2 ** 200)` is too late:
 `2 ** 200` overflows before the conversion. A large literal can also have a type: `n: bigint = 12345678901234567890`.
 `bigint(text) or raise` reads a decimal integer or raises `ParseError`.

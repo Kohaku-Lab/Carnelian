@@ -11,6 +11,10 @@ Use `>` to align right, `^` to center, `f"{n:05}"` for leading zeros and `f"{par
 Of an error it gives the name and what it holds, as in `PathError(path='a')`, also where `str` gives a text of its own.
 `f"{name=}"` adds the name as well.
 
+Use `f"{name:>{width}}"` to take the width from a variable. `f"{price:{width + 1}.{digits}f}"` evaluates
+`price`, `width + 1` and `digits` once each, in that order. Width must be an `int` from 0 to 999, and
+precision an `int` from 0 to 99. A size outside its range stops the program at the field.
+
 - Use either quote, triple quotes for multiple lines and raw strings such as `r"C:\tea"` for literal backslashes.
 - Adjacent literals join: `"tea " "shop"` gives `"tea shop"`. You can also join f-strings or adjacent byte literals.
 - `len("café")` is `4`. Indexes and slices count characters: `"café"[-1]` is `"é"`. `ord("é")` is `233` and

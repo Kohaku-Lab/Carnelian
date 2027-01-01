@@ -94,7 +94,7 @@ impl Expr {
             ExprKind::Dict(entries) => entries.iter().flat_map(|(key, one)| [key, one]).collect(),
             ExprKind::Entry { of, key } => vec![of, key],
             ExprKind::Test(one) => one.each.values().into_iter().chain([&one.condition]).collect(),
-            ExprKind::Format(pieces) => pieces.iter().filter_map(Piece::value).collect(),
+            ExprKind::Format(pieces) => pieces.iter().flat_map(Piece::values).collect(),
             ExprKind::Repeat { of, times } => vec![of, times],
 
             ExprKind::Sort(one) | ExprKind::Sorted(one) | ExprKind::Best(one) => {
@@ -266,12 +266,13 @@ impl Slot {
 }
 
 impl Piece {
-    /// The value in it, if it is no text.
-    fn value(&self) -> Option<&Expr> {
-        match self {
-            Piece::Text(_) => None,
-            Piece::Value { value, .. } => Some(value),
-        }
+    /// A hole and its width and precision, in evaluation order.
+    fn values(&self) -> impl Iterator<Item = &Expr> {
+        let (one, sizes) = match self {
+            Piece::Text(_) => (None, &[][..]),
+            Piece::Value { value, sizes, .. } => (Some(value), sizes.as_slice()),
+        };
+        one.into_iter().chain(sizes)
     }
 }
 
