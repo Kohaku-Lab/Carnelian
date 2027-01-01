@@ -32,7 +32,7 @@ classifiers = [
 Repository = "https://github.com/Kohaku-Lab/Carnelian"
 
 [project.optional-dependencies]
-dev = ["maturin>=1.9.2,<2", "pytest>=8", "ruff", "black"]
+dev = ["maturin>=1.9.2,<2", "pytest>=8", "pytest-xdist>=3.6", "ruff", "black"]
 
 [project.scripts]
 carnelian = "carnelian.__main__:main"
