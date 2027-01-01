@@ -22,8 +22,30 @@ pub enum Op {
     Right,
 }
 
-/// How tightly the `-` before a value binds, on the scale of `Op::binds`.
-pub const NEGATE_BINDS: u8 = 30;
+/// An operator immediately before a number or other value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unary {
+    Negative,
+    Positive,
+    Invert,
+}
+
+impl Unary {
+    /// The operators and their spellings.
+    pub const ALL: [Self; 3] = [Self::Negative, Self::Positive, Self::Invert];
+
+    /// The spelling in source code.
+    pub fn mark(self) -> &'static str {
+        match self {
+            Self::Negative => "-",
+            Self::Positive => "+",
+            Self::Invert => "~",
+        }
+    }
+}
+
+/// How tightly a unary operator binds on the scale of `Op::binds`.
+pub const UNARY_BINDS: u8 = 30;
 
 impl Op {
     /// Every operator.

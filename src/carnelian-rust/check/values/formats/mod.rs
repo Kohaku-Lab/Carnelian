@@ -22,19 +22,27 @@ impl Checker {
         for part in parts {
             match part {
                 FormatPart::Text(text) => pieces.push(Piece::Text(text.clone())),
-                FormatPart::Value { value, debug, repr, spec, sizes } => {
+                FormatPart::Value { value, debug, conversion, spec, sizes } => {
                     if let Some(prefix) = debug {
                         pieces.push(Piece::Text(prefix.clone()));
                     }
 
-                    let repr = *repr || debug.is_some() && spec.is_none();
+                    let repr = *conversion == Some('r')
+                        || conversion.is_none() && debug.is_some() && spec.is_none();
                     let value = self.value(value);
-                    let value = if repr { value } else { self.as_text(value) };
-                    match repr {
-                        true if value.ty == Type::None => {}
-                        true => self.need_repr(&value),
-                        false => self.need_text(&value),
-                    }
+
+                    let value = if repr {
+                        if value.ty != Type::None {
+                            self.need_repr(&value);
+                        }
+                        value
+                    } else if *conversion == Some('s') && spec.is_some() {
+                        self.printed_text(value)
+                    } else {
+                        let value = self.as_text(value);
+                        self.need_text(&value);
+                        value
+                    };
 
                     let spec = self.spec(spec.as_deref().unwrap_or(""), &value, repr);
                     let sizes = self.sizes(sizes, &spec);
@@ -60,9 +68,7 @@ impl Checker {
             return;
         }
 
-        if value.ty == Type::None
-            && matches!(value.kind, ExprKind::Local(_) | ExprKind::Part { .. })
-        {
+        if value.stored_none() {
             return;
         }
         let is_error = self.exception_name(&value.ty).is_some();
@@ -86,7 +92,7 @@ impl Checker {
 
     /// Whether a value of this type can be written as text. An error is raised, and not written.
     pub fn can_show(&self, ty: &Type) -> bool {
-        self.shows(ty, false, &mut Vec::new())
+        *ty != Type::None && self.shows(ty, false, &mut Vec::new())
     }
 
     /// The same, where the enums in `seen` are looked into already, and `errors` have one.
@@ -94,10 +100,8 @@ impl Checker {
         match ty {
             Type::Maybe(inner) | Type::Own(inner) => self.shows(inner, errors, seen),
             Type::List(item) | Type::Set(item) => self.shows(item, errors, seen),
-            Type::Tuple(parts) => {
-                parts.iter().all(|part| *part == Type::None || self.shows(part, errors, seen))
-            }
-            Type::Sized(_) | Type::Distinct(..) | Type::Bytes => true,
+            Type::Tuple(parts) => parts.iter().all(|part| self.shows(part, errors, seen)),
+            Type::Sized(_) | Type::Distinct(..) | Type::Bytes | Type::None => true,
 
             Type::Enum(one) if self.says(&one.name).repr || seen.contains(&one.name) => true,
             Type::Enum(one) => {

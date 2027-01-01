@@ -54,7 +54,6 @@ impl Expr {
             ExprKind::Handled { call, how, .. } => {
                 std::iter::once(&**call).chain(how.error()).collect()
             }
-            ExprKind::Leave(how, _) => how.error().into_iter().collect(),
             ExprKind::Rust(call) => call.values(),
 
             _ => self.children_of_lists(),
@@ -64,6 +63,7 @@ impl Expr {
     /// The values right inside one that works on a list.
     fn children_of_lists(&self) -> Vec<&Expr> {
         match &self.kind {
+            ExprKind::Fallback { yes, no, .. } => vec![yes, no],
             ExprKind::Feed { of, items, .. } => vec![of, items],
             ExprKind::Acquire { value, body, .. } => vec![value, body],
             ExprKind::Options { parts, reserved: _ } => parts.iter().collect(),
@@ -210,7 +210,13 @@ impl Each {
     /// The values in it, those of the source first.
     pub fn values(&self) -> Vec<&Expr> {
         self.levels()
-            .flat_map(|each| each.source.values().into_iter().chain(&each.conditions))
+            .flat_map(|each| {
+                each.source
+                    .values()
+                    .into_iter()
+                    .chain(each.bindings.iter().flat_map(|line| line.values()))
+                    .chain(&each.conditions)
+            })
             .collect()
     }
 }
@@ -221,7 +227,7 @@ impl Source {
         match self {
             Source::Rust { fails, .. } | Source::Iter { fails, .. } => fails.is_some(),
             Source::Enumerate { of, .. } | Source::Reversed(of) => of.may_fail(),
-            Source::Zip(parts) => parts.iter().any(Source::may_fail),
+            Source::Zip(parts, _) => parts.iter().any(Source::may_fail),
             _ => false,
         }
     }
@@ -248,7 +254,10 @@ impl Source {
             Source::Reversed(of) => of.values(),
             Source::Backward { list, count } => vec![list, count],
             Source::Enumerate { of, from } => of.values().into_iter().chain(from).collect(),
-            Source::Zip(parts) => parts.iter().flat_map(Source::values).collect(),
+
+            Source::Zip(parts, strict) => {
+                parts.iter().flat_map(Source::values).chain(strict.as_deref()).collect()
+            }
         }
     }
 }

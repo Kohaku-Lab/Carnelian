@@ -1,0 +1,117 @@
+"""Spelling numbers and quoted values, and applying unary operators to them."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from test_run import run
+
+SAMPLE = r'''def once(n: int) -> int:
+    print(n)
+    return n
+
+
+class Signs:
+    def __pos__(self) -> str:
+        return "plus"
+
+    def __invert__(self) -> int:
+        return 42
+
+
+def main():
+    print(00, 0_0, 0x_1f, 0B_1001, 0o_71, 1_200)
+    print(.5, 5., .0_1E2, 5.e-1, 01.0, 01e+0_2)
+    print(+once(3), ~once(2), ~2**3, 2**+3, ~~7, +-.5)
+    print(~-9223372036854775808, +Signs(), ~Signs())
+    big = bigint(2) ** 100
+    print(~big, +big, ~u8(0), ~i32(-2), +i32(2))
+    print(U"\U0001F600", "\N{snowman}", "\N{CJK UNIFIED IDEOGRAPH-4E00}")
+    print(ord("\N{LF}"), ord("\N{HANGUL SYLLABLE GA}"), ord("\377"))
+    print(ord("\a"), ord("\b"), ord("\f"), ord("\v"), ord("\012"))
+    print(b"\377"[0], br"\377"[0], Rb"\n" == b"\\n", B"\x41" == b"A")
+    print("a\
+b", len(R"a\
+b"))
+    s = "ok"
+    print(F"\N{SNOWMAN} {s=!s}", f"<{3!s:4}>", Rf"\n{s!s}", Fr"\{s}")
+    print(f"""a
+{s!s}""")
+'''
+
+
+def test_literal_values(tmp_path: Path):
+    """The same values and evaluation order as Python, including the minimum integer."""
+    reference = "u8 = i32 = bigint = int\n" + SAMPLE + "\nmain()"
+    expected = subprocess.check_output(
+        [sys.executable, "-X", "utf8", "-c", reference], encoding="utf-8"
+    )
+    assert run(tmp_path, SAMPLE) == (0, expected, "")
+
+
+def test_dot_before_a_name(tmp_path: Path):
+    """The complete exponent is part of a float, but a method name follows the integer."""
+    program = """implement int:
+    def is_even(self) -> bool:
+        return self % 2 == 0
+
+
+def main():
+    print(5.e2, 5.is_even(), 5. if True else .5)
+"""
+    assert run(tmp_path, program) == (0, "500.0 False 5.0\n", "")
+
+
+def test_raw_template(tmp_path: Path):
+    """Raw templates retain backslashes on both sides of a value."""
+    source = r"""def main():
+    a = rt"\n{1}"
+    b = Tr"{2}\t"
+    print(a.strings[0], b.strings[1], a.values[0], b.values[0])
+"""
+    assert run(tmp_path, source) == (0, "\\n \\t 1 2\n", "")
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ("01", "start with zero"),
+        ("0_1", "start with zero"),
+        ("1_000_", "between digits"),
+        ("1__0", "between digits"),
+        ("1.5_", "between digits"),
+        ("0x1_", "between digits"),
+        ("0b__10", "between digits"),
+        ("5._0", "between digits"),
+        (".5e+_2", "between digits"),
+        ("5e+", "exponent needs digits"),
+        ("1j", "not supported yet"),
+        ('+"a"', "works with"),
+        ("~1.0", "works with"),
+        (r'"\U0001F60"', "8 hexadecimal digits"),
+        (r'"\U00110000"', "U+10FFFF"),
+        (r'"\udfff"', "U+D800"),
+        (r'"\N{SNOWMN}"', "SNOWMAN"),
+        (r'"\400"', "377"),
+        (r'"\q"', "raw literal"),
+        (r'b"\u0041"', "raw literal"),
+        (r'b"\U00000041"', "raw literal"),
+        (r'b"\N{SNOWMAN}"', "raw literal"),
+        ('b"é"', "ASCII"),
+        ('rb"é"', "ASCII"),
+        ('f"{1!a}"', "not supported yet"),
+        ('rt"{1!s}"', "just `{value}`"),
+        ("1 + \\\n2", "parentheses"),
+    ],
+)
+def test_bad_literals(tmp_path: Path, value: str, reason: str):
+    """Reject ambiguous numbers, invalid character escapes and unsupported conversions."""
+    (tmp_path / "main.crn").write_text(f"def main():\n    print({value})\n", encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-m", "carnelian", "check", "main.crn"],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    assert result.returncode == 1 and reason in result.stderr, result.stderr

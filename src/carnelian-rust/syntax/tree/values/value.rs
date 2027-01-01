@@ -1,7 +1,7 @@
 //! Any value.
 
 use crate::source::Span;
-use crate::syntax::tree::{Comparison, Logic, Name, Op, Rescue};
+use crate::syntax::tree::{Comparison, Logic, Name, Op, Rescue, Unary};
 
 /// A value, and where it stands.
 #[derive(Clone, Debug)]
@@ -47,7 +47,7 @@ pub enum ExprKind {
         value: Box<Expr>,
     },
     Await(Box<Expr>),
-    Negate(Box<Expr>),
+    Unary(Unary, Box<Expr>),
     Binary {
         op: Op,
         left: Box<Expr>,
@@ -64,11 +64,6 @@ pub enum ExprKind {
     Compare {
         first: Box<Expr>,
         rest: Vec<(Comparison, Expr)>,
-    },
-    /// `of is None`, or `of is not None`
-    IsNone {
-        of: Box<Expr>,
-        is_not: bool,
     },
     /// `yes if condition else no`
     Choice {
@@ -164,13 +159,8 @@ pub struct Each {
     pub next: Option<Box<Each>>,
 }
 
-/// The names behind `for`.
-#[derive(Clone, Debug)]
-pub enum Pattern {
-    Name(Name),
-    /// `a, b`
-    Several(Vec<Pattern>),
-}
+/// The target behind `for`, including in a comprehension.
+pub type Pattern = crate::syntax::tree::Target;
 
 /// A piece of `f"..."`.
 #[derive(Clone, Debug)]
@@ -180,7 +170,7 @@ pub enum FormatPart {
     Value {
         value: Expr,
         debug: Option<String>,
-        repr: bool,
+        conversion: Option<char>,
         spec: Option<String>,
         /// Width and precision expressions, in order of appearance.
         sizes: Vec<Expr>,

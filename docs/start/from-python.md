@@ -3,6 +3,9 @@
 Most of what you know holds: indentation, `for`, `if`, comprehensions, f-strings, classes, `with`, `try`. Two names for one list
 are one list, as in Python. This page has what differs.
 
+`a is b` asks whether two names refer to the [same object](../language/values.md#identity). Use `is None` to test for
+absence. Numbers, strings and other values have no identity here: write `n == 1`, and `if ready:` for a bool.
+
 ## What does not compile
 
 Some programs that Python runs are refused here, because they can surprise a reader. The message offers the repair.
@@ -76,7 +79,8 @@ These are refused as well:
 | Word | Meaning |
 |---|---|
 | [`mutable`](../language/sharing.md#what-a-function-changes) | The caller sees the changes. |
-| [`or raise`, `or stop`](../language/errors.md) | What happens when a call fails: pass the error on, or end the program. |
+| [`fallback`](../language/errors.md#a-value-on-failure) | `int(text) fallback 5` uses `5` only on failure, like `except Exception`. A successful `0` stays `0`. |
+| [`or raise`, `or stop`](../language/errors.md) | Pass an error on or stop. A successful `None` is still a result. |
 | [`raise` in the first line](../language/errors.md) | The errors that a caller may get. |
 | [`enum`](../language/matching.md#enums) | A value that is one of several kinds, each with its own data. |
 | [`view`, `own`](../language/sharing.md#sharing-and-copies) | Lend something, or give it away. Only for speed, or for Rust. |

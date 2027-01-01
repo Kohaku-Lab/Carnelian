@@ -1,6 +1,6 @@
 //! Any value.
 
-use crate::syntax::tree::{Arg, Expr, ExprKind, Lambda, Op, NEGATE_BINDS};
+use crate::syntax::tree::{Arg, Expr, ExprKind, Lambda, Op, UNARY_BINDS};
 use crate::syntax::writer::values::collections::{
     comprehension, dict, dict_comprehension, expanded, list, slice, with_commas,
 };
@@ -26,7 +26,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::Await(inner) => {
             bracketed(format!("await {}", value(inner, TIGHTEST)), TIGHTEST - 1, around)
         }
-        ExprKind::Negate(inner) => negated(inner, around),
+        ExprKind::Unary(op, inner) => unary(op.mark(), inner, around),
 
         ExprKind::Binary { op, left, right } => binary(*op, left, right, around),
         ExprKind::Lambda(one) => bracketed(lambda(one), 0, around),
@@ -38,7 +38,6 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::Not(_)
         | ExprKind::Logic { .. }
         | ExprKind::Compare { .. }
-        | ExprKind::IsNone { .. }
         | ExprKind::Choice { .. }
         | ExprKind::Rescue { .. } => logic(one, around),
 
@@ -72,17 +71,17 @@ fn call(callee: &Expr, args: &[Arg]) -> String {
     format!("{}({})", value(callee, TIGHTEST), args)
 }
 
-/// A minus before an expression.
-fn negated(inner: &Expr, around: u8) -> String {
-    let inner = value(inner, NEGATE_BINDS);
-    bracketed(format!("-{inner}"), NEGATE_BINDS, around)
+/// A unary operator before an expression.
+fn unary(mark: &str, inner: &Expr, around: u8) -> String {
+    let inner = value(inner, UNARY_BINDS);
+    bracketed(format!("{mark}{inner}"), UNARY_BINDS, around)
 }
 
 /// `left op right`, in brackets where it needs them.
 fn binary(op: Op, left: &Expr, right: &Expr, around: u8) -> String {
     // A power belongs to what is behind it first, everything else to what is before it.
     let (before, behind) = match op {
-        Op::Power => (op.binds() + 1, NEGATE_BINDS),
+        Op::Power => (op.binds() + 1, UNARY_BINDS),
         _ => (op.binds(), op.binds() + 1),
     };
     let (left, right) = (value(left, before), value(right, behind));

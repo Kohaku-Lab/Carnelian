@@ -1,4 +1,4 @@
-//! Operators and what they work with.
+//! Binary operators and what they work with.
 
 use crate::check::checker::Checker;
 use crate::check::special::BOTH;
@@ -7,44 +7,10 @@ use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
-use crate::syntax::tree;
-use crate::types::{Size, Type};
+use crate::syntax::tree::{self, Op};
+use crate::types::Type;
 
 impl Checker {
-    /// A value with a `-` before it. The sign of a number belongs to its digits.
-    pub fn negated(
-        &mut self,
-        inner: &tree::Expr,
-        span: Span,
-        wanted: Option<&Type>,
-    ) -> (ExprKind, Type) {
-        if let tree::ExprKind::Int(digits) = &inner.kind {
-            return self.int(&format!("-{digits}"), span, wanted);
-        }
-        if let tree::ExprKind::Float(digits) = &inner.kind {
-            return self.float(&format!("-{digits}"), span);
-        }
-
-        let narrow = wanted.filter(|ty| matches!(ty, Type::Sized(Size::F32)));
-        let inner = self.value_as(inner, narrow);
-        if inner.ty == Type::Sized(Size::F32) {
-            return (ExprKind::Negate(Box::new(inner)), Type::Sized(Size::F32));
-        }
-        if let Some(one) = self.special(&inner, "__neg__", Vec::new(), span) {
-            return (one.kind, one.ty);
-        }
-
-        if matches!(inner.ty, Type::Rust(_)) {
-            if let Some(ty) = self.rust_negative(&inner.ty) {
-                self.hands_on(&inner, span.end);
-                return (ExprKind::Negate(Box::new(inner)), ty);
-            }
-        }
-        let inner = self.number(inner, "-");
-        let ty = inner.ty.clone();
-        (ExprKind::Negate(Box::new(inner)), ty)
-    }
-
     /// Two values with an operator between them.
     pub fn binary(
         &mut self,
@@ -66,23 +32,22 @@ impl Checker {
             self.infer_collection(&right, &left.ty, span);
         }
 
-        if op == tree::Op::Add {
+        if op == Op::Add {
             if let Some(t) = [&left, &right].iter().find(|e| e.ty.template_item().is_some()) {
                 self.template_not_text(t.span);
                 return self.broken();
             }
         }
+        if op == Op::Remainder && left.ty == Type::Str {
+            let msg = "text formatting with `%` is not used".to_owned();
+            self.wrong_type(span, msg, "use an f-string instead", "f\"...\"".to_owned());
+            return self.broken();
+        }
         self.calculated(op, left, right, span)
     }
 
     /// The result of an operator. An int beside a float becomes one.
-    pub fn calculated(
-        &mut self,
-        op: tree::Op,
-        left: Expr,
-        right: Expr,
-        span: Span,
-    ) -> (ExprKind, Type) {
+    pub fn calculated(&mut self, op: Op, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
         let (left, right) = (widened(left), widened(right));
         if let Some((_, name)) = BOTH.iter().find(|(one, _)| *one == op) {
             if let Some(one) = self.special(&left, name, vec![right.clone()], span) {
@@ -95,7 +60,6 @@ impl Checker {
             (_, Type::Rust(_), _) | (_, _, Type::Rust(_)) => {
                 return self.crate_operation(op, left, right, span)
             }
-
             (_, Type::Distinct(_, base), _) | (_, _, Type::Distinct(_, base)) => {
                 return self.distinct_operands(op, &left.ty, &right.ty, base, span);
             }
@@ -106,25 +70,26 @@ impl Checker {
             (_, Type::Set(_), _) | (_, _, Type::Set(_)) => {
                 return self.of_sets(op, left, right, span)
             }
-
             (_, Type::BigInt, _) | (_, _, Type::BigInt) => {
                 return self.big_arithmetic(op, left, right, span);
             }
-            (tree::Op::Either | tree::Op::Both | tree::Op::Differ, _, _)
-            | (tree::Op::Left | tree::Op::Right, _, _) => return self.of_bits(op, left, right),
-            (tree::Op::Add, Type::Str | Type::Bytes | Type::List(_), _) => {
+
+            (Op::Either | Op::Both | Op::Differ | Op::Left | Op::Right, _, _) => {
+                return self.of_bits(op, left, right)
+            }
+            (Op::Add, Type::Str | Type::Bytes | Type::List(_) | Type::Tuple(_), _) => {
                 return self.joined(left, right, span)
             }
 
-            (tree::Op::Multiply, Type::Str | Type::List(_) | Type::Bytes, Type::Int) => {
+            (Op::Multiply, Type::Str | Type::List(_) | Type::Bytes, Type::Int) => {
                 return self.repeats(left, right)
             }
-            (tree::Op::Multiply, Type::Int, Type::Str | Type::List(_) | Type::Bytes) => {
+            (Op::Multiply, Type::Int, Type::Str | Type::List(_) | Type::Bytes) => {
                 return self.repeats(right, left)
             }
 
             // The parts of a division stay ints, so that the result is as near as it can be.
-            (tree::Op::Divide, Type::Int, Type::Int) => Type::Float,
+            (Op::Divide, Type::Int, Type::Int) => Type::Float,
             (_, Type::Int, Type::Int) => Type::Int,
             _ => Type::Float,
         };
@@ -148,14 +113,7 @@ impl Checker {
     }
 
     /// Promotes integers before arithmetic, keeping counts as machine integers.
-    fn big_arithmetic(
-        &mut self,
-        op: tree::Op,
-        left: Expr,
-        right: Expr,
-        span: Span,
-    ) -> (ExprKind, Type) {
-        use tree::Op;
+    fn big_arithmetic(&mut self, op: Op, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
         let bits = matches!(op, Op::Either | Op::Both | Op::Differ | Op::Left | Op::Right);
         let floating = left.ty == Type::Float || right.ty == Type::Float;
         if floating && !bits {
@@ -238,6 +196,11 @@ impl Checker {
     /// Two texts or two lists, one behind the other.
     fn joined(&mut self, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
         let ty = left.ty.clone();
+        if matches!(ty, Type::Tuple(_)) && matches!(right.ty, Type::Tuple(_)) {
+            let msg = "joining tuples with `+` is not supported yet".to_owned();
+            self.wrong_type(span, msg, "build a new tuple", "(a[0], b[0])".to_owned());
+            return self.broken();
+        }
 
         if let Some(one) = [&left, &right].into_iter().find(|one| *one.ty.bare() != one.ty) {
             self.may_be_none(&one.clone(), &format!("and `+` joins it to {}", ty.bare()));
@@ -269,7 +232,7 @@ impl Checker {
     }
 
     /// A value that has to be a number, because `mark` works with it.
-    fn number(&mut self, value: Expr, mark: &str) -> Expr {
+    pub(super) fn number(&mut self, value: Expr, mark: &str) -> Expr {
         if value.ty.is_number() {
             return value;
         }

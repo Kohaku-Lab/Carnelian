@@ -40,6 +40,11 @@ pub enum StmtKind {
         rest: Option<usize>,
         value: Expr,
     },
+    /// Several targets receiving the same value.
+    Chain {
+        targets: Vec<Pattern>,
+        value: Expr,
+    },
     /// `place op= value`
     Update {
         place: Expr,
@@ -105,11 +110,11 @@ pub struct Handler {
     pub body: Vec<Stmt>,
 }
 
-/// `value as name` behind `with`.
+/// `value as target` behind `with`.
 #[derive(Clone, Debug)]
 pub struct WithItem {
     pub value: Expr,
-    pub name: Option<Name>,
+    pub target: Option<Pattern>,
 }
 
 /// A line of Rust in a program, without the space that all of them have.

@@ -55,8 +55,10 @@ impl Writer {
                 into
             }
 
-            ExprKind::Logic { .. } | ExprKind::Choice { .. } => self.either(value),
-            ExprKind::Handled { .. } | ExprKind::Leave(..) => self.rescued(value),
+            ExprKind::Logic { .. } | ExprKind::Choice { .. } | ExprKind::Fallback { .. } => {
+                self.either(value)
+            }
+            ExprKind::Handled { .. } => self.rescued(value),
             _ => self.made_or_called(value),
         };
 
@@ -163,6 +165,7 @@ impl Writer {
                 let no = self.block(|writer| writer.value_into(into, no));
                 self.push(Step::Choose { on, yes, no });
             }
+            ExprKind::Fallback { .. } => self.fallback(value, into),
             _ => unreachable!("only these have two sides"),
         }
         into

@@ -111,8 +111,7 @@ impl Checker {
         &mut self,
         ty: Type,
         other: &tree::Expr,
-        asked: &tree::Expr,
-        holds: bool,
+        condition: Option<(&tree::Expr, bool)>,
     ) -> Type {
         let is_member = |name: &str| {
             self.parents.contains_key(name) || self.parents.values().any(|above| above == name)
@@ -122,8 +121,13 @@ impl Checker {
         }
 
         let found = self.found.len();
-        let other = self.supposing(asked, holds, |checker| checker.value(other)).ty;
+        let other = match condition {
+            Some((asked, holds)) => self.supposing(asked, holds, |checker| checker.value(other)),
+            None => self.value(other),
+        }
+        .ty;
         self.found.truncate(found);
+
         match self.class_of_both(ty.bare(), other.bare()) {
             Some(both) if [&ty, &other].iter().any(|one| matches!(one, Type::Maybe(_))) => {
                 both.or_none()

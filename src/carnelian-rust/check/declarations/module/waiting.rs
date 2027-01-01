@@ -111,10 +111,16 @@ impl Checker {
 
         self.suspended_tasks(program, &graph);
         let mut done = HashSet::new();
+
         for start in graph.keys() {
             if let Some(key) = cycle(&graph, start, &mut done, &mut HashSet::new()) {
-                let message = format!("async function `{}` calls itself", key.1);
-                self.wrong(Kind::Type, graph[key].0, message);
+                let message = format!("recursive `async def` (`{}`) is not supported yet", key.1);
+                self.wrong_type(
+                    graph[key].0,
+                    message,
+                    "rewrite as a loop",
+                    "while ...:".to_owned(),
+                );
             }
         }
     }

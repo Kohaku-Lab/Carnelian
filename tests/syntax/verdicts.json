@@ -1,0 +1,3401 @@
+{
+  "python_version": "3.13",
+  "cases": [
+    {
+      "id": "Module.body.docstring",
+      "node": "Module",
+      "field": "body",
+      "shape": "module docstring",
+      "code": "\"\"\"module doc\"\"\"\n\ndef main():\n    print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Module.body.const_plain",
+      "node": "Module",
+      "field": "body",
+      "shape": "top-level constant (untyped)",
+      "code": "N = 10\n\ndef main():\n    print(N)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Module.body.const_typed",
+      "node": "Module",
+      "field": "body",
+      "shape": "top-level constant (typed)",
+      "code": "N: int = 10\n\ndef main():\n    print(N)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Module.body.const_tuple",
+      "node": "Module",
+      "field": "body",
+      "shape": "top-level tuple unpack",
+      "code": "A, B = 1, 2\n\ndef main():\n    print(A, B)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Module.body.top_exec",
+      "node": "Module",
+      "field": "body",
+      "shape": "top-level executable statement",
+      "code": "print(1)\n",
+      "has_main": false,
+      "verdict": "reject",
+      "reason": "G",
+      "why": "executable statements belong inside functions such as `def main():`",
+      "expect_message": [
+        "a file is made of",
+        "def main():"
+      ],
+      "repair_code": "def main():\n    print(1)\n"
+    },
+    {
+      "id": "Module.body.if_main",
+      "node": "Module",
+      "field": "body",
+      "shape": "top-level if __name__ == \"__main__\"",
+      "code": "def main():\n    print(1)\n\nif __name__ == \"__main__\":\n    main()\n",
+      "has_main": false,
+      "verdict": "reject",
+      "reason": "G",
+      "why": "entry point is `def main():`; `if __name__ == \"__main__\":` is not used",
+      "expect_message": [
+        "starts at `def main():`",
+        "if __name__",
+        "def main():"
+      ],
+      "repair_code": "def main():\n    print(1)\n"
+    },
+    {
+      "id": "Module.body.semicolon",
+      "node": "Module",
+      "field": "body",
+      "shape": "semicolon-separated statements on one line",
+      "code": "def main():\n    x = 1; y = 2\n    print(x + y)\n",
+      "verdict": "reject",
+      "reason": "G",
+      "why": "one statement per line; semicolons are not used to chain statements",
+      "expect_message": [
+        "one statement per line without `;`",
+        "on its own line"
+      ],
+      "repair_code": "def main():\n    x = 1\n    y = 2\n    print(x + y)\n"
+    },
+    {
+      "id": "Module.body.line_continuation",
+      "node": "Module",
+      "field": "body",
+      "shape": "explicit backslash line continuation",
+      "code": "def main():\n    x = 1 + \\\n        2\n    print(x)\n",
+      "verdict": "reject",
+      "reason": "G",
+      "why": "use parentheses for multi-line expressions instead of backslash continuation"
+    },
+    {
+      "id": "Module.type_ignores.comment",
+      "node": "Module",
+      "field": "type_ignores",
+      "shape": "# type: ignore comment",
+      "code": "def main():\n    x: int = 1  # type: ignore\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FunctionDef.basic",
+      "node": "FunctionDef",
+      "field": "name/args/returns",
+      "shape": "typed function with return annotation",
+      "code": "def f(x: int) -> int:\n    return x + 1\n\ndef main():\n    print(f(2))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FunctionDef.no_return_ann",
+      "node": "FunctionDef",
+      "field": "returns",
+      "shape": "missing return annotation on value-returning fn",
+      "code": "def f(x: int):\n    return x + 1\n\ndef main():\n    print(f(2))\n",
+      "verdict": "reject",
+      "reason": "T",
+      "why": "functions that return a value must declare their return type",
+      "expect_message": [
+        "this gives int, and the function gives nothing",
+        "-> int:"
+      ],
+      "repair_code": "def f(x: int) -> int:\n    return x + 1\n\ndef main():\n    print(f(2))\n"
+    },
+    {
+      "id": "FunctionDef.no_param_ann",
+      "node": "FunctionDef",
+      "field": "args",
+      "shape": "untyped parameter on top-level fn",
+      "code": "def f(x) -> int:\n    return x + 1\n\ndef main():\n    print(f(2))\n",
+      "verdict": "reject",
+      "reason": "T",
+      "why": "top-level function parameters must declare their types",
+      "expect_message": [
+        "the parameter `x` has no type",
+        "x: int"
+      ],
+      "repair_code": "def f(x: int) -> int:\n    return x + 1\n\ndef main():\n    print(f(2))\n"
+    },
+    {
+      "id": "FunctionDef.single_line_suite",
+      "node": "FunctionDef",
+      "field": "body",
+      "shape": "single-line body after colon",
+      "code": "def f(x: int) -> int: return x + 1\n\ndef main():\n    print(f(2))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FunctionDef.docstring",
+      "node": "FunctionDef",
+      "field": "body",
+      "shape": "function docstring",
+      "code": "def f() -> int:\n    \"\"\"doc\"\"\"\n    return 1\n\ndef main():\n    print(f())\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FunctionDef.inner_basic",
+      "node": "FunctionDef",
+      "field": "body",
+      "shape": "nested inner function reading outer var",
+      "code": "def main():\n    x = 10\n    def inner(y: int) -> int:\n        return x + y\n    print(inner(5))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FunctionDef.inner_untyped",
+      "node": "FunctionDef",
+      "field": "body",
+      "shape": "nested inner function with untyped param",
+      "code": "def main():\n    def inner(y):\n        return y + 1\n    print(inner(5))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FunctionDef.inner_recursive",
+      "node": "FunctionDef",
+      "field": "body",
+      "shape": "recursive nested inner function",
+      "code": "def main():\n    def fact(n: int) -> int:\n        if n <= 1:\n            return 1\n        return n * fact(n - 1)\n    print(fact(5))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FunctionDef.inner_default",
+      "node": "FunctionDef",
+      "field": "body",
+      "shape": "nested inner function with default param",
+      "code": "def main():\n    def inner(y: int = 1) -> int:\n        return y\n    print(inner())\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "default parameters on inner functions are not implemented yet"
+    },
+    {
+      "id": "FunctionDef.inner_vararg",
+      "node": "FunctionDef",
+      "field": "body",
+      "shape": "nested inner function with *args",
+      "code": "def main():\n    def inner(*xs: int) -> int:\n        return len(xs)\n    print(inner(1, 2))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "starred parameters on inner functions are not implemented yet"
+    },
+    {
+      "id": "FunctionDef.decorator_name",
+      "node": "FunctionDef",
+      "field": "decorator_list",
+      "shape": "single @dec decorator",
+      "code": "def dec(g: (int) -> int) -> (int) -> int:\n    def wrap(x: int) -> int:\n        return g(x) + 1\n    return wrap\n\n@dec\ndef f(x: int) -> int:\n    return x * 2\n\ndef main():\n    print(f(3))\n",
+      "py_code": "from collections.abc import Callable\ndef dec(g: Callable[[int], int]) -> Callable[[int], int]:\n    def wrap(x: int) -> int:\n        return g(x) + 1\n    return wrap\n\n@dec\ndef f(x: int) -> int:\n    return x * 2\n\ndef main():\n    print(f(3))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FunctionDef.decorator_call",
+      "node": "FunctionDef",
+      "field": "decorator_list",
+      "shape": "parameterized @dec(2) decorator",
+      "code": "def add(k: int) -> (((int) -> int) -> ((int) -> int)):\n    def dec(g: (int) -> int) -> ((int) -> int):\n        def wrap(x: int) -> int:\n            return g(x) + k\n        return wrap\n    return dec\n\n@add(2)\ndef f(x: int) -> int:\n    return x * 2\n\ndef main():\n    print(f(3))\n",
+      "py_code": "from collections.abc import Callable\ndef add(k: int):\n    def dec(g: Callable[[int], int]) -> Callable[[int], int]:\n        def wrap(x: int) -> int:\n            return g(x) + k\n        return wrap\n    return dec\n\n@add(2)\ndef f(x: int) -> int:\n    return x * 2\n\ndef main():\n    print(f(3))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "decorators with arguments (`@dec(...)`) are not implemented yet",
+      "expect_message": [
+        "decorators with arguments are not supported yet"
+      ]
+    },
+    {
+      "id": "FunctionDef.decorator_attr",
+      "node": "FunctionDef",
+      "field": "decorator_list",
+      "shape": "dotted @obj.dec decorator",
+      "code": "class M:\n    @staticmethod\n    def dec(g: (int) -> int) -> ((int) -> int):\n        return g\n\n@M.dec\ndef f(x: int) -> int:\n    return x\n\ndef main():\n    print(f(3))\n",
+      "py_code": "from collections.abc import Callable\nclass M:\n    @staticmethod\n    def dec(g: Callable[[int], int]) -> Callable[[int], int]:\n        return g\n\n@M.dec\ndef f(x: int) -> int:\n    return x\n\ndef main():\n    print(f(3))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "dotted decorators (`@M.dec`) are not implemented yet",
+      "expect_message": [
+        "dotted decorators are not supported yet"
+      ]
+    },
+    {
+      "id": "FunctionDef.type_params_basic",
+      "node": "FunctionDef",
+      "field": "type_params",
+      "shape": "PEP 695 generic TypeVar [T]",
+      "code": "def ident[T](x: T) -> T:\n    return x\n\ndef main():\n    print(ident(7))\n",
+      "verdict": "accept",
+      "output": "same",
+      "min_python": [
+        3,
+        12
+      ],
+      "expected_stdout": "7\n"
+    },
+    {
+      "id": "FunctionDef.type_params_bound",
+      "node": "FunctionDef",
+      "field": "type_params",
+      "shape": "PEP 695 TypeVar with bound [T: Base]",
+      "code": "class Base:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n\nclass Sub(Base):\n    pass\n\ndef f[T: Base](x: T) -> int:\n    return x.v\n\ndef main():\n    print(f(Sub(3)))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "class bounds on type parameters (`[T: Base]`) are not implemented yet",
+      "expect_message": [
+        "class bounds like `[T: Base]` are not supported yet",
+        "trait Base:"
+      ],
+      "repair_code": "trait HasV:\n    def get_v(self) -> int\n\nclass Base:\n    v: int\n\nimplement HasV for Base:\n    def get_v(self) -> int:\n        return self.v\n\ndef f[T: HasV](x: T) -> int:\n    return x.get_v()\n\ndef main():\n    print(f(Base(5)))\n"
+    },
+    {
+      "id": "FunctionDef.type_params_constrained",
+      "node": "FunctionDef",
+      "field": "type_params",
+      "shape": "PEP 695 constrained TypeVar [T: (int, str)]",
+      "code": "def f[T: (int, str)](x: T) -> T:\n    return x\n\ndef main():\n    print(f(1))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "constrained type parameters (`[T: (int, str)]`) are not implemented yet",
+      "expect_message": [
+        "constrained type parameters",
+        "not supported yet",
+        "int | str"
+      ],
+      "repair_code": "def f(x: int | str) -> int | str:\n    return x\n\ndef main():\n    print(f(1))\n"
+    },
+    {
+      "id": "FunctionDef.type_params_default",
+      "node": "FunctionDef",
+      "field": "type_params",
+      "shape": "PEP 696 TypeVar default [T = int] (Python 3.13)",
+      "code": "def f[T = int](x: T) -> T:\n    return x\n\ndef main():\n    print(f(1))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "default type parameters (`[T = int]`) are not implemented yet",
+      "expect_message": [
+        "default type parameters",
+        "not supported yet",
+        "[T]"
+      ],
+      "repair_code": "def f[T](x: T) -> T:\n    return x\n\ndef main():\n    print(f(1))\n"
+    },
+    {
+      "id": "FunctionDef.type_params_paramspec",
+      "node": "FunctionDef",
+      "field": "type_params",
+      "shape": "PEP 695 ParamSpec [**P]",
+      "code": "def f[**P](x: int) -> int:\n    return x\n\ndef main():\n    print(1)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "ParamSpec (`[**P]`) is not implemented yet",
+      "expect_message": [
+        "parameter packs",
+        "not supported yet"
+      ]
+    },
+    {
+      "id": "FunctionDef.type_params_vartuple",
+      "node": "FunctionDef",
+      "field": "type_params",
+      "shape": "PEP 695 TypeVarTuple [*Ts]",
+      "code": "def f[*Ts](x: int) -> int:\n    return x\n\ndef main():\n    print(f(1))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "type variable tuples (`[*Ts]`) are not implemented yet",
+      "expect_message": [
+        "type variable tuples",
+        "not supported yet"
+      ]
+    },
+    {
+      "id": "arguments.defaults_basic",
+      "node": "arguments",
+      "field": "defaults",
+      "shape": "immutable default parameter",
+      "code": "def f(x: int, y: int = 10) -> int:\n    return x + y\n\ndef main():\n    print(f(1), f(1, 2))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "arguments.defaults_mutable_read",
+      "node": "arguments",
+      "field": "defaults",
+      "shape": "mutable default list (read-only: xs: list[int] = [])",
+      "code": "def f(x: int, xs: list[int] = []) -> int:\n    return x + len(xs)\n\ndef main():\n    print(f(1), f(2, [9]))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "arguments.defaults_mutable_mutate",
+      "node": "arguments",
+      "field": "defaults",
+      "shape": "mutable default list mutated across calls (xs.append(x))",
+      "code": "def f(x: int, mutable xs: list[int] = []) -> int:\n    xs.append(x)\n    return len(xs)\n\ndef main():\n    print(f(1), f(2))\n",
+      "py_code": "def f(x: int, xs: list[int] = []) -> int:\n    xs.append(x)\n    return len(xs)\n\ndef main():\n    print(f(1), f(2))\n",
+      "verdict": "reject",
+      "reason": "M",
+      "why": "a mutable parameter modifies the caller's value and cannot have a default",
+      "expect_message": [
+        "is changed for the caller, and a default has none",
+        "mutable xs: list[int]"
+      ],
+      "repair_code": "def f(x: int, mutable xs: list[int]) -> int:\n    xs.append(x)\n    return len(xs)\n\ndef main():\n    xs: list[int] = []\n    print(f(1, xs), f(2, xs))\n"
+    },
+    {
+      "id": "arguments.posonlyargs",
+      "node": "arguments",
+      "field": "posonlyargs",
+      "shape": "positional-only parameter separator /",
+      "code": "def f(a: int, /, b: int) -> int:\n    return a + b\n\ndef main():\n    print(f(1, b=2))\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "positional-only `/` markers are omitted to avoid opaque parameter symbols",
+      "expect_message": [
+        "`/` for positional-only parameters is not used",
+        "leave out `/`"
+      ],
+      "repair_code": "def f(a: int, b: int) -> int:\n    return a + b\n\ndef main():\n    print(f(1, 2))\n"
+    },
+    {
+      "id": "arguments.vararg",
+      "node": "arguments",
+      "field": "vararg",
+      "shape": "variadic positional *args",
+      "code": "def f(*xs: int) -> int:\n    return sum(xs)\n\ndef main():\n    print(f(1, 2, 3))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "arguments.kwonlyargs",
+      "node": "arguments",
+      "field": "kwonlyargs",
+      "shape": "keyword-only parameters after bare *",
+      "code": "def f(a: int, *, b: int = 2) -> int:\n    return a + b\n\ndef main():\n    print(f(1, b=3))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "arguments.kwonly_required",
+      "node": "arguments",
+      "field": "kw_defaults",
+      "shape": "required keyword-only parameter (kw_defaults contains None)",
+      "code": "def f(*, b: int) -> int:\n    return b\n\ndef main():\n    print(f(b=5))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "arguments.kwarg",
+      "node": "arguments",
+      "field": "kwarg",
+      "shape": "variadic keyword **kwargs",
+      "code": "def f(**kw: int) -> int:\n    return len(kw)\n\ndef main():\n    print(f(a=1, b=2))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "arguments.trailing_comma",
+      "node": "arguments",
+      "field": "args",
+      "shape": "trailing comma in parameter list",
+      "code": "def f(a: int,) -> int:\n    return a\n\ndef main():\n    print(f(4))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AsyncFunctionDef.basic",
+      "node": "AsyncFunctionDef",
+      "field": "name/args/body",
+      "shape": "basic async def + await",
+      "code": "async def f() -> int:\n    return 1\n\nasync def main():\n    print(await f())\n",
+      "is_async": true,
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AsyncFunctionDef.generic",
+      "node": "AsyncFunctionDef",
+      "field": "type_params",
+      "shape": "generic async def [T]",
+      "code": "async def f[T](x: T) -> T:\n    return x\n\nasync def main():\n    print(await f(9))\n",
+      "is_async": true,
+      "verdict": "accept",
+      "output": "same",
+      "min_python": [
+        3,
+        12
+      ],
+      "expected_stdout": "9\n"
+    },
+    {
+      "id": "AsyncFunctionDef.inner",
+      "node": "AsyncFunctionDef",
+      "field": "body",
+      "shape": "nested async def inside async def",
+      "code": "async def main():\n    async def inner() -> int:\n        return 2\n    print(await inner())\n",
+      "is_async": true,
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AsyncFunctionDef.recursive",
+      "node": "AsyncFunctionDef",
+      "field": "body",
+      "shape": "recursive async def",
+      "code": "async def f(n: int) -> int:\n    if n == 0:\n        return 0\n    return n + await f(n - 1)\n\nasync def main():\n    print(await f(3))\n",
+      "is_async": true,
+      "verdict": "reject",
+      "reason": "U",
+      "why": "recursive `async def` functions are not implemented yet",
+      "expect_message": [
+        "recursive `async def`",
+        "not supported yet",
+        "while ...:"
+      ],
+      "repair_code": "async def f(n: int) -> int:\n    total = 0\n    k = n\n    while k > 0:\n        total += k\n        k -= 1\n    return total\n\nasync def main():\n    print(await f(3))\n"
+    },
+    {
+      "id": "AsyncFunctionDef.async_gen",
+      "node": "AsyncFunctionDef",
+      "field": "body",
+      "shape": "async generator (async def with yield)",
+      "code": "async def g() -> yield int:\n    yield 1\n\nasync def main():\n    print(1)\n",
+      "py_code": "async def g():\n    yield 1\n\nasync def main():\n    print(1)\n",
+      "is_async": true,
+      "verdict": "reject",
+      "reason": "U",
+      "why": "async generators (`async def` with `yield`) are not implemented yet",
+      "expect_message": [
+        "cannot await yet"
+      ]
+    },
+    {
+      "id": "ClassDef.empty",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "empty class with pass",
+      "code": "class C:\n    pass\n\ndef main():\n    c = C()\n    print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ClassDef.fields_init",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "typed fields + __init__",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(3, 4)\n    print(p.x, p.y)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ClassDef.init_only_no_fields",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "Python-style __init__ without class-level field declarations",
+      "code": "class P:\n    def __init__(self, x: int):\n        self.x = x\n\ndef main():\n    p = P(3)\n    print(p.x)\n",
+      "verdict": "reject",
+      "reason": "N",
+      "why": "class fields must be declared with types in the class body",
+      "expect_message": [
+        "has no field `x`",
+        "x: int"
+      ],
+      "repair_code": "class P:\n    x: int\n    def __init__(self, x: int):\n        self.x = x\n\ndef main():\n    p = P(3)\n    print(p.x)\n"
+    },
+    {
+      "id": "ClassDef.field_default",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "typed field with default value",
+      "code": "class P:\n    x: int = 5\n\ndef main():\n    p = P()\n    print(p.x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ClassDef.class_var",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "class constant attribute (KIND = 1)",
+      "code": "class P:\n    KIND = 1\n\ndef main():\n    print(P.KIND)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ClassDef.staticmethod",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "@staticmethod",
+      "code": "class P:\n    @staticmethod\n    def make(x: int) -> int:\n        return x\n\ndef main():\n    print(P.make(7))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ClassDef.classmethod",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "@classmethod",
+      "code": "class P:\n    x: int\n    def __init__(self, x: int):\n        self.x = x\n    @classmethod\n    def zero(cls) -> P:\n        return cls(0)\n\ndef main():\n    p = P.zero()\n    print(p.x)\n",
+      "py_code": "from __future__ import annotations\nclass P:\n    x: int\n    def __init__(self, x: int):\n        self.x = x\n    @classmethod\n    def zero(cls) -> P:\n        return cls(0)\n\ndef main():\n    p = P.zero()\n    print(p.x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ClassDef.property",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "@property getter",
+      "code": "class P:\n    x: int\n    def __init__(self, x: int):\n        self.x = x\n    @property\n    def twice(self) -> int:\n        return self.x * 2\n\ndef main():\n    p = P(3)\n    print(p.twice)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "read-only @property is not implemented yet"
+    },
+    {
+      "id": "ClassDef.bases_single",
+      "node": "ClassDef",
+      "field": "bases",
+      "shape": "single inheritance",
+      "code": "class Animal:\n    name: str\n    def __init__(self, name: str):\n        self.name = name\n    def speak(self) -> str:\n        return self.name\n\nclass Dog(Animal):\n    def speak(self) -> str:\n        return self.name + \"!\"\n\ndef main():\n    d = Dog(\"Rex\")\n    print(d.speak())\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ClassDef.bases_multiple",
+      "node": "ClassDef",
+      "field": "bases",
+      "shape": "multiple inheritance",
+      "code": "class A:\n    a: int\nclass B:\n    b: int\nclass C(A, B):\n    pass\n\ndef main():\n    c = C(1, 2)\n    print(c.a, c.b)\n",
+      "py_code": "class A:\n    a: int = 1\nclass B:\n    b: int = 2\nclass C(A, B):\n    pass\ndef main():\n    c = C()\n    print(c.a, c.b)\n",
+      "verdict": "reject",
+      "reason": "T",
+      "why": "a class has at most one parent class; share behavior with traits",
+      "expect_message": [
+        "is a kind of one class",
+        "trait B:"
+      ],
+      "repair_code": "class A:\n    a: int\n\ntrait B:\n    def get_b(self) -> int\n\nclass C(A):\n    b: int\n\nimplement B for C:\n    def get_b(self) -> int:\n        return self.b\n\ndef main():\n    c = C(1, 2)\n    print(c.a, c.get_b())\n"
+    },
+    {
+      "id": "ClassDef.keywords_metaclass",
+      "node": "ClassDef",
+      "field": "keywords",
+      "shape": "class keyword argument (metaclass=...)",
+      "code": "class C(metaclass=type):\n    pass\n\ndef main():\n    c = C()\n    print(1)\n",
+      "verdict": "reject",
+      "reason": "G",
+      "why": "class header keyword options such as metaclass are not used",
+      "expect_message": [
+        "class options like `metaclass=...` are not used",
+        "class C:"
+      ],
+      "repair_code": "class C:\n    x: int\n\ndef main():\n    print(C(1).x)\n"
+    },
+    {
+      "id": "ClassDef.decorator",
+      "node": "ClassDef",
+      "field": "decorator_list",
+      "shape": "class decorator (@dec)",
+      "code": "def dec(cls):\n    return cls\n\n@dec\nclass C:\n    pass\n\ndef main():\n    c = C()\n    print(1)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "class decorators other than `@derive(...)` are not implemented yet",
+      "expect_message": [
+        "class decorators are not supported yet",
+        "@derive(...)"
+      ]
+    },
+    {
+      "id": "ClassDef.type_params",
+      "node": "ClassDef",
+      "field": "type_params",
+      "shape": "PEP 695 generic class Box[T]",
+      "code": "class Box[T]:\n    v: T\n    def __init__(self, v: T):\n        self.v = v\n\ndef main():\n    b = Box(5)\n    print(b.v)\n",
+      "verdict": "accept",
+      "output": "same",
+      "min_python": [
+        3,
+        12
+      ],
+      "expected_stdout": "5\n"
+    },
+    {
+      "id": "ClassDef.nested_in_fn",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "class defined inside function",
+      "code": "def main():\n    class Local:\n        x: int = 1\n    print(Local().x)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "classes defined inside functions are not implemented yet",
+      "expect_message": [
+        "defining a class inside a function is not supported yet",
+        "class Name:"
+      ],
+      "repair_code": "class Local:\n    x: int\n\ndef main():\n    print(Local(1).x)\n"
+    },
+    {
+      "id": "ClassDef.dunder_call",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "callable class (__call__)",
+      "code": "class Adder:\n    n: int\n    def __init__(self, n: int):\n        self.n = n\n    def __call__(self, x: int) -> int:\n        return self.n + x\n\ndef main():\n    a = Adder(5)\n    print(a(3))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ClassDef.dunder_add",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "operator overloading (__add__)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n    def __add__(self, other: P) -> P:\n        return P(self.x + other.x, self.y + other.y)\n\ndef main():\n    p = P(1, 2) + P(3, 4)\n    print(p.x, p.y)\n",
+      "py_code": "from __future__ import annotations\nclass P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n    def __add__(self, other: P) -> P:\n        return P(self.x + other.x, self.y + other.y)\n\ndef main():\n    p = P(1, 2) + P(3, 4)\n    print(p.x, p.y)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ClassDef.dunder_eq_str",
+      "node": "ClassDef",
+      "field": "body",
+      "shape": "__eq__ and __str__ methods",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n    def __eq__(self, other: P) -> bool:\n        return self.x == other.x\n    def __str__(self) -> str:\n        return f\"({self.x},{self.y})\"\n\ndef main():\n    p = P(1, 2)\n    print(p, p == P(1, 9), p == P(2, 2))\n",
+      "py_code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n    def __eq__(self, other: object) -> bool:\n        return isinstance(other, P) and self.x == other.x\n    def __str__(self) -> str:\n        return f\"({self.x},{self.y})\"\n\ndef main():\n    p = P(1, 2)\n    print(p, p == P(1, 9), p == P(2, 2))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Return.bare",
+      "node": "Return",
+      "field": "value",
+      "shape": "bare return (value=None)",
+      "code": "def f():\n    return\n\ndef main():\n    f()\n    print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Return.single",
+      "node": "Return",
+      "field": "value",
+      "shape": "single expression return",
+      "code": "def f(x: int) -> int:\n    return x + 1\n\ndef main():\n    print(f(2))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Return.tuple_implicit",
+      "node": "Return",
+      "field": "value",
+      "shape": "unparenthesized tuple return (return a, b)",
+      "code": "def f() -> tuple[int, int]:\n    return 1, 2\n\ndef main():\n    a, b = f()\n    print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Return.none_optional",
+      "node": "Return",
+      "field": "value",
+      "shape": "return None for int | None",
+      "code": "def f() -> int | None:\n    return None\n\ndef main():\n    x = f()\n    print(x is None)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Delete.targets.name",
+      "node": "Delete",
+      "field": "targets",
+      "shape": "delete local variable (del x)",
+      "code": "def main():\n    x = 1\n    del x\n    print(2)\n",
+      "verdict": "reject",
+      "reason": "N",
+      "why": "local bindings stay in scope and cannot be deleted with del",
+      "expect_message": [
+        "stays in scope and cannot be deleted",
+        "x = None"
+      ],
+      "repair_code": "def main():\n    x: int | None = 1\n    x = None\n    print(x is None)\n"
+    },
+    {
+      "id": "Delete.targets.dict_item",
+      "node": "Delete",
+      "field": "targets",
+      "shape": "delete dict key (del d['a'])",
+      "code": "def main():\n    d = {\"a\": 1, \"b\": 2}\n    del d[\"a\"]\n    print(len(d))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Delete.targets.list_item",
+      "node": "Delete",
+      "field": "targets",
+      "shape": "delete list index (del xs[0])",
+      "code": "def main():\n    xs = [10, 20, 30]\n    del xs[0]\n    print(xs)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Delete.targets.list_slice",
+      "node": "Delete",
+      "field": "targets",
+      "shape": "delete list slice (del xs[1:3])",
+      "code": "def main():\n    xs = [1, 2, 3, 4]\n    del xs[1:3]\n    print(xs)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Delete.targets.attr",
+      "node": "Delete",
+      "field": "targets",
+      "shape": "delete attribute (del p.x)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(1, 2)\n    del p.x\n    print(p.y)\n",
+      "verdict": "reject",
+      "reason": "T",
+      "why": "objects always have their declared fields; fields cannot be deleted",
+      "expect_message": [
+        "always has its declared fields",
+        "p.x = None"
+      ],
+      "repair_code": "class P:\n    x: int | None\n\ndef main():\n    p = P(1)\n    p.x = None\n    print(p.x is None)\n"
+    },
+    {
+      "id": "Delete.targets.multi",
+      "node": "Delete",
+      "field": "targets",
+      "shape": "multiple delete targets (del a, b)",
+      "code": "def main():\n    xs = [1, 2, 3]\n    del xs[0], xs[0]\n    print(xs)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.name",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "single Name target",
+      "code": "def main():\n    x = 1\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.chained",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "multiple targets (a = b = 1)",
+      "code": "def main():\n    a = b = 1\n    print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.attr",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "Attribute target (p.x = 5)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(1, 2)\n    p.x = 5\n    print(p.x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.attr_chained",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "nested Attribute target (a.p.x = 9)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\nclass Outer:\n    p: P\n    def __init__(self, p: P):\n        self.p = p\n\ndef main():\n    a = Outer(P(1, 2))\n    a.p.x = 9\n    print(a.p.x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.subscript_list",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "list Subscript target (xs[0] = 9)",
+      "code": "def main():\n    xs = [1, 2]\n    xs[0] = 9\n    print(xs)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.subscript_dict",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "dict Subscript target (d['a'] = 9)",
+      "code": "def main():\n    d = {\"a\": 1}\n    d[\"a\"] = 9\n    print(d[\"a\"])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.subscript_nested",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "nested Subscript target (m[0][1] = 9)",
+      "code": "def main():\n    m = [[1, 2], [3, 4]]\n    m[0][1] = 9\n    print(m[0][1])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.slice",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "slice Subscript target (xs[1:3] = [9])",
+      "code": "def main():\n    xs = [1, 2, 3, 4]\n    xs[1:3] = [9]\n    print(xs)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.slice_step",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "extended slice assignment (xs[0:4:2] = [8, 9])",
+      "code": "def main():\n    xs = [1, 2, 3, 4]\n    xs[0:4:2] = [8, 9]\n    print(xs)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.tuple",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "unparenthesized Tuple target (a, b = 1, 2)",
+      "code": "def main():\n    a, b = 1, 2\n    print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.tuple_paren",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "parenthesized Tuple target ((a, b) = (1, 2))",
+      "code": "def main():\n    (a, b) = (1, 2)\n    print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.tuple_nested",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "nested Tuple target (a, (b, c) = (1, (2, 3)))",
+      "code": "def main():\n    a, (b, c) = (1, (2, 3))\n    print(a, b, c)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.starred_end",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "starred target at end (a, *rest = xs)",
+      "code": "def main():\n    a, *rest = [1, 2, 3]\n    print(a, rest)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.starred_start",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "starred target at start (*init, last = xs)",
+      "code": "def main():\n    *init, last = [1, 2, 3]\n    print(init, last)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.starred_mid",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "starred target in middle (a, *mid, b = xs)",
+      "code": "def main():\n    a, *mid, b = [1, 2, 3, 4]\n    print(a, mid, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.list",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "List unpacking target ([a, b] = [1, 2])",
+      "code": "def main():\n    [a, b] = [1, 2]\n    print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.swap",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "simultaneous swap (a, b = b, a)",
+      "code": "def main():\n    a = 1\n    b = 2\n    a, b = b, a\n    print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.unpack_attr",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "tuple unpack into attributes (p.x, p.y = 3, 4)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(1, 2)\n    p.x, p.y = 3, 4\n    print(p.x, p.y)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.targets.unpack_subscript_swap",
+      "node": "Assign",
+      "field": "targets",
+      "shape": "simultaneous subscript swap (xs[0], xs[1] = xs[1], xs[0])",
+      "code": "def main():\n    xs = [1, 2]\n    xs[0], xs[1] = xs[1], xs[0]\n    print(xs)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assign.rebind_diff_type",
+      "node": "Assign",
+      "field": "value",
+      "shape": "rebind existing variable to a different type",
+      "code": "def main():\n    x = 1\n    x = \"hi\"\n    print(x)\n",
+      "verdict": "reject",
+      "reason": "T",
+      "why": "a local variable keeps one type throughout its scope",
+      "expect_message": [
+        "`x` is int, and this is str",
+        "use another name, or give the wider type"
+      ],
+      "repair_code": "def main():\n    x: int | str = 1\n    x = \"hi\"\n    print(x)\n"
+    },
+    {
+      "id": "TypeAlias.simple",
+      "node": "TypeAlias",
+      "field": "name/value",
+      "shape": "top-level simple type alias",
+      "code": "type UserId = int\n\ndef main():\n    x: UserId = 7\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same",
+      "min_python": [
+        3,
+        12
+      ],
+      "expected_stdout": "7\n"
+    },
+    {
+      "id": "TypeAlias.generic_rhs",
+      "node": "TypeAlias",
+      "field": "value",
+      "shape": "type alias to parameterized generic",
+      "code": "type Scores = dict[str, int]\n\ndef main():\n    s: Scores = {\"a\": 1}\n    print(s[\"a\"])\n",
+      "verdict": "accept",
+      "output": "same",
+      "min_python": [
+        3,
+        12
+      ],
+      "expected_stdout": "1\n"
+    },
+    {
+      "id": "TypeAlias.type_params",
+      "node": "TypeAlias",
+      "field": "type_params",
+      "shape": "generic type alias (type Pair[T] = tuple[T, T])",
+      "code": "type Pair[T] = tuple[T, T]\n\ndef main():\n    p: Pair[int] = (1, 2)\n    print(p[0], p[1])\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "generic type aliases (`type Pair[T] = ...`) are not implemented yet",
+      "expect_message": [
+        "generic type aliases are not supported yet",
+        "class Pair[T]:"
+      ],
+      "repair_code": "class Pair[T]:\n    first: T\n    second: T\n\ndef main():\n    p = Pair(1, 2)\n    print(p.first, p.second)\n"
+    },
+    {
+      "id": "TypeAlias.local",
+      "node": "TypeAlias",
+      "field": "name",
+      "shape": "type alias inside function body",
+      "code": "def main():\n    type Num = int\n    x: Num = 3\n    print(x)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "type aliases inside functions are not implemented yet",
+      "expect_message": [
+        "defining a `type` alias inside a function is not supported yet",
+        "type Name = int"
+      ],
+      "repair_code": "type Num = int\n\ndef main():\n    x: Num = 1\n    print(x)\n"
+    },
+    {
+      "id": "AugAssign.op.Add",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment +=",
+      "code": "def main():\n    x = 10\n    x += 3\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.Sub",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment -=",
+      "code": "def main():\n    x = 10\n    x -= 3\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.Mult",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment *=",
+      "code": "def main():\n    x = 10\n    x *= 3\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.Div",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment /=",
+      "code": "def main():\n    x = 10.0\n    x /= 4.0\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.FloorDiv",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment //=",
+      "code": "def main():\n    x = 10\n    x //= 3\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.Mod",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment %=",
+      "code": "def main():\n    x = 10\n    x %= 3\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.Pow",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment **=",
+      "code": "def main():\n    x = 2\n    x **= 5\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.BitOr",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment |=",
+      "code": "def main():\n    x = 5\n    x |= 2\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.BitAnd",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment &=",
+      "code": "def main():\n    x = 5\n    x &= 3\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.BitXor",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment ^=",
+      "code": "def main():\n    x = 5\n    x ^= 3\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.LShift",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment <<=",
+      "code": "def main():\n    x = 1\n    x <<= 4\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.RShift",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented assignment >>=",
+      "code": "def main():\n    x = 16\n    x >>= 2\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.op.MatMult",
+      "node": "AugAssign",
+      "field": "op",
+      "shape": "augmented matrix multiply @=",
+      "code": "class M:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __matmul__(self, o: M) -> M:\n        return M(self.v * o.v)\n\ndef main():\n    a = M(2)\n    a @= M(3)\n    print(a.v)\n",
+      "py_code": "from __future__ import annotations\nclass M:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __matmul__(self, o: M) -> M:\n        return M(self.v * o.v)\n\ndef main():\n    a = M(2)\n    a @= M(3)\n    print(a.v)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "augmented matrix multiplication `@=` is not implemented yet",
+      "expect_message": [
+        "`@=` is not supported yet",
+        "a = a.matmul(b)"
+      ],
+      "repair_code": "class M:\n    v: int\n    def matmul(self, other: M) -> M:\n        return M(self.v * other.v)\n\ndef main():\n    a = M(2)\n    a = a.matmul(M(3))\n    print(a.v)\n"
+    },
+    {
+      "id": "AugAssign.target.attr",
+      "node": "AugAssign",
+      "field": "target",
+      "shape": "AugAssign on Attribute (p.x += 2)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(1, 2)\n    p.x += 2\n    print(p.x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.target.subscript",
+      "node": "AugAssign",
+      "field": "target",
+      "shape": "AugAssign on Subscript (xs[0] += 5)",
+      "code": "def main():\n    xs = [1, 2]\n    xs[0] += 5\n    print(xs)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.list_inplace",
+      "node": "AugAssign",
+      "field": "value",
+      "shape": "list += mutates in place (visible via alias)",
+      "code": "def main():\n    xs = [1, 2]\n    ys = xs\n    xs += [3]\n    print(len(ys))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AugAssign.str_concat",
+      "node": "AugAssign",
+      "field": "value",
+      "shape": "str += concatenation",
+      "code": "def main():\n    s = \"a\"\n    s += \"b\"\n    print(s)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AnnAssign.simple_with_val",
+      "node": "AnnAssign",
+      "field": "target/value",
+      "shape": "annotated assignment with value (x: int = 1)",
+      "code": "def main():\n    x: int = 1\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AnnAssign.no_value",
+      "node": "AnnAssign",
+      "field": "value",
+      "shape": "declaration without value (x: int; x = 1)",
+      "code": "def main():\n    x: int\n    x = 1\n    print(x)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "type declaration without immediate initializer is not implemented yet"
+    },
+    {
+      "id": "AnnAssign.nonsimple_attr",
+      "node": "AnnAssign",
+      "field": "simple",
+      "shape": "non-simple target attribute (p.x: int = 2)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(1, 2)\n    p.x: int = 2\n    print(p.x)\n",
+      "verdict": "reject",
+      "reason": "T",
+      "why": "field types are declared in the class body, not on assignments",
+      "expect_message": [
+        "belongs in its `class`, not on an assignment",
+        "p.x = ..."
+      ],
+      "repair_code": "class P:\n    x: int\n\ndef main():\n    p = P(1)\n    p.x = 2\n    print(p.x)\n"
+    },
+    {
+      "id": "AnnAssign.nonsimple_paren",
+      "node": "AnnAssign",
+      "field": "simple",
+      "shape": "parenthesized target ((x): int = 1)",
+      "code": "def main():\n    (x): int = 1\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AnnAssign.string_forward",
+      "node": "AnnAssign",
+      "field": "annotation",
+      "shape": "stringized annotation (x: \"int\" = 1)",
+      "code": "def main():\n    x: \"int\" = 1\n    print(x)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "type annotations do not use quotes; forward class names work directly",
+      "expect_message": [
+        "types need no quotes; forward class names work directly",
+        "int"
+      ],
+      "repair_code": "def main():\n    x: int = 1\n    print(x)\n"
+    },
+    {
+      "id": "For.target.name",
+      "node": "For",
+      "field": "target",
+      "shape": "single Name target",
+      "code": "def main():\n    s = 0\n    for x in [1, 2, 3]:\n        s += x\n    print(s)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "For.target.tuple",
+      "node": "For",
+      "field": "target",
+      "shape": "tuple target (for a, b in pairs)",
+      "code": "def main():\n    s = 0\n    for a, b in [(1, 2), (3, 4)]:\n        s += a + b\n    print(s)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "For.target.nested_tuple",
+      "node": "For",
+      "field": "target",
+      "shape": "nested tuple target (for a, (b, c) in ...)",
+      "code": "def main():\n    for a, (b, c) in [(1, (2, 3))]:\n        print(a, b, c)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "For.target.list",
+      "node": "For",
+      "field": "target",
+      "shape": "list target (for [a, b] in pairs)",
+      "code": "def main():\n    for [a, b] in [(1, 2)]:\n        print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "For.target.starred",
+      "node": "For",
+      "field": "target",
+      "shape": "starred target (for a, *rest in rows)",
+      "code": "def main():\n    for a, *rest in [[1, 2, 3]]:\n        print(a, rest)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "For.target.attr",
+      "node": "For",
+      "field": "target",
+      "shape": "attribute target (for p.x in [1, 2])",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(0, 0)\n    for p.x in [1, 2]:\n        pass\n    print(p.x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "For.orelse",
+      "node": "For",
+      "field": "orelse",
+      "shape": "for ... else clause",
+      "code": "def main():\n    for x in [1, 2]:\n        if x == 9:\n            break\n    else:\n        print(\"done\")\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "loop else runs when no break happens and is easily misread as an empty-list branch",
+      "expect_message": [
+        "`for ... else` is not used",
+        "no `break` happens",
+        "found = False"
+      ],
+      "repair_code": "def main():\n    found = False\n    for x in [1, 2]:\n        if x == 3:\n            found = True\n            break\n    if not found:\n        print(0)\n"
+    },
+    {
+      "id": "For.single_line",
+      "node": "For",
+      "field": "body",
+      "shape": "single-line body (for x in xs: s += x)",
+      "code": "def main():\n    s = 0\n    for x in [1, 2, 3]: s += x\n    print(s)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "For.target_after_loop",
+      "node": "For",
+      "field": "target",
+      "shape": "loop variable read after loop ends",
+      "code": "def main():\n    for i in range(3):\n        pass\n    print(i)\n",
+      "verdict": "reject",
+      "reason": "N",
+      "why": "loop variable is uninitialized if the iterable is empty",
+      "expect_message": [
+        "has a value only on some of the ways",
+        "i = ..."
+      ],
+      "repair_code": "def main():\n    last = 0\n    for i in range(3):\n        last = i\n    print(last)\n"
+    },
+    {
+      "id": "For.iter.dict",
+      "node": "For",
+      "field": "iter",
+      "shape": "iterating over dict yields keys",
+      "code": "def main():\n    ks: list[str] = []\n    for k in {\"a\": 1, \"b\": 2}:\n        ks.append(k)\n    print(sorted(ks))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "For.iter.str",
+      "node": "For",
+      "field": "iter",
+      "shape": "iterating over str yields 1-char strings",
+      "code": "def main():\n    out = \"\"\n    for ch in \"ab\":\n        out += ch\n    print(out)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AsyncFor.basic",
+      "node": "AsyncFor",
+      "field": "target/iter",
+      "shape": "async for loop",
+      "code": "async def g():\n    yield 1\n\nasync def main():\n    async for x in g():\n        print(x)\n",
+      "is_async": true,
+      "verdict": "reject",
+      "reason": "U",
+      "why": "`async for` loops are not implemented yet",
+      "expect_message": [
+        "`async for` is not supported yet"
+      ]
+    },
+    {
+      "id": "While.basic",
+      "node": "While",
+      "field": "test/body",
+      "shape": "basic while loop",
+      "code": "def main():\n    n = 3\n    while n > 0:\n        n -= 1\n    print(n)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "While.orelse",
+      "node": "While",
+      "field": "orelse",
+      "shape": "while ... else clause",
+      "code": "def main():\n    n = 2\n    while n > 0:\n        n -= 1\n    else:\n        print(\"done\")\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "loop else runs when no break happens and is easily misread as a false-condition branch",
+      "expect_message": [
+        "`while ... else` is not used",
+        "no `break` happens",
+        "found = False"
+      ],
+      "repair_code": "def main():\n    n = 2\n    found = False\n    while n > 0:\n        n -= 1\n    if not found:\n        print(0)\n"
+    },
+    {
+      "id": "While.walrus",
+      "node": "While",
+      "field": "test",
+      "shape": "while with walrus (while (n := n - 1) > 0)",
+      "code": "def main():\n    n = 4\n    s = 0\n    while (n := n - 1) > 0:\n        s += n\n    print(s)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "While.single_line",
+      "node": "While",
+      "field": "body",
+      "shape": "single-line while suite",
+      "code": "def main():\n    n = 3\n    while n > 0: n -= 1\n    print(n)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "If.elif_else",
+      "node": "If",
+      "field": "test/body/orelse",
+      "shape": "if / elif / else chain",
+      "code": "def main():\n    x = 0\n    if x < 0:\n        print(-1)\n    elif x == 0:\n        print(0)\n    else:\n        print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "If.single_line",
+      "node": "If",
+      "field": "body",
+      "shape": "single-line if / else suites",
+      "code": "def main():\n    if True: print(1)\n    else: print(2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "If.truthy_int",
+      "node": "If",
+      "field": "test",
+      "shape": "truthiness of int (if n:)",
+      "code": "def main():\n    n = 3\n    if n:\n        print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "If.truthy_list",
+      "node": "If",
+      "field": "test",
+      "shape": "truthiness of list (if xs:)",
+      "code": "def main():\n    xs = [1]\n    if xs:\n        print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "If.truthy_str",
+      "node": "If",
+      "field": "test",
+      "shape": "truthiness of str (if s:)",
+      "code": "def main():\n    s = \"hi\"\n    if s:\n        print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "If.truthy_optional",
+      "node": "If",
+      "field": "test",
+      "shape": "truthiness of Optional (if opt:)",
+      "code": "def main():\n    opt: int | None = 5\n    if opt:\n        print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "With.py_exit_3args",
+      "node": "With",
+      "field": "items",
+      "shape": "Python 3-arg __exit__(self, exc_type, exc_val, exc_tb)",
+      "code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(mutable self, t: Exception | None, v: Exception | None, tb: str | None):\n        print(\"exit\")\n\ndef main():\n    with Ctx(7) as x:\n        print(x)\n",
+      "py_code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(self, t, v, tb):\n        print(\"exit\")\n\ndef main():\n    with Ctx(7) as x:\n        print(x)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "`__exit__` takes either no args after self or `(failed: bool, error: Exception | None)`",
+      "expect_message": [
+        "`__exit__` takes either no arguments after self or both failed and error",
+        "failed: bool, error: Exception | None"
+      ],
+      "repair_code": "class Ctx:\n    def __enter__(self) -> int:\n        return 1\n    def __exit__(mutable self, failed: bool, error: Exception | None):\n        pass\n\ndef main():\n    with Ctx() as v:\n        print(v)\n"
+    },
+    {
+      "id": "With.single_no_as",
+      "node": "With",
+      "field": "items",
+      "shape": "single withitem without optional_vars (with ctx:)",
+      "code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(mutable self):\n        print(\"exit\")\n\ndef main():\n    with Ctx(7):\n        print(1)\n",
+      "py_code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(self, t, v, tb):\n        print(\"exit\")\n\ndef main():\n    with Ctx(7):\n        print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "With.single_as_name",
+      "node": "With",
+      "field": "optional_vars",
+      "shape": "single withitem with Name (with ctx as x:)",
+      "code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(mutable self):\n        print(\"exit\")\n\ndef main():\n    with Ctx(7) as x:\n        print(x)\n",
+      "py_code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(self, t, v, tb):\n        print(\"exit\")\n\ndef main():\n    with Ctx(7) as x:\n        print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "With.multi_items",
+      "node": "With",
+      "field": "items",
+      "shape": "multiple withitems (with c1 as a, c2 as b:)",
+      "code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(mutable self):\n        print(\"exit\")\n\ndef main():\n    with Ctx(1) as a, Ctx(2) as b:\n        print(a, b)\n",
+      "py_code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(self, t, v, tb):\n        print(\"exit\")\n\ndef main():\n    with Ctx(1) as a, Ctx(2) as b:\n        print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "With.paren_items",
+      "node": "With",
+      "field": "items",
+      "shape": "parenthesized multi-item with (Python 3.10+)",
+      "code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(mutable self):\n        print(\"exit\")\n\ndef main():\n    with (\n        Ctx(1) as a,\n        Ctx(2) as b,\n    ):\n        print(a, b)\n",
+      "py_code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(self, t, v, tb):\n        print(\"exit\")\n\ndef main():\n    with (\n        Ctx(1) as a,\n        Ctx(2) as b,\n    ):\n        print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "With.as_tuple",
+      "node": "With",
+      "field": "optional_vars",
+      "shape": "tuple unpacking target in as (with ctx as (a, b):)",
+      "code": "class PairCtx:\n    def __enter__(self) -> tuple[int, int]:\n        return (1, 2)\n    def __exit__(mutable self):\n        pass\n\ndef main():\n    with PairCtx() as (a, b):\n        print(a, b)\n",
+      "py_code": "class PairCtx:\n    def __enter__(self) -> tuple[int, int]:\n        return (1, 2)\n    def __exit__(self, t, v, tb):\n        pass\n\ndef main():\n    with PairCtx() as (a, b):\n        print(a, b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "With.as_attr",
+      "node": "With",
+      "field": "optional_vars",
+      "shape": "attribute target in as (with ctx as p.x:)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\nclass Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(mutable self):\n        print(\"exit\")\n\ndef main():\n    p = P(0, 0)\n    with Ctx(7) as p.x:\n        print(p.x)\n",
+      "py_code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\nclass Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(self, t, v, tb):\n        print(\"exit\")\n\ndef main():\n    p = P(0, 0)\n    with Ctx(7) as p.x:\n        print(p.x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "AsyncWith.basic",
+      "node": "AsyncWith",
+      "field": "items/body",
+      "shape": "async with context manager",
+      "code": "class ACtx:\n    async def __aenter__(self) -> int:\n        return 5\n    async def __aexit__(mutable self):\n        pass\n\nasync def main():\n    async with ACtx() as x:\n        print(x)\n",
+      "py_code": "class ACtx:\n    async def __aenter__(self) -> int:\n        return 5\n    async def __aexit__(self, t, v, tb):\n        pass\n\nasync def main():\n    async with ACtx() as x:\n        print(x)\n",
+      "is_async": true,
+      "verdict": "reject",
+      "reason": "U",
+      "why": "`async with` blocks are not implemented yet",
+      "expect_message": [
+        "`async with` is not supported yet"
+      ]
+    },
+    {
+      "id": "MatchValue.int_neg",
+      "node": "MatchValue",
+      "field": "value",
+      "shape": "int and negative int literal patterns",
+      "code": "def main():\n    x = -1\n    match x:\n        case -1:\n            print(\"neg\")\n        case 2:\n            print(\"two\")\n        case _:\n            print(\"other\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "MatchValue.str_bytes",
+      "node": "MatchValue",
+      "field": "value",
+      "shape": "str and bytes literal patterns",
+      "code": "def main():\n    s = \"hi\"\n    match s:\n        case \"hi\":\n            print(1)\n        case _:\n            print(0)\n    b = b\"ok\"\n    match b:\n        case b\"ok\":\n            print(2)\n        case _:\n            print(0)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "MatchValue.dotted_const",
+      "node": "MatchValue",
+      "field": "value",
+      "shape": "dotted attribute value pattern (Color.RED)",
+      "code": "class Color:\n    RED = 1\n\ndef main():\n    x = 1\n    match x:\n        case Color.RED:\n            print(\"red\")\n        case _:\n            print(\"no\")\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "matching class constants in `case Class.CONST:` is not implemented yet",
+      "expect_message": [
+        "not supported yet",
+        "case value if value == Color.RED:"
+      ],
+      "repair_code": "class Color:\n    RED = 1\n\ndef main():\n    c = 1\n    match c:\n        case value if value == Color.RED:\n            print(\"red\")\n        case _:\n            print(\"other\")\n"
+    },
+    {
+      "id": "MatchSingleton.none_bool",
+      "node": "MatchSingleton",
+      "field": "value",
+      "shape": "singleton patterns (None, True, False)",
+      "code": "def maybe() -> bool | None:\n    return True\n\ndef main():\n    x = maybe()\n    match x:\n        case None:\n            print(0)\n        case True:\n            print(1)\n        case False:\n            print(2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "MatchAs.wildcard_capture",
+      "node": "MatchAs",
+      "field": "pattern/name",
+      "shape": "wildcard _ and capture x and subpattern (1 | 2 as n)",
+      "code": "def main():\n    x = 2\n    match x:\n        case 1 | 2 as n:\n            print(n)\n        case _:\n            print(0)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "MatchOr.binding",
+      "node": "MatchOr",
+      "field": "patterns",
+      "shape": "OR pattern binding same name ([1, x] | [2, x])",
+      "code": "def main():\n    xs = [2, 9]\n    match xs:\n        case [1, x] | [2, x]:\n            print(x)\n        case _:\n            print(0)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "MatchSequence.list_tuple",
+      "node": "MatchSequence",
+      "field": "patterns",
+      "shape": "list and tuple sequence patterns ([a, b], (a, b))",
+      "code": "def main():\n    xs = [3, 4]\n    match xs:\n        case [a, b]:\n            print(a + b)\n        case _:\n            print(0)\n    pair = (5, 6)\n    match pair:\n        case (c, d):\n            print(c + d)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "MatchSequence.bare_tuple_subject",
+      "node": "Match",
+      "field": "subject",
+      "shape": "unparenthesized tuple subject and pattern (match a, b: case 1, y:)",
+      "code": "def main():\n    a = 1\n    b = 5\n    match a, b:\n        case 1, y:\n            print(y)\n        case _:\n            print(0)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "MatchStar.seq_rest",
+      "node": "MatchStar",
+      "field": "name",
+      "shape": "starred sequence pattern ([first, *rest])",
+      "code": "def main():\n    xs = [1, 2, 3]\n    match xs:\n        case [first, *rest]:\n            print(first, rest)\n        case _:\n            print(0)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "MatchStar.wildcard",
+      "node": "MatchStar",
+      "field": "name",
+      "shape": "starred wildcard pattern ([first, *_])",
+      "code": "def main():\n    xs = [1, 2, 3]\n    match xs:\n        case [first, *_]:\n            print(first)\n        case _:\n            print(0)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "MatchMapping.basic",
+      "node": "MatchMapping",
+      "field": "keys/patterns/rest",
+      "shape": "mapping pattern ({\"a\": x, **rest})",
+      "code": "def main():\n    d = {\"a\": 1, \"b\": 2}\n    match d:\n        case {\"a\": x, **rest}:\n            print(x, len(rest))\n        case _:\n            print(0)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "dict patterns in match are not implemented yet",
+      "expect_message": [
+        "not supported yet",
+        "case d if \"a\" in d:"
+      ],
+      "repair_code": "def main():\n    d = {\"a\": 1, \"b\": 2}\n    match d:\n        case m if \"a\" in m:\n            print(m[\"a\"])\n        case _:\n            print(0)\n"
+    },
+    {
+      "id": "MatchClass.keyword",
+      "node": "MatchClass",
+      "field": "cls/kwd_attrs/kwd_patterns",
+      "shape": "class pattern with keyword attrs (P(x=a, y=2))",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(7, 2)\n    match p:\n        case P(x=a, y=2):\n            print(a)\n        case _:\n            print(0)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "matching object attributes in `case P(x=a):` is not implemented yet",
+      "expect_message": [
+        "so far",
+        "case one if one.name == ...:"
+      ],
+      "repair_code": "class P:\n    x: int\n    y: int\n\ndef main():\n    p = P(1, 2)\n    match p:\n        case one if one.y == 2:\n            print(one.x)\n        case _:\n            print(0)\n"
+    },
+    {
+      "id": "MatchClass.positional",
+      "node": "MatchClass",
+      "field": "cls/patterns",
+      "shape": "class pattern with positional args (P(a, 2))",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(7, 2)\n    match p:\n        case P(a, 2):\n            print(a)\n        case _:\n            print(0)\n",
+      "py_code": "class P:\n    __match_args__ = ('x', 'y')\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(7, 2)\n    match p:\n        case P(a, 2):\n            print(a)\n        case _:\n            print(0)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "positional class patterns `case P(a, b):` are not implemented yet",
+      "expect_message": [
+        "so far",
+        "case one if one.name == ...:"
+      ],
+      "repair_code": "class P:\n    x: int\n    y: int\n\ndef main():\n    p = P(1, 2)\n    match p:\n        case one if one.y == 2:\n            print(one.x)\n        case _:\n            print(0)\n"
+    },
+    {
+      "id": "MatchClass.type_check",
+      "node": "MatchClass",
+      "field": "cls",
+      "shape": "zero-arg class type pattern (case int(n):)",
+      "code": "def main():\n    x: int | str = 5\n    match x:\n        case int(n):\n            print(n)\n        case str(s):\n            print(s)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "match_case.guard",
+      "node": "match_case",
+      "field": "guard",
+      "shape": "case pattern with if guard",
+      "code": "def main():\n    x = 8\n    match x:\n        case n if n > 5:\n            print(n)\n        case _:\n            print(0)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Raise.instance",
+      "node": "Raise",
+      "field": "exc",
+      "shape": "raise custom Exception instance",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise Bad(\"oops\")\n    except Bad:\n        print(\"ok\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Raise.named_error",
+      "node": "Raise",
+      "field": "exc",
+      "shape": "raise an error kept under a name",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    error = Bad(\"bad\")\n    try:\n        raise error\n    except Bad as caught:\n        print(caught)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Raise.builtin_valueerror",
+      "node": "Raise",
+      "field": "exc",
+      "shape": "raise Python built-in ValueError directly",
+      "code": "def main():\n    try:\n        raise ValueError(\"bad\")\n    except ValueError:\n        print(\"ok\")\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "raising standard Python error types directly is not implemented yet"
+    },
+    {
+      "id": "Raise.class_no_call",
+      "node": "Raise",
+      "field": "exc",
+      "shape": "raise exception class without parentheses",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise Bad\n    except Bad:\n        print(\"ok\")\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "raising an error class without parentheses is not implemented yet"
+    },
+    {
+      "id": "Raise.bare_reraise",
+      "node": "Raise",
+      "field": "exc",
+      "shape": "bare raise inside except to re-raise",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        try:\n            raise Bad(\"x\")\n        except Bad:\n            raise\n    except Bad:\n        print(\"re\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Raise.from_cause",
+      "node": "Raise",
+      "field": "cause",
+      "shape": "raise Outer from inner",
+      "code": "class Bad1(Exception):\n    pass\n\nclass Bad2(Exception):\n    pass\n\ndef main():\n    try:\n        try:\n            raise Bad1(\"i\")\n        except Bad1 as e:\n            raise Bad2(\"o\") from e\n    except Bad2:\n        print(\"chained\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Raise.from_none",
+      "node": "Raise",
+      "field": "cause",
+      "shape": "raise Outer from None (suppress context)",
+      "code": "class Bad1(Exception):\n    pass\n\nclass Bad2(Exception):\n    pass\n\ndef main():\n    try:\n        try:\n            raise Bad1(\"i\")\n        except Bad1:\n            raise Bad2(\"o\") from None\n    except Bad2:\n        print(\"clean\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Try.except_as",
+      "node": "Try",
+      "field": "handlers",
+      "shape": "try / except E as e",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise Bad(\"boom\")\n    except Bad as e:\n        print(e)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Try.except_tuple",
+      "node": "ExceptHandler",
+      "field": "type",
+      "shape": "except tuple of exception types ((Bad1, Bad2))",
+      "code": "class Bad1(Exception):\n    pass\n\nclass Bad2(Exception):\n    pass\n\ndef main():\n    flag = False\n    try:\n        if flag:\n            raise Bad1(\"a\")\n        else:\n            raise Bad2(\"b\")\n    except (Bad1, Bad2) as e:\n        print(\"both\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Try.except_bare",
+      "node": "ExceptHandler",
+      "field": "type",
+      "shape": "bare except: (type=None)",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise Bad(\"x\")\n    except:\n        print(\"bare\")\n",
+      "verdict": "reject",
+      "reason": "E",
+      "why": "except handlers must name the error types they catch",
+      "expect_message": [
+        "`except` says which errors it is for",
+        "except Exception:"
+      ],
+      "repair_code": "class Bad(Exception):\n    msg: str\n\ndef main():\n    try:\n        raise Bad(\"x\")\n    except Exception:\n        print(\"caught\")\n"
+    },
+    {
+      "id": "Try.orelse",
+      "node": "Try",
+      "field": "orelse",
+      "shape": "try / except / else",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    flag = False\n    try:\n        if flag:\n            raise Bad(\"x\")\n        x = 1\n    except Bad:\n        x = 2\n    else:\n        x = 3\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Try.finally_only",
+      "node": "Try",
+      "field": "finalbody",
+      "shape": "try / finally (no except)",
+      "code": "def main():\n    try:\n        print(1)\n    finally:\n        print(2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Try.all_four",
+      "node": "Try",
+      "field": "body/handlers/orelse/finalbody",
+      "shape": "try / except / else / finally combined",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    flag = False\n    try:\n        if flag:\n            raise Bad(\"x\")\n        print(1)\n    except Bad:\n        print(2)\n    else:\n        print(3)\n    finally:\n        print(4)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "TryStar.except_star",
+      "node": "TryStar",
+      "field": "handlers",
+      "shape": "PEP 654 except* ExceptionGroup handler",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise ExceptionGroup(\"g\", [Bad(\"a\")])\n    except* Bad as eg:\n        print(len(eg.exceptions))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "exception groups (`except*`) are not implemented yet",
+      "expect_message": [
+        "exception groups with `except*` are not supported yet",
+        "except Exception as error:"
+      ],
+      "repair_code": "class Bad(Exception):\n    msg: str\n\ndef main():\n    try:\n        raise Bad(\"x\")\n    except Exception as error:\n        print(error)\n"
+    },
+    {
+      "id": "Assert.no_msg",
+      "node": "Assert",
+      "field": "test",
+      "shape": "assert without message",
+      "code": "def main():\n    x = 2\n    assert x > 0\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Assert.with_msg",
+      "node": "Assert",
+      "field": "msg",
+      "shape": "assert with message",
+      "code": "def main():\n    x = 2\n    assert x > 0, \"positive\"\n    print(x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Import.basic",
+      "node": "Import",
+      "field": "names",
+      "shape": "bare import statement (import math)",
+      "code": "import math\n\ndef main():\n    print(math.floor(3.7))\n",
+      "verdict": "reject",
+      "reason": "N",
+      "why": "imports must name std, rust crate, or local file explicitly",
+      "expect_message": [
+        "takes names from the standard library, Rust crates or other files",
+        "from std."
+      ],
+      "repair_code": "from std.math import floor\n\ndef main():\n    print(floor(3.7))\n"
+    },
+    {
+      "id": "Import.alias",
+      "node": "Import",
+      "field": "names",
+      "shape": "import with alias (import math as m)",
+      "code": "import math as m\n\ndef main():\n    print(m.floor(3.7))\n",
+      "verdict": "reject",
+      "reason": "N",
+      "why": "imports must name std, rust crate, or local file explicitly",
+      "expect_message": [
+        "takes names from the standard library, Rust crates or other files",
+        "from std."
+      ],
+      "repair_code": "from std.math import floor as fl\n\ndef main():\n    print(fl(3.7))\n"
+    },
+    {
+      "id": "ImportFrom.stdlib_py",
+      "node": "ImportFrom",
+      "field": "module/names",
+      "shape": "from Python stdlib (from math import floor)",
+      "code": "from math import floor\n\ndef main():\n    print(floor(3.7))\n",
+      "verdict": "reject",
+      "reason": "N",
+      "why": "standard library imports use `from std.<module> import ...`",
+      "expect_message": [
+        "takes names from the standard library, Rust crates or other files",
+        "from std."
+      ],
+      "repair_code": "from std.math import floor\n\ndef main():\n    print(floor(3.7))\n"
+    },
+    {
+      "id": "ImportFrom.relative_dot",
+      "node": "ImportFrom",
+      "field": "level",
+      "shape": "relative import (from .helper import add1)",
+      "code": "from .helper import add1\n\ndef main():\n    print(add1(4))\n",
+      "py_code": "from helper import add1\n\ndef main():\n    print(add1(4))\n",
+      "extra_files": {
+        "helper.crn": "def add1(x: int) -> int:\n    return x + 1\n"
+      },
+      "py_extra_files": {
+        "helper.py": "def add1(x: int) -> int:\n    return x + 1\n"
+      },
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ImportFrom.relative_alias_paren",
+      "node": "ImportFrom",
+      "field": "names",
+      "shape": "parenthesized relative import with alias & trailing comma",
+      "code": "from .helper import (\n    add1 as inc,\n)\n\ndef main():\n    print(inc(4))\n",
+      "py_code": "from helper import (\n    add1 as inc,\n)\n\ndef main():\n    print(inc(4))\n",
+      "extra_files": {
+        "helper.crn": "def add1(x: int) -> int:\n    return x + 1\n"
+      },
+      "py_extra_files": {
+        "helper.py": "def add1(x: int) -> int:\n    return x + 1\n"
+      },
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ImportFrom.star",
+      "node": "ImportFrom",
+      "field": "names",
+      "shape": "wildcard import (from .helper import *)",
+      "code": "from .helper import *\n\ndef main():\n    print(add1(4))\n",
+      "py_code": "from helper import *\n\ndef main():\n    print(add1(4))\n",
+      "extra_files": {
+        "helper.crn": "def add1(x: int) -> int:\n    return x + 1\n"
+      },
+      "py_extra_files": {
+        "helper.py": "def add1(x: int) -> int:\n    return x + 1\n"
+      },
+      "verdict": "reject",
+      "reason": "N",
+      "why": "wildcard imports hide where each imported name comes from",
+      "expect_message": [
+        "importing `*` hides where each name comes from",
+        "from .module import name"
+      ],
+      "repair_code": "from .helper import add1\n\ndef main():\n    print(add1(4))\n"
+    },
+    {
+      "id": "ImportFrom.bare_dot",
+      "node": "ImportFrom",
+      "field": "module",
+      "shape": "relative import with module=None (from . import helper)",
+      "code": "from . import helper\n\ndef main():\n    print(helper.add1(4))\n",
+      "py_code": "import helper\n\ndef main():\n    print(helper.add1(4))\n",
+      "extra_files": {
+        "helper.crn": "def add1(x: int) -> int:\n    return x + 1\n"
+      },
+      "py_extra_files": {
+        "helper.py": "def add1(x: int) -> int:\n    return x + 1\n"
+      },
+      "verdict": "reject",
+      "reason": "N",
+      "why": "relative imports name the file and imported items (`from .mod import name`)",
+      "expect_message": [
+        "relative imports name the file before `import`",
+        "from .helper import name"
+      ],
+      "repair_code": "from .helper import add1\n\ndef main():\n    print(add1(4))\n"
+    },
+    {
+      "id": "Global.basic",
+      "node": "Global",
+      "field": "names",
+      "shape": "global statement modifying module variable",
+      "code": "count = 0\n\ndef inc():\n    global count\n    count += 1\n\ndef main():\n    inc()\n    print(count)\n",
+      "verdict": "reject",
+      "reason": "M",
+      "why": "global mutation is not allowed because callers cannot see external state changes",
+      "expect_message": [
+        "changing a `global` variable hides state changes",
+        "return count + 1"
+      ],
+      "repair_code": "def inc(count: int) -> int:\n    return count + 1\n\ndef main():\n    print(inc(0))\n"
+    },
+    {
+      "id": "Nonlocal.basic",
+      "node": "Nonlocal",
+      "field": "names",
+      "shape": "nonlocal statement modifying enclosing variable",
+      "code": "def main():\n    count = 0\n    def inc():\n        nonlocal count\n        count += 1\n    inc()\n    print(count)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "`nonlocal` rebinding in nested functions is not implemented yet",
+      "expect_message": [
+        "`nonlocal` is not supported yet",
+        "count = [0]"
+      ],
+      "repair_code": "def main():\n    count = [0]\n    def inc():\n        count[0] += 1\n    inc()\n    print(count[0])\n"
+    },
+    {
+      "id": "Expr.bare_expr",
+      "node": "Expr",
+      "field": "value",
+      "shape": "expression statement (call / pure expr)",
+      "code": "def main():\n    1 + 2\n    print(3)\n",
+      "verdict": "reject",
+      "reason": "D",
+      "why": "unused expression results must be bound or explicitly discarded with `_ =`",
+      "expect_message": [
+        "this line does nothing with the result",
+        "_ = 1 + 2"
+      ],
+      "repair_code": "def main():\n    _ = 1 + 2\n    print(3)\n"
+    },
+    {
+      "id": "Pass.basic",
+      "node": "Pass",
+      "field": "()",
+      "shape": "pass statement",
+      "code": "def main():\n    pass\n    print(1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Break.basic",
+      "node": "Break",
+      "field": "()",
+      "shape": "break in loop",
+      "code": "def main():\n    s = 0\n    for i in range(5):\n        if i == 3:\n            break\n        s += i\n    print(s)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Continue.basic",
+      "node": "Continue",
+      "field": "()",
+      "shape": "continue in loop",
+      "code": "def main():\n    s = 0\n    for i in range(5):\n        if i == 2:\n            continue\n        s += i\n    print(s)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BoolOp.and_or_bool",
+      "node": "BoolOp",
+      "field": "op/values",
+      "shape": "short-circuit boolean and / or",
+      "code": "def main():\n    print(True and not False or False)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BoolOp.value_returning",
+      "node": "BoolOp",
+      "field": "values",
+      "shape": "non-bool value-returning or/and (\"\" or \"fallback\")",
+      "code": "def main():\n    s = \"\" or \"fallback\"\n    print(s)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BoolOp.short_circuit",
+      "node": "BoolOp",
+      "field": "values",
+      "shape": "short-circuit skips RHS call",
+      "code": "def boom() -> bool:\n    print(\"ran\")\n    return True\n\ndef main():\n    print(False and boom())\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "NamedExpr.if_cond",
+      "node": "NamedExpr",
+      "field": "target/value",
+      "shape": "walrus in if test (if (n := len(xs)) > 1:)",
+      "code": "def main():\n    xs = [1, 2, 3]\n    if (n := len(xs)) > 1:\n        print(n)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "NamedExpr.if_bare",
+      "node": "NamedExpr",
+      "field": "target/value",
+      "shape": "unparenthesized walrus in if (if n := len(xs):)",
+      "code": "def main():\n    xs = [1, 2]\n    if n := len(xs):\n        print(n)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "NamedExpr.in_expr",
+      "node": "NamedExpr",
+      "field": "target/value",
+      "shape": "walrus inside arithmetic expression",
+      "code": "def main():\n    y = (x := 3) + x\n    print(x, y)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "`:=` is restricted to the start of an if, elif, or while test",
+      "expect_message": [
+        "`:=` must be the first value tested by `if`, `elif` or `while`",
+        "give it a line of its own"
+      ],
+      "repair_code": "def main():\n    x = 3\n    y = x + x\n    print(x, y)\n"
+    },
+    {
+      "id": "NamedExpr.in_comp",
+      "node": "NamedExpr",
+      "field": "target/value",
+      "shape": "walrus inside comprehension filter",
+      "code": "def main():\n    out = [y for x in [1, 2, 3] if (y := x * 2) > 2]\n    print(out)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "`:=` is restricted to the start of an if, elif, or while test",
+      "expect_message": [
+        "`:=` must be the first value tested by `if`, `elif` or `while`",
+        "give it a line of its own"
+      ],
+      "repair_code": "def main():\n    out: list[int] = []\n    for x in [1, 2, 3]:\n        y = x * 2\n        if y > 2:\n            out.append(y)\n    print(out)\n"
+    },
+    {
+      "id": "NamedExpr.in_call",
+      "node": "NamedExpr",
+      "field": "target/value",
+      "shape": "walrus inside call argument (print(x := 5))",
+      "code": "def main():\n    print(x := 5)\n    print(x)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "`:=` is restricted to the start of an if, elif, or while test",
+      "expect_message": [
+        "`:=` must be the first value tested by `if`, `elif` or `while`",
+        "give it a line of its own"
+      ],
+      "repair_code": "def main():\n    x = 5\n    print(x)\n"
+    },
+    {
+      "id": "BinOp.Add.int",
+      "node": "BinOp",
+      "field": "op=Add",
+      "shape": "int + int",
+      "code": "def main():\n    print(2 + 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Add.str",
+      "node": "BinOp",
+      "field": "op=Add",
+      "shape": "str + str",
+      "code": "def main():\n    print(\"a\" + \"b\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Add.list",
+      "node": "BinOp",
+      "field": "op=Add",
+      "shape": "list + list",
+      "code": "def main():\n    print([1] + [2])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Add.tuple",
+      "node": "BinOp",
+      "field": "op=Add",
+      "shape": "tuple + tuple",
+      "code": "def main():\n    t = (1,) + (2,)\n    print(t[0], t[1])\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "concatenating tuples with `+` is not implemented yet",
+      "expect_message": [
+        "joining tuples with `+` is not supported yet",
+        "(a[0], b[0])"
+      ],
+      "repair_code": "def main():\n    a = (1,)\n    b = (2,)\n    t = (a[0], b[0])\n    print(t)\n"
+    },
+    {
+      "id": "BinOp.Sub.int",
+      "node": "BinOp",
+      "field": "op=Sub",
+      "shape": "int - int",
+      "code": "def main():\n    print(7 - 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Sub.set",
+      "node": "BinOp",
+      "field": "op=Sub",
+      "shape": "set - set (difference)",
+      "code": "def main():\n    s = {1, 2, 3} - {2}\n    print(sorted(s))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Mult.int",
+      "node": "BinOp",
+      "field": "op=Mult",
+      "shape": "int * int",
+      "code": "def main():\n    print(4 * 5)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Mult.str_int",
+      "node": "BinOp",
+      "field": "op=Mult",
+      "shape": "str * int (\"ab\" * 3)",
+      "code": "def main():\n    print(\"ab\" * 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Mult.list_int",
+      "node": "BinOp",
+      "field": "op=Mult",
+      "shape": "list * int ([0] * 3)",
+      "code": "def main():\n    print([0] * 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Div.int",
+      "node": "BinOp",
+      "field": "op=Div",
+      "shape": "true division int / int (7 / 2)",
+      "code": "def main():\n    print(7 / 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.FloorDiv.pos",
+      "node": "BinOp",
+      "field": "op=FloorDiv",
+      "shape": "floor division positive (7 // 2)",
+      "code": "def main():\n    print(7 // 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.FloorDiv.neg",
+      "node": "BinOp",
+      "field": "op=FloorDiv",
+      "shape": "floor division negative (-7 // 2)",
+      "code": "def main():\n    print(-7 // 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Mod.pos",
+      "node": "BinOp",
+      "field": "op=Mod",
+      "shape": "modulo positive (7 % 3)",
+      "code": "def main():\n    print(7 % 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Mod.neg",
+      "node": "BinOp",
+      "field": "op=Mod",
+      "shape": "modulo negative (-7 % 3)",
+      "code": "def main():\n    print(-7 % 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Mod.str_printf",
+      "node": "BinOp",
+      "field": "op=Mod",
+      "shape": "printf string formatting (\"%s=%d\" % (\"a\", 1))",
+      "code": "def main():\n    print(\"%s=%d\" % (\"a\", 1))\n",
+      "verdict": "reject",
+      "reason": "T",
+      "why": "percent-formatting on strings is not supported; use f-strings",
+      "expect_message": [
+        "text formatting with `%` is not used",
+        "f-string"
+      ],
+      "repair_code": "def main():\n    k = \"a\"\n    v = 1\n    print(f\"{k}={v}\")\n"
+    },
+    {
+      "id": "BinOp.Pow.int",
+      "node": "BinOp",
+      "field": "op=Pow",
+      "shape": "int ** int + right-assoc (2 ** 3 ** 2)",
+      "code": "def main():\n    print(2 ** 3 ** 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.Pow.neg_exp",
+      "node": "BinOp",
+      "field": "op=Pow",
+      "shape": "int ** negative int (2 ** -1)",
+      "code": "def main():\n    print(2 ** -1)\n",
+      "verdict": "accept",
+      "output": "different",
+      "python_stdout": "0.5\n",
+      "carnelian_stops": "an int to a power below 0 is no int",
+      "why": "integer exponentiation stays int and stops on negative exponents; use 2.0 ** -1 for float"
+    },
+    {
+      "id": "BinOp.Pow.unary_prec",
+      "node": "BinOp",
+      "field": "op=Pow",
+      "shape": "precedence -2 ** 2",
+      "code": "def main():\n    print(-2 ** 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.LShift.int",
+      "node": "BinOp",
+      "field": "op=LShift",
+      "shape": "bitwise left shift (1 << 4)",
+      "code": "def main():\n    print(1 << 4)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.RShift.int",
+      "node": "BinOp",
+      "field": "op=RShift",
+      "shape": "bitwise right shift (16 >> 2)",
+      "code": "def main():\n    print(16 >> 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.BitOr.int",
+      "node": "BinOp",
+      "field": "op=BitOr",
+      "shape": "bitwise or (5 | 2)",
+      "code": "def main():\n    print(5 | 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.BitOr.set",
+      "node": "BinOp",
+      "field": "op=BitOr",
+      "shape": "set union ({1} | {2})",
+      "code": "def main():\n    print(sorted({1} | {2}))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.BitOr.dict",
+      "node": "BinOp",
+      "field": "op=BitOr",
+      "shape": "dict merge ({\"a\": 1} | {\"b\": 2})",
+      "code": "def main():\n    d = {\"a\": 1} | {\"b\": 2}\n    print(len(d))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.BitXor.int",
+      "node": "BinOp",
+      "field": "op=BitXor",
+      "shape": "bitwise xor (5 ^ 3)",
+      "code": "def main():\n    print(5 ^ 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.BitAnd.int",
+      "node": "BinOp",
+      "field": "op=BitAnd",
+      "shape": "bitwise and (5 & 3)",
+      "code": "def main():\n    print(5 & 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.BitAnd.set",
+      "node": "BinOp",
+      "field": "op=BitAnd",
+      "shape": "set intersection ({1, 2} & {2, 3})",
+      "code": "def main():\n    print(sorted({1, 2} & {2, 3}))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "BinOp.MatMult",
+      "node": "BinOp",
+      "field": "op=MatMult",
+      "shape": "matrix multiplication operator @",
+      "code": "class M:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __matmul__(self, o: M) -> M:\n        return M(self.v * o.v)\n\ndef main():\n    print((M(2) @ M(3)).v)\n",
+      "py_code": "from __future__ import annotations\nclass M:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __matmul__(self, o: M) -> M:\n        return M(self.v * o.v)\n\ndef main():\n    print((M(2) @ M(3)).v)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "matrix multiplication operator `@` is not implemented yet",
+      "expect_message": [
+        "`@` for matrix multiplication is not supported yet",
+        "a.matmul(b)"
+      ],
+      "repair_code": "class M:\n    v: int\n    def matmul(self, other: M) -> int:\n        return self.v * other.v\n\ndef main():\n    print(M(2).matmul(M(3)))\n"
+    },
+    {
+      "id": "UnaryOp.USub",
+      "node": "UnaryOp",
+      "field": "op=USub",
+      "shape": "unary minus (-x, --5)",
+      "code": "def main():\n    x = 5\n    print(-x, --5)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "UnaryOp.UAdd",
+      "node": "UnaryOp",
+      "field": "op=UAdd",
+      "shape": "unary plus (+x)",
+      "code": "def main():\n    x = 5\n    print(+x)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "UnaryOp.Invert",
+      "node": "UnaryOp",
+      "field": "op=Invert",
+      "shape": "bitwise invert (~x)",
+      "code": "def main():\n    print(~5)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "UnaryOp.Not",
+      "node": "UnaryOp",
+      "field": "op=Not",
+      "shape": "logical not (not True)",
+      "code": "def main():\n    print(not True)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "UnaryOp.Not_nonbool",
+      "node": "UnaryOp",
+      "field": "op=Not",
+      "shape": "logical not on non-bool (not \"\")",
+      "code": "def main():\n    print(not \"\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Lambda.key_arg",
+      "node": "Lambda",
+      "field": "args/body",
+      "shape": "lambda passed to sorted(key=...)",
+      "code": "def main():\n    xs = [1, 3, 2]\n    print(sorted(xs, key=lambda x: -x))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Lambda.stored",
+      "node": "Lambda",
+      "field": "args/body",
+      "shape": "lambda stored in local variable",
+      "code": "def main():\n    f = lambda x: x + 1\n    print(f(4))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Lambda.zero_arg",
+      "node": "Lambda",
+      "field": "args",
+      "shape": "zero-argument lambda",
+      "code": "def main():\n    f = lambda: 42\n    print(f())\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Lambda.default_arg",
+      "node": "Lambda",
+      "field": "args",
+      "shape": "lambda with default argument",
+      "code": "def main():\n    f = lambda x, y=10: x + y\n    print(f(1))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "default parameters on lambdas are not implemented yet"
+    },
+    {
+      "id": "Lambda.vararg",
+      "node": "Lambda",
+      "field": "args",
+      "shape": "lambda with *args",
+      "code": "def main():\n    f = lambda *xs: len(xs)\n    print(f(1, 2, 3))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "starred parameters on lambdas are not implemented yet"
+    },
+    {
+      "id": "Lambda.loop_capture",
+      "node": "Lambda",
+      "field": "body",
+      "shape": "lambda capturing loop variable (late vs value binding)",
+      "code": "def main():\n    fs = [lambda: i for i in range(3)]\n    print([g() for g in fs])\n",
+      "verdict": "accept",
+      "output": "different",
+      "python_stdout": "[2, 2, 2]\n",
+      "carnelian_stdout": "[0, 1, 2]\n",
+      "why": "closures capture the loop value at creation time instead of late-binding the loop variable"
+    },
+    {
+      "id": "IfExp.basic",
+      "node": "IfExp",
+      "field": "test/body/orelse",
+      "shape": "conditional expression (a if c else b)",
+      "code": "def main():\n    x = 5\n    print(1 if x > 0 else -1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "IfExp.chained",
+      "node": "IfExp",
+      "field": "orelse",
+      "shape": "chained right-associative IfExp",
+      "code": "def main():\n    a = False\n    b = True\n    print(1 if a else 2 if b else 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Dict.basic",
+      "node": "Dict",
+      "field": "keys/values",
+      "shape": "dict literal + trailing comma",
+      "code": "def main():\n    d = {\"a\": 1, \"b\": 2,}\n    print(d[\"a\"], d[\"b\"])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Dict.empty_typed",
+      "node": "Dict",
+      "field": "keys/values",
+      "shape": "empty dict literal with type annotation",
+      "code": "def main():\n    d: dict[str, int] = {}\n    print(len(d))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Dict.unpack",
+      "node": "Dict",
+      "field": "keys",
+      "shape": "dict unpacking ({**d1, 'c': 3}, key=None)",
+      "code": "def main():\n    d1 = {\"a\": 1}\n    d2 = {**d1, \"c\": 3}\n    print(d2[\"a\"], d2[\"c\"])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Set.basic",
+      "node": "Set",
+      "field": "elts",
+      "shape": "set literal + trailing comma",
+      "code": "def main():\n    s = {1, 2, 3,}\n    print(sorted(s))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Set.starred",
+      "node": "Set",
+      "field": "elts",
+      "shape": "set literal with starred unpack ({*xs, 4})",
+      "code": "def main():\n    xs = [1, 2]\n    s = {*xs, 4}\n    print(sorted(s))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "starred unpacking in set literals is not implemented yet"
+    },
+    {
+      "id": "ListComp.basic_if",
+      "node": "ListComp",
+      "field": "elt/generators",
+      "shape": "list comprehension with filter",
+      "code": "def main():\n    print([x * 2 for x in [1, 2, 3] if x > 1])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ListComp.multi_if",
+      "node": "comprehension",
+      "field": "ifs",
+      "shape": "comprehension with multiple if clauses",
+      "code": "def main():\n    print([x for x in range(6) if x > 1 if x < 5])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ListComp.nested_for",
+      "node": "ListComp",
+      "field": "generators",
+      "shape": "multi-clause comprehension (for x ... for y ...)",
+      "code": "def main():\n    print([x * 10 + y for x in [1, 2] for y in [3, 4]])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "ListComp.async",
+      "node": "comprehension",
+      "field": "is_async",
+      "shape": "async list comprehension ([x async for x in g()])",
+      "code": "async def g():\n    yield 1\n    yield 2\n\nasync def main():\n    print([x async for x in g()])\n",
+      "is_async": true,
+      "verdict": "reject",
+      "reason": "U",
+      "why": "`async for` inside comprehensions is not implemented yet",
+      "expect_message": [
+        "`async for` in comprehensions is not supported yet"
+      ]
+    },
+    {
+      "id": "SetComp.basic",
+      "node": "SetComp",
+      "field": "elt/generators",
+      "shape": "set comprehension",
+      "code": "def main():\n    print(sorted({x % 2 for x in [1, 2, 3, 4]}))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "DictComp.basic",
+      "node": "DictComp",
+      "field": "key/value/generators",
+      "shape": "dict comprehension",
+      "code": "def main():\n    d = {k: v * 2 for k, v in [(\"a\", 1), (\"b\", 2)]}\n    print(d[\"a\"], d[\"b\"])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "GeneratorExp.in_call",
+      "node": "GeneratorExp",
+      "field": "elt/generators",
+      "shape": "generator expression directly as sole call arg",
+      "code": "def main():\n    print(sum(x * x for x in [1, 2, 3]))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "GeneratorExp.standalone",
+      "node": "GeneratorExp",
+      "field": "elt/generators",
+      "shape": "standalone parenthesized generator expression",
+      "code": "def main():\n    g = (x * 2 for x in [1, 2, 3])\n    print(list(g))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Yield.py_unannotated",
+      "node": "Yield",
+      "field": "value",
+      "shape": "Python generator without -> yield T header",
+      "code": "def g():\n    yield 1\n    yield 2\n\ndef main():\n    print(list(g()))\n",
+      "verdict": "reject",
+      "reason": "E",
+      "why": "yielding functions must declare `-> yield T` in their signature",
+      "expect_message": [
+        "a function that yields says so in its first line",
+        "-> yield int"
+      ],
+      "repair_code": "def g() -> yield int:\n    yield 1\n    yield 2\n\ndef main():\n    print([x for x in g()])\n"
+    },
+    {
+      "id": "Yield.py_iterator_ann",
+      "node": "Yield",
+      "field": "value",
+      "shape": "Python generator typed -> Iterator[int]",
+      "code": "def g() -> Iterator[int]:\n    yield 1\n    yield 2\n\ndef main():\n    print(list(g()))\n",
+      "py_code": "from collections.abc import Iterator\ndef g() -> Iterator[int]:\n    yield 1\n    yield 2\n\ndef main():\n    print(list(g()))\n",
+      "verdict": "reject",
+      "reason": "E",
+      "why": "yielding functions declare `-> yield T` instead of `-> Iterator[T]`",
+      "expect_message": [
+        "a yielding function uses `-> yield int`, not `-> Iterator[int]`",
+        "-> yield int"
+      ],
+      "repair_code": "def g() -> yield int:\n    yield 1\n    yield 2\n\ndef main():\n    print([x for x in g()])\n"
+    },
+    {
+      "id": "Yield.bare",
+      "node": "Yield",
+      "field": "value",
+      "shape": "bare yield (value=None)",
+      "code": "def g() -> yield int | None:\n    yield\n\ndef main():\n    for _ in g():\n        print(1)\n",
+      "py_code": "def g():\n    yield\n\ndef main():\n    for _ in g():\n        print(1)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "yield requires an explicit value expression",
+      "expect_message": [
+        "`yield` needs a value to give out",
+        "yield value"
+      ],
+      "repair_code": "def g() -> yield int | None:\n    yield None\n\ndef main():\n    print([x for x in g()])\n"
+    },
+    {
+      "id": "Yield.as_expr",
+      "node": "Yield",
+      "field": "value",
+      "shape": "yield expression receiving send() value (v = yield x)",
+      "code": "def g() -> yield int:\n    v = yield 1\n    yield 2\n\ndef main():\n    it = g()\n    print(next(it))\n",
+      "py_code": "def g():\n    v = yield 1\n    yield 2\n\ndef main():\n    it = g()\n    print(next(it))\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "yield sends values out and does not receive values from the caller",
+      "expect_message": [
+        "`yield` does not receive a value from the caller",
+        "yield value"
+      ],
+      "repair_code": "def g() -> yield int:\n    yield 1\n\ndef main():\n    print([x for x in g()])\n"
+    },
+    {
+      "id": "YieldFrom.basic",
+      "node": "YieldFrom",
+      "field": "value",
+      "shape": "yield from iterable",
+      "code": "def g() -> yield int:\n    yield from [1, 2]\n\ndef main():\n    print(list(g()))\n",
+      "py_code": "def g():\n    yield from [1, 2]\n\ndef main():\n    print(list(g()))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "yield from delegation is not implemented yet"
+    },
+    {
+      "id": "Compare.Eq",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison ==",
+      "code": "def main():\n    print(2 == 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.NotEq",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison !=",
+      "code": "def main():\n    print(2 != 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.Lt",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison <",
+      "code": "def main():\n    print(2 < 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.LtE",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison <=",
+      "code": "def main():\n    print(2 <= 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.Gt",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison >",
+      "code": "def main():\n    print(3 > 2)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.GtE",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison >=",
+      "code": "def main():\n    print(3 >= 3)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.Is.none",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is None",
+      "code": "def main():\n    x: int | None = None\n    print(x is None)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.IsNot.none",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is not None",
+      "code": "def main():\n    x: int | None = 1\n    print(x is not None)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.Is.obj",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is (object identity)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    a = P(1, 2)\n    b = P(1, 2)\n    print(a is a, a is b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.IsNot.obj",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is not (object identity)",
+      "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    a = P(1, 2)\n    b = P(1, 2)\n    print(a is not b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.Is.value_int",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is on numbers (value identity)",
+      "code": "def main():\n    a = 1\n    b = 1\n    print(a is b)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "numbers are values without object identity; compare them with `==`",
+      "repair_code": "def main():\n    a = 1\n    b = 1\n    print(a == b)\n"
+    },
+    {
+      "id": "Compare.IsNot.value_str",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is not on strings (value identity)",
+      "code": "def main():\n    a = \"hi\"\n    b = \"hi\"\n    print(a is not b)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "strings are values without object identity; compare them with `!=`",
+      "repair_code": "def main():\n    a = \"hi\"\n    b = \"hi\"\n    print(a != b)\n"
+    },
+    {
+      "id": "Compare.Is.value_fn",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is on functions (value identity)",
+      "code": "def inc(x: int) -> int:\n    return x + 1\n\ndef main():\n    f = inc\n    print(f is inc)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "functions have no object identity comparison with `is`"
+    },
+    {
+      "id": "Compare.In.list",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison in (list)",
+      "code": "def main():\n    print(2 in [1, 2, 3])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.In.str",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison in (substring)",
+      "code": "def main():\n    print(\"bc\" in \"abcd\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.In.dict",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison in (dict key)",
+      "code": "def main():\n    print(\"a\" in {\"a\": 1})\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.NotIn.list",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison not in",
+      "code": "def main():\n    print(9 not in [1, 2, 3])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.chained",
+      "node": "Compare",
+      "field": "ops/comparators",
+      "shape": "chained comparison (1 < x < 10)",
+      "code": "def main():\n    x = 5\n    print(1 < x < 10, 1 < 10 < 5)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.chained_single_eval",
+      "node": "Compare",
+      "field": "comparators",
+      "shape": "chained comparison evaluates middle operand once",
+      "code": "def bump() -> int:\n    print(\"b\")\n    return 2\n\ndef main():\n    print(0 < bump() < 5)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Call.positional_kw",
+      "node": "Call",
+      "field": "args/keywords",
+      "shape": "positional + keyword args + trailing comma",
+      "code": "def f(a: int, b: int) -> int:\n    return a * 10 + b\n\ndef main():\n    print(f(1, b=2,))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Call.kw_reordered",
+      "node": "Call",
+      "field": "keywords",
+      "shape": "keyword args in reversed order (f(b=2, a=1))",
+      "code": "def f(a: int, b: int) -> int:\n    return a * 10 + b\n\ndef main():\n    print(f(b=2, a=1))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Call.star_unpack",
+      "node": "Call",
+      "field": "args",
+      "shape": "starred positional unpack (*xs) to *args fn",
+      "code": "def f(*xs: int) -> int:\n    return sum(xs)\n\ndef main():\n    xs = [1, 2, 3]\n    print(f(*xs))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Call.star_unpack_fixed",
+      "node": "Call",
+      "field": "args",
+      "shape": "starred unpack (*pair) into fixed parameters",
+      "code": "def f(a: int, b: int) -> int:\n    return a + b\n\ndef main():\n    pair = [3, 4]\n    print(f(*pair))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "starred unpacking into fixed call parameters is not implemented yet"
+    },
+    {
+      "id": "Call.dstar_unpack",
+      "node": "Call",
+      "field": "keywords",
+      "shape": "double-starred keyword unpack (**kw, arg=None)",
+      "code": "def f(**kw: int) -> int:\n    return len(kw)\n\ndef main():\n    kw = {\"a\": 1, \"b\": 2}\n    print(f(**kw))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Call.callee_expr",
+      "node": "Call",
+      "field": "func",
+      "shape": "calling returned function (make()(5))",
+      "code": "def add1(x: int) -> int:\n    return x + 1\n\ndef make() -> (int) -> int:\n    return add1\n\ndef main():\n    print(make()(5))\n",
+      "py_code": "def add1(x: int) -> int:\n    return x + 1\n\ndef make():\n    return add1\n\ndef main():\n    print(make()(5))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Call.iife_lambda",
+      "node": "Call",
+      "field": "func",
+      "shape": "immediately invoked lambda ((lambda x: x + 1)(5))",
+      "code": "def main():\n    print((lambda x: x + 1)(5))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "calling a standalone untyped lambda directly is not implemented yet",
+      "expect_message": [
+        "calling a `lambda` directly is not supported yet",
+        "def f(x: int) -> int:"
+      ],
+      "repair_code": "def f(x: int) -> int:\n    return x + 1\n\ndef main():\n    print(f(5))\n"
+    },
+    {
+      "id": "FormattedValue.basic",
+      "node": "FormattedValue",
+      "field": "value",
+      "shape": "basic f-string interpolation + expression",
+      "code": "def main():\n    print(f\"sum={1 + 2}\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.escaped_braces",
+      "node": "JoinedStr",
+      "field": "values",
+      "shape": "escaped braces {{ and }}",
+      "code": "def main():\n    x = 5\n    print(f\"{{x}}={x}\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.conv_r",
+      "node": "FormattedValue",
+      "field": "conversion",
+      "shape": "conversion !r (conversion=114)",
+      "code": "def main():\n    s = \"hi\"\n    print(f\"{s!r}\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.conv_s",
+      "node": "FormattedValue",
+      "field": "conversion",
+      "shape": "conversion !s (conversion=115)",
+      "code": "def main():\n    s = \"hi\"\n    print(f\"{s!s}\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.conv_a",
+      "node": "FormattedValue",
+      "field": "conversion",
+      "shape": "conversion !a (conversion=97)",
+      "code": "def main():\n    s = \"café\"\n    print(f\"{s!a}\")\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "f-string `!a` conversion is not implemented yet"
+    },
+    {
+      "id": "FormattedValue.spec_align",
+      "node": "FormattedValue",
+      "field": "format_spec",
+      "shape": "format spec alignment and width ({x:>6})",
+      "code": "def main():\n    x = 42\n    print(f\"[{x:>6}]\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.spec_float",
+      "node": "FormattedValue",
+      "field": "format_spec",
+      "shape": "format spec fixed float ({v:.2f})",
+      "code": "def main():\n    v = 3.125\n    print(f\"{v:.2f}\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.spec_hex",
+      "node": "FormattedValue",
+      "field": "format_spec",
+      "shape": "format spec hex ({n:04x})",
+      "code": "def main():\n    n = 255\n    print(f\"{n:04x}\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.spec_comma",
+      "node": "FormattedValue",
+      "field": "format_spec",
+      "shape": "format spec thousands separator ({m:,})",
+      "code": "def main():\n    m = 1234567\n    print(f\"{m:,}\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.spec_dynamic",
+      "node": "FormattedValue",
+      "field": "format_spec",
+      "shape": "nested dynamic format spec ({x:>{w}})",
+      "code": "def main():\n    x = 7\n    w = 5\n    print(f\"[{x:>{w}}]\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.debug_eq",
+      "node": "JoinedStr",
+      "field": "values",
+      "shape": "debug = specifier (f'{x=}', f'{x= !r:>6}')",
+      "code": "def main():\n    x = 7\n    print(f\"{x=}\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "FormattedValue.pep701_nested_quotes",
+      "node": "FormattedValue",
+      "field": "value",
+      "shape": "PEP 701 nested same quotes (f\"{d[\"a\"]}\")",
+      "code": "def main():\n    d = {\"a\": 9}\n    print(f\"{d[\"a\"]}\")\n",
+      "verdict": "accept",
+      "output": "same",
+      "min_python": [
+        3,
+        12
+      ],
+      "expected_stdout": "9\n"
+    },
+    {
+      "id": "JoinedStr.raw_fstring",
+      "node": "JoinedStr",
+      "field": "values",
+      "shape": "raw f-string (rf\"\\n{x}\")",
+      "code": "def main():\n    x = 1\n    print(rf\"\\n{x}\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "JoinedStr.implicit_concat",
+      "node": "JoinedStr",
+      "field": "values",
+      "shape": "implicit concatenation of f-string + str",
+      "code": "def main():\n    x = 1\n    print(f\"a={x} \" \"end\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Constant.int_bases",
+      "node": "Constant",
+      "field": "value=int",
+      "shape": "int hex/oct/bin/underscores",
+      "code": "def main():\n    print(0x2a, 0o52, 0b101010, 1_000)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Constant.float_forms",
+      "node": "Constant",
+      "field": "value=float",
+      "shape": "float standard & exponent (3.14, 1e2)",
+      "code": "def main():\n    print(3.14, 1e2, 1.5e-1)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Constant.float_dot_short",
+      "node": "Constant",
+      "field": "value=float",
+      "shape": "leading/trailing dot floats (.5, 5.)",
+      "code": "def main():\n    print(.5, 5.)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Constant.complex",
+      "node": "Constant",
+      "field": "value=complex",
+      "shape": "complex literal (1j)",
+      "code": "def main():\n    z = 2 + 3j\n    print(z)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "complex number literals (`1j`) are not implemented yet"
+    },
+    {
+      "id": "Constant.str_triple_raw_concat",
+      "node": "Constant",
+      "field": "value=str",
+      "shape": "triple-quoted, raw, implicit concat",
+      "code": "def main():\n    print(len(\"\"\"a\n    b\"\"\"), len(r\"\\n\"), \"x\" \"y\")\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Constant.str_escapes_U",
+      "node": "Constant",
+      "field": "value=str",
+      "shape": "32-bit Unicode escape \\U0001F600",
+      "code": "def main():\n    print(len(\"\\U0001F600\"))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Constant.str_escapes_N",
+      "node": "Constant",
+      "field": "value=str",
+      "shape": "named Unicode escape \\N{SNOWMAN}",
+      "code": "def main():\n    print(len(\"\\N{SNOWMAN}\"))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Constant.bytes",
+      "node": "Constant",
+      "field": "value=bytes",
+      "shape": "bytes literal & concat (b\"a\" b\"b\")",
+      "code": "def main():\n    b = b\"a\" b\"b\"\n    print(len(b))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Constant.raw_bytes",
+      "node": "Constant",
+      "field": "value=bytes",
+      "shape": "raw bytes literal (rb\"\\n\")",
+      "code": "def main():\n    b = rb\"\\n\"\n    print(len(b))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Constant.ellipsis",
+      "node": "Constant",
+      "field": "value=Ellipsis",
+      "shape": "Ellipsis literal (...)",
+      "code": "def main():\n    def f():\n        ...\n    f()\n    print(1)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "standalone ellipsis `...` as pass is not implemented yet"
+    },
+    {
+      "id": "Attribute.method_on_literal",
+      "node": "Attribute",
+      "field": "value",
+      "shape": "method on string literal (\"ab\".upper())",
+      "code": "def main():\n    print(\"ab\".upper())\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Subscript.neg_index",
+      "node": "Subscript",
+      "field": "slice",
+      "shape": "negative list index (xs[-1])",
+      "code": "def main():\n    xs = [10, 20, 30]\n    print(xs[-1])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Subscript.str_index",
+      "node": "Subscript",
+      "field": "value",
+      "shape": "string index (\"abc\"[1])",
+      "code": "def main():\n    s = \"abc\"\n    print(s[1])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Subscript.tuple_index",
+      "node": "Subscript",
+      "field": "value",
+      "shape": "tuple index (t[1])",
+      "code": "def main():\n    t = (10, 20)\n    print(t[1])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Subscript.multi_dim",
+      "node": "Subscript",
+      "field": "slice",
+      "shape": "tuple subscript (m[1, 2])",
+      "code": "def main():\n    d = {(1, 2): 99}\n    print(d[1, 2])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Slice.basic_bounds",
+      "node": "Slice",
+      "field": "lower/upper",
+      "shape": "slice forms (xs[1:3], xs[:2], xs[2:], xs[:])",
+      "code": "def main():\n    xs = [0, 1, 2, 3]\n    print(xs[1:3], xs[:2], xs[2:], xs[:])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Slice.step",
+      "node": "Slice",
+      "field": "step",
+      "shape": "slice with positive step (xs[::2])",
+      "code": "def main():\n    xs = [0, 1, 2, 3, 4]\n    print(xs[::2])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Slice.neg_step",
+      "node": "Slice",
+      "field": "step",
+      "shape": "slice with negative step (xs[::-1])",
+      "code": "def main():\n    xs = [1, 2, 3]\n    print(xs[::-1])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Slice.str_slice",
+      "node": "Slice",
+      "field": "lower/upper/step",
+      "shape": "string slice (\"abcdef\"[1:5:2])",
+      "code": "def main():\n    print(\"abcdef\"[1:5:2])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Starred.in_list",
+      "node": "Starred",
+      "field": "value",
+      "shape": "starred unpack in list literal ([*a, 3])",
+      "code": "def main():\n    a = [1, 2]\n    print([*a, 3])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Starred.in_tuple",
+      "node": "Starred",
+      "field": "value",
+      "shape": "starred unpack in tuple literal ((*a, 3))",
+      "code": "def main():\n    a = (1, 2)\n    t = (*a, 3)\n    print(t[0], t[2])\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "starred unpacking in tuple literals is not implemented yet"
+    },
+    {
+      "id": "Name.unicode_id",
+      "node": "Name",
+      "field": "id",
+      "shape": "Unicode identifier (café = 3)",
+      "code": "def main():\n    café = 3\n    print(café)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Name.soft_kw_match",
+      "node": "Name",
+      "field": "id",
+      "shape": "soft keyword `match` used as variable name",
+      "code": "def main():\n    match = 1\n    print(match)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "soft keyword `match` as variable name is not implemented yet"
+    },
+    {
+      "id": "Name.soft_kw_case",
+      "node": "Name",
+      "field": "id",
+      "shape": "soft keyword `case` used as variable name",
+      "code": "def main():\n    case = 2\n    print(case)\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "soft keyword `case` as variable name is not implemented yet"
+    },
+    {
+      "id": "Name.soft_kw_type",
+      "node": "Name",
+      "field": "id",
+      "shape": "soft keyword `type` used as variable name",
+      "code": "def main():\n    type = 3\n    print(type)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Tuple.empty",
+      "node": "Tuple",
+      "field": "elts",
+      "shape": "empty tuple ()",
+      "code": "def main():\n    t = ()\n    print(len(t))\n",
+      "verdict": "reject",
+      "reason": "U",
+      "why": "empty tuples `()` are not implemented yet",
+      "expect_message": [
+        "empty tuples `()` are not supported yet"
+      ]
+    },
+    {
+      "id": "Tuple.one_elem",
+      "node": "Tuple",
+      "field": "elts",
+      "shape": "1-element tuple (1,)",
+      "code": "def main():\n    t = (1,)\n    print(t[0])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Tuple.nine_elems",
+      "node": "Tuple",
+      "field": "elts",
+      "shape": "9-element tuple (>8 elements)",
+      "code": "def main():\n    t = (1, 2, 3, 4, 5, 6, 7, 8, 9)\n    print(t[8])\n",
+      "verdict": "reject",
+      "reason": "L",
+      "why": "tuples currently support up to 8 elements",
+      "expect_message": [
+        "a tuple holds up to 8 values so far",
+        "class Name:"
+      ],
+      "repair_code": "class Row:\n    a: int\n    b: int\n    c: int\n\ndef main():\n    r = Row(1, 2, 3)\n    print(r.a, r.b, r.c)\n"
+    }
+  ]
+}

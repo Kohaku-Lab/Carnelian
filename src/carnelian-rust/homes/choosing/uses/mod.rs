@@ -12,6 +12,7 @@ pub use operations::operation;
 use crate::contracts::{Contract, Gives, Runs, Use};
 use crate::homes::{is_behind, Reach};
 use crate::imports::Shape;
+use crate::program::Comparison;
 use crate::steps::{Body, Does, Link, Make, Slot, Step, Way};
 use crate::types::{is_of_project, Type};
 
@@ -228,6 +229,11 @@ impl Uses {
                     self.changed_part = into;
                 }
                 self.of_crate(body, call, args)
+            }
+
+            Does::Compare(Comparison::Is | Comparison::IsNot) => {
+                self.wants.extend(args.iter().map(|arg| (*arg, Want::Pointer)));
+                From::New
             }
             Does::Contains if matches!(body.slots[args[1]].ty, Type::Class(..)) => {
                 self.look(args[0]);

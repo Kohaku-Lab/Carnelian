@@ -68,8 +68,8 @@ and more than one of them calls something, `ExprKind::Hold` gives each a variabl
 
 `or raise` stands behind a value and is for every call in it. The check keeps a stack of them
 (`Checker::rescues`), and a call that may fail takes the innermost. When there is none, that is the
-mistake. A handler used for failure leaves an optional result intact. Otherwise the value must be
-optional. Only `None` takes the error branch, and a bare `or raise` has no error to pass on.
+mistake. A handler requires a possible failure and leaves an optional result intact. Only an
+explicit test such as `if found is None:` distinguishes absence from a present value.
 
 The error behind `or raise` is made only when something fails, in a closure of Rust. So nothing in it
 may fail itself or call a function; that belongs on a line before.

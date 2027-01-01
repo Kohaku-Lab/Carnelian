@@ -90,7 +90,7 @@ impl Checker {
 
         if matches!(value.kind, ExprKind::Handled { .. }) {
             if let Some(text) = self.own_source.text.get(value.span.start..value.span.end) {
-                let write = format!("({text}) or raise Missing(\"missing value\")");
+                let write = format!("found = {text}\nassert found is not None");
                 wrong = wrong.or("handle None separately", write);
             }
         }
@@ -132,9 +132,8 @@ impl Checker {
                 .and_then(|wanted| self.callable_as_closure(value, wanted))
                 .unwrap_or_else(|| self.name(name, span)),
             tree::ExprKind::None => self.nothing(wanted),
-            tree::ExprKind::IsNone { of, is_not } => self.is_none(of, *is_not),
 
-            tree::ExprKind::Negate(inner) => self.negated(inner, span, inside),
+            tree::ExprKind::Unary(op, inner) => self.unary(*op, inner, span, inside),
             tree::ExprKind::Binary { op, left, right } => {
                 self.binary(*op, left, right, span, inside)
             }

@@ -271,6 +271,71 @@ def test_a_file_that_nobody_needs_may_be_wrong(folder: Path):
     assert wrong.returncode == 1 and "srted" in wrong.stderr
 
 
+# Each of these is right by itself. What `page` asks of all kinds of a widget is what a button
+# cannot do, and this is seen once both are read.
+WIDGETS = """from .price import Price
+
+class Widget:
+    price: Price
+"""
+
+BUTTONS = """from .widgets import Widget
+
+export NoButton, press to python
+
+class NoButton(Exception):
+    pass
+
+class Button(Widget):
+    on_click: () = lambda: print("clicked")
+
+def press(n: int) raise NoButton:
+    raise NoButton("none")
+"""
+
+PAGE = """from .buttons import Button
+from .widgets import Widget
+
+def same(one: any Widget, other: any Widget) -> bool:
+    return one == other
+"""
+
+LATE = """from .buttons import NoButton, press
+
+export late to python
+
+def late() -> str:
+    try:
+        press(1)
+    except NoButton:
+        return "late"
+    return ""
+"""
+
+LATER = """from .late import late
+
+export later to python
+
+def later() -> str:
+    return late() + "r"
+"""
+
+
+@pytest.mark.parametrize(
+    "more",
+    [{}, {"late": LATE}, {"late": LATE, "later": LATER}],
+    ids=["alone", "used", "used_twice"],
+)
+def test_what_uses_a_file_that_is_left_out_is_left_out_too(folder: Path, more: dict[str, str]):
+    write(folder, price=PRICE, widgets=WIDGETS, buttons=BUTTONS, page=PAGE, **more)
+    assert said(folder, "import price; print(price.total([]))")[0] == "0"
+
+    for name in more:
+        wrong = python(folder, f"import {name}")
+        assert wrong.returncode == 1 and "`on_click` cannot be compared" in wrong.stderr
+        assert "E0433" not in wrong.stderr
+
+
 def test_a_file_without_an_export_says_how(folder: Path):
     write(folder, shop="def size() -> int:\n    return 3\n")
     ran = python(folder, "import shop")

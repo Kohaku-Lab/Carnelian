@@ -58,12 +58,7 @@ impl Parser {
     fn declaration(&mut self) -> Parsed<Item> {
         let (derives, decorators) = self.marks()?;
         if !decorators.is_empty() {
-            if !derives.is_empty() || !self.starts_def() {
-                return self.fail_here("a decorator wraps a function; write `def` below it");
-            }
-            let mut function = self.function()?;
-            function.decorators = decorators;
-            return Ok(Item::Function(function));
+            return self.decorated_declaration(derives, decorators);
         }
 
         for (word, is_struct) in [("class", false), ("struct", true)] {
@@ -101,9 +96,44 @@ impl Parser {
                 self.fail_here("`@derive` stands above a class, a struct or an enum")
             }
             Kind::Indent => self.fail_here("this line is deeper than the one above it"),
-            _ => self
-                .fail_here("a file is made of `def name(...):`, `class Name:` and `name = value`"),
+            _ => self.top_level_error(),
         }
+    }
+
+    /// Reads a decorated function, or explains why a decorator cannot wrap what follows.
+    fn decorated_declaration(&mut self, derives: Vec<Name>, decorators: Vec<Name>) -> Parsed<Item> {
+        if derives.is_empty() && (self.is_word("class") || self.is_word("struct")) {
+            return self.fail_here(
+                "class decorators are not supported yet; only `@derive(...)` works above a class",
+            );
+        }
+        if !derives.is_empty() || !self.starts_def() {
+            return self.fail_here("a decorator wraps a function; write `def` below it");
+        }
+
+        let mut function = self.function()?;
+        function.decorators = decorators;
+        Ok(Item::Function(function))
+    }
+
+    /// Reports a statement that cannot stand at the top level of a file.
+    fn top_level_error(&mut self) -> Parsed<Item> {
+        let span = self.here().span;
+        let is_if_main = self.is_word("if")
+            && self
+                .tokens
+                .get(self.at + 1)
+                .is_some_and(|one| one.kind == Kind::Word("__name__".to_owned()));
+
+        if is_if_main {
+            let message = "a file starts at `def main():`, and needs no `if __name__` check";
+            let wrong = Diagnostic::new(Wrong::Syntax, span, message);
+            return self.fail(wrong.or("put what runs in", "def main():"));
+        }
+
+        let message = "a file is made of `def name(...):`, `class Name:` and `name = value`";
+        let wrong = Diagnostic::new(Wrong::Syntax, span, message);
+        self.fail(wrong.or("put code to run in", "def main():"))
     }
 
     /// Reads `@derive(...)` or the names of the functions wrapping this declaration.
@@ -134,29 +164,61 @@ impl Parser {
 
     /// Says that there is no such mark, and goes on below it.
     fn no_mark(&mut self, mark: &Name) {
+        let next = self.here().kind.clone();
+        let tail = self.tokens.get(self.at + 1).and_then(|one| match &one.kind {
+            Kind::Word(text) => Some(text.clone()),
+            _ => None,
+        });
+
         while !matches!(self.here().kind, Kind::Newline | Kind::End) {
             self.step();
         }
         self.eat(&Kind::Newline);
 
-        let mut wrong =
-            Diagnostic::new(Wrong::Syntax, mark.span, format!("there is no `@{}`", mark.text));
+        let wrong = self.no_mark_error(mark, &next, tail.as_deref());
+        self.found.push(wrong);
+    }
+
+    /// Builds the diagnostic for an unsupported mark or decorator form.
+    fn no_mark_error(&self, mark: &Name, next: &Kind, tail: Option<&str>) -> Diagnostic {
         if matches!(mark.text.as_str(), "staticmethod" | "classmethod") {
             let message = format!("`@{}` stands above a method of a class or an enum", mark.text);
-            wrong = Diagnostic::new(Wrong::Syntax, mark.span, message);
-        } else if mark.text == "python" {
-            // The name that the mark was for.
-            let mut words = self.tokens[self.at..].iter().map(|one| &one.kind).skip_while(|kind| {
-                !matches!(kind, Kind::Word(word) if ["def", "async", "class", "struct", "enum"].contains(&word.as_str()))
-            });
-
-            let name = match words.nth(1) {
-                Some(Kind::Word(name)) => name.clone(),
-                _ => "name".to_owned(),
-            };
-            let write = format!("export {name} to python");
-            wrong = wrong.or("name at the top of the file what Python may use", &write);
+            return Diagnostic::new(Wrong::Syntax, mark.span, message);
         }
-        self.found.push(wrong);
+        if mark.text == "python" {
+            return self.python_mark_error(mark);
+        }
+
+        if *next == Kind::Mark("(") {
+            let message =
+                "decorators with arguments are not supported yet; only a plain `@name` works so far";
+            return Diagnostic::new(Wrong::Syntax, mark.span, message)
+                .or("write a plain decorator", format!("@{}", mark.text));
+        }
+
+        if *next == Kind::Mark(".") {
+            let message =
+                "dotted decorators are not supported yet; only a plain `@name` works so far";
+            let name = tail.unwrap_or("dec");
+            return Diagnostic::new(Wrong::Syntax, mark.span, message)
+                .or("bind or import it first", format!("@{name}"));
+        }
+
+        Diagnostic::new(Wrong::Syntax, mark.span, format!("there is no `@{}`", mark.text))
+    }
+
+    /// Suggests `export name to python` when a file still writes `@python`.
+    fn python_mark_error(&self, mark: &Name) -> Diagnostic {
+        let mut words = self.tokens[self.at..].iter().map(|one| &one.kind).skip_while(|kind| {
+            !matches!(kind, Kind::Word(word) if ["def", "async", "class", "struct", "enum"].contains(&word.as_str()))
+        });
+
+        let name = match words.nth(1) {
+            Some(Kind::Word(name)) => name.clone(),
+            _ => "name".to_owned(),
+        };
+        let write = format!("export {name} to python");
+        Diagnostic::new(Wrong::Syntax, mark.span, "there is no `@python`")
+            .or("name at the top of the file what Python may use", &write)
     }
 }

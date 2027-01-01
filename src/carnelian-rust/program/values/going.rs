@@ -38,6 +38,8 @@ pub struct Each {
     /// The same names for each thing that is gone through, as its items are made.
     pub slots: Vec<Slot>,
     pub source: Source,
+    /// Destructuring of the current item before any filter runs.
+    pub bindings: Vec<crate::program::Stmt>,
     pub conditions: Vec<Expr>,
     pub next: Option<Box<Each>>,
 }
@@ -87,7 +89,7 @@ pub enum Source {
         count: Expr,
     },
     /// Several things side by side, up to the end of the shortest.
-    Zip(Vec<Source>),
+    Zip(Vec<Source>, Option<Box<Expr>>),
     /// The characters of a text.
     Chars(Expr),
     /// What a set holds.

@@ -26,8 +26,11 @@ impl Expr {
             ExprKind::Bind { name: _, value } | ExprKind::Unpacked { dict: _, value } => {
                 vec![value]
             }
-            ExprKind::Await(inner) | ExprKind::Negate(inner) | ExprKind::Not(inner) => vec![inner],
-            ExprKind::Attribute { of, .. } | ExprKind::IsNone { of, .. } => vec![of],
+            ExprKind::Await(inner) | ExprKind::Unary(_, inner) | ExprKind::Not(inner) => {
+                vec![inner]
+            }
+            ExprKind::Attribute { of, .. } => vec![of],
+
             ExprKind::Binary { left, right, .. } | ExprKind::Logic { left, right, .. } => {
                 vec![left, right]
             }
@@ -37,8 +40,8 @@ impl Expr {
 
             ExprKind::Choice { condition, yes, no } => vec![condition, yes, no],
             ExprKind::Rescue { value, how } => match how {
-                Rescue::Other(error) => vec![value, error],
-                Rescue::Pass | Rescue::Stop => vec![value],
+                Rescue::Other(error) | Rescue::Fallback(Some(error)) => vec![value, error],
+                Rescue::Pass | Rescue::Stop | Rescue::Fallback(None) => vec![value],
             },
             ExprKind::Call { callee, args } => {
                 std::iter::once(&**callee).chain(args.iter().map(|arg| &arg.value)).collect()
@@ -150,14 +153,25 @@ impl Stmt {
                 let places = target.leaves().into_iter().filter(|one| !is_name(one));
                 places.chain([value]).collect()
             }
-            StmtKind::With { items, .. } => items.iter().map(|item| &item.value).collect(),
+            StmtKind::Chain { targets, value } => {
+                std::iter::once(value).chain(targets.iter().flat_map(Pattern::places)).collect()
+            }
+
+            StmtKind::With { items, .. } => items
+                .iter()
+                .flat_map(|item| {
+                    std::iter::once(&item.value).chain(item.target.iter().flat_map(Pattern::places))
+                })
+                .collect(),
             StmtKind::Assert { condition, message } => {
                 std::iter::once(condition).chain(message).collect()
             }
 
             StmtKind::If { branches, .. } => branches.iter().map(|(one, _)| one).collect(),
             StmtKind::While { condition, .. } => vec![condition],
-            StmtKind::For { source, .. } => vec![source],
+            StmtKind::For { target, source, .. } => {
+                std::iter::once(source).chain(target.places()).collect()
+            }
             StmtKind::Match { subject, arms, .. } => {
                 let guards = arms.iter().filter_map(|arm| arm.guard.as_ref());
                 std::iter::once(subject).chain(guards).collect()
@@ -193,7 +207,11 @@ impl Stmt {
             | StmtKind::Return(_)
             | StmtKind::Yield(_) => vec![],
             StmtKind::Raise { .. } | StmtKind::Assign { .. } | StmtKind::Put { .. } => vec![],
-            StmtKind::Unpack { .. } | StmtKind::Update { .. } | StmtKind::Delete(_) => vec![],
+            StmtKind::Chain { .. }
+            | StmtKind::Unpack { .. }
+            | StmtKind::Update { .. }
+            | StmtKind::Delete(_) => vec![],
+
             StmtKind::Assert { .. }
             | StmtKind::Function(_)
             | StmtKind::Value(_)
@@ -225,7 +243,11 @@ impl Stmt {
             | StmtKind::Return(_)
             | StmtKind::Yield(_) => vec![],
             StmtKind::Raise { .. } | StmtKind::Assign { .. } | StmtKind::Put { .. } => vec![],
-            StmtKind::Unpack { .. } | StmtKind::Update { .. } | StmtKind::Delete(_) => vec![],
+            StmtKind::Chain { .. }
+            | StmtKind::Unpack { .. }
+            | StmtKind::Update { .. }
+            | StmtKind::Delete(_) => vec![],
+
             StmtKind::Assert { .. }
             | StmtKind::Function(_)
             | StmtKind::Value(_)
@@ -239,16 +261,23 @@ impl Pattern {
     pub fn names(&self) -> Vec<&Name> {
         match self {
             Pattern::Name(name) => vec![name],
+            Pattern::Place(_) => vec![],
+            Pattern::Rest(inner) => inner.names(),
             Pattern::Several(parts) => parts.iter().flat_map(Pattern::names).collect(),
         }
     }
 
     /// Where it stands, from its first name to its last.
     pub fn span(&self) -> Span {
-        match self.names()[..] {
-            [first, .., last] => first.span.to(last.span),
-            [only] => only.span,
-            [] => Span::default(),
+        match self {
+            Pattern::Name(name) => name.span,
+            Pattern::Place(place) => place.span,
+            Pattern::Rest(inner) => inner.span(),
+            Pattern::Several(parts) => match parts.as_slice() {
+                [first, .., last] => first.span().to(last.span()),
+                [only] => only.span(),
+                [] => Span::default(),
+            },
         }
     }
 }

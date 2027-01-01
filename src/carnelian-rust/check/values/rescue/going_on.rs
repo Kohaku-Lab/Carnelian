@@ -43,25 +43,58 @@ impl Checker {
         self.found.push(wrong);
     }
 
-    /// A handler needs either an error or a value that may be absent.
-    pub(super) fn no_failure(&mut self, value: &Expr, how: &tree::Rescue, span: Span) {
-        let left = self.own_source.text.get(value.span.start..value.span.end).unwrap_or("value");
-        let missing = format!("{left} or raise Missing(\"missing value\")");
-        if matches!(value.ty, Type::Maybe(_)) {
-            let message = "`None` has no error to pass on with `or raise`";
-            self.wrong_type(span, message.to_owned(), "raise an error of your own", missing);
+    /// A handler needs an error, not just a value that may be absent.
+    pub(super) fn no_failure(
+        &mut self,
+        value: &tree::Expr,
+        ty: &Type,
+        how: &tree::Rescue,
+        span: Span,
+    ) {
+        let left = write_value(value);
+        if *ty == Type::None {
+            let why = "this is always `None`, not an error";
+            let wrong = Diagnostic::new(Kind::Type, span, why);
+
+            let (hint, mut action) = match how {
+                tree::Rescue::Fallback(_) => unreachable!("fallback takes its own error path"),
+                tree::Rescue::Other(error) => {
+                    ("raise directly", format!("raise {}", write_value(error)))
+                }
+                tree::Rescue::Stop => {
+                    ("stop directly", "assert False, \"missing value\"".to_owned())
+                }
+                tree::Rescue::Pass => {
+                    ("raise an error of your own", "raise Missing(\"missing value\")".to_owned())
+                }
+            };
+
+            if !matches!(value.kind, tree::ExprKind::None) {
+                action = format!("{left}\n{action}");
+            }
+            return self.found.push(wrong.or(hint, action));
+        }
+
+        if matches!(ty, Type::Maybe(_)) {
+            let message = "this cannot fail, but the value may be None";
+            let guard = missing_value(value, &left, how);
+            self.wrong_type(span, message.to_owned(), "test for None", guard);
             return;
         }
 
-        let why = format!("this is {}, cannot fail and cannot be None", value.ty);
+        let why = format!("this is {ty}, cannot fail and cannot be None");
         let wrong = Diagnostic::new(Kind::Type, span, why);
         let repair = match how {
             tree::Rescue::Other(error) => {
-                let write = format!("if not {left}:\n    raise {}", write_value(error));
+                let negated =
+                    tree::Expr { kind: tree::ExprKind::Not(Box::new(value.clone())), span };
+                let write =
+                    format!("if {}:\n    raise {}", write_value(&negated), write_value(error));
                 wrong.or("test the value before using it", write)
             }
             tree::Rescue::Stop => wrong.or("test the value explicitly", format!("assert {left}")),
             tree::Rescue::Pass => wrong.or("remove `or raise`", left),
+            tree::Rescue::Fallback(_) => unreachable!("fallback takes its own error path"),
         };
         self.found.push(repair);
     }
@@ -93,6 +126,25 @@ impl Checker {
             return Some(vec![(line.end, format!(" raise {}", all.join(", ")))]);
         };
         Some(vec![(Span::new(first.span.start, line.end.end), all.join(", "))])
+    }
+}
+
+/// Keep a call's result before testing it, so the call runs only once.
+fn missing_value(value: &tree::Expr, left: &str, how: &tree::Rescue) -> String {
+    let (binding, name) = match &value.kind {
+        tree::ExprKind::Name(_) => (String::new(), left),
+        _ => (format!("found = {left}\n"), "found"),
+    };
+
+    match how {
+        tree::Rescue::Other(error) => {
+            format!("{binding}if {name} is None:\n    raise {}", write_value(error))
+        }
+        tree::Rescue::Stop => format!("{binding}assert {name} is not None"),
+        tree::Rescue::Fallback(_) => unreachable!("fallback takes its own error path"),
+        tree::Rescue::Pass => {
+            format!("{binding}if {name} is None:\n    raise Missing(\"missing value\")")
+        }
     }
 }
 

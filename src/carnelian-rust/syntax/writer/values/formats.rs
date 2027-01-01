@@ -9,8 +9,8 @@ pub fn formatted(prefix: char, parts: &[FormatPart]) -> String {
         .iter()
         .map(|part| match part {
             FormatPart::Text(text) => escaped(text).replace('{', "{{").replace('}', "}}"),
-            FormatPart::Value { value: one, debug, repr, spec, sizes } => {
-                let mark = if *repr { "!r" } else { "" };
+            FormatPart::Value { value: one, debug, conversion, spec, sizes } => {
+                let mark = conversion.map_or(String::new(), |c| format!("!{c}"));
                 let mut spec = spec.as_ref().map_or(String::new(), |s| format!(":{s}"));
 
                 if !sizes.is_empty() {

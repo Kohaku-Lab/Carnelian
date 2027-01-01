@@ -1,5 +1,6 @@
 //! Building files as an extension module, for a program of Python that imports them.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -40,7 +41,7 @@ struct Part {
 /// looked for below `root`, or else in its folder. Gives what is wrong as a text.
 pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Extension, String> {
     let mut crates = Crates::near(&path.to_string_lossy());
-    let made = rust_of(path, root, &mut crates)?;
+    let made = rust_of(path, root, &mut crates, &mut BTreeSet::new())?;
 
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if !made.iter().any(|one| one.path == path && one.is_open) {
@@ -51,45 +52,87 @@ pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Exten
     build(made, &crates, python).map_err(|why| format!("cannot build {name}: {why}"))?
 }
 
-/// The Rust of all files that belong together. One that this file does not need may be wrong, and is left out.
-fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<Made>, String> {
+/// The Rust of all files that belong together. One that this file does not need may be wrong, and is `left_out` with
+/// those that use it.
+fn rust_of(
+    path: &Path,
+    root: Option<&Path>,
+    crates: &mut Crates,
+    left_out: &mut BTreeSet<PathBuf>,
+) -> Result<Vec<Made>, String> {
     let all = linked(path, root).map_err(|why| format!("cannot read {}: {why}", path.display()))?;
-    let (mut checked, mut wrong) = (Vec::new(), String::new());
-    let mut shared = Shared::default();
+    let uses: Vec<_> = all.iter().map(|one| (one.path.clone(), one.uses.clone())).collect();
+    let (mut shared, mut wrong) = (Shared::default(), String::new());
 
-    for one in all {
-        if needs_project(&one.file) {
-            match one.is_needed {
-                true => return Err(format!("{}: {ONLY_THERE}", one.file.name)),
-                false => continue,
-            }
-        }
-
-        match Checked::read(&one.path, &one.file, crates) {
-            Ok(ready) => {
-                shared.note_program(&ready.program, &one.path);
-                checked.push((one, ready));
-            }
-
-            Err(found) if one.is_needed => {
-                found
-                    .iter()
-                    .for_each(|one_of| wrong += &format!("{}\n", render(one_of, &one.file)));
-            }
-            Err(_) => {}
-        }
-    }
+    let mut checked = read(all, crates, left_out, &mut wrong)?;
+    checked.iter().for_each(|(one, ready)| shared.note_program(&ready.program, &one.path));
+    let noted: Vec<PathBuf> = checked.iter().map(|(one, _)| one.path.clone()).collect();
 
     let mut all: Vec<_> = checked.iter_mut().map(|(_, ready)| ready).collect();
     for (at, found) in settle(&mut all, false) {
         found.iter().for_each(|error| wrong += &render(error, &all[at].file));
     }
 
-    let made =
-        checked.into_iter().filter_map(|one| lowered(one, &mut shared, &mut wrong)).collect();
-    match wrong.is_empty() {
-        true => Ok(made),
-        false => Err(format!("this is wrong:\n\n{}", wrong.trim_end())),
+    let mut made = Vec::new();
+    for one in checked {
+        let path = one.0.path.clone();
+        match lowered(one, &mut shared, &mut wrong) {
+            Some(one) => made.push(one),
+            None => _ = left_out.insert(path),
+        }
+    }
+    if !wrong.is_empty() {
+        return Err(format!("this is wrong:\n\n{}", wrong.trim_end()));
+    }
+
+    // The others may name what such a file would have had.
+    users_too(&uses, left_out);
+    match noted.iter().any(|path| left_out.contains(path)) {
+        true => rust_of(path, root, crates, left_out),
+        false => Ok(made),
+    }
+}
+
+/// Checks these files. What is wrong with one that is needed is added, and any other goes to those `left_out`.
+fn read(
+    all: Vec<Linked>,
+    crates: &mut Crates,
+    left_out: &mut BTreeSet<PathBuf>,
+    wrong: &mut String,
+) -> Result<Vec<(Linked, Checked)>, String> {
+    let mut checked = Vec::new();
+    for one in all {
+        if left_out.contains(&one.path) {
+            continue;
+        }
+        if needs_project(&one.file) {
+            if one.is_needed {
+                return Err(format!("{}: {ONLY_THERE}", one.file.name));
+            }
+            left_out.insert(one.path);
+            continue;
+        }
+
+        match Checked::read(&one.path, &one.file, crates) {
+            Ok(ready) => checked.push((one, ready)),
+            Err(found) if one.is_needed => {
+                let said = found.iter().map(|why| format!("{}\n", render(why, &one.file)));
+                wrong.extend(said);
+            }
+            Err(_) => _ = left_out.insert(one.path),
+        }
+    }
+    Ok(checked)
+}
+
+/// Adds each file that uses one of those `left_out`, over any number of files between them.
+fn users_too(uses: &[(PathBuf, BTreeSet<PathBuf>)], left_out: &mut BTreeSet<PathBuf>) {
+    loop {
+        let is_user = |(path, uses): &&(PathBuf, BTreeSet<PathBuf>)| {
+            !left_out.contains(path) && !uses.is_disjoint(left_out)
+        };
+        let Some((path, _)) = uses.iter().find(is_user) else { return };
+        left_out.insert(path.clone());
     }
 }
 

@@ -101,7 +101,7 @@ impl Checker {
 
         let is_shown = |name: &str| is_public(name) || name.starts_with("__");
         for method in class.methods.iter().filter(|method| is_shown(&method.name.text)) {
-            if head.is_error {
+            if head.is_error && method.name.text != "__str__" {
                 let message = "Python cannot call the methods of an error";
                 self.wrong(Kind::Type, method.name.span, message);
             }

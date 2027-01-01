@@ -16,12 +16,13 @@ from std.regex import (
 def check_positions():
     """Checks owned matches and character positions in multibyte text."""
     text = "é🙂abcé"
-    one = find(r"🙂a+", text) or stop
+    one = find(r"🙂a+", text)
+    assert one is not None
     assert one.text == "🙂a"
     assert one.start == 1 and one.end == 3
     assert text[one.start : one.end] == one.text
     assert str(one) == "🙂a[1:3]"
-    assert one == (find(r"🙂a+", text) or stop)
+    assert one == find(r"🙂a+", text)
     assert find("z", text) is None
 
     matches = list(find_iter(r"é", text))
@@ -42,7 +43,9 @@ def check_compiled_methods():
     """Checks repeated searches, splitting and capture replacement."""
     expression = Regex(r"(ab)+")
     assert expression.is_match("xxababyy")
-    assert (expression.find("xxababyy") or stop).text == "abab"
+    found = expression.find("xxababyy")
+    assert found is not None
+    assert found.text == "abab"
     assert [found.text for found in expression.find_iter("ab abab")] == ["ab", "abab"]
     assert expression.replace_first("ab ab", "X") == "X ab"
     assert expression.replace_all("ab ab", "X") == "X X"

@@ -91,9 +91,7 @@ impl Checker {
 
             value.walk(&mut |e| {
                 may_fail |= match &e.kind {
-                    ExprKind::Handled { how, .. } | ExprKind::Leave(how, _) => {
-                        !matches!(how, Rescue::Stop)
-                    }
+                    ExprKind::Handled { how, .. } => !matches!(how, Rescue::Stop),
 
                     ExprKind::Comprehension(m) | ExprKind::SetComprehension(m) => {
                         m.each.source.may_fail()
@@ -148,7 +146,10 @@ impl Ready {
     /// Keeps source operands in evaluation order, not the names that supplied them.
     fn acquire(&mut self, checker: &mut Checker, source: &mut Source) {
         match source {
-            Source::Zip(parts) => parts.iter_mut().for_each(|p| self.acquire(checker, p)),
+            Source::Zip(parts, strict) => {
+                parts.iter_mut().for_each(|p| self.acquire(checker, p));
+                strict.iter_mut().for_each(|flag| self.keep(checker, flag));
+            }
             Source::Reversed(of) => {
                 self.acquire(checker, of);
                 if let Source::List(list) = of.as_ref() {
@@ -190,11 +191,8 @@ impl Ready {
             | Source::Keys(of) => self.keep(checker, of),
 
             Source::Rust { of, .. } => {
-                checker.wrong(
-                    Kind::Type,
-                    of.span,
-                    "collect this source before storing an iterator",
-                );
+                let why = "collect this source before storing an iterator";
+                checker.wrong(Kind::Type, of.span, why);
             }
         }
     }

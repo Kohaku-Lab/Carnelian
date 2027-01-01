@@ -117,6 +117,14 @@ impl Parser {
                 CaseKind::List(all)
             }
             Kind::Mark("(") => return self.case_in_brackets(),
+
+            Kind::Mark("{") => {
+                let message = "matching a dict pattern in `case` is not supported yet";
+                let wrong = Diagnostic::new(Wrong::Syntax, start, message);
+                return self
+                    .fail(wrong.or("check keys in a guard instead", "case d if \"a\" in d:"));
+            }
+
             Kind::Word(word) if !is_keyword(word) => self.named_case()?,
             _ => CaseKind::Value(self.written_value()?),
         };
@@ -193,8 +201,12 @@ impl Parser {
         if !is_negative {
             return Ok(value);
         }
+
         let span = start.to(self.behind());
-        Ok(Expr { kind: ExprKind::Negate(Box::new(value)), span })
+        Ok(Expr {
+            kind: ExprKind::Unary(crate::syntax::tree::Unary::Negative, Box::new(value)),
+            span,
+        })
     }
 
     /// Whether a text, `True`, `False` or `None` comes next.

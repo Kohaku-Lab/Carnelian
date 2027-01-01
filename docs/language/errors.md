@@ -14,6 +14,7 @@ def load_port(path: str) -> int raise ConfigError, ParseError:
 
 | At the call site | On failure |
 |---|---|
+| `load_port(path) fallback 8080` | use `8080` |
 | `load_port(path) or raise` | pass the error on |
 | `load_port(path) or raise ConfigError("bad port")` | raise a new error with the original as its cause |
 | `load_port(path) or stop` | end the program and report the line, error and causes |
@@ -31,18 +32,66 @@ flowchart TD
     up --> again["the same question there"]
 ```
 
-`or raise` and `or stop` each handle one thing:
+`or raise` and `or stop` handle errors only. In `int(a) + int(b) or raise`, either conversion can fail.
+`int(text) if ready else 1 or stop` covers the conversion. In `read_line() or raise`, a read error goes to
+the caller, but the end of the input is still `None`.
 
-- **Failure first.** In `int(a) + int(b) or raise`, either conversion can fail. In `read_line() or raise`, a read
-  error goes to the caller, but the end of the input is still `None`.
-- **Otherwise, absence.** `counts.get(key) or raise Missing(key)` raises only for `None`. It keeps `0`, just as
-  `names.get(key) or stop` keeps `""`. There is no error to pass on from `None`, so name one or use `or stop`.
+`counts.get(key)` cannot fail. It returns `None` if the key is missing. Test that result explicitly:
 
-Handlers apply to the whole expression, from left to right. `int(text) if ready else 1 or stop` covers the conversion.
-`lookup(n) or raise or raise Missing("lost")` passes on failures first, then raises `Missing` if the result is `None`.
+```python
+class Missing(Exception):
+    pass
+
+
+def count_of(counts: dict[str, int], key: str) -> int raise Missing:
+    found = counts.get(key)
+    if found is None:
+        raise Missing(key)
+    return found
+```
+
+To stop instead, write `assert found is not None`. Both tests keep a count of zero.
 
 The two-word keywords do not test truth. To reject an empty string, write `if not name:` and raise the error inside.
 Ordinary `or` tests truth as in Python. Write `(int(text) or stop) or 5` to replace a successful zero with `5`.
+
+## A value on failure
+
+```python
+def parse_port(text: str) -> int:
+    return int(text) fallback 8080
+```
+
+This means:
+
+```python
+def parse_port_by_hand(text: str) -> int:
+    try:
+        return int(text)
+    except Exception:
+        return 8080
+```
+
+Only a failure runs the right side. `int("0") fallback 8080` gives `0`, and `read_line() fallback ""` keeps
+`None` at the end of the input. An out-of-bounds index, an overflow or `or stop` still stops the program.
+
+```python
+def defaults(texts: list[str], a: str, b: str):
+    ports = [int(t) fallback None for t in texts]
+    total = int(a) + int(b) fallback 0
+    print(ports, total)
+
+
+def read_either(first: str, second: str) -> str raise IoError:
+    return read_text(first) fallback read_text(second) or raise
+```
+
+The two results need a common type, as in a conditional expression. Each port is an `int | None`.
+Either conversion can fail in `total`. The second file is read only if the first read fails, and only a
+failure of the second read reaches the caller.
+
+To ignore a failure, use `fallback pass` on a line by itself, for example `remove_file(path) fallback pass`
+with `remove_file` from `std.fs`.
 
 ## Handling an error
 

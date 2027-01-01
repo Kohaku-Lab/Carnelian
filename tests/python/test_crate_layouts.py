@@ -46,7 +46,8 @@ def options():
     command = Command("tools").group(ArgGroup("files"))
     renamed = command.mut_group("files", lambda item: item)
     print(renamed.get_name())
-    date = NaiveDate.from_ymd_opt(2024, 2, 28) or stop
+    date = NaiveDate.from_ymd_opt(2024, 2, 28)
+    assert date is not None
     _ = date.checked_add_days(Days(1))
 """
 

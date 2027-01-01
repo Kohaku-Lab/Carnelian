@@ -1,5 +1,6 @@
 //! What happens when a value cannot be had: `or raise`, `or stop`, and calls that say neither.
 
+mod fallback;
 mod going_on;
 mod sources;
 
@@ -8,7 +9,6 @@ pub use going_on::FirstLine;
 use crate::check::checker::Checker;
 use crate::check::declarations::{GIVEN, LEFT};
 use crate::check::failing::CallbackIssue;
-use crate::check::values::fitting::known;
 use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::imports::{Shape, UNIT_ERROR};
 use crate::program::{ErrorValue, Exit, Expr, ExprKind, Failing, Rescue};
@@ -38,7 +38,7 @@ impl Checker {
         }
     }
 
-    /// One handler covers failures first, or an absent result if no call can fail.
+    /// An error handler covers failures, leaving any successful result intact.
     pub fn rescued(
         &mut self,
         value: &tree::Expr,
@@ -48,13 +48,23 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let (is_given, is_left) = (is_word(value, GIVEN), is_word(value, LEFT));
         let found = self.found.len();
-        let written = how;
+        let (left, written) = (value, how);
+        if matches!(how, tree::Rescue::Fallback(None)) && self.discarded != Some(span) {
+            let message = "`pass` is not a value; put `fallback pass` on its own line";
+            self.wrong(Kind::Type, span, message);
+            return self.broken();
+        }
+
         let (how, exit) = self.rescue_action(how);
 
-        self.rescues.push(Frame { how: how.clone(), exit, is_used: false });
+        self.rescues.push(Frame { how, exit, is_used: false });
         self.is_source = is_source;
         let value = self.value_as(value, wanted);
         let is_used = self.rescues.pop().is_some_and(|frame| frame.is_used);
+
+        if let tree::Rescue::Fallback(other) = written {
+            return self.fallback(left, value, other.as_deref(), wanted, is_used);
+        }
 
         // Something else may fail later: an item, or the end of what a `with` holds.
         let has_failing_items = is_source
@@ -71,25 +81,8 @@ impl Checker {
         if has_reason || value.ty == Type::Broken {
             return (value.kind, value.ty);
         }
-        if !matches!(value.ty, Type::Maybe(_)) || matches!(how, Rescue::Pass) {
-            self.no_failure(&value, written, span);
-            return self.broken();
-        }
-        self.present(value, how, exit)
-    }
-
-    /// Keep the value, including zero and empty containers. Only `None` takes the other branch.
-    fn present(&mut self, value: Expr, how: Rescue, exit: Exit) -> (ExprKind, Type) {
-        self.once("value", value, |_, value| {
-            let kind = ExprKind::IsNone { of: Box::new(value.clone()), is_not: true };
-            let condition = Box::new(Expr { kind, ty: Type::Bool, span: value.span });
-            let value = known(value);
-            let (ty, span) = (value.ty.clone(), value.span);
-
-            let no = Box::new(Expr { kind: ExprKind::Leave(how, exit), ty: ty.clone(), span });
-            let kind = ExprKind::Choice { condition, yes: Box::new(value), no };
-            Expr { kind, ty, span }
-        })
+        self.no_failure(left, &value.ty, written, span);
+        self.broken()
     }
 
     /// What happens when one of the items that `source` gives cannot be had. `or raise` behind it is for each
@@ -105,7 +98,7 @@ impl Checker {
         raises: &[String],
     ) -> Option<Failing> {
         let how = match &source.kind {
-            tree::ExprKind::Rescue { how, .. } => how,
+            tree::ExprKind::Rescue { how, .. } if !matches!(how, tree::Rescue::Fallback(_)) => how,
             _ if self.is_caught(raises) => &tree::Rescue::Pass,
             _ => {
                 let of = self.broken_at(source.span);

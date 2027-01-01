@@ -1,6 +1,6 @@
 //! What can be gone through, and the names for its items.
 
-mod applied;
+mod functions;
 mod generator;
 mod input;
 mod items;

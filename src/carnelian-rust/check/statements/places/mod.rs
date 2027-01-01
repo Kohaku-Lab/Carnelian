@@ -92,31 +92,55 @@ impl Checker {
 
     /// `del place`.
     pub fn delete(&mut self, place: &tree::Expr) -> Vec<StmtKind> {
+        if let tree::ExprKind::Tuple(parts) = &place.kind {
+            return parts.iter().flat_map(|p| self.delete(p)).collect();
+        }
         let target = self.value(place);
 
         if let ExprKind::Slice { of, .. } = &target.kind {
             return self.delete_slice(of, target.clone(), place);
         }
 
-        let ExprKind::Entry { of, .. } = &target.kind else {
-            if target.ty != Type::Broken {
-                let message =
-                    "only an entry of a dict or a slice of a list can be deleted".to_owned();
-                let (means, write) = match &target.kind {
-                    ExprKind::Index { of, .. } if of.ty == Type::Str => {
-                        ("make a new text instead", "text[:at] + text[at + 1:]")
-                    }
-                    ExprKind::Index { .. } => ("take it out of the list", "xs.pop(at)"),
-                    _ => ("how it is written", "del d[key]"),
-                };
+        let owner = match &target.kind {
+            ExprKind::Entry { of, .. } => Some(of),
+            ExprKind::Index { of, .. } if matches!(of.ty, Type::List(_)) => Some(of),
+            _ => None,
+        };
 
-                self.wrong_type(place.span, message, means, write.to_owned());
+        let Some(of) = owner else {
+            if target.ty != Type::Broken {
+                self.cannot_delete(&target, place);
             }
             return vec![];
         };
 
         self.change(&of.clone(), place.span);
         vec![StmtKind::Delete(target)]
+    }
+
+    /// Explains why `del place` cannot remove `target`.
+    fn cannot_delete(&mut self, target: &Expr, place: &tree::Expr) {
+        let only = "only an entry of a dict or a slice of a list can be deleted";
+        let (message, means, write) = match &target.kind {
+            ExprKind::Local(_) => (
+                "a local name stays in scope and cannot be deleted",
+                "use an optional value instead",
+                format!("{} = None", write_value(place)),
+            ),
+
+            ExprKind::Field { .. } => (
+                "an object always has its declared fields; a field cannot be deleted",
+                "make the field optional and clear it",
+                format!("{} = None", write_value(place)),
+            ),
+
+            ExprKind::Index { of, .. } if of.ty == Type::Str => {
+                (only, "make a new text instead", "text[:at] + text[at + 1:]".to_owned())
+            }
+            _ => (only, "how it is written", "del d[key]".to_owned()),
+        };
+
+        self.wrong_type(place.span, message.to_owned(), means, write);
     }
 
     /// The value at a place that is to be changed. An entry of a dict may not be there yet.

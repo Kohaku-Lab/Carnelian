@@ -1,5 +1,6 @@
 //! Values without operators.
 
+use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::{is_keyword, Kind, Token};
 use crate::syntax::tree::{Expr, ExprKind, FormatPart};
@@ -27,6 +28,11 @@ impl Parser {
             Kind::Mark("(") => return self.bracketed(),
             Kind::Mark("[") => return self.list_value(),
             Kind::Mark("{") => return self.dict_value(),
+            Kind::Word(text) if text == "yield" => {
+                let message = "`yield` does not receive a value from the caller";
+                let wrong = Diagnostic::new(Wrong::Syntax, span, message);
+                return self.fail(wrong.or("put it on a line of its own", "yield value"));
+            }
             other => {
                 return self.fail_here(format!("a value is missing; here is {}", other.say()));
             }

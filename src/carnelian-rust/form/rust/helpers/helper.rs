@@ -21,6 +21,7 @@ pub enum Helper {
     BytesIndex,
     BytesPartition,
     BytesReplace,
+    ReplaceN,
     BytesSplit,
     BytesSplitLines,
     BytesStrip,
@@ -203,6 +204,7 @@ pub enum Helper {
     Round,
     RoundFloat,
     RoundInt,
+    PowerMod,
     /// Lets a calculation work with the bits of an int.
     IntBits,
     /// Writes values of a type that is chosen later as text.
@@ -240,6 +242,8 @@ pub enum Helper {
     Sum,
     /// Adds up floats.
     SumFloats,
+    AddFloat,
+    TotalFloat,
     /// Substring search and counting by character index.
     TextCount,
     TextFind,

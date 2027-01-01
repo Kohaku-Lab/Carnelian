@@ -1,7 +1,9 @@
 //! Going through something: what is kept (`start`), the way to the next item, and the end (`release`).
 
 mod release;
+mod seeded;
 mod start;
+mod zip;
 
 use crate::program::{Comparison, Each, Expr, Failing, Op};
 use crate::steps::below::goes_to;
@@ -37,7 +39,7 @@ pub enum Walk<'a> {
         of: Box<Walk<'a>>,
         number: Slot,
     },
-    Beside(Vec<Walk<'a>>),
+    Beside(Vec<Walk<'a>>, Option<Slot>),
     Applied {
         each: &'a Each,
         of: Box<Walk<'a>>,
@@ -51,7 +53,7 @@ impl Walk<'_> {
         match self {
             Walk::List { at, is_back, .. } => !is_back && *at == slot,
             Walk::Numbered { of, number } => *number == slot || of.for_next(slot),
-            Walk::Beside(all) => all.iter().any(|one| one.for_next(slot)),
+            Walk::Beside(all, _) => all.iter().any(|one| one.for_next(slot)),
             Walk::Entries { .. } | Walk::Next { .. } | Walk::Applied { .. } => false,
         }
     }
@@ -84,7 +86,10 @@ impl Got {
 impl Writer {
     /// Does `inner` for each item that the conditions let through. It gets the number of the loop.
     pub fn each(&mut self, each: &Each, inner: &mut dyn FnMut(&mut Writer, usize)) {
-        let mut body = self.block(|writer| writer.go_through(each, inner));
+        let mut body = self.block(|writer| {
+            let walk = writer.start(&each.source);
+            writer.go_through(each, walk, inner);
+        });
         let loan = |l: &Line| matches!(&l.step, Step::Call { does: Does::Looks(_), .. });
         let has_loan = release::borrowed_iterator(&each.source) || body.iter().any(loan);
 
@@ -104,8 +109,7 @@ impl Writer {
     }
 
     /// The iterator and the loop that asks it for each item.
-    fn go_through(&mut self, each: &Each, inner: &mut dyn FnMut(&mut Writer, usize)) {
-        let walk = self.start(&each.source);
+    fn go_through(&mut self, each: &Each, walk: Walk, inner: &mut dyn FnMut(&mut Writer, usize)) {
         let cleanup = self.releases(&walk);
         self.closing += cleanup.len();
         let way = self.way();
@@ -127,10 +131,9 @@ impl Writer {
         self.walk_scope(&each.source, Step::Loop { way, body }, cleanup);
     }
 
-    /// Gives the names to the next item that the conditions let through. Behind the last it goes `end`.
+    /// Gives the next item to its targets before testing the filters.
     fn comes_to(&mut self, each: &Each, walk: &Walk<'_>, way: usize, end: Way) {
-        let got = self.next(walk, end);
-        match (each.slots.as_slice(), got) {
+        match (each.slots.as_slice(), self.next(walk, end)) {
             ([one], got) => self.bind(one, got),
             // There is a name for each thing that is gone through, however they are put together.
             (several, got) if got.count() == several.len() => {
@@ -140,6 +143,7 @@ impl Writer {
             (several, got) => self.bind_parts(several, got),
         }
 
+        self.lines(&each.bindings);
         for condition in &each.conditions {
             let on = self.value(condition);
             self.unless(on, Way::Again(way));
@@ -209,7 +213,7 @@ impl Writer {
             Walk::Entries { of, walk, seen, item } => {
                 self.next_entry((*of, *walk), *seen, item, end)
             }
-            Walk::Beside(all) => Got::Several(all.iter().map(|one| self.next(one, end)).collect()),
+            Walk::Beside(all, strict) => self.zipped(all, *strict, end),
 
             Walk::Numbered { of, number } => {
                 let got = self.next(of, end);
@@ -233,13 +237,6 @@ impl Writer {
                 Got::One(into)
             }
         }
-    }
-
-    /// Adds one to a number, or takes one away.
-    fn moves(&mut self, number: Slot, op: Op) {
-        let one = self.int(1);
-        let next = self.call(Does::Compute(op), vec![number, one], Type::Int);
-        self.put(number, next);
     }
 
     /// The next item of a list, as long as the list has it.

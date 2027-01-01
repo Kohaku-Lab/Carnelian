@@ -71,9 +71,7 @@ fn row(
         Join => of_operator(Op::Add, first, gives)?,
         Repeat => of_operator(Op::Multiply, first, gives)?,
 
-        Negate => negate(first),
-        Not => Contract::of("!{0}"),
-        Truth => Contract::of("{0:truth}"),
+        AddFloat | TotalFloat | Negate | Not | Truth => scalar(does, first)?,
         Compare(sign) => compared(*sign),
         Contains => Contract::of("{contains}").runs(&[Runs::Equals, Runs::Hashes]),
         IsNone { is_not: true } => Contract::of("{0}.is_some()"),
@@ -105,6 +103,18 @@ fn row(
         LetGo => Contract::of("drop({0})").gives(Gives::Nothing),
         HandsOver | Holds => Contract::of("{0}").uses(&[Use::Take]).gives(Gives::New),
         Looks(changes) => looked_at(*changes),
+    })
+}
+
+/// Single-value operations and the two parts of a floating-point total.
+fn scalar(does: &Does, first: &Type) -> Option<Contract> {
+    Some(match does {
+        Does::AddFloat => Contract::of("crn::add_float({0}, {1})"),
+        Does::TotalFloat => Contract::of("crn::total_float({0})"),
+        Does::Negate => negate(first),
+        Does::Not => Contract::of("!{0}"),
+        Does::Truth => Contract::of("{0:truth}"),
+        _ => return None,
     })
 }
 
@@ -150,6 +160,7 @@ fn negate(first: &Type) -> Contract {
 fn compared(sign: Comparison) -> Contract {
     let comparison = Contract::of("{compare}");
     match sign {
+        Comparison::Is | Comparison::IsNot => comparison,
         Comparison::Equal | Comparison::Differs => comparison.runs(&[Runs::Equals]),
         Comparison::In | Comparison::NotIn => comparison.runs(&[Runs::Equals, Runs::Hashes]),
         _ => comparison.runs(&[Runs::Equals, Runs::Orders]),

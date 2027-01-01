@@ -69,6 +69,17 @@ test("what may fail stands out", () => {
   assert.equal(scope(callback, "IoError"), "entity.name.type");
 });
 
+test("fallback after a call is a handler, elsewhere it can be a name", () => {
+  assert.equal(scope("port = int(text) fallback 5", "fallback"), "keyword.control.exception");
+  assert.equal(scope("remove_file(path) fallback pass", "fallback"), "keyword.control.exception");
+  assert.equal(scope("int(t) + 1 fallback -1", "fallback"), "keyword.control.exception");
+  assert.equal(scope("int(t) if ok else a fallback 0", "fallback"), "keyword.control.exception");
+  assert.equal(scope("return fallback(x)", "fallback"), "entity.name.function.call");
+  assert.notEqual(scope("x or fallback", "fallback"), "keyword.control.exception");
+  assert.equal(scope("def fallback():", "fallback"), "entity.name.function");
+  assert.notEqual(scope("return fallback", "fallback"), "keyword.control.exception");
+});
+
 test("declarations have their names", () => {
   assert.equal(scope("def top[T: Ordered](items: list[T]) -> T:", "top"), "entity.name.function");
   assert.equal(scope("enum Event:", "Event"), "entity.name.type.class");
@@ -96,6 +107,16 @@ test("a value in a text is a value", () => {
   assert.equal(scope(line, "\\x00"), "constant.character.escape");
   assert.equal(pieces(line)[0].at(-1).text, ")");
   assert.equal(pieces(line)[0].at(-1).scopes.length, 1);
+});
+
+test("literal prefixes and numbers", () => {
+  assert.equal(scope('Rf"\\{count()!s}"', "count"), "entity.name.function.call");
+  assert.equal(scope('f"{n!s}"', "!s"), "constant.other.conversion");
+  assert.equal(scope('F"\\N{SNOWMAN}"', "\\N{SNOWMAN}"), "constant.character.escape");
+  assert.equal(scope("~5", "~"), "keyword.operator.arithmetic");
+  for (const number of [".5", "5.", "5.e1_0"]) {
+    assert.equal(scope(`x = ${number}`, number), "constant.numeric.float");
+  }
 });
 
 test("one item from an iterator", () => {

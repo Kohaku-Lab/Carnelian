@@ -101,7 +101,7 @@ pub fn check(
     let found = found.into_iter().filter(|one| fixed.iter().all(|other| other.span != one.span));
     let found: Vec<Diagnostic> = found.chain(fixed.iter().cloned()).collect();
 
-    let lends = lent::lends(program, &bodies, &above, &below.lends);
+    let lends = lent::lends(program, &bodies, &above, &below.lends, &summaries);
     let lent = lent::wrong(program, &in_enums, &bodies, &reach, &summaries, &lends);
     let cells = lent::cells(program, file, &bodies, &lends, &reach);
     program.moved = moves::moved(&summaries);
@@ -193,7 +193,8 @@ fn settled(
     loop {
         let mut next = summaries.clone();
         for (name, body) in bodies {
-            let summary = Flow::new(body, reach, &summaries).go().0;
+            let mut summary = Flow::new(body, reach, &summaries).go().0;
+            summary.identities = lent::identities(body, &summaries);
             next.entry(name.clone()).or_default().joins(&summary);
         }
 

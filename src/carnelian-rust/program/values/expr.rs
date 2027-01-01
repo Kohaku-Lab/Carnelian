@@ -248,6 +248,14 @@ pub enum ExprKind {
         yes: Box<Expr>,
         no: Box<Expr>,
     },
+    /// The two arms of an expression with an `except Exception` handler.
+    Fallback {
+        number: usize,
+        yes: Box<Expr>,
+        no: Box<Expr>,
+        errors: Vec<String>,
+        concrete: Vec<(String, Type)>,
+    },
     /// A call that may raise one of `raises`, and what happens then.
     Handled {
         call: Box<Expr>,
@@ -255,8 +263,6 @@ pub enum ExprKind {
         how: Rescue,
         exit: Exit,
     },
-    /// Stands where a value would, and goes away from here instead.
-    Leave(Rescue, Exit),
     /// A function of the language.
     Builtin {
         function: Function,

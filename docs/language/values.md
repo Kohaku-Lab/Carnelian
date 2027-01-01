@@ -1,5 +1,12 @@
 # Names, types and numbers
 
+## Identity
+
+`a is b` asks whether two names refer to the same object. It only makes sense when an object can have several names.
+
+- Use `is` and `is not` with shared class instances, lists, dicts, sets and iterators, including shared items in a `view`.
+- Neither `own` nor `view` gives you a shared object. Use `==` for contents. `is None` still tests for absence.
+
 ## Names and types
 
 A name keeps its type. `cups = 3` infers `int`; `price: float = 3` converts the integer to `3.0`.
@@ -65,6 +72,10 @@ Use `or stop` for a call that can fail.
 | `2 ** 3`, `pow(2, 3)` | `8` |
 | `int(1.9)`, `round(1.9)`, `float(2)` | `1`, `2`, `2.0` |
 
+With three integer arguments `pow(a, b, m)` gives the remainder of the power without building the whole
+power. `pow(2, 3, -5)` is `-2`. A negative exponent uses the inverse: `pow(2, -1, 5)` is `3`. A zero
+modulus or a negative exponent without an inverse stops the program.
+
 `hex(-42)`, `bin(-42)` and `oct(-42)` give `"-0x2a"`, `"-0b101010"` and `"-0o52"`. The sign stands
 before the prefix. These functions take an `int` or a `bigint`.
 
@@ -121,7 +132,9 @@ class Node:
 `bytes([1, 2])` builds bytes from integers. `text.encode()` and `data.decode() or raise` convert UTF-8;
 invalid input raises `ParseError`. `data.hex()` writes hexadecimal digits. `ord` accepts a single byte too.
 
+Write `.5` for `0.5` or `5.` for `5.0`. `+x` leaves a number unchanged.
 Use `&`, `|`, `^`, `<<` and `>>` on integers: `flags & 0b100` selects one bit.
+`~x` flips all bits, like `x ^ -1`. As in other arithmetic, a small integer widens first: `~u8(0)` is `-1`.
 A sized number specifies storage: `u8`, `u16`, `u32`, `u64`, `usize`, `i8`, `i16`, `i32` or `f32`.
 Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before storing the result.
 

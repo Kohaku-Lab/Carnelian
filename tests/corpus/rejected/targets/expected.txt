@@ -1,0 +1,70 @@
+main.crn:17:13: type: `b` is str, and this is int
+   |
+17 |     a = b = 1
+   |             ^
+   = use another name, or give the wider type: b: str | int = ...
+
+main.crn:21:14: type: there are 3 items for 2 names
+   |
+21 |     [a, b] = [2, 3, 4]
+   |              ^^^^^^^^^
+
+main.crn:25:10: type: each item is 1 value here
+   |
+25 |     for [a, b] in [1, 2]:
+   |          ^^^^
+   = a name for each: for a in
+
+main.crn:30:9: type: a starred assignment needs a list or tuple, not int
+   |
+30 |     for a, *others in [1, 2]:
+   |         ^^^^^^^^^^
+   = make a list: list(xs)
+
+main.crn:35:9: type: `p` belongs to the caller, who would see the change
+   |
+35 |     for p.x in [1, 2]:
+   |         ^^^
+   = say so in the first line: mutable p: Box
+   = change one of your own:   own = clone(p)
+
+main.crn:40:24: type: `with` ends something, and int has no end
+   |
+40 |     with (Ctx(1) as a, 2 as b):
+   |                        ^
+
+main.crn:45:21: type: there are 2 names, and the value is one int
+   |
+45 |     with Ctx(1) as (a, b):
+   |                     ^^^^
+
+main.crn:50:20: type: `p` belongs to the caller, who would see the change
+   |
+50 |     with Ctx(1) as p.x:
+   |                    ^^^
+   = say so in the first line: mutable p: Box
+   = change one of your own:   own = clone(p)
+
+main.crn:55:5: type: `xs` belongs to the caller, who would see the change
+   |
+55 |     del xs[0]
+   |     ^^^^^^^^^
+   = say so in the first line: mutable xs: list[int]
+   = change one of your own:   own = clone(xs)
+
+main.crn:59:5: type: `ys` belongs to the caller, who would see the change
+   |
+59 |     del xs[0], ys[0]
+   |     ^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable ys: list[int]
+   = change one of your own:   own = clone(ys)
+
+main.crn:63:20: type: a comprehension cannot change a place outside it; use a for loop
+   |
+63 |     print([p.x for p.x in [1, 2]])
+   |                    ^^^
+
+main.crn:64:22: type: a comprehension cannot change a place outside it; use a for loop
+   |
+64 |     print([xs[0] for xs[0] in [1, 2]])
+   |                      ^^^^^

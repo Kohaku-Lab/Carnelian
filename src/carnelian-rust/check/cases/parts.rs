@@ -132,14 +132,8 @@ impl Checker {
 
             (CaseKind::Made { path, .. }, _) => {
                 let path: Vec<&str> = path.iter().map(|name| name.text.as_str()).collect();
-                if let [owner, name] = path.as_slice() {
-                    let of = self.taken_type(owner).and_then(|path| self.type_at(path));
-                    if of.is_some_and(|one| one.constants.contains_key(*name)) {
-                        let message = "a Rust constant cannot be used as a case".to_owned();
-                        let write = format!("case value if value == {owner}.{name}:");
-                        self.wrong_type(case.span, message, "compare it instead", write);
-                        return self.nameless(case, found);
-                    }
+                if self.constant_case(&path, case.span) {
+                    return self.nameless(case, found);
                 }
 
                 self.other_case(case, &format!("`{}`", path.join(".")), ty, found)
@@ -150,6 +144,28 @@ impl Checker {
             }
             _ => self.nameless(case, found),
         }
+    }
+
+    /// Reports a class or Rust constant used as a `match` case, which needs a guard instead.
+    fn constant_case(&mut self, path: &[&str], span: crate::source::Span) -> bool {
+        let [owner, name] = path else { return false };
+        let full = self.full(owner);
+
+        if self.class_consts.contains_key(&(full, (*name).to_owned())) {
+            let message = "matching a class constant in `case` is not supported yet".to_owned();
+            let write = format!("case value if value == {owner}.{name}:");
+            self.wrong_type(span, message, "compare it in a guard instead", write);
+            return true;
+        }
+
+        let of = self.taken_type(owner).and_then(|path| self.type_at(path));
+        if of.is_some_and(|one| one.constants.contains_key(*name)) {
+            let message = "a Rust constant cannot be used as a case".to_owned();
+            let write = format!("case value if value == {owner}.{name}:");
+            self.wrong_type(span, message, "compare it instead", write);
+            return true;
+        }
+        false
     }
 
     /// A name for the whole value, which then means the same thing.

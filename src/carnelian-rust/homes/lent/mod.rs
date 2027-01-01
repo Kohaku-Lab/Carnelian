@@ -25,6 +25,7 @@ pub use guests::guests;
 pub use holding::doubles;
 pub use parts::fixed::Fixed;
 pub use staying::{lends, Lends};
+pub use views::identity::identities;
 
 use crate::diagnostics::Diagnostic;
 use crate::homes::lent::parts::{fixed, places};
@@ -49,7 +50,8 @@ pub fn wrong(
     summaries: &Summaries,
     lends: &Lends,
 ) -> Vec<Diagnostic> {
-    let views = bodies.iter().zip(fixed).flat_map(|((_, body), one)| views::kept(body, lends, one));
+    let pairs = bodies.iter().zip(fixed);
+    let views = pairs.flat_map(|((_, body), one)| views::kept(body, lends, one, summaries));
     let twice = bodies.iter().flat_map(|(_, body)| twice::twice(body, reach, summaries));
     let mixed = places::mixed(program, bodies, reach, lends);
     views.chain(twice).chain(mixed).chain(waiting::waits(bodies, reach, summaries)).collect()

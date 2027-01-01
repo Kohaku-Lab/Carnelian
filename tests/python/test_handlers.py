@@ -1,4 +1,4 @@
-"""Ordinary `or` tests truth. Error handlers act on failures and missing values."""
+"""Ordinary `or` tests truth. Error handlers act only on failures."""
 
 from pathlib import Path
 
@@ -19,20 +19,18 @@ def lookup(n: int) -> int | None raise Missing:
 """
 
 
-def test_one_layer_at_a_time(tmp_path: Path):
-    """Zero, False and empty values survive; a single handler leaves a successful None intact."""
+def test_failure_only(tmp_path: Path):
+    """Zero and a successful None survive; only a failure takes the handler."""
     program = LOOKUP + """
 
 def require(n: int) -> int raise Missing:
-    return lookup(n) or raise or raise Missing("absent")
+    found = lookup(n) or raise
+    if found is None:
+        raise Missing("absent")
+    return found
 
 
 def main():
-    print({"a": 0}.get("a") or stop)
-    print({"a": False}.get("a") or stop)
-    print(repr({"a": ""}.get("a") or stop))
-    rows: dict[str, list[int]] = {"a": []}
-    print(rows.get("a") or stop)
     print(lookup(0) or stop)
     print((int("0") or stop) or 5)
     for ok in [True, False]:
@@ -47,8 +45,7 @@ def main():
     ran = carnelian("run", "shop.crn", folder=tmp_path)
     assert ran.returncode == 0, ran.stderr
     assert ran.stdout == (
-        "0\nFalse\n''\n[]\nlookup 0\nNone\n5\n9\n1\n"
-        "lookup 1\n0\nlookup 0\nabsent\nlookup -1\nfailed\n"
+        "lookup 0\nNone\n5\n9\n1\n" "lookup 1\n0\nlookup 0\nabsent\nlookup -1\nfailed\n"
     )
 
 
@@ -58,8 +55,9 @@ def main():
         ('name or raise Missing("empty")', 'if not name:\n    raise Missing("empty")'),
         ('n > 0 or raise Missing("bad")', 'if not n > 0:\n    raise Missing("bad")'),
         ("name or stop", "assert name"),
-        ('{"a": 1}.get("a") or raise', "or raise Missing("),
-        ("lookup(n) or raise", "(lookup(n) or raise) or raise Missing("),
+        ('{"a": 1}.get("a") or raise', "if found is None:"),
+        ("lookup(n) or raise", "assert found is not None"),
+        ('lookup(n) or (raise Missing("x"))', "syntax:"),
         ("int(name) or stop or 5", "(int(name) or stop) or 5"),
     ],
 )
@@ -70,3 +68,71 @@ def test_invalid_handler(tmp_path: Path, text: str, hint: str):
     wrong = carnelian("check", "bad.crn", folder=tmp_path)
     assert wrong.returncode == 1, wrong.stderr
     assert hint in wrong.stderr
+
+
+@pytest.mark.parametrize(
+    ("left", "grouped"),
+    [("a or b", "(a or b)"), ("a and b", "(a and b)"), ("a if ok else b", "(a if ok else b)")],
+)
+def test_whole_test(tmp_path: Path, left: str, grouped: str):
+    """Negating a compound value keeps its grouping when the repair is pasted back."""
+    first = LOOKUP + "\n\ndef test(a: str, b: str, ok: bool) raise Missing:\n"
+    file = tmp_path / "bad.crn"
+    file.write_text(first + f'    {left} or raise Missing("empty")\n', encoding="utf-8")
+    wrong = carnelian("check", file.name, folder=tmp_path)
+    assert wrong.returncode == 1, wrong.stderr
+    hint = f'if not {grouped}:\n    raise Missing("empty")'
+    assert hint in wrong.stderr
+    file.write_text(first + "    " + hint.replace("\n", "\n    ") + "\n", encoding="utf-8")
+    fixed = carnelian("check", file.name, folder=tmp_path)
+    assert fixed.returncode == 0, fixed.stderr
+
+
+@pytest.mark.parametrize(
+    "value", ['{"a": 0}.get("a")', "(lookup(n) or raise)", "(lookup(n) or stop)"]
+)
+@pytest.mark.parametrize(
+    ("handler", "guard"),
+    [
+        ("stop", "assert found is not None"),
+        ('raise Missing("lost")', 'if found is None:\n    raise Missing("lost")'),
+    ],
+)
+def test_optional_result(tmp_path: Path, value: str, handler: str, guard: str):
+    """The suggested test keeps the optional result and narrows it before use."""
+    first = LOOKUP + "\n\ndef require(n: int) -> int raise Missing:\n    "
+    file = tmp_path / "bad.crn"
+    file.write_text(first + f"return {value} or {handler}\n", encoding="utf-8")
+    wrong = carnelian("check", file.name, folder=tmp_path)
+    assert wrong.returncode == 1 and "cannot fail" in wrong.stderr, wrong.stderr
+    repair = f"found = {value.strip('()') if value.startswith('(') else value}\n{guard}"
+    assert repair in wrong.stderr
+    file.write_text(
+        first + repair.replace("\n", "\n    ") + "\n    return found\n", encoding="utf-8"
+    )
+    fixed = carnelian("check", file.name, folder=tmp_path)
+    assert fixed.returncode == 0, fixed.stderr
+
+
+@pytest.mark.parametrize(
+    ("expression", "repair"),
+    [
+        ("None or stop", 'assert False, "missing value"'),
+        ('None or raise Missing("x")', 'raise Missing("x")'),
+        ("print(int(s) or stop or 5 or 6)", "(int(s) or stop) or 5 or 6"),
+    ],
+)
+def test_direct_repair(tmp_path: Path, expression: str, repair: str):
+    """An unconditional action needs no handler; a trailing or keeps all operands."""
+    first = LOOKUP + "\n\ndef test(s: str) raise Missing:\n    "
+    file = tmp_path / "bad.crn"
+    file.write_text(first + expression + "\n", encoding="utf-8")
+    wrong = carnelian("check", file.name, folder=tmp_path)
+    assert wrong.returncode == 1 and repair in wrong.stderr, wrong.stderr
+    if expression.startswith("None"):
+        assert "always `None`" in wrong.stderr
+    else:
+        repair = f"print({repair})"
+    file.write_text(first + repair + "\n", encoding="utf-8")
+    fixed = carnelian("check", file.name, folder=tmp_path)
+    assert fixed.returncode == 0, fixed.stderr

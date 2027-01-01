@@ -1,6 +1,7 @@
 //! The words in a template that depend on the types or the operation's other arguments.
 
 mod edits;
+mod identity;
 mod kinds;
 mod lent;
 mod questions;

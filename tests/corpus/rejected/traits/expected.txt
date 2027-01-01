@@ -117,3 +117,4 @@ main.crn:103:14: type: `shapes` is list[any Shape], and this is list[Circle]
     |
 103 |     shapes = circles
     |              ^^^^^^^
+    = use another name, or give the wider type: shapes: list[any Shape] | list[Circle] = ...

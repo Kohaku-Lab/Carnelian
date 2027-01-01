@@ -106,7 +106,7 @@ fn simple(value: &Expr, ty: &TypeName) -> bool {
         | ExprKind::Bytes(_)
         | ExprKind::Bool(_)
         | ExprKind::None => true,
-        ExprKind::Negate(one) => matches!(one.kind, ExprKind::Int(_) | ExprKind::Float(_)),
+        ExprKind::Unary(_, one) => matches!(one.kind, ExprKind::Int(_) | ExprKind::Float(_)),
 
         _ if ty.or_none => false,
         ExprKind::List(items) | ExprKind::Set(items) => items.is_empty(),
@@ -132,7 +132,7 @@ fn written(value: &Expr) -> bool {
         | ExprKind::Set(_)
         | ExprKind::Tuple(_)
         | ExprKind::Dict(_)
-        | ExprKind::Negate(_) => value.children().into_iter().all(written),
+        | ExprKind::Unary(..) => value.children().into_iter().all(written),
         ExprKind::Call { callee, args } => {
             matches!(&callee.kind, ExprKind::Name(name) if name == "set") && args.is_empty()
         }
