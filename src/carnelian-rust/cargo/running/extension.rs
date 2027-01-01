@@ -11,7 +11,7 @@ use crate::cargo::crates::{needs_project, Crates, ONLY_THERE};
 use crate::cargo::running::linked::{linked, Linked};
 use crate::cargo::running::project::{Makes, Project};
 use crate::cargo::running::together::{settle, together, Checked, Shared, Together};
-use crate::diagnostics::render;
+use crate::diagnostics::{render, Diagnostic};
 
 /// An extension module.
 pub struct Extension {
@@ -70,15 +70,20 @@ fn rust_of(
 
     let mut all: Vec<_> = checked.iter_mut().map(|(_, ready)| ready).collect();
     for (at, found) in settle(&mut all, false) {
-        found.iter().for_each(|error| wrong += &render(error, &all[at].file));
+        refuse(&checked[at].0, &found, left_out, &mut wrong);
+    }
+
+    // Without such a file there may be nothing wrong with the others.
+    if wrong.is_empty() && noted.iter().any(|path| left_out.contains(path)) {
+        users_too(&uses, left_out);
+        return rust_of(path, root, crates, left_out);
     }
 
     let mut made = Vec::new();
-    for one in checked {
-        let path = one.0.path.clone();
-        match lowered(one, &mut shared, &mut wrong) {
-            Some(one) => made.push(one),
-            None => _ = left_out.insert(path),
+    for (one, ready) in checked {
+        match lowered(&one, ready, &mut shared) {
+            Ok(one) => made.push(one),
+            Err(found) => refuse(&one, &found, left_out, &mut wrong),
         }
     }
     if !wrong.is_empty() {
@@ -115,14 +120,24 @@ fn read(
 
         match Checked::read(&one.path, &one.file, crates) {
             Ok(ready) => checked.push((one, ready)),
-            Err(found) if one.is_needed => {
-                let said = found.iter().map(|why| format!("{}\n", render(why, &one.file)));
-                wrong.extend(said);
-            }
-            Err(_) => _ = left_out.insert(one.path),
+            Err(found) => refuse(&one, &found, left_out, wrong),
         }
     }
     Ok(checked)
+}
+
+/// Says what is wrong with a file that is needed. Any other goes to those `left_out`.
+fn refuse(
+    one: &Linked,
+    found: &[Diagnostic],
+    left_out: &mut BTreeSet<PathBuf>,
+    wrong: &mut String,
+) {
+    if one.is_needed {
+        wrong.extend(found.iter().map(|why| format!("{}\n", render(why, &one.file))));
+    } else {
+        left_out.insert(one.path.clone());
+    }
 }
 
 /// Adds each file that uses one of those `left_out`, over any number of files between them.
@@ -136,24 +151,11 @@ fn users_too(uses: &[(PathBuf, BTreeSet<PathBuf>)], left_out: &mut BTreeSet<Path
     }
 }
 
-/// The Rust of one of them. What is wrong is added, if somebody needs the file.
-fn lowered(
-    (one, mut ready): (Linked, Checked),
-    shared: &mut Shared,
-    wrong: &mut String,
-) -> Option<Made> {
-    let module = match shared.lower_module(&mut ready.program, &one.file, false) {
-        Ok(module) => module,
-        Err(found) => {
-            if one.is_needed {
-                found.iter().for_each(|error| *wrong += &render(error, &one.file));
-            }
-            return None;
-        }
-    };
-
+/// The Rust of one of them, or what is wrong with it.
+fn lowered(one: &Linked, mut ready: Checked, shared: &mut Shared) -> Result<Made, Vec<Diagnostic>> {
+    let module = shared.lower_module(&mut ready.program, &one.file, false)?;
     let rust = crate::rust(&module, &one.file);
-    Some(Made { path: one.path, rust, is_open: module.python.is_some(), doc: module.doc })
+    Ok(Made { path: one.path.clone(), rust, is_open: module.python.is_some(), doc: module.doc })
 }
 
 /// Builds the Rust of files, unless the same was built before.

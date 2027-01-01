@@ -336,6 +336,63 @@ def test_what_uses_a_file_that_is_left_out_is_left_out_too(folder: Path, more: d
         assert "E0433" not in wrong.stderr
 
 
+ANIMALS = """
+class Animal:
+    name: str
+    tags: list[str] = []
+
+    def all_tags(self) -> list[str]:
+        return ["new"]
+"""
+
+# What it gives others have, too. That is wrong where somebody changes what the class above gives.
+DOGS = """
+from .animals import Animal
+
+class Dog(Animal):
+    def all_tags(self) -> list[str]:
+        return self.tags
+"""
+
+TAGGED = """
+from .animals import Animal
+
+def tagged(one: Animal):
+    tags = one.all_tags()
+    tags.append("x")
+"""
+
+TOP = """
+from .animals import Animal
+
+export top to python
+
+def top() -> str:
+    return Animal("a").name
+"""
+
+EVERY = """
+from .dogs import Dog
+from .tagged import tagged
+
+export every to python
+
+def every() -> int:
+    tagged(Dog("a"))
+    return 1
+"""
+
+
+def test_a_class_below_that_nobody_needs_may_give_more(folder: Path):
+    """This is found once all files are read, and the same rule holds."""
+    write(folder, animals=ANIMALS, dogs=DOGS, tagged=TAGGED, top=TOP, every=EVERY)
+    assert said(folder, "import top; print(top.top())")[0] == "a"
+
+    wrong = python(folder, "import every")
+    assert wrong.returncode == 1
+    assert "`all_tags` gives something that others have" in wrong.stderr
+
+
 def test_a_file_without_an_export_says_how(folder: Path):
     write(folder, shop="def size() -> int:\n    return 3\n")
     ran = python(folder, "import shop")
