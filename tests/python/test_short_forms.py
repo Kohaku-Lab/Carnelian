@@ -302,6 +302,8 @@ def main():
 def test_ellipsis_statement(tmp_path: Path):
     """An ellipsis stands for an empty statement, not a value."""
     program = "def main():\n    ...\n    print(1)\n"
+    classes = "class Empty:\n    ...\n\nclass Bad(Exception):\n    ...\n\n"
+    matches_python(tmp_path, classes + program)
     matches_python(tmp_path, program)
     code, _, error = run(tmp_path, program.replace("...", "x = ..."))
     assert code == 1 and "main.crn:2:" in error, error

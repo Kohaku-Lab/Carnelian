@@ -38,9 +38,14 @@ impl Parser {
         Ok(Stmt { kind, span })
     }
 
+    /// An empty statement or a placeholder in a class body.
+    pub fn eat_pass(&mut self) -> bool {
+        self.eat_word("pass") || self.eat_mark("...")
+    }
+
     /// Reads what a line without a block does, up to its end.
     fn simple(&mut self) -> Parsed<StmtKind> {
-        if self.eat_word("pass") || self.eat_mark("...") {
+        if self.eat_pass() {
             return Ok(StmtKind::Pass);
         }
         if self.eat_word("break") {

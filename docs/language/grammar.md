@@ -41,10 +41,10 @@ enum      = [ derive ] "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] enum-memb
 enum-member = variant | NAME "=" values NEWLINE | class-method ;
 variant   = NAME [ "(" variable { "," variable } [ "," ] ")" ] NEWLINE ;
 class     = [ derive ] ( "class" | "struct" ) NAME [ generics ] [ "(" type { "," type } ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
-member    = "pass" NEWLINE | variable NEWLINE | NAME "=" values NEWLINE | class-method ;
+member    = empty NEWLINE | variable NEWLINE | NAME "=" values NEWLINE | class-method ;
 trait     = "trait" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] promise { promise } { method } DEDENT ;
-implement = "implement" type ":" NEWLINE INDENT ( "pass" NEWLINE | class-method { class-method } ) DEDENT
-          | "implement" type "for" type ":" NEWLINE INDENT ( "pass" NEWLINE | method { method } ) DEDENT ;
+implement = "implement" type ":" NEWLINE INDENT ( empty NEWLINE | class-method { class-method } ) DEDENT
+          | "implement" type "for" type ":" NEWLINE INDENT ( empty NEWLINE | method { method } ) DEDENT ;
 class-method = method
              | "@staticmethod" NEWLINE function
              | "@classmethod" NEWLINE [ "async" ] "def" NAME [ generics ] "(" "cls" [ "," parameter { "," parameter } ] ")" head body ;
@@ -78,7 +78,8 @@ inner-star = "**" NAME [ ":" type ] | "*" ( NAME [ ":" type ] | "," open ) { ","
 open      = NAME [ "=" value ] | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;
-line      = "pass" | "..." | "break" | "continue" | "return" [ values ] | "yield" ( values | "from" value )
+empty     = "pass" | "..." ;
+line      = empty | "break" | "continue" | "return" [ values ] | "yield" ( values | "from" value )
           | "raise" [ value [ "from" value ] ]
           | "del" deletions | "assert" value [ "," value ]
           | NAME ":" type [ "=" values ] | targets "=" { targets "=" } values
