@@ -4,7 +4,7 @@
 
 use crate::contracts::Use;
 use crate::homes::{too_long, Reach, Uses, Want};
-use crate::program::CellView;
+use crate::program::{CellView, Comparison};
 use crate::source::SourceFile;
 use crate::steps::{Body, Does, Line, Slot, Step};
 use crate::types::builtins::{Function, Method};
@@ -22,11 +22,20 @@ pub fn unfit(body: &Body, lines: &[&Line], view: &mut CellView, reach: &Reach, f
     let is_whole = |line: &&&Line| is_whole(body, &line.step, view);
     let is_part = |line: &&&Line| is_part(body, lines, &line.step, view);
 
+    let identity = lines.iter().find_map(|line| {
+        let Step::Call { does: Does::Compare(Comparison::Is | Comparison::IsNot), args, .. } =
+            &line.step
+        else {
+            return None;
+        };
+        let asks = args.iter().any(|slot| view.items.contains(slot));
+        asks.then_some((line.span, "needs an item's shared identity"))
+    });
     let whole = lines.iter().find(is_whole).map(|line| (line.span, WHOLE));
     let part = || lines.iter().find(is_part).map(|line| (line.span, PART));
     let name = || too_long(body, reach, view).map(|span| (span, NAME));
 
-    let found = whole.or_else(part).or_else(name);
+    let found = identity.or(whole).or_else(part).or_else(name);
     view.unfit = found.map(|(at, why)| (view.id.1.clone(), file.place(at.start).line, why));
 }
 

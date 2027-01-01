@@ -5,11 +5,16 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use crate::check::cases::objects::Object;
+use crate::check::checker::Checker;
 use crate::program::Case;
 use crate::types::Type;
 
-/// What each variant of an enum holds, by the name of the enum.
-pub type Variants = HashMap<String, Vec<(String, Vec<Type>)>>;
+/// The constructors and class hierarchy visible to this match.
+pub struct Variants<'a> {
+    pub enums: HashMap<String, Vec<(String, Vec<Type>)>>,
+    pub checker: &'a Checker,
+}
 
 /// A way to make a value.
 #[derive(Clone, Debug, PartialEq)]
@@ -22,6 +27,8 @@ enum Way {
     Only,
     /// The only constructor of a Rust tuple struct and its field types.
     Wrapped(String, Vec<Type>),
+    /// The class and fields tested by one alternative.
+    Object(Object),
     /// One of an enum, with the number of its parts.
     Variant(String, usize),
     /// A number or a text that a case names, as it is written.
@@ -113,6 +120,16 @@ fn ways(rows: &[Row], want: &Row, ty: &Type, variants: &Variants) -> Vec<Way> {
         Type::Maybe(_) => return vec![Way::Nothing, Way::Some],
         Type::Tuple(_) => return vec![Way::Only],
 
+        Type::Class(..) => {
+            let mut ways = Vec::new();
+            each_side(want[0], &mut |part| {
+                if let Some(object) = Object::of(variants.checker, ty, part) {
+                    ways.push(Way::Object(object));
+                }
+            });
+            return ways;
+        }
+
         Type::Enum(_) | Type::Rust(_) if variants_of(ty, variants).is_some() => {
             let all = variants_of(ty, variants).into_iter().flatten();
             return all
@@ -129,7 +146,11 @@ fn ways(rows: &[Row], want: &Row, ty: &Type, variants: &Variants) -> Vec<Way> {
         _ => {}
     }
 
-    // Lists that are longer than every case says are all the same.
+    lengths_and_literals(rows, want, ty)
+}
+
+/// The lengths or literal values that the patterns distinguish.
+fn lengths_and_literals(rows: &[Row], want: &Row, ty: &Type) -> Vec<Way> {
     let mut named = BTreeSet::new();
     let mut longest = None;
     for row in rows.iter().chain([want]) {
@@ -150,8 +171,8 @@ fn ways(rows: &[Row], want: &Row, ty: &Type, variants: &Variants) -> Vec<Way> {
 /// The variants of an enum from a source file or a Rust crate.
 fn variants_of<'a>(ty: &Type, variants: &'a Variants) -> Option<&'a Vec<(String, Vec<Type>)>> {
     match ty {
-        Type::Enum(of) => variants.get(&of.name),
-        Type::Rust(of) => variants.get(&of.path),
+        Type::Enum(of) => variants.enums.get(&of.name),
+        Type::Rust(of) => variants.enums.get(&of.path),
         _ => None,
     }
 }
@@ -180,6 +201,7 @@ fn written(case: &Case) -> Option<String> {
 fn parts_of(way: &Way, ty: &Type, variants: &Variants) -> Vec<Type> {
     match (way, ty) {
         (Way::Some, Type::Maybe(inner)) => vec![(**inner).clone()],
+        (Way::Object(object), _) => object.types(),
         (Way::Only, Type::Tuple(parts)) | (Way::Wrapped(_, parts), _) => parts.clone(),
         (Way::Variant(name, _), _) => {
             let mut all = variants_of(ty, variants).into_iter().flatten();
@@ -200,6 +222,10 @@ fn made<'a>(row: &Row<'a>, way: &Way, count: usize) -> Vec<Row<'a>> {
             (Case::Bool(true), Way::True) | (Case::Bool(false), Way::False) => Some(vec![]),
             (Case::Nothing, Way::Nothing) => Some(vec![]),
             (Case::Some(inner), Way::Some) => Some(vec![inner]),
+
+            (Case::Object { target, fields }, Way::Object(object)) => {
+                object.parts(target.as_ref(), fields)
+            }
             (Case::Tuple(parts), Way::Only) | (Case::Wrapped { parts, .. }, Way::Wrapped(..)) => {
                 Some(parts.iter().collect())
             }
@@ -260,6 +286,6 @@ fn say(way: &Way, parts: &[String], ty: &Type) -> String {
             let all: Vec<&str> = parts.iter().map(String::as_str).chain(["*_"]).collect();
             format!("[{}]", all.join(", "))
         }
-        Way::Other => "_".to_owned(),
+        Way::Object(_) | Way::Other => "_".to_owned(),
     }
 }

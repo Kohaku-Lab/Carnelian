@@ -17,6 +17,7 @@ impl Checker {
         }
 
         match op {
+            Comparison::Is | Comparison::IsNot => return self.identity(op, left, right, span),
             Comparison::In => return self.contained(left, right, span),
             Comparison::NotIn => {
                 let kind = self.contained(left, right, span);
@@ -60,12 +61,8 @@ impl Checker {
     fn as_cases(&mut self, left: Expr, right: Expr) -> (Expr, Expr) {
         let (a, b) = (&left.ty, &right.ty);
         let optional = matches!(a, Type::Maybe(_)) || matches!(b, Type::Maybe(_));
-        if a == b
-            || !optional
-                && a.union().is_none()
-                && b.union().is_none()
-                && !matches!((a, b), (Type::Class(..), Type::Class(..)))
-        {
+        let classes = matches!((a, b), (Type::Class(..), Type::Class(..)));
+        if a == b || !optional && !classes && a.union().is_none() && b.union().is_none() {
             return (left, right);
         }
 
@@ -141,13 +138,10 @@ impl Checker {
                 self.wrong_type(span, message, "compare the values inside", write);
             }
 
-            (Type::Param(one), Type::Param(other)) if one.name == other.name => {
-                let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
-                let bound = if is_equality { "Equal" } else { "Ordered" };
-                let write = format!("[{}: {bound}]", one.name);
-                self.wrong_type(span, message, "say that it can", write);
-            }
-            _ => self.wrong(Kind::Type, span, message),
+            _ => match self.bound_for(op, left).filter(|_| left == right) {
+                Some(bound) => self.wrong_type(span, message, "say that it can", bound),
+                None => self.wrong(Kind::Type, span, message),
+            },
         }
     }
 

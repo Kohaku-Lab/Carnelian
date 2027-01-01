@@ -26,6 +26,8 @@ between braces, as in `f"{price:>{width}.{digits}f}"`. These inner braces take n
 `TEMPLATE` starts with `t` and uses single or triple quotes. It has the same braces as `FORMAT`,
 but a value stands alone between them, as in `t"<p>{name}</p>"`.
 `RUST` is lines that are deeper than the one above them, and nobody looks into them.
+In `part-case`, `NAME parts` can match a class. Use its fields in declaration order, by name, or both
+(`case Point(a, y=2):`). `case Point():` tests the class alone.
 
 ```ebnf
 module    = [ TEXT NEWLINE ] { import } { export } { class | enum | function | constant | alias | trait | implement } ;
@@ -114,7 +116,7 @@ parts     = "(" [ case { "," case } { "," NAME "=" case } | NAME "=" case { "," 
 
 value     = handled ;
 handled   = choice { rescue } ;
-rescue    = "or" "raise" [ part ] | "or" "stop" ;
+rescue    = "or" "raise" [ part ] | "or" "stop" | "fallback" ( choice | "pass" ) ;
 choice    = either [ "if" either "else" choice ] | lambda ;
 lambda    = "lambda" [ lambda-params [ "," ] ] ":" value ;
 lambda-params = untyped { "," untyped } [ "," lambda-star ] | lambda-star ;
@@ -123,7 +125,7 @@ untyped   = NAME [ "=" value ] ;
 either    = both { "or" both } ;
 both      = inverse { "and" inverse } ;
 inverse   = compared | "not" inverse ;
-compared  = bits ( { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) bits } | "is" [ "not" ] "None" ) ;
+compared  = bits { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" | "is" [ "not" ] ) bits } ;
 
 bits      = differ { "|" differ } ;
 differ    = shared { "^" shared } ;

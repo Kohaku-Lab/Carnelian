@@ -20,6 +20,8 @@ pub enum Comparison {
     GreaterOrEqual,
     In,
     NotIn,
+    Is,
+    IsNot,
 }
 
 impl Comparison {
@@ -44,6 +46,8 @@ impl Comparison {
             Comparison::GreaterOrEqual => ">=",
             Comparison::In => "in",
             Comparison::NotIn => "not in",
+            Comparison::Is => "is",
+            Comparison::IsNot => "is not",
         }
     }
 }
@@ -57,4 +61,6 @@ pub enum Rescue {
     Other(Box<Expr>),
     /// `or stop`: the program ends here.
     Stop,
+    /// A replacement value on failure, or an empty handler for `fallback pass`.
+    Fallback(Option<Box<Expr>>),
 }

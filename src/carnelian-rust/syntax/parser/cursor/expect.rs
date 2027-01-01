@@ -53,6 +53,12 @@ impl Parser {
             return Ok(());
         }
 
+        if self.is_mark(";") {
+            let message = "write one statement per line without `;`";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+            return self.fail(wrong.or("put each statement on its own line", "a = 1"));
+        }
+
         let said = self.here().kind.say();
         self.fail_here(format!("the line should end here, and goes on with {said}"))
     }

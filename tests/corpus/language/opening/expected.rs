@@ -411,10 +411,7 @@ pub fn found(path: &str, other: &str, word: &str) -> String {
             }
         };
         match failed {
-            Failed1::IoError(error) => {
-                let _error: String = error.to_string();
-                break;
-            }
+            Failed1::IoError(_error) => break,
         }
     }
     "nowhere".to_owned()

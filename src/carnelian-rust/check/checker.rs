@@ -110,7 +110,8 @@ pub struct Checker {
     /// Classes needing record conversions, cross-file `Repr`, type tests, or Serde collections.
     pub records: BTreeSet<(String, Direction)>,
     pub repr_classes: BTreeSet<String>,
-    pub shown_args: BTreeSet<Type>,
+    pub shown_args: BTreeSet<(String, Type)>,
+    pub compared_args: BTreeSet<(String, Type)>,
     pub tests_types: bool,
     pub serde_collections: bool,
     /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.
@@ -253,8 +254,6 @@ pub struct Checker {
     pub local_params: HashMap<VarId, Vec<Param>>,
     /// The type of such a parameter, by its place, as soon as a use of the function told it.
     pub told: HashMap<usize, Type>,
-    /// Whether the next object that is made stands behind a `raise`.
-    pub is_raising: bool,
 }
 
 impl Checker {

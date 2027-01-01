@@ -90,6 +90,14 @@ impl Parser {
             return Ok(Arg { name: None, value: self.unpacked(dict)? });
         }
 
+        if let Kind::Word(name) = &self.here().kind {
+            if !is_keyword(name) && self.tokens[self.at + 1].kind == Kind::Mark(":=") {
+                let message = "`:=` must be the first value tested by `if`, `elif` or `while`";
+                let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+                return self.fail(wrong.or("give it a line of its own", format!("{name} = ...")));
+            }
+        }
+
         let is_named = matches!(&self.here().kind, Kind::Word(word) if !is_keyword(word))
             && self.tokens[self.at + 1].kind == Kind::Mark("=");
         if !is_named {

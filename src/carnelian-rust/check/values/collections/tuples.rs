@@ -25,7 +25,7 @@ impl Checker {
             return (ExprKind::Tuple(Vec::new()), Type::Tuple(Vec::new()));
         }
         if parts.is_empty() {
-            self.wrong(Kind::Type, span, "a tuple holds at least one value");
+            self.wrong(Kind::Type, span, "empty tuples `()` are not supported yet");
             return self.broken();
         }
 
@@ -254,7 +254,8 @@ impl Checker {
     /// Checks that a tuple does not hold more than anybody can tell apart.
     pub fn fits_in_tuple(&mut self, count: usize, span: Span) {
         if count > MOST {
-            let message = format!("a tuple holds up to {MOST} values, and this would be {count}");
+            let message =
+                format!("a tuple holds up to {MOST} values so far, and this would be {count}");
             self.wrong_type(span, message, "give them names", "class Name:".to_owned());
         }
     }

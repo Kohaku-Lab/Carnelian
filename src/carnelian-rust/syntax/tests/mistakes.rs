@@ -8,7 +8,7 @@ fn what_is_not_there_yet_is_said() {
 
     assert_eq!(first("[a for a in b for c d]"), "`in` is missing after the name for each item");
     assert_eq!(first("f() = 1"), "only a name, a field or an item can be given a value");
-    assert_eq!(first("a is b"), "`is` asks for the same place, and a value has no place here");
+    assert!(mistakes("def f():\n    a is b is not None\n").0.is_empty());
     assert_eq!(first("f(a=1, 2)"), "this comes after an argument with a name, and has none");
 }
 

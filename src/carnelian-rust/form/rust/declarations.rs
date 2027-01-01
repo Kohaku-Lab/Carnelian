@@ -118,6 +118,10 @@ pub struct Abilities {
     pub is_plain: bool,
     /// Whether the program says when two are equal.
     pub says_equal: bool,
+    /// Whether that takes two objects wherever they stand.
+    pub equals_in_place: bool,
+    /// The open types with what a comparison of the fields needs of them, where Rust would ask for something else.
+    pub equal_bounds: Option<String>,
     /// What tells two objects apart, for a pointer. The same one is equal to itself wherever it is kept.
     pub place: Option<&'static str>,
     /// Open types copied by the equality method.
@@ -132,6 +136,8 @@ pub struct Abilities {
     pub says_at_most: bool,
     pub says_text: bool,
     pub says_repr: bool,
+    /// Whether that takes an object wherever it stands.
+    pub says_in_place: bool,
     /// Whether this is about the handle for any kind of a class.
     pub is_kin: bool,
     pub span: Span,

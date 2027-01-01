@@ -99,6 +99,17 @@ impl Plain<'_> {
     /// An error with its cause, which is the one in the place of the error that came, if there is one.
     fn caused(&mut self, line: &Line, args: &[Slot]) -> Expr {
         let ty = self.body.slots[args[0]].ty.key().unwrap_or_default();
+        if args.len() == 1 {
+            let value = self.given(line, 0);
+            let mut classes = self.program.classes.iter().chain(&self.program.others);
+            let class = classes.find(|one| one.name.path == ty);
+            let inherited = class.is_some_and(|one| self.program.inherited_cause(one));
+            if !self.program.changes_cause(ty) && !inherited {
+                return value;
+            }
+            return value.method("__set_cause", vec![Expr::name("None")]);
+        }
+
         let (pointer, kept) = match self.program.causes.local.contains_key(ty) {
             true => ("std::rc::Rc::new", "__local_cause"),
             false => ("std::sync::Arc::new", "__cause"),

@@ -123,8 +123,8 @@ fn simple(line: &Stmt) -> String {
         StmtKind::Yield(item) => format!("yield {}", bare(item)),
         StmtKind::Return(None) => "return".to_owned(),
         StmtKind::Return(Some(given)) => format!("return {}", bare(given)),
-        StmtKind::Raise { error: Expr { kind: ExprKind::None, .. }, .. } => "raise".to_owned(),
-        StmtKind::Raise { error, cause } => {
+        StmtKind::Raise { error: None, .. } => "raise".to_owned(),
+        StmtKind::Raise { error: Some(error), cause } => {
             let cause =
                 cause.as_ref().map_or(String::new(), |one| format!(" from {}", value(one, 0)));
             format!("raise {}{cause}", value(error, 0))

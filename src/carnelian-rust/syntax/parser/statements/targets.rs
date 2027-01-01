@@ -86,7 +86,7 @@ impl Parser {
             .iter()
             .enumerate()
             .skip(self.at)
-            .take_while(|(_, t)| t.kind != Kind::Newline)
+            .take_while(|(_, t)| !matches!(t.kind, Kind::Newline | Kind::Mark(";")))
             .filter_map(move |(at, token)| {
                 match token.kind {
                     Kind::Mark("(" | "[" | "{") => depth += 1,

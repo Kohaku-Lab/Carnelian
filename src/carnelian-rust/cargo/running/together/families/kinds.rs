@@ -19,6 +19,8 @@ pub struct Families {
     errors: ClassRequests,
     /// The errors that get a cause in some file.
     caused: ClassRequests,
+    /// The errors whose cause some file clears.
+    cleared: ClassRequests,
     /// The classes in whose place some file has an object of one below.
     used: ClassRequests,
     /// The names of what some file asks an object for that belongs to its class.
@@ -45,6 +47,7 @@ impl Families {
         let above = all().filter(|one| one.is_error).filter_map(|one| one.parent.as_ref());
         above.for_each(|parent| self.errors.note_named(here, parent));
         program.causes.caused.iter().for_each(|name| self.caused.note_named(here, name));
+        program.causes.cleared.iter().for_each(|name| self.cleared.note_named(here, name));
 
         for class in all().filter(|one| !one.is_error) {
             if let Some(parent) = &class.parent {
@@ -131,13 +134,25 @@ impl Families {
             }
         }
 
+        self.share_errors(program, here);
+    }
+
+    /// Error families and library classes requested by any file of this project.
+    fn share_errors(&self, program: &mut Program, here: &Path) {
         let caused = named(program, |name| self.caused.has(here, name));
         program.causes.caused.extend(caused);
+        let cleared = named(program, |name| self.cleared.has(here, name));
+        program.causes.cleared.extend(cleared);
 
         for (key, entry) in &mut program.library {
             let caused = named(&entry.0, |name| self.caused.has_std(key, name));
             if !caused.is_subset(&entry.0.causes.caused) {
                 Arc::make_mut(entry).0.causes.caused.extend(caused);
+            }
+
+            let cleared = named(&entry.0, |name| self.cleared.has_std(key, name));
+            if !cleared.is_subset(&entry.0.causes.cleared) {
+                Arc::make_mut(entry).0.causes.cleared.extend(cleared);
             }
 
             let is_open =

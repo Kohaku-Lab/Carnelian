@@ -87,6 +87,7 @@ main.crn:26:12: type: `made` is User, and this is int
    |
 26 |     made = 1
    |            ^
+   = use another name, or give the wider type: made: User | int = ...
 
 main.crn:27:15: type: this gives nothing, and `nothing` needs a value
    |

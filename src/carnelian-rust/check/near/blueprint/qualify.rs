@@ -115,8 +115,8 @@ impl Qualify<'_> {
             StmtKind::Delete(value) | StmtKind::Value(value) | StmtKind::Yield(value) => {
                 self.values([value])
             }
-            StmtKind::Raise { error: one, cause: other }
-            | StmtKind::Assert { condition: one, message: other } => {
+            StmtKind::Raise { error, cause } => self.values(error.iter_mut().chain(cause)),
+            StmtKind::Assert { condition: one, message: other } => {
                 self.values([one].into_iter().chain(other));
             }
             StmtKind::Put { place, value } | StmtKind::Update { place, value, .. } => {

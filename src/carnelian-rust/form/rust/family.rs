@@ -93,11 +93,15 @@ impl Abilities {
         Self {
             name: handle.to_owned(),
             says_equal: false,
+            equals_in_place: false,
+            equal_bounds: None,
+
             says_hash: false,
             says_less: false,
             says_at_most: false,
             says_text: false,
             says_repr: false,
+            says_in_place: false,
             ..self.clone()
         }
     }
@@ -112,6 +116,9 @@ pub struct ErrorFamily {
     pub is_copied: bool,
     /// Whether it gets a cause anywhere in the project.
     pub is_caused: bool,
+    /// Whether a cause can be supplied through a parent or explicitly cleared.
+    pub through_parent: bool,
+    pub clears: bool,
     /// Whether Python has it, in a project of which Python has something.
     pub in_python: Option<bool>,
     /// How one in the place of another gives its `repr`, in a project where somebody asks for that.

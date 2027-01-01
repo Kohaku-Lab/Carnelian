@@ -1,0 +1,86 @@
+# Two names for the same object, not two equal values.
+
+
+class Row:
+    n: int
+
+    def __eq__(self, other: Row) -> bool:
+        return False
+
+
+class Detail(Row):
+    title: str
+
+
+class Empty:
+    def same(self, other: Empty) -> bool:
+        return self is other
+
+
+class Bag:
+    part: own Empty
+    spare: own Empty | None
+
+
+def absent(a: own Empty | None) -> bool:
+    return a is None
+
+
+def positions():
+    a = Bag(Empty(), Empty())
+    b = Bag(Empty(), None)
+    print(a.spare is not None, None is b.spare, absent(Empty()), absent(None))
+    print(a is a, a is not b)
+    items: list[own Empty | None] = [Empty(), None]
+    print(items[0] is None, items[1] is None, items is items)
+    shared = Empty()
+    print(shared.same(shared), shared.same(Empty()), same_empty(shared, shared))
+
+
+def seen(x: Row) -> Row | None:
+    print(x.n)
+    return x
+
+
+def pair(x: Row | None, y: Row | None) -> bool:
+    return x is y
+
+
+def same_items(rows: view list[Row]) -> bool:
+    return rows[0] is rows[1]
+
+
+def same_empty(a: Empty, b: Empty) -> bool:
+    return a is b
+
+
+def main():
+    positions()
+    x = Row(2)
+    y = x
+    print(x is y, x == y, x is not Row(2), x is clone(x))
+    print(pair(x, x), pair(None, None), pair(x, None), pair(None, x))
+    print(x is seen(y) is not None, x is Row(3) is seen(y))
+    child = Detail(1, "tea")
+    parent: Row = child
+    print(child is parent, parent is child, parent is not Row(1))
+
+    rows = [x, y]
+    copy = clone(rows)
+    print(rows is rows, rows is copy, same_items(rows), copy[0] is x)
+    by_key = {"a": x}
+    print(by_key is clone(by_key), x is by_key.get("a"), by_key.get("z") is by_key.get("q"))
+    numbers = {1, 2}
+    print(numbers is numbers, numbers is not clone(numbers))
+
+    other = Empty()
+    print(same_empty(other, other), same_empty(other, Empty()))
+    f = lambda: 1
+    callbacks = {"a": f}
+    for key in ["a", "z"]:
+        callback = callbacks.get(key)
+        print(callback is None, callback is not None)
+
+    iterator = (n for n in range(2))
+    alias = iterator
+    print(iterator is alias, next(alias, -1), next(iterator, -1))

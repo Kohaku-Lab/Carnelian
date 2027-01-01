@@ -14,6 +14,7 @@ def load_port(path: str) -> int raise ConfigError, ParseError:
 
 | At the call site | On failure |
 |---|---|
+| `load_port(path) fallback 8080` | use `8080` |
 | `load_port(path) or raise` | pass the error on |
 | `load_port(path) or raise ConfigError("bad port")` | raise a new error with the original as its cause |
 | `load_port(path) or stop` | end the program and report the line, error and causes |
@@ -54,6 +55,44 @@ To stop instead, write `assert found is not None`. Both tests keep a count of ze
 The two-word keywords do not test truth. To reject an empty string, write `if not name:` and raise the error inside.
 Ordinary `or` tests truth as in Python. Write `(int(text) or stop) or 5` to replace a successful zero with `5`.
 
+## A value on failure
+
+```python
+def parse_port(text: str) -> int:
+    return int(text) fallback 8080
+```
+
+This means:
+
+```python
+def parse_port_by_hand(text: str) -> int:
+    try:
+        return int(text)
+    except Exception:
+        return 8080
+```
+
+Only a failure runs the right side. `int("0") fallback 8080` gives `0`, and `read_line() fallback ""` keeps
+`None` at the end of the input. An out-of-bounds index, an overflow or `or stop` still stops the program.
+
+```python
+def defaults(texts: list[str], a: str, b: str):
+    ports = [int(t) fallback None for t in texts]
+    total = int(a) + int(b) fallback 0
+    print(ports, total)
+
+
+def read_either(first: str, second: str) -> str raise IoError:
+    return read_text(first) fallback read_text(second) or raise
+```
+
+The two results need a common type, as in a conditional expression. Each port is an `int | None`.
+Either conversion can fail in `total`. The second file is read only if the first read fails, and only a
+failure of the second read reaches the caller.
+
+To ignore a failure, use `fallback pass` on a line by itself, for example `remove_file(path) fallback pass`
+with `remove_file` from `std.fs`.
+
 ## Handling an error
 
 ```python
@@ -76,6 +115,27 @@ handles all errors. A bare `raise` passes on the current error. `raise Other() f
 `from None` drops it. An error class without fields takes a message; one with fields takes their values.
 `str(error)` is that message, or the class with its fields, as in `Low(level=-3)`, unless the class has a `__str__`.
 After `raise Low()` with no message it is empty, as in Python. A program that stops with such an error names its class.
+
+### Errors are values
+
+`raise` takes an error value, whether it comes from a name, a field or a call. The function must list its type or a
+parent of that type. The error keeps its actual class. `raise None` is not a bare `raise`.
+
+```python
+def invalid(path: str, cause: ConfigError) raise ConfigError:
+    problem = ConfigError(f"invalid configuration: {path}")
+    raise problem from cause
+```
+
+The two expressions in `raise problem from cause` are evaluated once, left to right, like function arguments.
+The cause replaces any previous cause. Even `raise problem from problem` adds a single link to the earlier value,
+not a cycle. `from None` clears the cause. Changing a field of `problem` later in `finally` does not change the
+value already raised.
+
+Rust errors such as `IoError` can be raised or used as a cause. They cannot yet store a cause supplied with `from`:
+write `raise problem` or `raise ConfigError("cannot read configuration") from problem`.
+
+### Error subclasses
 
 An error class can inherit from another one. The fields of the parent come first:
 

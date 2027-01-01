@@ -63,6 +63,7 @@ impl Expr {
     /// The values right inside one that works on a list.
     fn children_of_lists(&self) -> Vec<&Expr> {
         match &self.kind {
+            ExprKind::Fallback { yes, no, .. } => vec![yes, no],
             ExprKind::Feed { of, items, .. } => vec![of, items],
             ExprKind::Acquire { value, body, .. } => vec![value, body],
             ExprKind::Options { parts, reserved: _ } => parts.iter().collect(),
@@ -238,7 +239,7 @@ impl Source {
             Source::Applied(one) => one.each.values().into_iter().chain([&one.element]).collect(),
             Source::Rust { of, fails, .. } | Source::Iter { of, fails, .. } => {
                 let error = fails.as_ref().and_then(|one| match &one.how {
-                    Rescue::Other(error) => Some(error.as_ref()),
+                    Rescue::Other(error) => Some(&error.value),
                     _ => None,
                 });
                 [of].into_iter().chain(error).collect()
@@ -288,7 +289,7 @@ impl Rescue {
     /// The error that is made, if there is one.
     pub fn error(&self) -> Option<&Expr> {
         match self {
-            Rescue::Other(error) => Some(error),
+            Rescue::Other(error) => Some(&error.value),
             Rescue::Pass | Rescue::Stop => None,
         }
     }

@@ -67,8 +67,8 @@ pub struct Writer {
     pub closing: usize,
     /// The loops around this line, from the outside in.
     pub loops: Vec<usize>,
-    /// The errors that the `except` around this line have.
-    pub caught: Vec<Slot>,
+    /// The errors caught around this line, with their stable aliases.
+    pub caught: Vec<(Slot, Vec<Slot>)>,
     pub missing: Vec<Missing>,
     pub span: Span,
 }

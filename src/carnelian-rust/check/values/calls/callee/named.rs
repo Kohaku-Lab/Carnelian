@@ -14,9 +14,7 @@ use crate::types::{Size, Type};
 impl Checker {
     /// A call. `wanted` tells an empty set what it holds.
     pub fn call(&mut self, call: &tree::Expr, wanted: Option<&Type>) -> (ExprKind, Type) {
-        let tree::ExprKind::Call { callee, args } = &call.kind else {
-            return self.broken();
-        };
+        let tree::ExprKind::Call { callee, args } = &call.kind else { return self.broken() };
 
         let (callee, brackets) = self.without_brackets(callee);
 
@@ -34,6 +32,13 @@ impl Checker {
                 return self
                     .associated_part(of, name, written)
                     .unwrap_or_else(|| self.method(of, name, written));
+            }
+
+            tree::ExprKind::Lambda { .. } => {
+                let message = "calling a `lambda` directly is not supported yet".to_owned();
+                let write = "def f(x: int) -> int:".to_owned();
+                self.wrong_type(callee.span, message, "make it a function", write);
+                return self.not_called(args);
             }
 
             _ => {
@@ -128,7 +133,9 @@ impl Checker {
                 self.broken()
             }
             None => {
-                self.no_function(name, callee.span);
+                if !self.called_error_base(name, callee.span, call.span) {
+                    self.no_function(name, callee.span);
+                }
                 self.not_called(args)
             }
         }

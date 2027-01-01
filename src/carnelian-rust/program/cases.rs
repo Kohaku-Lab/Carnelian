@@ -36,6 +36,11 @@ pub enum Case {
         after: Vec<Case>,
     },
     Tuple(Vec<Case>),
+    /// A class pattern. Only a more specific class needs a runtime test.
+    Object {
+        target: Option<crate::types::Type>,
+        fields: Vec<(String, crate::types::Type, Case)>,
+    },
     /// The positional fields of a Rust tuple struct.
     Wrapped {
         path: String,
@@ -62,6 +67,7 @@ impl Case {
         match self {
             Case::Some(inner) | Case::As(inner, _) => vec![inner],
             Case::List { before, after, .. } => before.iter().chain(after).collect(),
+            Case::Object { fields, .. } => fields.iter().map(|(_, _, part)| part).collect(),
             Case::Wrapped { parts, .. } => parts.iter().collect(),
             Case::Either(all) | Case::Tuple(all) | Case::Variant { parts: all, .. } => {
                 all.iter().collect()
@@ -89,9 +95,11 @@ impl Case {
     pub fn needs_test(&self, is_outside: bool) -> bool {
         match self {
             Case::Text(_) | Case::Bytes(_) => !is_outside,
-            Case::List { .. } | Case::Tuple(_) | Case::Wrapped { .. } | Case::Variant { .. } => {
-                self.children().iter().any(|one| one.needs_test(false))
-            }
+            Case::Object { .. }
+            | Case::List { .. }
+            | Case::Tuple(_)
+            | Case::Wrapped { .. }
+            | Case::Variant { .. } => self.children().iter().any(|one| one.needs_test(false)),
             _ => self.children().iter().any(|one| one.needs_test(is_outside)),
         }
     }

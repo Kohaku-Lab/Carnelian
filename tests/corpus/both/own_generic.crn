@@ -1,0 +1,88 @@
+"""A generic object is used right where it stands: in a field, a list, a dict, a loop and behind a `view`."""
+
+
+class Empty(Exception):
+    pass
+
+
+class Stack[T]:
+    rows: list[T]
+
+    def size(self) -> int:
+        return len(self.rows)
+
+    def push(mutable self, row: T):
+        self.rows.append(row)
+
+    def inside(self) -> list[T]:
+        return self.rows
+
+    def first(self) -> T raise Empty:
+        if len(self.rows) == 0:
+            raise Empty("nothing")
+        return self.rows[0]
+
+    def both(mutable self, row: T) -> int:
+        self.push(row)
+        return self.size()
+
+    def joins(mutable self, other: Stack[T]):
+        self.rows.extend(other.rows)
+
+    def __len__(self) -> int:
+        return self.size()
+
+    def __getitem__(self, at: int) -> T:
+        return self.rows[at]
+
+    def __eq__(self, other: Stack[T]) -> bool:
+        return self.size() == other.size()
+
+
+class Box:
+    numbers: own Stack[int]
+    names: own Stack[str]
+    spare: own Stack[int] | None = None
+    plain: own list[int] = []
+
+
+def total[T](stack: Stack[T]) -> int:
+    return stack.size() + len(stack)
+
+
+def seen[T](stack: view Stack[T]) -> int:
+    return stack.size()
+
+
+def grow[T](mutable stack: view Stack[T], row: T):
+    stack.push(row)
+
+
+def count[T](rows: list[T]) -> int:
+    return len(rows)
+
+
+def main():
+    box = Box(Stack([1, 2]), Stack(["a"]), Stack([5]), [1, 2, 3])
+    box.numbers.push(7)
+    print(box.numbers.size(), box.numbers.inside(), box.names.both("b"), len(box.names), box.names[1])
+    print(box.numbers.first() or stop, box.spare.size() if box.spare is not None else 0)
+    print(total(box.numbers), total(box.names), total(Stack([1.5])), count(box.plain), count(["x"]))
+
+    grow(box.numbers, 9)
+    grow(box.names, "c")
+    print(seen(box.numbers), seen(box.names), box.numbers.rows)
+    box.names.joins(Stack(["z"]))
+    other = Box(Stack([0, 0, 0, 0]), Stack(["", "", "", ""]), Stack([6]), [1, 2, 3])
+    print(box.names.rows, box == other, box.numbers == other.numbers)
+
+    stacks: list[own Stack[int]] = [Stack([1]), Stack[int]([])]
+    for one in stacks:
+        one.push(3)
+        try:
+            print(one.first(), one.size())
+        except Empty as error:
+            print(error)
+    named: dict[str, own Stack[str]] = {"a": Stack[str]([])}
+    named["a"].push("q")
+    print(stacks[1].rows, named["a"].inside(), named["a"][0])

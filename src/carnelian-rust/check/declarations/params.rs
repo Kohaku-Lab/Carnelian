@@ -215,7 +215,8 @@ impl Checker {
             self.wrong_type(span, message, "give the new one back", format!("-> {ty}:"));
         } else if param.default.as_ref().is_some_and(needs_one) {
             let message = format!("`{name}` is changed for the caller, and a default has none");
-            self.wrong(Kind::Type, span, message);
+            let write = format!("mutable {name}: {ty}");
+            self.wrong_type(span, message, "pass it from the caller", write);
         }
     }
 

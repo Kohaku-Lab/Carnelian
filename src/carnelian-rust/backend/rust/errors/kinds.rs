@@ -19,7 +19,7 @@ pub fn kinds(out: &mut Rust, one: &Struct, needs: &Needs) {
 fn family(out: &mut Rust, one: &Struct, needs: &Needs) {
     let origin = Some(one.span);
     let (public, name, error) = (public(one.public), &one.name, &one.error);
-    let words = words(one, needs, error.in_python.map(|_| "python"));
+    let words = words(one, needs, error.in_python.map(|_| "python"), error.is_caused);
 
     out.line(0, "\ncarnelian_std::error_family! {", origin);
     out.line(1, &format!("{public}{name} [{}] = {}: {words};", error.slot, error.kind), origin);
@@ -31,7 +31,7 @@ fn family(out: &mut Rust, one: &Struct, needs: &Needs) {
 fn kind(out: &mut Rust, one: &Struct, above: &ErrorAbove, needs: &Needs) {
     let origin = Some(one.span);
     let python = one.error.in_python.map(|is_there| if is_there { "exported" } else { "python" });
-    let words = words(one, needs, python);
+    let words = words(one, needs, python, one.error.through_parent);
     let slot = if one.error.is_open { format!(" [{}]", one.error.slot) } else { String::new() };
     let others: String = above.others.iter().map(|other| format!(", {other}")).collect();
 
@@ -48,7 +48,7 @@ fn kind(out: &mut Rust, one: &Struct, above: &ErrorAbove, needs: &Needs) {
 }
 
 /// What the program needs of a family.
-fn words(one: &Struct, needs: &Needs, python: Option<&'static str>) -> String {
+fn words(one: &Struct, needs: &Needs, python: Option<&'static str>, replace: bool) -> String {
     let sends = (!one.local_cause).then_some("sends");
     let history = if one.local_cause { "local_history" } else { "history" };
     let history = needs.contexts.then_some(history);
@@ -58,7 +58,8 @@ fn words(one: &Struct, needs: &Needs, python: Option<&'static str>) -> String {
     let copies = if one.is_copied { "copies" } else { "kept" };
     let copies = one.error.is_copied.then_some(copies);
 
-    let all = [sends, history, says, copies, python];
+    let replace = replace.then_some(if one.local_cause { "local_cause" } else { "cause" });
+    let all = [sends, history, says, copies, python, replace];
     all.into_iter().flatten().collect::<Vec<_>>().join(", ")
 }
 

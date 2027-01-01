@@ -248,6 +248,14 @@ pub enum ExprKind {
         yes: Box<Expr>,
         no: Box<Expr>,
     },
+    /// The two arms of an expression with an `except Exception` handler.
+    Fallback {
+        number: usize,
+        yes: Box<Expr>,
+        no: Box<Expr>,
+        errors: Vec<String>,
+        concrete: Vec<(String, Type)>,
+    },
     /// A call that may raise one of `raises`, and what happens then.
     Handled {
         call: Box<Expr>,

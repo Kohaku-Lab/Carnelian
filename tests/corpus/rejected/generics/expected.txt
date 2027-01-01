@@ -34,7 +34,7 @@ main.crn:48:22: name: there is no trait `Orderd`
    |                      ^^^^^^
    = the nearest name: Ordered
 
-main.crn:52:23: type: `Point` is a type, and here a trait is needed
+main.crn:52:23: type: class bounds like `[T: Point]` are not supported yet; only trait bounds work so far
    |
 52 | def point_as_bound[T: Point](one: T):
    |                       ^^^^^

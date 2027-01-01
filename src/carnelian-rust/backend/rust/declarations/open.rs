@@ -167,6 +167,14 @@ fn one_method(out: &mut Rust, one: &Abilities, of: &str, [head, line]: [&str; 2]
     out.line(0, "}", origin);
 }
 
+/// Writes when two objects without a handle are equal, such as two fields that somebody owns.
+pub fn equal_in_place(out: &mut Rust, one: &Abilities, data: &str) {
+    let data = Abilities { name: data.to_owned(), ..one.clone() };
+    let lent = |name: &str| format!("&carnelian_std::own::Lent::new({name})");
+    let call = format!("Self::equals({}, {})", lent("self"), lent("other"));
+    one_method(out, &data, "PartialEq", ["fn eq(&self, other: &Self) -> bool {", &call]);
+}
+
 /// Writes the methods of a type that belong to traits, and what Rust knows by names of its own.
 pub fn abilities(
     out: &mut Rust,

@@ -3,6 +3,7 @@
 
 mod boxed;
 mod endless;
+mod growing;
 mod owned;
 mod python;
 mod round;

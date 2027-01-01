@@ -17,6 +17,11 @@ impl Type {
         }
     }
 
+    /// The type of the value itself, regardless of absence or storage inside another object.
+    pub fn present_type(&self) -> &Type {
+        self.bare().held()
+    }
+
     /// A mutable collection whose outer storage can be handed over as a unit.
     pub fn is_container(&self) -> bool {
         matches!(self, Type::List(_) | Type::Dict(..) | Type::Set(_))

@@ -55,7 +55,9 @@ impl Writer {
                 into
             }
 
-            ExprKind::Logic { .. } | ExprKind::Choice { .. } => self.either(value),
+            ExprKind::Logic { .. } | ExprKind::Choice { .. } | ExprKind::Fallback { .. } => {
+                self.either(value)
+            }
             ExprKind::Handled { .. } => self.rescued(value),
             _ => self.made_or_called(value),
         };
@@ -87,7 +89,7 @@ impl Writer {
         self.same.get(&var).copied().unwrap_or(var)
     }
 
-    /// Lets a variable be another name for something lent, where neither of them ever is something else.
+    /// A stable binding to a loan can use its slot; a caught error retains all its names.
     pub fn is_same(&mut self, var: Slot, value: &Expr) -> bool {
         let of = match &value.kind {
             ExprKind::Local(of) => self.itself(*of),
@@ -97,14 +99,19 @@ impl Writer {
             _ => return false,
         };
 
-        // The first line of a function may take what is lent by its own name.
         let (new, old) = (&self.slots[var], &self.slots[of]);
+        if new.ty != old.ty || [var, of].iter().any(|one| self.rebound.contains(one)) {
+            return false;
+        }
+
+        // The first line of a function may take what is lent by its own name.
         let is_lent = old.is_view && !old.ty.is_plain() && !self.has_lent_parts(of);
         let is_param = param_of(&self.slots, of).is_some() && param_of(&self.slots, var).is_none();
-        let stays = [var, of].iter().all(|one| !self.rebound.contains(one));
-        let is_same = is_lent && is_param && stays && new.ty == old.ty;
+        let is_same = is_lent && is_param;
         if is_same {
             self.same.insert(var, of);
+        } else {
+            self.note_error_name(var, of);
         }
         is_same
     }
@@ -158,6 +165,7 @@ impl Writer {
                 let no = self.block(|writer| writer.value_into(into, no));
                 self.push(Step::Choose { on, yes, no });
             }
+            ExprKind::Fallback { .. } => self.fallback(value, into),
             _ => unreachable!("only these have two sides"),
         }
         into

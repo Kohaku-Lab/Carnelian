@@ -2,6 +2,7 @@
 
 use crate::source::Span;
 use crate::syntax::parser::cursor::{Parsed, Parser};
+use crate::syntax::token::Kind;
 use crate::syntax::tree::{Comprehension, DictComprehension, Each, Expr, ExprKind};
 
 impl Parser {
@@ -24,6 +25,8 @@ impl Parser {
             });
 
             ExprKind::Expanded { dict: false, parts: parts.collect() }
+        } else if items.len() == 1 && self.starts_async_for() {
+            return self.fail_here("`async for` in comprehensions is not supported yet");
         } else if items.len() == 1 && (self.is_word("for") || self.is_word("together")) {
             let element = items.remove(0).1;
             let together = self.eat_word("together");
@@ -127,6 +130,15 @@ impl Parser {
     /// Reads the rest of a comprehension, from its `for` on.
     pub fn comprehension(&mut self, element: Expr) -> Parsed<Comprehension> {
         Ok(Comprehension { together: false, element, each: self.each(1)? })
+    }
+
+    /// Whether `async for` starts here inside a comprehension.
+    fn starts_async_for(&self) -> bool {
+        self.is_word("async")
+            && self
+                .tokens
+                .get(self.at + 1)
+                .is_some_and(|one| one.kind == Kind::Word("for".to_owned()))
     }
 
     /// Reads `for target in source if condition`.

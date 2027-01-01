@@ -45,6 +45,7 @@ impl Checker {
             Function::Abs => "__abs__",
             Function::Len => "__len__",
             Function::Bool => return Some(self.truth(arg.clone())),
+            Function::Repr => return self.as_repr(arg),
             _ => return None,
         };
         self.special(arg, name, Vec::new(), span)

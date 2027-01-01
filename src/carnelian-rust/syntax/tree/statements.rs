@@ -18,9 +18,9 @@ pub enum StmtKind {
     Continue,
     Return(Option<Expr>),
     Yield(Expr),
-    /// `raise error from cause`
+    /// `raise`, or `raise error` with an optional explicit cause.
     Raise {
-        error: Expr,
+        error: Option<Expr>,
         cause: Option<Expr>,
     },
     /// A local name whose value will be assigned later.

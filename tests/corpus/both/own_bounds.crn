@@ -1,0 +1,48 @@
+"""An object whose part would be kept by its methods goes to every generic function that does not ask for them."""
+
+
+class Kept:
+    n: int
+
+    def __eq__(self, other: Kept) -> bool:
+        both = [self, other]
+        return both[0].n == both[1].n
+
+    def __repr__(self) -> str:
+        all = [self]
+        return f"K{all[0].n}"
+
+
+class Pair:
+    left: own Kept
+
+
+class Bag[T]:
+    rows: list[T]
+
+    def add(mutable self, x: T):
+        self.rows.append(x)
+
+
+def same[T: Equal](a: T, b: T) -> bool:
+    return a == b
+
+
+def told[T: Shown](a: T) -> str:
+    return f"{a}"
+
+
+def identity[T](x: T) -> T:
+    return x
+
+
+def first[T](xs: list[T]) -> T:
+    return xs[0]
+
+
+def main():
+    p = identity(Pair(Kept(42)))
+    print(p.left.n, first([p]).left.n, same(1, 1), told("a"), same(Kept(1), Kept(1)), told(Kept(3)))
+    bag = Bag([p])
+    bag.add(Pair(Kept(7)))
+    print(len(bag.rows), bag.rows[1].left.n)

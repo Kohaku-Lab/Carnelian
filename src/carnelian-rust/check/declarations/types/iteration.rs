@@ -81,14 +81,50 @@ impl Checker {
     pub fn yield_item(&mut self, value: &tree::Expr, span: Span) -> StmtKind {
         let Some(item) = self.yields.clone() else {
             let ty = self.value(value).ty;
-            let why = "a function that yields says so in its first line".to_owned();
-            self.wrong_type(span, why, "say what it gives", format!("-> yield {ty}"));
+            let (why, wanted) = match &self.gives {
+                Type::Iterator(sig) => (
+                    format!(
+                        "a yielding function uses `-> yield {}`, not `-> Iterator[{}]`",
+                        sig.gives, sig.gives
+                    ),
+                    sig.gives.clone(),
+                ),
+                _ => ("a function that yields says so in its first line".to_owned(), ty),
+            };
+
+            self.wrong_type(span, why, "say what it gives", format!("-> yield {wanted}"));
             return StmtKind::Pass;
         };
+
         let value =
             self.expected(value, &item, |given| format!("expected to yield {item}, got {given}"));
         self.invalidate_all_fields();
         self.leaves(0);
         StmtKind::Yield(value)
     }
+}
+
+/// Whether any statement inside `lines` is a `yield`.
+pub fn has_yield(lines: &[tree::Stmt]) -> bool {
+    lines.iter().any(|line| match &line.kind {
+        tree::StmtKind::Yield(_) => true,
+        tree::StmtKind::If { branches, otherwise } => {
+            branches.iter().any(|(_, body)| has_yield(body)) || has_yield(otherwise)
+        }
+
+        tree::StmtKind::For { body, .. }
+        | tree::StmtKind::While { body, .. }
+        | tree::StmtKind::With { body, .. }
+        | tree::StmtKind::Together(body) => has_yield(body),
+
+        tree::StmtKind::Try { body, handlers, otherwise, finally } => {
+            has_yield(body)
+                || handlers.iter().any(|one| has_yield(&one.body))
+                || has_yield(otherwise)
+                || has_yield(finally)
+        }
+
+        tree::StmtKind::Match { arms, .. } => arms.iter().any(|arm| has_yield(&arm.body)),
+        _ => false,
+    })
 }

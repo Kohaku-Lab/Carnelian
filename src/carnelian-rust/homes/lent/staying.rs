@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::homes::calls::Above;
 use crate::homes::lent::holding::held;
-use crate::homes::name_of;
+use crate::homes::{name_of, Summaries};
 use crate::program::{ExprKind, Function, Program};
 use crate::steps::{Body, Does, Kept, Line, Slot, Step};
 use crate::types::Type;
@@ -23,19 +23,9 @@ pub fn lends(
     bodies: &[(String, Body)],
     above: &Above,
     below: &[(String, BTreeSet<usize>)],
+    summaries: &Summaries,
 ) -> Lends {
-    let mut lends = program.lends.clone();
-    for (name, body) in bodies {
-        lends.insert(name.clone(), given(body).filter(|_| !is_open(program, name)).collect());
-    }
-
-    for (one, class) in program.all_functions() {
-        let Some(all) = lends.get_mut(&name_of(&one.name, class)) else { continue };
-        // A producer, pending call or decorator can retain its arguments.
-        if one.yields || one.is_async || !one.decorators.is_empty() {
-            all.clear();
-        }
-    }
+    let mut lends = candidates(program, bodies, summaries);
 
     let is_class = |method: &str| {
         let of = method.rsplit_once('.').map(|(class, _)| class);
@@ -74,6 +64,26 @@ pub fn lends(
             return lends;
         }
     }
+}
+
+/// A comparison needs a shared handle even if nobody keeps it after the call.
+fn candidates(program: &Program, bodies: &[(String, Body)], summaries: &Summaries) -> Lends {
+    let mut lends = program.lends.clone();
+    for (name, body) in bodies {
+        let asked = &summaries[name].identities;
+        let open = is_open(program, name);
+        let allowed = given(body).filter(|at| !open && !asked.contains(at));
+        lends.insert(name.clone(), allowed.collect());
+    }
+
+    for (one, class) in program.all_functions() {
+        let Some(all) = lends.get_mut(&name_of(&one.name, class)) else { continue };
+        // A producer, pending call or decorator can retain its arguments.
+        if one.yields || one.is_async || !one.decorators.is_empty() {
+            all.clear();
+        }
+    }
+    lends
 }
 
 /// The parameters that are pointers.
