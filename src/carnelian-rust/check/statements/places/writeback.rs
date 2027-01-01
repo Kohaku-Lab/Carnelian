@@ -59,16 +59,27 @@ impl Checker {
             return None;
         }
 
-        let index = match args.as_slice() {
-            [] => "-1".to_owned(),
-            [Arg { name: None, value }] if plain(value) => write_value(value),
-            _ => return None,
+        let same = match args.as_slice() {
+            [] => {
+                matches!(&at.kind, ExprKind::Negate(n) if matches!(&n.kind, ExprKind::Int(i) if i == "1"))
+            }
+            [Arg { name: None, value }] => match (&at.kind, &value.kind) {
+                (ExprKind::Name(a), ExprKind::Name(b)) => {
+                    self.same_number(&self.index_binding(a)?, &self.index_binding(b)?)
+                }
+                (ExprKind::Int(a), ExprKind::Int(b)) => a == b,
+                _ => false,
+            },
+            _ => false,
         };
-        if write_value(at) != index {
+        if !same {
             return None;
         }
-        let kind = StmtKind::Assign { name: name.clone(), ty: ty.clone(), value: call.clone() };
-        Some(Stmt { kind, span: get.span.to(pop.span) })
+
+        // A missing item fails at the read, before the removal.
+        let value = Expr { kind: call.kind.clone(), span: value.span };
+        let kind = StmtKind::Assign { name: name.clone(), ty: ty.clone(), value };
+        Some(Stmt { kind, span: get.span })
     }
 
     /// Folds three adjacent statements only when no use of the temporary survives them.

@@ -103,28 +103,10 @@ impl Writer {
         }
     }
 
-    /// `xs[a], xs[b] = xs[b], xs[a]`, where each number is worked out each time that it stands there.
+    /// The two resolved positions of a proven exchange, in evaluation order.
     fn swaps(&mut self, of: &Expr, first: &Expr, second: &Expr) {
-        // What stands right in the list has no pointer that could be kept meanwhile.
-        let lent = self.cells && matches!(of.kind, ExprKind::Local(i) if self.slots[i].is_view);
-        if of.ty.has_own_parts() || lent {
-            let args = [of, second, first].map(|one| self.value(one)).to_vec();
-            return self.push(Step::Call { into: None, does: Does::Swap, args });
-        }
-
-        let ty = match &of.ty {
-            Type::List(item) => (**item).clone(),
-            _ => Type::None,
-        };
-        let item = |at: &Expr| {
-            let kind = ExprKind::Index { of: Box::new(of.clone()), at: Box::new(at.clone()) };
-            Expr { kind, ty: ty.clone(), span: at.span }
-        };
-
-        let (one, other) = (item(first), item(second));
-        let (from_other, from_one) = (self.value(&other), self.value(&one));
-        self.puts(&one, from_other);
-        self.puts(&other, from_one);
+        let args = [of, first, second].map(|one| self.value(one)).to_vec();
+        self.push(Step::Call { into: None, does: Does::Swap, args });
     }
 
     /// `del entries[key]`.

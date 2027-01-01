@@ -69,6 +69,8 @@ pub struct Head {
 pub struct Checker {
     /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
+    /// Functions that return an unchanged scalar argument without seeing the caller's objects.
+    pub projections_of_inputs: HashMap<String, usize>,
     /// Registered handlers whose request or response is handed over whole.
     pub handoffs: HashSet<String>,
     /// Async functions whose suspended states may move between workers.
