@@ -125,6 +125,62 @@ def table(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path / "src/main.crn"
 
 
+@pytest.mark.parametrize(
+    ("witness", "valid"),
+    [
+        ("impl<'text> Width<'text> for Bytes", True),
+        ("impl Width<'static> for Bytes", False),
+        ("impl<'text> Width<'text> for Bytes where 'text: 'static", False),
+        ("impl<'text> Width<'text, bool> for Bytes", False),
+        ("impl<'text> Width<'text> for Other", False),
+    ],
+)
+def test_iterator_with_borrowed_callback_bound(table: Path, witness: str, valid: bool):
+    """A default callback must work for every input lifetime, not just static text."""
+    root = table.parents[1]
+    library = root / "sheets/src/lib.rs"
+    library.write_text("""pub trait Width<'a, Mode = ()> { fn width(text: &'a str) -> i64; }
+
+pub struct Bytes;
+pub struct Other;
+WITNESS {
+    fn width(text: &str) -> i64 { text.len() as i64 }
+}
+
+pub struct Widths<'a, F = Bytes>(Option<&'a str>, F);
+impl<'a, F: Width<'a>> Iterator for Widths<'a, F> {
+    type Item = i64;
+    fn next(&mut self) -> Option<i64> { self.0.take().map(F::width) }
+}
+
+pub fn widths(text: &str) -> Widths<'_> { Widths(Some(text), Bytes) }
+pub fn explicit(text: &str) -> Widths<'_, Bytes> { widths(text) }
+pub fn total(it: impl Iterator<Item = i64>) -> i64 { it.sum() }
+pub fn flags(it: impl Iterator<Item = bool>) -> i64 { it.count() as i64 }
+""".replace("WITNESS", witness))
+    code = """from rust.sheets import widths, explicit, total, flags
+
+
+def main():
+    text = "tea" + str(4)
+    print(total(widths(text)), total(explicit("coffee")))
+"""
+    table.write_text(code)
+    if not valid:
+        wrong = check(root, "src/main.crn")
+        assert wrong.returncode == 1 and "Iterator::Item" in wrong.stderr, wrong.stderr
+        return
+
+    table.with_suffix(".rs").write_text(to_rust(table), encoding="utf-8")
+    target = cargo_build(root, "--offline")
+    name = "shop.exe" if os.name == "nt" else "shop"
+    assert subprocess.check_output([target / name], text=True) == "4 6\n"
+
+    table.write_text(code.replace("total(widths", "flags(widths"))
+    wrong = check(root, "src/main.crn")
+    assert wrong.returncode == 1 and "Iterator::Item" in wrong.stderr, wrong.stderr
+
+
 def test_forward_alias(table: Path):
     """Default indices and markers select the original constructor under both aliases."""
     table.write_text("""from rust.sheets import Report, Fixed, total, more, pair, twin

@@ -37,7 +37,7 @@ pub(in crate::imports::rustdoc) fn ordinary_trait(doc: Doc, one: &Json, path: &s
 }
 
 /// A lifetime that the implementation accepts for any input, independent of the receiver.
-fn independent(one: &Json, name: &str) -> bool {
+pub(super) fn independent(one: &Json, name: &str) -> bool {
     let rules = one.get("generics");
     let declared = rules.get("params").items().iter().any(|param| {
         let life = param.get("kind").get("lifetime");
