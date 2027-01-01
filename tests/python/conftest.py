@@ -57,8 +57,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         tests.setdefault(name, {})[test] = known.get(test, QUICK)
 
     number, count = map(int, part.split("/"))
-    mine = shares({name: sum(all_.values()) for name, all_ in tests.items()}, count)[number - 1]
-    pairs = list(zip(items, names, strict=True))
+    units = {name: sum(all_.values()) for name, all_ in tests.items()}
+    mine = shares(units, count)[number - 1]
+    # The longest ones begin first, so that none of them runs alone at the end.
+    pairs = sorted(zip(items, names, strict=True), key=lambda pair: (-units[pair[1]], pair[1]))
     config.hook.pytest_deselected(items=[item for item, name in pairs if name not in mine])
     items[:] = [item for item, name in pairs if name in mine]
 

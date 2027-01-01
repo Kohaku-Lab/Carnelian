@@ -79,12 +79,20 @@ jobs:
       SCCACHE_DIR: ${{ github.workspace }}/.sccache
       SCCACHE_CACHE_SIZE: 2G
       CARGO_INCREMENTAL: '0'
-      CARNELIAN_PART: ${{ matrix.part }}/5
+      CARNELIAN_PART: ${{ matrix.part }}/${{ matrix.os == 'windows-latest' && 8 || 5 }}
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.machines == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || format('["{0}"]', inputs.machines)) }}
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        # Windows takes twice as long as the others.
+        exclude:
+          - { os: ubuntu-latest, part: 6 }
+          - { os: ubuntu-latest, part: 7 }
+          - { os: ubuntu-latest, part: 8 }
+          - { os: macos-latest, part: 6 }
+          - { os: macos-latest, part: 7 }
+          - { os: macos-latest, part: 8 }
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
@@ -96,7 +104,19 @@ jobs:
         with:
           path: .sccache
           key: sccache-${{ runner.os }}-${{ matrix.part }}-${{ github.run_id }}
-          restore-keys: sccache-${{ runner.os }}-${{ matrix.part }}-
+          restore-keys: |
+            sccache-${{ runner.os }}-${{ matrix.part }}-
+            sccache-${{ runner.os }}-
+      # What the compiler found out about a version of a crate does not change.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/carnelian-crates/*/*.json
+          key: crates-${{ runner.os }}-${{ matrix.part }}-${{ github.run_id }}
+          restore-keys: |
+            crates-${{ runner.os }}-${{ matrix.part }}-
+            crates-${{ runner.os }}-
+      - run: printf '%s\n' "TMPDIR=$RUNNER_TEMP" "TEMP=$RUNNER_TEMP" "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+        shell: bash
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'

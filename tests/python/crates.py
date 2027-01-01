@@ -13,13 +13,31 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 
+if sys.platform == "win32":
+    import _winapi
+
+
+def link(there: Path, here: Path):
+    """Makes `here` another name of a folder. On Windows everybody may make a junction."""
+    if sys.platform == "win32":
+        _winapi.CreateJunction(str(there), str(here))
+    else:
+        here.symlink_to(there, target_is_directory=True)
+
 
 def place() -> Path:
-    """The folder of all that is built. With `pytest -n` each process has a folder of its own."""
+    """The folder of all that is built. With `pytest -n` each process has a folder of its own.
+
+    What the compiler found out about crates is for all of them.
+    """
     worker = os.environ.get("PYTEST_XDIST_WORKER")
     if worker is not None:
+        known = Path(tempfile.gettempdir()) / "carnelian-crates"
+        known.mkdir(exist_ok=True)
         folder = Path(tempfile.gettempdir()) / "carnelian-workers" / worker
         folder.mkdir(parents=True, exist_ok=True)
+        if not (folder / known.name).exists():
+            link(known, folder / known.name)
         tempfile.tempdir = str(folder)
         os.environ.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(folder)))
     return Path(tempfile.gettempdir()) / "carnelian-tests"

@@ -43,6 +43,7 @@ Each feature has a test for what it does and one for what it refuses. Where seve
 combinations one by one. Nothing is random: what fails today fails tomorrow.
 
 `cargo test` takes some minutes, and is for every commit. `pytest` builds and imports what Python gets. All that its tests build lies in one
-folder for temporary files, `carnelian-tests`, so that a crate such as PyO3 is built once.
+folder for temporary files, `carnelian-tests`, so that a crate such as PyO3 is built once. With `pytest -n` each
+process builds in a folder of its own, and all of them share what the compiler found out about crates.
 
 `style.rs` and `layers.rs` have a test of their own that feeds them code which breaks each rule.
