@@ -33,10 +33,10 @@ pub fn exports(
     let classes = program.classes.iter().filter(|c| c.is_python);
     let enums = program.enums.iter().filter(|e| e.is_python);
     let functions = program.functions.iter().filter(|f| f.is_python);
-    if classes.clone().next().is_none()
+    let is_hidden = classes.clone().next().is_none()
         && enums.clone().next().is_none()
-        && functions.clone().next().is_none()
-    {
+        && functions.clone().next().is_none();
+    if is_hidden && !program.known_errors.is_asked {
         return None;
     }
 
@@ -50,6 +50,8 @@ pub fn exports(
     let classes = classes.filter(|c| !c.is_error).map(|c| file.class(c));
 
     let mut binding = Binding {
+        is_hidden,
+        known_errors: program.known_errors.clone(),
         contexts: program.needs.contexts,
         parse_history: program.needs.parse_history,
         classes: classes.collect(),
@@ -58,8 +60,8 @@ pub fn exports(
         enums: enums.map(|e| file.enumeration(e)).collect(),
         functions: functions.map(|f| file.function(f, None)).collect(),
 
-        near: imported(program),
-        has_own_fields: has_own_fields(program),
+        near: if is_hidden { Vec::new() } else { imported(program) },
+        has_own_fields: !is_hidden && has_own_fields(program),
         uses: traits(program),
         distinct: Vec::new(),
         reads_numbers: module.helpers.contains(&Helper::ParseError),

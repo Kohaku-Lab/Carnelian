@@ -4,7 +4,7 @@
 
 mod params;
 
-use crate::program::MethodKind;
+use crate::program::{KnownErrors, MethodKind};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -13,6 +13,10 @@ pub use params::{Placing, PyDefault, PyParam, Way};
 /// The classes, errors and functions that Python sees.
 #[derive(Clone, Debug)]
 pub struct Binding {
+    /// Whether Python gets nothing of it, and only other files ask for its errors.
+    pub is_hidden: bool,
+    /// The files that know which exception an error is.
+    pub known_errors: KnownErrors,
     /// Exceptions can carry earlier errors during cleanup.
     pub contexts: bool,
     pub parse_history: bool,

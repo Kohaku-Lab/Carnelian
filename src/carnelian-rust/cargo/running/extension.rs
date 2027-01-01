@@ -116,7 +116,8 @@ fn lowered(
     };
 
     let rust = crate::rust(&module, &one.file);
-    Some(Made { path: one.path, rust, is_open: module.python.is_some(), doc: module.doc })
+    let is_open = module.python.is_some_and(|one| !one.is_hidden);
+    Some(Made { path: one.path, rust, is_open, doc: module.doc })
 }
 
 /// Builds the Rust of files, unless the same was built before.

@@ -53,7 +53,9 @@ pub mod python {
     }
 
     out.line(0, "", None);
-    add_to(out, one);
+    if !one.is_hidden {
+        add_to(out, one);
+    }
 
     // What it adds.
     let known = Known::of(one);
