@@ -42,7 +42,7 @@ impl Checker {
         known.extend(called.known.clone());
 
         let takes = self.shapes_given(&signature, &known, &args, called.name, span);
-        self.check_thread_callbacks(&args, &takes);
+        self.check_callbacks(&args, &takes, &known, &chosen.gives, span);
         let gives = with_types(&signature.gives, &known);
         self.check_snapshot(&gives, &chosen.gives, span);
         self.gives_no_part(&gives, &chosen.gives, called.name, span);
@@ -92,7 +92,8 @@ impl Checker {
         signature: &Callable,
         written: Written,
     ) -> Result<(Signature, Head), String> {
-        let one = self.select_form(called, signature, written)?;
+        let mut one = self.select_form(called, signature, written)?;
+        self.project_inputs(&mut one, &mut called.known, written)?;
         self.resolve_bounds(&one.open, &mut called.known, DEEP)?;
         let head = self.head_of(&one, &called.known)?;
         self.note_failure(&one, &called.known, written.call.span);
@@ -280,8 +281,7 @@ fn object_of(call: &tree::Expr) -> String {
 /// Whether an argument tells what an open type is.
 fn is_told(signature: &Signature, name: &str) -> bool {
     let is_it = |one: &Shape| matches!(one, Shape::Open(of) | Shape::OpenRef(of) if of == name);
-    let is_value = |one: &Shape| !matches!(one, Shape::Function(_));
-    signature.params.iter().any(|(_, shape)| is_value(shape) && shape.has(&is_it))
+    signature.params.iter().any(|(_, s)| !matches!(s, Shape::Function(_)) && s.has(&is_it))
 }
 
 /// What stands in the brackets of a function in Rust, when it gives a type that it leaves open.

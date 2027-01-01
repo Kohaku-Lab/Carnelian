@@ -211,7 +211,11 @@ fn blocked(inner: &Json) -> Option<String> {
 pub fn impls_of_trait(doc: Doc, inner: &Json, impls: &mut Vec<Impl>) {
     for id in inner.get("implementations").items() {
         if let Some((doc, item)) = doc.item(id) {
-            impls.extend(rule(doc, item.get("inner").get("impl")));
+            let one = item.get("inner").get("impl");
+            match rule(doc, one) {
+                Some(found) => impls.push(found),
+                None => impls.extend(super::defaults::arithmetic(doc, one)),
+            }
         }
     }
 }
@@ -223,22 +227,17 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     (!one.get("is_negative").is_true()).then_some(())?;
 
     let binary = Impl::binary(&path);
-    let is_itself = |ty: &&Json| **ty == *one.get("for") || ty.get("generic").text() == "Self";
     let accepts = matches!(path.as_str(), FROM | "futures_sink::Sink" | "std::ops::Index");
-    if !binary && !accepts && !types_of(of).iter().all(is_itself) {
+    if !binary && !accepts && !super::defaults::ordinary_trait(doc, one, &path) {
         return None;
     }
 
     if *one.get("blanket_impl") != Json::Null {
         return super::associated::blanket(doc, one, path);
     }
-    let mut scope = Scope::default();
-    if super::associated::read(&mut scope, doc, one.get("generics")).is_err() {
-        let Some(valid) = super::docs::projected(doc, one, &path) else {
-            return super::associated::forwarded(doc, one, &path);
-        };
-        scope = valid;
-    }
+    let Some(mut scope) = super::defaults::read_impl(doc, one, &path) else {
+        return super::associated::forwarded(doc, one, &path);
+    };
     let target = super::defaults::subject(doc, one, &mut scope)?;
     scope.me = Some(target.clone());
     let item = match path.as_str() {
@@ -250,10 +249,10 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     };
 
     let inputs = |name: &str| {
-        let has = |one: &Shape| matches!(one, Shape::Open(of) if of == name);
+        let has = |one: &Shape| matches!(one, Shape::Open(of) | Shape::OpenRef(of) if of == name);
         target.has(&has) || (binary && item.as_ref().is_some_and(|rhs| rhs.has(&has)))
     };
-    let associated = super::associated::definitions(doc, one, &scope, &path);
+    let associated = super::defaults::definitions(doc, one, &scope, &path);
     let open = scope.open.iter().filter(|p| inputs(&p.name) || scope.defines(&p.name));
     let open = open.cloned().collect();
     Some(Impl { of: path, target, open, item, associated })
