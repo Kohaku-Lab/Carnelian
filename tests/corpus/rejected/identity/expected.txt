@@ -15,37 +15,55 @@ main.crn:22:12: type: a `view` borrows the contents, not the identity
    |            ^^^^^
    = take the object: leave out `view`
 
-main.crn:27:11: type: bool has no identity
+main.crn:30:12: type: (int) -> int has no identity
    |
-27 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
+30 |     return a is b
+   |            ^^^^^^
+   = compare a name or an identifier instead: a_name == b_name
+
+main.crn:35:11: type: () -> int has no identity
+   |
+35 |     print(f is not f, inc is inc)
+   |           ^^^^^^^^^^
+   = compare a name or an identifier instead: a_name == b_name
+
+main.crn:35:23: type: (int) -> int has no identity
+   |
+35 |     print(f is not f, inc is inc)
+   |                       ^^^^^^^^^^
+   = compare a name or an identifier instead: a_name == b_name
+
+main.crn:37:11: type: bool has no identity
+   |
+37 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
    |           ^^^^^^^^^^^^^
    = test the bool: ready
 
-main.crn:27:26: type: int has no identity
+main.crn:37:26: type: int has no identity
    |
-27 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
+37 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
    |                          ^^^^^^
    = compare the values: ==
 
-main.crn:27:34: type: str has no identity
+main.crn:37:34: type: str has no identity
    |
-27 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
+37 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
    |                                  ^^^^^^^^^^^^^^
    = compare the values: !=
 
-main.crn:27:50: type: bytes has no identity
+main.crn:37:50: type: bytes has no identity
    |
-27 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
+37 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
    |                                                  ^^^^^^^^^^^^
    = compare the values: ==
 
-main.crn:28:11: type: tuple[int, int] has no identity
+main.crn:38:11: type: tuple[int, int] has no identity
    |
-28 |     print((1, 2) is (1, 2), Row(1) is Other(1))
+38 |     print((1, 2) is (1, 2), Row(1) is Other(1))
    |           ^^^^^^^^^^^^^^^^
    = compare the values: ==
 
-main.crn:28:29: type: Row and Other cannot be the same object
+main.crn:38:29: type: Row and Other cannot be the same object
    |
-28 |     print((1, 2) is (1, 2), Row(1) is Other(1))
+38 |     print((1, 2) is (1, 2), Row(1) is Other(1))
    |                             ^^^^^^^^^^^^^^^^^^

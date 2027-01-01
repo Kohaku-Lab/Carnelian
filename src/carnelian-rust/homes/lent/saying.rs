@@ -36,6 +36,12 @@ pub fn written(body: &Body, link: &Link) -> String {
     }
 }
 
+/// The collection that the slot names an item of, where the operation shows it.
+pub fn collection(body: &Body, slot: Slot) -> Option<Slot> {
+    let Step::Name { place, .. } = &fills(&body.lines, slot)?.step else { return None };
+    matches!(place.path.as_slice(), [Link::Key(_) | Link::Item(_)]).then_some(place.root)
+}
+
 /// The parameter that a slot is, also where the function has it to name what stands in it.
 pub fn param(body: &Body, slot: Slot) -> Option<Slot> {
     param_of(&body.slots, slot).or_else(|| match &fills(&body.lines, slot)?.step {

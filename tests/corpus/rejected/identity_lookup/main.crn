@@ -1,0 +1,11 @@
+"""A lookup of an owned entry would give it a second home before either comparison."""
+
+
+class Row:
+    n: int
+
+
+def main():
+    rows: dict[str, own Row] = {"a": Row(1)}
+    print(rows.get("a") is rows["a"])
+    print(rows.get("a") == rows["a"])

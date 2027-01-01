@@ -8,7 +8,7 @@ use crate::types::Type;
 impl Plain<'_> {
     /// Both operands have already been evaluated, in order.
     pub(super) fn same_object(&mut self, a: Slot, b: Slot, not: bool) -> Expr {
-        let (x, y) = (self.lent(a), self.lent(b));
+        let (x, y) = (self.identity_of(a), self.identity_of(b));
         let (left, right) = (&self.body.slots[a].ty, &self.body.slots[b].ty);
         let (maybe_a, maybe_b) = (matches!(left, Type::Maybe(_)), matches!(right, Type::Maybe(_)));
         let same = match (maybe_a, maybe_b) {
@@ -36,10 +36,19 @@ impl Plain<'_> {
         }
     }
 
+    /// Put absence on the outside, whether the slot holds an optional handle or names an optional part.
+    fn identity_of(&mut self, slot: Slot) -> Expr {
+        let one = self.lent(slot);
+        if self.has_place_handle(slot) && matches!(self.body.slots[slot].ty, Type::Maybe(_)) {
+            return Expr::call("carnelian_std::own::occupied", one);
+        }
+        one
+    }
+
     /// A reference to a part knows its root and path. Whole objects have their own handles instead.
     fn same_present(&self, a: Slot, b: Slot, x: Expr, y: Expr) -> Expr {
         let (left, right) = (&self.body.slots[a].ty, &self.body.slots[b].ty);
-        if self.stands(a) || self.stands(b) {
+        if self.has_place_handle(a) || self.has_place_handle(b) {
             return Expr::Call {
                 function: "carnelian_std::own::same_place".to_owned(),
                 args: vec![x, y],
@@ -51,15 +60,12 @@ impl Plain<'_> {
             all.any(|one| one.name.as_ref() == name && self.program.is_rooted(one))
         };
 
-        let place = match left.bare() {
+        let place = match left.present_type() {
             Type::Iterator(_) => {
                 return Expr::Call {
                     function: "std::cmp::PartialEq::eq".to_owned(),
                     args: vec![x, y],
                 }
-            }
-            Type::Function(_) => {
-                return Expr::Call { function: "std::rc::Rc::ptr_eq".to_owned(), args: vec![x, y] }
             }
 
             Type::Class(..) if self.program.has_kinds(left) || self.program.has_kinds(right) => {
@@ -67,7 +73,7 @@ impl Plain<'_> {
             }
             Type::Class(name, _) if rooted(name) => "crn::own::place",
 
-            _ if left.bare().has_own_parts() => "crn::own::place",
+            ty if ty.has_own_parts() => "crn::own::place",
             _ => "crn::place",
         };
         Expr::Call {

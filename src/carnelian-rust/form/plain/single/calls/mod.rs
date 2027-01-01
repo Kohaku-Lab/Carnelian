@@ -118,10 +118,14 @@ impl Plain<'_> {
         matches!(errors.as_slice(), [one] if self.program.open_errors.contains(one))
     }
 
+    /// Whether a slot names a place, directly or through a parameter that accepts such a name.
+    pub(super) fn has_place_handle(&self, slot: Slot) -> bool {
+        self.homes.kinds[slot] == Home::Item || self.homes.guests[slot] || self.anywhere[slot]
+    }
+
     /// Whether a slot has a class's object that may stand right in something else.
     pub(super) fn stands(&self, slot: Slot) -> bool {
-        let is_part = self.homes.kinds[slot] == Home::Item || self.homes.guests[slot];
-        (is_part || self.anywhere[slot]) && matches!(self.body.slots[slot].ty, Type::Class(..))
+        self.has_place_handle(slot) && matches!(self.body.slots[slot].ty, Type::Class(..))
     }
 
     /// A thing that goes from one who has it to another, or that is lent.

@@ -5,7 +5,7 @@ mod sequences;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::lent::holding::{doubled, held};
 use crate::homes::lent::parts::fixed::Fixed;
-use crate::homes::lent::saying::{param, said};
+use crate::homes::lent::saying::{collection, param, said};
 use crate::homes::lent::Lends;
 use crate::program::Mode;
 use crate::steps::{param_of, Body, Does, Kept, Line, Slot, Step};
@@ -103,9 +103,13 @@ fn taken(body: &Body, slot: Slot, line: &Line, within: Option<&(String, String)>
     }
 
     let ty = &body.slots[slot].ty;
-    let (means, write) = match field {
-        Some(field) => ("let it have a pointer", format!("{field}: {ty}")),
-        None => ("let the list have pointers", format!("list[{ty}]")),
+    let source = collection(body, slot).map(|root| &body.slots[root].ty);
+    let (means, write) = match (field, source) {
+        (Some(field), _) => ("let it have a pointer", format!("{field}: {ty}")),
+        (_, Some(Type::Dict(key, _))) => {
+            ("let the dict have pointers", format!("dict[{key}, {ty}]"))
+        }
+        _ => ("let the list have pointers", format!("list[{ty}]")),
     };
 
     // Whoever gets a copy would change that, and not what stands in the list.

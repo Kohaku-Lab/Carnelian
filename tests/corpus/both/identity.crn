@@ -16,6 +16,28 @@ class Empty:
     pass
 
 
+class Bag:
+    items: own list[int]
+    counts: own dict[str, int]
+    tags: own set[int]
+    spare: own list[int] | None
+
+
+def same_list(a: list[int], b: list[int]) -> bool:
+    return a is b
+
+
+def positions():
+    a = Bag([1], {"a": 1}, {1}, [1])
+    b = Bag([1], {"a": 1}, {1}, None)
+    print(a.items is a.items, a.items is b.items, same_list(a.items, a.items))
+    print(a.counts is a.counts, a.counts is b.counts, a.tags is a.tags, a.tags is b.tags)
+    print(a.spare is a.spare, a.spare is b.spare, b.spare is b.spare)
+    rows: list[own list[int]] = [[1], [1]]
+    by_key: dict[str, own list[int]] = {"x": [1], "y": [1]}
+    print(rows[0] is rows[0], rows[0] is rows[1], by_key["x"] is not by_key["y"])
+
+
 def seen(x: Row) -> Row | None:
     print(x.n)
     return x
@@ -34,6 +56,7 @@ def same_empty(a: Empty, b: Empty) -> bool:
 
 
 def main():
+    positions()
     x = Row(2)
     y = x
     print(x is y, x == y, x is not Row(2), x is clone(x))
@@ -58,8 +81,11 @@ def main():
     other = Empty()
     print(same_empty(other, other), same_empty(other, Empty()))
     f = lambda: 1
-    g = f
-    print(f is g, f is clone(f))
+    callbacks = {"a": f}
+    for key in ["a", "z"]:
+        callback = callbacks.get(key)
+        print(callback is None, callback is not None)
+
     iterator = (n for n in range(2))
     alias = iterator
     print(iterator is alias, next(alias, -1), next(iterator, -1))

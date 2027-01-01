@@ -23,10 +23,10 @@ impl Checker {
             return self.is_none(right, not).0;
         }
 
-        let (a, b) = (left.ty.bare(), right.ty.bare());
-        for one in [&left, &right] {
-            if !has_identity(one.ty.bare()) {
-                return self.no_identity(one.ty.bare(), op, &left, &right, span);
+        let (a, b) = (left.ty.present_type(), right.ty.present_type());
+        for (one, ty) in [(&left, a), (&right, b)] {
+            if !has_identity(ty) {
+                return self.no_identity(ty, op, &left, &right, span);
             }
             if self.only_content(one) {
                 let message = "a `view` borrows the contents, not the identity".to_owned();
@@ -94,6 +94,9 @@ impl Checker {
                 Diagnostic::new(Kind::Type, span, message)
             }
             Type::Rust(one) => self.foreign_identity(one, span),
+            Type::Function(_) => {
+                wrong.or("compare a name or an identifier instead", "a_name == b_name")
+            }
 
             Type::Class(name, _) if name.is_error => {
                 wrong.or("ask for the kind or compare the fields", "isinstance(error, Kind)")
@@ -166,9 +169,8 @@ impl Checker {
 fn has_identity(ty: &Type) -> bool {
     match ty {
         Type::Class(name, _) => !name.is_error,
-        Type::List(_) | Type::Dict(..) | Type::Set(_) | Type::Iterator(_) | Type::Function(_) => {
-            true
-        }
+        Type::Iterator(_) => true,
+        ty if ty.is_container() => true,
         _ => false,
     }
 }

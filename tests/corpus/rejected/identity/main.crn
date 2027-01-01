@@ -22,7 +22,17 @@ def through(rows: view list[own Row]) -> bool:
     return first is rows[1]
 
 
+def inc(n: int) -> int:
+    return n + 1
+
+
+def compare_callbacks(a: (int) -> int, b: (int) -> int) -> bool:
+    return a is b
+
+
 def main():
+    f = lambda: 1
+    print(f is not f, inc is inc)
     ready = True
     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
     print((1, 2) is (1, 2), Row(1) is Other(1))
