@@ -181,19 +181,40 @@ fn every_file_keeps_the_rules() {
 fn ignored() -> String {
     let folders = ["src", "docs", "examples", "tests/compiler", "tests/corpus", "tests/python"];
     let mut git = Command::new("git");
-    git.args(["ls-files", "--others", "--ignored", "--exclude-standard", "--"]).args(folders);
+    git.args(["ls-files", "-z", "--others", "--ignored", "--exclude-standard"]);
+    // Include every untracked Carnelian source beside the generated bindings.
+    git.arg("--exclude=examples/other_languages/**/*.crn").arg("--").args(folders);
 
     let asked = git.current_dir(env!("CARGO_MANIFEST_DIR")).output().unwrap();
     assert!(asked.status.success(), "{}", String::from_utf8_lossy(&asked.stderr));
     String::from_utf8(asked.stdout).unwrap()
 }
 
+/// Files made by Python, the install and the builds in the other languages guide.
+fn is_made(file: &str) -> bool {
+    let Some(path) = file.strip_prefix("examples/other_languages/") else {
+        return file.contains("__pycache__/") || file.contains("carnelian/_rs.");
+    };
+    if path.ends_with(".crn") {
+        return false;
+    }
+
+    matches!(
+        path,
+        "shop.node"
+            | "shop/Cargo.lock"
+            | "native/Cargo.lock"
+            | "ffi/Cargo.lock"
+            | "wasm/Cargo.lock"
+    ) || ["target/", "wasm/node/", "wasm/web/", "ffi/__pycache__/"]
+        .iter()
+        .any(|folder| path.starts_with(folder))
+}
+
 #[test]
 fn a_clone_has_every_file() {
-    // What Python and the install leave there is made, not written.
     let ignored = ignored();
-    let is_made = |file: &&str| file.contains("__pycache__/") || file.contains("carnelian/_rs.");
-    let lost: Vec<&str> = ignored.lines().filter(|file| !is_made(file)).collect();
+    let lost: Vec<&str> = ignored.split_terminator('\0').filter(|file| !is_made(file)).collect();
 
     assert!(
         lost.is_empty(),
