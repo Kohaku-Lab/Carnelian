@@ -10,6 +10,7 @@ use crate::cli::new::{new, Kind};
 use crate::cli::steps::steps;
 use crate::cli::wasm::{save, wasm};
 use crate::serve::serve;
+use crate::types::Numbers;
 
 /// Every way to call the command.
 const USAGE: &str = "\
@@ -28,7 +29,9 @@ usage: carnelian new NAME [--lib | --python]   start a new project
        carnelian steps FILE [NAME]             show only function bodies, step by step
                                                for people, not programs: the format may change
        carnelian serve                         tell an editor what is wrong, while somebody writes
-       carnelian --help | --version";
+       carnelian --help | --version
+
+Before FILE: --int i64|i32|bigint and --float f64|f32 override numeric defaults.";
 
 /// All went well.
 pub const DONE: i32 = 0;
@@ -41,6 +44,44 @@ pub const FAILED: i32 = 2;
 pub struct Streams<'a> {
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
+    pub numbers: Numbers,
+}
+
+impl Streams<'_> {
+    /// Opens the nearest project with just the overrides on this command.
+    pub fn project(&mut self, file: &str) -> io::Result<Crates> {
+        let crates = Crates::near(file).with_numbers(self.numbers);
+        if let Ok(numbers) = crates.numbers() {
+            if let Some(text) = numbers.description() {
+                writeln!(self.err, "{file}: {text} ({})", crates.numeric_source())?;
+            }
+        }
+        Ok(crates)
+    }
+}
+
+/// Numeric options only before the first filename. Arguments to `main` are opaque.
+fn options(args: &mut Vec<&str>, numbers: &mut Numbers) -> Result<(), String> {
+    let Some(&command) = args.first() else { return Ok(()) };
+    if !matches!(command, "run" | "wasm" | "check" | "build" | "steps" | "stubs" | "explain") {
+        return Ok(());
+    }
+
+    let mut at = 1;
+    while let Some(&flag) = args.get(at) {
+        match flag {
+            "--int" | "--float" => {
+                let value = args.get(at + 1).ok_or_else(|| format!("{flag} needs a value"))?;
+                numbers.set(&flag[2..], value)?;
+                args.drain(at..at + 2);
+            }
+
+            "--release" => at += 1,
+            "--target" | "-o" if command == "wasm" => at += 2,
+            _ => break,
+        }
+    }
+    Ok(())
 }
 
 /// What to do with the program built from a `main` function.
@@ -60,7 +101,7 @@ pub fn start(path: &str, action: Action, makes: Makes, to: &mut Streams) -> io::
         Action::Run(_) => None,
         Action::Wasm { target, .. } => Some(target),
     };
-    let mut crates = Crates::near(path).for_target(target);
+    let mut crates = to.project(path)?.for_target(target);
     let Some((module, others, _)) = compile_with_used(&file, &mut crates, &mut shared, target, to)?
     else {
         return Ok(WRONG);
@@ -120,7 +161,7 @@ fn failed(name: &str, why: NoStart, crates: &Crates, to: &mut Streams) -> io::Re
 
 /// Runs the command on `args`, without the program name, and gives its exit code.
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Result<i32> {
-    match dispatch(args, &mut Streams { out, err }) {
+    match dispatch(args, &mut Streams { out, err, numbers: Numbers::default() }) {
         Ok(code) => Ok(code),
         Err(why) => {
             writeln!(err, "carnelian: {why}")?;
@@ -131,7 +172,11 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
 
 /// The command named by the first argument.
 fn dispatch(args: &[String], to: &mut Streams) -> io::Result<i32> {
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
+    if let Err(why) = options(&mut args, &mut to.numbers) {
+        writeln!(to.err, "carnelian: {why}")?;
+        return Ok(FAILED);
+    }
 
     match args.as_slice() {
         [] | ["--help"] => writeln!(to.out, "{USAGE}")?,

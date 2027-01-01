@@ -82,7 +82,7 @@ impl Checker {
             return Nature::of(ty);
         }
 
-        match (Type::named(name), self.enums.get(&self.full(name))) {
+        match (self.numbers.named(name), self.enums.get(&self.full(name))) {
             (Some(ty), _) => Nature::of(&ty),
             (None, Some(one)) => Nature::of(&Type::Enum(Box::new(one.clone()))),
             (None, None) => {

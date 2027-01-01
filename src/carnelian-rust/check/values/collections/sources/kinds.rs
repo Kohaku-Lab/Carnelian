@@ -176,7 +176,7 @@ impl Checker {
                 return (Source::Set(of), part);
             }
             Type::Str => return (Source::Chars(of), Part::new(Type::Str)),
-            Type::Bytes => return (Source::Bytes(of), Part::new(Type::Int)),
+            Type::Bytes => return self.bytes_source(of),
 
             Type::Broken => Part::new(Type::Broken),
             other => {
@@ -188,5 +188,11 @@ impl Checker {
             }
         };
         (Source::List(of), part)
+    }
+
+    /// Each byte read through an iterator is an integer of the project.
+    fn bytes_source(&self, of: Expr) -> (Source, Part) {
+        let integer = self.numbers.integer();
+        (Source::Bytes(of, integer.clone()), Part::new(integer))
     }
 }

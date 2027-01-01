@@ -27,3 +27,16 @@ pub(crate) use text::numbered;
 pub use text::{text, text_with};
 pub use values::gives_own;
 pub use writer::{for_views, steps, Missing};
+
+/// The steps of a function or the expressions that have no steps yet.
+pub(crate) fn describe(one: &crate::program::Function, file: &crate::source::SourceFile) -> String {
+    match steps(one) {
+        Ok(body) => text(&body),
+        Err(missing) => missing
+            .iter()
+            .map(|one| {
+                format!("missing {}: {}\n", one.what, &file.text[one.span.start..one.span.end])
+            })
+            .collect(),
+    }
+}

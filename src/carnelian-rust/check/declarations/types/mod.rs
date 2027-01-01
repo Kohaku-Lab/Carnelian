@@ -95,7 +95,7 @@ impl Checker {
             _ => {}
         }
 
-        let ty = match Type::named(&name.text) {
+        let ty = match self.numbers.named(&name.text) {
             Some(ty) => ty,
             None if self.near_types.contains_key(&name.text) => self.near_types[&name.text].clone(),
             None if self.enums.contains_key(&self.full(&name.text)) => {

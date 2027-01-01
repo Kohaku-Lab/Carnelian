@@ -43,9 +43,9 @@ pub struct Project {
 
 impl Project {
     /// The project for these files, whose paths begin at the root of the disk.
-    pub fn of(paths: &[PathBuf], makes: Makes) -> Self {
+    pub fn of(paths: &[PathBuf], makes: Makes, crates: &crate::cargo::Crates) -> Self {
         let mut hasher = DefaultHasher::new();
-        (paths, makes).hash(&mut hasher);
+        (paths, makes, crates.numeric_key()).hash(&mut hasher);
         let kind = if makes == Makes::Extension { "carnelian" } else { "program" };
         let name = format!("{kind}_{:016x}", hasher.finish());
 

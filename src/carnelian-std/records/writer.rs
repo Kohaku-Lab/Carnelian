@@ -128,6 +128,20 @@ impl ToJson for bool {
     }
 }
 
+impl ToJson for i32 {
+    /// Writes an exact decimal integer.
+    fn to_json(&self, out: &mut JsonWriter) {
+        i64::from(*self).to_json(out);
+    }
+}
+
+impl ToJson for f32 {
+    /// Writes the rounded value at the same precision as its text representation.
+    fn to_json(&self, out: &mut JsonWriter) {
+        f64::from(*self).to_json(out);
+    }
+}
+
 impl ToJson for i64 {
     /// Writes an exact decimal integer.
     fn to_json(&self, out: &mut JsonWriter) {

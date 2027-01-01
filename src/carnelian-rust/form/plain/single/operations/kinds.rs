@@ -20,6 +20,7 @@ impl Plain<'_> {
     pub(super) fn converted_slot(&mut self, value: Expr, source: &Type, target: &Type) -> Expr {
         let line = self.places.line(self.span);
         match (source, target) {
+            (Type::BigInt, Type::Int) => Expr::call("carnelian_std::bigint::bound", value.borrow()),
             (Type::BigInt, Type::Float) => {
                 let float = Expr::call("carnelian_std::bigint::float", value.borrow());
                 self.help(Helper::BigResult, vec![float, line])

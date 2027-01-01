@@ -57,7 +57,7 @@ pub(crate) fn executable(
     let main = main.replace("program::main()", &format!("{}::main()", all.ways[Path::new(path)]));
 
     let whole = fs::canonicalize(path).map_err(NoStart::Failed)?;
-    let project = Project::of(&[whole], makes);
+    let project = Project::of(&[whole], makes, crates);
     project.write(&all, &main, &crates.needs()).map_err(NoStart::Failed)?;
     let program = project.build_for("", target).map_err(NoStart::Failed)?;
     program.map_err(|(said, is_own)| NoStart::Broken { said, is_own })

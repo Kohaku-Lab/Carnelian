@@ -37,10 +37,10 @@ impl Checker {
         let mut said: Vec<Expr> = Vec::new();
         for one in others {
             let near = said.last().filter(|_| is_empty(one)).map(|one| one.ty.clone());
-            said.push(self.value_as(one, wanted.or(near.as_ref())));
+            said.push(self.element_value(one, wanted.or(near.as_ref())));
         }
         let near = said.first().map(|one| one.ty.clone());
-        let early = early.iter().map(|one| self.value_as(one, wanted.or(near.as_ref())));
+        let early = early.iter().map(|one| self.element_value(one, wanted.or(near.as_ref())));
         let mut made: Vec<Expr> = early.collect::<Vec<Expr>>().into_iter().chain(said).collect();
 
         if self.missing_value(&made, "list") {

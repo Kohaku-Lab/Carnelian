@@ -183,7 +183,7 @@ impl Ready {
             }
 
             Source::List(of)
-            | Source::Bytes(of)
+            | Source::Bytes(of, _)
             | Source::Chars(of)
             | Source::Set(of)
             | Source::Items(of)

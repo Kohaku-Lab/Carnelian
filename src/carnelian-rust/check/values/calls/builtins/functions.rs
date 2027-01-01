@@ -64,6 +64,15 @@ impl Checker {
             return self.seeded_sum(&args[0].value, &args[1].value);
         }
 
+        let function = if function == Function::Int
+            && args.len() == 1
+            && self.numbers.integer() == Type::BigInt
+        {
+            Function::BigInt
+        } else {
+            function
+        };
+
         let args = self.given_to(function, args);
         match function {
             Function::Pow if args.len() == 3 => self.modular_power(args),
@@ -86,12 +95,17 @@ impl Checker {
             let value = &arg.value;
             if let (1, Some((name, Some(ty)))) = (i, optional(function)) {
                 let why = |got: &Type| format!("`{name}` takes {ty}, not {got}");
-                given.push(self.expected(value, &ty, why));
+                if ty == Type::Int && self.numbers.integer() == Type::BigInt {
+                    given.push(self.place(value));
+                } else {
+                    given.push(self.expected(value, &ty, why));
+                }
                 continue;
             }
 
             given.push(match function {
                 Function::Sum => self.sum_items(value),
+                Function::Bytes => self.byte_items(value),
                 Function::Int if args.len() == 2 => self.digits_in(value),
                 _ if takes_list => self.as_list(value),
                 Function::BigInt => self.value_as(value, Some(&Type::BigInt)),
@@ -104,6 +118,15 @@ impl Checker {
             });
         }
         given
+    }
+
+    /// Each byte is checked as a machine integer, without changing the source list.
+    fn byte_items(&mut self, value: &tree::Expr) -> Expr {
+        let list = self.as_list(value);
+        if matches!(&list.ty, Type::List(item) if **item == Type::Sized(Size::I32)) {
+            return self.all_widened(list);
+        }
+        list
     }
 
     /// `list(value)`, which is always a new list.
@@ -120,6 +143,8 @@ impl Checker {
     /// The type of what a function of the language gives for a value of the type `first`.
     fn what_it_gives(&self, function: Function, first: &Type, count: usize) -> Type {
         match function {
+            Function::Int if *first == Type::Str => self.numbers.integer(),
+            Function::Float if *first == Type::Str => self.numbers.floating(),
             Function::Abs => first.clone(),
             Function::Round if count == 2 || *first == Type::BigInt => first.clone(),
             Function::BigInt => Type::BigInt,
@@ -221,7 +246,7 @@ impl Checker {
             }
 
             Function::Bytes => {
-                let is_right = matches!(ty, Type::List(item) if matches!(**item, Type::Int | Type::Sized(Size::U8)));
+                let is_right = matches!(ty, Type::List(item) if matches!(**item, Type::Int | Type::BigInt | Type::Sized(Size::U8)));
                 (is_right, "takes ints from 0 to 255")
             }
 

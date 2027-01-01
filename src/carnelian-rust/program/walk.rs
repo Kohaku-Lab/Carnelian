@@ -246,7 +246,7 @@ impl Source {
             }
 
             Source::Keys(of) | Source::Values(of) | Source::Items(of) => vec![of],
-            Source::Set(of) | Source::Bytes(of) => vec![of],
+            Source::Set(of) | Source::Bytes(of, _) => vec![of],
             Source::Range { from, to, step } => {
                 let ends = from.iter().chain([to]).chain(step);
                 ends.map(|end| &**end).collect()

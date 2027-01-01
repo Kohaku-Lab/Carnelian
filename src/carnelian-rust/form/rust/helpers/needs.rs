@@ -17,7 +17,9 @@ impl Helper {
             ShownBigInt => &[Shown, ReprBigInt],
             ShownShared => &[Shown, ReprShared],
             ReprBigInt | Check => &[Repr],
-            ParseBigInt | ParseFloat | ParseInt | ParseBase => &[ParseError, Strip],
+            ParseBigInt | ParseFloat | ParseInt | ParseBase | ParseRadix => &[ParseError, Strip],
+            ParseSmall => &[ParseError],
+            ParseSingle => &[ParseFloat],
             Decode => &[ParseError],
 
             ReprBool => &[Repr, BoolText],

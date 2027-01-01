@@ -265,7 +265,7 @@ impl Checker {
             return match made.kind {
                 ExprKind::Widened(inner) if matches!(inner.kind, ExprKind::Rust(_)) => *inner,
                 _ if unsigned_word(&made).is_some() => stored_numbers(made),
-                _ => made,
+                _ => self.stored_default(made),
             };
         };
 

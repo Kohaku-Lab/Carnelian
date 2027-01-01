@@ -60,7 +60,7 @@ impl Checker {
         let full = self.full(name);
         let ty = self.near_types.get(name).cloned().or_else(|| self.renamed_type(name, span));
 
-        let target = if let Some(ty) = Type::named(bare_builtin(name)).or(ty) {
+        let target = if let Some(ty) = self.numbers.named(bare_builtin(name)).or(ty) {
             ty
         } else if self.classes.contains(&full) || self.enums.contains_key(&full) {
             self.own_type(&full)

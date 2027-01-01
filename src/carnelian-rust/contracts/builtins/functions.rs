@@ -10,7 +10,7 @@ fn in_steps(gives: Gives) -> Contract {
 }
 
 /// A function of the language, by the type of its first argument. Every function has a row.
-pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
+pub fn of_function(function: Function, first: &Type, arity: usize, gives: &Type) -> Contract {
     match function {
         Function::Print | Function::PrintWith(_) => Contract::of("{print}").runs(&[Runs::Shows]),
         Function::Str => Contract::of("{0:shown}").runs(&[Runs::Shows]),
@@ -29,17 +29,13 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::Abs | Function::Round | Function::Sum | Function::Divmod | Function::Pow => {
             of_numbers(function, first, arity)
         }
-        Function::Int if arity == 2 => Contract::of("crn::parse_base({0}, {1})").fails(),
+        Function::Int | Function::Float if *first == Type::Str => parse(function, arity, gives),
         Function::Int | Function::Float | Function::BigInt => made_number(function, first),
 
         Function::Ord if *first == Type::Bytes => Contract::of("crn::ord_byte({0}, {line})"),
         Function::Ord => Contract::of("crn::ord({0}, {line})"),
         Function::Chr => Contract::of("crn::chr({0}, {line})"),
-        Function::Bytes if *first == Type::Bytes => Contract::of("{0}.to_vec()"),
-        Function::Bytes if matches!(first, Type::List(item) if **item == Type::Sized(Size::U8)) => {
-            Contract::of("{0}.to_vec()")
-        }
-        Function::Bytes => Contract::of("crn::to_bytes({0}, {line})"),
+        Function::Bytes => bytes(first),
 
         Function::Min | Function::Max => of_best(arity),
         Function::Dict if matches!(first, Type::Dict(..)) => {
@@ -60,6 +56,32 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::ReadBytes => Contract::of("std::fs::read({0})").fails(),
         Function::WriteText => written("crn::write_text({0}, {1})"),
         Function::WriteBytes => written("std::fs::write({0}, {1})"),
+    }
+}
+
+/// A parsed number has the requested width even inside a success or failure handler.
+fn parse(function: Function, arity: usize, gives: &Type) -> Contract {
+    let rust = match (function, arity, gives) {
+        (Function::Float, _, Type::Sized(Size::F32)) => "crn::parse_single({0})",
+        (Function::Float, _, _) => "crn::parse_float({0})",
+        (_, 2, Type::BigInt) => "crn::parse_radix({0}, {1})",
+        (_, 2, Type::Sized(Size::I32)) => "crn::parse_small(crn::parse_base({0}, {1}))",
+        (_, 2, _) => "crn::parse_base({0}, {1})",
+        (_, _, Type::Sized(Size::I32)) => "crn::parse_small(crn::parse_int({0}))",
+        _ => "crn::parse_int({0})",
+    };
+    Contract::of(rust).fails()
+}
+
+/// A sequence of numbers as bytes.
+fn bytes(first: &Type) -> Contract {
+    match first {
+        Type::Bytes => Contract::of("{0}.to_vec()"),
+        Type::List(item) if **item == Type::Sized(Size::U8) => Contract::of("{0}.to_vec()"),
+        Type::List(item) if **item == Type::BigInt => {
+            Contract::of("crn::big_result(carnelian_std::bigint::bytes({0}), {line})")
+        }
+        _ => Contract::of("crn::to_bytes({0}, {line})"),
     }
 }
 

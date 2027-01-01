@@ -58,7 +58,11 @@ impl Documents {
     /// The diagnostics for an open file.
     pub fn check(&mut self, address: &str) -> Option<Vec<Json>> {
         let page = self.analysis().page(address)?;
-        Some(page.diagnostics.iter().map(|one| shown(&page.file, one)).collect())
+        let mut found: Vec<_> = page.diagnostics.iter().map(|one| shown(&page.file, one)).collect();
+        if let Some(numbers) = &page.numbers {
+            found.push(super::places::numeric_note(&page.file, numbers));
+        }
+        Some(found)
     }
 
     /// Look up information at the current cursor.

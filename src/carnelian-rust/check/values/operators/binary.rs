@@ -48,7 +48,7 @@ impl Checker {
 
     /// The result of an operator. An int beside a float becomes one.
     pub fn calculated(&mut self, op: Op, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
-        let (left, right) = (widened(left), widened(right));
+        let (left, right) = self.operands(op, widened(left), widened(right));
         if let Some((_, name)) = BOTH.iter().find(|(one, _)| *one == op) {
             if let Some(one) = self.special(&left, name, vec![right.clone()], span) {
                 return (one.kind, one.ty);

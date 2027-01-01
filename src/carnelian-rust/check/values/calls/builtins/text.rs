@@ -34,6 +34,7 @@ impl Checker {
             }
         };
 
+        let arg = if function == Function::Chr { self.position(arg) } else { arg };
         let ty = match function {
             Function::Chr if arg.ty == Type::Int => Type::Str,
             Function::Ord if matches!(arg.ty, Type::Str | Type::Bytes) => Type::Int,

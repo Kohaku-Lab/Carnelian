@@ -160,6 +160,8 @@ pub struct Checker {
     pub apis: Apis,
     /// The byte width of a pointer on the compilation target.
     pub pointer_bytes: crate::imports::PointerBytes,
+    /// The meanings of int and float in this source project.
+    pub numbers: crate::types::Numbers,
     /// The full name of what each name from another file means, and the types among them.
     pub near: HashMap<String, String>,
     pub near_types: HashMap<String, Type>,

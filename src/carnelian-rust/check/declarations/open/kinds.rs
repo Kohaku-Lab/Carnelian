@@ -171,10 +171,16 @@ impl Checker {
 
         let accepts = match of {
             "__crn_std::sqlite::SqlValue" => {
+                if self.numbers.integer() == Type::BigInt && value.ty == Type::BigInt {
+                    let why = "choose a SQLite format: i64(n) for INTEGER or str(n) for TEXT";
+                    self.wrong(crate::diagnostics::Kind::Type, value.span, why);
+                    return self.broken_at(value.span);
+                }
                 self.record_scalar(&value.ty, crate::stdlib::Direction::ToSqlite)
             }
             _ => self.is_one_of(&value.ty, of),
         };
+
         if !accepts {
             return value;
         }

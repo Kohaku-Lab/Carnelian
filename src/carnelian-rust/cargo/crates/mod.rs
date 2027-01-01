@@ -3,6 +3,7 @@
 mod docs;
 mod metadata;
 mod modules;
+mod numbers;
 mod own;
 mod platform;
 mod queries;
@@ -19,10 +20,12 @@ use crate::cargo::crates::platform::Platform;
 use crate::cargo::files::renew;
 use crate::cargo::near::Files;
 use crate::check::Exports;
+use crate::diagnostics::Diagnostic;
 use crate::imports::{Apis, Missing, PointerBytes};
 use crate::source::SourceFile;
 use crate::syntax;
 use crate::syntax::tree::{Import, OWN};
+use crate::types::Numbers;
 
 pub use own::LOOKS;
 
@@ -32,6 +35,8 @@ pub struct Crates {
     project: Option<PathBuf>,
     platform: OnceCell<Result<Platform, String>>,
     pointer_bytes: OnceCell<PointerBytes>,
+    settings: OnceCell<Result<numbers::Settings, Diagnostic>>,
+    options: Numbers,
     requested: Option<String>,
     /// Whether a crate that this does not name is missing. Otherwise the newest one is taken.
     is_strict: bool,
@@ -71,6 +76,9 @@ impl Crates {
             files,
             platform: OnceCell::new(),
             pointer_bytes: OnceCell::new(),
+
+            settings: OnceCell::new(),
+            options: Numbers::default(),
             requested: None,
         }
     }

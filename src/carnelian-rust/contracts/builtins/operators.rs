@@ -2,7 +2,7 @@
 
 use crate::contracts::contract::{Contract, Gives, Runs, Use};
 use crate::syntax::tree::Op;
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 /// An operator, by the type of what stands on its left, or `None` where the type has none.
 pub fn of_operator(op: Op, left: &Type, gives: &Type) -> Option<Contract> {
@@ -19,6 +19,7 @@ pub fn of_operator(op: Op, left: &Type, gives: &Type) -> Option<Contract> {
         (Type::Bytes, _) if op == Op::Multiply => "{0}.repeat({1:times})",
         (Type::List(_), _) if op == Op::Multiply => return Some(joined("crn::repeat({0}, {1})")),
 
+        (_, Type::Sized(Size::F32)) => single(op, left)?,
         (Type::Int, Type::Int) => of_ints(op)?,
         (Type::Int, _) if op == Op::Divide => "crn::divide_ints({0}, {1}, {line})",
         (Type::BigInt, _) => return of_bigints(op),
@@ -67,6 +68,25 @@ fn of_ints(op: Op) -> Option<&'static str> {
         Op::Left => "(crn::int({0}) << {1}).at({line})",
         Op::Right => "(crn::int({0}) >> {1}).at({line})",
         Op::Divide => return None,
+    })
+}
+
+/// A single-precision operation, including the rounding before it can be used again.
+fn single(op: Op, left: &Type) -> Option<&'static str> {
+    Some(match op {
+        Op::Add => "(({0}) as f32 + ({1}) as f32)",
+        Op::Subtract => "(({0}) as f32 - ({1}) as f32)",
+        Op::Multiply => "(({0}) as f32 * ({1}) as f32)",
+        Op::Divide if *left == Type::BigInt => {
+            "(crn::big_result(carnelian_std::bigint::divide({0}, {1}), {line}) as f32)"
+        }
+        Op::Divide if *left == Type::Int => "(crn::divide_ints({0}, {1}, {line}) as f32)",
+
+        Op::Divide => "(crn::divide({0}, {1}, {line}) as f32)",
+        Op::FloorDivide => "(crn::floor_divide({0}, {1}, {line}) as f32)",
+        Op::Remainder => "(crn::remainder({0}, {1}, {line}) as f32)",
+        Op::Power => "(crn::power({0}, {1}, {line}) as f32)",
+        _ => return None,
     })
 }
 

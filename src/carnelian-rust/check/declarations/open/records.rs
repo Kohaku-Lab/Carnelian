@@ -7,7 +7,7 @@ use crate::diagnostics::Kind;
 use crate::program::{is_public, Ask};
 use crate::source::Span;
 use crate::stdlib::{conversion, field_parser, Direction, ROOT};
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 impl Checker {
     /// Checks a record conversion after the call has selected its type.
@@ -55,6 +55,9 @@ impl Checker {
                 return true
             }
             Type::Bytes => return matches!(direction, Direction::FromSqlite | Direction::ToSqlite),
+            Type::Sized(Size::I32 | Size::F32 | Size::I64 | Size::F64) => {
+                return !matches!(direction, Direction::FromCsv | Direction::ToCsv);
+            }
 
             Type::Class(name, _) => {
                 let Some((module, class)) = name.rsplit_once("::") else { return false };

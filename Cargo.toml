@@ -70,3 +70,4 @@ name = "style"
 path = "tests/compiler/style.rs"
 
 [dependencies]
+toml = { version = "1.1.8", default-features = false, features = ["parse", "std"] }

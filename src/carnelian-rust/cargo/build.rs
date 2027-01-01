@@ -24,6 +24,7 @@ const MADE: &str = "carnelian.rs";
 pub fn build(folder: impl AsRef<Path>) {
     let folder = folder.as_ref();
     println!("cargo::rerun-if-changed={}", folder.display());
+    println!("cargo::rerun-if-changed=Cargo.toml");
     println!("cargo::rerun-if-env-changed={LOOKS}");
 
     let Some(out) = env::var_os("OUT_DIR") else {

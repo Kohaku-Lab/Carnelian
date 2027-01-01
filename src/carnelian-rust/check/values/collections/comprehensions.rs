@@ -23,7 +23,7 @@ fn can_short_circuit(made: &Comprehension) -> bool {
             | Source::Range { .. }
             | Source::Chars(_)
             | Source::Set(_)
-            | Source::Bytes(_)
+            | Source::Bytes(..)
             | Source::Keys(_)
             | Source::Values(_)
             | Source::Items(_)
@@ -69,7 +69,7 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let wanted = item_of(wanted);
         let (each, element) = self.each(&one.each, span, |checker| {
-            let element = checker.value_as(&one.element, wanted);
+            let element = checker.element_value(&one.element, wanted);
             let no_result = checker.discarded == Some(span)
                 && element.ty == Type::None
                 && element.does_something();
@@ -112,8 +112,8 @@ impl Checker {
         };
 
         let (each, (key, value)) = self.each(each, span, |checker| {
-            let key = checker.value(key);
-            let value = checker.value_as(value, wanted.map(|(_, value)| value));
+            let key = checker.element_value(key, wanted.map(|(key, _)| key));
+            let value = checker.element_value(value, wanted.map(|(_, value)| value));
             let key = checker.fit(key, wanted.map_or(&Type::Broken, |(key, _)| key));
             let value = checker.fit(value, wanted.map_or(&Type::Broken, |(_, value)| value));
             (key, value)

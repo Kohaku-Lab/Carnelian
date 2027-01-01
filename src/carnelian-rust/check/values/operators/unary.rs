@@ -22,7 +22,7 @@ impl Checker {
                 return self.int(&format!("-{digits}"), span, wanted);
             }
             if let tree::ExprKind::Float(digits) = &inner.kind {
-                return self.float(&format!("-{digits}"), span);
+                return self.float(&format!("-{digits}"), span, wanted);
             }
         }
 

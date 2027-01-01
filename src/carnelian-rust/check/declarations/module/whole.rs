@@ -11,7 +11,7 @@ use crate::imports::{Apis, PointerBytes};
 use crate::program::{handed, placed, Ask, Needs, Program};
 use crate::source::SourceFile;
 use crate::syntax::tree::{self, Item, Origin};
-use crate::types::Type;
+use crate::types::{Numbers, Type};
 
 /// The program of a tree, and everything that is wrong with it. It is whole only when nothing is.
 /// `apis` says what the crates offer that it takes names from, and `near` what other files do. Gives what
@@ -22,7 +22,7 @@ pub fn check(
     apis: &Apis,
     near: &Near,
 ) -> (Program, Vec<Diagnostic>, Exports) {
-    check_target(module, file, apis, near, PointerBytes::default())
+    check_target(module, file, apis, near, PointerBytes::default(), Numbers::default())
 }
 
 /// Checks a file against the platform that its imports use.
@@ -32,11 +32,13 @@ pub fn check_target(
     apis: &Apis,
     near: &Near,
     pointer_bytes: PointerBytes,
+    numbers: Numbers,
 ) -> (Program, Vec<Diagnostic>, Exports) {
     let mut checker = Checker {
         apis: apis.clone(),
         own_source: Arc::new(file.clone()),
         pointer_bytes,
+        numbers,
         ..Checker::default()
     };
 

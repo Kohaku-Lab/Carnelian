@@ -24,6 +24,7 @@ pub struct Page {
     pub tokens: Vec<Token>,
     pub typed: Types,
     pub diagnostics: Vec<Diagnostic>,
+    pub numbers: Option<String>,
 }
 
 /// All the files known for the current contents of the editor.
@@ -53,6 +54,7 @@ impl Page {
             imports,
             exports,
             checked: false,
+            numbers: None,
             tokens,
             typed,
             diagnostics,
@@ -69,6 +71,7 @@ impl Page {
     fn analyze(&mut self, module: &Module, opened: &BTreeMap<PathBuf, String>) {
         let mut crates = Crates::near(&self.file.name);
         crates.files.opened = opened.clone();
+        self.numbers = crates.description().map(|n| format!("{n} ({})", crates.numeric_source()));
         let crate::Read { program, found, .. } = crate::analyze(&self.file, module, &mut crates);
         if self.diagnostics.is_empty() {
             self.diagnostics = found;

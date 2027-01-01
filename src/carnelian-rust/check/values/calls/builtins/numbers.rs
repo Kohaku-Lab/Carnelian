@@ -170,7 +170,7 @@ impl Checker {
                     let value = Expr { kind, ty, span };
                     match width {
                         Some(size) => at_width(value, size),
-                        None => value,
+                        None => checker.numeric_result(value, None),
                     }
                 });
 

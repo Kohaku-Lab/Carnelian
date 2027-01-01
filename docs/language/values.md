@@ -57,7 +57,36 @@ Use `or stop` for a call that can fail.
 
 ## Numbers
 
-`int` is a signed 64-bit integer. You can write `1_000`, `0xff`, `0o17` or `0b101`.
+By default `int` is a signed 64-bit integer and `float` uses double precision. You can write `1_000`,
+`0xff`, `0o17` or `0b101`.
+
+To choose numeric defaults for a project, add this table to its `Cargo.toml`:
+
+```toml
+[package.metadata.carnelian]
+int = "bigint"  # i64, i32 or bigint
+float = "f32"   # f64 or f32
+```
+
+Carnelian starts at the source file and stops at the **first** `Cargo.toml` it finds going up, even if
+there is no such table. Omitted keys keep the ordinary defaults. This works for the editor, Cargo,
+`check`, `run`, `build`, `steps`, `explain`, `stubs` and Python's `allow_imports()`.
+
+For one invocation, put `--int` or `--float` **before** the file name. Each overrides only its own key.
+For example, `carnelian run --float f64 sample.crn` keeps the project's choice of integer. Options after
+`sample.crn` go to the program. Nonstandard widths are reported on stderr, not mixed with program output.
+
+Unqualified annotations, ordinary literals and local calculations use those widths. With `i32`, a result
+outside its range stops at that operation, even if a later subtraction would fit. With `f32`, each
+floating result rounds before the next operation: `(16777216.0 + 1.0) - 16777216.0` gives `0.0`.
+A literal assigned directly to a specified width uses that width. Explicit `i64` and `f64` always mean
+64 bits. Use explicit widths for an interface or data format that must not change with the project.
+The standard library keeps its own widths; changing the defaults can change the Rust signature and
+Python buffer format of an exported function.
+
+With `int = "bigint"`, `int(n)` does not shrink a number. Choose `i64(n)` to bind a SQLite INTEGER or
+`str(n)` to store decimal digits as TEXT. A Python list can hold `bigint` elements; a native numeric
+buffer cannot.
 
 | Expression | Result |
 |---|---|
@@ -87,7 +116,7 @@ For integers of any size, start with a `bigint`: `n = bigint(2) ** 200`. `bigint
 `bigint(text) or raise` reads a decimal integer or raises `ParseError`.
 
 An `int` can stand where a `bigint` is expected. `n + 1` stays a `bigint`; `n + 0.5` and `n / 2` give floats.
-Comparisons with floats do not round the integer first. Use `int(n)` to go back to 64 bits, including for an index,
+Comparisons with floats do not round the integer first. With the ordinary defaults, use `int(n)` to go back to 64 bits, including for an index,
 shift count or integer exponent. A result that does not fit, a negative integer exponent or division by zero stops the program.
 
 ## None

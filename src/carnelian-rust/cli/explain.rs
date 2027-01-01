@@ -15,8 +15,8 @@ use crate::source::SourceFile;
 const LONGEST: usize = 40;
 
 /// A file as `build` turns it into Rust, among the files around it.
-fn lowered(file: &SourceFile) -> Result<Module, Vec<Diagnostic>> {
-    let (mut crates, mut shared) = (Crates::near(&file.name), Shared::default());
+fn lowered(file: &SourceFile, mut crates: Crates) -> Result<Module, Vec<Diagnostic>> {
+    let mut shared = Shared::default();
     let mut one = Checked::read(Path::new(&file.name), file, &mut crates)?;
     let wrong = note_nearby(&mut one, &mut crates, &mut shared);
     if !wrong.is_empty() {
@@ -35,7 +35,7 @@ pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
             continue;
         };
 
-        let module = match lowered(&file) {
+        let module = match lowered(&file, to.project(&file.name)?) {
             Ok(module) => module,
             Err(found) => {
                 say(&found, &file, to)?;

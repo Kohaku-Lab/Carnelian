@@ -79,15 +79,32 @@ impl Checker {
             _ => Type::List(Box::new(self.need_list(&of, "a slice is taken from"))),
         };
 
-        let from = from.as_ref().map(|one| Box::new(self.place(one)));
-        let to = to.as_ref().map(|one| Box::new(self.place(one)));
-        let step = step.as_ref().map(|one| Box::new(self.place(one)));
+        let from = from.as_ref().map(|one| Box::new(self.endpoint(one)));
+        let to = to.as_ref().map(|one| Box::new(self.endpoint(one)));
+        let step = step.as_ref().map(|one| Box::new(self.endpoint(one)));
 
         (ExprKind::Slice { of: Box::new(of), from, to, step }, ty)
     }
 
+    /// An unbounded slice endpoint clips, unlike a single index.
+    fn endpoint(&mut self, at: &tree::Expr) -> Expr {
+        if self.numbers.integer() == Type::BigInt {
+            let value = self.expected(at, &Type::BigInt, |given| {
+                format!("a slice position is int, and this is {given}")
+            });
+            return self.bound(value);
+        }
+        self.place(at)
+    }
+
     /// The number of a place in a list.
     pub fn place(&mut self, at: &tree::Expr) -> Expr {
+        if self.numbers.integer() == Type::BigInt {
+            let value = self.expected(at, &Type::BigInt, |given| {
+                format!("a place in a list is int, and this is {given}")
+            });
+            return self.position(value);
+        }
         self.expected(at, &Type::Int, |given| {
             format!("a place in a list is int, and this is {given}")
         })

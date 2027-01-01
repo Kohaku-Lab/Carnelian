@@ -4,13 +4,15 @@ mod arithmetic;
 mod conversions;
 mod division;
 mod operators;
+mod ranges;
 mod value;
 
 pub use arithmetic::{divmod, floor, left, power, power_mod, remainder, right, round};
 pub use conversions::{
-    absolute, compare, compare_float, float, hash, integer, literal, number, parse,
+    absolute, bound, compare, compare_float, float, hash, integer, literal, number, parse, radix,
 };
 pub use division::divide;
+pub use ranges::{bytes, count, range, reverse};
 pub use value::BigInt;
 
 #[cfg(test)]

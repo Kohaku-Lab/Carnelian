@@ -41,6 +41,8 @@ impl Checker {
         }
 
         let (left, right) = self.of_one_class(left, right);
+        let (left, right) = self.numeric_pair(left, right);
+
         let has_equal = self.has_equal(&left.ty) && self.has_equal(&right.ty);
         let is_same =
             has_equal && left.ty.takes(&right.ty) || left.ty.is_number() && right.ty.is_number();

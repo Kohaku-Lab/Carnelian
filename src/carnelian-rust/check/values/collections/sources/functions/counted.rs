@@ -14,8 +14,9 @@ impl Checker {
         call: &tree::Expr,
         args: &[tree::Arg],
     ) -> (Source, Part) {
+        let integer = self.numbers.integer();
         let numbers = args.iter().map(|arg| {
-            self.expected(&arg.value, &Type::Int, |given| {
+            self.expected(&arg.value, &integer, |given| {
                 format!("`range` counts with int, and this is {given}")
             })
         });
@@ -32,10 +33,12 @@ impl Checker {
         if matches!(step, Some(Expr { kind: ExprKind::Int(0), .. })) {
             self.wrong(Kind::Type, call.span, "with steps of 0 this never ends");
         }
-        let from = (numbers.len() == 2).then(|| numbers.remove(0));
+        let from = (numbers.len() == 2)
+            .then(|| numbers.remove(0))
+            .or_else(|| self.counting_start(&integer, call.span));
         let to = numbers.remove(0);
         let (from, step) = (from.map(Box::new), step.map(Box::new));
-        (Source::Range { from, to: Box::new(to), step }, Part::new(Type::Int))
+        (Source::Range { from, to: Box::new(to), step }, Part::new(integer))
     }
 
     /// `enumerate(xs)`, `enumerate(xs, from)` or `enumerate(xs, start=from)`.
@@ -51,8 +54,9 @@ impl Checker {
         };
         let (of, part) = self.source(&of.value);
 
+        let integer = self.numbers.integer();
         let from = rest.first().map(|from| {
-            self.expected(&from.value, &Type::Int, |given| {
+            self.expected(&from.value, &integer, |given| {
                 format!("`enumerate` counts with int, and this is {given}")
             })
         });
@@ -60,7 +64,8 @@ impl Checker {
             self.wrong(Kind::Type, more.value.span, "`enumerate` takes no more than 2 values");
         }
 
-        let part = Part::Several(vec![Part::new(Type::Int), part]);
+        let from = from.or_else(|| self.counting_start(&integer, call.span));
+        let part = Part::Several(vec![Part::new(integer), part]);
         (Source::Enumerate { of: Box::new(of), from }, part)
     }
 

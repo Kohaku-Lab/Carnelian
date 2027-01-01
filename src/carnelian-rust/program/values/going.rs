@@ -95,7 +95,7 @@ pub enum Source {
     /// What a set holds.
     Set(Expr),
     /// The numbers of bytes.
-    Bytes(Expr),
+    Bytes(Expr, Type),
     /// The keys of a dict.
     Keys(Expr),
     /// The values of a dict.
