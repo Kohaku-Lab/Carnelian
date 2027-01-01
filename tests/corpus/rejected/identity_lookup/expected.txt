@@ -1,20 +1,13 @@
-main.crn:10:11: type: this would have what stands right in `rows` in another place, too
-   |
-10 |     print(rows.get("a") is rows["a"])
-   |           ^^^^^^^^^^^^^
-   = make copies first:    {key: clone(one) for key, one in rows.items()}
-   = let it have pointers: dict[str, Row]
-
 main.crn:11:11: type: this would have what stands right in `rows` in another place, too
    |
-11 |     print(rows.get("a") == rows["a"])
+11 |     print(rows.get("a") is other)
    |           ^^^^^^^^^^^^^
    = make copies first:    {key: clone(one) for key, one in rows.items()}
    = let it have pointers: dict[str, Row]
 
-main.crn:11:28: type: `rows["a"]` stands right in a list or a dict, and cannot be elsewhere, too
+main.crn:12:11: type: this would have what stands right in `rows` in another place, too
    |
-11 |     print(rows.get("a") == rows["a"])
-   |                            ^^^^^^^^^
-   = put a copy there:           clone(rows["a"])
-   = let the dict have pointers: dict[str, Row]
+12 |     print(rows.get("a") == other)
+   |           ^^^^^^^^^^^^^
+   = make copies first:    {key: clone(one) for key, one in rows.items()}
+   = let it have pointers: dict[str, Row]

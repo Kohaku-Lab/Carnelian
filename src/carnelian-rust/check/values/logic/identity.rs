@@ -24,19 +24,9 @@ impl Checker {
         }
 
         let (a, b) = (left.ty.present_type(), right.ty.present_type());
-        for (one, ty) in [(&left, a), (&right, b)] {
+        for ty in [a, b] {
             if !has_identity(ty) {
                 return self.no_identity(ty, op, &left, &right, span);
-            }
-            if self.only_content(one) {
-                let message = "a `view` borrows the contents, not the identity".to_owned();
-                self.wrong_type(
-                    one.span,
-                    message,
-                    "take the object",
-                    "leave out `view`".to_owned(),
-                );
-                return ExprKind::Broken;
             }
         }
 
@@ -46,33 +36,6 @@ impl Checker {
             return ExprKind::Broken;
         }
         ExprKind::Compare { op, left: Box::new(left), right: Box::new(right) }
-    }
-
-    /// A borrowed parameter has no identity. A shared item reached through it brings its own.
-    pub fn only_content(&self, value: &Expr) -> bool {
-        match &value.kind {
-            ExprKind::Known(inner) | ExprKind::Some(inner) | ExprKind::AsAny(inner) => {
-                self.only_content(inner)
-            }
-            ExprKind::Local(n) => self.vars[*n].is_view || self.vars[*n].content_only,
-            ExprKind::Choice { yes, no, .. } => self.only_content(yes) || self.only_content(no),
-            ExprKind::Field { of, name } => {
-                let field = self.field_type(&of.ty, name);
-                field.is_some_and(|ty| matches!(ty.bare(), Type::Own(_))) && self.only_content(of)
-            }
-
-            ExprKind::Index { of, .. } | ExprKind::Entry { of, .. } => self.borrowed_item(of),
-            _ => false,
-        }
-    }
-
-    /// A part with no handle of its own borrows its identity from the whole.
-    pub fn borrowed_item(&self, of: &Expr) -> bool {
-        let held = match of.ty.bare() {
-            Type::List(item) | Type::Dict(_, item) => matches!(**item, Type::Own(_)),
-            _ => false,
-        };
-        held && self.only_content(of)
     }
 
     /// Explains why this type cannot promise an identity. Only a test of a bool literal is a direct truth test.

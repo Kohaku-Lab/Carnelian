@@ -25,7 +25,7 @@ mod root;
 #[cfg(test)]
 mod tests;
 
-pub use at::{occupied, same_place, At, Cell};
+pub use at::{At, Cell};
 pub use given::Given;
 pub use guards::{Changing, Looking};
 pub use lent::{Lent, LentMut};

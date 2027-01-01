@@ -125,7 +125,6 @@ impl Checker {
         let var = self.variable(&name.text, ty, Role::Item, name.span);
         if let Some(from) = &from {
             self.holds_on(var, from);
-            self.vars[var].content_only = self.borrowed_item(from);
         }
         self.vars[var].from = from;
         self.name_var(name, var);

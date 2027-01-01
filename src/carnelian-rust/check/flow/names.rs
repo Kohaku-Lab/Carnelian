@@ -51,7 +51,6 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let (ty, span) = (value.ty.clone(), value.span);
         let var = self.variable(name, ty, Role::Waiting, span);
-        self.vars[var].content_only = self.only_content(&value);
 
         let local = self.local(var, span);
         let body = body(self, local);

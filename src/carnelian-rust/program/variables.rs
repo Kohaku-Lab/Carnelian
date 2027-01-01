@@ -29,8 +29,6 @@ pub struct Variable {
     pub is_lent: bool,
     /// Whether it is a parameter that is a `view`.
     pub is_view: bool,
-    /// Whether this name only has the contents of a view, without the object's identity.
-    pub content_only: bool,
     /// For an item, what it is an item of, if that has a name.
     pub from: Option<Expr>,
 }
@@ -65,7 +63,6 @@ impl Variable {
             direct: false,
             is_lent: false,
             is_view: false,
-            content_only: false,
             from: None,
         }
     }

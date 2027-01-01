@@ -1,6 +1,6 @@
 //! What a call gives, keeps and changes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::check::moved_type;
 use crate::contracts::{Gives, Iteration};
@@ -19,6 +19,8 @@ pub struct Summary {
     pub names: Vec<String>,
     /// The types of its parameters.
     pub takes: Vec<Type>,
+    /// The parameters whose identity this function or a function it calls compares.
+    pub identities: BTreeSet<Slot>,
     /// What it gives may be one of its parameters, or have one in it.
     pub gives: Owned,
     /// For each parameter, those that are in it afterwards.
@@ -36,6 +38,7 @@ impl Summary {
         Self {
             names: self.names.clone(),
             takes: types(&self.takes),
+            identities: self.identities.clone(),
             gives: self.gives.seen_by(path),
             keeps: self.keeps.iter().map(|(at, owned)| (*at, owned.seen_by(path))).collect(),
             changes: self.changes.iter().map(|(at, all)| (*at, types(all))).collect(),
@@ -55,6 +58,7 @@ impl Summary {
     pub fn joins(&mut self, other: &Summary) {
         self.names.clone_from(&other.names);
         self.takes.clone_from(&other.takes);
+        self.identities.extend(&other.identities);
         self.gives.joins(&other.gives);
         for (into, owned) in &other.keeps {
             self.keeps.entry(*into).or_default().joins(owned);

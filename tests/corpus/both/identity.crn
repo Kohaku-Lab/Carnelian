@@ -13,29 +13,28 @@ class Detail(Row):
 
 
 class Empty:
-    pass
+    def same(self, other: Empty) -> bool:
+        return self is other
 
 
 class Bag:
-    items: own list[int]
-    counts: own dict[str, int]
-    tags: own set[int]
-    spare: own list[int] | None
+    part: own Empty
+    spare: own Empty | None
 
 
-def same_list(a: list[int], b: list[int]) -> bool:
-    return a is b
+def absent(a: own Empty | None) -> bool:
+    return a is None
 
 
 def positions():
-    a = Bag([1], {"a": 1}, {1}, [1])
-    b = Bag([1], {"a": 1}, {1}, None)
-    print(a.items is a.items, a.items is b.items, same_list(a.items, a.items))
-    print(a.counts is a.counts, a.counts is b.counts, a.tags is a.tags, a.tags is b.tags)
-    print(a.spare is a.spare, a.spare is b.spare, b.spare is b.spare)
-    rows: list[own list[int]] = [[1], [1]]
-    by_key: dict[str, own list[int]] = {"x": [1], "y": [1]}
-    print(rows[0] is rows[0], rows[0] is rows[1], by_key["x"] is not by_key["y"])
+    a = Bag(Empty(), Empty())
+    b = Bag(Empty(), None)
+    print(a.spare is not None, None is b.spare, absent(Empty()), absent(None))
+    print(a is a, a is not b)
+    items: list[own Empty | None] = [Empty(), None]
+    print(items[0] is None, items[1] is None, items is items)
+    shared = Empty()
+    print(shared.same(shared), shared.same(Empty()), same_empty(shared, shared))
 
 
 def seen(x: Row) -> Row | None:
@@ -74,10 +73,6 @@ def main():
     numbers = {1, 2}
     print(numbers is numbers, numbers is not clone(numbers))
 
-    items: list[own Empty] = [Empty(), Empty()]
-    first = items[0]
-    print(first is items[0], first is not items[1], items[1] is items[1])
-    print(same_empty(first, items[0]), same_empty(first, items[1]))
     other = Empty()
     print(same_empty(other, other), same_empty(other, Empty()))
     f = lambda: 1

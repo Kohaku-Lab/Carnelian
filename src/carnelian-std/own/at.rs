@@ -85,24 +85,6 @@ pub trait At<T: ?Sized> {
     }
 }
 
-/// An optional place has a name to compare only while there is something there.
-pub fn occupied<T>(place: &dyn At<Option<T>>) -> Option<&dyn At<Option<T>>> {
-    place.borrow().is_some().then_some(place)
-}
-
-/// Registered parts have an identity even when each takes zero bytes. A whole object without
-/// registered parts is in its own allocation, shared by all its handles.
-pub fn same_place<A, B>(left: &dyn At<A>, right: &dyn At<B>) -> bool {
-    match (left.trail(), right.trail()) {
-        (Some(a), Some(b)) => a.is_at(b),
-        (None, None) => {
-            let (a, b) = (left.borrow(), right.borrow());
-            std::ptr::from_ref(&*a).cast::<()>() == std::ptr::from_ref(&*b).cast::<()>()
-        }
-        _ => false,
-    }
-}
-
 /// A thing without parts of its own that a name can stand for.
 impl<T: ?Sized> At<T> for RefCell<T> {
     #[inline]

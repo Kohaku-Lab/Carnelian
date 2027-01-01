@@ -7,5 +7,6 @@ class Row:
 
 def main():
     rows: dict[str, own Row] = {"a": Row(1)}
-    print(rows.get("a") is rows["a"])
-    print(rows.get("a") == rows["a"])
+    other = Row(1)
+    print(rows.get("a") is other)
+    print(rows.get("a") == other)

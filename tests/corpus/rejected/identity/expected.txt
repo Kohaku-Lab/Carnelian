@@ -3,17 +3,19 @@ main.crn:13:12: type: T could be a number or text, which have no identity
 13 |     return a is b
    |            ^^^^^^
 
-main.crn:17:12: type: a `view` borrows the contents, not the identity
+main.crn:17:12: type: a `view` borrows the contents without knowing which object they belong to
    |
 17 |     return a is b
-   |            ^
-   = take the object: leave out `view`
+   |            ^^^^^^
+   = compare the contents:   ==
+   = compare shared objects: leave out `view`
 
-main.crn:22:12: type: a `view` borrows the contents, not the identity
+main.crn:22:12: type: an `own` value has only one owner, so it has no shared identity
    |
 22 |     return first is rows[1]
-   |            ^^^^^
-   = take the object: leave out `view`
+   |            ^^^^^^^^^^^^^^^^
+   = compare the contents:   ==
+   = compare shared objects: leave out `own`
 
 main.crn:30:12: type: (int) -> int has no identity
    |

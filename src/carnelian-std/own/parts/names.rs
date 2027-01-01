@@ -81,12 +81,6 @@ impl<'a> Trail<'a> {
         }
     }
 
-    /// Whether two names lead to the same part of the same registered object.
-    pub fn is_at(self, other: Self) -> bool {
-        let (Some(a), Some(b)) = (self.names(), other.names()) else { return false };
-        std::ptr::eq(a, b) && a.all.borrow().is_same(self.here, other.here)
-    }
-
     /// A thing that is only lent to be looked at. Nothing in it moves as long as that is so.
     #[inline]
     pub fn still() -> Self {

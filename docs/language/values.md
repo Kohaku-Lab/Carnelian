@@ -2,24 +2,10 @@
 
 ## Identity
 
-`a is b` asks whether both refer to the same object. It never calls `__eq__`. `is not` gives the opposite answer.
-Class instances, lists, dicts, sets and iterators have identity. A subclass and its parent can name the same object.
+`a is b` asks whether two names refer to the same object. It only makes sense when an object can have several names.
 
-```python
-a = [1]
-b = a
-print(a is b, a is [1], a is clone(a))  # True False False
-```
-
-`clone` gives a new list. An iterator cannot be cloned.
-In `a is b is not None`, the middle expression runs once and the second comparison runs only if the first holds.
-Two absent values compare identical; an absent and a present value never do. `x is None` works for any optional type.
-
-Numbers, bools, text, bytes, tuples, enums and errors are values. Compare their contents instead.
-Functions have no identity, even when stored under a name. You can still ask `callback is None`. An open type `T` or a
-crate type does not guarantee identity. A `view` parameter borrows contents only, but a shared object in a borrowed list
-has its own identity. For an item stored as `own`, a name still denotes its [place](sharing.md); moving that item can stop
-an operation before the comparison.
+- Use `is` and `is not` with shared class instances, lists, dicts, sets and iterators, including shared items in a `view`.
+- Neither `own` nor `view` gives you a shared object. Use `==` for contents. `is None` still tests for absence.
 
 ## Names and types
 
