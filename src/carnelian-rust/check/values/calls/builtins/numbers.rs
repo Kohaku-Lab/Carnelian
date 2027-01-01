@@ -76,6 +76,13 @@ impl Checker {
         (ExprKind::Format(vec![piece]), Type::Str)
     }
 
+    /// A specified base describes the digits of a text, not a numeric conversion.
+    pub(super) fn digits_in(&mut self, value: &crate::syntax::tree::Expr) -> Expr {
+        self.expected(value, &Type::Str, |ty| {
+            format!("`int` with a base reads text, not {ty}; use `int(x)` for a number")
+        })
+    }
+
     /// The numeric items given to `sum`, widened before addition.
     pub(super) fn sum_items(&mut self, value: &crate::syntax::tree::Expr) -> Expr {
         let list = self.as_list(value);

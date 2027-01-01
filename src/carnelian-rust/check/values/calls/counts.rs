@@ -21,6 +21,7 @@ pub fn says_no_type(value: &tree::Expr) -> bool {
 pub(super) fn optional(function: Function) -> Option<(&'static str, Type)> {
     match function {
         Function::Round => Some(("ndigits", Type::Int)),
+        Function::Int => Some(("base", Type::Int)),
         _ => None,
     }
 }

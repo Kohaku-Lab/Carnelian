@@ -29,7 +29,9 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::Abs | Function::Round | Function::Sum | Function::Divmod | Function::Pow => {
             of_numbers(function, first, arity)
         }
+        Function::Int if arity == 2 => Contract::of("crn::parse_base({0}, {1})").fails(),
         Function::Int | Function::Float | Function::BigInt => made_number(function, first),
+
         Function::Ord if *first == Type::Bytes => Contract::of("crn::ord_byte({0}, {line})"),
         Function::Ord => Contract::of("crn::ord({0}, {line})"),
         Function::Chr => Contract::of("crn::chr({0}, {line})"),

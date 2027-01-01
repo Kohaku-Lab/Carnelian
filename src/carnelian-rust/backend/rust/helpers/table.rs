@@ -104,6 +104,7 @@ const TABLE: &[Row] = &[
     (Helper::ParseError, include_str!("sources/texts/reading/parse_error.rs")),
     (Helper::ParseFloat, include_str!("sources/texts/reading/parse_float.rs")),
     (Helper::ParseInt, include_str!("sources/texts/reading/parse_int.rs")),
+    (Helper::ParseBase, include_str!("sources/texts/reading/parse_base.rs")),
     (Helper::Piece, include_str!("sources/texts/parts/piece.rs")),
     (Helper::Pop, include_str!("sources/lists/whole/pop.rs")),
     (Helper::PopMember, include_str!("sources/sets/pop_member.rs")),

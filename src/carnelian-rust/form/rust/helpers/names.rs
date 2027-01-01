@@ -100,6 +100,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::ParseError, "ParseError"),
     (Helper::ParseFloat, "parse_float"),
     (Helper::ParseInt, "parse_int"),
+    (Helper::ParseBase, "parse_base"),
     (Helper::Piece, "piece"),
     (Helper::Pop, "pop"),
     (Helper::PopMember, "pop_member"),

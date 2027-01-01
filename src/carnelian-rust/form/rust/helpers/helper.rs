@@ -151,6 +151,7 @@ pub enum Helper {
     ParseFloat,
     /// Reads an int from a text.
     ParseInt,
+    ParseBase,
     /// Takes an item out of a list.
     Pop,
     /// Takes a member out of a set.

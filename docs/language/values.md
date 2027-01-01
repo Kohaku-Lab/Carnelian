@@ -68,6 +68,10 @@ Use `or stop` for a call that can fail.
 `hex(-42)`, `bin(-42)` and `oct(-42)` give `"-0x2a"`, `"-0b101010"` and `"-0o52"`. The sign stands
 before the prefix. These functions take an `int` or a `bigint`.
 
+`int("-ff", 16) or stop` reads `-255`. A base from 2 to 36 accepts ASCII digits and letters. Use base 0 to
+recognize `0b`, `0o` and `0x` or read decimal without leading zeros. A bad base, bad digits or a result
+outside `int` raises `ParseError`.
+
 With a second argument, `round` keeps the type of its input. `round(2.675, 2)` is `2.67`: the float is
 just below the midpoint. An exact tie goes to the even choice, so `round(125, -1)` is `120`.
 `round(3.5, 0)` gives `4.0`, while `round(3.5)` gives the integer `4`.
