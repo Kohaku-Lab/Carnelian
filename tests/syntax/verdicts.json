@@ -2820,9 +2820,8 @@
       "field": "ops",
       "shape": "comparison is (object identity)",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    a = P(1, 2)\n    b = P(1, 2)\n    print(a is a, a is b)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "identity comparison `is` on objects is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Compare.IsNot.obj",
@@ -2830,9 +2829,8 @@
       "field": "ops",
       "shape": "comparison is not (object identity)",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    a = P(1, 2)\n    b = P(1, 2)\n    print(a is not b)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "identity comparison `is not` on objects is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Compare.Is.value_int",
