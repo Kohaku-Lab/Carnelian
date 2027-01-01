@@ -1,15 +1,23 @@
 //! An integer ratio rounded once to the nearest representable float.
 
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigUint;
 use num_integer::Integer;
 use num_traits::{ToPrimitive, Zero};
 
+use super::BigInt;
+
 /// The ratio, including signed zero for results below the range of a float.
 pub fn divide(a: &BigInt, b: &BigInt) -> Result<f64, &'static str> {
-    if b.is_zero() {
+    if b.small() == Some(0) {
         return Err("division by zero");
     }
+    if let (Some(x), Some(y)) = (a.small(), b.small()) {
+        if a.bits() <= 53 && b.bits() <= 53 {
+            return Ok(x as f64 / y as f64);
+        }
+    }
 
+    let (a, b) = (a.to_num(), b.to_num());
     let quotient = magnitude(a.magnitude(), b.magnitude());
     if !quotient.is_finite() {
         return Err("the result does not fit into float");
