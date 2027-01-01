@@ -48,9 +48,6 @@ jobs:
     name: Rust tests on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
-    env:
-      # Most of the time goes into running the compiler over all programs.
-      CARGO_PROFILE_DEV_OPT_LEVEL: '1'
     strategy:
       fail-fast: false
       matrix:
@@ -66,7 +63,11 @@ jobs:
         with:
           python-version: '3.13'
 
-      - run: cargo test --locked --all-features
+      - uses: taiki-e/install-action@81b89d44df846439960c6ad4e5581e1a72ab5ba7 # v2.91.16
+        with:
+          tool: nextest@0.9.155
+      # The tests of all files side by side; `cargo test` takes one file after the other.
+      - run: cargo nextest run --locked --all-features --no-fail-fast
 
   python:
     name: Python tests on ${{ matrix.os }}, part ${{ matrix.part }}
@@ -101,10 +102,10 @@ jobs:
           python-version: '3.13'
 
       - run: pip install ".[dev]"
-      # Each process builds in a folder of its own; a file stays in one process, as its tests share what they build.
-      - run: pytest -n auto --dist loadfile --durations=0 --durations-min=0.3 -vv
+      # Each process builds in a folder of its own; tests that share what they build stay in one.
+      - run: pytest -n auto --dist loadgroup --durations=0 --durations-min=0.3 -vv
       # The same programs beside Python once more, as the compiler writes them without its nicer ways.
-      - run: pytest -n auto --dist loadfile tests/python/test_both.py tests/python/test_steps.py
+      - run: pytest -n auto --dist loadgroup tests/python/test_both.py tests/python/test_steps.py
         if: matrix.os == 'ubuntu-latest' && matrix.part == 1
         env:
           CARNELIAN_PLAIN: all
