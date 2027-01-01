@@ -5,7 +5,7 @@ use std::{env, fs, process, thread};
 
 use crate::cargo::files::publish;
 
-/// A reader finds one of the texts while the other one is written, and never a part of it.
+/// A reader finds one of the texts while two others write, and never a part of it.
 #[test]
 fn who_reads_a_published_file_finds_all_of_it() {
     let folder = env::temp_dir().join(format!("carnelian-publish-{}", process::id()));
@@ -25,8 +25,10 @@ fn who_reads_a_published_file_finds_all_of_it() {
             partial
         });
 
-        for turn in 1..200 {
-            publish(path, &texts[turn % 2]).unwrap();
+        let write = move || (1..200).for_each(|turn| publish(path, &texts[turn % 2]).unwrap());
+        let writers = [scope.spawn(write), scope.spawn(write)];
+        for writer in writers {
+            writer.join().unwrap();
         }
         is_done.store(true, Ordering::Relaxed);
         assert_eq!(reader.join().unwrap(), 0);

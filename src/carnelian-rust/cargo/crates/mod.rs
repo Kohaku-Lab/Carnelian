@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, io};
 
 pub(super) use metadata::{cargo, package};
+pub(super) use platform::Platform;
 
 use crate::cargo::crates::metadata::Package;
-use crate::cargo::crates::platform::Platform;
 use crate::cargo::files::publish;
 use crate::cargo::near::Files;
 use crate::check::Exports;

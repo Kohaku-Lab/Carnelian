@@ -4,7 +4,7 @@ use std::env;
 use std::path::Path;
 
 use crate::cargo::command::output;
-use crate::cargo::crates::{cargo, package};
+use crate::cargo::crates::{cargo, package, Platform};
 use crate::cargo::library::Library;
 use crate::imports::Json;
 
@@ -109,8 +109,13 @@ pub fn is_listed(manifest: &str) -> bool {
 fn metadata(project: &Path, scope: &str) -> Option<Json> {
     let mut command = cargo();
     command.args(["metadata", "--format-version", "1", "--frozen", scope]);
-    // The packages of other systems need not be on this machine.
-    if let Ok(target) = env::var("TARGET") {
+
+    // The packages of other systems need not be on this machine. Cargo tells a build script its target.
+    let target = match env::var_os("OUT_DIR") {
+        Some(_) => env::var("TARGET").ok(),
+        None => Platform::of(project, None).ok().map(|one| one.triple),
+    };
+    if let Some(target) = target {
         command.args(["--filter-platform", &target]);
     }
     let asked = output(command.current_dir(project)).ok()?;

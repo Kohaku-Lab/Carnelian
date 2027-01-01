@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from crates import LIBRARY, environment
@@ -19,6 +20,11 @@ def check(folder: Path, *sources: str, **extra: str) -> subprocess.CompletedProc
         encoding="utf-8",
         env=environment() | {"CARGO_NET_OFFLINE": "true"} | extra,
     )
+
+
+def online(folder: Path, extra: dict[str, str]) -> subprocess.CompletedProcess:
+    """Check a script whose crate may have to be fetched."""
+    return check(folder, "script.crn", CARGO_NET_OFFLINE="false", **extra)
 
 
 def shop(folder: Path) -> Path:
@@ -59,6 +65,20 @@ def test_cargo_may_write_in_colors(tmp_path: Path):
     assert (checked.returncode, checked.stderr) == (0, "")
 
 
+def test_several_processes_look_into_a_new_crate_at_once(tmp_path: Path):
+    """Nobody reads what another one has not finished, and no draft is left."""
+    (tmp_path / "script.crn").write_text(
+        'from rust.either import Either\n\ndef main():\n    print("ok")\n'
+    )
+    here = dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(tmp_path))
+    with ThreadPoolExecutor(4) as workers:
+        done = list(workers.map(lambda _: online(tmp_path, here), range(4)))
+
+    assert [(one.returncode, one.stderr) for one in done] == [(0, "")] * 4
+    kept = [path.name for path in (tmp_path / "carnelian-crates").glob("either-*/either.json*")]
+    assert kept == ["either.json"]
+
+
 def test_check_names_missing_features_only_for_project_sources(tmp_path: Path):
     """The same file can be a project module or an independent script."""
     manifest = shop(tmp_path)
@@ -81,6 +101,9 @@ def test_check_names_missing_features_only_for_project_sources(tmp_path: Path):
     assert missing.stderr == (
         'carnelian: in Cargo.toml, give `carnelian-std` these features: features = ["own"]\n'
     )
+    for left_over in ["", "not-a-real-target"]:
+        same = check(tmp_path, "app/shop.crn", TARGET=left_over)
+        assert (same.returncode, same.stderr) == (1, missing.stderr)
     both = check(tmp_path, "app/shop.crn", "app/grid.crn")
     assert (both.returncode, both.stderr) == (1, missing.stderr)
     script = check(tmp_path, "script.crn")
