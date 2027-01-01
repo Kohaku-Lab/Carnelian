@@ -84,7 +84,7 @@ impl Target {
         let mut inputs = Vec::new();
         let mut next = Vec::new();
         for (i, part) in parts.into_iter().enumerate() {
-            let text = format!("part.{}.{}.{}", span.start, reads.len(), i);
+            let text = format!("part.{}.{}.part{i}", span.start, reads.len());
             let input = Expr { span: part.span(), kind: ExprKind::Name(text.clone()) };
             let name = Self::Name(Name { text, span: part.span() });
 
