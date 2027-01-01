@@ -96,6 +96,9 @@ impl Checker {
             return self.not_called(args);
         }
 
+        if let Some(result) = self.stream_method(&of, name, how) {
+            return result;
+        }
         if let Some(result) = self.parallel_method(&of, name, how) {
             return result;
         }

@@ -47,6 +47,14 @@ impl RustCall {
         contract
     }
 
+    /// The index of a window size that must remain positive at runtime.
+    pub fn positive_window(&self) -> Option<usize> {
+        let RustName::OfTrait(path, method) = &self.name else { return None };
+        let stream =
+            matches!(path.as_str(), "futures_util::StreamExt" | "futures_util::stream::StreamExt");
+        (stream && method == "buffered" && self.of.is_some() && self.args.len() == 1).then_some(1)
+    }
+
     /// Socket operations whose successful values have no reference to the listener.
     pub fn independent_result(&self) -> bool {
         let RustName::Method(method) = &self.name else { return false };

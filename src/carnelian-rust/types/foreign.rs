@@ -28,6 +28,13 @@ pub struct Foreign {
 }
 
 impl Type {
+    /// The output and error type of an unpolled call supplied directly to Rust.
+    pub fn work_output(&self) -> Option<&super::Signature> {
+        let Type::Rust(one) = self else { return None };
+        let [Type::Function(result)] = one.args.as_slice() else { return None };
+        (one.path == "impl Future").then_some(result)
+    }
+
     /// The borrowed error available during cleanup, with the original value still in flight.
     pub fn exception() -> Self {
         Self::Rust(Box::new(Foreign {

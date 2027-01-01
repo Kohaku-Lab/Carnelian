@@ -11,7 +11,8 @@ impl Checker {
         let mut changed = false;
         for (function, owner) in program.all_functions().filter(|(f, _)| f.is_async) {
             let mut errors = Cleanup::new();
-            self.collect_cleanup(&function.body, &mut errors);
+            let mut closes = false;
+            self.collect_cleanup(&function.body, &mut errors, &mut closes);
 
             let head = match owner {
                 Some(class) => self.methods.get_mut(&(class.to_owned(), function.name.clone())),
@@ -19,6 +20,8 @@ impl Checker {
             };
 
             let Some(head) = head else { continue };
+            changed |= closes && !head.closes_on_cancel;
+            head.closes_on_cancel |= closes;
             let old = head.cleanup.len();
             head.cleanup.extend(errors);
             changed |= old != head.cleanup.len();
@@ -42,18 +45,22 @@ impl Checker {
     }
 
     /// The waiting calls and the cleanups that enclose waits in this block.
-    fn collect_cleanup(&self, lines: &[Stmt], errors: &mut Cleanup) -> bool {
+    fn collect_cleanup(&self, lines: &[Stmt], errors: &mut Cleanup, closes: &mut bool) -> bool {
         let mut waits = false;
         for line in lines {
             if let StmtKind::Try(one) = &line.kind {
-                let mut active = self.collect_cleanup(&one.body, errors);
+                let mut active = self.collect_cleanup(&one.body, errors, closes);
                 for arm in &one.handlers {
-                    active |= self.collect_cleanup(&arm.body, errors);
+                    active |= self.collect_cleanup(&arm.body, errors, closes);
                 }
 
                 if active {
+                    *closes |= !one.finally.is_empty();
                     escaping(self, &one.finally, errors);
                 }
+                *closes |= crate::check::statements::every_value(&one.finally)
+                    .into_iter()
+                    .any(Expr::waits);
                 waits |= active;
                 continue;
             }
@@ -62,6 +69,7 @@ impl Checker {
                 expr.walk(&mut |part| {
                     if let Some(head) = self.callee(part) {
                         waits = true;
+                        *closes |= head.closes_on_cancel;
                         errors.extend(head.cleanup.clone());
                     }
                     if matches!(&part.kind, ExprKind::Rust(call) if call.is_async) {
@@ -71,7 +79,7 @@ impl Checker {
             }
 
             for block in line.blocks() {
-                waits |= self.collect_cleanup(block, errors);
+                waits |= self.collect_cleanup(block, errors, closes);
             }
         }
         waits
@@ -115,7 +123,7 @@ impl Checker {
         }
 
         let mut errors = Cleanup::new();
-        self.collect_cleanup(lines, &mut errors);
+        self.collect_cleanup(lines, &mut errors, &mut false);
         self.group_exits(errors, span);
     }
 

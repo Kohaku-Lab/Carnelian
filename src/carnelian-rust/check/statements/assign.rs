@@ -236,6 +236,7 @@ impl Checker {
         }
         self.holds_on(var, &value);
         self.list_origin(var, &value);
+        self.work.remember(var, &value);
 
         if !is_first {
             self.invalidate_var(var);

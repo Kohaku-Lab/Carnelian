@@ -79,6 +79,7 @@ impl Checker {
             self.found.truncate(found);
             self.left_out.clear();
             self.callback_issues.clear();
+            self.work = Default::default();
             self.again = false;
 
             let lines = self.with_local_functions(|checker| {
@@ -90,6 +91,7 @@ impl Checker {
             });
 
             if !self.again {
+                self.finish_work();
                 return lines;
             }
         }
