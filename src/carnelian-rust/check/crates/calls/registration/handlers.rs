@@ -117,9 +117,17 @@ impl Checker {
             return Err("this handler needs a named state type".into());
         };
         let state = chosen.entry(key.clone()).or_insert(Type::None);
+
         for bound in ["std::clone::Clone", "std::marker::Send", "std::marker::Sync", "'static"] {
             if !self.has_rust_trait(state, bound) {
-                return Err(format!("the route state `{state}` needs `{bound}`"));
+                let why = match bound {
+                    "std::clone::Clone" => "cannot be copied for each request",
+                    "'static" => "borrows data that may be gone before the next request",
+                    _ => "cannot be shared by requests on different threads",
+                };
+                return Err(format!(
+                    "the route state `{state}` {why}; store independent data instead"
+                ));
             }
         }
 

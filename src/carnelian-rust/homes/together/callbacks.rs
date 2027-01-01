@@ -18,6 +18,7 @@ pub fn callbacks(
 ) {
     for (name, body) in bodies {
         handlers(program, &body.lines);
+        super::overlap::transfers_to_tasks(body, out);
         each(&body.lines, &mut |line, slot| {
             if body.slots[slot].kind == crate::steps::Kind::Retained {
                 check_direct(reach, body, &body.lines, slot, out);

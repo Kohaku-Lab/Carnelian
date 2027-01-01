@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from crates import cargo_build, to_rust
+from crates import LIBRARY, cargo_build, to_rust
 from test_crate_workers import refused
 
 MANIFEST = """[package]
@@ -155,6 +155,55 @@ async def main():
     refused(folder, cleanup, "an aborted task cannot run this cleanup")
 
 
+WORDS = """from rust.tokio import spawn
+
+
+async def count(words: own list[str]) -> int:
+    return len(words)
+
+
+async def main():
+    words = ["x", "y"]
+    job = spawn(count(words))
+    print(await job or stop)
+"""
+
+
+def test_collections_travel_with_the_worker(folder: Path):
+    """Explicit transfers and local async captures move their data into the job."""
+    program = WORDS.replace("    job =", "    first = spawn(count(words.copy()))\n    job =")
+    program += """    print(await first or stop)
+    counts = {"tea": 1, "milk": 2}
+    items = {1, 2, 3}
+    async def total() -> int:
+        return len(counts) + len(items)
+    more = spawn(total())
+    print(await more or stop)
+"""
+    source = folder / "main.crn"
+    source.write_text(program, encoding="utf-8")
+    with (folder / "Cargo.toml").open("a", encoding="utf-8") as manifest:
+        manifest.write(f'\n[dependencies.carnelian-std]\npath = "{LIBRARY}"\n')
+    (folder / "made.rs").write_text(to_rust(source), encoding="utf-8")
+    target = cargo_build(folder, "--offline", "--bins")
+    name = "future-name.exe" if os.name == "nt" else "future-name"
+    result = subprocess.run([target / name], text=True, capture_output=True, timeout=10, check=True)
+    assert not result.stderr and result.stdout.splitlines() == ["2", "2", "5"]
+
+
+def test_other_collection_owners(folder: Path):
+    """Aliases include stored callbacks and items held by other collections."""
+    refused(folder, WORDS.replace("own ", ""), "on line 4 write `words: own list[str]`")
+    refused(folder, WORDS + "    print(words)\n", "given to a task on line 10")
+    for alias in ["words", "[words]", "[words].copy()", "lambda: len(words)"]:
+        program = WORDS.replace("    job =", f"    other = {alias}\n    job =")
+        use = "other()" if alias.startswith("lambda") else "other"
+        refused(folder, program + f"    print({use})\n", "`other` still holds it")
+    objects = WORDS.replace("async def count", "class Player:\n    score: int\n\n\nasync def count")
+    objects = objects.replace("list[str]", "list[Player]").replace('["x", "y"]', "[Player(1)]")
+    refused(folder, objects, "list[own Player]")
+
+
 def test_consumption(folder: Path):
     """A second use on any reachable path would wait for a handle that is gone."""
     wait = "print(await job or stop)"
@@ -167,5 +216,5 @@ def test_consumption(folder: Path):
     ):
         refused(folder, HELPERS + "    " + body + "\n", "may already have been given away")
     refused(folder, HELPERS + "    print(await job)\n", "JoinError")
-    refused(folder, HELPERS + "    n = 3\n    print(await n)\n", "not a Rust Future")
+    refused(folder, HELPERS + "    n = 3\n    print(await n)\n", "nothing to wait for")
     refused(folder, HELPERS + "    held = local()\n", "needs `await`")

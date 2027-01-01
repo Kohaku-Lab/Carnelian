@@ -71,8 +71,12 @@ impl Writer {
         let Some(mut what) = self.composed(&arg.kind) else { unreachable!() };
         if let Make::Closure { captures, body, once, .. } = &mut what {
             *once = true;
+
             for slot in captures {
-                if self.slots[*slot].ty.foreign().is_some_and(|one| !one.is_copy) {
+                let ty = &self.slots[*slot].ty;
+                if ty.foreign().is_some_and(|one| !one.is_copy)
+                    || (one.bounds.send && ty.is_container())
+                {
                     let given = self.hands_over(*slot);
                     rename(body, *slot, given);
                     *slot = given;

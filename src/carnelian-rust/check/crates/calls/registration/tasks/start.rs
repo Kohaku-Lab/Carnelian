@@ -142,9 +142,11 @@ impl Checker {
             if self.was_sent(source, span) || !spawn {
                 continue;
             }
-            self.send_binding(source, span);
+            if !arg.ty.is_container() {
+                self.send_binding(source, span);
+            }
             arg.span = span;
-            if matches!(&arg.ty, Type::Rust(_)) {
+            if matches!(&arg.ty, Type::Rust(_)) || arg.ty.is_container() {
                 arg.kind = ExprKind::Own(Box::new(arg.clone()));
             }
         }
@@ -155,7 +157,7 @@ impl Checker {
     }
 
     /// A handoff is final for the original binding, including on the next loop iteration.
-    fn send_binding(&mut self, id: usize, span: Span) {
+    pub(super) fn send_binding(&mut self, id: usize, span: Span) {
         let var = &self.vars[id];
         if self.loops.iter().any(|one| one.span.start > var.site) {
             let why =
@@ -206,43 +208,5 @@ impl Checker {
             self.tasks.insert(function.clone());
         }
         Self::unpolled(head)
-    }
-
-    /// A sendable output and inputs that the worker owns until it finishes.
-    fn valid_task_inputs(&mut self, head: &Head, kind: &ExprKind, span: Span) -> bool {
-        let ExprKind::Call { args, .. } = kind else { return false };
-
-        let transferable = |ty: &Type| match ty {
-            Type::Str
-            | Type::Bytes
-            | Type::None
-            | Type::Bool
-            | Type::Int
-            | Type::Sized(_)
-            | Type::Float => true,
-
-            Type::Rust(_) => {
-                self.has_rust_trait(ty, "'static") && self.has_rust_trait(ty, "std::marker::Send")
-            }
-            _ => false,
-        };
-
-        let unsafe_input = args.iter().find(|arg| {
-            let read = matches!(&arg.kind, ExprKind::Own(inner) if matches!(inner.kind, ExprKind::View(_)));
-            !transferable(&arg.ty)
-                || read && !self.has_rust_trait(&arg.ty, "std::marker::Sync")
-                || matches!(arg.ty, Type::Rust(_))
-                    && !matches!(arg.kind, ExprKind::Own(_) | ExprKind::Give(_))
-        });
-        let problem = unsafe_input
-            .map(|a| &a.ty)
-            .or_else(|| (!transferable(&head.gives)).then_some(&head.gives));
-
-        if let Some(ty) = problem {
-            let why = format!("`{ty}` cannot be sent to this task; pass owned Send data instead");
-            self.wrong(Kind::Type, span, why);
-            return false;
-        }
-        true
     }
 }

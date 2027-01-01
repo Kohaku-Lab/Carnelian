@@ -15,8 +15,13 @@ impl Checker {
         if of.ty == Type::Broken {
             return self.broken();
         }
+
         let Some(output) = self.future_output(&of.ty) else {
-            let message = format!("`{}` is {}, not a Rust Future", write_value(inner), of.ty);
+            let message = format!(
+                "`{}` is already a value of type `{}`; there is nothing to wait for",
+                write_value(inner),
+                of.ty
+            );
             self.wrong_type(inner.span, message, "remove `await`", write_value(inner));
             return self.broken();
         };
@@ -47,13 +52,15 @@ fn wait_signature(output: Shape) -> Result<Signature, String> {
     if let Shape::Type(path, parts) = &output {
         if path == "core::result::Result" {
             let [value, Shape::Type(error, args)] = parts.as_slice() else {
-                return Err("the future's error type cannot be represented".into());
+                return Err(
+                    "this wait can fail with an unsupported error; handle it inside the task"
+                        .into(),
+                );
             };
 
             if matches!(value, Shape::Type(p, _) if p == path) {
                 return Err(
-                    "the future returns two layers of Result; handle the inner error in the task"
-                        .into(),
+                    "both the task and the wait can fail; handle the task's error inside it".into(),
                 );
             }
 
