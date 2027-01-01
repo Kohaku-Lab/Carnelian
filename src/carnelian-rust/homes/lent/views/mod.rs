@@ -73,7 +73,12 @@ pub(super) fn stored(body: &Body, step: &Step, stays: &dyn Fn(&Does, usize) -> b
 }
 
 /// Says that something stands in a list or an enum, and nowhere else.
-fn taken(body: &Body, slot: Slot, line: &Line, within: Option<&(String, String)>) -> Diagnostic {
+pub(super) fn taken(
+    body: &Body,
+    slot: Slot,
+    line: &Line,
+    within: Option<&(String, String)>,
+) -> Diagnostic {
     let (name, span) = said(body, slot).unwrap_or_else(|| ("...".to_owned(), None));
     let what = if name == "..." { "this".to_owned() } else { format!("`{name}`") };
     let who = match &line.step {

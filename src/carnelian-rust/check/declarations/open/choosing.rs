@@ -81,6 +81,7 @@ impl Checker {
             let ty = ty.clone();
             self.can_leave(&ty, span);
             self.can_all(name, head, imported, one, &ty, span);
+            self.note_bounds(key, one, &ty);
             self.record_call(key, &ty, span);
             self.copy_bound(key, &one.name, &ty, span);
             self.is_never_absent(key, head, one, &ty, span);
@@ -153,7 +154,6 @@ impl Checker {
         let of_program = one.traits.iter().find(|of| !self.has_trait(ty, of));
         let Some(missing) = missing.or(of_program.map(|of| short(of))) else {
             if one.can.text {
-                self.shown_args.insert(ty.clone());
                 self.note_shown(ty, span);
             }
             if one.can.equal {

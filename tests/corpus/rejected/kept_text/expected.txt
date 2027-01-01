@@ -45,7 +45,7 @@ main.crn:76:11: type: a `Equal` stands right in a `Pair`, and its `__eq__` would
    = let it have a pointer: left: Equal
    = say it there:          def __eq__(...):  # in Pair
 
-main.crn:77:11: type: a `Child` stands right in a `Nest`, and its `__eq__` takes a `Base`, which has a pointer
+main.crn:77:11: type: Carnelian cannot yet compare a `Child` that stands right in a `Nest` by the `__eq__` of `Base`
    |
 77 |     print(Nest(Child(1)) == Nest(Child(1)), Nest(Child(1)).child == Child(1))
    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

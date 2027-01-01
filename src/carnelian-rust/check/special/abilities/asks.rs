@@ -6,7 +6,7 @@ use crate::check::checker::Checker;
 use crate::program::{is_public, Ask, Lacking, Param, Program};
 use crate::source::Span;
 use crate::stdlib::Direction;
-use crate::types::Type;
+use crate::types::{short, Type, TypeParam};
 
 impl Checker {
     /// Notes that a line asks this of a value, and so of every object that this leads to.
@@ -23,6 +23,22 @@ impl Checker {
         let line = self.own_source.place(span.start).line;
         for name in classes {
             self.kinds.asked.wanted.entry((name, ask)).or_insert(line);
+        }
+    }
+
+    /// Notes what a call may do with the type that it chose: write it as text, or compare two.
+    pub fn note_bounds(&mut self, key: &(Option<String>, String), one: &TypeParam, ty: &Type) {
+        let of = match key {
+            (Some(class), name) if name == "__init__" => short(class),
+            (_, name) => short(name),
+        };
+
+        let asked = || (of.to_owned(), ty.clone());
+        if one.can.text {
+            self.shown_args.insert(asked());
+        }
+        if one.can.equal || one.can.order || one.can.key {
+            self.compared_args.insert(asked());
         }
     }
 

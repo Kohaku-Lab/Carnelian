@@ -1,8 +1,11 @@
 //! Objects that stand right in another one, and would be kept by what writes them as text or compares them.
 
+use std::collections::BTreeSet;
+
 use crate::contracts::Runs;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::choosing::operation;
+use crate::homes::lent::views::taken;
 use crate::homes::lent::Lends;
 use crate::homes::name_of;
 use crate::program::{Class, Param, Program, Says};
@@ -22,6 +25,14 @@ impl Asks {
         match self {
             Self::Text => ("__repr__", 1),
             Self::Equal => ("__eq__", 2),
+        }
+    }
+
+    /// The types that functions may ask for it, and what a step says that does it.
+    fn of(self, program: &Program) -> (&BTreeSet<(String, Type)>, Runs) {
+        match self {
+            Self::Text => (&program.shown_args, Runs::Shows),
+            Self::Equal => (&program.compared_args, Runs::Equals),
         }
     }
 
@@ -72,14 +83,17 @@ fn lines(program: &Program, body: &Body, all: &[Line], lends: &Lends, found: &mu
     for line in all {
         if let Step::Call { does, args, into } | Step::Try { does, args, into, .. } = &line.step {
             for asks in [Asks::Text, Asks::Equal] {
-                let args = args.iter().enumerate().filter(|(at, slot)| {
-                    is_asked(body, program, (*at, **slot), &(does, args, *into), asks)
-                });
-                let mut types = args.map(|(_, slot)| &body.slots[*slot].ty);
-                let keeping =
-                    types.find_map(|ty| Walk::new(program, lends, asks).inside(ty, (None, ty)));
+                let types = asked(program, body, &(does, args, *into), asks);
+                let keeping = types
+                    .into_iter()
+                    .find_map(|ty| Walk::new(program, lends, asks).inside(ty, (None, ty)));
                 found.extend(keeping.map(|one| one.refused(line)));
             }
+        }
+
+        if let Step::Call { does: Does::Compare(_), args, .. } = &line.step {
+            let kept = args.iter().filter(|slot| is_kept_if_there(program, body, lends, **slot));
+            found.extend(kept.map(|slot| taken(body, *slot, line, None)));
         }
 
         let below = line.step.below();
@@ -87,32 +101,39 @@ fn lines(program: &Program, body: &Body, all: &[Line], lends: &Lends, found: &mu
     }
 }
 
+/// Whether an object that may be missing stands right in something, and its `__eq__` keeps it.
+fn is_kept_if_there(program: &Program, body: &Body, lends: &Lends, slot: Slot) -> bool {
+    let kept = &body.slots[slot];
+    let Type::Maybe(ty) = &kept.ty else { return false };
+    kept.is_part && Walk::new(program, lends, Asks::Equal).keeps(ty).is_some()
+}
+
 /// Whether two of this type, or what they are made of, are only compared by methods that keep one of them.
 pub fn keeps_when_equal(program: &Program, ty: &Type) -> bool {
     Walk::new(program, &program.lends, Asks::Equal).inside(ty, (None, ty)).is_some()
 }
 
-/// Whether a step does this with an argument, or a function with an open type does.
-fn is_asked(
-    body: &Body,
-    program: &Program,
-    (at, slot): (usize, Slot),
-    call: &Call,
-    asks: Asks,
-) -> bool {
+/// The types that a step does this with, or that a function with such a bound may do it with.
+fn asked<'a>(program: &'a Program, body: &'a Body, call: &Call<'a>, asks: Asks) -> Vec<&'a Type> {
     let (does, args, into) = *call;
-    if does.name().is_some() {
-        let is_open = match does.itself() {
-            Does::Function { open, .. } | Does::Static { open, .. } => open.contains(&at),
-            Does::Method { open, .. } => at.checked_sub(1).is_some_and(|at| open.contains(&at)),
-            _ => false,
-        };
-        let ty = &body.slots[slot].ty;
-        return is_open && (asks == Asks::Equal || program.shown_args.contains(ty));
+    let ty = |slot: &Slot| &body.slots[*slot].ty;
+    let made = match does.itself() {
+        Does::New { class, .. } => Some(class.clone()),
+        does => does.name(),
+    };
+
+    if let Some(name) = made {
+        let name = short(&name).rsplit('.').next().unwrap_or_default();
+        let (bounds, _) = asks.of(program);
+        let types = args.iter().chain(&into).map(ty);
+        let is_there = |one: &Type| types.clone().any(|ty| ty.has(&|part| part == one));
+        let bounds = bounds.iter().filter(|(of, one)| of == name && is_there(one));
+        return bounds.map(|(_, one)| one).collect();
     }
 
-    let runs = if asks == Asks::Text { Runs::Shows } else { Runs::Equals };
-    operation(body, does, args, into).is_some_and(|row| row.runs.contains(&runs))
+    let Some(row) = operation(body, does, args, into) else { return Vec::new() };
+    let (_, runs) = asks.of(program);
+    args.iter().filter(|_| row.runs.contains(&runs)).map(ty).collect()
 }
 
 impl<'a> Walk<'a> {
@@ -202,11 +223,16 @@ impl Keeping<'_> {
             Some((of, _)) => format!("a `{}`", short(of)),
             None => "a list or a dict".to_owned(),
         };
-        let why = match self.above {
-            Some(above) => format!("takes a `{}`, which has a pointer", short(above)),
-            None => "would keep it elsewhere, too".to_owned(),
+
+        let message = match self.above {
+            Some(above) => format!(
+                "Carnelian cannot yet compare a `{class}` that stands right in {place} by the `{method}` of `{}`",
+                short(above)
+            ),
+            None => format!(
+                "a `{class}` stands right in {place}, and its `{method}` would keep it elsewhere, too"
+            ),
         };
-        let message = format!("a `{class}` stands right in {place}, and its `{method}` {why}");
 
         // The same type with a pointer in that place.
         let ty = self.of.to_string().replace("own ", "");

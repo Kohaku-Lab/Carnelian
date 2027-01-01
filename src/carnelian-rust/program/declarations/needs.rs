@@ -208,8 +208,10 @@ pub fn placed(program: &Program) -> BTreeSet<Type> {
     let lent = vars.filter(|var| var.is_view && matches!(var.ty, Type::Class(..)));
     let lent: Vec<_> = lent.map(|var| var.ty.clone()).collect();
 
+    // What may be missing is handed on as itself where it is there.
     let mut placed = handed(program);
-    placed.extend(lent);
+    let there: Vec<_> = placed.iter().map(|one| one.bare().clone()).collect();
+    placed.extend(there.into_iter().chain(lent));
     let above: Vec<_> = placed.iter().flat_map(|one| above(program, one)).collect();
     placed.extend(above);
     placed

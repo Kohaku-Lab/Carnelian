@@ -94,8 +94,10 @@ pub struct Program {
     pub shown: BTreeSet<String>,
     /// What it asks of objects that may be of a class below.
     pub asks: Asks,
-    /// The types used for `T: Shown` at call sites.
-    pub shown_args: BTreeSet<Type>,
+    /// The types used for `T: Shown` at call sites, each with the name of what is called.
+    pub shown_args: BTreeSet<(String, Type)>,
+    /// The same for what compares them: `Equal`, `Ordered` and `Key`.
+    pub compared_args: BTreeSet<(String, Type)>,
     pub needs: Needs,
     /// Whether Serde collections are needed in this project.
     pub serde_collections: bool,

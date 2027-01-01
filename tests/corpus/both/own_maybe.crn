@@ -1,0 +1,60 @@
+"""An object that may be missing stands right in another one, and is compared with one of each kind."""
+
+
+class Row:
+    n: int
+    note: str = ""
+
+    def __eq__(self, other: Row) -> bool:
+        return self.n == other.n
+
+
+class Box:
+    row: own Row
+    spare: own Row | None = None
+
+
+class Plain:
+    n: int
+
+
+class Base:
+    n: int
+
+    def __eq__(self, other: Base) -> bool:
+        return self.n % 10 == other.n % 10
+
+
+class Child(Base):
+    name: str = "c"
+
+
+class Any[T]:
+    x: T
+
+    def __eq__(self, other: Any[T]) -> bool:
+        return True
+
+
+class More:
+    plain: own Plain | None = None
+    base: own Base | None = None
+    row: own Any[int] | None = None
+
+
+def main():
+    a = Box(Row(1, "a"), Row(1, "s"))
+    b = Box(Row(1, "b"), Row(1, "t"))
+    p: Row | None = Row(1, "p")
+    q = Row(1, "q")
+    print(a == b, a.spare == b.spare, a.spare != b.spare, a.row == q, q == a.row)
+    print(a.spare == p, p == a.spare, a.spare == q, q == a.spare, p == q)
+
+    c = More(Plain(1), Base(1), Any(1))
+    d = More(Plain(1), Base(11), Any(2))
+    plain: Plain | None = Plain(1)
+    base: Base | None = Child(21)
+    row: Any[int] | None = Any(5)
+    print(c.plain == d.plain, c.plain == plain, plain == c.plain, c.plain != Plain(2))
+    print(c.base == d.base, c.base == base, base == c.base)
+    print(c.row == d.row, c.row == row, row == c.row, c == d)

@@ -58,7 +58,7 @@ pub fn check(
     program.records = checker.records;
     program.serde_collections = checker.serde_collections;
     program.shown = checker.repr_classes;
-    program.shown_args = checker.shown_args;
+    (program.shown_args, program.compared_args) = (checker.shown_args, checker.compared_args);
     (program, checker.found, exports)
 }
 
