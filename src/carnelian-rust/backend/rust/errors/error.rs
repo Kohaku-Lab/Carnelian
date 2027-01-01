@@ -10,7 +10,6 @@ use crate::program::Needs;
 
 /// Writes an error: what it holds, how it is made, and how it is shown.
 pub fn error(out: &mut Rust, one: &Struct, needs: &Needs) {
-    let contexts = needs.contexts;
     let origin = Some(one.span);
     let (public, name) = (public(one.public), &one.name);
     let list =
@@ -30,19 +29,35 @@ pub fn error(out: &mut Rust, one: &Struct, needs: &Needs) {
         allow.push_str("#[allow(non_camel_case_types)]\n");
     }
 
-    out.line(0, &format!("#[derive(Clone, Debug)]\n{allow}{public}struct {name} {{"), origin);
+    let is_plain = !one.error.is_open && *name == one.written;
+    let derived = if is_plain { "Clone, Debug" } else { "Clone" };
+    out.line(0, &format!("#[derive({derived})]\n{allow}{public}struct {name} {{"), origin);
     for field in &one.fields {
         out.line(1, &format!("pub {}: {},", field.name, field.ty), Some(field.span));
     }
 
-    // What nobody of the program sees.
+    names += &hidden(out, one, needs);
+    out.line(0, &error_impls(one, &params, &names, upper_local), origin);
+    if !is_plain {
+        out.line(0, &format!("\n{}", debug(one)), origin);
+    }
+    if needs.contexts {
+        history::methods(out, one);
+    }
+    kinds::kinds(out, one, needs);
+}
+
+/// Writes the fields that nobody of the program sees. Gives how a new error fills them.
+fn hidden(out: &mut Rust, one: &Struct, needs: &Needs) -> String {
+    let origin = Some(one.span);
+    let mut names = String::new();
     if one.error.is_caused {
         let field = &one.error.cause;
         out.line(1, &format!("{field}: Option<{}>,", pointer(one)), origin);
         names += &format!("{field}: None, ");
     }
 
-    if contexts {
+    if needs.contexts {
         names += &history::field(out, one);
     }
     if one.error.is_open {
@@ -50,12 +65,7 @@ pub fn error(out: &mut Rust, one: &Struct, needs: &Needs) {
         out.line(1, &format!("{slot}: Option<Box<dyn {kind}>>,"), origin);
         names += &format!("{slot}: None, ");
     }
-
-    out.line(0, &error_impls(one, &params, &names, upper_local), origin);
-    if contexts {
-        history::methods(out, one);
-    }
-    kinds::kinds(out, one, needs);
+    names
 }
 
 /// The type of what caused an error.
@@ -101,6 +111,27 @@ impl std::error::Error for {name} {{{}}}",
     )
 }
 
+/// The `Debug` of an error that begins with its name in the program, or with that of the one in its place.
+fn debug(one: &Struct) -> String {
+    let inside = match one.error.is_open {
+        true => "if let Some(one) = self.__whole() {\n            return std::fmt::Debug::fmt(&one, out);\n        }\n        ",
+        false => "",
+    };
+
+    let cause = one.error.is_caused.then_some(&one.error.cause);
+    let names = one.fields.iter().map(|field| &field.name).chain(cause);
+    let fields: String = names.map(|name| format!(".field({name:?}, &self.{name})")).collect();
+    format!(
+        "\
+impl std::fmt::Debug for {} {{
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {{
+        {inside}out.debug_struct({:?}){fields}.finish()
+    }}
+}}",
+        one.name, one.written
+    )
+}
+
 /// How an error gets its cause, where a program ever gives it one.
 fn because(one: &Struct) -> String {
     if !one.error.is_caused {
@@ -137,14 +168,11 @@ fn source(one: &Struct) -> String {
 
 /// The line that shows an error: what it says itself, its message, or its name and what it holds.
 fn shown(one: &Struct) -> String {
-    let name = &one.written;
     if one.abilities.says_text {
         return "out.write_str(&self.text())".to_owned();
     }
     if one.fields.len() == 1 && one.fields[0].written == "message" {
-        return format!(
-            "out.write_str(if self.message.is_empty() {{ \"{name}\" }} else {{ &self.message }})"
-        );
+        return "out.write_str(&self.message)".to_owned();
     }
 
     let (template, values) = holds(one);

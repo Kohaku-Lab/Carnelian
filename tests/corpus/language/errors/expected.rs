@@ -22,7 +22,7 @@ impl ConfigError {
 
 impl std::fmt::Display for ConfigError {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(if self.message.is_empty() { "ConfigError" } else { &self.message })
+        out.write_str(&self.message)
     }
 }
 
@@ -519,13 +519,26 @@ mod crn {
             Err(error) => error,
         };
 
-        let mut said = error.to_string();
+        let mut said = named(&error);
         let mut cause = error.source();
         while let Some(one) = cause {
-            said += &format!(": {one}");
+            said += &format!(": {}", named(one));
             cause = one.source();
         }
         panic!("main.crn:{line}: {said}")
+    }
+
+    /// What an error says, or its name if that is nothing.
+    fn named(error: &dyn std::error::Error) -> String {
+        let said = error.to_string();
+        if !said.is_empty() {
+            return said;
+        }
+
+        // One of several stands in brackets behind its name there.
+        let shown = format!("{error:?}");
+        let name = shown.split([' ', '"', ')']).next().unwrap_or_default();
+        name.trim_end_matches('(').rsplit('(').next().unwrap_or_default().to_owned()
     }
 
     /// A text without the space at both ends.

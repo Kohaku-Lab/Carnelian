@@ -1,0 +1,40 @@
+# The text of an error is its message, also where that is empty.
+
+
+class Quiet(Exception):
+    pass
+
+
+class Below(Quiet):
+    pass
+
+
+class Other(Exception):
+    pass
+
+
+class Said(Exception):
+    def __str__(self) -> str:
+        return ""
+
+
+def fails(n: int) raise Quiet, Other, Said:
+    if n == 0:
+        raise Quiet("")
+    if n == 1:
+        raise Below("")
+    if n == 2:
+        raise Other()
+    if n == 3:
+        raise Said()
+    raise Quiet("loud")
+
+
+def main():
+    for n in range(5):
+        try:
+            fails(n)
+        except Quiet as e:
+            print(f"[{e}]", repr(e), str(e) == "", len(str(e)))
+        except (Other, Said) as e:
+            print(f"[{e}]", e, str(e) == "")

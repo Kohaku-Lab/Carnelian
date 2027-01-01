@@ -346,7 +346,7 @@ def test_docs_come_along(team: ModuleType):
 def test_a_class_keeps_its_name_in_python(team: ModuleType):
     assert repr(team.Box(1)) == "Box(size=1, inside=[])"
     error = refused(team.no_option, team.Option)
-    assert (type(error).__name__, str(error)) == ("Option", "Option")
+    assert (type(error).__name__, str(error)) == ("Option", "")
 
 
 def test_wrong_arguments_are_type_errors(team: ModuleType):

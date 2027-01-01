@@ -2,6 +2,10 @@
 //!
 //! - `family`: what every kind of an error does, once in the file of that error
 //! - `kind`: an error that is a kind of another one
+//! - `said`: an error in a line that tells of it
 
 mod family;
 mod kind;
+mod said;
+
+pub(crate) use said::said;

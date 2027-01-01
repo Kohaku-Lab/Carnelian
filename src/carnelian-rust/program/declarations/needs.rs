@@ -82,6 +82,8 @@ pub struct Needs {
     pub copies_deeply: bool,
     /// Somebody asks for the `repr` of an error, also of one in something else, or an error says it itself.
     pub says_errors: bool,
+    /// The text of an error may be empty, so a stop has to name it.
+    pub silent_errors: bool,
     /// An object may be in itself.
     pub goes_round: bool,
     /// Some object is handed over, or stands somewhere, without a pointer to it.
@@ -130,6 +132,7 @@ impl Needs {
         self.copies_deeply |= program.needs.copies_deeply;
         self.goes_round |= program.needs.goes_round;
         self.says_errors |= program.needs.says_errors;
+        self.silent_errors |= program.needs.silent_errors;
         self.owns_objects |= program.needs.owns_objects;
         self.goes_to_python |= program.needs.goes_to_python;
         self.placed.extend(program.needs.placed.iter().cloned());

@@ -13,7 +13,7 @@ impl OrderError {
 
 impl std::fmt::Display for OrderError {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(if self.message.is_empty() { "OrderError" } else { &self.message })
+        out.write_str(&self.message)
     }
 }
 
@@ -32,7 +32,7 @@ impl SoldOut {
 
 impl std::fmt::Display for SoldOut {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(if self.message.is_empty() { "SoldOut" } else { &self.message })
+        out.write_str(&self.message)
     }
 }
 

@@ -109,6 +109,7 @@ impl Checker {
         for class in all.filter(|one| one.is_error && !one.says.repr) {
             let is_message = matches!(&class.fields[..], [one] if one.name == "message");
             let is_other = class.says.text || is_message;
+            program.needs.silent_errors |= is_other;
             class.says.named = is_other && class.fields.iter().all(|one| self.has_repr(&one.ty));
         }
     }

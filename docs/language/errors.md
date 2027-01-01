@@ -55,6 +55,7 @@ A matching `except` handles a call without `or raise`. `except (A, B)` handles e
 handles all errors. A bare `raise` passes on the current error. `raise Other() from error` names a cause;
 `from None` drops it. An error class without fields takes a message; one with fields takes their values.
 `str(error)` is that message, or the class with its fields, as in `Low(level=-3)`, unless the class has a `__str__`.
+After `raise Low()` with no message it is empty, as in Python. A program that stops with such an error names its class.
 
 An error class can inherit from another one. The fields of the parent come first:
 

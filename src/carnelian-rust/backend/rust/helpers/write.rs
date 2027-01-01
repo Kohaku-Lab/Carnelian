@@ -87,6 +87,10 @@ fn export_contexts(out: &mut Rust, module: &Module) {
 
 /// The definition and constructors of the parse error used throughout this project.
 fn parse_layout(helper: Helper, text: &str, module: &Module) -> String {
+    if helper == Helper::Stop && module.needs.silent_errors {
+        return without_head(include_str!("sources/stops/stop_named.rs"));
+    }
+
     if helper == Helper::ParseError && module.needs.local_parse {
         return without_head(text)
             .replace("std::sync::Arc<dyn std::error::Error + Send + Sync>", "LocalPrior")

@@ -104,6 +104,11 @@ A `view list[Player]` stays `&[PlayerRef]` until a call in the program gives it 
 takes `&[impl Cell<Player>]`, and with `mutable` a `&mut Vec<impl Cell<Player>>`. `Cell` is in `carnelian_std::own`, and
 both `PlayerRef` and `Player` are such cells, so `&team.borrow()` and `&players` fit without a change.
 
+## Errors
+
+An error class is a struct with its fields, and has `std::error::Error`. `{error}` gives the text that `str(error)` gives, which is
+empty for an error without a message. `{error:?}` begins with the name of the class, so use that where a line must not be empty.
+
 ## Traits and open types
 
 A trait is a trait of Rust, and `[T]` is a type parameter:

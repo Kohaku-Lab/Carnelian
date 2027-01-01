@@ -45,7 +45,7 @@ impl NoWords {
 
 impl std::fmt::Display for NoWords {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(if self.message.is_empty() { "NoWords" } else { &self.message })
+        out.write_str(&self.message)
     }
 }
 

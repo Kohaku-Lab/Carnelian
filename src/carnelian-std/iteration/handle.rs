@@ -2,12 +2,13 @@
 
 use std::cell::{Cell, RefCell};
 use std::convert::Infallible;
-use std::fmt::Display;
+use std::fmt::{Debug, Display};
 use std::future::Future;
 use std::io::Write;
 use std::rc::Rc;
 
 use super::pause::{machine, Output};
+use crate::errors::said;
 
 /// A request for an item, an explicit close or the release of the last handle.
 #[derive(Clone, Copy, PartialEq)]
@@ -84,7 +85,7 @@ impl<T, E, const FAILS: bool> Iter<T, E, FAILS> {
     pub fn new<F>(site: &'static str, start: impl FnOnce(Output<T>) -> F + 'static) -> Self
     where
         T: 'static,
-        E: Display + 'static,
+        E: Display + Debug + 'static,
         F: Future<Output = Result<(), E>> + 'static,
     {
         let mut run = machine(start, false);
@@ -95,7 +96,7 @@ impl<T, E, const FAILS: bool> Iter<T, E, FAILS> {
     pub fn prepared<F>(site: &'static str, start: impl FnOnce(Output<T>) -> F + 'static) -> Self
     where
         T: 'static,
-        E: Display + 'static,
+        E: Display + Debug + 'static,
         F: Future<Output = Result<(), E>> + 'static,
     {
         let mut run = machine(start, true);
@@ -105,14 +106,14 @@ impl<T, E, const FAILS: bool> Iter<T, E, FAILS> {
     /// One shared state and its error reporter.
     fn from_resume(site: &'static str, resume: Resume<T, E>) -> Self
     where
-        E: Display,
+        E: Display + Debug,
     {
         Self(Rc::new(State {
             resume: RefCell::new(Some(resume)),
             running: Cell::new(false),
             site: Cell::new(site),
             report: |at, error| {
-                let _ = writeln!(std::io::stderr(), "{at}: closing an iterator: {error}");
+                let _ = writeln!(std::io::stderr(), "{at}: closing an iterator: {}", said(&error));
             },
         }))
     }
@@ -122,7 +123,7 @@ impl<T, E, const FAILS: bool> Iter<T, E, FAILS> {
     where
         T: 'static,
         E: 'static,
-        D: Display + 'static,
+        D: Display + Debug + 'static,
     {
         let site = self.0.site.get();
         Iter::from_resume(

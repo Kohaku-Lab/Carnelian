@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from test_family_files import write
 from test_run import run
 
@@ -96,6 +97,78 @@ def test_an_error_that_nobody_catches_says_its_own_name(tmp_path: Path):
     code, out, wrong = run(tmp_path, main)
     assert code != 0 and out == ""
     assert "ConfigError(code=2, path='x')" in wrong
+
+
+QUIET = """class Quiet(Exception):
+    pass
+
+
+class Below(Quiet):
+    pass
+
+
+class Box(Exception):
+    pass
+
+
+class Said(Exception):
+    def __str__(self) -> str:
+        return ""
+
+
+def one(n: int) raise Quiet:
+    if n == 0:
+        raise Quiet("")
+    if n == 1:
+        raise Below("")
+    try:
+        one(1)
+    except Quiet as e:
+        raise Quiet("") from e
+
+
+def several(n: int) raise Quiet, Box, Said:
+    if n == 0:
+        raise Box()
+    if n == 1:
+        raise Said()
+    one(1) or raise
+"""
+
+
+@pytest.mark.parametrize(
+    ("call", "named"),
+    [
+        ("one(0)", "Quiet"),
+        ("one(1)", "Below"),
+        ("one(2)", "Quiet: Below"),
+        ("several(0)", "Box"),
+        ("several(1)", "Said"),
+        ("several(2)", "Below"),
+    ],
+)
+def test_a_stop_names_an_error_without_a_text(tmp_path: Path, call: str, named: str):
+    """The line that tells of it is never empty, also with a cause and from another file."""
+    write(tmp_path, {"quiet": QUIET})
+    main = f"from .quiet import {call[:-3]}\n\n\ndef main():\n    {call} or stop\n"
+    code, out, wrong = run(tmp_path, main)
+    assert code != 0 and out == ""
+    assert wrong.strip().splitlines()[-1].endswith(f"main.crn:5: {named}"), wrong
+
+
+def test_an_iterator_names_an_error_without_a_text(tmp_path: Path):
+    """Nobody is there to catch what closing it raises."""
+    main = (
+        "class Quiet(Exception):\n    pass\n\n\nclass Gate:\n    n: int\n\n"
+        "    def __enter__(self) -> Gate:\n        return self\n\n"
+        "    def __exit__(mutable self, failed: bool, error: Exception | None) raise Quiet:\n"
+        '        raise Quiet("")\n\n\n'
+        "def items() -> yield int raise Quiet:\n    with Gate(1):\n        yield 1\n\n\n"
+        "def main():\n    it = items()\n    print(next(it) or stop)\n"
+    )
+    code, out, wrong = run(tmp_path, main)
+    assert (code, out) == (0, "1\n")
+    assert "closing an iterator: Quiet" in wrong
 
 
 def test_two_files_may_have_an_error_of_the_same_name(tmp_path: Path):
