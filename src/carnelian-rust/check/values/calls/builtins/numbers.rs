@@ -3,10 +3,19 @@
 use crate::check::checker::Checker;
 use crate::check::values::as_it_is;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, Op};
+use crate::program::{Expr, ExprKind, Op, Piece, Spec};
 use crate::source::Span;
 use crate::types::builtins::Function;
 use crate::types::Type;
+
+/// The spelling of an integer-to-text call in a given base.
+pub(super) fn base_call(code: char) -> &'static str {
+    match code {
+        'x' => "hex(integer)",
+        'o' => "oct(integer)",
+        _ => "bin(integer)",
+    }
+}
 
 /// The value to hash, retaining integer widths even inside a tuple.
 pub(super) fn hash_value(value: Expr) -> Expr {
@@ -46,6 +55,25 @@ impl Checker {
             _ => return None,
         };
         self.special(arg, name, Vec::new(), span)
+    }
+
+    /// The same field as in a formatted text with a base prefix.
+    pub(super) fn base_text(
+        &mut self,
+        code: char,
+        input: &crate::syntax::tree::Expr,
+    ) -> (ExprKind, Type) {
+        let value = self.value(input);
+        if !matches!(value.ty, Type::Int | Type::BigInt | Type::Broken) {
+            let name = Function::Base(code).name();
+            let message = format!("`{name}` takes an integer, not {}", value.ty);
+            self.wrong(Kind::Type, value.span, message);
+            return self.broken();
+        }
+
+        let spec = Spec { alternate: true, radix: Some(code), ..Spec::default() };
+        let piece = Piece::Value { value, spec: Box::new(spec), sizes: vec![] };
+        (ExprKind::Format(vec![piece]), Type::Str)
     }
 
     /// The numeric items given to `sum`, widened before addition.

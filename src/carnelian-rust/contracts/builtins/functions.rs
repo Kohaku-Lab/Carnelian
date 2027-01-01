@@ -47,7 +47,7 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::List | Function::Set | Function::Dict => in_steps(Gives::Shared),
         Function::Sorted => in_steps(Gives::Shared).runs(&[Runs::Orders, Runs::Calls]),
         Function::All | Function::Any => in_steps(Gives::Value).runs(&[Runs::Shows]),
-        Function::Range => in_steps(Gives::Value),
+        Function::Base(_) | Function::Range => in_steps(Gives::Value),
         Function::Enumerate | Function::Reversed | Function::Zip => in_steps(Gives::Part(0)),
         Function::Filter => in_steps(Gives::Part(1)).runs(&[Runs::Calls]),
         Function::Map => in_steps(Gives::Shared).runs(&[Runs::Calls]),

@@ -9,6 +9,8 @@ pub enum Function {
     All,
     /// `any(xs)`
     Any,
+    /// An integer as text with a base prefix: `bin`, `oct` or `hex`.
+    Base(char),
     /// `bool(x)`
     Bool,
     /// `bytes(xs)`
@@ -94,11 +96,12 @@ impl Function {
     }
 
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 38] = [
+    pub const ALL: [(&'static str, Function); 41] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
         ("bigint", Function::BigInt),
+        ("bin", Function::Base('b')),
         ("bool", Function::Bool),
         ("bytes", Function::Bytes),
         ("chr", Function::Chr),
@@ -109,6 +112,7 @@ impl Function {
         ("filter", Function::Filter),
         ("float", Function::Float),
         ("hash", Function::Hash),
+        ("hex", Function::Base('x')),
         ("input", Function::Input),
         ("int", Function::Int),
         ("isinstance", Function::IsInstance),
@@ -117,6 +121,7 @@ impl Function {
         ("map", Function::Map),
         ("max", Function::Max),
         ("min", Function::Min),
+        ("oct", Function::Base('o')),
         ("ord", Function::Ord),
         ("pow", Function::Pow),
         ("print", Function::Print),

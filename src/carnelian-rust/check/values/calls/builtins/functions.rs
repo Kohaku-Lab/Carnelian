@@ -47,6 +47,7 @@ impl Checker {
                 let test = self.test(function == Function::All, first, call.span);
                 (test, Type::Bool)
             }
+            Function::Base(code) => self.base_text(code, first),
             Function::List => self.new_list(first, call.span),
             Function::Dict => self.new_dict(first, wanted, call.span),
             _ => self.call_values(function, args, call),
@@ -269,6 +270,7 @@ fn written(function: Function) -> &'static str {
         Function::Abs => "abs(x)",
         Function::All => "all(x > 0 for x in xs)",
         Function::Any => "any(x > 0 for x in xs)",
+        Function::Base(code) => super::numbers::base_call(code),
         Function::Bool => "bool(x)",
         Function::Dict => "dict(pairs)",
         Function::Divmod => "divmod(a, b)",
