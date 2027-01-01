@@ -43,6 +43,7 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | see a change of a list, a dict or a set that may be `None`, as in `mutable xs: list[int] \| None` | return the changed one |
 | call the methods of an error, except for its `__str__` | give the error fields |
 | change what `str(error)` gives: it is made when the error is raised | raise another one |
+| see the parameters of an exported error with `inspect.signature` or `help`: it says `(*args, **named)` | look in the `.pyi` file |
 | get the class of a `__cause__` from a file that is built alone by `carnelian build`, or from a folder that your `lib.rs` includes by itself: it may be an `Exception` with the same text | define both errors in one file |
 
 [For Python](../python/README.md) says what works.
