@@ -1,0 +1,157 @@
+"""A consuming Rust call needs the object itself, not an extra pointer to it."""
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+from crates import LIBRARY, cargo_build, to_rust
+from test_crate_checks import PACKAGE, check
+
+PROVIDER = """pub struct Parcel(i64);
+impl Clone for Parcel {
+    fn clone(&self) -> Self { panic!("a transfer is not a clone") }
+}
+impl Parcel {
+    pub fn new(n: i64) -> Self { Self(n) }
+    pub fn add(self, n: i64) -> Self { Self(self.0 + n) }
+    pub fn amount(&self) -> i64 { self.0 }
+    pub fn reset(&mut self) { self.0 = 0; }
+}
+pub fn unpack(value: Parcel) -> i64 { value.0 }
+pub fn optional(value: Option<Parcel>) -> i64 { value.map_or(0, |p| p.0) }
+
+#[derive(Clone, Copy)]
+pub struct Stamp(i64);
+impl Stamp {
+    pub fn new(n: i64) -> Self { Self(n) }
+    pub fn reset(&mut self) { self.0 = 0; }
+}
+pub fn number(value: Option<Stamp>) -> i64 { value.map_or(0, |s| s.0) }
+"""
+
+HEADER = """from rust.parcels import Parcel, unpack, optional, Stamp, number
+from rust.std.sync import Arc
+
+
+"""
+
+
+@pytest.fixture
+def package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A data type with an observable clone, a copyable set and two builder methods."""
+    monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/main.rs").write_text("fn main() {}")
+    (tmp_path / "parcels/src").mkdir(parents=True)
+    (tmp_path / "parcels/src/lib.rs").write_text(PROVIDER, encoding="utf8")
+    (tmp_path / "parcels/Cargo.toml").write_text(PACKAGE.replace('"shop"', '"parcels"'))
+    manifest = PACKAGE + f"""[workspace]
+[dependencies]
+parcels = {{ path = "parcels" }}
+carnelian-std = {{ path = "{LIBRARY}", features = ["own"] }}
+chrono = "=0.4.46"
+clap = "=4.6.10"
+"""
+    (tmp_path / "Cargo.toml").write_text(manifest, encoding="utf8")
+    return tmp_path
+
+
+def execute(folder: Path, program: str) -> subprocess.CompletedProcess:
+    """Compile with warnings denied before checking any runtime stop."""
+    source = folder / "src/main.crn"
+    source.write_text(program, encoding="utf8")
+    source.with_suffix(".rs").write_text(to_rust(source), encoding="utf8")
+    target = cargo_build(folder, "--offline")
+    binary = "shop.exe" if os.name == "nt" else "shop"
+    return subprocess.run([target / binary], capture_output=True, timeout=10, text=True)
+
+
+def test_transfer_and_handle(package: Path):
+    """Real values move once, whereas a parameter that takes an Arc gets the same Arc."""
+    code = HEADER + """from rust.clap import Command
+from rust.chrono import Weekday, WeekdaySet
+
+
+def deliver(value: own Parcel) -> int:
+    return unpack(value.add(3))
+
+
+def count(days: WeekdaySet) -> int:
+    return days.len() + days.len()
+
+
+def label(item: own Command) -> str:
+    return item.version("2").get_name()
+
+
+def main():
+    parcel = Parcel(4)
+    print(deliver(parcel))
+    token = Arc(9)
+    print(Arc.ptr_eq(token, token))
+    print(Arc.into_inner(token) or stop)
+    print(count(WeekdaySet.single(Weekday.Mon)))
+    print(label(Command("store")))
+"""
+    result = execute(package, code)
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    assert result.stdout.splitlines() == ["7", "True", "9", "2", "store"]
+
+
+def test_optional_input(package: Path):
+    """Copying a present stamp preserves all of its aliases, unlike transferring a parcel."""
+    code = HEADER + """def read(x: Stamp | None) -> int:
+    return number(x)
+
+
+def main():
+    s = Stamp(8)
+    x: Stamp | None = s
+    print(number(x), read(x), number(s))
+    s.reset()
+    print(read(x), read(None), optional(Parcel(2)))
+"""
+    result = execute(package, code)
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    assert result.stdout.splitlines() == ["8 8 8", "0 0 2"]
+
+
+def test_invalid_transfers(package: Path):
+    """Reject borrowed inputs, later reads, a second loop round and a consumed chain prefix."""
+    cases = [
+        ("def take(x: Parcel):\n    print(unpack(x))", "own Parcel"),
+        ("def take(x: Parcel):\n    print(optional(x))", "own Parcel"),
+        ("def take(x: Parcel):\n    print(x.add(1).amount())", "own Parcel"),
+        (
+            "def main():\n    x = Parcel(1)\n    print(unpack(x))\n    print(x.amount())",
+            "used later",
+        ),
+        (
+            "def main():\n    x = Parcel(1)\n    for i in range(2):\n"
+            "        print(x.add(i).amount())",
+            "used later",
+        ),
+        (
+            "def main():\n    x = Parcel(1).add(1)\n    y = x.add(2)\n"
+            "    print(x.amount(), y.amount())",
+            "used later",
+        ),
+    ]
+    for body, why in cases:
+        (package / "src/main.crn").write_text(HEADER + body + "\n", encoding="utf8")
+        error = check(package, "src/main.crn")
+        assert error.returncode == 1 and why in error.stderr, (body, error.stderr)
+
+
+def test_list_alias(package: Path):
+    """A hidden second owner stops the transfer at the source line, never by cloning."""
+    code = HEADER + """def main():
+    x = Parcel(1)
+    held = [x]
+    print(unpack(x))
+    print(held[0].amount())
+"""
+    (package / "src/main.crn").write_text(code, encoding="utf8")
+    error = check(package, "src/main.crn")
+    assert error.returncode == 1 and "`held` may already have been given away" in error.stderr

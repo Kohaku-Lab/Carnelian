@@ -73,18 +73,7 @@ impl Plain<'_> {
         let mut inputs = Vec::with_capacity(args.len());
         if offset == 1 {
             let of = self.given_as(line, 0, uses.wants[0].1);
-
-            inputs.push(
-                if matches!(call.name, RustName::OfTrait(..))
-                    && self.body.slots[args[0]].ty == Type::Str
-                {
-                    Expr::Written(vec![Ok("(".into()), Err(of), Ok(") as &str".into())])
-                } else if call.uses_handle() && call.receiver == Some(Receiver::Changes) {
-                    Expr::BorrowMut(Box::new(of))
-                } else {
-                    of
-                },
-            );
+            inputs.push(self.receiver_of(call, args[0], of));
         }
 
         let arguments = call.args.iter().zip(&call.takes);
@@ -111,6 +100,21 @@ impl Plain<'_> {
             inputs[at] = Expr::Written(vec![Ok("match ".into()), Err(count), Ok(arms)]);
         }
         self.applied(call, inputs)
+    }
+
+    /// The receiver in the representation that its method expects.
+    fn receiver_of(&mut self, call: &RustCall, slot: Slot, of: Expr) -> Expr {
+        if call.receiver == Some(Receiver::UsesUp) && self.copy_from_handle(slot) {
+            self.inside(slot).deref()
+        } else if matches!(call.name, RustName::OfTrait(..))
+            && self.body.slots[slot].ty == Type::Str
+        {
+            Expr::Written(vec![Ok("(".into()), Err(of), Ok(") as &str".into())])
+        } else if call.uses_handle() && call.receiver == Some(Receiver::Changes) {
+            Expr::BorrowMut(Box::new(of))
+        } else {
+            of
+        }
     }
 
     /// The conversion after a crate call has completed, including a resumed wait.
