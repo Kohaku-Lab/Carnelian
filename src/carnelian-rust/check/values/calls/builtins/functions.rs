@@ -1,7 +1,7 @@
 //! Functions of the language.
 
 use crate::check::checker::Checker;
-use crate::check::values::calls::counts::optional;
+use crate::check::values::calls::counts::{optional, written};
 use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
@@ -31,9 +31,8 @@ impl Checker {
             _ => {}
         }
 
-        if matches!(function, Function::Min | Function::Max)
-            && args.iter().any(|arg| arg.name.is_some())
-        {
+        let named = args.iter().any(|arg| arg.name.is_some());
+        if named && matches!(function, Function::Min | Function::Max) {
             return self.best_options(function, args, call);
         }
 
@@ -60,8 +59,13 @@ impl Checker {
         args: &[tree::Arg],
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
+        if function == Function::Sum && args.len() == 2 {
+            return self.seeded_sum(&args[0].value, &args[1].value);
+        }
+
         let args = self.given_to(function, args);
         match function {
+            Function::Pow if args.len() == 3 => self.modular_power(args),
             Function::Pow => {
                 self.calculated(tree::Op::Power, args[0].clone(), args[1].clone(), call.span)
             }
@@ -79,7 +83,7 @@ impl Checker {
         let mut given = Vec::new();
         for (i, arg) in args.iter().enumerate() {
             let value = &arg.value;
-            if let (1, Some((name, ty))) = (i, optional(function)) {
+            if let (1, Some((name, Some(ty)))) = (i, optional(function)) {
                 let why = |got: &Type| format!("`{name}` takes {ty}, not {got}");
                 given.push(self.expected(value, &ty, why));
                 continue;
@@ -261,40 +265,5 @@ impl Checker {
 
         self.need_order(&ty, call.span, "sort them by something first");
         (ExprKind::Builtin { function, args }, ty)
-    }
-}
-
-/// How a function of the language is written.
-fn written(function: Function) -> &'static str {
-    match function {
-        Function::Abs => "abs(x)",
-        Function::All => "all(x > 0 for x in xs)",
-        Function::Any => "any(x > 0 for x in xs)",
-        Function::Base(code) => super::numbers::base_call(code),
-        Function::Bool => "bool(x)",
-        Function::Dict => "dict(pairs)",
-        Function::Divmod => "divmod(a, b)",
-        Function::Pow => "pow(a, b)",
-
-        Function::Bytes => "bytes(xs)",
-        Function::Clone => "clone(x)",
-        Function::Float => "float(x)",
-        Function::Hash => "hash(x)",
-        Function::BigInt => "bigint(x)",
-        Function::Int => "int(x)",
-        Function::Len => "len(xs)",
-        Function::List => "list(xs)",
-
-        Function::Max => "max(xs)",
-        Function::Min => "min(xs)",
-        Function::ReadBytes => "read_bytes(path)",
-        Function::ReadText => "read_text(path)",
-        Function::Repr => "repr(x)",
-        Function::Round => "round(x)",
-        Function::Str => "str(x)",
-        Function::Sum => "sum(xs)",
-        Function::WriteBytes => "write_bytes(path, data)",
-        Function::WriteText => "write_text(path, text)",
-        _ => "print(x)",
     }
 }

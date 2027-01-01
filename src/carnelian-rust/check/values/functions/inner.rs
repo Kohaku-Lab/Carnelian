@@ -139,7 +139,7 @@ impl Checker {
             return self.broken_at(value.span);
         }
 
-        if value.ty == Type::None {
+        if value.ty == Type::None && !value.stored_none() {
             let message = format!("this gives nothing, and `{name}` needs a value");
             self.wrong(Kind::Type, value.span, message);
         }

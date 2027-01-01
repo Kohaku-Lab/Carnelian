@@ -7,6 +7,7 @@ mod items;
 mod kinds;
 mod lists;
 mod part;
+mod zip;
 
 pub(super) use input::Input;
 pub use items::Items;

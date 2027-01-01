@@ -5,7 +5,7 @@ use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::types::builtins::Method;
+use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
 /// The collection's shape and where its keys and items got their types.
@@ -82,7 +82,7 @@ impl Checker {
     /// Records the slots of a literal that need a later use to determine their type.
     pub fn initial_type(&mut self, name: &tree::Name, value: &Expr) -> Type {
         let ty = value.ty.clone();
-        let known = |part: &Type| !matches!(part, Type::None | Type::Broken);
+        let known = |part: &Type| *part != Type::None && !part.has(&|t| *t == Type::Broken);
         let (key, item) = match &ty {
             Type::List(item) | Type::Set(item) if !known(item) => (None, None),
             Type::Dict(k, v) if !known(k) || !known(v) => {
@@ -91,6 +91,7 @@ impl Checker {
             _ => return ty,
         };
 
+        let builds = matches!(value.kind, ExprKind::Builtin { function: Function::FromKeys, .. });
         let literal = matches!(
             value.kind,
             ExprKind::Broken
@@ -98,7 +99,8 @@ impl Checker {
                 | ExprKind::Set(_)
                 | ExprKind::Dict(_)
                 | ExprKind::Repeat { .. }
-        );
+        ) || builds && ty.has(&|part| *part == Type::Broken);
+
         if !literal || name.text.contains('.') {
             return ty;
         }

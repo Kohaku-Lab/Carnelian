@@ -1,13 +1,67 @@
 //! Dicts that are written out, and their entries.
 
 use crate::check::checker::Checker;
+use crate::check::crates::Written;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind};
+use crate::program::{Comprehension, Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::types::builtins::Function;
 use crate::types::Type;
 
 impl Checker {
+    /// A new dictionary with a single value shared by all its keys.
+    pub fn dict_from_keys(&mut self, written: Written) -> (ExprKind, Type) {
+        let args = written.args;
+        let span = written.call.span;
+        if !(1..=2).contains(&args.len())
+            || args.iter().any(|arg| arg.name.is_some())
+            || written.brackets.is_some()
+        {
+            let why = "`dict.fromkeys` takes keys and an optional value".to_owned();
+            self.wrong_type(span, why, "give them in order", "dict.fromkeys(keys, value)".into());
+            return self.not_called(args);
+        }
+
+        let (k, v) = match written.wanted {
+            Some(Type::Dict(k, v)) => (Some(k.as_ref()), Some(v.as_ref())),
+            _ => (None, None),
+        };
+
+        let input = &args[0].value;
+        let pair = if let (Some(ty), tree::ExprKind::List(keys)) = (k, &input.kind) {
+            let list = Type::List(Box::new(ty.clone()));
+            let hint = keys.is_empty().then_some(&list);
+            let (source, part) = self.source_value(input, hint, None);
+            Some(self.every_item(source, &part, input.span))
+        } else {
+            self.input_items(input)
+        };
+
+        let Some((each, key)) = pair else { return self.broken() };
+        self.need_key(&key.ty, key.span);
+        let value = match args.get(1) {
+            Some(arg) => self.value_as(&arg.value, v),
+            None => {
+                let (kind, ty) = self.nothing(v);
+                Expr { kind, ty, span }
+            }
+        };
+
+        let value = self.fit(value, v.unwrap_or(&Type::Broken));
+        if value.ty.has_own_parts() || matches!(value.ty, Type::Own(_)) {
+            let why = "the same value cannot be owned by every key".to_owned();
+            self.wrong_type(span, why, "make each value", "{k: make() for k in keys}".into());
+            return self.broken();
+        }
+        let ty = Type::Dict(Box::new(key.ty.clone()), Box::new(value.ty.clone()));
+        let list = Type::List(Box::new(key.ty.clone()));
+        let made = Comprehension { together: false, each, element: key };
+        let kind = ExprKind::Comprehension(Box::new(made));
+        let args = vec![Expr { kind, ty: list, span: input.span }, value];
+        (ExprKind::Builtin { function: Function::FromKeys, args }, ty)
+    }
+
     /// `{key: value}`.
     pub fn dict(
         &mut self,

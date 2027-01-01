@@ -67,6 +67,9 @@ impl Checker {
                 && args[0].name.is_none();
 
             match &callee.kind {
+                tree::ExprKind::Name(name) if self.builtin_named(name) == Some(Function::Zip) => {
+                    return self.zip(args);
+                }
                 tree::ExprKind::Name(name) if has_start => {
                     if let Some(Function::Enumerate) = self.builtin_named(name) {
                         return Some(self.enumerate(source, args));
@@ -79,7 +82,6 @@ impl Checker {
                     Some(Function::Range) => return Some(self.range(source, args)),
                     Some(Function::Enumerate) => return Some(self.enumerate(source, args)),
                     Some(Function::Reversed) => return Some(self.reversed(source, args)),
-                    Some(Function::Zip) if args.len() > 1 => return Some(self.zip(args)),
                     _ => {}
                 },
 
@@ -207,7 +209,7 @@ impl Checker {
         let [of, rest @ ..] = args else {
             let message = "`enumerate` takes something to go through".to_owned();
             self.wrong_type(call.span, message, "what it takes", "enumerate(xs)".to_owned());
-            return (Source::Zip(vec![]), Part::new(Type::Broken));
+            return (Source::Zip(vec![], None), Part::new(Type::Broken));
         };
         let (of, part) = self.source(&of.value);
 
@@ -229,13 +231,13 @@ impl Checker {
         let [of] = args else {
             let message = "`reversed` takes one list or range".to_owned();
             self.wrong_type(call.span, message, "what it takes", "reversed(xs)".to_owned());
-            return (Source::Zip(vec![]), Part::new(Type::Broken));
+            return (Source::Zip(vec![], None), Part::new(Type::Broken));
         };
         let (source, part) = self.source(&of.value);
 
         let is_right = match &source {
             Source::List(_) | Source::Range { step: None, .. } => true,
-            Source::Zip(parts) => parts.is_empty(),
+            Source::Zip(parts, _) => parts.is_empty(),
             _ => false,
         };
         if !is_right {
@@ -244,12 +246,5 @@ impl Checker {
             self.wrong_type(of.value.span, message, "make a list of it", write);
         }
         (Source::Reversed(Box::new(source)), part)
-    }
-
-    /// `zip(xs, ys)`.
-    fn zip(&mut self, args: &[tree::Arg]) -> (Source, Part) {
-        let sources = args.iter().map(|arg| self.source(&arg.value));
-        let (sources, parts) = sources.unzip();
-        (Source::Zip(sources), Part::Several(parts))
     }
 }

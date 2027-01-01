@@ -103,7 +103,7 @@ fn ends_there(each: &Each, number: usize) -> bool {
                 one.exit == Exit::Try(number)
             }
             Source::Enumerate { of, .. } => ends(of, number),
-            Source::Zip(all) => all.iter().any(|one| ends(one, number)),
+            Source::Zip(all, _) => all.iter().any(|one| ends(one, number)),
             _ => false,
         }
     }

@@ -203,6 +203,12 @@ impl Checker {
             }
         }
 
+        if let tree::ExprKind::Name(word) = &of.kind {
+            if name.text == "fromkeys" && self.builtin_named(word) == Some(Function::Dict) {
+                return self.dict_from_keys(written);
+            }
+        }
+
         if let Some(result) = self.builtin_replaced(of, name, written.args) {
             return Some(result);
         }
