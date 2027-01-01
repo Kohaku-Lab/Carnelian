@@ -6,6 +6,7 @@ import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from decimal import Decimal, localcontext
+from http import HTTPStatus
 from pathlib import Path
 from uuid import UUID
 
@@ -19,6 +20,7 @@ from std.uuid import Uuid
 from std.json import Json
 
 export day, clock, span, price, key, data, optional, numbers, label, Tagged, Flag, tag to python
+export nested, document to python
 export raw, when, native, delivered, stamp, integer, offset, duration, words, birthdays to python
 
 class Tagged:
@@ -53,6 +55,15 @@ def raw(x: Uuid) -> bytes:
     return x.as_bytes()
 
 def data(x: Json) -> Json:
+    return x
+
+def nested(x: Json, n: int) -> Json:
+    branch = x
+    for _ in range(n):
+        branch = Json.List([branch])
+    return Json.List([x, branch])
+
+def document(x: Json | Date) -> Json | Date:
     return x
 
 def optional(x: Json | None) -> bool:
@@ -214,6 +225,43 @@ def test_json(native):
     for invalid in (float("nan"), float("inf")):
         with pytest.raises(ValueError):
             native.data([invalid])
+
+
+def test_json_paths(native):
+    """One copy preserves shared children across depths, not across separate conversions."""
+    child = []
+    obj = {"list": child}
+    result = native.data([child, child, [child], obj, [obj], []])
+    result[0].append(3)
+    assert result[:3] == [[3], [3], [[3]]]
+    assert result[0] is result[1] is result[2][0] is result[3]["list"]
+    assert result[3] is result[4][0]
+    assert child == result[5] == [] and native.data(child) is not child
+
+    branch = {"child": []}
+    path = branch
+    for _ in range(61):
+        path = [path]
+    for output in [native.data([branch, path]), native.nested(branch, 61)]:
+        tail = output[1]
+        for _ in range(61):
+            tail = tail[0]
+        assert tail is output[0]
+    with pytest.raises(ValueError, match="deeply"):
+        native.data([branch, [path]])
+    with pytest.raises(ValueError, match="deeply"):
+        native.nested(branch, 62)
+
+
+def test_json_exact(native):
+    """Standalone JSON and its union member accept the same exact Python types."""
+    assert native.document({"ok": [200]}) == {"ok": [200]}
+    for value in [HTTPStatus.OK, type("Text", (str,), {})("x"), type("Rows", (list,), {})()]:
+        for convert in [native.data, native.document]:
+            with pytest.raises(TypeError):
+                convert(value)
+            with pytest.raises(TypeError):
+                convert({"nested": value})
 
 
 def test_unions(native):

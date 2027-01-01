@@ -82,8 +82,10 @@ and representable trailing zeros. `Uuid` takes and returns `uuid.UUID`. Subclass
 classes are not accepted.
 
 `Json` takes and returns `None`, `bool`, a signed 64-bit integer, a finite `float`, `str`, a list
-of JSON values or a dict from strings to JSON values. Containers are copied as a tree, at most
-64 levels deep. Cycles and non-string keys are errors. In `Json | None`, Python `None` means an
+of JSON values or a dict from strings to JSON values. Use these exact built-in types, not subclasses.
+Each conversion makes a separate copy. Within one JSON value, repeated references to the same list
+or dict share one copy, even at different depths. Every path is limited to 64 containers.
+Cycles and non-string keys are errors. In `Json | None`, Python `None` means an
 absent value on input. On output, both absence and `Json.Null` are `None`.
 
 An `int | str` argument accepts a Python integer or string. The Python type selects the member
