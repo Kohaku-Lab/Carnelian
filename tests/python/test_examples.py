@@ -268,12 +268,10 @@ def test_every_example_is_listed():
     assert sorted(re.findall(r'path = "(\w+)/main.rs"', manifest)) == programs
     assert sorted(re.findall(r"^/(\w+)/\1\.rs$", ignored, re.MULTILINE)) == programs
 
-    for readme, start in [(EXAMPLES / "README.md", ""), (ROOT / "README.md", "examples/")]:
-        text = readme.read_text(encoding="utf-8")
-        found = re.findall(rf"\]\({start}language/(\w+)/\1\.crn\)", text)
-        assert sorted(found) == topics
-        listed = sorted(re.findall(rf"\]\({start}programs/(\w+)/\)", text))
-        assert listed == sorted([*programs, *(main.parent.name for main in SEVERAL[1:])])
+    text = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+    assert sorted(re.findall(r"\]\(language/(\w+)/\1\.crn\)", text)) == topics
+    listed = sorted(re.findall(r"\]\(programs/(\w+)/\)", text))
+    assert listed == sorted([*programs, *(main.parent.name for main in SEVERAL[1:])])
     folders = [*PROGRAMS, *(main.parent for main in SEVERAL[1:])]
     assert all((program / "README.md").is_file() for program in folders)
 
@@ -284,6 +282,11 @@ def readme_blocks(language: str, path: str | Path = "README.md", *, section: str
     if section:
         text = text.split(f"### {section}\n", 1)[1].split("\n### ", 1)[0]
     return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+
+
+def block_with(part: str, language: str = "python", path: str = "README.md") -> str:
+    """The first block of a document with this text in it."""
+    return next(block for block in readme_blocks(language, path) if part in block)
 
 
 @pytest.fixture
@@ -334,13 +337,14 @@ def test_the_readme_shows_what_two_words_change(folder: Path):
     assert shown in laid_out(file)
 
 
-def test_the_readme_shows_what_traits_and_open_types_become(folder: Path):
+def test_the_rust_guide_shows_what_traits_and_open_types_become(folder: Path):
     file = folder / "prices.crn"
-    program = next(block for block in readme_blocks("python") if "trait Discount" in block)
+    guide = "docs/language/rust.md"
+    program = block_with("trait Discount", path=guide)
     file.write_text(program, encoding="utf-8")
 
     rust = laid_out(file)
-    shown = next(block for block in readme_blocks("rust") if "trait Discount" in block)
+    shown = block_with("trait Discount", "rust", guide)
     heads = re.split(r"^(?=pub )", shown, flags=re.MULTILINE)[1:]
     assert len(heads) == 3 and "".join(heads) == shown
     assert all(head in rust for head in heads)
@@ -444,7 +448,7 @@ fn main() {
     abstractions::main();
     users::main();
     faster::main();
-    config::main();
+    stuck::main();
     discount::main();
     let db = rusqlite::Connection::open_in_memory().unwrap();
     db.execute_batch("CREATE TABLE users(n); CREATE TABLE people(n);").unwrap();
@@ -528,10 +532,8 @@ def guide_programs() -> dict[str, str]:
     blocks.remove(pair)
     *classes, derive = pages.pop("abstractions")
     weather, digest, greeting = readme_blocks("python", "docs/library/README.md")
-    # The shop and the three refused examples have their own tests below.
-    _, empty, users, _, config, discount = [
-        b for b in readme_blocks("python") if not b.startswith("# Refused")
-    ]
+    empty, users = block_with("def scalar"), block_with("class User")
+    stuck = block_with("rust:", path="docs/rust/when-stuck.md")
     programs = {
         "language": "\n\n".join([*blocks, LANGUAGE]),
         "pair": pair,
@@ -549,12 +551,13 @@ def guide_programs() -> dict[str, str]:
         "empty": empty,
         "users": users + USERS,
         "faster": faster_users() + USERS,
-        "config": config + '\n\ndef main():\n    assert port_or_stop("port") == 8080\n',
-        "discount": discount
+        "stuck": stuck
+        + '\n\ndef main():\n    assert distinct_words(["b", "a", "b"]) == ["a", "b"]\n',
+        "discount": block_with("trait Discount", path="docs/language/rust.md")
         + "\n\ndef main():\n    assert best_price(10.0, [Percent(0.5), Voucher(3.0)]) == 5.0\n",
     }
     # test_new.py runs these three examples in a new Cargo program and libraries.
-    *rust, shop, freight, team, readings = pages.pop("rust")
+    *rust, shop, freight, team, readings, _ = pages.pop("rust")
     rust.append(readings)
     for demo in rust_demos():
         rust.remove(demo)
@@ -627,31 +630,47 @@ def test_the_documentation_runs(folder: Path):
 
 
 def refused_programs():
-    """Each rejected example and its diagnostic as printed in the README."""
-    refused = [block for block in readme_blocks("python") if block.startswith("# Refused")]
-    assert refused
-    for program, message in zip(refused, readme_blocks("text"), strict=True):
-        name = program.splitlines()[0].removeprefix("# Refused: ")
-        yield pytest.param(program, message, id=name)
+    """Each rejected example and its diagnostic as printed beside it."""
+    for path, count in [("README.md", 1), ("docs/start/from-python.md", 2)]:
+        blocks = readme_blocks("python", path)
+        refused = [block for block in blocks if block.startswith("# Refused")]
+        assert len(refused) == count
+        for program, message in zip(refused, readme_blocks("text", path), strict=True):
+            name = program.splitlines()[0].removeprefix("# Refused: ")
+            yield pytest.param(program, message, id=name)
 
 
 @pytest.mark.parametrize("program, message", list(refused_programs()))
-def test_the_readme_shows_real_messages(folder: Path, program: str, message: str):
+def test_the_documents_show_real_messages(folder: Path, program: str, message: str):
     (folder / "refused.crn").write_text(program, encoding="utf-8")
     ran = carnelian("check", "refused.crn", folder=folder)
     assert ran.returncode == 1
     assert (ran.stdout + ran.stderr).strip() == message.strip()
 
 
-def test_the_readme_shows_what_a_run_prints():
-    (run,) = [block for block in readme_blocks("console") if block.startswith("$ carnelian run")]
-    first, _, output = run.partition("\n")
-    ran = carnelian(*first.removeprefix("$ carnelian ").split(), folder=ROOT)
+@pytest.mark.parametrize("path", ["README.md", "docs/start/first-program.md"])
+def test_the_first_program_prints_what_is_shown(folder: Path, path: str):
+    first, _, output = block_with("carnelian run", "console", path).partition("\n")
+    command = first.removeprefix("$ carnelian ").split()
+    (folder / command[-1]).write_text(readme_blocks("python", path)[0], encoding="utf-8")
+    ran = carnelian(*command, folder=folder)
     assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
 
 
-def test_python_uses_the_first_program_of_the_readme(folder: Path, monkeypatch: pytest.MonkeyPatch):
-    (folder / "shop.crn").write_text(readme_blocks("python")[0], encoding="utf-8")
+def test_the_call_that_can_fail(folder: Path):
+    """The second program of the first steps, without its file and with two contents."""
+    program = block_with("read_count", path="docs/start/first-program.md")
+    (folder / "count.crn").write_text(program, encoding="utf-8")
+    said = [carnelian("run", "count.crn", folder=folder).stdout]
+    for text in ["12\n", "twelve"]:
+        (folder / "count.txt").write_text(text, encoding="utf-8")
+        said.append(carnelian("run", "count.crn", folder=folder).stdout)
+    assert said[:2] == ["there is no count.txt\n", "12\n"]
+    assert said[2].startswith("count.txt holds no number: ")
+
+
+def test_python_uses_the_shop_of_the_readme(folder: Path, monkeypatch: pytest.MonkeyPatch):
+    (folder / "shop.crn").write_text(block_with("def read_log"), encoding="utf-8")
     use, log = readme_blocks("py")[0], readme_blocks("log")[0]
     monkeypatch.setitem(sys.modules, "shop", build_extension("shop", to_rust(folder / "shop.crn")))
     monkeypatch.chdir(folder)
@@ -668,8 +687,8 @@ def test_python_uses_the_first_program_of_the_readme(folder: Path, monkeypatch: 
 
 @pytest.fixture
 def shop_rust(folder: Path) -> str:
-    """The first program of the README without its optional Python binding."""
-    program = re.sub(r"^export .*\n", "", readme_blocks("python")[0], flags=re.MULTILINE)
+    """The shop of the README without its optional Python binding."""
+    program = re.sub(r"^export .*\n", "", block_with("def read_log"), flags=re.MULTILINE)
     (folder / "shop.crn").write_text(program, encoding="utf-8")
     (folder / "shop.log").write_text(readme_blocks("log")[0], encoding="utf-8")
 
@@ -677,8 +696,8 @@ def shop_rust(folder: Path) -> str:
 
 
 @NICER
-def test_rust_uses_the_first_program_of_the_readme(shop_rust: str):
-    """The Rust of the shop fits the size advertised in the README."""
+def test_the_rust_of_the_shop_stays_short(shop_rust: str):
+    """The Rust of the shop is one that a person can read."""
     assert 130 <= len(shop_rust.partition("\nmod crn")[0].splitlines()) <= 150
 
 

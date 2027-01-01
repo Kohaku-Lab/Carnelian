@@ -11,14 +11,16 @@ Reading and writing files needs none of them: `open`, `read_text`, `write_text` 
 
 | I want to… | Start here |
 |---|---|
-| Read or write data | [JSON](#stdjson), [CSV](#stdcsv), [Base64, hex and URLs](#stdencoding) |
+| Read or write data | [JSON](#stdjson), [CSV](#stdcsv), [Base64, hex and URLs](#stdencoding), [binary data](#stdbytes) |
+| Keep data in a database | [SQLite](#stdsqlite) |
 | Call a web API or download a file | [HTTP](#stdhttp) |
-| Work with text or lists | [Text](#stdtext), [sequences](#stdseq), [queues and counters](#stdcollections) |
+| Work with text | [Text](#stdtext), [regular expressions](#stdregex), [differences](#stddiff) |
+| Work with lists | [Sequences](#stdseq), [iterators](#stditertools), [queues and counters](#stdcollections) |
 | Calculate | [Math](#stdmath), [decimal amounts](#stddecimal), [statistics](#stdstatistics) |
 | Pick a sample or make a token | [Random samples](#stdrandom), [secure tokens](#stdsecrets) |
 | Check data or generate an ID | [Hashes and checksums](#stdhashlib), [UUIDs](#stduuid) |
 | Work with the system | [Files and folders](#stdfs), [paths](#stdpath), [environment](#stdenv), [processes](#stdprocess), [Ctrl+C](#stdsignal) |
-| Build a command-line tool | [Arguments](#stdcli), [input and output](#stdio), [logging](#stdlogging) |
+| Build a command-line tool | [Arguments](#stdcli), [input and output](#stdio), [colors and keys](#stdterm), [logging](#stdlogging) |
 | Work with time | [Dates](#stddatetime), [elapsed time and sleep](#stdtime), [benchmarks](#stdbench) |
 
 ## Example: average temperatures by town

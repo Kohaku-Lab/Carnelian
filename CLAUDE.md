@@ -3,19 +3,8 @@
 A statically typed language that reads like Python and compiles to Rust. Rust and Python are both
 first-class: a module works from either side.
 
-`plans/design.md` (local, gitignored) holds the philosophy, the syntax table, the boundary types,
-the architecture and the roadmap. Read it before changing the language.
-
-## The first principle
-
-Someone who does not know the rules of the language can still read what a program does. At most
-they ask why a word is there; they never misread the logic. Writing needs the rules, reading does
-not.
-
-- Python's form where the meaning is the same; a new, whole word where it is not.
-- What the compiler can work out is not written. What changes the reader's judgement is.
-- An edge case is a compile error that offers its repair, and the repair is a word or two.
-- Decide from these. Ask only when the engineering and the principles disagree.
+[`docs/internals/design.md`](docs/internals/design.md) says how the language is decided. Read it before changing the
+language. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the steps of a change.
 
 ## Layout
 

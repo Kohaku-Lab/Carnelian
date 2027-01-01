@@ -141,6 +141,6 @@ A callback result with an error clause needs parentheses: `def make() -> (() -> 
 In a comma-separated list, group a callback with more than one error, as in
 `def use(f: ((str) -> int raise IoError, ParseError), path: str):`. A type alias needs no grouping.
 
-`tests/compiler/grammar.rs` makes programs from these rules and gives them to the parser. Where a
+`tests/compiler/grammar/` makes programs from these rules and gives them to the parser. Where a
 rule has several ways, the first one is the simplest; the test takes it when rules stand too deep in
 each other.

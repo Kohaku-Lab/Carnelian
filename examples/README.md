@@ -3,7 +3,7 @@
 ## Language
 
 One file for each topic, in reading order. Each function shows one thing, the line above it says what, and
-`main` prints what comes out. With `carnelian` installed as the [README](../README.md) says, and in the main
+`main` prints what comes out. With `carnelian` [installed](../docs/start/install.md), and in the main
 folder of the repository:
 
 ```sh
@@ -46,7 +46,7 @@ carnelian run examples/language/functions/functions.crn
 | [Closing](language/closing/closing.crn) | `__exit__`: commit on success and roll back on failure |
 | [Constants](language/constants/constants.crn) | names for values and types, `assert` |
 | [Files](language/files/files.crn) | a program of several files |
-| [Library](language/library/library.crn) | the standard library: `from std.json import parse`, and eleven more modules |
+| [Library](language/library/library.crn) | the standard library: `from std.json import parse`, and other modules |
 | [Bytes](language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Standard](language/standard/standard.crn) | what Rust brings along: files, writers, time, `HashMap` |

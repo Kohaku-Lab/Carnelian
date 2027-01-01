@@ -1,22 +1,41 @@
 # Inside the compiler
 
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/through-tall-dark.svg">
+  <source media="(max-width: 600px)" srcset="../pictures/through-tall-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../pictures/through-dark.svg">
+  <img src="../pictures/through-light.svg" width="100%" alt="One line, player.hp += 5, on its way through the compiler. The check says what each name is. The steps say what happens, in order. Homes says how each thing is held. Then the Rust is written. What is wrong ends as a message at the check.">
+</picture>
+</p>
+
 A `.crn` file passes these stages. Each is a module of `src/carnelian-rust/`, and one may use only those above it in the
 table (`tests/compiler/layers.rs`).
 
+What happens to one function:
+
 ```mermaid
 flowchart TD
-    text[".crn file"] --> syntax -->|tree| check
-    crates["Rust crate"] --> imports -->|signatures| check
-    check -->|program| steps -->|what is done, in order| homes
-    homes -->|a word that does not hold| wrong["message"]
-    check -->|a rule that is broken| wrong
-    homes -->|how each thing is had| form
-    steps --> form
-    layout -->|types in Rust| form
-    contracts[("contracts")] -.-> check
-    contracts -.-> homes
-    contracts -.-> form
-    form -->|forms of Rust| backend --> rust["Rust, binding, stub"]
+    text["the text"] -->|syntax| tree["a tree"]
+    tree -->|check| program["names and types are settled"]
+    program -->|steps| steps["what is done, in order"]
+    steps -->|homes| homes["pointer, borrow or the object itself,<br/>for each value"]
+    homes -->|form| form["a small tree of Rust"]
+    form -->|backend| rust["Rust, the binding for Python, the stub"]
+    tree -.->|a broken rule| wrong["a message"]
+    homes -.->|view, own or mutable<br/>does not hold| wrong
+```
+
+Who may use whom. Each box may use all that stand below it, and never one above:
+
+```mermaid
+flowchart TD
+    outside["cli, serve, cargo"] --> backend["backend"]
+    backend --> form["form"] --> layout["layout"]
+    layout --> homes["homes"] --> steps["steps"]
+    steps --> check["check"] --> program["program"]
+    program --> facts["contracts, imports, types, stdlib"]
+    facts --> base["syntax, diagnostics, source"]
 ```
 
 | Module | Takes | Gives | It decides |
@@ -41,6 +60,8 @@ flowchart TD
 
 `homes` runs twice. Behind the check it says which words of the program do not hold, and `form` asks it again how each thing is
 had. Both times it works on the steps of the same program.
+
+[How the language is decided](design.md) comes before all of them.
 
 More about one of them: [parsing](parsing.md), [checking](checking.md), [steps](steps.md),
 [homes, contracts and layout](homes.md), [form](form.md), [Rust crates](crates.md),
@@ -73,7 +94,7 @@ table of them. `check/declarations/shaped` turns a tree into a simpler one befor
 
 A program that uses it comes first, in `tests/corpus/both/`, where Python and the Rust have to print the same.
 `CARNELIAN_BLESS=1 cargo test` writes the expected files of the other corpora. Read them before you keep them. At the end,
-`docs/language/README.md` says what a user can do.
+`docs/language/README.md` says what a user can do. `docs/start/limits.md` and `docs/start/from-python.md` may have to change, too.
 
 ### An operation
 

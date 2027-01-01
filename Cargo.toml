@@ -8,6 +8,8 @@ exclude = ["tests/projects"]
 # The one version of the crate and the wheel; pyproject.toml reads it (dynamic = ["version"]).
 version = "0.0.1"
 edition = "2021"
+# The oldest one with which all tests ran.
+rust-version = "1.97"
 license = "Apache-2.0"
 repository = "https://github.com/Kohaku-Lab/Carnelian"
 
@@ -15,6 +17,7 @@ repository = "https://github.com/Kohaku-Lab/Carnelian"
 name = "carnelian"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "A statically typed language that reads like Python and compiles to Rust"

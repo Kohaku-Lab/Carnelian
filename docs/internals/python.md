@@ -64,6 +64,24 @@ A method that a trait has for all of its types goes over with each class, since 
 The class belongs to the binding of its own file. Another binding gives such a value to that one
 (`sources/near/`, and `sources/handed/near.rs` for one that can stand in another), so that Python sees one class. `add_to` has to be called for both.
 
+## A call
+
+```mermaid
+sequenceDiagram
+    participant P as Python
+    participant B as the binding
+    participant F as the function in Rust
+    P->>B: total([1, 2])
+    B->>B: convert each argument, or raise TypeError
+    B->>F: call it, without the lock of Python where that is safe
+    F-->>B: a value, an error or a stop
+    B->>B: write changed lists, dicts and sets back, also after an error
+    B-->>P: the value, or an exception
+```
+
+A stop becomes a `RuntimeError` (`crn::run`), and an error of the program its own exception (`raised`).
+[The lock of Python](#the-lock-of-python) says when it is let go.
+
 ## What comes out, and what goes in
 
 `crn::Owns` says whether Python may change what it gets. What a function gives is `Owns::All`, and what an object or an enum holds

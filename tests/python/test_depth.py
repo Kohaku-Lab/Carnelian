@@ -143,7 +143,9 @@ def work():
         one, other = make(999), make(999)
         assert one == other and one != make(998)
         assert copy.copy(one) == copy.deepcopy(one) == one
-        assert repr(one) == str(one) and len(repr(one)) > 9990
+        # Python 3.11 counts a `repr` with its own calls, so it gets less deep.
+        short = make(300)
+        assert repr(short) == str(short) and len(repr(short)) > 2990
     assert hash(chain(999)) == hash(chain(999))
     assert count(deep(999)) == 1000
     assert others(499) == others(499) and around(998) == around(998)
@@ -185,13 +187,13 @@ def test_deep_enums(folder: Path):
 
 
 OBJECTS = """
-assert repr(nodes(999)).count("Node(") == 999
+assert repr(nodes(300)).count("Node(") == 300
 for more in [1001, 9000, 40_000]:
     node = nodes(more)
     assert refused(lambda: repr(node)), more
     assert node.next.value == more - 2
 # It counts how deep they are at a time, and not how many.
-assert repr([nodes(999)] * 3).count("Node(") == 999 * 3
+assert repr([nodes(300)] * 9).count("Node(") == 300 * 9
 """
 
 

@@ -66,8 +66,8 @@ print(tea.tags)  # ['green']
 `tea.tags.append("green")` would edit a copy, so it raises `TypeError`. Likewise, changing a list after passing
 it to a constructor does not change the object. A result marked `view` in Carnelian is an ordinary value in Python.
 
-Reading or changing a field from Python takes two to three times as long as with a class of Python, and more when the
-object has to be fetched first, as in `team.lead.hp`. Keep a loop over many objects in Carnelian, and call it from Python.
+Reading or changing a field from Python takes longer than with a class of Python, and more so when the object has to be
+fetched first, as in `team.lead.hp`. Keep a loop over many objects in Carnelian, and call it from Python.
 
 ## Numeric arrays
 
@@ -195,8 +195,10 @@ value, as in `Delivery.Pickup`. Python's `case Delivery.Ship(address):` unpacks 
 
 ## Keep an object, or send it to a process
 
-Values of an enum can stand inside of each other, as in a tree, up to 1,000 deep. Python gets a `RecursionError` for a deeper one,
-and for the `repr` of a longer chain of objects.
+Values of an enum can stand inside of each other, as in a tree. Python can have 1,000 of them that way, and gets a `RecursionError`
+from the 1,001st on. The `repr` of a chain of objects ends there, too, and somewhat
+earlier in Python 3.11. [Very deep values](../start/limits.md#very-deep-values)
+says more.
 
 `pickle` keeps exported objects and enums, so they can go to the workers of `multiprocessing` or of a data loader:
 

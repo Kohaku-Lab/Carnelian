@@ -103,8 +103,9 @@ excludes `end`. A third argument would set a step, which Rust ranges do not take
 become a general-purpose value.
 
 Import `AsyncWriteExt` from `rust.tokio.io` to use `await stream.write_all(data) or raise`.
-The future can be awaited without naming its type. A `bytes` argument is immutable, so methods
-that read into a writable byte slice cannot use it. For synchronous file input, import `BufReader`
+The future can be awaited without naming its type. To read into a buffer, import `BytesMut` from `rust.bytes`:
+with `buffer = BytesMut.zeroed(1024)`, `count = await stream.read(buffer) or raise` fills it. A `bytes` value never
+changes and cannot be one. For synchronous file input, import `BufReader`
 and `BufRead` from `rust.std.io`. Read one line at a time with `for line in BufReader(file).lines() or stop:`.
 
 ### Five standalone examples
@@ -598,6 +599,53 @@ A `view list[Player]` stays `&[PlayerRef]` until a call in the program gives it 
 takes `&[impl Cell<Player>]`, and with `mutable` a `&mut Vec<impl Cell<Player>>`. `Cell` is in `carnelian_std::own`, and
 both `PlayerRef` and `Player` are such cells, so `&team.borrow()` and `&players` fit without a change.
 
+### Traits and open types
+
+A trait is a trait of Rust, and `[T]` is a type parameter:
+
+```python
+trait Discount:
+    def reduced(self, price: float) -> float
+
+
+struct Percent:
+    part: float
+
+
+struct Voucher:
+    worth: float
+
+
+implement Discount for Percent:
+    def reduced(self, price: float) -> float:
+        return price * (1 - self.part)
+
+
+implement Discount for Voucher:
+    def reduced(self, price: float) -> float:
+        return max(price - self.worth, 0.0)
+
+
+def best_price(price: float, discounts: list[any Discount]) -> float:
+    return min([one.reduced(price) for one in discounts]) if discounts else price
+
+
+def top[T](items: list[T], count: int, score: (T) -> float) -> list[T]:
+    return sorted(items, key=lambda item: score(item), reverse=True)[:count]
+```
+
+Rust can call these functions, and implement `Discount` for types of its own:
+
+```rust
+pub trait Discount: std::fmt::Debug + 'static {
+pub fn best_price(price: f64, discounts: &crn::Shared<Vec<std::rc::Rc<dyn Discount>>>) -> f64 {
+pub fn top<T: Clone>(
+    items: &crn::Shared<Vec<T>>,
+    count: i64,
+    score: &std::rc::Rc<dyn Fn(&T) -> f64>,
+) -> crn::Shared<Vec<T>> {
+```
+
 ### Every type
 
 | Carnelian | In a field or a result | As a parameter |
@@ -694,14 +742,10 @@ still requires `bytes`.
 
 ## How much of a crate
 
-Across 15 crates, **1,910 of 2,778 public functions and inherent methods (69%)** had at least
-one Carnelian call that compiled with Rust warnings treated as errors. The survey excludes trait
-methods and macros. It also checked 112 of 118 associated constants successfully.
+Most public functions and methods of common crates can be called, and not all. Crates whose signatures are made of
+unusual bounds, such as `ndarray`, `rayon` and `itertools`, fit least. Whole programs with web servers, SQLite, parallel search and
+TCP are in [`tests/projects/`](../../tests/projects/): [an echo server](../../tests/projects/two_client_echo/main.crn), for example.
 
-A working call does not tell you whether a whole program works. For example, the Tokio test
-that reads, merges and renames files runs directly, but the introductory TCP echo server
-needs concurrent tasks and a writable byte buffer. See [the results by crate and example](../internals/crates.md#what-is-taken).
-
-For APIs with unsupported bounds or specialized types, write a [Rust body](#rust-in-a-program).
+[When a crate does not fit](../rust/when-stuck.md) says what to do.
 
 [The language](README.md) · [Functions and types](abstractions.md) · [For Python](python.md)

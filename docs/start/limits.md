@@ -1,0 +1,75 @@
+# Limits
+
+What Carnelian cannot do yet, and what to do instead. The compiler refuses what is not there. It does not guess.
+
+## Maturity
+
+- There is no release. Syntax and names still change, and a program of today may need edits tomorrow.
+- All tests run on Windows and Linux. macOS is not tested.
+- Nothing is on PyPI, crates.io or the VS Code Marketplace. You build it from source.
+- A program is compiled by Rust before it runs. The first build of a project can take minutes, as crates are compiled, too.
+- There is no debugger for `.crn` files. When a program stops, it names the line and the calls that led there.
+
+Sometimes the check finds nothing wrong, and the Rust does not compile. The command then says that this can be a mistake
+of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
+
+## The language
+
+| Not there | Instead |
+|---|---|
+| importing Python packages | let Python call a Carnelian module, or use a [Rust crate](../language/rust.md#rust-crates) |
+| `eval`, changing a class at run time, attributes that are made up as you go | a dict, or an enum |
+| `@property` | a method |
+| `global`, `nonlocal` | return the value, or keep it in an object |
+| `for ... else`, `while ... else` | a function with a `return` in the loop |
+| `yield from xs` | `for x in xs: yield x` |
+| more than one parent class | one parent, and any number of [traits](../language/abstractions.md#traits) |
+| a generic class with a parent or a trait | a generic class of its own, or a trait on ordinary classes |
+| an inner function with defaults, `*args`, its own `[T]`, or that changes what it is given | put the function beside the outer one |
+| an `async def` that calls itself, is stored, or has a decorator | a loop, or a list of the work that is left |
+| tuples of more than eight values | a class |
+| time zones by name | a fixed offset in [`std.datetime`](../library/README.md#stddatetime), or a crate |
+
+## Python
+
+| Python cannot… | Instead |
+|---|---|
+| pass a function to Carnelian | let Carnelian return a list, and loop over it in Python |
+| get a subclass | export the parent alone, or a class that has one as a field |
+| get a generic function or class, or an `any Shape` | export a function for one type |
+| get an iterator | return `list(...)` |
+| call an `async def` | export an ordinary function |
+| pass an array to a method | export a function that takes it |
+
+[For Python](../language/python.md) says what works.
+
+## Very deep values
+
+An enum can hold values of its own kind, as a tree does. Python can have 1,000 of them inside of each other, with the innermost
+one counted. From the 1,001st on it gets a `RecursionError`. Keep a deeper tree in Carnelian, and return what Python needs of it.
+
+Carnelian itself has no such limit, and neither has an enum that holds its own kind in a shared `list`. But to compare or free a
+value takes stack for each level, as in Rust. Past about 14,000 levels on Windows, and 85,000 on Linux, the program can crash.
+For something that deep, keep the parts in one list, and let them name each other by their index.
+
+## Rust crates
+
+- A macro such as `json!` cannot be called. `@derive(...)` works.
+- Some signatures cannot be written in Carnelian, such as those with unusual bounds. The message names the reason.
+- A value that borrows from another one, such as a `regex::Match`, cannot be stored or returned.
+
+[When a crate does not fit](../rust/when-stuck.md) shows the ways around.
+
+## Threads
+
+Lists, dicts and objects belong to one thread. `together` lends them to several, and `own` hands them over.
+[The language](../language/README.md#independent-calls) says when each works.
+
+## WebAssembly
+
+`carnelian wasm hello.crn --target wasm32-wasip1` builds a program that prints, for a WASI host. Run
+`rustup target add wasm32-wasip1` once before. The host supplies the clock and grants access to directories.
+
+The default target is `wasm32-unknown-unknown`, which `rustup target add wasm32-unknown-unknown` installs. It has no console and no
+files, and reading a clock can stop the program. `together` without `await` needs threads, and the network needs a
+system, so neither works there.

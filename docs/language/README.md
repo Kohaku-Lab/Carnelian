@@ -657,6 +657,19 @@ def load_port(path: str) -> int raise ConfigError, ParseError:
 | `load_port(path) or raise ConfigError("bad port")` | raise a new error with the original as its cause |
 | `load_port(path) or stop` | end the program and report the line, error and causes |
 
+Where an error goes, once a call has failed:
+
+```mermaid
+flowchart TD
+    fails["a call fails"] --> stop{"or stop?"}
+    stop -->|yes| ends["the program ends and names the line;<br/>no except or finally runs"]
+    stop -->|no| inside{"in a try with an<br/>except that fits?"}
+    inside -->|yes| handler["the first except that fits"]
+    handler --> after["finally, then the lines below"]
+    inside -->|no| up["finally, then the caller"]
+    up --> again["the same question there"]
+```
+
 One `or raise` covers all failing calls in `int(a) + int(b) or raise`. With no failing call, `or raise` and
 `or stop` test truth instead: `name or raise ConfigError("missing name")` rejects an empty string.
 
@@ -870,31 +883,13 @@ so it does not take a `list[own Item]`.
 
 ## Speed
 
-Compiled with `--release`, all 39 everyday benchmarks ran faster than in CPython 3.13 on Windows, and 36 of them at least
-1.2 times as fast ([`daily.py`](../../tests/speed/daily.py) has most of them):
+Loops over numbers and objects gain most over Python. [Speed](../speed.md) has measurements, and how to repeat them.
 
-| Work | Times as fast as Python |
-|---|---|
-| Joining texts with `+=` in a loop | 224 |
-| Float loops, recursion | 88, 40 |
-| Calling methods, changing fields | 25, 14 |
-| List comprehensions, `for ch in text:` | 15, 13 |
-| Integer dicts, counting in a dict | 5.8, 5.5 |
-| Sorting integers, sorting with a `key` | 3.8, 3.0 |
-| Making objects | 2.1 |
-| f-strings, `str.replace` | 1.5, 1.2 |
-| Reading a file line by line | 1.2 |
-| Grouping texts into lists, `&` and `-` on sets of texts | 1.1 |
-
-The last row is slow because each `str` that goes into a list or a set is copied. Group by integers where there are
-many repeated texts. `text[i]` counts characters from the start of the text, so walk a long text with
-`for ch in text:`.
-
-When all 1,000 players of a list are healed 2,000 times, `view` before the list was 1.2 times as fast as no word, and
-`list[own Player]` 3.0 times. An item from `yield` took about 2 ns more than the same loop without it.
-
-Python takes longer to get at a field of a Carnelian object than at one of its own: `team.lead.hp` took 131 ns, and 34 ns
-in Python alone. So let a function in Carnelian go through many objects, and give Python the result.
+- Each `str` that goes into a list or a set is copied. Group by integers where there are many repeated texts.
+- `text[i]` counts characters from the start of the text, so walk a long text with `for ch in text:`.
+- `view` before a list, and `own` for what is in it, save time in a loop over many objects.
+- Python takes longer to get at a field of a Carnelian object than at one of its own. Let a function in Carnelian go through
+  many objects, and give Python the result.
 
 ## Bytes, bits and small numbers
 
@@ -915,16 +910,4 @@ Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before
 
 ## Differences from Python
 
-| When you write… | Carnelian's rule |
-|---|---|
-| `n = 1` | `n` stays a 64-bit `int`. For larger values start with `bigint(1)`. |
-| `items: list[int] = []` as a default | Each call or object gets its own list. |
-| `class Child(Base):` | Inherited constants are in scope. Class constants take priority over file constants. |
-| `ticket: Ticket` | The parameter takes a `Ticket` or a subclass. `own Ticket` takes exactly a `Ticket`. |
-| `fs.append(lambda: i)` in a loop | Each function remembers its own iteration's `i`. |
-| `p = next(g)` then `g = (x for x in g if x % p != 0)` in a loop | Each expression remembers its own iteration's `p`. Outside the loop, rebinding a name used in a delayed calculation is an error. Use a separate name to keep its value. |
-| `match value:` | Every alternative needs a case. A guard alone does not cover a case. |
-| `items = {3, 1, 2}` | Iteration preserves insertion order. |
-| `def f(xs: list[int]):` | `f` cannot change `xs`. Write `mutable xs` if it should. |
-| `except Exception:` | Catches declared errors, not stops such as division by zero. |
-| `assert ok` | Assertions run even in optimized builds, unlike Python with `-O`. |
+[Coming from Python](../start/from-python.md#what-does-something-else) lists them.

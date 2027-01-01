@@ -26,6 +26,8 @@ It needs the command `carnelian`. When that is not on the path, the setting `car
 
 ## Build it
 
+The extension is not on the Marketplace yet. You need [Node.js](https://nodejs.org), and `code` on the path:
+
 ```sh
 cd editors/vscode
 npm install

@@ -3,6 +3,7 @@ name = "carnelian-binding"
 description = "The extension module carnelian._rs"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

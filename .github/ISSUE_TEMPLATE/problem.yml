@@ -1,0 +1,40 @@
+name: Something goes wrong
+description: A wrong result, Rust that does not compile, a crash, or a message that does not help
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happens?
+      options:
+        - A program prints or does something wrong
+        - The check finds nothing, and the Rust does not compile
+        - The compiler crashes
+        - A message is wrong or hard to understand
+        - Installing or building does not work
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: The program
+      description: The smallest one that shows it. Say which crates it uses, and their versions.
+      render: python
+  - type: textarea
+    id: output
+    attributes:
+      label: What you ran, and the whole output
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Your system, and what `carnelian --version`, `rustc --version` and `python --version` print. Add the commit if you built from source.
+    validations:
+      required: true

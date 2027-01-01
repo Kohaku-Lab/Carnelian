@@ -1,0 +1,23 @@
+name: Something is missing
+description: A feature of the language, a crate that does not fit, or a module for the standard library
+body:
+  - type: textarea
+    id: wanted
+    attributes:
+      label: The program that you want to write
+      description: For a crate, add its version and the call.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you write today instead
+      render: python
+  - type: textarea
+    id: why
+    attributes:
+      label: What it is for
+      description: The task behind it. There may be a simpler way.
+    validations:
+      required: true
