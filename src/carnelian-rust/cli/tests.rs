@@ -25,6 +25,94 @@ fn temp_dir(label: &str) -> PathBuf {
 }
 
 #[test]
+fn steps_show_the_bodies_of_one_file_in_source_order() {
+    let root = temp_dir("steps");
+    let path = root.join("play.crn");
+    let file = path.to_str().unwrap();
+    fs::write(file, PLAY).unwrap();
+    let (code, out, err) = ran(&["steps", file]);
+    assert_eq!((code, out.as_str(), err.as_str()), (0, LISTING, ""));
+
+    for part in LISTING.trim_end().split("\n\n") {
+        let name = part.lines().next().unwrap().strip_suffix(':').unwrap();
+        assert_eq!(ran(&["steps", file, name]), (0, format!("{part}\n"), String::new()));
+    }
+    let (code, out, err) = ran(&["steps", file, "Player.hael"]);
+    assert_eq!((code, out.as_str()), (2, ""));
+    assert!(err.contains("did you mean `Player.heal`?"), "{err}");
+
+    fs::write(file, format!("{PLAY}\ndef broken():\n    print(unknown)\n")).unwrap();
+    let bad = ran(&["steps", file, "play"]);
+    assert_eq!((bad.0, bad.1.as_str()), (1, ""));
+    assert_eq!(bad, ran(&["check", file]));
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A method, a loop with cleanup, a local function and a lambda.
+const PLAY: &str = r#"class Player:
+    hp: int
+
+    def heal(mutable self):
+        self.hp += 5
+
+
+def play(n: int):
+    def twice(x: int) -> int:
+        return x + x
+
+    try:
+        for i in range(n):
+            print(twice(i))
+    finally:
+        print("done")
+
+
+def add_one(x: int) -> int:
+    f = lambda n: n + 1
+    return f(x)
+"#;
+
+/// What `steps` prints for the whole file.
+const LISTING: &str = r#"Player.heal:
+  5   name old = self.hp
+      make t2 = Int(5)
+      call t3 = Compute(Add)(old, t2)
+      put self.hp = t3
+
+play:
+  9   make t5 = lambda x
+      name twice = t5
+ 12   scope 1:
+ 13     make t6 = Int(0)
+        call walk7 = Range { is_back: false }(t6, n)
+        loop 2:
+          call t8 = Next(walk7)
+          open t8 as Some(t9), or
+            leave behind 2
+          name i = t9
+ 14       call t10 = Value(twice, i)
+          call Builtin(Print)(t10)
+      at last:
+ 16     make t11 = Text("done")
+        call Builtin(Print)(t11)
+
+play.twice:
+ 10   call t4 = Compute(Add)(x, x)
+      leave to the caller with t4
+
+add_one:
+ 20   make t5 = lambda n
+      name f = t5
+ 21   call t6 = Value(f, x)
+      leave to the caller with t6
+
+add_one.<lambda at 20:9>:
+ 20   make t3 = Int(1)
+      call t4 = Compute(Add)(n, t3)
+      leave to the caller with t4
+"#;
+
+#[test]
 fn only_imports_of_the_right_file_count() {
     let root = temp_dir("importers");
     let target = root.join("one.crn");

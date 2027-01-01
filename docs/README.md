@@ -47,6 +47,7 @@ flowchart LR
 | `carnelian build FILE.crn` | shows the Rust, or writes it with `-o` |
 | `carnelian format FILE.crn` | formats a file as Black does for Python; `--check` only says which files would change |
 | `carnelian explain FILE.crn` | says what a program copies, where, and why |
+| `carnelian steps FILE.crn [NAME]` | shows [the steps](internals/steps.md) of one function or all the functions in the file |
 | `carnelian stubs FILE.crn` | writes the type stub for Python |
 | `carnelian cargo ...` | runs Cargo, with errors at the lines of the `.crn` files |
 | `carnelian eject` | leaves a project with its Rust, and without Carnelian |
