@@ -175,30 +175,22 @@ impl Checker {
     }
 
     /// `of[at] = value`, where a class says what that does. Gives nothing for everything else.
-    pub fn put_item(&mut self, place: &tree::Expr, value: &tree::Expr) -> Option<Vec<StmtKind>> {
-        let tree::ExprKind::Index { of, at } = &place.kind else {
-            return None;
-        };
-        let is_there = |name: &String| ["__getitem__", "__setitem__"].contains(&name.as_str());
-        if !self.methods.keys().any(|(_, name)| is_there(name)) {
-            return None;
-        }
-
-        // Only one that has the method is looked at here.
-        let (found, state) = (self.found.len(), self.state.clone());
-        let of = self.value(of);
-        let has_items = self.method_of(&of.ty, "__getitem__").is_some();
+    pub fn put_item(
+        &mut self,
+        of: &Expr,
+        at: &tree::Expr,
+        value: &tree::Expr,
+        span: Span,
+    ) -> Option<Vec<StmtKind>> {
         let Some(head) = self.method_of(&of.ty, "__setitem__") else {
-            if has_items {
+            if self.method_of(&of.ty, "__getitem__").is_some() {
                 self.value(value);
                 let message = format!("{} gives its items, and does not say how one is set", of.ty);
                 let write = "def __setitem__(mutable self, at: ..., value: ...):".to_owned();
-                self.wrong_type(place.span, message, "say it there", write);
+                self.wrong_type(span, message, "say it there", write);
                 return Some(Vec::new());
             }
 
-            self.found.truncate(found);
-            self.state = state;
             return None;
         };
 
@@ -208,10 +200,11 @@ impl Checker {
         let mut lines = Vec::new();
         let value = self.item_input("value", value, &mut lines);
         let at = self.value_as(at, first.as_ref());
-        self.item_change(&of);
-        let of = self.item_input("container", of, &mut lines);
-        let one = self.special(&of, "__setitem__", vec![at, value], place.span)?;
-        lines.push(StmtKind::Value(one));
+        self.item_change(of);
+        let of = self.item_input("container", of.clone(), &mut lines);
+        if let Some(one) = self.special(&of, "__setitem__", vec![at, value], span) {
+            lines.push(StmtKind::Value(one));
+        }
         Some(lines)
     }
 

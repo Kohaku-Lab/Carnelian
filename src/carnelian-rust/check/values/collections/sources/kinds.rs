@@ -1,7 +1,6 @@
 //! The kinds of things that can be gone through.
 
 use crate::check::checker::Checker;
-use crate::check::crates::Written;
 use crate::check::values::collections::sources::Part;
 use crate::diagnostics::Kind;
 use crate::imports::Shape;
@@ -22,21 +21,17 @@ impl Checker {
             return known;
         }
 
-        self.source_value(source, None, None)
+        self.iteration_input(source, None).items(self, source, None)
     }
 
     /// A source checked against a type hint and the caller's requirement on its items.
-    pub fn source_value(
+    pub(super) fn source_value(
         &mut self,
         source: &tree::Expr,
-        wanted: Option<&Type>,
+        mut of: Expr,
+        is_wrong: bool,
         needs: Option<&str>,
     ) -> (Source, Part) {
-        self.is_source = true;
-        let found = self.found.len();
-        let preparing = std::mem::take(&mut self.acquiring);
-        let mut of = self.value_as(source, wanted);
-        self.acquiring = preparing;
         if self.is_reader(&of.ty) {
             of = self.lines_of(of, source);
         }
@@ -48,7 +43,6 @@ impl Checker {
             self.change_by_call(&of, source.span);
             return (Source::Iter { of, ty, fails }, part);
         }
-        let is_wrong = self.found.len() > found;
 
         let (made, part) = self.gone_through_as(of, needs);
         match made {
@@ -89,28 +83,18 @@ impl Checker {
                     _ => {}
                 },
 
-                tree::ExprKind::Attribute { of, name } if args.is_empty() => {
-                    let is_view = ["items", "keys", "values"].contains(&name.text.as_str());
-                    if is_view && !self.is_in_class(of, &name.text) {
-                        return Some(self.view(of, name, source));
-                    }
-                }
                 _ => {}
             }
         }
         None
     }
 
-    /// Whether `of.name` may be a method of the program.
-    fn is_in_class(&self, of: &tree::Expr, name: &str) -> bool {
-        let is_dict = matches!(self.seen_type_of(of), Some(Type::Dict(..)));
-        !is_dict && self.methods.keys().any(|(_, method)| method == name)
-    }
-
     /// The type of a name, or of something in it, before anything is made of that.
     pub(in crate::check::values) fn seen_type_of(&self, of: &tree::Expr) -> Option<Type> {
         match &of.kind {
-            tree::ExprKind::Name(text) => self.place_of(text, true).map(|place| place.ty),
+            tree::ExprKind::Name(text) => {
+                self.place_of(text, true).map(|place| self.narrowed(place).ty)
+            }
             tree::ExprKind::Attribute { of, name } => {
                 self.field_type(&self.seen_type_of(of)?, &name.text)
             }
@@ -190,31 +174,6 @@ impl Checker {
             }
         };
         (Source::List(of), part)
-    }
-
-    /// `of.keys()`, `of.values()` or `of.items()`.
-    fn view(&mut self, of: &tree::Expr, name: &tree::Name, call: &tree::Expr) -> (Source, Part) {
-        let of = self.value(of);
-        if let Type::Rust(_) = of.ty {
-            let (kind, ty) = self.call_on_rust(
-                of,
-                name,
-                Written { args: &[], brackets: None, wanted: None, call },
-            );
-            return self.gone_through_as(Expr { kind, ty, span: call.span }, None);
-        }
-
-        let Type::Dict(key, value) = of.ty.clone() else {
-            self.no_attribute(&of, name);
-            return (Source::List(of), Part::new(Type::Broken));
-        };
-
-        let (keys, values) = (Part::key(*key, &of), Part::of(*value, &of));
-        match name.text.as_str() {
-            "keys" => (Source::Keys(of), keys),
-            "values" => (Source::Values(of), values),
-            _ => (Source::Items(of), Part::Several(vec![keys, values])),
-        }
     }
 
     /// `range(to)`, `range(from, to)` or `range(from, to, step)`.

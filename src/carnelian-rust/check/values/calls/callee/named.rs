@@ -32,7 +32,9 @@ impl Checker {
 
             tree::ExprKind::Name(name) => name,
             tree::ExprKind::Attribute { of, name } => {
-                return self.call_of_part(of, name, written);
+                return self
+                    .associated_part(of, name, written)
+                    .unwrap_or_else(|| self.method(of, name, written));
             }
 
             _ => {
@@ -184,28 +186,28 @@ impl Checker {
         }
     }
 
-    /// `of.name(args)`: `cls.name`, a static/class method, a variant, a crate call, or a method.
-    fn call_of_part(
+    /// A call on a type, or `None` for a method of a value.
+    pub(in crate::check::values) fn associated_part(
         &mut self,
         of: &tree::Expr,
         name: &tree::Name,
         written: Written,
-    ) -> (ExprKind, Type) {
+    ) -> Option<(ExprKind, Type)> {
         if matches!(&of.kind, tree::ExprKind::Name(word) if word == "cls") {
             if let Some(owner) = self.cls_owner.clone() {
-                return self.call_on_owner(&owner, None, name, written);
+                return Some(self.call_on_owner(&owner, None, name, written));
             }
         }
 
         if let Some(result) = self.builtin_replaced(of, name, written.args) {
-            return result;
+            return Some(result);
         }
 
         if let Some(one) = self.enum_named(of) {
             if self.methods.contains_key(&(one.clone(), name.text.clone())) {
-                return self.call_on_owner(&one, None, name, written);
+                return Some(self.call_on_owner(&one, None, name, written));
             }
-            return self.variant(&one, name, Some(written.args), written.call);
+            return Some(self.variant(&one, name, Some(written.args), written.call));
         }
 
         // `Stack[int].empty()` or `HashMap[str, int].new()` says what the type is made for.
@@ -214,7 +216,7 @@ impl Checker {
             _ => (of, None),
         };
         if let Some(class) = self.class_named(of_type) {
-            return self.call_on_owner(&class, class_brackets.map(|v| &**v), name, written);
+            return Some(self.call_on_owner(&class, class_brackets.map(|v| &**v), name, written));
         }
 
         let path = match &of_type.kind {
@@ -224,9 +226,9 @@ impl Checker {
 
         match path.map(str::to_owned) {
             Some(path) if !self.unit_receiver(&path, &name.text) => {
-                self.call_of_type(&path, name, written)
+                Some(self.call_of_type(&path, name, written))
             }
-            _ => self.method(of, name, written),
+            _ => None,
         }
     }
 
