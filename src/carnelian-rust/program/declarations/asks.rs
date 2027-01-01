@@ -11,6 +11,8 @@ pub enum Ask {
     Compared,
     Written,
     Copied,
+    /// Of the error at the top, whether one that an `except` gets is changed there.
+    Changed,
 }
 
 impl Ask {
@@ -24,6 +26,7 @@ impl Ask {
             Self::Compared => ("cannot be compared", "compares"),
             Self::Written => ("cannot be represented in JSON", "writes"),
             Self::Copied => ("cannot be copied", "copies"),
+            Self::Changed => ("stays in something else when it is raised", "changes"),
         }
     }
 }

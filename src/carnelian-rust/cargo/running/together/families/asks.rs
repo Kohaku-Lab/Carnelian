@@ -116,6 +116,7 @@ impl Asks {
             let message = format!("`{}` {cannot}, and {file}:{line} {does} {what}", one.field);
 
             let wrong = Diagnostic::new(Kind::Type, one.span, message);
+
             Some(match one.ask {
                 Ask::Shown => wrong.or("say how in its class", "def __repr__(self) -> str:"),
                 Ask::Compared => {
@@ -124,6 +125,7 @@ impl Asks {
                 }
                 Ask::Written => wrong.or("keep it out of the text", format!("_{}", one.field)),
                 Ask::Copied => wrong.or("make a new one there", format!("{}(...)", of.1)),
+                Ask::Changed => wrong.or("keep its text", format!("str({})", one.field)),
             })
         });
         found.collect()

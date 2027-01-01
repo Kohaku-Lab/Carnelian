@@ -67,9 +67,11 @@ pub fn cells(one: &Param) -> String {
 
 /// The public type of an argument, fixed by its declaration.
 pub fn parameter(one: &Param) -> String {
+    // An error is a value, and has no cell that could let it change.
+    let is_error = matches!(&one.ty, Type::Class(name, _) if name.is_error);
     let home = match one.mode {
         Mode::Take if one.ty.can_be_own() => Home::Own,
-        Mode::Mutable if one.is_view => Home::Change(Layer::Data),
+        Mode::Mutable if one.is_view || is_error => Home::Change(Layer::Data),
         _ if one.is_view => Home::View(Layer::Data),
         _ if one.is_open => Home::View(Layer::Pointer),
         _ => input(&one.ty),

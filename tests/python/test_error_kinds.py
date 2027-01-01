@@ -385,3 +385,47 @@ def test_an_exception_needs_the_one_above_it(tmp_path: Path):
     code, _, wrong = run(tmp_path, main)
     assert code == 1
     assert "Python needs `AppError`, too, which `BadError` is a kind of" in wrong
+
+
+LOGS = """from .errors import AppError
+
+
+class Log:
+    last: AppError | None = None
+
+
+def load() raise AppError:
+    raise AppError(1)
+
+
+def logged(mutable log: Log) raise AppError:
+    try:
+        load()
+    except AppError as e:
+        log.last = e
+        raise
+"""
+
+LOGGED = """from .errors import AppError
+from .logs import Log, logged
+
+
+def main():
+    log = Log()
+    try:
+        logged(log)
+    except AppError as e:
+        CHANGES
+        if log.last is not None:
+            print(log.last.code, e.code)
+"""
+
+
+def test_an_error_that_stays_in_one_file_cannot_change_in_another(tmp_path: Path):
+    """What stays in the log would not see it. Without a change both may have it."""
+    write(tmp_path, {"errors": ERRORS, "logs": LOGS})
+    code, _, wrong = run(tmp_path, LOGGED.replace("CHANGES", "e.code += 1"))
+    assert code == 1
+    assert "stays in something else when it is raised, and main.crn:10 changes `AppError`" in wrong
+
+    assert run(tmp_path, LOGGED.replace("CHANGES", "pass")) == (0, "1 1\n", "")

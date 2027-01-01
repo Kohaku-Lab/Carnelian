@@ -1,0 +1,69 @@
+# Functions and methods that change an error which they get.
+class AppError(Exception):
+    code: int
+    tags: list[str]
+
+    def add(mutable self, n: int):
+        self.code += n
+
+    def merge(mutable self, mutable other: AppError):
+        self.code += other.code
+        other.code = 0
+
+
+class SubError(AppError):
+    name: str
+
+    def add(mutable self, n: int):
+        self.code += n * 2
+        self.name += "+"
+
+
+def load(n: int) raise AppError:
+    if n == 1:
+        raise SubError(n, [], "s")
+    raise AppError(n, [])
+
+
+def fix(mutable e: AppError, n: int):
+    e.code += n
+    e.add(1)
+    e.tags.append("t")
+
+
+def twice(mutable e: AppError):
+    fix(e, 5)
+    fix(e, 6)
+
+
+def later(mutable e: AppError) -> int:
+    e.code += 100
+    return e.code
+
+
+
+
+def tried(n: int) raise AppError:
+    try:
+        load(n)
+    except AppError as e:
+        twice(e)
+        for _ in range(2):
+            fix(e, 1)
+        raise
+
+
+def main():
+    for n in range(3):
+        try:
+            tried(n)
+        except SubError as e:
+            print("sub", e.code, e.name, e.tags)
+        except AppError as e:
+            print("app", e.code, e.tags)
+            print(later(e), e.code)
+            try:
+                load(50)
+            except AppError as other:
+                e.merge(other)
+                print(e.code, other.code)

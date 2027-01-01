@@ -144,7 +144,7 @@ impl Nicer {
             values(lines, known);
         }
         if self.texts {
-            texts(lines, &known.fixed);
+            texts(lines, known);
         }
     }
 
@@ -234,7 +234,7 @@ impl Nicer {
         }
 
         if self.texts {
-            texts(lines, &known.fixed);
+            texts(lines, known);
         }
         if self.values {
             last_blocks(lines);

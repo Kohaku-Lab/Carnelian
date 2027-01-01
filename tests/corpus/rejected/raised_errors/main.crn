@@ -1,0 +1,51 @@
+# An error that stays in a list is raised, and changes in another function.
+class AppError(Exception):
+    code: int
+
+
+class Log:
+    all: list[AppError]
+    last: AppError | None = None
+
+    def keep(mutable self, e: AppError):
+        self.last = e
+
+    def add(mutable self, e: AppError):
+        self.all.append(e)
+
+
+def load(n: int) raise AppError:
+    raise AppError(n)
+
+
+def same(e: AppError) -> AppError:
+    return e
+
+
+def show(xs: list[AppError]) -> str:
+    return " ".join([str(x.code) for x in xs])
+
+
+def text(e: AppError) -> str:
+    return f"<{e.code}>"
+
+
+def fix(mutable e: AppError):
+    e.code += 1
+
+
+def inner(mutable log: Log) raise AppError:
+    try:
+        load(1)
+    except AppError as e:
+        log.add(e)
+        raise
+
+
+def main():
+    log = Log([])
+    try:
+        inner(log)
+    except AppError as e:
+        e.code += 1
+        print(show(log.all))

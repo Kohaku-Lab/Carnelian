@@ -11,12 +11,14 @@
 //! - `held`: how each thing is had, and how it goes to a step that uses it
 //! - `lent`: what a function only borrows from its caller
 //! - `moves`: which things that stand right in others get another place
+//! - `errors`: errors that change while something else has them
 //! - `refused`: what is said where a word does not hold
 //! - `together`: what calls that run at the same time may reach, and what may go to another
 //!   thread
 
 mod calls;
 mod choosing;
+mod errors;
 mod flow;
 mod held;
 mod kinds;
@@ -103,7 +105,8 @@ pub fn check(
     let lent = lent::wrong(program, &in_enums, &bodies, &reach, &summaries, &lends);
     let cells = lent::cells(program, file, &bodies, &lends, &reach);
     program.moved = moves::moved(&summaries);
-    let found = found.into_iter().chain(lent).chain(cells).chain(unsupported);
+    let errors = errors::changes(program, file, &bodies);
+    let found = found.into_iter().chain(lent).chain(cells).chain(unsupported).chain(errors);
     program.more = unknown(program, (&summaries, far), &lends);
     (found.collect(), lends, summaries)
 }

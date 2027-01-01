@@ -7,6 +7,7 @@ use crate::homes::choosing::touching::{reaches, with_slots};
 use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Kind, Layer};
 use crate::homes::is_object;
+use crate::homes::reach::is_error;
 use crate::steps::{Body, Does, Link, Slot, Step};
 use crate::types::Type;
 
@@ -93,7 +94,7 @@ pub fn given(body: &Body, arg: Slot, is_view: bool, changes: bool, generic: bool
     }
 
     // An error has no pointer, so its method gets the value that the caller has.
-    let is_error = matches!(ty, Type::Class(name, _) if name.is_error);
+    let is_error = is_error(ty);
     match (is_view || is_error, changes) {
         (true, true) => Want::Use(Use::Change),
         _ if is_error => Want::Pointer,

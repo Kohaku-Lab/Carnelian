@@ -279,3 +279,8 @@ impl Reach {
         }
     }
 }
+
+/// Whether a value is an error. Each that has one has it itself, and no pointer to it.
+pub fn is_error(ty: &Type) -> bool {
+    matches!(ty, Type::Class(name, _) if name.is_error)
+}

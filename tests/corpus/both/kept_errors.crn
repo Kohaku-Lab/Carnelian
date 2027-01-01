@@ -1,0 +1,72 @@
+# Errors that change before something else gets them, or that are only looked at.
+class AppError(Exception):
+    code: int
+
+
+class Log:
+    all: list[AppError]
+    last: AppError | None = None
+
+    def keep(mutable self, e: AppError):
+        self.last = e
+
+    def add(mutable self, e: AppError):
+        self.all.append(e)
+
+
+def load(n: int) raise AppError:
+    raise AppError(n)
+
+
+def same(e: AppError) -> AppError:
+    return e
+
+
+def show(xs: list[AppError]) -> str:
+    return " ".join([str(x.code) for x in xs])
+
+
+def text(e: AppError) -> str:
+    return f"<{e.code}>"
+
+
+def fix(mutable e: AppError):
+    e.code += 1
+
+
+def before_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        e.code += 1
+        log.add(e)
+        f = e
+        xs = [e]
+        print(show(log.all), f.code, show(xs), e.code)
+
+
+def looked_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        print(text(e), e, str(e))
+        e.code += 1
+        fix(e)
+        print(text(e))
+
+
+def only_kept_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        log.add(e)
+        f = e
+        g = lambda: e.code
+        print(f.code, g(), show(log.all))
+
+
+def main():
+    log = Log([])
+    before_it(log)
+    looked_it(log)
+    only_kept_it(log)

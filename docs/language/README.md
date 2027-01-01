@@ -702,6 +702,9 @@ that fits gets the error: put `PathError` before `AppError`. A call that can rai
 or none, as there may be other kinds. In `except AppError as error`, `error` has the fields of `AppError`. A bare `raise`
 there passes on the same `PathError`, with what you changed.
 
+An error is a value. Change one (`error.code += 1`) before a list, a field, a `lambda` or another name has it:
+each has one of its own, so a change after that is an error.
+
 `finally` runs on normal exits, returns and errors. `or stop`, a missing list item or a failed assertion stops
 the program directly; `except` does not catch a stop.
 

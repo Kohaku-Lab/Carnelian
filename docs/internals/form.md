@@ -92,6 +92,8 @@ An error is a value, and one below another has all fields itself. Where a progra
 - `__whole` gives the error inside with the fields as they are now. The text, the methods and `__history` ask it first.
 - `PathError::try_from(error)` finds it again. `sends_to_try` asks in the order of the `except`s, so the lines of each are
   written once.
+- `homes/errors/` refuses a change of an error that something else has. Where a function keeps an error and raises it, and
+  where an `except` changes one, is known for the whole project (`Ask::Changed`).
 - All errors of a family stay on one thread if one does (`homes/together/causes.rs`), so a cause has the same pointer in all.
 
 Without such a place none of this is written.

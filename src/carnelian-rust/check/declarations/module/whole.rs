@@ -50,7 +50,7 @@ pub fn check(
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
     let exports = checker.exports();
 
-    checker.shown_errors(&program);
+    checker.shown_errors(&mut program);
 
     checker.note_asks(&program);
     program.asks = std::mem::take(&mut checker.kinds.asked);
@@ -80,7 +80,10 @@ impl Checker {
     }
 
     /// The fields needed to display an error without a message of its own.
-    fn shown_errors(&mut self, program: &Program) {
+    fn shown_errors(&mut self, program: &mut Program) {
+        let mut errors = program.classes.iter().filter(|one| one.is_error);
+        program.needs.says_errors = errors.any(|one| one.says.repr);
+
         for class in program.classes.iter().filter(|c| c.is_error && !c.says.text) {
             let single_message = class.fields.len() == 1 && class.fields[0].name == "message";
             if !class.fields.is_empty()

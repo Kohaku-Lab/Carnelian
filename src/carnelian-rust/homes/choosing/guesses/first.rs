@@ -4,7 +4,7 @@ use crate::contracts::Use;
 use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::uses::{From, Want};
 use crate::homes::held::{Kind, Layer};
-use crate::homes::reach::is_object;
+use crate::homes::reach::{is_error, is_object};
 use crate::program::Mode;
 use crate::steps::{Kind as Holds, Make, Slot, Step};
 use crate::types::Type;
@@ -19,7 +19,7 @@ impl Deciding<'_> {
 
         match kept.given {
             None if temporary && kept.name.is_none() => Kind::Change(Layer::Data),
-            Some(Mode::Mutable) if kept.is_view => Kind::Change(Layer::Data),
+            Some(Mode::Mutable) if kept.is_view || is_error(&kept.ty) => Kind::Change(Layer::Data),
             Some(_) if kept.is_view => Kind::View(Layer::Data),
             Some(_) if kept.is_own => Kind::Own,
             Some(_) if is_object => Kind::View(Layer::Pointer),

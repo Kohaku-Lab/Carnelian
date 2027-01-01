@@ -61,7 +61,7 @@ impl Checker {
         match ask {
             Ask::Shown => says.repr,
             Ask::Compared => says.equal,
-            Ask::Written | Ask::Copied => false,
+            Ask::Written | Ask::Copied | Ask::Changed => false,
         }
     }
 
@@ -163,6 +163,7 @@ impl Checker {
             Ask::Shown => self.can_show(ty),
             Ask::Compared => self.has_equal(ty),
             Ask::Written => self.can_record(ty, Direction::ToJson),
+            Ask::Changed => true,
             Ask::Copied => !ty.has(&|part| match part {
                 Type::Function(one) => !one.is_copied(),
                 Type::Iterator(_) => true,

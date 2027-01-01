@@ -80,6 +80,8 @@ pub struct Needs {
     pub retained: BTreeSet<String>,
     pub iterator_callers: BTreeMap<String, BTreeSet<String>>,
     pub copies_deeply: bool,
+    /// An error says what `repr` gives.
+    pub says_errors: bool,
     /// An object may be in itself.
     pub goes_round: bool,
     /// Some object is handed over, or stands somewhere, without a pointer to it.
@@ -127,6 +129,7 @@ impl Needs {
 
         self.copies_deeply |= program.needs.copies_deeply;
         self.goes_round |= program.needs.goes_round;
+        self.says_errors |= program.needs.says_errors;
         self.owns_objects |= program.needs.owns_objects;
         self.goes_to_python |= program.needs.goes_to_python;
         self.placed.extend(program.needs.placed.iter().cloned());

@@ -1,0 +1,201 @@
+# An error that something else has cannot change, as each has one of its own.
+class AppError(Exception):
+    code: int
+
+
+class Log:
+    all: list[AppError]
+    last: AppError | None = None
+
+    def keep(mutable self, e: AppError):
+        self.last = e
+
+    def add(mutable self, e: AppError):
+        self.all.append(e)
+
+
+def load(n: int) raise AppError:
+    raise AppError(n)
+
+
+def same(e: AppError) -> AppError:
+    return e
+
+
+def show(xs: list[AppError]) -> str:
+    return " ".join([str(x.code) for x in xs])
+
+
+def text(e: AppError) -> str:
+    return f"<{e.code}>"
+
+
+def fix(mutable e: AppError):
+    e.code += 1
+
+
+def alias_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        f = e
+        e.code += 1
+        print(f.code)
+
+
+def alias_back_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        f = e
+        f.code += 1
+        print(e.code)
+
+
+def alias_fix_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        f = e
+        fix(e)
+        print(f.code)
+
+
+def lambda_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        f = lambda: e.code
+        e.code += 1
+        print(f())
+
+
+def inner_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        def show() -> int:
+            return e.code
+        e.code += 1
+        print(show())
+
+
+def list_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        xs = [e]
+        e.code += 1
+        print(show(xs))
+
+
+def item_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        xs = [e]
+        xs[0].code += 1
+        print(e.code)
+
+
+def each_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        xs = [e, e]
+        for x in xs:
+            x.code += 1
+        print(show(xs))
+
+
+def field_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        log.last = e
+        e.code += 1
+
+
+def keep_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        log.keep(e)
+        e.code += 1
+
+
+def same_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        f = same(e)
+        f.code += 1
+        print(e.code)
+
+
+def same_back_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        f = same(e)
+        e.code += 1
+        print(f.code)
+
+
+def tuple_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        t = (e, 1)
+        e.code += 1
+        print(t[0].code)
+
+
+def maybe_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        f: AppError | None = e
+        e.code += 1
+        if f is not None:
+            print(f.code)
+
+
+def loop_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        for n in range(2):
+            e.code += 1
+            log.add(e)
+        print(show(log.all))
+
+
+def last_it(mutable log: Log):
+    try:
+        load(1)
+    except AppError as e:
+        log.last = e
+        if log.last is not None:
+            log.last.code += 1
+            print(e.code)
+
+
+def main():
+    log = Log([])
+    alias_it(log)
+    alias_back_it(log)
+    alias_fix_it(log)
+    lambda_it(log)
+    inner_it(log)
+    list_it(log)
+    item_it(log)
+    each_it(log)
+    field_it(log)
+    keep_it(log)
+    same_it(log)
+    same_back_it(log)
+    tuple_it(log)
+    maybe_it(log)
+    loop_it(log)
+    last_it(log)

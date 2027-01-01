@@ -1,0 +1,66 @@
+# What an error says by `str` and `repr` is what its own class says, also where a class above it is named.
+class AppError(Exception):
+    code: int
+
+    def __str__(self) -> str:
+        return f"app {self.code}"
+
+
+class SubError(AppError):
+    path: str
+
+    def __str__(self) -> str:
+        return "sub of " + super().__str__()
+
+    def __repr__(self) -> str:
+        return f"<sub {self.path}>"
+
+
+class DeepError(SubError):
+    line: int
+
+
+class LastError(DeepError):
+    def __repr__(self) -> str:
+        return f"<last {self.line}>"
+
+
+class SaidError(Exception):
+    code: int
+
+    def __repr__(self) -> str:
+        return f"said {self.code}"
+
+    def __str__(self) -> str:
+        return "text"
+
+
+def load(n: int) raise AppError:
+    if n == 1:
+        raise SubError(1, "x")
+    if n == 2:
+        raise DeepError(2, "y", 5)
+    raise LastError(3, "z", 6)
+
+
+def said() raise SaidError:
+    raise SaidError(4)
+
+
+def main():
+    for n in range(1, 4):
+        try:
+            load(n)
+        except DeepError as e:
+            print("deep", repr(e), f"{e!r} {e}", e)
+        except AppError as e:
+            e.code += 10
+            print("app", repr(e), f"{e!r} {e}", e)
+        try:
+            load(n)
+        except AppError as e:
+            print("any", repr(e), str(e))
+    try:
+        said()
+    except SaidError as e:
+        print(repr(e), f"{e!r}", e, str(e))

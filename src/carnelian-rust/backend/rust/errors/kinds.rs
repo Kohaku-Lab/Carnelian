@@ -51,7 +51,8 @@ fn words(one: &Struct, contexts: bool, python: Option<&'static str>) -> String {
     let sends = (!one.local_cause).then_some("sends");
     let history = if one.local_cause { "local_history" } else { "history" };
     let history = contexts.then_some(history);
-    sends.into_iter().chain(history).chain(python).collect::<Vec<_>>().join(", ")
+    let says = one.error.says.map(|says| if says { "says" } else { "shown" });
+    sends.into_iter().chain(history).chain(says).chain(python).collect::<Vec<_>>().join(", ")
 }
 
 /// The methods that the error in the place of another one does, by whether they change it.

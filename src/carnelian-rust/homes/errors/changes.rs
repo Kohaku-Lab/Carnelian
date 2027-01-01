@@ -1,0 +1,96 @@
+//! What cannot change, because something else has it, too.
+
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::homes::errors::lines::Lines;
+use crate::homes::errors::same::{errors, Same};
+use crate::program::{Ask, Lacking, Program};
+use crate::source::SourceFile;
+use crate::steps::{Body, Slot};
+
+/// The changes of errors that something else has. What a function keeps and raises, and what it changes, is noted for
+/// the other ones.
+pub fn changes(
+    program: &mut Program,
+    file: &SourceFile,
+    bodies: &[(String, Body)],
+) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for (_, body) in bodies {
+        let lines = Lines::new(&body.lines);
+        for one in errors(body, &lines) {
+            let all =
+                one.changed.iter().filter_map(|change| refused(file, body, &lines, &one, *change));
+            found.extend(all);
+            note(program, file, body, &lines, &one);
+        }
+    }
+    found
+}
+
+/// What is said of a change that something else would not see.
+fn refused(
+    file: &SourceFile,
+    body: &Body,
+    lines: &Lines,
+    one: &Same,
+    (slot, at): (Slot, usize),
+) -> Option<Diagnostic> {
+    let is_before = |line: &&usize| lines.is_before(**line, at, &one.begins);
+    let (name, span) = (name(body, one, slot), lines.all[at].span);
+
+    if one.copied.iter().any(|line| is_before(&line)) {
+        let message = format!("{name} is in something else, too, which would not see the change");
+        let wrong = Diagnostic::new(Kind::Type, span, message);
+        return Some(wrong.or("change it where an `except` gets it", "except ... as e:"));
+    }
+
+    let kept = one.kept.iter().find(is_before).copied();
+    let kept = lines.all[kept.or_else(|| other_name(body, lines, one, (slot, at)))?].span;
+    let line = file.line(file.place(kept.start).line).trim().to_owned();
+    let message = format!("something else has {name} already, and would not see the change");
+    Some(Diagnostic::new(Kind::Type, span, message).or("change it before that", line))
+}
+
+/// The line that gives it another name, where one of the two is used after the other one changed.
+fn other_name(body: &Body, lines: &Lines, one: &Same, (slot, at): (Slot, usize)) -> Option<usize> {
+    let is_used = |other: Slot| {
+        let mut later = one.used.iter().filter(|(used, _)| *used == other);
+        later.any(|(_, line)| *line != at && lines.is_before(at, *line, &one.begins))
+    };
+    let is_there = |other: Slot| {
+        let mut named = one.named.iter().filter(|(named, _)| *named == other);
+        body.slots[other].given.is_some()
+            || named.any(|(_, line)| lines.is_before(*line, at, &one.begins))
+    };
+
+    one.slots.iter().find(|other| **other != slot && is_there(**other) && is_used(**other))?;
+    one.named.iter().map(|(_, line)| *line).filter(|line| *line < at).max()
+}
+
+/// Notes for the other functions that this one keeps an error that it raises, or changes one that it got.
+fn note(program: &mut Program, file: &SourceFile, body: &Body, lines: &Lines, one: &Same) {
+    let Some(class) = one.slots.iter().find_map(|slot| body.slots[*slot].ty.key()) else { return };
+    let top = program.top_of(class).map_or(class, |top| top.path.as_str()).to_owned();
+
+    let goes_on = |kept: &&usize| {
+        one.raised.iter().any(|raised| lines.is_before(**kept, *raised, &one.begins))
+    };
+    if let Some(kept) = one.kept.iter().find(goes_on) {
+        let span = lines.all[*kept].span;
+        let field = name(body, one, one.slots[0]).trim_matches('`').to_owned();
+        let ask = Ask::Changed;
+        program.asks.lacking.push(Lacking { class: top.clone(), field, ask, span });
+    }
+
+    if let Some((_, at)) = one.changed.first().filter(|_| !one.begins.is_empty()) {
+        let line = file.place(lines.all[*at].span.start).line;
+        program.asks.wanted.entry((top, Ask::Changed)).or_insert(line);
+    }
+}
+
+/// What the program calls an error.
+fn name(body: &Body, one: &Same, slot: Slot) -> String {
+    let all = std::iter::once(&slot).chain(&one.slots);
+    let named = all.filter_map(|slot| body.slots[*slot].name.clone());
+    named.into_iter().next().map_or_else(|| "this".to_owned(), |name| format!("`{name}`"))
+}

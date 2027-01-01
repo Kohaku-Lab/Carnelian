@@ -6,11 +6,28 @@ use crate::program::Comparison;
 use crate::types::Type;
 
 impl Words<'_> {
+    /// The same for an error, which may say it itself, as may one in its place.
+    fn of_error(&self, name: &str, value: Expr) -> Expr {
+        let program = self.program;
+        let mut all = program.classes.iter().chain(&program.others);
+        let says = all.any(|one| one.name.path == name && one.says.repr);
+
+        let is_asked = program.needs.says_errors && program.open_errors.contains(name);
+        let method = match (says, is_asked) {
+            (true, _) => "repr",
+            (false, true) => "__repr",
+            (false, false) => "to_string",
+        };
+        value.method(method, vec![])
+    }
+
     /// The text of `repr`, where strings are quoted even at the top level.
     pub fn repr(&mut self, ty: &Type, value: Expr) -> Expr {
         let ty = ty.held();
-        if matches!(ty, Type::Rust(_)) || matches!(ty, Type::Class(id, _) if id.is_error) {
-            return value.method("to_string", vec![]);
+        match ty {
+            Type::Rust(_) => return value.method("to_string", vec![]),
+            Type::Class(id, _) if id.is_error => return self.of_error(&id.path, value),
+            _ => {}
         }
         self.describe(ty);
         let value = reference(ty, value);

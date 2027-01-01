@@ -1,5 +1,6 @@
 //! Errors that are a kind of others.
 
+use crate::check::INIT;
 use crate::form::declarations::file::File;
 use crate::form::rust::{self, Expr, StmtKind};
 use crate::layout;
@@ -18,6 +19,7 @@ impl File<'_> {
             is_open,
             is_caused: self.program.causes.caused.contains(&one.name.path),
             in_python: self.program.needs.goes_to_python.then_some(one.is_python),
+            says: self.program.needs.says_errors.then_some(one.says.repr),
             written: short(&one.name).to_owned(),
             kind: layout::kind_name(&one.name),
             cause: free(self, one, "cause"),
@@ -94,10 +96,10 @@ fn free(file: &File, one: &Class, name: &str) -> String {
     free
 }
 
-/// Whether the error at hand decides which method runs. What shows one asks by itself.
+/// Whether the error at hand decides which method runs, also where the language calls it.
 fn is_asked(method: &program::Function) -> bool {
     let is_method = method.above_of.is_none() && method.receiver.is_some();
     let is_simple = !method.is_async && !method.yields && method.lent.is_none();
     let is_own = method.contract.is_none() && method.generics.is_empty();
-    is_method && is_simple && is_own && !method.name.starts_with("__")
+    is_method && is_simple && is_own && method.name != INIT
 }

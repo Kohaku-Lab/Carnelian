@@ -1,0 +1,95 @@
+main.crn:42:9: type: something else has `e` already, and would not see the change
+   |
+42 |         e.code += 1
+   |         ^^^^^^^^^^^
+   = change it before that: f = e
+
+main.crn:51:9: type: something else has `f` already, and would not see the change
+   |
+51 |         f.code += 1
+   |         ^^^^^^^^^^^
+   = change it before that: f = e
+
+main.crn:60:9: type: something else has `e` already, and would not see the change
+   |
+60 |         fix(e)
+   |         ^^^^^^
+   = change it before that: f = e
+
+main.crn:69:9: type: something else has `e` already, and would not see the change
+   |
+69 |         e.code += 1
+   |         ^^^^^^^^^^^
+   = change it before that: f = lambda: e.code
+
+main.crn:79:9: type: something else has `e` already, and would not see the change
+   |
+79 |         e.code += 1
+   |         ^^^^^^^^^^^
+   = change it before that: def show() -> int:
+
+main.crn:88:9: type: something else has `e` already, and would not see the change
+   |
+88 |         e.code += 1
+   |         ^^^^^^^^^^^
+   = change it before that: xs = [e]
+
+main.crn:97:9: type: this is in something else, too, which would not see the change
+   |
+97 |         xs[0].code += 1
+   |         ^^^^^^^^^^^^^^^
+   = change it where an `except` gets it: except ... as e:
+
+main.crn:107:13: type: `x` is in something else, too, which would not see the change
+    |
+107 |             x.code += 1
+    |             ^^^^^^^^^^^
+    = change it where an `except` gets it: except ... as e:
+
+main.crn:116:9: type: something else has `e` already, and would not see the change
+    |
+116 |         e.code += 1
+    |         ^^^^^^^^^^^
+    = change it before that: log.last = e
+
+main.crn:124:9: type: something else has `e` already, and would not see the change
+    |
+124 |         e.code += 1
+    |         ^^^^^^^^^^^
+    = change it before that: log.keep(e)
+
+main.crn:132:9: type: `f` is in something else, too, which would not see the change
+    |
+132 |         f.code += 1
+    |         ^^^^^^^^^^^
+    = change it where an `except` gets it: except ... as e:
+
+main.crn:141:9: type: something else has `e` already, and would not see the change
+    |
+141 |         e.code += 1
+    |         ^^^^^^^^^^^
+    = change it before that: f = same(e)
+
+main.crn:150:9: type: something else has `e` already, and would not see the change
+    |
+150 |         e.code += 1
+    |         ^^^^^^^^^^^
+    = change it before that: t = (e, 1)
+
+main.crn:159:9: type: something else has `e` already, and would not see the change
+    |
+159 |         e.code += 1
+    |         ^^^^^^^^^^^
+    = change it before that: f: AppError | None = e
+
+main.crn:169:13: type: something else has `e` already, and would not see the change
+    |
+169 |             e.code += 1
+    |             ^^^^^^^^^^^
+    = change it before that: log.add(e)
+
+main.crn:180:13: type: this is in something else, too, which would not see the change
+    |
+180 |             log.last.code += 1
+    |             ^^^^^^^^^^^^^^^^^^
+    = change it where an `except` gets it: except ... as e:
