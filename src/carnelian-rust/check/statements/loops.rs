@@ -74,7 +74,15 @@ impl Checker {
         span: Span,
     ) -> StmtKind {
         let from = source.span.end;
-        let (source, part) = self.source(source);
+        let before = self.found.len();
+        let (checked, part) = self.source(source);
+        if self.found.len() > before {
+            let each = matches!(&checked, crate::program::Source::Rust { of, .. } if self.count_would_hide_errors(of));
+            if each {
+                self.loop_repair(before, target, source, body);
+            }
+        }
+        let source = checked;
 
         let (items, body) = self.repeated(part.places(), span, |checker| {
             let items = checker.items(target, &part);
@@ -95,6 +103,45 @@ impl Checker {
             each: Box::new(Each { items, slots, source, conditions: Vec::new(), next: None }),
             body,
         }
+    }
+
+    /// An item assignment that should be a handler on the loop source instead.
+    fn loop_repair(
+        &mut self,
+        before: usize,
+        target: &tree::Pattern,
+        source: &tree::Expr,
+        body: &[tree::Stmt],
+    ) {
+        let tree::Pattern::Name(item) = target else { return };
+        let Some(first) = body.first() else { return };
+        let tree::StmtKind::Assign { name, ty: None, value } = &first.kind else { return };
+        let tree::ExprKind::Rescue { value, how: tree::Rescue::Stop } = &value.kind else { return };
+        if !matches!(&value.kind, tree::ExprKind::Name(n) if n == &item.text) {
+            return;
+        }
+
+        let rest = first.span.end..body.last().map_or(first.span.end, |line| line.span.end);
+        if self.mentions.iter().any(|m| m.name == item.text && rest.contains(&m.at))
+            || self.names.contains_key(&name.text)
+        {
+            return;
+        }
+        let Some(issue) = self.found[before..]
+            .iter_mut()
+            .find(|one| one.span == source.span && one.kind == Kind::Error)
+        else {
+            return;
+        };
+
+        let written = crate::syntax::write_value(source);
+        let replace = format!("{written} or stop");
+        let Some(stop) = issue.repairs.iter_mut().find(|r| r.write == replace) else {
+            return;
+        };
+        stop.means = "replace the loop header and the first assignment with".into();
+        stop.write = format!("for {} in {written} or stop:", name.text);
+        stop.edit = None;
     }
 
     /// Checks that a name behind `for` or `case` had no value that is looked at after the lines at `span`,

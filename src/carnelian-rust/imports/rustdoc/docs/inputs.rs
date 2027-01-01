@@ -1,10 +1,124 @@
 //! Anonymous parameters and the bounds that choose their types.
 
+use std::collections::BTreeMap;
+
 use crate::imports::rustdoc::aliases::types_of;
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::open::{converted, traits, view_bound, Scope, BYTE_LIKE};
 use crate::imports::rustdoc::shapes::shape;
-use crate::imports::{Json, Open, Shape};
+use crate::imports::rustdoc::signatures::{signature, Block};
+use crate::imports::rustdoc::types::rust_trait;
+use crate::imports::{Json, Open, Receiver, RustTrait, Shape};
+
+/// Trait declarations and the concrete text methods offered by external crates.
+pub(super) fn trait_info(doc: Doc, inner: &Json) -> RustTrait {
+    let mut info = rust_trait(doc, inner);
+    if doc.docs.standard.is_some() {
+        text_methods(doc, inner, &mut info);
+    }
+    info
+}
+
+/// Direct methods of a concrete implementation on borrowed text.
+fn text_methods(doc: Doc, inner: &Json, info: &mut RustTrait) {
+    let mut seen = std::collections::BTreeSet::new();
+    for id in inner.get("implementations").items() {
+        let Some((doc, imp)) = doc.item(id) else { continue };
+        let block = imp.get("inner").get("impl");
+        let target = block.get("for");
+        let reference = target.get("borrowed_ref");
+        let borrowed = reference.get("type").get("primitive").text() == "str"
+            && !reference.get("is_mutable").is_true()
+            && reference.get("lifetime").text() != "'static";
+        if !borrowed && target.get("primitive").text() != "str" {
+            continue;
+        }
+
+        let generics = block.get("generics");
+        if generics.get("params").items().iter().any(|p| p.get("kind").only().0 != "lifetime")
+            || !generics.get("where_predicates").items().is_empty()
+        {
+            continue;
+        }
+        info.on_text = true;
+        let mut scope = Scope::default();
+        scope.me = Some(Shape::Text);
+        let owner = Block { scope, declaration: block };
+
+        for item in block.get("items").items().iter().filter_map(|id| doc.item(id)) {
+            let (doc, item) = item;
+            let name = item.get("name").text();
+            if !info.functions.contains_key(name) {
+                continue;
+            }
+            let Ok(mut sig) = signature(doc, item, Some(&owner)) else { continue };
+            let expected = if borrowed { Receiver::UsesUp } else { Receiver::Looks };
+            if sig.receiver != Some(expected) {
+                continue;
+            }
+
+            sig.receiver = Some(Receiver::Looks);
+            if borrowed && matches!(sig.gives, Shape::Type(..) | Shape::Iterator(_)) {
+                sig.lends_itself = true;
+            }
+            if seen.insert(name.to_owned()) {
+                info.text.insert(name.to_owned(), sig);
+            } else {
+                info.text.remove(name);
+            }
+        }
+    }
+}
+
+/// The names of the types in the brackets of a function.
+pub fn own_types(function: &Json) -> Vec<String> {
+    let own = function.get("generics").get("params").items().iter();
+    let own = own.filter(|one| {
+        let (kind, ty) = one.get("kind").only();
+        kind == "type" && !ty.get("is_synthetic").is_true()
+    });
+    own.map(|one| one.get("name").text().to_owned()).collect()
+}
+
+/// The key types determined by same-type lookups in a hashed collection.
+pub fn query_keys(
+    doc: Doc,
+    asked: &mut [(String, Vec<&Json>)],
+    names: &mut BTreeMap<String, Shape>,
+    open: &mut [Open],
+) -> Result<(), String> {
+    for (query, bounds) in asked {
+        let Some(Shape::Open(key)) = query_key(doc, bounds, names) else { continue };
+        if names.contains_key(query) {
+            return Err("conflicting lookup types".into());
+        }
+        let required = open.iter_mut().find(|o| o.name == key).ok_or("missing key type")?;
+        required.traits.push("std::cmp::Eq".into());
+        names.insert(query.clone(), Shape::Open(key));
+    }
+    Ok(())
+}
+
+/// A hashed lookup through the key's own equivalent borrowed representation.
+fn query_key(doc: Doc, bounds: &mut Vec<&Json>, known: &BTreeMap<String, Shape>) -> Option<Shape> {
+    let path = |bound: &&Json| doc.written_at(bound.get("trait_bound").get("trait").get("id"));
+    let at = bounds.iter().position(|b| path(b).as_deref() == Some("equivalent::Equivalent"))?;
+    let target = bounds[at].get("trait_bound").get("trait");
+    let types = types_of(target);
+    let [key] = types.as_slice() else { return None };
+    let key = known.get(key.get("generic").text())?.clone();
+    if !matches!(key, Shape::Open(_)) {
+        return None;
+    }
+
+    let hashes = bounds.iter().any(|b| path(b).as_deref() == Some("core::hash::Hash"));
+    let unsized_key = bounds.iter().any(|b| b.get("trait_bound").get("modifier").text() == "maybe");
+    if !hashes || !unsized_key {
+        return None;
+    }
+    bounds.remove(at);
+    Some(key)
+}
 
 /// An argument type, with its own open parameter for `impl Trait`.
 pub fn input(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {

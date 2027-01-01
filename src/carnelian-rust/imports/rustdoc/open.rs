@@ -47,7 +47,7 @@ impl Scope {
 
     /// Reads what stands in the brackets of a function or a block, and behind its `where`.
     pub fn read(&mut self, doc: Doc, generics: &Json) -> Result<(), String> {
-        let asked = asked(generics)?;
+        let mut asked = asked(generics)?;
         let known = self.names.clone();
 
         // `K: Borrow<Q>` lets a text be looked up where the keys are texts. Then `Q` is what `K` is.
@@ -65,6 +65,8 @@ impl Scope {
                 self.names.insert(of.to_owned(), own);
             }
         }
+
+        super::docs::query_keys(doc, &mut asked, &mut self.names, &mut self.open)?;
 
         // Every other name is open, until something says that it stands for a type of the language.
         let borrowed = self.names.clone();

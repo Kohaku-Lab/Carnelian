@@ -6,6 +6,7 @@ macro_rules! not_of_lists {
         Method::Get
             | Method::Items
             | Method::Keys
+            | Method::PopOptional
             | Method::PopItem
             | Method::SetDefault
             | Method::Values
@@ -148,6 +149,7 @@ macro_rules! not_of_sets {
             | Method::Get
             | Method::Items
             | Method::Keys
+            | Method::PopOptional
             | Method::PopItem
             | Method::SetDefault
             | Method::Values

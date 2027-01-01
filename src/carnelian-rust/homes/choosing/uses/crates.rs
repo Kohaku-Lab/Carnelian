@@ -38,12 +38,22 @@ impl Uses {
         }
 
         if contract.borrows.is_empty() {
+            let owner = call.of.as_ref().and_then(|of| of.ty.foreign());
+            if matches!(&call.gives, Shape::Type(..))
+                && !call.looks_into.is_empty()
+                && owner.is_some_and(|ty| ty.args.iter().any(crate::types::Type::slice_argument))
+            {
+                return From::Holding(vec![args[0]]);
+            }
             return from;
         }
 
         let sources = contract.borrows.iter().filter_map(|at| args.get(*at).copied());
-        match call.gives {
+        match &call.gives {
             Shape::Type(..) | Shape::Iterator(_) => From::Holding(sources.collect()),
+            Shape::Maybe(one) if call.raises && matches!(**one, Shape::Type(..)) => {
+                From::Holding(sources.collect())
+            }
             Shape::Path | Shape::EitherBytes | Shape::EitherText => From::New,
             Shape::TypeRef(..) if call.looks_into.is_empty() && !call.raises => From::New,
             _ => From::Inside(sources.collect()),

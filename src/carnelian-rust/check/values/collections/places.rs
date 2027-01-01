@@ -35,7 +35,10 @@ impl Checker {
             return self.part_at(of, &parts, at);
         }
 
-        if matches!(of.ty, Type::Rust(_)) {
+        if let Type::Rust(owner) = &of.ty {
+            if self.has_positional_fields(&owner.path) {
+                return self.read_position(of, at);
+            }
             return self.foreign_index(of, at);
         }
         if of.ty == Type::Bytes {

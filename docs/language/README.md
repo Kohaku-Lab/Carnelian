@@ -405,8 +405,11 @@ def positions(words: list[str]) -> dict[str, list[int]]:
 - `key in d` tests for a key. `d[key]` stops if it is absent. `d.get(key)` returns `None` instead;
   `d.get(key, 0)` supplies a default. `setdefault` also stores the default when the key is missing.
   After `row = d.setdefault(key, [])`, `row.append(1)` changes the list in `d`.
-- `d[key] = value`, `d[key] += 1`, `d.update(other)` and `d |= other` change entries. `d.pop(key, default)`,
+- `d[key] = value`, `d[key] += 1`, `d.update(other)` and `d |= other` change entries.
   `d.popitem()`, `del d[key]` and `d.clear()` remove entries.
+- `d.pop(key)` removes and returns the value, stopping if the key is missing. `d.pop(key, default)`
+  evaluates the default before removal, even when the key exists. With `d.pop(key, None)` the result
+  is `V | None` for a `dict[K, V]`. If a stored value is `None`, its key is still removed.
 - `dict(pairs)` takes anything that gives a key and a value at each step, such as `d.items()`, `enumerate(names)`
   or `zip(names, counts)`. `dict((n, n * n) for n in xs)` maps numbers to their squares.
   The last value for a key wins without moving it.

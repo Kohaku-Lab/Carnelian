@@ -60,6 +60,10 @@ pub enum Item {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RustTrait {
     pub functions: BTreeMap<String, Callable>,
+    /// Whether the trait has an implementation on borrowed text, including default methods.
+    pub on_text: bool,
+    /// Methods of the concrete `str` and `&str` implementations.
+    pub text: BTreeMap<String, Signature>,
     pub required: Vec<String>,
     /// Why this trait cannot be implemented here.
     pub blocked: Option<String>,

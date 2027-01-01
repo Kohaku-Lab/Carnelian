@@ -3,12 +3,49 @@
 use crate::check::checker::Checker;
 use crate::check::crates::calls::{Called, Written};
 use crate::check::crates::traits::shape_of;
-use crate::imports::{Callable, Shape, Signature};
+use crate::imports::{Callable, Closure, Shape, Signature};
 use crate::program::RustName;
 use crate::syntax::tree::ExprKind;
-use crate::types::{Chosen, Type};
+use crate::types::{Chosen, Foreign, Type};
+
+/// A callback's argument and result shapes in Rust.
+pub(in crate::check::crates) fn function_shape(one: &crate::types::Signature) -> Shape {
+    Shape::Function(Box::new(Closure {
+        bounds: Default::default(),
+        takes: one.takes.iter().map(|one| shape_of(&one.ty)).collect(),
+        gives: shape_of(&one.gives),
+        raises: None,
+    }))
+}
 
 impl Checker {
+    /// The nominal type with borrowed type arguments preserved.
+    pub(in crate::check::crates) fn concrete_type(
+        &self,
+        path: &str,
+        args: &[Shape],
+        chosen: &Chosen,
+    ) -> Option<Type> {
+        let types = args.iter().map(|s| self.rust_argument(s, chosen));
+        self.rust_type(path, types.collect::<Option<_>>()?)
+    }
+
+    /// A type argument that must preserve its original Rust representation.
+    fn rust_argument(&self, shape: &Shape, known: &Chosen) -> Option<Type> {
+        let path = match shape {
+            Shape::Bytes => "&[u8]",
+            Shape::Text => "&str",
+            _ => return self.type_of_shape(shape, known),
+        };
+        Some(Type::Rust(Box::new(Foreign {
+            path: path.into(),
+            borrows: true,
+            is_copy: true,
+            is_clone: true,
+            ..Foreign::default()
+        })))
+    }
+
     /// The signature and owner arguments selected by the receiver, inputs and expected result.
     pub(super) fn select_form(
         &self,
@@ -33,7 +70,7 @@ impl Checker {
         let Some(forms) = ty.forms.get(name) else { return ordinary.clone() };
         let mut fitting = forms.iter().filter_map(|(args, sig)| {
             let concrete = args.iter().map(|arg| {
-                let ty = self.type_of_shape(arg, &Chosen::new())?;
+                let ty = self.rust_argument(arg, &Chosen::new())?;
                 (shape_of(&ty) == *arg).then_some(ty)
             });
             let types = concrete.collect::<Option<Vec<_>>>()?;

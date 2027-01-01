@@ -73,11 +73,18 @@ impl Plain<'_> {
         let mut inputs = Vec::with_capacity(args.len());
         if offset == 1 {
             let of = self.given_as(line, 0, uses.wants[0].1);
-            inputs.push(if call.uses_handle() && call.receiver == Some(Receiver::Changes) {
-                Expr::BorrowMut(Box::new(of))
-            } else {
-                of
-            });
+
+            inputs.push(
+                if matches!(call.name, RustName::OfTrait(..))
+                    && self.body.slots[args[0]].ty == Type::Str
+                {
+                    Expr::Written(vec![Ok("(".into()), Err(of), Ok(") as &str".into())])
+                } else if call.uses_handle() && call.receiver == Some(Receiver::Changes) {
+                    Expr::BorrowMut(Box::new(of))
+                } else {
+                    of
+                },
+            );
         }
 
         let arguments = call.args.iter().zip(&call.takes);

@@ -8,6 +8,21 @@ use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::{Data, Json, RustType, Shape, Signature};
 
+/// Borrowed text and byte fields readable independently of the tuple constructor.
+pub(super) fn tuple_views(doc: Doc, of: &mut RustType, inner: &Json) {
+    if of.lifetimes == 0 || !of.open.is_empty() {
+        return;
+    }
+    let fields = inner.get("kind").get("tuple").items().iter().enumerate();
+    for (at, id) in fields {
+        let Some((doc, item)) = doc.item(id).filter(|(_, i)| doc.shows(i)) else { continue };
+        let ty = item.get("inner").get("struct_field");
+        if let Ok(one @ (Shape::Text | Shape::Bytes)) = shape(doc, ty, &Scope::default()) {
+            of.fields.insert(at.to_string(), one);
+        }
+    }
+}
+
 /// The constructor of a public tuple struct whose fields can be held as they are.
 pub(super) fn tuple(doc: Doc, of: &RustType, inner: &Json) -> Option<Box<Signature>> {
     let Json::List(ids) = inner.get("kind").get("tuple") else { return None };
@@ -55,7 +70,9 @@ pub fn data(
     inner: &Json,
     unavailable: &mut BTreeMap<String, String>,
 ) -> Option<Data> {
-    if kind == "struct" && !doc.is_own() || !inner.get("generics").get("params").items().is_empty()
+    let params = inner.get("generics").get("params").items();
+    if kind == "struct" && !doc.is_own()
+        || params.iter().any(|p| kind != "enum" || p.get("kind").only().0 != "lifetime")
     {
         return None;
     }

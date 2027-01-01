@@ -3,7 +3,7 @@
 use std::iter::once;
 
 use crate::check::checker::Checker;
-use crate::imports::{Api, Closure, Impl, Open, Shape, BYTE_LIKE, PATH_LIKE, STANDARD};
+use crate::imports::{Api, Impl, Open, Shape, BYTE_LIKE, PATH_LIKE, STANDARD};
 use crate::types::{Chosen, Foreign, Type};
 
 /// The trait that every value of a program has, unless something of a crate is in it.
@@ -233,6 +233,8 @@ pub fn fits(rule: &Shape, ty: &Type, chosen: &mut Chosen) -> bool {
             *path == one.path && all_fit(args, &one.args, chosen)
         }
 
+        (Shape::Text, Type::Rust(one)) => one.path == "&str",
+        (Shape::Bytes, Type::Rust(one)) => one.path == "&[u8]",
         (Shape::List(rule), Type::List(item)) => fits(rule, item, chosen),
         (Shape::Maybe(rule), Type::Maybe(inner)) => fits(rule, inner, chosen),
         (Shape::Function(rule), Type::Function(one)) => {
@@ -276,13 +278,11 @@ pub fn shape_of(ty: &Type) -> Shape {
         Type::List(item) => Shape::List(Box::new(shape_of(item))),
         Type::Maybe(inner) => Shape::Maybe(Box::new(shape_of(inner))),
         Type::Tuple(parts) => Shape::Tuple(parts.iter().map(shape_of).collect()),
+        Type::Rust(one) if one.path == "&[u8]" => Shape::Bytes,
+        Type::Rust(one) if one.path == "&str" => Shape::Text,
         Type::Rust(one) => Shape::Type(one.path.clone(), one.args.iter().map(shape_of).collect()),
-        Type::Function(one) => Shape::Function(Box::new(Closure {
-            bounds: Default::default(),
-            takes: one.takes.iter().map(|one| shape_of(&one.ty)).collect(),
-            gives: shape_of(&one.gives),
-            raises: None,
-        })),
+
+        Type::Function(one) => super::calls::function_shape(one),
         other => Shape::Open(other.to_string()),
     }
 }

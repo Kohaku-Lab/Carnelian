@@ -16,12 +16,12 @@ use crate::imports::rustdoc::docs::seen::seen_in;
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::rustdoc::signatures::signature;
-use crate::imports::rustdoc::types::{impls_of_trait, rust_trait, rust_type};
+use crate::imports::rustdoc::types::{impls_of_trait, rust_type};
 use crate::imports::{Api, Impl, Item, Json, RustType, Shape};
 
 pub use conversions::{from_text, map_input, requirement};
 pub use futures::awaited;
-pub use inputs::input;
+pub use inputs::{input, own_types, query_keys};
 pub use seen::{is_unstable, re_exports};
 pub use unpin::projected;
 
@@ -235,6 +235,7 @@ fn structure(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> RustTy
     one.non_exhaustive = item.get("attrs").items().iter().any(|a| a.text() == "non_exhaustive");
     if kind == "struct" && !one.non_exhaustive {
         one.tuple = super::data::tuple(doc, &one, inner);
+        super::data::tuple_views(doc, &mut one, inner);
         one.is_unit =
             item.get("visibility").text() == "public" && inner.get("kind").text() == "unit";
     }
@@ -278,7 +279,7 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
         }),
         "trait" => {
             impls_of_trait(doc, inner, impls);
-            Item::Trait(rust_trait(doc, inner))
+            Item::Trait(inputs::trait_info(doc, inner))
         }
 
         "module" => other("a module"),

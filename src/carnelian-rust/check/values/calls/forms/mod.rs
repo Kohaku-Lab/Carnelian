@@ -110,6 +110,7 @@ fn of_dict(
         Method::Copy => (vec![], dict.clone(), "d.copy()"),
         Method::Get if count == 1 => (vec![key], value.or_none(), "d.get(key)"),
         Method::Get => (vec![key, value.clone()], value, "d.get(key, default)"),
+        Method::PopOptional => (vec![key], value.held().clone().or_none(), "d.pop(key, None)"),
         Method::Pop if count == 1 => (vec![key], value, "d.pop(key)"),
         Method::Pop => (vec![key, value.clone()], value, "d.pop(key, default)"),
 

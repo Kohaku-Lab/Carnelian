@@ -1,11 +1,11 @@
 //! Rust iterators and values that become iterators when the loop starts.
 
 use crate::check::checker::Checker;
-use crate::check::crates::calls::only_lent;
+use crate::check::crates::calls::{only_lent, Called, Written};
 use crate::check::crates::traits::{with_types, DEEP};
 use crate::check::declarations::Choice;
 use crate::diagnostics::Kind;
-use crate::imports::Shape;
+use crate::imports::{Receiver, Shape, Signature};
 use crate::program::{Expr, ExprKind, RustCall, RustName};
 use crate::source::Span;
 use crate::syntax::tree;
@@ -13,6 +13,63 @@ use crate::types::builtins::Function;
 use crate::types::{Chosen, Type};
 
 impl Checker {
+    /// A method on a text supplied by exactly one of the imported traits.
+    pub fn text_method(
+        &mut self,
+        of: &Expr,
+        name: &tree::Name,
+        how: Written,
+    ) -> Option<(ExprKind, Type)> {
+        if of.ty != Type::Str || crate::types::builtins::Method::named(&of.ty, &name.text).is_some()
+        {
+            return None;
+        }
+
+        let paths = self.taken.keys().filter_map(|key| self.taken_trait(key));
+        let methods: std::collections::BTreeMap<_, _> = paths
+            .filter_map(|path| {
+                let one = self.rust_trait(path)?;
+                if !one.on_text || !one.functions.contains_key(&name.text) {
+                    return None;
+                }
+                Some((path.to_owned(), one.text.get(&name.text).cloned()))
+            })
+            .collect();
+
+        let mut methods = methods.into_iter();
+        let (path, sig) = methods.next()?;
+        if let Some((other, _)) = methods.next() {
+            let why =
+                format!("both `{path}` and `{other}` provide `{}`; import only one", name.text);
+            self.wrong(Kind::Type, name.span, why);
+            return Some(self.broken());
+        }
+
+        let sig = sig?;
+        let path = RustName::OfTrait(path, name.text.clone());
+        let called = Called { path, name: &name.text, of: Some(of.clone()), known: Chosen::new() };
+        Some(self.call_rust(called, &Ok(sig), how))
+    }
+
+    /// A text collected directly from a character iterator.
+    pub fn collect_text(
+        &mut self,
+        of: &Expr,
+        name: &tree::Name,
+        how: Written,
+    ) -> Option<(ExprKind, Type)> {
+        if name.text != "collect" || how.wanted != Some(&Type::Str) || how.brackets.is_some() {
+            return None;
+        }
+        if !matches!(self.iteration(of), Some((Shape::Char, false, _))) {
+            return None;
+        }
+        let path = RustName::OfTrait("std::iter::Iterator".into(), name.text.clone());
+        let call = Called { path, name: &name.text, of: Some(of.clone()), known: Chosen::new() };
+        let sig = Signature::direct(Some(Receiver::UsesUp), Shape::OwnText);
+        Some(self.call_rust(call, &Ok(sig), how))
+    }
+
     /// The exact width required by a Rust range parameter.
     pub fn range_type(&self, args: &[Shape], known: &Chosen) -> Option<Type> {
         let [arg] = args else { return None };

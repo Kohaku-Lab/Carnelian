@@ -12,6 +12,19 @@ use crate::syntax::write_value;
 use crate::types::builtins::Method;
 use crate::types::Type;
 
+/// An explicit `None` asks for the optional value of a removed dictionary entry.
+fn optional_pop<'a>(method: Method, ty: &Type, args: &'a [tree::Arg]) -> (Method, &'a [tree::Arg]) {
+    if let (Method::Pop, Type::Dict(_, item), [_, last]) = (method, ty, args) {
+        if last.name.is_none()
+            && matches!(last.value.kind, tree::ExprKind::None)
+            && !matches!(item.as_ref(), Type::Maybe(_))
+        {
+            return (Method::PopOptional, &args[..1]);
+        }
+    }
+    (method, args)
+}
+
 impl Checker {
     /// `of.name(args)`, which is `call`.
     pub fn method(&mut self, of: &tree::Expr, name: &tree::Name, how: Written) -> (ExprKind, Type) {
@@ -62,7 +75,7 @@ impl Checker {
         name: &tree::Name,
         how: Written,
     ) -> Option<Expr> {
-        if name.text == "count" {
+        if name.text == "count" || name.text == "collect" && how.wanted == Some(&Type::Str) {
             self.is_source = true;
         }
         let wanted = self.router_type(of, &name.text, how);
@@ -94,6 +107,12 @@ impl Checker {
         }
         if self.is_no_way_for(&of.ty, name) {
             return self.not_called(args);
+        }
+
+        if let Some(result) =
+            self.text_method(&of, name, how).or_else(|| self.collect_text(&of, name, how))
+        {
+            return result;
         }
 
         if let Some(result) = self.stream_method(&of, name, how) {
@@ -142,6 +161,7 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         let before = self.found.len();
+        let (method, args) = optional_pop(method, &of.ty, args);
         let mut form = form(method, &of.ty, args.len());
         if let Some(items) = self.feed_items(method, &of.ty, &form, name, args) {
             self.changed_receiver(method, &of);

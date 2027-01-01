@@ -154,7 +154,7 @@ fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<
         .collect();
     scope.me = Some(Shape::Type(of.path.clone(), args));
     super::associated::read(&mut scope, doc, one.get("generics"))?;
-    Ok(Block { scope, generics: one.get("generics") })
+    Ok(Block { scope, declaration: one })
 }
 
 /// A trait with its functions, of which `Self` is open.
@@ -162,7 +162,7 @@ pub fn rust_trait(doc: Doc, inner: &Json) -> RustTrait {
     let mut scope = Scope::default();
     scope.me = Some(Shape::Open("Self".to_owned()));
     let is_simple = scope.read(doc, inner.get("generics"));
-    let block = Block { scope, generics: inner.get("generics") };
+    let block = Block { scope, declaration: inner };
 
     let mut found = RustTrait { blocked: blocked(inner), ..RustTrait::default() };
     for id in inner.get("items").items() {

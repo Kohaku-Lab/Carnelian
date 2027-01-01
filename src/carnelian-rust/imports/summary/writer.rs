@@ -33,7 +33,12 @@ pub fn write(api: &Api) -> String {
                     Some(why) => format!("blocked {why}"),
                     None => format!("needs {}", one.required.join(" ")),
                 };
-                lines.push(format!("trait {path} {rule}"));
+                let kind = if one.on_text { "texttrait" } else { "trait" };
+                lines.push(format!("{kind} {path} {rule}"));
+
+                for (name, sig) in &one.text {
+                    lines.push(format!("textfn {name} {}", written(sig)));
+                }
                 lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
             }
 

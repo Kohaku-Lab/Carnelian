@@ -63,15 +63,7 @@ pub fn of_dict(method: Method, count: usize) -> Option<Contract> {
                 .runs(FINDS)
         }
 
-        Method::Pop if count == 1 => {
-            Contract::change("crn::remove({0}, {&1}, {line})", Moves::Key(1))
-                .gives(Gives::Pointer)
-                .runs(FINDS)
-        }
-        Method::Pop => Contract::change("{0}.remove({&1}).unwrap_or({2})", Moves::Key(1))
-            .uses(&[Use::Change, Use::Look, Use::Keep])
-            .gives(Gives::Pointer)
-            .runs(FINDS),
+        Method::Pop | Method::PopOptional => removed(method, count),
         Method::PopItem => {
             Contract::change("crn::popitem({0}, {line})", Moves::Last).gives(Gives::Pointer)
         }
@@ -95,6 +87,16 @@ pub fn of_dict(method: Method, count: usize) -> Option<Contract> {
         .gives(Gives::Shared),
         not_of_dicts!() => return None,
     })
+}
+
+/// Removing a key either returns the optional value, stops or uses an evaluated default.
+fn removed(method: Method, count: usize) -> Contract {
+    let take = |text| Contract::change(text, Moves::Key(1)).gives(Gives::Pointer).runs(FINDS);
+    match (method, count) {
+        (Method::PopOptional, _) => take("{0}.remove({&1})"),
+        (_, 1) => take("crn::remove({0}, {&1}, {line})"),
+        _ => take("{0}.remove({&1}).unwrap_or({2})").uses(&[Use::Change, Use::Look, Use::Keep]),
+    }
 }
 
 /// A method of a set.

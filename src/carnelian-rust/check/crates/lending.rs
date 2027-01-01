@@ -41,6 +41,7 @@ impl Checker {
         found.extend(self.owners(value));
         match &value.kind {
             ExprKind::Text(_) | ExprKind::Broken => return None,
+            ExprKind::Join { .. } if value.ty == crate::types::Type::Str => return None,
             ExprKind::Rust(call) if call.lends_reference() => return call.temporary,
             _ => {}
         }

@@ -1,7 +1,7 @@
 //! What functions take and give.
 
 use crate::imports::rustdoc::aliases::{failure, resolved, types_of};
-use crate::imports::rustdoc::docs::{awaited, input, Doc};
+use crate::imports::rustdoc::docs::{awaited, input, own_types, Doc};
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::{Json, Receiver, Shape, Signature};
@@ -9,7 +9,7 @@ use crate::imports::{Json, Receiver, Shape, Signature};
 /// The block that a function stands in, with what its names mean.
 pub struct Block<'a> {
     pub scope: Scope,
-    pub generics: &'a Json,
+    pub declaration: &'a Json,
 }
 
 /// Why nobody can call a function whose result changes something that the call does not name.
@@ -41,8 +41,9 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     let (value, raises, error_args) = failure(doc, &output, &scope)?;
     let gives = given(doc, &value, &scope)?;
     is_of_receiver(&gives, receiver)?;
-    let around = [block.map(|one| one.generics), Some(inner.get("generics"))];
-    let (lends, lends_itself) = lent(doc, &value, itself, &inputs, around);
+
+    let owner = block.map(|one| one.declaration);
+    let (lends, lends_itself) = lent(doc, &value, itself, &inputs, owner, inner);
 
     let generics = own_types(inner);
     check_known(&generics, &scope, &gives, &params)?;
@@ -90,16 +91,6 @@ fn is_of_receiver(gives: &Shape, receiver: Option<Receiver>) -> Result<(), Strin
         true => Err(A_PART.to_owned()),
         false => Ok(()),
     }
-}
-
-/// The names of the types in the brackets of a function.
-fn own_types(function: &Json) -> Vec<String> {
-    let own = function.get("generics").get("params").items().iter();
-    let own = own.filter(|one| {
-        let (kind, ty) = one.get("kind").only();
-        kind == "type" && !ty.get("is_synthetic").is_true()
-    });
-    own.map(|one| one.get("name").text().to_owned()).collect()
 }
 
 /// The successful result of a crate call.
@@ -216,8 +207,11 @@ fn lent(
     output: &Json,
     itself: Option<&[Json]>,
     inputs: &[&[Json]],
-    generics: [Option<&Json>; 2],
+    owner: Option<&Json>,
+    method: &Json,
 ) -> (Vec<usize>, bool) {
+    let target = owner.map(|one| one.get("for"));
+    let output = target.filter(|_| output.get("generic").text() == "Self").unwrap_or(output);
     if !may_look(doc, output) {
         return (Vec::new(), false);
     }
@@ -225,7 +219,8 @@ fn lent(
     let mut lifetimes = Vec::new();
     lifetimes_in(output, &mut lifetimes);
     let is_elided = lifetimes.is_empty() || lifetimes.iter().any(|one| one == "'_");
-    outliving(generics.into_iter().flatten(), &mut lifetimes);
+    let generics = owner.into_iter().chain([method]).map(|one| one.get("generics"));
+    outliving(generics, &mut lifetimes);
 
     let lends = |ty: &Json| is_lent(ty, &lifetimes, is_elided && itself.is_none());
     let found = (0..inputs.len()).filter(|at| lends(&inputs[*at][1]));

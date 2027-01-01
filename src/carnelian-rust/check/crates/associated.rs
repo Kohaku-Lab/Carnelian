@@ -135,6 +135,9 @@ impl Checker {
                 }
 
                 for eq in &param.equalities {
+                    if eq.shape == Shape::Char && self.has_char_item(&ty, eq, depth) {
+                        continue;
+                    }
                     let made = self.associated(&ty, eq, depth);
                     if !made.is_some_and(|actual| fits(&eq.shape, &actual, chosen)) {
                         let path = format!("{}::{}", eq.owner, eq.name);
@@ -146,6 +149,14 @@ impl Checker {
                 return Ok(());
             }
         }
+    }
+
+    /// The exact Rust character item, before its conversion to a one-character text.
+    fn has_char_item(&self, ty: &Type, eq: &Equality, depth: usize) -> bool {
+        if depth == 0 || eq.name != "Item" || eq.owner != "std::iter::Iterator" {
+            return false;
+        }
+        self.rule_for(ty, &eq.owner, depth).is_some_and(|(rule, _)| rule.item == Some(Shape::Char))
     }
 
     /// The exact type named by the implementation of the declaring trait.
