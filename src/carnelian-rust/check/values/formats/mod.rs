@@ -3,6 +3,7 @@
 mod converting;
 mod errors;
 mod sizes;
+mod spec;
 mod templates;
 
 use std::collections::HashSet;
@@ -195,15 +196,16 @@ impl Checker {
     /// What stands behind the `:` of a value. When it does not fit the value, that is said.
     fn spec(&mut self, written: &str, value: &Expr, repr: bool) -> Spec {
         let ty = if repr { &Type::Str } else { &value.ty };
-        let spec = read(written);
+        let spec = spec::read(written);
         let is_right = match (&spec, ty) {
             (_, Type::Broken) => true,
             (None, _) => false,
-            (Some(spec), ty) if ty.is_number() => !spec.has_zeros || spec.align.is_none(),
-            (_, ty) if !ty.has_text() => written.is_empty(),
-            (Some(spec), _) => {
-                !spec.has_zeros && !spec.is_grouped && !spec.is_percent && spec.digits.is_none()
+            (Some(spec), ty) if ty.is_number() => {
+                (spec.radix.is_none() || matches!(ty, Type::Int | Type::BigInt))
+                    && (!spec.has_zeros || spec.align.is_none())
             }
+            (_, ty) if !ty.has_text() => written.is_empty(),
+            (Some(spec), _) => spec::is_text(spec),
         };
 
         if !is_right {
@@ -225,61 +227,6 @@ impl Checker {
         }
         Spec { repr, ..spec.unwrap_or_default() }
     }
-}
-
-/// Reads `[[fill]align][0][width][,][.digits][f|d|%]`.
-fn read(written: &str) -> Option<Spec> {
-    let mut spec = Spec::default();
-    let mut rest = read_width(written, &mut spec)?;
-
-    if let Some(after) = rest.strip_prefix(',') {
-        spec.is_grouped = true;
-        rest = after;
-    }
-
-    // The digits behind the point, and what kind of number it is.
-    let mut kind = rest;
-    if let Some(after) = rest.strip_prefix('.') {
-        let (digits, end) = sizes::size(after, 100, &mut spec.takes_digits)?;
-        spec.digits = Some(digits);
-        kind = end;
-    }
-
-    match (kind, spec.digits) {
-        ("%", _) => {
-            spec.is_percent = true;
-            spec.digits = spec.digits.or(Some(6));
-        }
-        ("f", _) => spec.digits = spec.digits.or(Some(6)),
-        ("" | "d", None) => {}
-        _ => return None,
-    }
-
-    (!spec.has_zeros || !spec.is_grouped).then_some(spec)
-}
-
-/// Reads what fills up the width, on which side, and the width. Gives what stands behind that.
-fn read_width<'a>(written: &'a str, spec: &mut Spec) -> Option<&'a str> {
-    let mut rest = written;
-    let letters: Vec<char> = rest.chars().take(2).collect();
-    let is_align = |at: usize| letters.get(at).is_some_and(|one| "<>^".contains(*one));
-
-    if is_align(1) {
-        (spec.fill, spec.align) = (Some(letters[0]), Some(letters[1]));
-        rest = &rest[letters[0].len_utf8() + 1..];
-    } else if is_align(0) {
-        spec.align = Some(letters[0]);
-        rest = &rest[1..];
-    }
-
-    if let Some(after) = rest.strip_prefix('0') {
-        spec.has_zeros = true;
-        rest = after;
-    }
-    if rest.starts_with('{') || rest.starts_with(|one: char| one.is_ascii_digit()) {
-        (spec.width, rest) = sizes::size(rest, 1000, &mut spec.takes_width)?;
-    }
-    Some(rest)
 }
 
 /// Whether `ty` mentions a private class, enum, or distinct type.

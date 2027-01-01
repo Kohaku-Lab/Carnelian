@@ -41,14 +41,14 @@ impl Checker {
             return self.not_called(args);
         }
 
-        let first = &args[0].value;
         match function {
             Function::Any | Function::All => {
-                let test = self.test(function == Function::All, first, call.span);
+                let test = self.test(function == Function::All, &args[0].value, call.span);
                 (test, Type::Bool)
             }
-            Function::List => self.new_list(first, call.span),
-            Function::Dict => self.new_dict(first, wanted, call.span),
+            Function::Base(code) => self.base_text(code, &args[0].value),
+            Function::List => self.new_list(&args[0].value, call.span),
+            Function::Dict => self.new_dict(&args[0].value, wanted, call.span),
             _ => self.call_values(function, args, call),
         }
     }
@@ -87,6 +87,7 @@ impl Checker {
 
             given.push(match function {
                 Function::Sum => self.sum_items(value),
+                Function::Int if args.len() == 2 => self.digits_in(value),
                 _ if takes_list => self.as_list(value),
                 Function::BigInt => self.value_as(value, Some(&Type::BigInt)),
                 Function::Hash => super::numbers::hash_value(self.value(value)),
@@ -269,6 +270,7 @@ fn written(function: Function) -> &'static str {
         Function::Abs => "abs(x)",
         Function::All => "all(x > 0 for x in xs)",
         Function::Any => "any(x > 0 for x in xs)",
+        Function::Base(code) => super::numbers::base_call(code),
         Function::Bool => "bool(x)",
         Function::Dict => "dict(pairs)",
         Function::Divmod => "divmod(a, b)",

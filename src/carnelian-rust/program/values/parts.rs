@@ -57,6 +57,10 @@ pub struct Spec {
     pub fill: Option<char>,
     /// `<`, `>` or `^`.
     pub align: Option<char>,
+    pub sign: Option<char>,
+    pub alternate: bool,
+    pub radix: Option<char>,
+    pub exponent: Option<char>,
     pub width: usize,
     pub takes_width: bool,
     pub takes_digits: bool,

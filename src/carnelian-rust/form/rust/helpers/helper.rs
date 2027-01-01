@@ -97,6 +97,9 @@ pub enum Helper {
     /// Writes a float with a number of digits behind the point.
     Fixed,
     FormatSize,
+    Radix,
+    Numeral,
+    Scientific,
     /// Writes a float as text.
     FloatText,
     /// Divides two floats and rounds down.
@@ -148,6 +151,7 @@ pub enum Helper {
     ParseFloat,
     /// Reads an int from a text.
     ParseInt,
+    ParseBase,
     /// Takes an item out of a list.
     Pop,
     /// Takes a member out of a set.

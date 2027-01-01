@@ -29,7 +29,9 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::Abs | Function::Round | Function::Sum | Function::Divmod | Function::Pow => {
             of_numbers(function, first, arity)
         }
+        Function::Int if arity == 2 => Contract::of("crn::parse_base({0}, {1})").fails(),
         Function::Int | Function::Float | Function::BigInt => made_number(function, first),
+
         Function::Ord if *first == Type::Bytes => Contract::of("crn::ord_byte({0}, {line})"),
         Function::Ord => Contract::of("crn::ord({0}, {line})"),
         Function::Chr => Contract::of("crn::chr({0}, {line})"),
@@ -47,7 +49,7 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::List | Function::Set | Function::Dict => in_steps(Gives::Shared),
         Function::Sorted => in_steps(Gives::Shared).runs(&[Runs::Orders, Runs::Calls]),
         Function::All | Function::Any => in_steps(Gives::Value).runs(&[Runs::Shows]),
-        Function::Range => in_steps(Gives::Value),
+        Function::Base(_) | Function::Range => in_steps(Gives::Value),
         Function::Enumerate | Function::Reversed | Function::Zip => in_steps(Gives::Part(0)),
         Function::Filter => in_steps(Gives::Part(1)).runs(&[Runs::Calls]),
         Function::Map => in_steps(Gives::Shared).runs(&[Runs::Calls]),
