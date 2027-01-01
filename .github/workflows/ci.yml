@@ -44,8 +44,29 @@ jobs:
       - run: npm ci && npm test
         working-directory: editors/vscode
 
-  tests:
-    name: Tests on ${{ matrix.os }}
+  rust:
+    name: Rust tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.machines == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || format('["{0}"]', inputs.machines)) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.97.1'
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: cargo test --locked --all-features
+
+  python:
+    name: Python tests on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -63,6 +84,11 @@ jobs:
         with:
           python-version: '3.13'
 
-      - run: cargo test --locked --all-features
       - run: pip install ".[dev]"
-      - run: pytest --durations=15
+      # Each process builds in a folder of its own; a file stays in one process, as its tests share what they build.
+      - run: pytest -n auto --dist loadfile --durations=60
+      # The same programs beside Python once more, as the compiler writes them without its nicer ways.
+      - run: pytest -n auto --dist loadfile tests/python/test_both.py tests/python/test_steps.py
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          CARNELIAN_PLAIN: all

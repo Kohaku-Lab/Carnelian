@@ -13,7 +13,19 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 
-TARGET = Path(tempfile.gettempdir()) / "carnelian-tests"
+
+def place() -> Path:
+    """The folder of all that is built. With `pytest -n` each process has a folder of its own."""
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if worker is not None:
+        folder = Path(tempfile.gettempdir()) / "carnelian-workers" / worker
+        folder.mkdir(parents=True, exist_ok=True)
+        tempfile.tempdir = str(folder)
+        os.environ.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(folder)))
+    return Path(tempfile.gettempdir()) / "carnelian-tests"
+
+
+TARGET = place()
 ROOT = Path(__file__).resolve().parents[2]
 LIBRARY = (ROOT / "src" / "carnelian-std").as_posix()
 
