@@ -43,11 +43,23 @@ def destination(delivery: Delivery) -> str:
 | `[first, *rest]` | a nonempty list |
 | `(x, 0)` | a tuple; `match x, y:` checks two values together |
 | `Delivery.Ship(address=place)` | bind a field by name; `Delivery.Ship()` ignores it |
+| `Point(x=a, y=2)` | take `x` as `a` when `y` equals `2` |
+| `Box(point=Point(a, b))` | bind the two fields of a nested object in declaration order |
 
 Alternatives bind the same names with the same types. `case (b"a" | b"b", n):` binds `n` for either tag.
 A bound name refers to the matched value. Changing a list through that name changes the original list.
 A `match` can also return a value: write `return match delivery:` or `place = match delivery:` and put an
 expression after each case, such as `case Delivery.Pickup: "counter"`.
+
+## Class patterns
+
+`case Point(a, b)` uses the fields in declaration order, even if `__init__` takes its arguments in a different
+order. Name the fields you want to skip the rest: `case Point(y=b)`. Positions come before named fields.
+`case Point() as p` names the whole object. These rules also apply to a class in a union.
+
+A class pattern accepts subclasses. Inside `case Dog()`, a subject declared as `Animal` can use the fields
+of `Dog`, including in a guard. To cover every `Animal`, include `case Animal()` or `case _:`.
+A pattern with just names and wildcards for its fields covers the class; a field test or a guard may fail.
 
 ## Unions
 

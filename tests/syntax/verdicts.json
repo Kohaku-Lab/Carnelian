@@ -1547,10 +1547,8 @@
       "field": "cls/kwd_attrs/kwd_patterns",
       "shape": "class pattern with keyword attrs (P(x=a, y=2))",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(7, 2)\n    match p:\n        case P(x=a, y=2):\n            print(a)\n        case _:\n            print(0)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "F",
-      "why": "matching object attributes in `case P(x=a):` is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "MatchClass.positional",
@@ -1559,10 +1557,8 @@
       "shape": "class pattern with positional args (P(a, 2))",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(7, 2)\n    match p:\n        case P(a, 2):\n            print(a)\n        case _:\n            print(0)\n",
       "py_code": "class P:\n    __match_args__ = ('x', 'y')\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(7, 2)\n    match p:\n        case P(a, 2):\n            print(a)\n        case _:\n            print(0)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "F",
-      "why": "positional class patterns `case P(a, b):` are not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "MatchClass.type_check",
