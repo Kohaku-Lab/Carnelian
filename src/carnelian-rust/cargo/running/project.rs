@@ -185,7 +185,7 @@ python = []
 ";
 /// The crate that makes one.
 const PYO3: &str =
-    "pyo3 = { version = \"0.30\", features = [\"extension-module\", \"abi3-py310\"] }\n";
+    "pyo3 = { version = \"0.30\", features = [\"extension-module\", \"abi3-py311\"] }\n";
 /// A `build.rs` that lets names open.
 const LOOSE: &str = concat!(
     "fn main() {\n",

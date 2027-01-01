@@ -17,4 +17,4 @@ doctest = false
 
 [dependencies]
 carnelian = { path = "../.." }
-pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py311"] }

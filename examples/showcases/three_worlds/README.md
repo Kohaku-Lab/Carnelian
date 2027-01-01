@@ -5,7 +5,7 @@ in **t**i**m**e**out** in order. `level=warn` and `service=db` select entries; `
 requires a nonempty match. Each result includes character spans and a score. Both callers
 print the JSON made by `to_json`.
 
-In this folder, with Rust, Carnelian and an active Python 3.10+ virtual environment:
+In this folder, with Rust, Carnelian and an active Python 3.11+ virtual environment:
 
 ```sh
 cargo fetch --locked

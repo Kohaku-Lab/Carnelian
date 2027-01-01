@@ -17,7 +17,7 @@ python = ["dep:pyo3", "carnelian-std/python"]
 
 [dependencies]
 carnelian-std = { path = "../../../src/carnelian-std", features = ["own"] }
-pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"], optional = true }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py311"], optional = true }
 
 [build-dependencies]
 carnelian = { path = "../../.." }

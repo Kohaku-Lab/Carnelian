@@ -403,7 +403,7 @@ the program and names the line. For larger integers start with a `bigint`, as in
 
 ## Try it
 
-You need Rust, Python 3.10 or later and [uv](https://docs.astral.sh/uv/). In a copy of this repository:
+You need Rust, Python 3.11 or later and [uv](https://docs.astral.sh/uv/). In a copy of this repository:
 
 ```sh
 uv venv

@@ -1,6 +1,7 @@
 //! The module `python` at the end of a file.
 
 use crate::backend::python::classes::class;
+use crate::backend::python::conversions;
 use crate::backend::python::enums::{class_of, enumeration};
 use crate::backend::python::errors::errors;
 use crate::backend::python::functions::{function, needed};
@@ -8,7 +9,6 @@ use crate::backend::python::handed;
 use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
 use crate::form::rust::{Binding, PyNear};
-use crate::types::Type;
 
 /// The table and the paths to each potentially repeated container.
 const OBJECTS: [&str; 3] = [
@@ -27,14 +27,6 @@ const DISTINCT: &str = include_str!("sources/distinct.rs");
 const SUPPORT: &str = include_str!("sources/support.rs");
 /// What says that a value is a copy, or given twice.
 const COPIES: &str = include_str!("sources/copies.rs");
-/// Signed bytes for arbitrary-size integers.
-const BIGINT: &str = include_str!("sources/bigint.rs");
-/// What one with a dict needs beside it.
-const DICTS: &str = include_str!("sources/dicts.rs");
-/// What one with a set needs.
-const SETS: &str = include_str!("sources/sets.rs");
-/// What one with a tuple needs.
-const TUPLES: &str = include_str!("sources/tuples.rs");
 
 /// Writes what Python may use, as a module with a function `add_to`.
 pub fn binding(out: &mut Rust, one: &Binding) {
@@ -94,19 +86,7 @@ fn support(out: &mut Rust, one: &Binding) {
     out.line(2, body(COPIES), None);
     out.line(2, body(include_str!("sources/containers/python.rs")), None);
 
-    let numbered = one.all_functions().any(|one| one.detached == Some(true));
-    let more = [
-        (include_str!("sources/containers/returned.rs"), numbered),
-        (BIGINT, one.has(&|ty| *ty == Type::BigInt)),
-        (DICTS, one.has(&|ty| matches!(ty, Type::Dict(..)))),
-        (SETS, one.has(&|ty| matches!(ty, Type::Set(_)))),
-        (TUPLES, one.has(&|ty| matches!(ty, Type::Tuple(_)))),
-    ];
-
-    for (source, _) in more.into_iter().filter(|(_, is_needed)| *is_needed) {
-        out.line(0, "", None);
-        out.line(2, body(source), None);
-    }
+    conversions::support(out, one);
 
     if handed::needed(one) {
         handed::support(out);

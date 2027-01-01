@@ -137,7 +137,7 @@ python = ["dep:pyo3", "carnelian-std/python"]
 
 [dependencies.pyo3]
 version = "0.30"
-features = ["extension-module", "abi3-py310"]
+features = ["extension-module", "abi3-py311"]
 optional = true
 """
 
