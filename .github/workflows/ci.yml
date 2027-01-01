@@ -69,6 +69,12 @@ jobs:
     name: Python tests on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    env:
+      # What one process compiled, another one takes from here: each test builds in a folder of its own.
+      RUSTC_WRAPPER: sccache
+      SCCACHE_DIR: ${{ github.workspace }}/.sccache
+      SCCACHE_CACHE_SIZE: 2G
+      CARGO_INCREMENTAL: '0'
     strategy:
       fail-fast: false
       matrix:
@@ -79,7 +85,12 @@ jobs:
         with:
           toolchain: '1.97.1'
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Mozilla-Actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - uses: actions/cache@v6
+        with:
+          path: .sccache
+          key: sccache-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: sccache-${{ runner.os }}-
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
@@ -92,3 +103,5 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         env:
           CARNELIAN_PLAIN: all
+      - run: sccache --show-stats
+        if: always()
