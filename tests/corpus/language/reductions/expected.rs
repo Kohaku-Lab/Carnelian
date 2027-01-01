@@ -29,12 +29,12 @@ pub fn best(words: &[String]) -> String {
     crn::item(&words, crn::winner(value, 17), 17).to_owned()
 }
 
-pub fn integers(words: &[String]) -> Result<i64, crn::ParseError> {
+pub fn integers(words: &[String]) -> Result<i64, ParseError> {
     let numbers: Vec<i64> = words.iter().map(String::as_str).filter(|&w| !w.is_empty()).map(|w| crn::parse_int(w)).collect::<Result<_, _>>()?;
     Ok(crn::sum(&numbers, 21))
 }
 
-pub fn least(words: &[String]) -> Result<f64, crn::ParseError> {
+pub fn least(words: &[String]) -> Result<f64, ParseError> {
     let numbers: Vec<f64> = words.iter().map(String::as_str).map(|w| crn::parse_float(w)).collect::<Result<_, _>>()?;
     Ok(crn::first(&numbers, 25, |a, b| crn::order(*a, *b, 25)).clone())
 }

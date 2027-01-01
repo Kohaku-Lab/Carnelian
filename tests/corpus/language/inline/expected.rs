@@ -53,7 +53,7 @@ impl std::error::Error for OutOfRange {}
 #[derive(Debug)]
 pub enum ByteAtError {
     OutOfRange(OutOfRange),
-    ParseError(crn::ParseError),
+    ParseError(ParseError),
 }
 
 impl std::fmt::Display for ByteAtError {
@@ -80,8 +80,8 @@ impl From<OutOfRange> for ByteAtError {
     }
 }
 
-impl From<crn::ParseError> for ByteAtError {
-    fn from(error: crn::ParseError) -> Self {
+impl From<ParseError> for ByteAtError {
+    fn from(error: ParseError) -> Self {
         ByteAtError::ParseError(error)
     }
 }

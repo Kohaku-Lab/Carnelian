@@ -147,7 +147,7 @@ impl Plain<'_> {
         if below == "ParseError" {
             self.needs(Helper::ParseError);
             let history = self.program.needs.parse_history;
-            let local = Module::parse_error(self.program.parse_path(), "parsed", history);
+            let local = Module::parse_error("crn::ParseError", "parsed", history);
             let get = format!("error.recover::<carnelian_std::Parsed>().map(|parsed| {local})");
             return bind("error", value, &get);
         }
@@ -216,7 +216,7 @@ impl Plain<'_> {
         if ty == "crn::ParseError" {
             self.needs(Helper::ParseError);
             let history = self.program.needs.parse_history;
-            let local = Module::parse_error(self.program.parse_path(), "parsed", history);
+            let local = Module::parse_error("crn::ParseError", "parsed", history);
             let read = value.method("downcast_ref::<carnelian_std::Parsed>", Vec::new());
             let parsed = read.method("unwrap", vec![]).method("clone", vec![]);
             return bind("parsed", parsed, &local);

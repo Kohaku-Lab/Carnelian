@@ -24,16 +24,15 @@ impl std::fmt::Display for At {
 }
 ";
 
-/// The language's error classes that this file names.
-fn families(text: &str) -> impl Iterator<Item = String> + '_ {
-    crate::types::builtins::families()
-        .filter(|error| text.contains(&format!("crn::{error}")))
-        .map(|error| format!("pub use carnelian_std::{error};\n"))
-}
-
 /// Writes the helpers that a file calls, and those that others have `asked` for. `name` is the
 /// `.crn` file that a stop names. Without one it names the line of the Rust that called the helper.
-pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bool) {
+pub fn write(
+    out: &mut Rust,
+    module: &Module,
+    name: Option<&str>,
+    has_copied: bool,
+    families: std::collections::BTreeSet<&'static str>,
+) {
     let source = |helper: Helper| pointers::source(helper).unwrap_or_else(|| source(helper));
     let needed = &used(&module.helpers, &module.asked, &out.text, source);
 
@@ -63,7 +62,7 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
     if out.text.contains("crn::kin::") && !handles.iter().any(|one| one.contains("handles!")) {
         all.push("pub use carnelian_std::own::kin;\n".to_owned());
     }
-    all.extend(families(&out.text));
+    all.extend(families.into_iter().map(|error| format!("pub use carnelian_std::{error};\n")));
 
     all.extend(handles);
     all.append(&mut sources);

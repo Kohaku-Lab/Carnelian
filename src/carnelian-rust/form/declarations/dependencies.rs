@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::declarations::file::File;
 use crate::form::nicer::Nicer;
-use crate::form::rust::{Expr, Helper, Module, Standard, StmtKind};
+use crate::form::rust::{Expr, Function, Helper, Module, Standard, StmtKind};
 use crate::form::tidy::each_block;
 use crate::layout;
-use crate::program::{is_public, ExprKind, Function, Program, Stmt};
+use crate::program::{is_public, ExprKind, Program, Stmt};
 use crate::source::SourceFile;
-use crate::types::{Size, Type};
+use crate::types::Size;
 
 /// A standard module defines a public union only if it is not shared with the outer file.
 pub(super) fn library(
@@ -52,25 +52,54 @@ fn imports(program: &Program, lines: &[Stmt], traits: &mut BTreeSet<String>) {
     }
 }
 
-/// Whether this module exposes its parse error directly or through a callback.
-fn mentions_parse(function: &Function) -> bool {
-    let mentions = |ty: &Type| {
-        matches!(ty, Type::Function(sig)
-        if sig.raises.iter().any(|e| e == "ParseError"))
-    };
-    function.raises.iter().any(|e| e == "ParseError")
-        || function.gives.has(&mentions)
-        || function.params.iter().any(|p| p.ty.has(&mentions))
+/// Whether a Rust type names this module's parse failure, including in a callback.
+fn mentions_parse(ty: &str) -> bool {
+    ty.split(|c: char| !c.is_alphanumeric() && c != '_' && c != ':')
+        .any(|path| path == "crn::ParseError")
 }
 
-impl Program {
-    /// The path to this module's parse failure, using the public name when it exports one.
-    pub fn parse_path(&self) -> &'static str {
-        if self.all_functions().any(|(f, _)| mentions_parse(f)) {
-            "ParseError"
-        } else {
-            "crn::ParseError"
+/// A signature that makes the parse error part of the module's interface.
+fn exposes_parse(one: &Function) -> bool {
+    one.gives.as_deref().is_some_and(mentions_parse)
+        || one.params.iter().any(|p| mentions_parse(&p.ty))
+}
+
+impl File<'_> {
+    /// A helper type visible through a public result, argument, field or variant.
+    fn shows_parse(&self, module: &Module) -> bool {
+        let public = |one: &Function| one.public && !one.is_test && exposes_parse(one);
+        if module.functions.iter().any(public) {
+            return true;
         }
+        if self
+            .errors
+            .sets
+            .iter()
+            .any(|set| set.public && set.errors.iter().any(|(_, ty)| mentions_parse(ty)))
+        {
+            return true;
+        }
+
+        for class in module.structs.iter().filter(|one| one.public) {
+            if class.fields.iter().any(|f| f.public && mentions_parse(&f.ty))
+                || class.methods.iter().chain(&class.maker).any(public)
+            {
+                return true;
+            }
+        }
+
+        for one in module.enums.iter().filter(|one| one.public) {
+            let mut fields = one.variants.iter().flat_map(|v| &v.fields);
+            if fields.any(|f| mentions_parse(&f.ty)) || one.methods.iter().any(public) {
+                return true;
+            }
+        }
+
+        module
+            .contracts
+            .iter()
+            .any(|one| one.public && one.needed.iter().chain(&one.methods).any(exposes_parse))
+            || module.added.iter().any(|one| one.methods.iter().any(exposes_parse))
     }
 }
 
@@ -79,11 +108,12 @@ impl File<'_> {
     pub fn dependencies(&mut self, result: &mut Module, source: &SourceFile) {
         let program = self.program;
         let mut traits = BTreeSet::new();
-        for (function, _) in program.all_functions() {
-            if result.shows.is_empty() && mentions_parse(function) {
-                result.shows.push("ParseError");
-            }
-            if !program.brought.is_empty() {
+        if self.shows_parse(result) {
+            result.shows.push("ParseError");
+            self.helpers.insert(Helper::ParseError);
+        }
+        if !program.brought.is_empty() {
+            for (function, _) in program.all_functions() {
                 imports(program, &function.body, &mut traits);
             }
         }
@@ -99,10 +129,6 @@ impl File<'_> {
         }
         result.uses = traits.into_iter().collect();
         result.callbacks = aliases(result, &source.text);
-
-        if !result.shows.is_empty() {
-            self.helpers.insert(Helper::ParseError);
-        }
 
         for (name, ty) in &program.distinct {
             let rust = layout::type_name(name);

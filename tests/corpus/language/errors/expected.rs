@@ -94,7 +94,7 @@ impl std::error::Error for BadFlag {}
 #[derive(Debug)]
 pub enum LoadPortError {
     ConfigError(ConfigError),
-    ParseError(crn::ParseError),
+    ParseError(ParseError),
 }
 
 impl std::fmt::Display for LoadPortError {
@@ -121,8 +121,8 @@ impl From<ConfigError> for LoadPortError {
     }
 }
 
-impl From<crn::ParseError> for LoadPortError {
-    fn from(error: crn::ParseError) -> Self {
+impl From<ParseError> for LoadPortError {
+    fn from(error: ParseError) -> Self {
         LoadPortError::ParseError(error)
     }
 }
@@ -130,7 +130,7 @@ impl From<crn::ParseError> for LoadPortError {
 #[derive(Debug)]
 pub enum EverythingError {
     NotFound(NotFound),
-    ParseError(crn::ParseError),
+    ParseError(ParseError),
     ConfigError(ConfigError),
 }
 
@@ -160,8 +160,8 @@ impl From<NotFound> for EverythingError {
     }
 }
 
-impl From<crn::ParseError> for EverythingError {
-    fn from(error: crn::ParseError) -> Self {
+impl From<ParseError> for EverythingError {
+    fn from(error: ParseError) -> Self {
         EverythingError::ParseError(error)
     }
 }
@@ -195,7 +195,7 @@ pub fn save(path: &str, text: &str) -> Result<(), std::io::Error> {
     Ok(())
 }
 
-pub fn numbers(texts: &[String]) -> Result<Vec<i64>, crn::ParseError> {
+pub fn numbers(texts: &[String]) -> Result<Vec<i64>, ParseError> {
     let mut items: Vec<i64> = Vec::new();
     for text in texts.iter().map(String::as_str) {
         items.push((crn::int(crn::parse_int(text)?) * 2_i64).at(33));
@@ -203,7 +203,7 @@ pub fn numbers(texts: &[String]) -> Result<Vec<i64>, crn::ParseError> {
     Ok(items)
 }
 
-pub fn by_number(texts: &[String]) -> Result<Vec<String>, crn::ParseError> {
+pub fn by_number(texts: &[String]) -> Result<Vec<String>, ParseError> {
     let mut own: Vec<String> = texts.to_vec();
     let keys: Vec<i64> = own.iter().map(|text| crn::parse_int(text)).collect::<Result<_, _>>()?;
     crn::sort_by_keys(&mut own, keys, |a, b| crn::order_any(b, a, 38));

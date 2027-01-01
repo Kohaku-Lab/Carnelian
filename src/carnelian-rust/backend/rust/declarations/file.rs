@@ -5,7 +5,7 @@ use crate::backend::rust::declarations::classes::{
     class, cross_shown, debug, enum_fields, error_methods, records, shown,
 };
 use crate::backend::rust::declarations::consts::constant;
-use crate::backend::rust::declarations::detached::paths::deeper;
+use crate::backend::rust::declarations::detached::paths::local_paths;
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::{
@@ -41,13 +41,24 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     for shown in &module.shows {
         out.line(0, &format!("\npub use crn::{shown};"), None);
     }
-
-    let rest = declarations(module);
+    let mut rest = declarations(module);
     traits(&mut out, module, &rest.text);
+    let start = out.text.len();
+    let raw = std::mem::take(&mut rest.verbatim);
     out.append(rest);
-    out.text = deeper(&out.text, module.depth);
 
-    helpers::write(&mut out, module, name, module.has_foreign_copied(&file.name));
+    let mut families = std::collections::BTreeSet::new();
+    out.text = local_paths(&out.text, module.depth, |at, used| {
+        if let Some(one) = crate::types::builtins::families().find(|one| *one == used) {
+            families.insert(one);
+        }
+        at >= start
+            && module.shows.contains(&used)
+            && !raw.iter().any(|r| r.contains(&(at - start)))
+    });
+
+    helpers::write(&mut out, module, name, module.has_foreign_copied(&file.name), families);
+
     super::library::write(&mut out, &module.library);
     if module.needs.contexts && module.library.contains_key("sqlite") {
         crate::backend::rust::errors::connection(&mut out, "__crn_std::sqlite::SqliteError", None);

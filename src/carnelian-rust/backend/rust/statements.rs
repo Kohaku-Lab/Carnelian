@@ -85,7 +85,6 @@ fn with_type(items: &Expr, ty: &str) -> Expr {
 /// Writes a line, and those inside it.
 fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
     let origin = Some(line.span);
-
     let (head, body) = match &line.kind {
         StmtKind::If { condition, body, otherwise } => {
             return branches(out, deep, condition, body, otherwise, line.span);
@@ -127,7 +126,8 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
             let subject = (subject, at.unwrap_or(line.span));
             return matched(out, deep, takes.as_deref(), subject, arms, line.span);
         }
-        StmtKind::RustInText(text) => return out.line(0, text, origin),
+        StmtKind::Rust(text) => return out.verbatim_line(deep, text, origin),
+        StmtKind::RustInText(text) => return out.verbatim_line(0, text, origin),
         _ => return out.line(deep, &simple(&line.kind), origin),
     };
 

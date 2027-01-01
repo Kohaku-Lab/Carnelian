@@ -17,6 +17,8 @@ pub struct Frame {
 #[derive(Clone, Debug, Default)]
 pub struct Rust {
     pub text: String,
+    /// Byte ranges with their own Rust names, supplied verbatim by the author.
+    pub verbatim: Vec<std::ops::Range<usize>>,
     /// For each line of `text`, the part of the `.crn` file it comes from.
     pub origins: Vec<Option<Span>>,
     /// For each line of `text`, its resolved Carnelian traceback frame.
@@ -53,6 +55,13 @@ impl Rust {
                 self.frames.push(None);
             }
         }
+    }
+
+    /// A line of Rust in which the author chooses the names in scope.
+    pub fn verbatim_line(&mut self, deep: usize, text: &str, origin: Option<Span>) {
+        let start = self.text.len();
+        self.line(deep, text, origin);
+        self.verbatim.push(start..self.text.len());
     }
 
     /// The text for a place inside a value, where each line says behind it where it comes from.
