@@ -30,9 +30,29 @@ impl Checker {
         lines
     }
 
+    /// A local annotation establishes a type without satisfying a read of the name.
+    pub fn declare_local(&mut self, name: &tree::Name, written: &tree::TypeName) -> StmtKind {
+        self.is_not_const(name);
+        let ty = self.type_of(written);
+        if self.names.contains_key(&name.text) {
+            let why = format!("`{}` already has a declaration", name.text);
+            self.wrong(crate::diagnostics::Kind::Name, name.span, why);
+            return StmtKind::Pass;
+        }
+        if self.discarded_name(&name.text) {
+            return StmtKind::Pass;
+        }
+        self.unassigned(name, ty)
+    }
+
     /// A variable that has no value yet.
     pub fn declare(&mut self, name: &tree::Name) -> StmtKind {
-        let var = self.variable(&name.text, Type::Broken, Role::Local, name.span);
+        self.unassigned(name, Type::Broken)
+    }
+
+    /// The same uninitialized slot for a declaration or a name set on every branch.
+    fn unassigned(&mut self, name: &tree::Name, ty: Type) -> StmtKind {
+        let var = self.variable(&name.text, ty, Role::Local, name.span);
         self.name_var(name, var);
         self.state.unset.insert(var);
 
@@ -52,13 +72,25 @@ impl Checker {
         let start = self.state.clone();
         let (body, first) = self.way(&start, |checker| {
             checker.assume(asked, true);
+            let Some(here) = body.last() else { return checker.block(body) };
+            let returning = matches!(here.kind, tree::StmtKind::Return(_));
             let end = otherwise.last().or_else(|| others.last()?.1.last());
-            let Some((here, end)) = body.last().zip(end) else { return checker.block(body) };
-            checker.other_arms.push(here.span.end..end.span.end);
+
+            // A return skips the rest of the function, but never a pending cleanup.
+            let until = match end {
+                _ if returning && checker.tries.is_empty() && checker.sealed.is_none() => {
+                    usize::MAX
+                }
+                Some(last) => last.span.end,
+                None => return checker.block(body),
+            };
+
+            checker.other_arms.push(here.span.end..until);
             let lines = checker.block(body);
             checker.other_arms.pop();
             lines
         });
+
         let (otherwise, second) = self.way(&start, |checker| {
             checker.assume(asked, false);
 

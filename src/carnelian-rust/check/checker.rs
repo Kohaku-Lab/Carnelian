@@ -198,7 +198,6 @@ pub struct Checker {
     pub state: State,
     /// Later arms of an `if` which cannot follow the one being checked.
     pub other_arms: Vec<std::ops::Range<usize>>,
-    /// Where this line begins.
     pub line: usize,
     pub discarded: Option<Span>,
     pub walked_call: Option<Span>,
@@ -256,6 +255,8 @@ pub struct Checker {
     /// The parameters of functions in this one that have no type, by the variable of such a function.
     /// The optional span is set for an assigned `lambda`, so an unused one keeps its `lambda` message.
     pub left_out: HashMap<VarId, (Vec<tree::Name>, Option<Span>)>,
+    /// Parameter declarations available at direct calls of local functions.
+    pub local_params: HashMap<VarId, Vec<Param>>,
     /// The type of such a parameter, by its place, as soon as a use of the function told it.
     pub told: HashMap<usize, Type>,
 }

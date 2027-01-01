@@ -1,6 +1,7 @@
 //! Default arguments chosen by the receiver of a trait implementation.
 
 use crate::imports::rustdoc::aliases::{marker, types_of};
+use crate::imports::rustdoc::defaults::conditions::independent;
 use crate::imports::rustdoc::defaults::slots::positions;
 use crate::imports::rustdoc::docs::{requirement, Doc};
 use crate::imports::rustdoc::open::{asked, Scope};
@@ -93,17 +94,44 @@ const INTEGER_TRAITS: &[&str] = &[
     "std::hash::Hash",
 ];
 
+/// The arguments of a trait with no type arguments or associated constraints.
+fn lifetimes(path: &Json) -> Option<&[Json]> {
+    let args = path.get("args");
+    if *args == Json::Null {
+        return Some(&[]);
+    }
+    let ("angle_bracketed", list) = args.only() else { return None };
+    let args = list.get("args").items();
+    let only_lifetimes = args.iter().all(|arg| arg.only().0 == "lifetime");
+    (only_lifetimes && list.get("constraints").items().is_empty()).then_some(args)
+}
+
+/// An implementation available for every independent choice of the requested lifetimes.
+fn covers(block: &Json, count: usize) -> bool {
+    let rules = block.get("generics");
+    if rules.get("params").items().len() != count
+        || !rules.get("where_predicates").items().is_empty()
+    {
+        return false;
+    }
+
+    let Some(args) = lifetimes(block.get("trait")) else { return false };
+    args.len() == count && args.iter().all(|arg| independent(block, arg.get("lifetime").text()))
+}
+
 /// Every requirement on an otherwise unconstrained trailing parameter needs a concrete witness.
 fn accepts(doc: Doc, rules: &Json, name: &str, value: &Shape) -> Option<()> {
     let bounds = asked(rules).ok()?.into_iter().find(|(key, _)| key == name)?.1;
     for bound in bounds {
         let one = bound.get("trait_bound");
         let path = one.get("trait");
-        if one.get("modifier").text() != "none" || *path.get("args") != Json::Null {
+        if one.get("modifier").text() != "none" {
             return None;
         }
+        let count = lifetimes(path)?.len();
 
-        if matches!(value, Shape::Int(_))
+        if count == 0
+            && matches!(value, Shape::Int(_))
             && requirement(doc, path).is_some_and(|p| INTEGER_TRAITS.contains(&p.as_str()))
         {
             continue;
@@ -114,10 +142,8 @@ fn accepts(doc: Doc, rules: &Json, name: &str, value: &Shape) -> Option<()> {
 
         let found = items.any(|(part, item)| {
             let block = item.get("inner").get("impl");
-            let generics = block.get("generics");
             !block.get("is_negative").is_true()
-                && generics.get("params").items().is_empty()
-                && generics.get("where_predicates").items().is_empty()
+                && covers(block, count)
                 && marker(part, block.get("for")).as_ref() == Some(value)
         });
 

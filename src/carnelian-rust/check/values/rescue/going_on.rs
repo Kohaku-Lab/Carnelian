@@ -1,14 +1,13 @@
 //! What to write where a call may fail and nothing says what happens then.
 
 use crate::check::checker::Checker;
-use crate::check::values::rescue::{list, said};
 use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::program::Expr;
 use crate::source::Span;
 use crate::syntax::tree::{self, Name};
 use crate::syntax::{lex, write_value, Kind as Token, Token as Piece};
 use crate::types::builtins::ERRORS;
-use crate::types::Type;
+use crate::types::{said, Type};
 
 /// What is written at each place.
 type Changes = Vec<(Span, String)>;
@@ -227,4 +226,10 @@ impl FirstLine {
         (is_free && !is_special && !is_test)
             .then(|| Self { raises: function.raises.clone(), end: function.end })
     }
+}
+
+/// Names in words.
+fn list(names: &[String]) -> String {
+    let names: Vec<String> = names.iter().map(|name| format!("`{}`", said(name))).collect();
+    names.join(" or ")
 }

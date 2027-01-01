@@ -38,7 +38,7 @@ def text_of(path: str) -> str:
     try:
         with open(path) as file:
             return file.read()
-    except IoError as error:
+    except IoError:
         return "there is no such file"
 
 

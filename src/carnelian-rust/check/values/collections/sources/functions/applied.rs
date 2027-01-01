@@ -77,8 +77,8 @@ impl Checker {
         let item = |name: &Name| Expr { kind: Written::Name(name.text.clone()), span };
 
         let body = match &function.kind {
-            Written::Lambda(lambda) if lambda.params.len() == 1 => {
-                name = lambda.params[0].clone();
+            Written::Lambda(lambda) => {
+                name = lambda.item_name()?.clone();
                 lambda.value.clone()
             }
 

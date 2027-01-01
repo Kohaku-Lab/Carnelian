@@ -10,7 +10,10 @@ use crate::program::{self, ExprKind, Passing, VarId};
 use crate::source::Span;
 use crate::syntax::tree::{Arg, Expr, ExprKind as Written, Name};
 use crate::syntax::write_value;
-use crate::types::short;
+use crate::types::{short, Type};
+
+/// The first argument position, temporary and source of a tuple expansion.
+type Group = (usize, VarId, program::Expr);
 
 /// The additional arguments in each of the two collections.
 #[derive(Default)]
@@ -38,7 +41,8 @@ impl Checker {
         let name = short(&key.1);
         let mut extra = Extras::default();
         let mut bound = Vec::new();
-        let args = expanded(args);
+        let mut args = expanded(args);
+        let groups = self.positional_slots(&mut args, head, name, span);
         let positional = args.iter().take_while(|arg| !named(arg)).count();
         self.positions(name, head, &args[..positional], &mut extra, &mut bound);
         self.keywords(name, head, &args[positional..], &mut extra, &mut bound);
@@ -56,7 +60,30 @@ impl Checker {
         if dynamic {
             check_options(head, &mut given);
         }
+        if !groups.is_empty() {
+            self.hold_groups(&mut given, groups, span);
+        }
         given
+    }
+
+    /// Evaluate each spread after preceding arguments and before any later ones.
+    fn hold_groups(&mut self, given: &mut Given, groups: Vec<Group>, span: Span) {
+        let mut start = 0;
+        for (at, var, source) in groups {
+            let Type::Tuple(parts) = &source.ty else { continue };
+            for i in 0..parts.len() {
+                self.names.remove(&format!("spread.{var}.item{i}"));
+            }
+
+            for part in given.args.iter_mut().take(at).skip(start) {
+                if !matches!(part.kind, ExprKind::Lend(_) | ExprKind::Local(_)) {
+                    given.waiting.push(self.save_argument("item", part, false));
+                }
+            }
+            start = at + parts.len();
+            given.waiting.push((var, source));
+        }
+        given.waiting.sort_by_key(|(_, e)| (e.span == span, e.span.start));
     }
 
     /// Keeps effects in call order even when named arguments alternate with extra options.

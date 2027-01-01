@@ -106,10 +106,14 @@ fn is_open(program: &Program, name: &str) -> bool {
     let is_added =
         program.added.iter().any(|one| one.key == class && one.methods.iter().any(is_it));
 
+    // A getter has no other parameters whose ABI must agree across implementations.
+    // On a concrete class we can prove whether that implementation keeps its receiver.
     let mut all = program.all_functions().filter(|(one, of)| is_it(one) && *of == Some(class));
     is_added
         || program.traits.iter().any(|one| one.name == class)
-        || all.any(|(one, _)| one.contract.is_some())
+        || all.any(|(one, _)| {
+            one.contract.is_some() && one.method_kind != crate::program::MethodKind::Property
+        })
 }
 
 /// The slots of what somebody has after these steps.

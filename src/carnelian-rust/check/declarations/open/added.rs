@@ -45,7 +45,7 @@ impl Checker {
 
         for method in &one.methods {
             let (name, span) = (&method.name.text, method.name.span);
-            if method.method_kind != crate::program::MethodKind::Instance {
+            if !method.method_kind.on_instance() {
                 let mark = match method.method_kind {
                     crate::program::MethodKind::Static => "@staticmethod",
                     _ => "@classmethod",

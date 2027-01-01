@@ -12,13 +12,22 @@ use crate::types::Type;
 impl Checker {
     /// A value as a list: a list itself, or a new one of the items of something else.
     pub fn as_list(&mut self, value: &tree::Expr) -> Expr {
+        self.list_items(value, false)
+    }
+
+    /// A collection for list construction or for a starred group.
+    pub(in crate::check::values::collections) fn list_items(
+        &mut self,
+        value: &tree::Expr,
+        spread: bool,
+    ) -> Expr {
         if let tree::ExprKind::Generator(one) = &value.kind {
             let span = value.span;
             let (kind, ty) = self.comprehension(one, None, span);
             return Expr { kind, ty, span };
         }
 
-        let (source, part) = self.source(value);
+        let (source, part) = self.item_source(value, spread);
         let source = match source {
             Source::List(list) => return list,
             other => other,

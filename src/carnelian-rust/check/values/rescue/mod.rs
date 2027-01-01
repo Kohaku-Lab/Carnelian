@@ -31,6 +31,19 @@ impl Checker {
         self.rescues.last().is_some_and(|frame| matches!(frame.how, Rescue::Stop))
     }
 
+    /// Whether the nearest handler consumes the failure without asking for its payload.
+    pub fn ignores_error(&self, name: &str) -> bool {
+        if let Some(frame) = self.rescues.last() {
+            return matches!((&frame.how, frame.exit), (Rescue::Pass, Exit::Try(_)));
+        }
+        self.catching_site(name).is_some_and(|at| {
+            let handler = &self.tries[at];
+            handler.ignores_error
+                && !handler.catches.iter().any(|caught| caught == name)
+                && !self.tries[at + 1..].iter().any(|inner| inner.has_finally)
+        })
+    }
+
     /// Marks the innermost `or raise` / `or stop` frame as used after reporting a failing callable.
     pub fn mark_rescue_used(&mut self) {
         if let Some(frame) = self.rescues.last_mut() {
@@ -231,7 +244,17 @@ impl Checker {
     /// An error or a cause, evaluated independently of the surrounding rescue.
     pub fn error_value(&mut self, written: &tree::Expr, word: &str) -> Option<ErrorValue> {
         let outside = std::mem::take(&mut self.rescues);
-        let value = self.value(written);
+        let value = match written.name() {
+            Some(name)
+                if !self.names.contains_key(name) && self.errors.contains(&self.full(name)) =>
+            {
+                let kind =
+                    tree::ExprKind::Call { callee: Box::new(written.clone()), args: Vec::new() };
+                self.value(&tree::Expr { kind, span: written.span })
+            }
+            _ => self.value(written),
+        };
+
         self.rescues = outside;
         let name = self.exception_name(&value.ty);
 
@@ -270,10 +293,4 @@ fn is_word(value: &tree::Expr, word: &str) -> bool {
         }
         _ => false,
     }
-}
-
-/// Names in words.
-fn list(names: &[String]) -> String {
-    let names: Vec<String> = names.iter().map(|name| format!("`{}`", said(name))).collect();
-    names.join(" or ")
 }

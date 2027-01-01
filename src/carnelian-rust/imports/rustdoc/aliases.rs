@@ -197,7 +197,7 @@ pub(super) fn failure(
         Ok(Shape::Nothing) if error.only().0 == "tuple" => {
             Ok((value, Some(crate::imports::UNIT_ERROR.to_owned()), Vec::new()))
         }
-        _ => Err("it fails with an error that is no type of a crate".to_owned()),
+        _ => Ok((value, Some(crate::imports::IGNORED_ERROR.to_owned()), Vec::new())),
     }
 }
 

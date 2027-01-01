@@ -29,11 +29,20 @@ def test_whole_values(package: Path):
     """Clone panics; the method, ordinary input and optional must all receive originals."""
     code = HEADER + WRAPPERS + """
 
+def build() -> Parcel:
+    return Parcel(3)
+
+
 def routed(x: Parcel, first: bool) -> int:
     if first:
         return outer(x)
-    else:
-        return plain(x)
+    return plain(x)
+
+
+def recurse(x: Parcel, n: int) -> int:
+    if n == 0:
+        return outer(x)
+    return recurse(x, n - 1)
 
 
 def present(x: Parcel | None) -> int:
@@ -48,12 +57,13 @@ def main():
     for n in range(3):
         item = Parcel(n)
         print(plain(item))
-    print(maybe(None), maybe(Parcel(4)))
+    print(maybe(None), maybe(Parcel(4)), outer(build()))
     print(routed(Parcel(5), True), routed(Parcel(5), False), present(Parcel(6)))
+    print(recurse(Parcel(7), 2))
 """
     ran = execute(package, code)
     assert ran.returncode == 0, ran.stderr
-    assert ran.stdout.splitlines() == ["1 3", "0", "1", "2", "0 4", "7 5 6"]
+    assert ran.stdout.splitlines() == ["1 3", "0", "1", "2", "0 4 5", "7 5 6", "9"]
 
 
 def test_where_the_value_is_needed(package: Path):
@@ -91,6 +101,38 @@ def main():
     source.write_text(call + "    x.reset()\n", encoding="utf8")
     ran = check(package, "src/main.crn")
     assert ran.returncode == 1 and "outer(x)" in ran.stderr and "add" in ran.stderr, ran.stderr
+
+
+def test_result_kept_by_a_mutable_argument(package: Path):
+    """A new parcel that left through an argument is not exclusive, even through another file."""
+    source = package / "src/main.crn"
+    helpers = package / "src/keepers.crn"
+    for ty, put, empty in [
+        ("list[Parcel]", "bag.append(p)", "[]"),
+        ("dict[str, Parcel]", 'bag["p"] = p', "{}"),
+    ]:
+        factory = f"""def store(mutable bag: {ty}) -> Parcel:
+    p = Parcel(9)
+    {put}
+    return p
+
+
+def forward(mutable bag: {ty}) -> Parcel:
+    return store(bag)
+
+
+"""
+        local = HEADER + WRAPPERS + "\n\n" + factory
+        helpers.write_text(local, encoding="utf8")
+        imported = HEADER + "from .keepers import outer, store, forward\n\n\n"
+        for prefix in (local, imported):
+            for make in ("store", "forward"):
+                call = f"outer({make}(bag))"
+                body = f"def main():\n    bag: {ty} = {empty}\n    print({call})\n"
+                source.write_text(prefix + body, encoding="utf8")
+                ran = check(package, "src/main.crn")
+                assert ran.returncode == 1 and call in ran.stderr, ran.stderr
+                assert "`add` needs the original" in ran.stderr, ran.stderr
 
 
 def test_non_clone_parameter(package: Path, monkeypatch):

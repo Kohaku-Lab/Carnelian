@@ -112,7 +112,7 @@ fn attr_of(class: Option<&str>, kind: MethodKind) -> Option<&'static str> {
         (true, _) => Some("#[pyo3::pyfunction]"),
         (false, MethodKind::Static) => Some("#[staticmethod]"),
         (false, MethodKind::Class) => Some("#[classmethod]"),
-        (false, MethodKind::Instance) => None,
+        (false, MethodKind::Instance | MethodKind::Property) => None,
     }
 }
 
@@ -122,6 +122,7 @@ fn mark_of(one: &PyFunction, class: Option<&str>) -> Option<String> {
         (None, _) | (Some(_), MethodKind::Static) => None,
         (Some(_), MethodKind::Class) => Some("$cls"),
         (Some(_), MethodKind::Instance) => Some("$self"),
+        (Some(_), MethodKind::Property) => return Some(format!("#[getter({:?})]", one.name)),
     };
     let mark = callable(one, me);
 
@@ -155,7 +156,7 @@ fn head(one: &PyFunction, is_method: bool) -> String {
 
         (true, MethodKind::Instance) if one.on_handle => Some("&self".to_owned()),
         (true, MethodKind::Instance) if one.changes => Some("&mut self".to_owned()),
-        (true, MethodKind::Instance) => Some("&self".to_owned()),
+        (true, MethodKind::Instance | MethodKind::Property) => Some("&self".to_owned()),
     };
 
     // The interpreter, where an error or an object is made.

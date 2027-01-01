@@ -20,6 +20,29 @@ class Seat:
 call methods, pass `self` to a function or return early. An `__init__` that declares `raise` makes construction
 itself a [call that can fail](errors.md).
 
+### Read-only properties
+
+```python
+class Rectangle:
+    width: int
+    height: int
+
+    @property
+    def area(self) -> int:
+        return self.width * self.height
+```
+
+Read `r.area`, not `r.area()`. Every read calls the getter again. After `r.width = 5`, the next
+read uses the new width. To test an optional result and use that same result, give it a name first.
+A property is not storage: it has no setter, and its result cannot stand for a writable place.
+
+A getter takes only a read-only `self` and returns a value. It can update a local total or append to
+a list it creates. It cannot change `self` or any object reached through it, even under another name.
+Use an ordinary method to make such changes, raise, await or yield. An out-of-range subscript or
+arithmetic overflow still stops the program.
+A trait can require a property, and a subclass can override one and read `super().area`. Python sees
+the same read-only property, including in the generated type stub.
+
 ### Static and class methods
 
 ```python

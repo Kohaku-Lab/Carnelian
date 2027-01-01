@@ -66,7 +66,9 @@ fn say(mut wrong: Vec<String>, count: usize) {
 }
 
 /// The words that say something only where they stand, and are names elsewhere.
-const WORDS: [&str; 19] = [
+const WORDS: &[&str] = &[
+    "match",
+    "case",
     "Iterator",
     "fallback",
     "together",
@@ -82,6 +84,7 @@ const WORDS: [&str; 19] = [
     "@derive",
     "@staticmethod",
     "@classmethod",
+    "@property",
     "export",
     "to",
     "python",

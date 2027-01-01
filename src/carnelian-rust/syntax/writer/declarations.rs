@@ -128,7 +128,8 @@ fn class(one: &Class) -> String {
 /// A trait with the heads of what it needs, and the methods that it brings along.
 fn contract(one: &Trait) -> String {
     let doc = one.doc.iter().map(|text| doc(text, 1)).collect();
-    let needed = one.needed.iter().map(|method| format!("    {}\n", head(method)));
+    let needed =
+        one.needed.iter().map(|m| format!("{}    {}\n", marker(m.method_kind, "    "), head(m)));
 
     let methods: Vec<String> = one.methods.iter().map(|method| function(method, 1)).collect();
     let parts = [doc, needed.collect::<String>(), methods.join("\n")];
@@ -173,10 +174,8 @@ fn enumeration(one: &Enum) -> String {
 
     let variants = one.variants.iter().map(|variant| {
         let parts: Vec<String> = variant.parts.iter().map(param).collect();
-        let parts = match parts.is_empty() {
-            true => String::new(),
-            false => format!("({})", parts.join(", ")),
-        };
+        let parts =
+            if parts.is_empty() { String::new() } else { format!("({})", parts.join(", ")) };
         format!("    {}{parts}\n", variant.name.text)
     });
     let methods: Vec<String> = one.methods.iter().map(|method| function(method, 1)).collect();
@@ -187,14 +186,15 @@ fn enumeration(one: &Enum) -> String {
     format!("enum {}:\n{}", one.name.text, parts.join("\n"))
 }
 
+/// The marker above a method or trait declaration.
+fn marker(kind: MethodKind, space: &str) -> String {
+    kind.mark().map(|mark| format!("{space}{mark}\n")).unwrap_or_default()
+}
+
 /// A function with its body, `deep` steps from the left edge.
 pub fn function(one: &Function, deep: usize) -> String {
     let space = "    ".repeat(deep);
-    let mark = match one.method_kind {
-        MethodKind::Instance => String::new(),
-        MethodKind::Static => format!("{space}@staticmethod\n"),
-        MethodKind::Class => format!("{space}@classmethod\n"),
-    };
+    let mark = marker(one.method_kind, &space);
     let doc: String = one.doc.iter().map(|text| doc(text, deep + 1)).collect();
     let marks: String =
         one.decorators.iter().map(|name| format!("{space}@{}\n", name.text)).collect();

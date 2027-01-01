@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::values::atoms::number_of;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind};
+use crate::program::{Expr, ExprKind, Role, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
@@ -29,6 +29,9 @@ impl Checker {
             return self.broken();
         }
 
+        if parts.iter().any(|p| matches!(p.kind, tree::ExprKind::Unpacked { .. })) {
+            return self.tuple_expansion(parts, wanted, span);
+        }
         self.fits_in_tuple(parts.len(), span);
 
         // Each part may know what it has to be.
@@ -52,6 +55,147 @@ impl Checker {
         }
         let ty = Type::Tuple(parts.iter().map(|part| part.ty.clone()).collect());
         (ExprKind::Tuple(parts), ty)
+    }
+
+    /// The projections of a tuple evaluated once at its written position.
+    pub fn tuple_slots(&mut self, source: Expr, waiting: &mut Vec<(VarId, Expr)>) -> Vec<Expr> {
+        let span = source.span;
+        let Type::Tuple(parts) = &source.ty else {
+            if source.ty != Type::Broken {
+                let message =
+                    format!("`*` needs a known number of items here, but this is {}", source.ty);
+                self.wrong_type(span, message, "give a tuple", "pair = (a, b)".into());
+            }
+            return Vec::new();
+        };
+
+        let var = self.variable("items", source.ty.clone(), Role::Waiting, span);
+        let values = parts
+            .iter()
+            .enumerate()
+            .map(|(at, ty)| {
+                let kind = ExprKind::Part { of: Box::new(self.local(var, span)), at };
+                Expr { kind, ty: ty.clone(), span }
+            })
+            .collect();
+        waiting.push((var, source));
+        values
+    }
+
+    /// Static positional expansion for a call. Bind each projected slot for the normal argument checker.
+    pub fn positional_slots(
+        &mut self,
+        args: &mut Vec<tree::Arg>,
+        head: &crate::check::checker::Head,
+        name: &str,
+        span: Span,
+    ) -> Vec<(usize, VarId, Expr)> {
+        let count = head.params.iter().take_while(|p| p.passing == tree::Passing::Either).count();
+        let collects = head.params.iter().any(|p| p.passing == tree::Passing::Args);
+        let mut waiting = Vec::new();
+        let mut at = 0;
+
+        while at < args.len() {
+            if at >= count && collects {
+                break;
+            }
+            let tree::ExprKind::Unpacked { dict: false, value } = &args[at].value.kind else {
+                at += 1;
+                continue;
+            };
+
+            let place = value.span;
+            let source = self.value(value);
+            if !matches!(source.ty, Type::Tuple(_)) {
+                at += 1;
+                continue;
+            }
+
+            let mut held = vec![];
+            let slots = self.tuple_slots(source, &mut held);
+            let Some((var, source)) = held.pop() else {
+                at += 1;
+                continue;
+            };
+            waiting.push((at, var, source));
+            let n = slots.len();
+
+            let items = slots.into_iter().enumerate().map(|(index, part)| {
+                let text = format!("spread.{var}.item{index}");
+                self.name_place(&tree::Name { text: text.clone(), span: place }, part);
+                let value = tree::Expr { kind: tree::ExprKind::Name(text), span: place };
+                tree::Arg { name: None, value }
+            });
+            args.splice(at..=at, items);
+            at += n;
+        }
+
+        if !waiting.is_empty() && !collects && args.iter().all(|arg| arg.name.is_none()) {
+            let required = head.params[..count].iter().filter(|p| p.default.is_none()).count();
+            self.expanded_count(name, span, required, count, args.len());
+        }
+        waiting
+    }
+
+    /// Report the difference in arity after expanding a statically known tuple.
+    fn expanded_count(&mut self, name: &str, span: Span, least: usize, most: usize, n: usize) {
+        if (least..=most).contains(&n) {
+            return;
+        }
+        let (delta, why) = if n > most { (n - most, "too many") } else { (least - n, "too few") };
+        let word = if delta == 1 { "argument" } else { "arguments" };
+        self.wrong(
+            Kind::Type,
+            span,
+            format!("`{name}` gets {delta} {why} positional {word} after expansion"),
+        );
+    }
+
+    /// A tuple with each expansion evaluated between its surrounding elements.
+    fn tuple_expansion(
+        &mut self,
+        parts: &[tree::Expr],
+        wanted: Option<&Type>,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let mut waiting = Vec::new();
+        let mut values = Vec::new();
+        for part in parts {
+            if let tree::ExprKind::Unpacked { value, .. } = &part.kind {
+                let source = self.value(value);
+                let slots = self.tuple_slots(source, &mut waiting);
+                values.extend(slots);
+            } else {
+                let expected = match wanted {
+                    Some(Type::Tuple(types)) => types.get(values.len()),
+                    _ => None,
+                };
+
+                let value = self.value_as(part, expected);
+                let value = self.fit(value, expected.unwrap_or(&Type::Broken));
+                let var = self.variable("item", value.ty.clone(), Role::Waiting, part.span);
+                waiting.push((var, value));
+                values.push(self.local(var, part.span));
+            }
+        }
+
+        self.fits_in_tuple(values.len(), span);
+        if values.is_empty() || self.missing_value(&values, "tuple") {
+            return self.broken();
+        }
+        for item in &values {
+            if item.ty.foreign().is_some() {
+                self.can_keep(&item.ty, item.span);
+            }
+        }
+
+        let ty = Type::Tuple(values.iter().map(|item| item.ty.clone()).collect());
+        let mut kind = ExprKind::Tuple(values);
+        for (var, value) in waiting.into_iter().rev() {
+            let body = Box::new(Expr { kind, ty: ty.clone(), span });
+            kind = ExprKind::Hold { var, value: Box::new(value), body };
+        }
+        (kind, ty)
     }
 
     /// A stored tuple with its `None` slots fitted to the corresponding optional types.

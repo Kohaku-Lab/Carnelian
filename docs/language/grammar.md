@@ -2,7 +2,8 @@
 
 `"def"` is written as it stands, `[ a ]` may be missing, `{ a }` comes any number of times, and
 `a | b` is one of the two. `NEWLINE` ends a line that says something; `INDENT` and `DEDENT` begin
-and end deeper lines. `NAME` is a word that is no keyword.
+and end deeper lines. `NAME` is a word that is no keyword. `match` and `case` are names except
+where they introduce a matching block or one of its arms.
 
 `INT` is decimal digits, or digits in the base given by `0x`, `0o` or `0b`. Only zero may have leading zeros
 in decimal. `FLOAT` has a point with digits on at least one side, an exponent (`e` or `E`, optional sign,
@@ -42,16 +43,17 @@ enum      = [ derive ] "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] enum-memb
 enum-member = variant | NAME "=" values NEWLINE | class-method ;
 variant   = NAME [ "(" variable { "," variable } [ "," ] ")" ] NEWLINE ;
 class     = [ derive ] ( "class" | "struct" ) NAME [ generics ] [ "(" type { "," type } ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
-member    = "pass" NEWLINE | variable NEWLINE | NAME "=" values NEWLINE | class-method ;
+member    = empty NEWLINE | variable NEWLINE | NAME "=" values NEWLINE | class-method ;
 trait     = "trait" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] promise { promise } { method } DEDENT ;
-implement = "implement" type ":" NEWLINE INDENT ( "pass" NEWLINE | class-method { class-method } ) DEDENT
-          | "implement" type "for" type ":" NEWLINE INDENT ( "pass" NEWLINE | method { method } ) DEDENT ;
+implement = "implement" type ":" NEWLINE INDENT ( empty NEWLINE | class-method { class-method } ) DEDENT
+          | "implement" type "for" type ":" NEWLINE INDENT ( empty NEWLINE | method { method } ) DEDENT ;
 class-method = method
              | "@staticmethod" NEWLINE function
              | "@classmethod" NEWLINE [ "async" ] "def" NAME [ generics ] "(" "cls" [ "," parameter { "," parameter } ] ")" head body ;
 method    = promised body ;
 promise   = promised NEWLINE ;
-promised  = [ "async" ] "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameters ] ")" head ;
+promised  = [ "async" ] "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameters ] ")" head
+          | "@property" NEWLINE "def" NAME "(" "self" ")" "->" result ;
 
 function  = { decorator } [ "async" ] "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
 decorator = "@" NAME NEWLINE ;
@@ -73,15 +75,19 @@ body      = ":" ( NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "r
                 | line NEWLINE ) ;
 block     = ":" ( NEWLINE INDENT statement { statement } DEDENT | line NEWLINE ) ;
 statement = line NEWLINE | flow | inner | taker "match" value ":" NEWLINE INDENT found { found } DEDENT ;
-inner     = [ "async" ] "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
-open      = NAME | parameter ;
+inner     = [ "async" ] "def" NAME [ generics ] "(" [ inner-params [ "," ] ] ")" head body ;
+inner-params = open { "," open } [ "," inner-star ] | inner-star ;
+inner-star = "**" NAME [ ":" type ] | "*" ( NAME [ ":" type ] | "," open ) { "," open } [ "," "**" NAME [ ":" type ] ] ;
+open      = NAME [ "=" value ] | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;
-line      = "pass" | "break" | "continue" | "return" [ values ] | "yield" values | "raise" [ value [ "from" value ] ]
+empty     = "pass" | "..." ;
+line      = empty | "break" | "continue" | "return" [ values ] | "yield" ( values | "from" value )
+          | "raise" [ value [ "from" value ] ]
           | "del" deletions | "assert" value [ "," value ]
-          | NAME ":" type "=" values | targets "=" { targets "=" } values
+          | NAME ":" type [ "=" values ] | targets "=" { targets "=" } values
           | target update value | value ;
-values    = value { "," value } ;
+values    = value | list-part "," [ list-part { "," list-part } [ "," ] ] ;
 target    = NAME | part "." NAME | part place ;
 destination = target | "(" targets ")" | "[" targets "]" ;
 targets   = destination { "," destination } [ "," ] | starred ;
@@ -113,7 +119,10 @@ value     = handled ;
 handled   = choice { rescue } ;
 rescue    = "or" "raise" [ part ] | "or" "stop" | "fallback" ( choice | "pass" ) ;
 choice    = either [ "if" either "else" choice ] | lambda ;
-lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
+lambda    = "lambda" [ lambda-params [ "," ] ] ":" value ;
+lambda-params = untyped { "," untyped } [ "," lambda-star ] | lambda-star ;
+lambda-star = "**" NAME | "*" ( NAME | "," untyped ) { "," untyped } [ "," "**" NAME ] ;
+untyped   = NAME [ "=" value ] ;
 either    = both { "or" both } ;
 both      = inverse { "and" inverse } ;
 inverse   = compared | "not" inverse ;
@@ -139,12 +148,12 @@ atom      = INT | FLOAT | text | TEMPLATE | bytes | "True" | "False" | "None" | 
           | tuple | list | dict | set | "(" value each ")" | "(" NAME ":=" value ")" ;
 text      = ( TEXT | FORMAT ) { TEXT | FORMAT } ;
 bytes     = BYTES { BYTES } ;
-tuple     = "(" value "," [ value { "," value } [ "," ] ] ")" ;
+tuple     = "(" list-part "," [ list-part { "," list-part } [ "," ] ] ")" ;
 list      = "[" [ list-part { "," list-part } [ "," ] ] "]" | "[" value [ "together" ] each "]" ;
 list-part = [ "*" ] value ;
 dict      = "{" [ dict-part { "," dict-part } [ "," ] ] "}" | "{" entry each "}" ;
 dict-part = "**" value | entry ;
-set       = "{" value { "," value } [ "," ] "}" | "{" value each "}" ;
+set       = "{" list-part { "," list-part } [ "," ] "}" | "{" value each "}" ;
 entry     = value ":" value ;
 each      = clause { clause } ;
 clause    = "for" targets "in" either { rescue } { "if" either { rescue } } ;

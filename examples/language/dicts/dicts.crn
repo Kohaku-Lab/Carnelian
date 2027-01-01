@@ -27,13 +27,11 @@ def cheaper(prices: dict[str, float], limit: float) -> dict[str, float]:
     return {name: price for name, price in prices.items() if price < limit}
 
 
-# A list for each key puts things into groups.
+# A list for each key puts things into groups. `setdefault` puts an empty one there at first.
 def by_length(words: list[str]) -> dict[int, list[str]]:
     groups = {}
     for word in words:
-        if len(word) not in groups:
-            groups[len(word)] = []
-        groups[len(word)].append(word)
+        groups.setdefault(len(word), []).append(word)
     return groups
 
 

@@ -51,6 +51,11 @@ impl Checker {
             return self.no_class_method(owner, name, written.args);
         };
 
+        if head.method_kind == MethodKind::Property {
+            let why = format!("`{}` is a property of an object, not the class", name.text);
+            self.wrong_type(name.span, why, "read it on an object", format!("one.{}", name.text));
+            return self.not_called(written.args);
+        }
         if head.method_kind == MethodKind::Instance {
             let short_name = short(owner);
             let message = format!("`{}` belongs to each `{short_name}`, not the class", name.text);
@@ -107,7 +112,7 @@ impl Checker {
             .methods
             .iter()
             .filter_map(|((of, m), h)| {
-                (of == owner && h.method_kind != MethodKind::Instance).then_some(m.clone())
+                (of == owner && !h.method_kind.on_instance()).then_some(m.clone())
             })
             .collect();
 

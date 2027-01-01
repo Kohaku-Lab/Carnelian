@@ -151,19 +151,21 @@ fn method_lines<'a>(methods: impl Iterator<Item = &'a PyFunction>, of: &str) -> 
         if lines.ends_with("\"\"\"\n") {
             lines.push('\n');
         }
+        if let Some(mark) = method.method_kind.mark() {
+            lines += &format!("    {mark}\n");
+        }
+
         match method.method_kind {
-            MethodKind::Instance => lines += &function(method, 1, Some("self"), Some(of)),
-            MethodKind::Static => {
-                lines += "    @staticmethod\n";
-                lines += &function(method, 1, None, Some(of));
+            MethodKind::Instance | MethodKind::Property => {
+                lines += &function(method, 1, Some("self"), Some(of));
             }
+            MethodKind::Static => lines += &function(method, 1, None, Some(of)),
 
             MethodKind::Class => {
                 let mut cls = "cls".to_owned();
                 while method.params.iter().any(|p| p.python() == cls) {
                     cls.insert(0, '_');
                 }
-                lines += "    @classmethod\n";
                 lines += &function(method, 1, Some(&cls), Some(of));
             }
         }

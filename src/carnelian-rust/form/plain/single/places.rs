@@ -2,7 +2,7 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, StmtKind};
-use crate::homes::{Home, Layer};
+use crate::homes::{Held, Home, Layer};
 use crate::layout;
 use crate::steps::{Line, Link, Place, Slot};
 use crate::types::Type;
@@ -31,14 +31,14 @@ impl Plain<'_> {
                 self.part_changed(place.root, link)
             }
             [link] if self.cells.contains_key(&into) => self.seen(place.root, link),
-            [link] => self.read(into, place.root, link),
+            [link] => self.read(into, place.root, link, line.number),
             _ => self.no_rust("a place further in"),
         };
         self.fill(into, value)
     }
 
     /// What one step inside of a slot is, as `into` has it.
-    fn read(&mut self, into: Slot, root: Slot, link: &Link) -> Expr {
+    fn read(&mut self, into: Slot, root: Slot, link: &Link, step: usize) -> Expr {
         let line = self.places.line(self.span);
 
         match link {
@@ -79,9 +79,9 @@ impl Plain<'_> {
                 let found = self.help(Helper::Entry, vec![of, key, line]);
                 self.part(into, found)
             }
-
-            // Somebody else may have taken it away since the program asked.
-            Link::Known => self.known_part(root, into, line),
+            Link::Known => {
+                self.known_part(root, into, line, self.homes.held[step][0].1 == Held::Move)
+            }
         }
     }
 
@@ -125,7 +125,7 @@ impl Plain<'_> {
     }
 
     /// The part of a union or option after a successful test.
-    fn known_part(&mut self, root: Slot, into: Slot, line: Expr) -> Expr {
+    fn known_part(&mut self, root: Slot, into: Slot, line: Expr, moves: bool) -> Expr {
         if let Some(one) = self.body.slots[root].ty.union() {
             let name = layout::type_name(&one.name);
             let tag = layout::variant_name(&self.body.slots[into].ty.tag());
@@ -147,8 +147,7 @@ impl Plain<'_> {
         let nothing = Box::new(self.help(Helper::Nothing, vec![line]));
         let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
         let of = self.inside(root);
-
-        if self.body.slots[into].ty.is_plain() {
+        if moves || self.body.slots[into].ty.is_plain() {
             return of.method("unwrap_or_else", vec![otherwise]);
         }
         let found = of.method("as_ref", vec![]).method("unwrap_or_else", vec![otherwise]);

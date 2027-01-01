@@ -116,10 +116,7 @@ impl Checker {
             && name.starts_with("__")
             && name.ends_with("__")
         {
-            let mark = match method.method_kind {
-                MethodKind::Static => "@staticmethod",
-                _ => "@classmethod",
-            };
+            let mark = method.method_kind.mark().unwrap_or_default();
 
             let message = format!("`{name}` cannot have `{mark}`");
             self.wrong_type(
@@ -134,7 +131,7 @@ impl Checker {
         match method.method_kind {
             MethodKind::Static => self.static_receiver(method),
             MethodKind::Class => self.class_receiver(method),
-            MethodKind::Instance => self.instance_receiver(method),
+            MethodKind::Instance | MethodKind::Property => self.instance_receiver(method),
         }
     }
 

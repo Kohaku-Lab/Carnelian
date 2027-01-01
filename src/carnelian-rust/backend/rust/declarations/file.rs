@@ -166,7 +166,9 @@ fn types(out: &mut Rust, module: &Module) {
             if module.needs.copies_deeply && one.is_copied {
                 super::classes::apart::of_enum(out, one);
             }
-            abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
+
+            let text = has_open_text && one.is_shown;
+            abilities(out, &one.abilities, None, text, module.parents.as_ref());
         }
         debug(out, &one.can, ("", one.name.clone()), one.span);
     }
@@ -254,11 +256,18 @@ fn answers(out: &mut Rust, module: &Module, one: &Struct, has_open_text: bool) {
         equal_in_place(out, &asked, &one.data);
         asked.says_equal = false;
     }
+
     if one.is_open {
-        abilities(out, &asked.only_contracts(&one.exact), false, module.parents.as_ref());
+        abilities(
+            out,
+            &asked.only_contracts(&one.exact),
+            Some(one),
+            false,
+            module.parents.as_ref(),
+        );
         (asked.contracts, asked.says_equal, asked.is_kin) = (Vec::new(), false, true);
     }
-    abilities(out, &asked, has_open_text && one.is_shown, module.parents.as_ref());
+    abilities(out, &asked, Some(one), has_open_text && one.is_shown, module.parents.as_ref());
 
     open(out, one);
     member(out, one, is_copied);

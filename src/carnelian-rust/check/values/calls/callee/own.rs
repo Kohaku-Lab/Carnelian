@@ -153,15 +153,27 @@ impl Checker {
 
     /// A method can use a fresh receiver while computing a result.
     pub fn method_receiver(&mut self, of: &Expr, gives: &Type) -> bool {
-        *gives != Type::None && of.is_temporary() || self.need_place(of)
+        if *gives != Type::None && of.is_temporary() {
+            !self.property_write(of)
+        } else {
+            self.need_place(of)
+        }
     }
 
     /// Whether a value that is to be changed has a place. If not, that is said.
     pub fn need_place(&mut self, of: &Expr) -> bool {
+        if self.property_write(of) {
+            return false;
+        }
         if of.is_place() || of.ty == Type::Broken {
             return of.is_place();
         }
 
+        self.explain_fixed_value(of)
+    }
+
+    /// Constants have names, but not writable places.
+    fn explain_fixed_value(&mut self, of: &Expr) -> bool {
         let mut root = of;
         while let Some(above) = root.part_of() {
             root = above;

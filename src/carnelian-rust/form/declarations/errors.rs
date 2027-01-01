@@ -250,6 +250,7 @@ pub fn imported_errors(
 /// An imported error type or the name of a class declared here.
 fn error_type(program: &Program, name: &str) -> String {
     match name {
+        crate::imports::IGNORED_ERROR => "()".to_owned(),
         "IoError" => "std::io::Error".to_owned(),
         "ParseError" => "crn::ParseError".to_owned(),
         _ => program.imports.get(name).cloned().unwrap_or_else(|| {

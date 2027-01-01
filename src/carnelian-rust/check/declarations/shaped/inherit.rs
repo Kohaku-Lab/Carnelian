@@ -197,7 +197,7 @@ fn needed_above(
     found: &mut Vec<Function>,
 ) {
     for called in uses_super(&method.body) {
-        if method.method_kind != crate::syntax::tree::MethodKind::Instance {
+        if !method.method_kind.on_instance() {
             continue;
         }
         let Some((at, one, above)) = nearest(&called, line) else {
@@ -262,7 +262,7 @@ fn name_above(class: &Class, method: &str, line: &[&Class], at: usize) -> String
 
 /// The method with `self._gate_passes` for each `super().passes`.
 fn with_super(checker: &mut Checker, mut method: Function, line: &[&Class]) -> Function {
-    let is_instance = method.method_kind == crate::syntax::tree::MethodKind::Instance;
+    let is_instance = method.method_kind.on_instance();
     rewritten(&mut method.body, &mut |one: &mut Expr| {
         let ExprKind::Attribute { of, name } = &mut one.kind else {
             return;

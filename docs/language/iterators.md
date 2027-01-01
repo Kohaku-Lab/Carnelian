@@ -37,8 +37,8 @@ def lines(path: str) -> yield str raise IoError:
 ```
 
 Handle the error where you ask: `for line in lines(path) or raise:`, `next(g, None) or raise`,
-`list(g) or raise` or `g.close() or raise`. You can also use `or stop` or surround the request
-with `try`. An error that leaves the producer ends it and is delivered only once. Releasing the
+`list(g) or raise` or `g.close() or raise`. You can also use `or stop` or `fallback`, or surround the
+request with `try`. An error that leaves the producer ends it and is delivered only once. Releasing the
 last handle during a walk or `next` can also raise a cleanup error there. If the last handle
 simply goes out of scope or is replaced, a cleanup error goes to standard error instead.
 

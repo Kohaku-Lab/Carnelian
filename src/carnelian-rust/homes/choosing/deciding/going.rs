@@ -7,7 +7,7 @@ use crate::homes::choosing::uses::Want;
 use crate::homes::held::{Held, Kind, Layer};
 use crate::homes::reach::is_object;
 use crate::steps::Kind as SlotKind;
-use crate::steps::{Does, Slot, Step};
+use crate::steps::{Does, Link, Slot, Step};
 use crate::types::Type;
 
 impl Deciding<'_> {
@@ -134,12 +134,28 @@ impl Deciding<'_> {
         !place.path.is_empty() && self.body.slots[*into].is_part && is_changed
     }
 
+    /// The last use of an option can supply its payload without creating a second owner.
+    fn moves_payload(&self, line: usize, borrowing: &Borrowing) -> bool {
+        let Step::Name { into, place } = &self.lines[line].step else { return false };
+        let root = place.root;
+        matches!(place.path.as_slice(), [Link::Known])
+            && self.taken[*into]
+            && self.body.slots[*into].ty.foreign().is_some_and(|one| !one.is_copy)
+            && matches!(self.body.slots[root].ty, Type::Maybe(_))
+            && matches!(self.kinds[root], Kind::Shared | Kind::Value | Kind::Own)
+            && self.kinds[root] == self.kinds[*into]
+            && self.is_last(line, 0, root, borrowing)
+    }
+
     /// How each slot goes on at a line. A word that does not hold was refused before.
     pub(super) fn held(&self, line: usize, borrowing: &Borrowing) -> Vec<(Slot, Held)> {
         let wants = self.uses[line].wants.iter().enumerate();
         let how = |(at, (slot, want)): (usize, &(Slot, Want))| {
             if at == 0 && self.lends_a_part(line) {
                 return (*slot, Held::BorrowMut);
+            }
+            if at == 0 && self.moves_payload(line, borrowing) {
+                return (*slot, Held::Move);
             }
             (*slot, self.how(line, at, *slot, *want, borrowing).unwrap_or(Held::Lend))
         };

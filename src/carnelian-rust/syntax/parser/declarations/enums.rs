@@ -46,11 +46,7 @@ impl Parser {
         let method_kind = self.method_marks()?;
         if method_kind != MethodKind::Instance {
             if !self.starts_def() {
-                let mark = if method_kind == MethodKind::Static {
-                    "@staticmethod"
-                } else {
-                    "@classmethod"
-                };
+                let mark = method_kind.mark().unwrap_or_default();
                 return self.fail_here(format!("`{mark}` stands above `def`"));
             }
             return Ok(Member::Method(Box::new(Function { method_kind, ..self.function()? })));

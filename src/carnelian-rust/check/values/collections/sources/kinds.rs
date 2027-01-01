@@ -12,6 +12,11 @@ use crate::types::Type;
 impl Checker {
     /// What stands behind `in`, and what each item of it is.
     pub fn source(&mut self, source: &tree::Expr) -> (Source, Part) {
+        self.item_source(source, false)
+    }
+
+    /// A spread also accepts a fixed tuple of like items in place of a collection.
+    pub(super) fn item_source(&mut self, source: &tree::Expr, spread: bool) -> (Source, Part) {
         if let tree::ExprKind::Rescue { value, how } = &source.kind {
             if let Some(known) = self.rescued_source(value, how) {
                 return known;
@@ -21,7 +26,14 @@ impl Checker {
             return known;
         }
 
-        self.iteration_input(source, None).items(self, source, None)
+        let input = self.iteration_input(source, None);
+        match input {
+            super::Input::Value(of, false) if spread && matches!(of.ty, Type::Tuple(_)) => {
+                let list = self.tuple_list(of);
+                self.source_value(source, list, false, None)
+            }
+            other => other.items(self, source, None),
+        }
     }
 
     /// A source checked against a type hint and the caller's requirement on its items.
