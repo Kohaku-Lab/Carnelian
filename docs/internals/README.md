@@ -5,7 +5,7 @@
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/compiler-tall-dark.svg">
   <source media="(max-width: 600px)" srcset="../pictures/compiler-tall-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="../pictures/compiler-dark.svg">
-  <img src="../pictures/compiler-light.svg" width="100%" alt="The compiler in two levels. Outside, carnelian reads a program and the signatures of Rust crates and writes Rust, and cargo builds a program, a crate, a Python module or WebAssembly. Inside are six stages, syntax, check, steps, homes, form and backend, each with its parts, and the tables they look things up in.">
+  <img src="../pictures/compiler-light.svg" width="100%" alt="The compiler in two levels. Your program and Rust crates go into carnelian, which writes Rust for cargo. Inside are six stages, syntax, check, steps, homes, form and backend, with their parts and the tables they read. carnelian check ends after homes.">
 </picture>
 </p>
 
@@ -19,18 +19,7 @@ Each stage is a module of `src/carnelian-rust/`, and one may use only those abov
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/function-tall-dark.svg">
   <source media="(max-width: 600px)" srcset="../pictures/function-tall-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="../pictures/function-dark.svg">
-  <img src="../pictures/function-light.svg" width="100%" alt="The function heal as each stage hands it on: three lines, their types, sixteen steps, how each thing is held, a line of Rust for each step, and the same as a for loop of four lines. A text in the place of 5 ends with a message at the check, and a missing mutable at homes.">
-</picture>
-</p>
-
-### What stands between the stages
-
-<p>
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/data-tall-dark.svg">
-  <source media="(max-width: 600px)" srcset="../pictures/data-tall-light.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="../pictures/data-dark.svg">
-  <img src="../pictures/data-light.svg" width="100%" alt="What stands between the stages: the steps of a function, the places they name, the contract of each operation, and the kinds, which say how a thing goes to a step.">
+  <img src="../pictures/function-light.svg" width="100%" alt="One loop as each stage sees it: a tree, the same tree with types, a circle of steps, pointers to players, 21 lines of Rust that become 6, and a .rs and a .pyi file.">
 </picture>
 </p>
 

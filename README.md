@@ -44,7 +44,7 @@ Cargo project, and it can call many crates without a binding. There are no lifet
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/pictures/one-module-tall-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/pictures/one-module-tall-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/one-module-dark.svg">
-  <img src="docs/pictures/one-module-light.svg" width="100%" alt="One file, shop.crn. It uses Rust crates, the standard library, and Rust that you write, as in from rust.crate.model import Order. It becomes a program, a module of your Rust crate, a module for Python, or WebAssembly.">
+  <img src="docs/pictures/one-module-light.svg" width="100%" alt="One .crn file uses Rust crates, the standard library and your own Rust. It becomes a program, a Rust crate, a Python module or WebAssembly.">
 </picture>
 </p>
 
@@ -210,22 +210,22 @@ writes the Rust for it.
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/pictures/compiler-tall-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/pictures/compiler-tall-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/compiler-dark.svg">
-  <img src="docs/pictures/compiler-light.svg" width="100%" alt="The compiler in two levels. Outside, carnelian reads a program and the signatures of Rust crates and writes Rust, and cargo builds a program, a crate, a Python module or WebAssembly. Inside are six stages, syntax, check, steps, homes, form and backend, each with its parts, and the tables they look things up in.">
+  <img src="docs/pictures/compiler-light.svg" width="100%" alt="The compiler in two levels. Your program and Rust crates go into carnelian, which writes Rust for cargo. Inside are six stages, syntax, check, steps, homes, form and backend, with their parts and the tables they read. carnelian check ends after homes.">
 </picture>
 </p>
 
-The same way with one function in it. The stages have the same numbers:
+One loop, as each stage sees it:
 
 <p>
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/pictures/function-tall-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/pictures/function-tall-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/function-dark.svg">
-  <img src="docs/pictures/function-light.svg" width="100%" alt="The function heal as each stage hands it on: three lines, their types, sixteen steps, how each thing is held, a line of Rust for each step, and the same as a for loop of four lines. A text in the place of 5 ends with a message at the check, and a missing mutable at homes.">
+  <img src="docs/pictures/function-light.svg" width="100%" alt="One loop as each stage sees it: a tree, the same tree with types, a circle of steps, pointers to players, 21 lines of Rust that become 6, and a .rs and a .pyi file.">
 </picture>
 </p>
 
-[Inside the compiler](docs/internals/README.md) goes on from here, down to the single tables.
+[Inside the compiler](docs/internals/README.md) goes on from here.
 
 ## The Rust it becomes
 
@@ -287,7 +287,7 @@ pub fn top_names(users: &[UserRef], limit: i64) -> Vec<String> {
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/pictures/held-tall-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/pictures/held-tall-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/held-dark.svg">
-  <img src="docs/pictures/held-light.svg" width="100%" alt="Three ways to hold one object. Without a word, two names lead to the same object. With view, a function borrows it until it returns. With own, it moves to the function, and the first name has nothing left.">
+  <img src="docs/pictures/held-light.svg" width="100%" alt="Without a word, two names lead to the same object. With view, a function borrows it until it returns. With own, it moves to the function, and the first name has nothing left.">
 </picture>
 </p>
 
