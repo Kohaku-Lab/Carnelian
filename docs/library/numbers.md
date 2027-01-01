@@ -8,6 +8,7 @@
 |---|---|
 | `PI`, `E`, `TAU`, `inf`, `nan` | constants |
 | `floor(value)`, `ceil(value)`, `trunc(value)` | round down, up or towards zero to an `int` |
+| `trunc_div(a, b)` | integer division towards zero: `trunc_div(-7, 3)` is `-2`, while `-7 // 3` is `-3` |
 | `round_to(value, digits)` | `round(value, digits)` of Python |
 | `isclose(left, right, rel_tol=1e-9, abs_tol=0.0)` | compare within a tolerance |
 | `isnan(value)`, `isinf(value)`, `isfinite(value)` | test a float |

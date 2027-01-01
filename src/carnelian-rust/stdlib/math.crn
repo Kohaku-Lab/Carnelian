@@ -65,6 +65,14 @@ def trunc(value: float) -> int:
     return ceil(value) if value < 0.0 else floor(value)
 
 
+def trunc_div(a: int, b: int) -> int:
+    """The quotient of two integers rounded towards zero, without converting to float."""
+    quotient, remainder = divmod(a, b)
+    if remainder != 0 and (a < 0) != (b < 0):
+        return quotient + 1
+    return quotient
+
+
 def round_to(value: float, digits: int) -> float:
     """The value with so many digits behind the point, as `round(value, digits)` of Python.
 
