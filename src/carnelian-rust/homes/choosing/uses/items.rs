@@ -6,6 +6,7 @@ use crate::homes::choosing::ranges::Range;
 use crate::homes::choosing::touching::{reaches, with_slots};
 use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Kind, Layer};
+use crate::homes::is_object;
 use crate::steps::{Body, Does, Link, Slot, Step};
 use crate::types::Type;
 
@@ -81,4 +82,23 @@ fn field(of: &Deciding, item: Slot, line: usize) -> bool {
         _ => return false,
     };
     place.root == item && matches!(place.path.as_slice(), [Link::Field(_)])
+}
+
+/// What a function of the program wants from an argument, by its first line.
+pub fn given(body: &Body, arg: Slot, is_view: bool, changes: bool, generic: bool) -> Want {
+    // A class implements a Rust trait on its handle, not its data.
+    let ty = &body.slots[arg].ty;
+    if is_view && generic && matches!(ty, Type::Class(..)) && is_object(ty) {
+        return if changes { Want::Use(Use::Keep) } else { Want::Pointer };
+    }
+
+    // An error has no pointer, so its method gets the value that the caller has.
+    let is_error = matches!(ty, Type::Class(name, _) if name.is_error);
+    match (is_view || is_error, changes) {
+        (true, true) => Want::Use(Use::Change),
+        _ if is_error => Want::Pointer,
+        (true, false) => Want::Use(Use::Look),
+        _ if body.slots[arg].is_own => Want::Use(Use::Take),
+        _ => Want::Pointer,
+    }
 }

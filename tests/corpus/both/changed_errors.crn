@@ -1,0 +1,57 @@
+# What an `except` changes in its error goes on with it.
+class AppError(Exception):
+    code: int
+
+    def add(mutable self, more: int):
+        self.code += more
+
+
+class Other(Exception):
+    why: str
+
+
+def load(n: int) raise AppError:
+    raise AppError(n)
+
+
+def again(n: int) raise AppError:
+    try:
+        load(n)
+    except AppError as e:
+        e.code += 5
+        raise
+
+
+def by_method(n: int) raise AppError:
+    try:
+        load(n)
+    except AppError as e:
+        e.add(2)
+        if n > 1:
+            e.add(10)
+        raise
+
+
+def other(n: int) raise Other:
+    try:
+        load(n)
+    except AppError as e:
+        e.add(1)
+        raise Other(str(e)) from e
+
+
+def main():
+    for n in range(3):
+        try:
+            again(n)
+        except AppError as e:
+            print(e.code)
+        try:
+            by_method(n)
+        except AppError as e:
+            e.add(100)
+            print(e.code, e)
+        try:
+            other(n)
+        except Other as e:
+            print(e.why)

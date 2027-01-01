@@ -1,0 +1,18 @@
+# The name behind `as` stays with the error that came.
+class AppError(Exception):
+    code: int
+
+
+def load(n: int) raise AppError:
+    raise AppError(n)
+
+
+def main():
+    try:
+        load(1)
+    except AppError as e:
+        try:
+            load(2)
+        except AppError as other:
+            e = other
+        print(e.code)

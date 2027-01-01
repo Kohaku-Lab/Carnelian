@@ -1,15 +1,16 @@
 //! What one line does with each slot that it names, by the contract of what it does.
-//! `operations`: those of the language; `crates`: calls into a crate; `items`: what is opened or fresh.
+//! `operations`: those of the language; `crates`: calls into a crate; `items`: what is opened, fresh or given.
 
 mod crates;
 mod items;
 mod operations;
 
 pub use items::alone;
+use items::given;
 pub use operations::operation;
 
 use crate::contracts::{Contract, Gives, Runs, Use};
-use crate::homes::{is_behind, is_object, Reach};
+use crate::homes::{is_behind, Reach};
 use crate::imports::Shape;
 use crate::steps::{Body, Does, Link, Make, Slot, Step, Way};
 use crate::types::{is_of_project, Type};
@@ -280,21 +281,5 @@ impl Uses {
             Gives::PartOr(at) => From::Inside(there(&[0, at])),
             Gives::OneOf => From::Inside(args.to_vec()),
         }
-    }
-}
-
-/// What a function of the program wants from an argument, by its first line.
-fn given(body: &Body, arg: Slot, is_view: bool, changes: bool, generic: bool) -> Want {
-    // A class implements a Rust trait on its handle, not its data.
-    let ty = &body.slots[arg].ty;
-    if is_view && generic && matches!(ty, Type::Class(..)) && is_object(ty) {
-        return if changes { Want::Use(Use::Keep) } else { Want::Pointer };
-    }
-
-    match (is_view, changes) {
-        (true, true) => Want::Use(Use::Change),
-        (true, false) => Want::Use(Use::Look),
-        _ if body.slots[arg].is_own => Want::Use(Use::Take),
-        _ => Want::Pointer,
     }
 }

@@ -65,8 +65,13 @@ fn edges(causes: &mut Causes, body: &Body, lines: &[Line]) {
         }
         let Step::Call { does: Does::Because, args, .. } = &line.step else { continue };
         let Type::Class(name, _) = &body.slots[args[0]].ty else { continue };
-        let Kind::Error(names) = &body.slots[args[1]].kind else { continue };
-        causes.edges.entry(name.path.clone()).or_default().extend(names.iter().cloned());
+
+        let cause = &body.slots[args[1]];
+        let names: Vec<String> = match &cause.kind {
+            Kind::Error(names) => names.clone(),
+            _ => cause.ty.key().map(str::to_owned).into_iter().collect(),
+        };
+        causes.edges.entry(name.path.clone()).or_default().extend(names);
     }
 }
 

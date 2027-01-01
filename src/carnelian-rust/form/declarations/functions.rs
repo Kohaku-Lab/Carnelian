@@ -91,7 +91,7 @@ impl File<'_> {
         let borrowed = one.vars.first().is_some_and(|var| var.is_view);
         let external = one.contract.as_deref().is_some_and(|name| name.starts_with("::"));
         let receiver = one.receiver.filter(|_| !maker).map(|mode| match mode {
-            Mode::Mutable if borrowed || external => "&mut self",
+            Mode::Mutable if borrowed || external || self.is_error(class) => "&mut self",
             _ => "&self",
         });
 
@@ -128,6 +128,12 @@ impl File<'_> {
             body: Vec::new(),
             span: one.span,
         }
+    }
+
+    /// Whether a class is an error: a value, which has no cell that could let it change.
+    fn is_error(&self, class: Option<&str>) -> bool {
+        let mut all = self.program.classes.iter().chain(&self.program.others);
+        all.any(|of| of.is_error && Some(of.name.path.as_str()) == class)
     }
 
     /// The public result, including the factory's own name for shared iteration errors.

@@ -121,7 +121,12 @@ impl Writer {
                 Some((var, false)) if matches!(writer.slots[var].ty, Type::Rust(_)) => {
                     writer.holds(into, var);
                 }
-                Some((var, false)) => writer.name(var, into),
+                // What the program changes in its error goes on with it.
+                Some((var, false)) => {
+                    writer.name(var, into);
+                    writer.caught.pop();
+                    writer.caught.push(var);
+                }
                 None => {}
             }
 

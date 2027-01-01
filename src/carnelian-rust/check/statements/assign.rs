@@ -161,6 +161,14 @@ impl Checker {
             return StmtKind::Pass;
         }
 
+        // A `raise` behind this line would not know which of the two goes on.
+        let is_error = matches!(&self.vars[var].ty, Type::Class(of, _) if of.is_error);
+        if is_error && self.vars[var].role == Role::Item {
+            let message = format!("`{}` is the error that came here", name.text);
+            self.wrong_type(name.span, message, "use another name", "other = ...".to_owned());
+            return StmtKind::Pass;
+        }
+
         if matches!(self.vars[var].role, Role::Param(_)) {
             self.again |= self.apart.insert(before.site);
             return StmtKind::Pass;

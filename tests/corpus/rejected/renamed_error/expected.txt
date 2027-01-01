@@ -1,0 +1,5 @@
+main.crn:17:13: type: `e` is the error that came here
+   |
+17 |             e = other
+   |             ^
+   = use another name: other = ...
