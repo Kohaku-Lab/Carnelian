@@ -32,6 +32,19 @@ class Box[T]:
         return self.item
 
 
+class Scores:
+    xs: list[int]
+
+    @property
+    def totals(self) -> list[int]:
+        total = 0
+        result: list[int] = []
+        for x in self.xs:
+            total += x
+            result.append(total)
+        return result
+
+
 class Holder:
     value: int | None
 
@@ -72,6 +85,8 @@ def main():
     rows: list[own Rect] = [Rect(2, 4)]
     print(rows[0].area)
     print(Box(3).first, Box("tea").first)
+    scores = Scores([2, 3, 7])
+    print(scores.totals, scores.xs)
     h = Holder(8)
     value = h.optional
     if value is not None:

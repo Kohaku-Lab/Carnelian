@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, MethodKind, Mode, Stmt, StmtKind};
+use crate::program::{Expr, ExprKind, MethodKind, Mode};
 use crate::source::Span;
 use crate::syntax::tree;
 
@@ -30,15 +30,13 @@ impl Checker {
         self.bad_property(method.name.span, reason);
     }
 
-    /// A property may compute intermediate values, but may not edit objects or suspend.
-    pub(super) fn property_body(&mut self, method: &tree::Function, body: &[Stmt]) {
+    /// Ordinary read-only receiver checks handle writes, including through aliases.
+    pub(super) fn property_body(&mut self, method: &tree::Function) {
         if method.method_kind != MethodKind::Property {
             return;
         }
         if let Some(span) = forbidden(&method.body) {
             self.bad_property(span, "cannot raise, await or yield");
-        } else if let Some(span) = mutation(body) {
-            self.bad_property(span, "cannot change a value");
         }
     }
 
@@ -124,42 +122,6 @@ fn forbidden(lines: &[tree::Stmt]) -> Option<Span> {
         }
 
         if let Some(span) = line.blocks().into_iter().find_map(forbidden) {
-            return Some(span);
-        }
-    }
-    None
-}
-
-/// A store or a mutation required by any operation, even in a nested block.
-fn mutation(body: &[Stmt]) -> Option<Span> {
-    for line in body {
-        match line.kind {
-            StmtKind::Put { .. }
-            | StmtKind::Delete(_)
-            | StmtKind::Swap { .. }
-            | StmtKind::Update { .. }
-            | StmtKind::Rust(_)
-            | StmtKind::Set { is_first: false, .. } => return Some(line.span),
-            _ => {}
-        }
-
-        for value in line.values() {
-            let mut change = None;
-            value.walk(&mut |one| {
-                // A fresh receiver is still changed even though it is not a place.
-                if one.changed().is_some()
-                    || matches!(one.kind, ExprKind::CallMethod { changes: true, .. })
-                {
-                    change = Some(one.span);
-                }
-            });
-
-            if change.is_some() {
-                return change;
-            }
-        }
-
-        if let Some(span) = line.blocks().into_iter().find_map(mutation) {
             return Some(span);
         }
     }

@@ -125,7 +125,7 @@ impl Checker {
     ) -> Function {
         self.prepare_function(function, &head, class);
         let body = self.body(function, &head, class);
-        self.property_body(function, &body);
+        self.property_body(function);
         self.cls_owner = None;
         self.all_are_told();
 

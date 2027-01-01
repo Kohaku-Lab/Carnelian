@@ -36,8 +36,10 @@ Read `r.area`, not `r.area()`. Every read calls the getter again. After `r.width
 read uses the new width. To test an optional result and use that same result, give it a name first.
 A property is not storage: it has no setter, and its result cannot stand for a writable place.
 
-A getter has only `self` and returns a value. Use an ordinary method for work that changes an object,
-raises, awaits or yields. An out-of-range subscript or arithmetic overflow still stops the program.
+A getter takes only a read-only `self` and returns a value. It can update a local total or append to
+a list it creates. It cannot change `self` or any object reached through it, even under another name.
+Use an ordinary method to make such changes, raise, await or yield. An out-of-range subscript or
+arithmetic overflow still stops the program.
 A trait can require a property, and a subclass can override one and read `super().area`. Python sees
 the same read-only property, including in the generated type stub.
 

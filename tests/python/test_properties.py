@@ -101,20 +101,32 @@ def test(mutable p: Rect):
         "def x(self) -> int:\n        return await self.y",
         "async def x(self) -> int:\n        return 2",
         "def x(self) -> yield int:\n        yield 2",
-        "def x(self) -> int:\n        self.y += 1\n        return self.y",
-        "def x(self) -> int:\n        return Bad(3).bump()",
-        "def x(self) -> int:\n        xs = [1]\n        xs.append(2)\n        return len(xs)",
     ],
 )
 def test_invalid_property_suggests_regular_method(tmp_path, body):
-    code = """class Bad:
-    y: int
-
-    def bump(mutable self) -> int:
-        self.y += 1
-        return self.y
-
-    @property
-    """ + body + "\n"
+    code = "class Bad:\n    y: int\n\n    @property\n    " + body + "\n"
     failed = command(tmp_path, code)
     assert failed.returncode == 1 and "regular method" in failed.stderr, failed.stderr
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "self.cache = 3",
+        "self.cache += 1",
+        "self.rows.append(3)",
+        "alias = self.rows\n        alias.append(3)",
+    ],
+)
+def test_property_preserves_the_callers_data(tmp_path, change):
+    code = f"""class Scores:
+    cache: int
+    rows: list[int]
+
+    @property
+    def total(self) -> int:
+        {change}
+        return self.cache
+"""
+    failed = command(tmp_path, code)
+    assert failed.returncode == 1 and "caller" in failed.stderr, failed.stderr
