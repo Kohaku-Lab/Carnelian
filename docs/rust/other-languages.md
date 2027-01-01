@@ -26,7 +26,6 @@ The wrappers pass the error message, not the `BadOrder` class or its fields.
 
 The counts exclude comments, blank lines and the shared library project. You need [Rust and Cargo](../start/install.md).
 Choose the caller you need. The projects build independently. Use `python3` if that is the name of your Python command.
-The macOS commands have not been tested on a Mac.
 
 ## The shared library project
 

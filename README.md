@@ -9,35 +9,61 @@
 </p>
 
 ```python
-enum Drink:
-    Tea(cups: int)
-    Water
+from std.math import hypot
+
+GRAVITY = 39.478  # in suns, years and distances from the sun to the earth
 
 
-def price(drink: Drink) -> int:
-    match drink:
-        case Drink.Tea(cups):
-            return cups * 150
-        case Drink.Water:
-            return 0
+class Body:
+    mass: float
+    x: float
+    y: float
+    speed_x: float
+    speed_y: float
+
+
+def advance(mutable bodies: list[Body], time: float):
+    for one in bodies:
+        for other in bodies:
+            if one is not other:
+                x, y = other.x - one.x, other.y - one.y
+                pull = GRAVITY * other.mass / hypot(x, y) ** 3 * time
+                one.speed_x += x * pull
+                one.speed_y += y * pull
+
+    for one in bodies:
+        one.x += one.speed_x * time
+        one.y += one.speed_y * time
 
 
 def main():
-    for drink in [Drink.Tea(2), Drink.Water]:
-        print(f"{drink} costs {price(drink)} cents")
+    sun = Body(1.0, 0.0, 0.0, 0.0, 0.0)
+    earth = Body(0.000003, 1.0, 0.0, 0.0, 6.283)
+    jupiter = Body(0.00095, 5.2, 0.0, 0.0, 2.755)
+    bodies = [sun, earth, jupiter]
+
+    for day in range(1, 366):
+        for _ in range(1000):
+            advance(bodies, 1 / 365_000)
+        if day % 73 == 0:
+            print(f"day {day:3}: the earth is at {earth.x:5.2f}, {earth.y:5.2f}")
 ```
 
 ```console
-$ carnelian run drinks.crn
-Drink.Tea(cups=2) costs 300 cents
-Drink.Water costs 0 cents
+$ carnelian run orbits.crn
+day  73: the earth is at  0.31,  0.95
+day 146: the earth is at -0.81,  0.59
+day 219: the earth is at -0.81, -0.59
+day 292: the earth is at  0.31, -0.95
+day 365: the earth is at  1.00,  0.00
 ```
 
-**If you know Python**, you can read this already. Types are checked before the program runs, and so is the rest: forget
-`Drink.Water` in the `match`, and it does not compile. You can import a `.crn` file from Python like any other module.
+**If you know Python**, you can read this already. The one new word is `mutable`: a function says when it changes what it is
+given. Types are checked before the program runs. You can import a `.crn` file from Python like any other module.
 
-**If you know Rust**, `Drink` becomes an `enum` and `price` a function that takes one. A `.crn` file is a module in your
-Cargo project, and it can call many crates without a binding. There are no lifetimes, and a borrow only where you ask for one.
+**If you know Rust**, look at `one` and `other`: they come from the same list, and one of them changes while the other is
+read. You write that as it is, with no index, cell or lifetime. A `.crn` file is a module in your Cargo project, and it can
+call many crates without a binding.
 
 <p>
 <picture>
@@ -50,8 +76,8 @@ Cargo project, and it can call many crates without a binding. There are no lifet
 
 ## Is it for you?
 
-**Status: early.** The language still changes, and there is no release yet. All tests run on Windows and Linux.
-macOS is not tested.
+**Status: early.** The language still changes, and there is no release yet. The tests run on Windows,
+Linux and macOS.
 
 It fits when you
 
@@ -82,7 +108,7 @@ pip install .
 
 [Install](docs/start/install.md) has more, such as what Windows needs.
 
-Save the program above as `drinks.crn` and run it with `carnelian run drinks.crn`. The first run also compiles what the
+Save the program above as `orbits.crn` and run it with `carnelian run orbits.crn`. The first run also compiles what the
 program needs, so it takes longer than the next ones. [Your first program](docs/start/first-program.md) goes on from here.
 
 ## One module for Rust and Python

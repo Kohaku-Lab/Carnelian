@@ -10,6 +10,8 @@ mod messages;
 mod near;
 mod running;
 mod stand_ins;
+#[cfg(test)]
+mod tests;
 
 pub use build::build;
 pub use command::cargo;

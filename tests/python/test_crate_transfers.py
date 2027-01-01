@@ -55,7 +55,6 @@ from rust.std.sync import Arc
 @pytest.fixture
 def package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A data type with an observable clone, a copyable set and two builder methods."""
-    monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
     (tmp_path / "src").mkdir()
     (tmp_path / "src/main.rs").write_text("fn main() {}")
     (tmp_path / "parcels/src").mkdir(parents=True)
@@ -69,6 +68,8 @@ chrono = "=0.4.46"
 clap = "=4.6.10"
 """
     (tmp_path / "Cargo.toml").write_text(manifest, encoding="utf8")
+    subprocess.run(["cargo", "fetch", "--quiet"], cwd=tmp_path, check=True)
+    monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
     return tmp_path
 
 

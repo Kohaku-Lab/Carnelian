@@ -5,7 +5,7 @@ What Carnelian cannot do yet, and what to do instead. The compiler refuses what 
 ## Maturity
 
 - There is no release. Syntax and names still change, and a program of today may need edits tomorrow.
-- All tests run on Windows and Linux. macOS is not tested.
+- The tests run on Windows, Linux and macOS.
 - Nothing is on PyPI, crates.io or the VS Code Marketplace. You build it from source.
 - A program is compiled by Rust before it runs. The first build of a project can take minutes, as crates are compiled, too.
 - There is no debugger for `.crn` files. When a program stops, it names the line and the calls that led there.

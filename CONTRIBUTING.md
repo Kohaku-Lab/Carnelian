@@ -51,7 +51,7 @@ pytest
 `pytest` takes long, as it builds many programs and extension modules. In a new clone on a workstation with Windows, `cargo test`
 took about 5 minutes and `pytest` about 41. While you work, run only the tests that your change touches, such as
 `pytest tests/python/test_both.py`.
-`pytest -n 4 --dist loadfile` runs four files at a time. Each process builds in a folder of its own, so it needs more disk.
+`pytest -n 4 --dist loadgroup` runs four tests at a time. Each process builds in a folder of its own, so it needs more disk.
 
 - A rule needs a program that keeps it and one that breaks it.
 - What you add to the language also goes into the [grammar](docs/language/grammar.md) and the page of the [language guide](docs/language/README.md).

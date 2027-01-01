@@ -14,10 +14,10 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, io};
 
 pub(super) use metadata::{cargo, package};
+pub(super) use platform::Platform;
 
 use crate::cargo::crates::metadata::Package;
-use crate::cargo::crates::platform::Platform;
-use crate::cargo::files::renew;
+use crate::cargo::files::publish;
 use crate::cargo::near::Files;
 use crate::check::Exports;
 use crate::diagnostics::Diagnostic;
@@ -247,8 +247,12 @@ fn loose(name: &str) -> io::Result<PathBuf> {
          [workspace]\n\n[dependencies]\n{name} = {{ version = \"*\", features = [{features}] }}\n"
     );
 
-    renew(&folder.join("Cargo.toml"), &manifest)?;
-    renew(&folder.join("src/lib.rs"), "")?;
+    for (file, text) in [("src/lib.rs", ""), ("Cargo.toml", &manifest)] {
+        let path = folder.join(file);
+        if !fs::read_to_string(&path).is_ok_and(|there| there == text) {
+            publish(&path, text)?;
+        }
+    }
     fs::canonicalize(&folder).map(|_| folder)
 }
 

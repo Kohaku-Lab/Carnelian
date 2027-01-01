@@ -3,7 +3,8 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::{fs, io};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::{fs, io, process};
 
 /// Writes a file, unless it says that already. Cargo builds again what is newer than before.
 pub fn renew(path: &Path, text: &str) -> io::Result<()> {
@@ -14,6 +15,20 @@ pub fn renew(path: &Path, text: &str) -> io::Result<()> {
             fs::write(path, text)
         }
     }
+}
+
+/// How many drafts this process began, so that each has a name of its own.
+static DRAFTS: AtomicU64 = AtomicU64::new(0);
+
+/// Writes a file that other processes read at the same time: they find all of the text, or none.
+pub fn publish(path: &Path, text: &str) -> io::Result<()> {
+    path.parent().map_or(Ok(()), fs::create_dir_all)?;
+    let number = DRAFTS.fetch_add(1, Ordering::Relaxed);
+    let mut draft = path.as_os_str().to_owned();
+    draft.push(format!(".{}.{number}.draft", process::id()));
+
+    let done = fs::write(&draft, text).and_then(|()| fs::rename(&draft, path));
+    done.inspect_err(|_| drop(fs::remove_file(&draft)))
 }
 
 /// Rust as rustfmt writes it for a project that has the folder `near`, or as it is where there is no rustfmt.
