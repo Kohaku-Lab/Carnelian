@@ -38,14 +38,14 @@ impl Checker {
                 let message =
                     format!("these names need {fixed} items, but there are {}", types.len());
                 self.wrong(Kind::Type, target.span, message);
-                return Vec::new();
+                return self.parts_into(target, self.broken_at(target.span));
             }
-            Type::Broken => return Vec::new(),
+            Type::Broken => return self.parts_into(target, self.broken_at(target.span)),
 
             other => {
                 let message = format!("a starred assignment needs a list or tuple, not {other}");
                 self.wrong_type(source.span, message, "make a list", "list(xs)".to_owned());
-                return Vec::new();
+                return self.parts_into(target, self.broken_at(target.span));
             }
         };
 

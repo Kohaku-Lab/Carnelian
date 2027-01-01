@@ -39,7 +39,7 @@ def main():
     write_all(path, entries) or stop
 
     days = by_day(entries_in(path) or stop)
-    for day in sorted(list(days)):
+    for day in sorted(days):
         print(day)
         for text in days[day]:
             print("  ", text)

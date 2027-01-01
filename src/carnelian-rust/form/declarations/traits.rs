@@ -127,6 +127,7 @@ impl File<'_> {
 fn forward(contract: &str, method: &rust::Function) -> rust::Function {
     let mut result = method.clone();
     result.public = true;
+    result.anywhere = None;
     let mut args = vec![rust::Expr::name("self")];
     args.extend(method.params.iter().map(|p| rust::Expr::Name(p.name.clone())));
     let function = format!("<Self as {contract}>::{}", method.name);

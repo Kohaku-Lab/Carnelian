@@ -148,7 +148,7 @@ When the arguments don't tell you the type, supply it in brackets: `Stack[int]([
 | Bound on `T` | What you can do with a `T` |
 |---|---|
 | `[T]` | keep it, copy it, return it |
-| `[T: Equal]` | test equality and membership |
+| `[T: Equal]` | test equality and membership, also of a class or a list with a `T` in it |
 | `[T: Ordered]` | compare, sort, use `min` or `max` |
 | `[T: Key]` | use it as a dict key or set item |
 | `[T: Shown]` | call `str`, `print` or use an f-string |

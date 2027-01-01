@@ -54,12 +54,11 @@ impl Writer {
         let first = parts.iter().take_while(written).count();
         let (first, others) = parts.split_at(first);
 
-        let (begins, add) = match ty {
-            Type::List(_) => {
-                let items = first.iter().flat_map(items_of);
-                (Make::List(items.map(|item| self.value(item)).collect()), Method::Extend)
-            }
-            Type::Dict(..) => (Make::Dict(Vec::new()), Method::Update),
+        let items = first.iter().flat_map(items_of).map(|item| self.value(item));
+        let (begins, add, single) = match ty {
+            Type::List(_) => (Make::List(items.collect()), Method::Extend, Method::Append),
+            Type::Set(_) => (Make::Set(items.collect()), Method::Update, Method::Add),
+            Type::Dict(..) => (Make::Dict(Vec::new()), Method::Update, Method::Update),
             _ => return self.misses("this expansion"),
         };
 
@@ -68,7 +67,7 @@ impl Writer {
             if written(&part) {
                 for item in items_of(part) {
                     let args = vec![into, self.value(item)];
-                    self.push(Step::Call { into: None, does: Does::Part(Method::Append), args });
+                    self.push(Step::Call { into: None, does: Does::Part(single), args });
                 }
                 continue;
             }

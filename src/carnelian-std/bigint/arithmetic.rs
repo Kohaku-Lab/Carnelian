@@ -13,6 +13,7 @@ pub fn divmod(a: &BigInt, b: &BigInt) -> Result<(BigInt, BigInt), &'static str> 
         if y == 0 {
             return Err("division by zero");
         }
+
         if let Some(q) = x.checked_div(y) {
             let r = x % y;
             return Ok(if opposite(r, y) {

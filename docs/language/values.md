@@ -1,12 +1,5 @@
 # Names, types and numbers
 
-## Identity
-
-`a is b` asks whether two names refer to the same object. It only makes sense when an object can have several names.
-
-- Use `is` and `is not` with shared class instances, lists, dicts, sets and iterators, including shared items in a `view`.
-- Neither `own` nor `view` gives you a shared object. Use `==` for contents. `is None` still tests for absence.
-
 ## Names and types
 
 A name keeps its type. `cups = 3` infers `int`; `price: float = 3` converts the integer to `3.0`.
@@ -16,6 +9,8 @@ Inside a function, the first use that tells what `[]`, `{}` or `set()` holds giv
 orders = []
 orders.append("tea")  # orders is a list[str]
 ```
+
+`low = high = 0` gives both names the value. `a = b = [1]` makes one list with two names.
 
 A dictionary can get its key and value types from different lines. `None` beside an `int` makes
 `int | None`, in a list, a set or either part of a dictionary. `[None, 3]` and `[3, None]` both
@@ -125,6 +120,16 @@ class Node:
             node = node.next
         return result
 ```
+
+## The same object
+
+`a is b` asks whether two names have the same object. `a == b` compares what is in them. `is` works for objects, lists,
+dicts, sets and iterators, because several names can share one. Numbers, texts, tuples and enums are
+compared with `==`.
+
+What is marked [`own` or `view`](sharing.md#sharing-and-copies) has no other name to ask about, so it takes `==`, too. In a
+`view list[Item]` the items themselves are still shared, and `items[0] is tea` works. `x is None` works for everything
+that may be `None`.
 
 ## Bytes, bits and small numbers
 

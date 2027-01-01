@@ -8,7 +8,7 @@ impl Parser {
     pub fn lambda(&mut self) -> Parsed<Expr> {
         let start = self.step();
 
-        let params = self.list(":", |parser| parser.name("the parameter"))?;
+        let params = self.parameters(":", Self::inferred_param)?;
         self.need(":", "after the parameters of `lambda`")?;
         let value = self.value()?;
 

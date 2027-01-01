@@ -52,7 +52,7 @@ a text was written.
 - `pieces/` makes a row of each line: its tokens, the comments behind them, the spaces between them, and how well the line can end at each.
   Around a value stand brackets with an empty text; one that has to be split gets them written.
 - `splitting/` makes several lines of one that is too long. It does what Black does, step by step, so somebody who knows
-  Black finds nothing new; its license is beside the code. `or raise` and `or stop` count as `or`.
+  Black finds nothing new; its license is beside the code. `or raise` and `or stop` count as `or`, and `fallback` as `if`.
 - `blanks.rs` counts the empty lines, `rust.rs` moves the lines of `rust:` as a block and changes nothing in them.
 
 A comma that the first pass adds can ask the next one for other lines. So there are two passes at once, as in Black, and a file that was

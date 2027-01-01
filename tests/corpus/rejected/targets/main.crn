@@ -62,3 +62,8 @@ def several(mutable xs: list[int], ys: list[int]):
 def indirect(mutable p: Box, mutable xs: list[int]):
     print([p.x for p.x in [1, 2]])
     print([xs[0] for xs[0] in [1, 2]])
+
+
+def nested():
+    (a, (b, *rest)), c = ([1, [2, 3, 4]], 5)
+    print(a, b, rest, c)

@@ -262,7 +262,8 @@ pub fn is_the_same(asked: &Head, own: &Head, me: &Type) -> bool {
     let is_mutable = |head: &Head| head.receiver == Some(Mode::Mutable);
     // One that only looks at an object does where it might have changed it.
     let fits = is_mutable(asked) || !is_mutable(own);
-    fits && asked.params.len() == own.params.len()
+    fits && asked.method_kind == own.method_kind
+        && asked.params.len() == own.params.len()
         && asked.params.iter().zip(&own.params).all(is_like)
         && asked.is_async == own.is_async
         && asked.gives.with(&chosen) == own.gives

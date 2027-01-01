@@ -190,6 +190,7 @@ impl Reader<'_> {
         if leaves.is_empty() {
             return;
         }
+        contextual_words(&mut leaves);
         with_brackets(&mut leaves);
         settle(&mut leaves);
 
@@ -215,6 +216,25 @@ impl Reader<'_> {
             }
             leaves[0].has_space = false;
             (depth, gap, head) = (depth + 1, 0, None);
+        }
+    }
+}
+
+/// A match subject or case pattern can begin with a parenthesis that is not a call.
+fn contextual_words(leaves: &mut [Leaf]) {
+    let Some(colon) = colon_of(leaves) else { return };
+    if colon > 1 && leaves[0].is("case") {
+        leaves[0].kind = Kind::Keyword;
+    }
+
+    if colon + 1 != leaves.len() {
+        return;
+    }
+    for at in 0..colon.saturating_sub(1) {
+        if leaves[at].is("match")
+            && (at == 0 || leaves[at - 1].is("=") || leaves[at - 1].is("return"))
+        {
+            leaves[at].kind = Kind::Keyword;
         }
     }
 }

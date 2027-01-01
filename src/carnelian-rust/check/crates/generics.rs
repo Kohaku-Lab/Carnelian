@@ -173,12 +173,6 @@ impl Checker {
         });
         let params = params.collect::<Result<Vec<Param>, String>>()?;
 
-        let mut raises = Vec::new();
-        if let Some(path) = &signature.raises {
-            self.is_an_error(path, signature, known)?;
-            raises.push(self.name_of(path));
-        }
-
         let open = signature.open.iter().filter(|one| !known.contains_key(&one.name));
         let generics =
             open.map(|one| TypeParam { name: marked(&one.name), ..TypeParam::default() });
@@ -188,7 +182,7 @@ impl Checker {
             params,
             generics: generics.collect(),
             gives: self.type_of_shape(&signature.gives, known).ok_or(NO_NAME)?,
-            raises,
+            raises: self.call_errors(signature, known)?,
             ..Head::default()
         })
     }
@@ -246,7 +240,12 @@ impl Checker {
     }
 
     /// Checks that a function can fail with the type at this path.
-    fn is_an_error(&self, path: &str, sig: &Signature, known: &Chosen) -> Result<(), String> {
+    pub(super) fn is_an_error(
+        &self,
+        path: &str,
+        sig: &Signature,
+        known: &Chosen,
+    ) -> Result<(), String> {
         let concrete = self.local_error(path, &sig.error_args, known);
         if matches!(path, IO_ERROR | UNIT_ERROR | crate::imports::PANIC_ERROR) || concrete {
             return Ok(());

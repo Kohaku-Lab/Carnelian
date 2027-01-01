@@ -18,7 +18,7 @@ def without_ends(numbers: list[int]) -> list[int]:
 
 # `sorted` gives a new list. `key` says what to compare.
 def shortest_first(words: list[str]) -> list[str]:
-    return sorted(words, key=lambda word: len(word))
+    return sorted(words, key=len)
 
 
 # `sum`, `min`, `max`, `any` and `all` look at a whole list.

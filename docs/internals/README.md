@@ -81,7 +81,7 @@ table of them. `check/declarations/shaped` turns a tree into a simpler one befor
 
 A program that uses it comes first, in `tests/corpus/both/`, where Python and the Rust have to print the same.
 `CARNELIAN_BLESS=1 cargo test` writes the expected files of the other corpora. Read them before you keep them. At the end,
-The page in `docs/language/` says what a user can do. `docs/start/limits.md` and `docs/start/from-python.md` may have to change, too.
+the page in `docs/language/` says what a user can do. `docs/start/limits.md` and `docs/start/from-python.md` may have to change, too.
 
 ### An operation
 
@@ -107,6 +107,7 @@ compiler of Rust says when that is missing.
 2. `syntax/tree`, `syntax/parser`, `syntax/writer`, and `syntax/tree/walk` for what goes through a tree.
 3. `program` and `check`, with a case in `tests/corpus/rejected/` for each new message.
 4. `steps`: the steps in the order in which Python does them, with a program in `tests/corpus/steps/`.
+5. `tests/syntax/verdicts.json`, if Python has the syntax, too: its row says whether Carnelian takes it.
 
 Most syntax ends there, because it is made of steps that exist. `with` never reaches `program`: the check turns it into a
 `try` with a `finally`. The call of an `__exit__` that asks how the block ended has the name `program::ON_EXIT` there, and

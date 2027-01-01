@@ -161,6 +161,19 @@ impl Checker {
         let Some(binding) = self.meaning(&name.text) else { return };
         let Some(var) = binding.place.root() else { return };
         let one = &self.vars[var];
+
+        if one.name == name.text && self.local_params.contains_key(&var) {
+            let why =
+                format!("`{}` has a local parameter list that cannot be replaced yet", name.text);
+            self.wrong_type(
+                name.span,
+                why,
+                "give the replacement another name",
+                "other = ...".into(),
+            );
+            return;
+        }
+
         let active = self.recursive.active.iter().any(|f| f.var == var);
         if one.name == name.text && (active || self.recursive.helpers.contains_key(&one.site)) {
             let why = format!("`{}` calls itself; bind the replacement to another name", one.name);

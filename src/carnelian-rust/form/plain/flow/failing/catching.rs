@@ -20,7 +20,7 @@ impl<'a> Plain<'a> {
         error: Slot,
         failed: &'a [Line],
     ) -> Vec<StmtKind> {
-        let mut made = self.made(line);
+        let mut made = self.fallible(line, error);
         if self.jobs.row {
             return self.row_result(into, made);
         }
@@ -68,6 +68,16 @@ impl<'a> Plain<'a> {
         let bad = Arm { pattern, guard: None, body: self.lines(failed) };
         let subject = Expr::Name(result);
         vec![held, StmtKind::Match { takes, subject, arms: vec![good, bad], at: None }]
+    }
+
+    /// Discard an unused payload before it reaches the handler or crosses a worker boundary.
+    fn fallible(&mut self, line: &Line, error: Slot) -> Expr {
+        let made = self.made(line);
+        if self.errors_in(error) != [crate::imports::IGNORED_ERROR] {
+            return made;
+        }
+        let discard = Expr::Closure { params: vec!["_".into()], value: Box::new(Expr::Unit) };
+        made.method("map_err", vec![discard])
     }
 
     /// Whether a function is of another file. Its `ParseError` is one of this file from here on.

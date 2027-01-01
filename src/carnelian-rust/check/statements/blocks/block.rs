@@ -76,8 +76,9 @@ impl Checker {
 
             tree::StmtKind::Value(value) => self.expression_statement(value),
 
+            tree::StmtKind::Declare { name, ty } => vec![self.declare_local(name, ty)],
             tree::StmtKind::Assign { name, ty, value } => {
-                vec![self.assign(name, ty.as_ref(), value)]
+                self.assigned_line(name, ty.as_ref(), value)
             }
             tree::StmtKind::Unpack { target, rest, value } => self.unpack(target, *rest, value),
             tree::StmtKind::Put { place, value } => self.put(place, value),

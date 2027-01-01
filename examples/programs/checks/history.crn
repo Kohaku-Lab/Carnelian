@@ -34,7 +34,7 @@ def parse_history(text: str) -> dict[str, DateTime] raise HistoryError:
 def format_history(passed: dict[str, DateTime]) -> str:
     """Writes passing timestamps in canonical UTC ISO 8601 form, sorted by check name."""
     lines: list[str] = []
-    for name in sorted(list(passed)):
+    for name in sorted(passed):
         stamp = passed[name].to_offset(0).strftime("%Y-%m-%dT%H:%M:%SZ")
         lines.append(f"{stamp}  {name}")
     return "\n".join(lines)

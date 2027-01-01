@@ -17,7 +17,8 @@ impl Checker {
         self.is_simple(one);
         self.local_definition(&one.name);
 
-        let params = self.inner_parameters(one);
+        let (declarations, mut before) = self.local_parameters(&one.params);
+        let params = super::parameters::taken(&one.params, &declarations);
 
         let said = one.gives.as_ref().map(|written| self.type_of(written));
         let given = given_in(&one.body);
@@ -57,7 +58,9 @@ impl Checker {
 
         let mut value = Expr { kind, ty, span };
         let var = self.end_local(one, pending, &mut value);
-        self.finish_local(one, value, var)
+        self.register_params(var, declarations);
+        before.extend(self.finish_local(one, value, var));
+        before
     }
 
     /// A nested definition can hide an enclosing function without replacing its binding.
@@ -69,24 +72,15 @@ impl Checker {
     }
 
     /// Only a use outside the definition can supply missing parameter types.
-    pub(super) fn unknown_parameters(&mut self, one: &tree::Function, var: crate::program::VarId) {
+    pub(in crate::check::values::functions) fn unknown_parameters(
+        &mut self,
+        one: &tree::Function,
+        var: crate::program::VarId,
+    ) {
         if one.params.iter().any(|param| matches!(param.ty.form, TypeForm::LeftOut)) {
             let params = one.params.iter().map(|param| param.name.clone());
             self.left_out.insert(var, (params.collect(), None));
         }
-    }
-
-    /// Parameters as declared or inferred at the first call.
-    fn inner_parameters(&mut self, one: &tree::Function) -> Vec<(tree::Name, Taken)> {
-        let params = one.params.iter().map(|param| {
-            let ty = match param.ty.form {
-                TypeForm::LeftOut => self.told.get(&param.name.span.start).cloned(),
-                _ => Some(self.type_of(&param.ty)),
-            };
-            let ty = ty.unwrap_or(Type::Broken);
-            (param.name.clone(), Taken { ty, is_open: false, is_own: false })
-        });
-        params.collect()
     }
 
     /// `name = lambda ...: ...` without a known type; its parameters are learned from its first use.
@@ -106,8 +100,8 @@ impl Checker {
             .params
             .iter()
             .map(|param| {
-                let ty = self.told.get(&param.span.start).cloned().unwrap_or(Type::Broken);
-                (param.clone(), Taken { ty, is_open: false, is_own: false })
+                let ty = self.told.get(&param.name.span.start).cloned().unwrap_or(Type::Broken);
+                (param.name.clone(), Taken { ty, is_open: false, is_own: false })
             })
             .collect();
 
@@ -124,7 +118,10 @@ impl Checker {
         let expr = Expr { kind, ty: ty.clone(), span: value.span };
         let line = self.let_name(name, before, ty, expr);
         if let StmtKind::Set { var, .. } = &line {
-            self.left_out.insert(*var, (one.params.clone(), Some(value.span)));
+            self.left_out.insert(
+                *var,
+                (one.params.iter().map(|p| p.name.clone()).collect(), Some(value.span)),
+            );
         }
         Some(line)
     }
@@ -155,10 +152,6 @@ impl Checker {
             self.wrong_type(span, message, "put it beside this one", write);
         };
 
-        if one.params.iter().any(|param| param.passing != tree::Passing::Either) {
-            wrong("takes no starred or keyword-only parameters");
-        }
-
         if !one.generics.is_empty() {
             wrong("leaves no type open");
         }
@@ -166,9 +159,6 @@ impl Checker {
             wrong("only looks at what it is given");
         }
 
-        if one.params.iter().any(|param| param.default.is_some()) {
-            wrong("has no defaults");
-        }
         if let Some(receiver) = &one.receiver {
             self.wrong(Kind::Type, receiver.span, "only a method in a class has `self`");
         }
@@ -194,7 +184,9 @@ impl Checker {
 
         names.enumerate().filter(move |(at, name)| {
             let is_said = match function {
-                Some(Type::Function(one)) => one.takes[*at].ty != Type::Broken,
+                Some(Type::Function(one)) => {
+                    one.takes.get(*at).is_none_or(|p| p.ty != Type::Broken)
+                }
                 _ => true,
             };
             !is_said && !self.told.contains_key(&name.span.start)
@@ -260,7 +252,10 @@ impl Checker {
     }
 
     /// What the first `return` with a value gives, or nothing.
-    pub(super) fn first_given(&mut self, lines: &[tree::Stmt]) -> Type {
+    pub(in crate::check::values::functions) fn first_given(
+        &mut self,
+        lines: &[tree::Stmt],
+    ) -> Type {
         let Some(value) = returned(lines) else {
             return Type::None;
         };

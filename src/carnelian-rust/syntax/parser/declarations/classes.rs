@@ -84,17 +84,20 @@ impl Parser {
         // A method with a `:` has its lines here, and one without has to come with the type.
         let (mut needed, mut methods) = (Vec::new(), Vec::new());
         let lines = self.lines(|parser| {
-            if parser.eat_mark("@") {
-                let mark = parser.name("the mark")?;
-                let message =
-                    format!("a trait only declares instance methods, not `@{}`", mark.text);
-                return parser.fail(Diagnostic::new(Wrong::Syntax, mark.span, message));
+            let mark_at = parser.tokens.get(parser.at + 1).unwrap_or_else(|| parser.here()).span;
+            let kind = parser.method_marks()?;
+            if !kind.on_instance() {
+                let mark = kind.mark().unwrap_or_default();
+                let message = format!("a trait only declares instance methods, not `{mark}`");
+                return parser.fail(Diagnostic::new(Wrong::Syntax, mark_at, message));
             }
+
             if !parser.starts_def() {
                 return parser.fail_here("a trait is made of `def name(self, ...)`");
             }
 
-            let head = parser.function_head(|parser| parser.param("the parameter"))?;
+            let mut head = parser.function_head(|parser| parser.param("the parameter"))?;
+            head.method_kind = kind;
             if parser.is_mark(":") {
                 return Ok((parser.function_body(head)?, true));
             }
@@ -128,13 +131,8 @@ impl Parser {
                 parser.fail(Diagnostic::new(Wrong::Syntax, one.name.span, message))
             }
 
-            Member::Method(method)
-                if has_contract && method.method_kind != MethodKind::Instance =>
-            {
-                let mark = match method.method_kind {
-                    MethodKind::Static => "@staticmethod",
-                    _ => "@classmethod",
-                };
+            Member::Method(method) if has_contract && !method.method_kind.on_instance() => {
+                let mark = method.method_kind.mark().unwrap_or_default();
 
                 let message = format!("a trait implementation cannot have `{mark}`");
                 parser.fail(Diagnostic::new(Wrong::Syntax, method.name.span, message))
@@ -154,11 +152,7 @@ impl Parser {
         let method_kind = self.method_marks()?;
         if method_kind != MethodKind::Instance {
             if !self.starts_def() {
-                let mark = if method_kind == MethodKind::Static {
-                    "@staticmethod"
-                } else {
-                    "@classmethod"
-                };
+                let mark = method_kind.mark().unwrap_or_default();
                 return self.fail_here(format!("`{mark}` stands above `def`"));
             }
             return Ok(Member::Method(Function { method_kind, ..self.function()? }));
@@ -178,7 +172,7 @@ impl Parser {
             return Ok(Member::Const(Const { name, others: Vec::new(), ty: None, value }));
         }
 
-        let member = match self.eat_word("pass") {
+        let member = match self.eat_pass() {
             true => Member::Nothing,
             false => Member::Field(self.param("the field")?),
         };

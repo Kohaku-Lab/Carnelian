@@ -125,11 +125,16 @@ pub fn visit_stmt(line: &mut Stmt, visit: &mut impl VisitMut) {
             error.iter_mut().chain(cause).for_each(|one| visit_expr(one, visit));
         }
 
+        StmtKind::Declare { name, ty } => {
+            visit.new_name(name);
+            visit_type(ty, visit);
+        }
         StmtKind::Assign { name, ty, value } => {
             visit.new_name(name);
             ty.iter_mut().for_each(|ty| visit_type(ty, visit));
             visit_expr(value, visit);
         }
+
         StmtKind::Put { place, value }
         | StmtKind::Update { place, op: _, value }
         | StmtKind::Unpack { target: place, rest: _, value } => {

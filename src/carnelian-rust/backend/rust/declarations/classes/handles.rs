@@ -28,7 +28,8 @@ pub fn data(out: &mut Rust, one: &Struct) {
     }
 
     // What a method does is with the data, for an object that stands anywhere.
-    for method in &one.methods {
+    let contracts = one.abilities.contracts.iter().flat_map(|(_, methods)| methods);
+    for method in one.methods.iter().chain(contracts) {
         let Some(this) = method.anywhere.clone() else { continue };
         let params = std::iter::once(this).chain(method.params.iter().cloned()).collect();
         out.line(0, "", None);

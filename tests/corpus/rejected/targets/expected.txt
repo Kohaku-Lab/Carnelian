@@ -68,3 +68,14 @@ main.crn:64:22: type: a comprehension cannot change a place outside it; use a fo
    |
 64 |     print([xs[0] for xs[0] in [1, 2]])
    |                      ^^^^^
+
+main.crn:68:10: type: a starred assignment needs a list or tuple, not int
+   |
+68 |     (a, (b, *rest)), c = ([1, [2, 3, 4]], 5)
+   |          ^^^^^^^^
+   = make a list: list(xs)
+
+main.crn:68:31: type: the list holds int, and this is list[int]
+   |
+68 |     (a, (b, *rest)), c = ([1, [2, 3, 4]], 5)
+   |                               ^^^^^^^^^

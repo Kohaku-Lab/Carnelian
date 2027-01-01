@@ -26,6 +26,9 @@ impl Checker {
             return self.not_called(args);
         };
 
+        if let Some(call) = self.bound_local(&of, &signature, name, args, call) {
+            return call;
+        }
         if self.has_keyword(name, args) {
             return self.not_called(args);
         }

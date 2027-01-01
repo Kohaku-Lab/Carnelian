@@ -10,7 +10,7 @@ use crate::form::rust::{
     Binding, Expr, Helper, Module, OnPlace, Placing, PyClass, PyEnum, PyFunction, PyVariant, Way,
 };
 use crate::layout;
-use crate::program::{is_public, Class, Enum, Function, MethodKind, Program};
+use crate::program::{is_public, Class, Enum, Function, Program};
 use crate::source::SourceFile;
 use crate::stdlib::python_exception;
 use crate::types::{short, Type};
@@ -107,7 +107,7 @@ impl Interface<'_> {
             methods.extend(given.map(|f| self.function(f, Some(&contract.name))));
         }
         for method in &mut methods {
-            method.on_handle = handles && method.method_kind == MethodKind::Instance;
+            method.on_handle = handles && method.method_kind.on_instance();
         }
         methods
     }

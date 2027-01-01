@@ -23,7 +23,9 @@ Where an error goes, once a call has failed:
 
 ```mermaid
 flowchart TD
-    fails["a call fails"] --> stop{"or stop?"}
+    fails["a call fails"] --> fallback{"fallback?"}
+    fallback -->|yes| right["the value behind it"]
+    fallback -->|no| stop{"or stop?"}
     stop -->|yes| ends["the program ends and names the line;<br/>no except or finally runs"]
     stop -->|no| inside{"in a try with an<br/>except that fits?"}
     inside -->|yes| handler["the first except that fits"]
@@ -120,6 +122,10 @@ After `raise Low()` with no message it is empty, as in Python. A program that st
 
 `raise` takes an error value, whether it comes from a name, a field or a call. The function must list its type or a
 parent of that type. The error keeps its actual class. `raise None` is not a bare `raise`.
+
+If `Bad` names an error class you can construct without arguments, `raise Bad` means `raise Bad()`.
+The same rule applies to `or raise Bad` and `from Bad`. A local name holding an error still refers to
+that error, even when it has the same name as a class.
 
 ```python
 def invalid(path: str, cause: ConfigError) raise ConfigError:

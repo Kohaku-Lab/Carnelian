@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::contracts::changes;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, MethodKind};
+use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::builtins::{Function, Method};
@@ -169,7 +169,7 @@ impl Checker {
             return Some(self.eval_direct_call(&synth, &label, span, false, for_key));
         };
 
-        let is_instance = head.method_kind == MethodKind::Instance;
+        let is_instance = head.method_kind.on_instance();
         if self.refused_head(&label, &head, span, is_instance, for_key) {
             return Some(self.broken_at(span));
         }

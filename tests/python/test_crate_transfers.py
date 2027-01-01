@@ -105,7 +105,9 @@ def main():
     print(deliver(parcel))
     token = Arc(9)
     print(Arc.ptr_eq(token, token))
-    print(Arc.into_inner(token) or stop)
+    held = Arc.into_inner(token)
+    assert held is not None
+    print(held)
     print(count(WeekdaySet.single(Weekday.Mon)))
     print(label(Command("store")))
 """

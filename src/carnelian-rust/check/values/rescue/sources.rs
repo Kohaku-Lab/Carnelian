@@ -31,7 +31,7 @@ impl Checker {
     pub(super) fn rescue_action(&mut self, how: &tree::Rescue) -> (Rescue, Exit) {
         match how {
             tree::Rescue::Fallback(_) => {
-                (Rescue::Pass, Exit::Try(self.start_try(vec![], true, false)))
+                (Rescue::Pass, Exit::Try(self.start_try(vec![], true, true, false)))
             }
             tree::Rescue::Pass => (Rescue::Pass, Exit::Caller),
             tree::Rescue::Other(error) => self.other_error(error),

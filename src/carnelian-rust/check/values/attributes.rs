@@ -79,9 +79,14 @@ impl Checker {
         }
 
         let owner_ty = self.own_type(class);
-        if self.field_type(&owner_ty, &name.text).is_some() {
+        let property = self
+            .method_of(&owner_ty, &name.text)
+            .is_some_and(|h| h.method_kind == tree::MethodKind::Property);
+
+        if property || self.field_type(&owner_ty, &name.text).is_some() {
+            let kind = if property { "property" } else { "field" };
             let message = format!(
-                "`{}` is a field of each `{}`, not a class constant",
+                "`{}` is a {kind} of each `{}`, not a class constant",
                 name.text,
                 short(class)
             );
@@ -125,6 +130,11 @@ impl Checker {
 
             let narrowed = self.narrowed(made);
             return (narrowed.kind, narrowed.ty);
+        }
+
+        let getter = |h: &Head| h.method_kind == tree::MethodKind::Property;
+        if let Some(head) = self.method_of(&of.ty, &name.text).filter(getter) {
+            return self.read_property(of, name, &head, whole);
         }
 
         if let Some(found) = self.instance_const(&of, name) {

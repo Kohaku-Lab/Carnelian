@@ -3,7 +3,7 @@
 Most of what you know holds: indentation, `for`, `if`, comprehensions, f-strings, classes, `with`, `try`. Two names for one list
 are one list, as in Python. This page has what differs.
 
-`a is b` asks whether two names refer to the [same object](../language/values.md#identity). Use `is None` to test for
+`a is b` asks whether two names refer to the [same object](../language/values.md#the-same-object). Use `is None` to test for
 absence. Numbers, strings and other values have no identity here: write `n == 1`, and `if ready:` for a bool.
 
 ## What does not compile
