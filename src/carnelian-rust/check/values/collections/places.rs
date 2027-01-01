@@ -35,6 +35,9 @@ impl Checker {
             return self.part_at(of, &parts, at);
         }
 
+        if matches!(of.ty, Type::Rust(_)) {
+            return self.foreign_index(of, at);
+        }
         if of.ty == Type::Bytes {
             let at = self.place(at);
             return (ExprKind::Index { of: Box::new(of), at: Box::new(at) }, Type::Int);

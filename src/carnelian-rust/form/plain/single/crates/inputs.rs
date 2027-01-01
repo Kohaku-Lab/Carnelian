@@ -62,7 +62,11 @@ impl Plain<'_> {
     fn outgoing(&mut self, shape: &Shape, ty: &Type, value: Expr) -> Expr {
         match to_rust(shape) {
             Conversion::Rust(rust) => self.converted(rust, value),
+            Conversion::Fit(size) if matches!(ty, Type::Sized(actual) if actual.name()==size) => {
+                value
+            }
             Conversion::Fit(size) => self.sized(Helper::Fit, size.to_owned(), value),
+
             Conversion::Array { len, borrowed } => {
                 let bytes = self.sized(Helper::ByteArray, len.to_string(), value);
                 if borrowed {

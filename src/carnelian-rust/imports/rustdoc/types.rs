@@ -224,7 +224,7 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
 
     let binary = Impl::binary(&path);
     let is_itself = |ty: &&Json| **ty == *one.get("for") || ty.get("generic").text() == "Self";
-    let accepts = matches!(path.as_str(), FROM | "futures_sink::Sink");
+    let accepts = matches!(path.as_str(), FROM | "futures_sink::Sink" | "std::ops::Index");
     if !binary && !accepts && !types_of(of).iter().all(is_itself) {
         return None;
     }

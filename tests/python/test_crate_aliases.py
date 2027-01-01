@@ -32,6 +32,25 @@ impl<K,V,M: Accepted,I> IntoIterator for Table<K,V,M,I> {
     fn into_iter(self) -> Self::IntoIter { std::iter::once(42) }
 }
 
+pub struct Prices { label: String, cents: i64, code: u8 }
+impl Prices {
+    pub fn new() -> Self { Self { label: "Tea".to_string(), cents: 42, code: 253 } }
+    pub fn change(&mut self) -> i64 { self.label = "Milk".to_string(); 0 }
+    pub fn get(&self) -> &Self { self }
+}
+impl std::ops::Index<u8> for Prices {
+    type Output = u8;
+    fn index(&self, _: u8) -> &u8 { &self.code }
+}
+impl std::ops::Index<i64> for Prices {
+    type Output = String;
+    fn index(&self, _: i64) -> &String { &self.label }
+}
+impl std::ops::Index<bool> for Prices {
+    type Output = i64;
+    fn index(&self, _: bool) -> &i64 { &self.cents }
+}
+
 pub type Report<K,V,Ix=DefaultIx> = Table<K,V,Sorted,Ix>;
 pub type Fixed<K,V> = Table<K,V,Sorted,u32>;
 pub type Wrong<K,V> = Table<K,V,Unordered>;
@@ -89,6 +108,35 @@ def main():
     target = cargo_build(table.parents[1], "--offline")
     name = "shop.exe" if os.name == "nt" else "shop"
     assert subprocess.check_output([target / name], text=True) == "4 5 7\n42\n"
+
+
+def test_read_only_index(table: Path):
+    """Each key selects its own result type; changing the owner leaves earlier text alone."""
+    program = """from rust.sheets import Prices
+
+
+def main():
+    prices = Prices()
+    name = prices[0]
+    print(prices[prices.change()])
+    k: u8 = 1
+    print(name, prices[k], prices[True] + 1, prices[u8(1)])
+"""
+    table.write_text(program)
+    table.with_suffix(".rs").write_text(to_rust(table), encoding="utf-8")
+    target = cargo_build(table.parents[1], "--offline")
+    name = "shop.exe" if os.name == "nt" else "shop"
+    assert subprocess.check_output([target / name], text=True) == "Milk\nTea Milk 43 253\n"
+
+    table.write_text(program.replace("name = prices[0]", 'name = prices["x"]'))
+    result = check(table.parents[1], "src/main.crn")
+    assert result.returncode and "using str as the key" in result.stderr, result.stderr
+    table.write_text(program.replace("prices[prices.change()]", "prices.get()[prices.change()]"))
+    result = check(table.parents[1], "src/main.crn")
+    assert result.returncode and "borrowed" in result.stderr, result.stderr
+    table.write_text(program + "    prices[True] = 0\n    prices[True] += 1\n")
+    result = check(table.parents[1], "src/main.crn")
+    assert result.returncode and result.stderr.count("read-only") == 2, result.stderr
 
 
 def test_incompatible_alias(table: Path):
