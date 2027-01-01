@@ -215,6 +215,10 @@
           "match": "\\bor\\s+(?:raise|stop)\\b",
           "name": "keyword.control.exception.carnelian"
         },
+        {
+          "match": "(?<=[)\\]}'\"\\w])(?<!\\breturn|\\bif|\\belse|\\belif|\\bfor|\\bin|\\bnot|\\band|\\bor|\\bis|\\bas|\\bassert|\\bawait|\\braise|\\byield|\\bwhile|\\bwith|\\blambda|\\bfallback)\\s*\\K\\bfallback\\b",
+          "name": "keyword.control.exception.carnelian"
+        },
         { "match": "\\b(?:raise|try|except|finally)\\b", "name": "keyword.control.exception.carnelian" },
         { "match": "\\b(?:mutable|any|own|view)\\b(?=\\s+[A-Za-z_])", "name": "storage.modifier.carnelian" },
         { "match": "\\bmutable\\b", "name": "storage.modifier.carnelian" },

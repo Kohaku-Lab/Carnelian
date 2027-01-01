@@ -17,10 +17,18 @@ impl Parser {
 
     /// Error handlers apply to the whole preceding value, from left to right.
     pub fn handled(&mut self, choice: bool) -> Parsed<Expr> {
-        let mut left = if choice { self.choice()? } else { self.either()? };
-        while self.starts_handler() {
-            self.step();
-            let how = self.rescue()?;
+        let operand = if choice { Self::choice } else { Self::either };
+        let mut left = operand(self)?;
+        while self.starts_handler() || self.is_word("fallback") {
+            let how = if self.eat_word("fallback") {
+                let other =
+                    if self.eat_word("pass") { None } else { Some(Box::new(operand(self)?)) };
+                Rescue::Fallback(other)
+            } else {
+                self.step();
+                self.rescue()?
+            };
+
             let span = left.span.to(self.behind());
             left = Expr { kind: ExprKind::Rescue { value: Box::new(left), how }, span };
         }
@@ -85,8 +93,9 @@ impl Parser {
         }
         self.step();
 
-        if self.is_word("together")
-            && matches!(&self.tokens[self.at + 1].kind, Kind::Word(word) if word == "for")
+        if (self.is_word("together")
+            && matches!(&self.tokens[self.at + 1].kind, Kind::Word(word) if word == "for"))
+            || self.is_word("fallback") && self.tokens[self.at + 1].kind != Kind::Mark("(")
         {
             return Ok(Rescue::Pass);
         }

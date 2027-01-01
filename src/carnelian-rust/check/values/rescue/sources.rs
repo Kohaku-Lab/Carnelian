@@ -30,6 +30,9 @@ impl Checker {
     /// Where a failure of the expression or of any of its items goes.
     pub(super) fn rescue_action(&mut self, how: &tree::Rescue) -> (Rescue, Exit) {
         match how {
+            tree::Rescue::Fallback(_) => {
+                (Rescue::Pass, Exit::Try(self.start_try(vec![], true, false)))
+            }
             tree::Rescue::Pass => (Rescue::Pass, Exit::Caller),
             tree::Rescue::Other(error) => {
                 let (error, exit) = self.other_error(error);
@@ -45,6 +48,9 @@ impl Checker {
         value: &tree::Expr,
         how: &tree::Rescue,
     ) -> Option<(Source, Part)> {
+        if matches!(how, tree::Rescue::Fallback(_)) {
+            return None;
+        }
         let tree::ExprKind::Call { callee, .. } = &value.kind else { return None };
         let tree::ExprKind::Name(name) = &callee.kind else { return None };
         if !matches!(

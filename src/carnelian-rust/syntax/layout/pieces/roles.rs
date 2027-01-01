@@ -88,6 +88,13 @@ fn pair(leaves: &mut [Leaf]) {
     let mut open: Vec<usize> = Vec::new();
     for at in 0..leaves.len() {
         match leaves[at].kind {
+            Kind::Name
+                if leaves[at].is("fallback")
+                    && before(leaves, at).is_some_and(Leaf::ends_value) =>
+            {
+                leaves[at].kind = Kind::Keyword;
+            }
+
             Kind::Open => {
                 leaves[at].is_trailer = before(leaves, at).is_some_and(Leaf::ends_value);
                 open.push(at);
@@ -193,6 +200,7 @@ fn places(leaves: &[Leaf], at: usize, here: &Around) -> (u8, u8) {
     let before = match leaf.text.as_str() {
         "," => return (0, COMMA),
         "." if !leaves[0].is("from") && last.is_some_and(|last| last.kind == Kind::Close) => DOT,
+        "fallback" if leaf.kind == Kind::Keyword => CHOICE,
         "and" | "or" => LOGIC,
         "is" => COMPARED,
         "in" if !is_after("not") => COMPARED,

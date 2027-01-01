@@ -39,8 +39,8 @@ impl Expr {
 
             ExprKind::Choice { condition, yes, no } => vec![condition, yes, no],
             ExprKind::Rescue { value, how } => match how {
-                Rescue::Other(error) => vec![value, error],
-                Rescue::Pass | Rescue::Stop => vec![value],
+                Rescue::Other(error) | Rescue::Fallback(Some(error)) => vec![value, error],
+                Rescue::Pass | Rescue::Stop | Rescue::Fallback(None) => vec![value],
             },
             ExprKind::Call { callee, args } => {
                 std::iter::once(&**callee).chain(args.iter().map(|arg| &arg.value)).collect()

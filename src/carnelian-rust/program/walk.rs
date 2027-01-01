@@ -63,6 +63,7 @@ impl Expr {
     /// The values right inside one that works on a list.
     fn children_of_lists(&self) -> Vec<&Expr> {
         match &self.kind {
+            ExprKind::Fallback { yes, no, .. } => vec![yes, no],
             ExprKind::Feed { of, items, .. } => vec![of, items],
             ExprKind::Acquire { value, body, .. } => vec![value, body],
             ExprKind::Options { parts, reserved: _ } => parts.iter().collect(),
