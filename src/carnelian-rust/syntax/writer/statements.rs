@@ -32,6 +32,11 @@ fn statement(line: &Stmt, deep: usize) -> String {
         StmtKind::While { condition, body } => {
             format!("{space}while {}:\n{}", value(condition, 0), block(body, deep + 1))
         }
+        StmtKind::For { target: Target::Name(name), source, .. }
+            if name.text.starts_with("yield.") =>
+        {
+            format!("{space}yield from {}\n", value(source, 0))
+        }
         StmtKind::For { target, source, body } => {
             let (target, source) = (pattern(target), value(source, 0));
             format!("{space}for {target} in {source}:\n{}", block(body, deep + 1))
@@ -132,6 +137,7 @@ fn simple(line: &Stmt) -> String {
         }
         StmtKind::Value(alone) => value(alone, 0),
 
+        StmtKind::Declare { name, ty } => format!("{}: {}", name.text, type_name(ty)),
         StmtKind::Assign { name, ty, value: given } => {
             let ty = ty.as_ref().map_or(String::new(), |ty| format!(": {}", type_name(ty)));
             format!("{}{ty} = {}", name.text, bare(given))
@@ -139,6 +145,7 @@ fn simple(line: &Stmt) -> String {
         StmtKind::Unpack { target, rest, value } => {
             format!("{} = {}", targets(target, *rest), bare(value))
         }
+
         StmtKind::Assert { condition, message } => {
             let message =
                 message.as_ref().map_or(String::new(), |one| format!(", {}", value(one, 0)));

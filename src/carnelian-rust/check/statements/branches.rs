@@ -30,9 +30,29 @@ impl Checker {
         lines
     }
 
+    /// A local annotation establishes a type without satisfying a read of the name.
+    pub fn declare_local(&mut self, name: &tree::Name, written: &tree::TypeName) -> StmtKind {
+        self.is_not_const(name);
+        let ty = self.type_of(written);
+        if self.names.contains_key(&name.text) {
+            let why = format!("`{}` already has a declaration", name.text);
+            self.wrong(crate::diagnostics::Kind::Name, name.span, why);
+            return StmtKind::Pass;
+        }
+        if self.discarded_name(&name.text) {
+            return StmtKind::Pass;
+        }
+        self.unassigned(name, ty)
+    }
+
     /// A variable that has no value yet.
     pub fn declare(&mut self, name: &tree::Name) -> StmtKind {
-        let var = self.variable(&name.text, Type::Broken, Role::Local, name.span);
+        self.unassigned(name, Type::Broken)
+    }
+
+    /// The same uninitialized slot for a declaration or a name set on every branch.
+    fn unassigned(&mut self, name: &tree::Name, ty: Type) -> StmtKind {
+        let var = self.variable(&name.text, ty, Role::Local, name.span);
         self.name_var(name, var);
         self.state.unset.insert(var);
 

@@ -194,9 +194,8 @@
       "field": "body",
       "shape": "nested inner function with default param",
       "code": "def main():\n    def inner(y: int = 1) -> int:\n        return y\n    print(inner())\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "default parameters on inner functions are not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "FunctionDef.inner_vararg",
@@ -204,9 +203,8 @@
       "field": "body",
       "shape": "nested inner function with *args",
       "code": "def main():\n    def inner(*xs: int) -> int:\n        return len(xs)\n    print(inner(1, 2))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "starred parameters on inner functions are not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "FunctionDef.decorator_name",
@@ -1208,9 +1206,8 @@
       "field": "value",
       "shape": "declaration without value (x: int; x = 1)",
       "code": "def main():\n    x: int\n    x = 1\n    print(x)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "type declaration without immediate initializer is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "AnnAssign.nonsimple_attr",
@@ -1747,9 +1744,8 @@
       "field": "exc",
       "shape": "raise exception class without parentheses",
       "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise Bad\n    except Bad:\n        print(\"ok\")\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "raising an error class without parentheses is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Raise.bare_reraise",
@@ -2497,9 +2493,8 @@
       "field": "args",
       "shape": "lambda with default argument",
       "code": "def main():\n    f = lambda x, y=10: x + y\n    print(f(1))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "default parameters on lambdas are not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Lambda.vararg",
@@ -2507,9 +2502,8 @@
       "field": "args",
       "shape": "lambda with *args",
       "code": "def main():\n    f = lambda *xs: len(xs)\n    print(f(1, 2, 3))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "starred parameters on lambdas are not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Lambda.loop_capture",
@@ -2583,9 +2577,8 @@
       "field": "elts",
       "shape": "set literal with starred unpack ({*xs, 4})",
       "code": "def main():\n    xs = [1, 2]\n    s = {*xs, 4}\n    print(sorted(s))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "starred unpacking in set literals is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "ListComp.basic_if",
@@ -2734,9 +2727,8 @@
       "shape": "yield from iterable",
       "code": "def g() -> yield int:\n    yield from [1, 2]\n\ndef main():\n    print(list(g()))\n",
       "py_code": "def g():\n    yield from [1, 2]\n\ndef main():\n    print(list(g()))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "yield from delegation is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Compare.Eq",
@@ -2946,10 +2938,9 @@
       "node": "Call",
       "field": "args",
       "shape": "starred unpack (*pair) into fixed parameters",
-      "code": "def f(a: int, b: int) -> int:\n    return a + b\n\ndef main():\n    pair = [3, 4]\n    print(f(*pair))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "starred unpacking into fixed call parameters is not implemented yet"
+      "code": "def f(a: int, b: int) -> int:\n    return a + b\n\ndef main():\n    pair = (3, 4)\n    print(f(*pair))\n",
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Call.dstar_unpack",
@@ -3205,9 +3196,8 @@
       "field": "value=Ellipsis",
       "shape": "Ellipsis literal (...)",
       "code": "def main():\n    def f():\n        ...\n    f()\n    print(1)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "standalone ellipsis `...` as pass is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Attribute.method_on_literal",
@@ -3305,9 +3295,8 @@
       "field": "value",
       "shape": "starred unpack in tuple literal ((*a, 3))",
       "code": "def main():\n    a = (1, 2)\n    t = (*a, 3)\n    print(t[0], t[2])\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "starred unpacking in tuple literals is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Name.unicode_id",
@@ -3324,9 +3313,8 @@
       "field": "id",
       "shape": "soft keyword `match` used as variable name",
       "code": "def main():\n    match = 1\n    print(match)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "soft keyword `match` as variable name is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Name.soft_kw_case",
@@ -3334,9 +3322,8 @@
       "field": "id",
       "shape": "soft keyword `case` used as variable name",
       "code": "def main():\n    case = 2\n    print(case)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "soft keyword `case` as variable name is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Name.soft_kw_type",

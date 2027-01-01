@@ -54,7 +54,7 @@ pub const MARKS: [&str; 46] = [
 ];
 
 /// Every word that cannot be a name.
-pub const KEYWORDS: [&str; 43] = [
+pub const KEYWORDS: [&str; 41] = [
     "False",
     "None",
     "True",
@@ -64,7 +64,6 @@ pub const KEYWORDS: [&str; 43] = [
     "async",
     "await",
     "break",
-    "case",
     "class",
     "continue",
     "def",
@@ -83,7 +82,6 @@ pub const KEYWORDS: [&str; 43] = [
     "in",
     "is",
     "lambda",
-    "match",
     "mutable",
     "nonlocal",
     "not",

@@ -25,7 +25,7 @@ impl Checker {
                 continue;
             }
             let value = if *star && !dict && !matches!(part.kind, tree::ExprKind::List(_)) {
-                self.as_list(part)
+                self.list_items(part, true)
             } else {
                 self.value_as(part, ty.as_ref())
             };
@@ -48,6 +48,28 @@ impl Checker {
         }
 
         self.spread_type(dict, ty, checked, span)
+    }
+
+    /// A tuple used as a group of like items, evaluated at the point of expansion.
+    pub(super) fn tuple_list(&mut self, source: Expr) -> Expr {
+        let span = source.span;
+        let mut waiting = Vec::new();
+        let parts = self.tuple_slots(source, &mut waiting);
+        let Some((var, source)) = waiting.pop() else { return self.broken_at(span) };
+        let Some(first) = parts.first() else {
+            self.wrong(crate::diagnostics::Kind::Type, span, "an empty tuple has no item type");
+            return self.broken_at(span);
+        };
+
+        if let Some(other) = parts.iter().find(|part| part.ty != first.ty) {
+            let why = format!("this expansion mixes {} and {}", first.ty, other.ty);
+            self.wrong_type(span, why, "use one item type", first.ty.to_string());
+            return self.broken_at(span);
+        }
+        let ty = Type::List(Box::new(first.ty.clone()));
+        let body = Box::new(Expr { kind: ExprKind::List(parts), ty: ty.clone(), span });
+        let kind = ExprKind::Hold { var, value: Box::new(source), body };
+        Expr { kind, ty, span }
     }
 
     /// The result type, or a repair for a collection with no items to learn it from.

@@ -34,6 +34,9 @@ impl Checker {
         wanted: Option<&Type>,
         span: Span,
     ) -> (ExprKind, Type) {
+        if super::inner::special(&lambda.params) {
+            return self.callback_defaults(lambda, wanted, span);
+        }
         if lambda.params.is_empty() && wanted.is_none() {
             return self.closure(&[], &[], span, |checker| {
                 let value = checker.value(&lambda.value);
@@ -61,8 +64,9 @@ impl Checker {
             return self.broken();
         }
 
-        let params: Vec<(tree::Name, Taken)> =
-            lambda.params.iter().cloned().zip(wanted.takes.iter().cloned()).collect();
+        let names = lambda.params.iter().map(|p| p.name.clone());
+        let params: Vec<_> = names.zip(wanted.takes.iter().cloned()).collect();
+
         self.closure(&params, &wanted.raises, span, |checker| {
             // What it gives may tell what an open type is.
             let is_open = wanted

@@ -80,6 +80,7 @@ impl Checker {
         loop {
             self.found.truncate(found);
             self.left_out.clear();
+            self.local_params.clear();
             self.callback_issues.clear();
             self.work = Default::default();
             self.again = false;

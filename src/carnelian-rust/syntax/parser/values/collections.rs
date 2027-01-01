@@ -51,7 +51,7 @@ impl Parser {
         let start = self.step();
         if !self.is_mark("}") && !self.is_mark("**") {
             let at = self.at;
-            let first = self.value()?;
+            let first = self.spread_item()?;
             if !self.is_mark(":") {
                 return self.set_value(start, first);
             }
@@ -99,11 +99,16 @@ impl Parser {
     /// Reads the rest of `{a, b}` or `{a for target in source}`, which began at `start`.
     fn set_value(&mut self, start: Span, first: Expr) -> Parsed<Expr> {
         let kind = if self.is_word("for") {
+            if matches!(first.kind, ExprKind::Unpacked { .. }) {
+                return self
+                    .fail_here("a comprehension needs one item before `for`; leave out `*`");
+            }
+
             ExprKind::SetComprehension(Box::new(self.comprehension(first)?))
         } else {
             let mut items = vec![first];
             if self.eat_mark(",") {
-                items.extend(self.list("}", Self::value)?);
+                items.extend(self.list("}", Self::spread_item)?);
             }
             ExprKind::Set(items)
         };

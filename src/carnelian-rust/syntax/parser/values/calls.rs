@@ -66,15 +66,28 @@ impl Parser {
         Ok(args)
     }
 
+    /// An optional positional expansion in a tuple or set.
+    pub fn spread_item(&mut self) -> Parsed<Expr> {
+        if self.is_mark("*") {
+            self.unpacked(false)
+        } else {
+            self.value()
+        }
+    }
+
+    /// A positional or keyword expansion, including the stars in its source location.
+    fn unpacked(&mut self, dict: bool) -> Parsed<Expr> {
+        let start = self.step();
+        let value = Box::new(self.value()?);
+        let span = start.to(value.span);
+        Ok(Expr { kind: ExprKind::Unpacked { dict, value }, span })
+    }
+
     /// Reads one positional, named or expanded argument.
     fn arg(&mut self) -> Parsed<Arg> {
         let dict = self.is_mark("**");
         if dict || self.is_mark("*") {
-            let start = self.step();
-            let value = Box::new(self.value()?);
-            let span = start.to(value.span);
-            let kind = ExprKind::Unpacked { dict, value };
-            return Ok(Arg { name: None, value: Expr { kind, span } });
+            return Ok(Arg { name: None, value: self.unpacked(dict)? });
         }
 
         if let Kind::Word(name) = &self.here().kind {

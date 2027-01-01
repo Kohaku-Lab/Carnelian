@@ -8,7 +8,9 @@ pub fn given_in(lines: &[Stmt]) -> Vec<String> {
 
     for line in lines {
         match &line.kind {
-            StmtKind::Assign { name, .. } => found.push(name.text.clone()),
+            StmtKind::Declare { name, .. } | StmtKind::Assign { name, .. } => {
+                found.push(name.text.clone())
+            }
             StmtKind::Unpack { target, rest: _, value: _ } => {
                 found.extend(target.leaves().into_iter().filter_map(Expr::name).map(str::to_owned));
             }

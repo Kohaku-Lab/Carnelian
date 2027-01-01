@@ -7,7 +7,7 @@ use crate::check::near::blueprint::names::Qualify;
 use crate::check::near::blueprint::{Blueprint, OWN};
 use crate::syntax::tree::{
     visit_case, visit_expr, visit_pattern, visit_type, Arm, Class, Expr, Function, Handler,
-    MethodKind, Stmt, StmtKind, VisitMut, WithItem,
+    MethodKind, Name, Stmt, StmtKind, TypeName, VisitMut, WithItem,
 };
 
 /// The blueprint of a class of this file.
@@ -112,8 +112,9 @@ impl Qualify<'_> {
             StmtKind::Rust(_) => self.blocks("has a `rust:` body".to_owned()),
 
             StmtKind::Return(value) => self.values(value),
-            StmtKind::Delete(value) | StmtKind::Value(value) => self.values([value]),
-            StmtKind::Yield(value) => self.values([value]),
+            StmtKind::Delete(value) | StmtKind::Value(value) | StmtKind::Yield(value) => {
+                self.values([value])
+            }
             StmtKind::Raise { error, cause } => self.values(error.iter_mut().chain(cause)),
             StmtKind::Assert { condition: one, message: other } => {
                 self.values([one].into_iter().chain(other));
@@ -122,11 +123,8 @@ impl Qualify<'_> {
                 self.values([place, value])
             }
 
-            StmtKind::Assign { name, ty, value } => {
-                ty.iter_mut().for_each(|ty| visit_type(ty, self));
-                self.values([value]);
-                self.new_name(name);
-            }
+            StmtKind::Declare { name, ty } => self.binding(name, Some(ty), None),
+            StmtKind::Assign { name, ty, value } => self.binding(name, ty.as_mut(), Some(value)),
             StmtKind::Unpack { target, value, .. } => self.unpacked(target, value),
             StmtKind::Chain { targets, value } => {
                 self.values([value]);
@@ -157,6 +155,15 @@ impl Qualify<'_> {
                 self.block(finally);
             }
         }
+    }
+
+    /// A local name begins after its annotation and any initial value.
+    fn binding(&mut self, name: &mut Name, ty: Option<&mut TypeName>, value: Option<&mut Expr>) {
+        if let Some(ty) = ty {
+            visit_type(ty, self);
+        }
+        self.values(value);
+        self.new_name(name);
     }
 
     /// An assignment to several names: its value, and then the names.

@@ -16,6 +16,9 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         let wanted = item_of(wanted);
+        if items.iter().any(|item| matches!(item.kind, tree::ExprKind::Unpacked { .. })) {
+            return self.set_expansion(items, wanted, span);
+        }
         let items: Vec<Expr> = items.iter().map(|one| self.value_as(one, wanted)).collect();
 
         if self.missing_value(&items, "set") {
@@ -36,6 +39,33 @@ impl Checker {
 
         let items = items.into_iter().map(|one| self.in_set(one, &item)).collect();
         (ExprKind::Set(items), Type::Set(Box::new(item)))
+    }
+
+    /// A set display inserts every item in the same order as a list expansion.
+    fn set_expansion(
+        &mut self,
+        items: &[tree::Expr],
+        wanted: Option<&Type>,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let parts: Vec<_> = items
+            .iter()
+            .map(|part| match &part.kind {
+                tree::ExprKind::Unpacked { value, .. } => (true, (**value).clone()),
+                _ => (
+                    false,
+                    tree::Expr { kind: tree::ExprKind::List(vec![part.clone()]), span: part.span },
+                ),
+            })
+            .collect();
+
+        let list = wanted.map(|ty| Type::List(Box::new(ty.clone())));
+        let (kind, ty) = self.expanded(false, &parts, list.as_ref(), span);
+        let Type::List(item) = ty else { return self.broken() };
+        self.need_key(&item, span);
+
+        let kind = if matches!(kind, ExprKind::List(_)) { ExprKind::Set(vec![]) } else { kind };
+        (kind, Type::Set(item))
     }
 
     /// `{element for target in source if condition}`.

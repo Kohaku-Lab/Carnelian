@@ -8,6 +8,19 @@ use crate::syntax::tree::{Arm, Case, CaseKind, CasePart, Expr, ExprKind, Name, S
 
 // The cases of a `match`.
 impl Parser {
+    /// Only `match subject:` at the end of a logical line starts a matching block.
+    pub fn starts_match(&self) -> bool {
+        if !self.is_word("match") {
+            return false;
+        }
+        let mut line = self.tokens[self.at + 1..]
+            .iter()
+            .take_while(|t| !matches!(t.kind, Kind::Newline | Kind::End));
+        let Some(first) = line.next() else { return false };
+        !matches!(first.kind, Kind::Mark(":" | "="))
+            && line.last().is_some_and(|t| t.kind == Kind::Mark(":"))
+    }
+
     /// Reads the rest of a `match` whose cases have lines below them.
     pub fn cases(&mut self) -> Parsed<StmtKind> {
         let subject = self.values()?;

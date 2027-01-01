@@ -121,6 +121,10 @@ After `raise Low()` with no message it is empty, as in Python. A program that st
 `raise` takes an error value, whether it comes from a name, a field or a call. The function must list its type or a
 parent of that type. The error keeps its actual class. `raise None` is not a bare `raise`.
 
+If `Bad` names an error class you can construct without arguments, `raise Bad` means `raise Bad()`.
+The same rule applies to `or raise Bad` and `from Bad`. A local name holding an error still refers to
+that error, even when it has the same name as a class.
+
 ```python
 def invalid(path: str, cause: ConfigError) raise ConfigError:
     problem = ConfigError(f"invalid configuration: {path}")

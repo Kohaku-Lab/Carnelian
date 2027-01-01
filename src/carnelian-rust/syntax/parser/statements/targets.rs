@@ -104,9 +104,11 @@ impl Parser {
         matches!(self.tokens.get(end + 1).map(|t| &t.kind), Some(Kind::Mark("." | "[" | "(")))
     }
 
-    /// Whether this side of the line ends at another assignment, not a keyword argument.
+    /// A top-level annotation or assignment, not a keyword argument or a lambda default.
     pub(super) fn has_assignment(&self) -> bool {
-        self.outside().any(|(_, kind)| matches!(kind, Kind::Mark("=")))
+        self.outside()
+            .take_while(|(_, kind)| !matches!(kind, Kind::Word(word) if word == "lambda"))
+            .any(|(_, kind)| matches!(kind, Kind::Mark("=" | ":")))
     }
 
     /// Whether parentheses enclose the complete list of context managers.

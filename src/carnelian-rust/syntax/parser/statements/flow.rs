@@ -17,7 +17,9 @@ impl Parser {
         if self.eat_word("with") {
             return self.with().map(Some);
         }
-        if self.eat_word("match") {
+
+        if self.starts_match() {
+            self.step();
             return self.cases().map(Some);
         }
 

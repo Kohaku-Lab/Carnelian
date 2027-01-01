@@ -4,7 +4,7 @@ use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::source::Span;
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
-use crate::syntax::tree::{Expr, Op, Stmt, StmtKind, Target};
+use crate::syntax::tree::{Expr, ExprKind, Name, Op, Stmt, StmtKind, Target};
 use crate::syntax::write_value;
 
 impl Parser {
@@ -39,9 +39,14 @@ impl Parser {
         Ok(Stmt { kind, span })
     }
 
+    /// An empty statement or a placeholder in a class body.
+    pub fn eat_pass(&mut self) -> bool {
+        self.eat_word("pass") || self.eat_mark("...")
+    }
+
     /// Reads what a line without a block does, up to its end.
     fn simple(&mut self) -> Parsed<StmtKind> {
-        if self.eat_word("pass") {
+        if self.eat_pass() {
             return Ok(StmtKind::Pass);
         }
         if self.eat_word("break") {
@@ -82,7 +87,7 @@ impl Parser {
 
     /// Reads the value behind `return`, or a `return match`.
     fn returned(&mut self) -> Parsed<StmtKind> {
-        if self.is_word("match") {
+        if self.starts_match() {
             return self.case_values(|value| StmtKind::Return(Some(value)));
         }
         let value = match self.here().kind {
@@ -137,15 +142,22 @@ impl Parser {
 
     /// The item a producer gives at a pause.
     fn yielded(&mut self) -> Parsed<StmtKind> {
-        if self.is_word("from") {
-            return self.fail_here("use `for x in xs: yield x` instead of `yield from xs`");
-        }
         if self.here().kind == Kind::Newline {
             let message = "`yield` needs a value to give out";
             let wrong = Diagnostic::new(Wrong::Syntax, self.behind(), message);
             return self.fail(wrong.or("give a value", "yield value"));
         }
-        self.values().map(StmtKind::Yield)
+        if !self.eat_word("from") {
+            return self.values().map(StmtKind::Yield);
+        }
+
+        let source = self.value()?;
+        let span = source.span;
+        let text = format!("yield.{}.item", span.start);
+        let target = Target::Name(Name { text: text.clone(), span });
+        let kind = StmtKind::Yield(Expr { kind: ExprKind::Name(text), span });
+        let body = vec![Stmt { kind, span }];
+        Ok(StmtKind::For { target, source, body })
     }
 
     /// Reads a value, or a place that gets one.
@@ -174,7 +186,7 @@ impl Parser {
         }
 
         self.need("=", "before the value")?;
-        if self.is_word("match") {
+        if self.starts_match() {
             return self.case_values(|value| target.clone().assign(value));
         }
         if !self.has_assignment() {
@@ -197,10 +209,15 @@ impl Parser {
                 _ => self.no_target(target.span()),
             };
         };
-        let ty = Some(self.whole_type()?);
+
+        let ty = self.whole_type()?;
+        if self.here().kind == Kind::Newline {
+            return Ok(StmtKind::Declare { name, ty });
+        }
+        let ty = Some(ty);
         self.need("=", "before the value")?;
 
-        if self.is_word("match") {
+        if self.starts_match() {
             return self.case_values(|value| StmtKind::Assign {
                 name: name.clone(),
                 ty: ty.clone(),

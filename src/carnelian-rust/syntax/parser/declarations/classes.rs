@@ -172,7 +172,7 @@ impl Parser {
             return Ok(Member::Const(Const { name, others: Vec::new(), ty: None, value }));
         }
 
-        let member = match self.eat_word("pass") {
+        let member = match self.eat_pass() {
             true => Member::Nothing,
             false => Member::Field(self.param("the field")?),
         };
