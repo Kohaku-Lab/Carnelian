@@ -1,7 +1,7 @@
 //! Adjacent operations on the same collection entry.
 
 use crate::check::checker::Checker;
-use crate::syntax::tree::{Arg, Expr, ExprKind, Name, Stmt, StmtKind};
+use crate::syntax::tree::{Arg, Expr, ExprKind, Name, Stmt, StmtKind, Unary};
 use crate::syntax::write_value;
 use crate::types::Type;
 
@@ -61,7 +61,7 @@ impl Checker {
 
         let is_last = |n: &Expr| matches!(&n.kind, ExprKind::Int(i) if i == "1");
         let same = match args.as_slice() {
-            [] => matches!(&at.kind, ExprKind::Negate(n) if is_last(n)),
+            [] => matches!(&at.kind, ExprKind::Unary(Unary::Negative, n) if is_last(n)),
             [Arg { name: None, value }] => match (&at.kind, &value.kind) {
                 (ExprKind::Name(a), ExprKind::Name(b)) => {
                     self.same_number(&self.index_binding(a)?, &self.index_binding(b)?)

@@ -33,7 +33,7 @@ pub fn not_fixed(
                 .or_else(|| args.find_map(|arg| not_fixed(&arg.value, is_const, is_class)));
         }
 
-        ExprKind::Negate(_) | ExprKind::Binary { .. } | ExprKind::Not(_) => true,
+        ExprKind::Unary(..) | ExprKind::Binary { .. } | ExprKind::Not(_) => true,
         ExprKind::List(_) | ExprKind::Tuple(_) => true,
         ExprKind::Set(_) | ExprKind::Dict(_) => true,
         _ => false,

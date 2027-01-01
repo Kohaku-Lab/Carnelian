@@ -2,13 +2,24 @@
 
 `"def"` is written as it stands, `[ a ]` may be missing, `{ a }` comes any number of times, and
 `a | b` is one of the two. `NEWLINE` ends a line that says something; `INDENT` and `DEDENT` begin
-and end deeper lines. `NAME` is a word that is no keyword. `INT` is digits, also behind `0x`, `0o` or
-`0b`, and `FLOAT` has a point or an exponent, all with `_` between the digits where that helps the
-reader. `TEXT` stands between `"` or `'` on one line, or between three of them on several, with `\n`,
-`\t`, `\r`, `\0`, `\\`, `\"`, `\'`, `\x41` and `\u1234` in it. Behind an `r`, a `TEXT` has
-none of these, and a backslash stands for itself. `BYTES` is such a text behind a `b`.
+and end deeper lines. `NAME` is a word that is no keyword.
+
+`INT` is decimal digits, or digits in the base given by `0x`, `0o` or `0b`. Only zero may have leading zeros
+in decimal. `FLOAT` has a point with digits on at least one side, an exponent (`e` or `E`, optional sign,
+digits), or both. Leading zeros are allowed in floats. A single `_` can stand between digits or just after
+a base prefix. Base prefixes and string prefixes ignore case. Unlike Python, Carnelian reads a dot followed
+by a name as field or method access (`5.is_even()`), unless the name is a complete exponent (`5.e2`).
+
+`TEXT` stands between `"` or `'` on one line, or between three of them on several. A `u` has no effect.
+`BYTES` starts with `b` and admits only ASCII source characters. Both accept `\a`, `\b`, `\f`, `\n`,
+`\t`, `\r`, `\v`, `\\`, `\"`, `\'`, one to three octal digits after a backslash (up to `\377`), `\x41`
+(two hex digits), and a backslash followed by a newline to join lines. Text also accepts `\u1234`,
+`\U0001F600` (four or eight hex digits, no surrogates), and Unicode 16.0 character names such as
+`\N{SNOWMAN}`. Other escapes are errors. A raw prefix `r`, alone or on either side of `b`, `f` or `t`,
+keeps backslashes, including those that escape a quote or a line end.
+
 `FORMAT` is one behind an `f`, in which a value stands between braces and `{{` is a brace. A value may be
-followed by `=` to show its spelling, `!r` to show its representation, and `:spec` to say how to format it,
+followed by `=` to show its spelling, `!s` for text or `!r` for a representation, and `:spec` to say how to format it,
 in that order, as in `f"{name= !r:>10}"`. A width or precision in `spec` may be an integer expression
 between braces, as in `f"{price:>{width}.{digits}f}"`. These inner braces take no format of their own.
 `TEMPLATE` starts with `t` and uses single or triple quotes. It has the same braces as `FORMAT`,
@@ -110,7 +121,7 @@ shared    = shifted { "&" shifted } ;
 shifted   = sum { ( "<<" | ">>" ) sum } ;
 sum       = term { ( "+" | "-" ) term } ;
 term      = factor { ( "*" | "/" | "//" | "%" ) factor } ;
-factor    = power | "-" factor ;
+factor    = power | ( "+" | "-" | "~" ) factor ;
 power     = [ "await" ] part [ "**" factor ] ;
 
 part      = atom { call | "." NAME | place } ;

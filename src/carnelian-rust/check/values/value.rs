@@ -134,7 +134,7 @@ impl Checker {
             tree::ExprKind::None => self.nothing(wanted),
             tree::ExprKind::IsNone { of, is_not } => self.is_none(of, *is_not),
 
-            tree::ExprKind::Negate(inner) => self.negated(inner, span, inside),
+            tree::ExprKind::Unary(op, inner) => self.unary(*op, inner, span, inside),
             tree::ExprKind::Binary { op, left, right } => {
                 self.binary(*op, left, right, span, inside)
             }

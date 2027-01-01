@@ -26,8 +26,11 @@ impl Expr {
             ExprKind::Bind { name: _, value } | ExprKind::Unpacked { dict: _, value } => {
                 vec![value]
             }
-            ExprKind::Await(inner) | ExprKind::Negate(inner) | ExprKind::Not(inner) => vec![inner],
+            ExprKind::Await(inner) | ExprKind::Unary(_, inner) | ExprKind::Not(inner) => {
+                vec![inner]
+            }
             ExprKind::Attribute { of, .. } | ExprKind::IsNone { of, .. } => vec![of],
+
             ExprKind::Binary { left, right, .. } | ExprKind::Logic { left, right, .. } => {
                 vec![left, right]
             }

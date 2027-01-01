@@ -121,7 +121,9 @@ class Node:
 `bytes([1, 2])` builds bytes from integers. `text.encode()` and `data.decode() or raise` convert UTF-8;
 invalid input raises `ParseError`. `data.hex()` writes hexadecimal digits. `ord` accepts a single byte too.
 
+Write `.5` for `0.5` or `5.` for `5.0`. `+x` leaves a number unchanged.
 Use `&`, `|`, `^`, `<<` and `>>` on integers: `flags & 0b100` selects one bit.
+`~x` flips all bits, like `x ^ -1`. As in other arithmetic, a small integer widens first: `~u8(0)` is `-1`.
 A sized number specifies storage: `u8`, `u16`, `u32`, `u64`, `usize`, `i8`, `i16`, `i32` or `f32`.
 Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before storing the result.
 

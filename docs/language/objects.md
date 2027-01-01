@@ -112,7 +112,8 @@ class Basket:
 | `x <= y`, `x >= y` | `__le__` |
 | `x + y`, `x - y`, `x * y` | `__add__`, `__sub__`, `__mul__` |
 | `x / y`, `x // y`, `x % y`, `x ** y` | `__truediv__`, `__floordiv__`, `__mod__`, `__pow__` |
-| `-x`, `abs(x)`, `int(x)`, `float(x)` | `__neg__`, `__abs__`, `__int__`, `__float__` |
+| `+x`, `-x`, `~x` | `__pos__`, `__neg__`, `__invert__` |
+| `abs(x)`, `int(x)`, `float(x)` | `__abs__`, `__int__`, `__float__` |
 | `len(x)`, `if x:` | `__len__`; `__bool__` takes precedence for truth tests |
 | `item in x`, `x[i]`, `x[i] = item` | `__contains__`, `__getitem__`, `__setitem__` |
 | `for item in x:` | `__iter__`, returning a list |

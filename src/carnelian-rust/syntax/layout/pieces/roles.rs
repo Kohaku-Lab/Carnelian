@@ -116,7 +116,7 @@ fn behind(leaves: &[Leaf], at: usize) -> Option<&Leaf> {
 
 /// Whether an operator has nothing on its left, as in `-x` and `*rest`.
 fn is_alone(leaves: &[Leaf], at: usize) -> bool {
-    ["-", "+", "*", "**"].iter().any(|sign| leaves[at].is(sign))
+    ["-", "+", "~", "*", "**"].iter().any(|sign| leaves[at].is(sign))
         && !before(leaves, at).is_some_and(Leaf::ends_value)
 }
 
@@ -164,7 +164,9 @@ fn is_simple_power(leaves: &[Leaf], at: usize) -> bool {
     }
 
     // On the right a sign may stand before it.
-    let sign = usize::from(leaves.get(at + 1).is_some_and(|leaf| leaf.is("-")));
+    let sign = usize::from(
+        leaves.get(at + 1).is_some_and(|leaf| matches!(leaf.text.as_str(), "-" | "+" | "~")),
+    );
     let right = &leaves[(at + 1 + sign).min(leaves.len())..];
     let end = right.iter().find(|leaf| !is_name(leaf) && !leaf.is("."));
     let is_call = end.is_some_and(|leaf| leaf.kind == Kind::Open && leaf.is_trailer);
