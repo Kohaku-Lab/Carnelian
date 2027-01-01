@@ -178,11 +178,12 @@ tokio = {{ version = "=1.55.1", features = ["rt", "sync"] }}
 reqwest = {{ version = "=0.12.28", default-features = false }}
 """
     (tmp_path / "Cargo.toml").write_text(manifest, encoding="utf8")
-    monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
     source = tmp_path / "src/main.crn"
     source.parent.mkdir()
     main = source.with_suffix(".rs")
     main.write_text("fn main() {}")
+    subprocess.run(["cargo", "fetch", "--quiet"], cwd=tmp_path, check=True)
+    monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
     source.write_text(SOURCE)
     made = to_rust(source)
     main.write_text(made + DRIVER, encoding="utf8")
