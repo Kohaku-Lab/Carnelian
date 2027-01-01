@@ -129,10 +129,8 @@
       "field": "body",
       "shape": "single-line body after colon",
       "code": "def f(x: int) -> int: return x + 1\n\ndef main():\n    print(f(2))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "single-line function bodies are planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "FunctionDef.docstring",
