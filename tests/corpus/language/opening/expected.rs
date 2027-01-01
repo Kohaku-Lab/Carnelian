@@ -5,19 +5,18 @@
 #[derive(Clone, Debug)]
 pub struct Bad {
     pub path: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
     __prior: Vec<crn::Prior>,
 }
 
 impl Bad {
     pub fn new(path: String) -> Self {
-        Self { path, __prior: Vec::new(), cause: None }
+        Self { path, cause: None, __prior: Vec::new() }
     }
 
     /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
+    pub fn because(mut self, cause: std::sync::Arc<dyn std::error::Error + Send + Sync>) -> Self {
+        self.cause = Some(cause);
         self
     }
 }
@@ -76,13 +75,13 @@ pub fn save(path: &str, words: &[String]) -> Result<(), std::io::Error> {
 }
 
 pub fn more(path: &str, word: &str) -> Result<(), Bad> {
-    let mut held = crn::open_to(path, true).map_err(|error| Bad::new(path.to_owned()).because(error))?;
+    let mut held = crn::open_to(path, true).map_err(|error| Bad::new(path.to_owned()).because(std::sync::Arc::new(error)))?;
     let left = 'close1: {
         let result = crn::write(&mut held, word);
         let _value = match result {
             Ok(value) => value,
             Err(error) => {
-                let bad: Bad = Bad::new(path.to_owned()).because(error);
+                let bad: Bad = Bad::new(path.to_owned()).because(std::sync::Arc::new(error));
                 break 'close1 Some(bad);
             }
         };
@@ -92,7 +91,7 @@ pub fn more(path: &str, word: &str) -> Result<(), Bad> {
     let _value = match result {
         Ok(value) => value,
         Err(error) => {
-            return Err({ let closing = Bad::new(path.to_owned()).because(error); let prior = left; match prior { Some(earlier) => crn::during(closing, earlier), _ => closing } });
+            return Err({ let closing = Bad::new(path.to_owned()).because(std::sync::Arc::new(error)); let prior = left; match prior { Some(earlier) => crn::during(closing, earlier), _ => closing } });
         }
     };
     if let Some(value) = left {
@@ -393,7 +392,7 @@ pub fn found(path: &str, other: &str, word: &str) -> String {
                         break 'close3 After3::Error(error);
                     }
                 };
-                let text: String = format!("{} {}", text, other_text.as_str());
+                let text: String = format!("{} {}", text, other_text);
                 break 'close3 After3::Return(text);
             };
             let result = crn::close(file);

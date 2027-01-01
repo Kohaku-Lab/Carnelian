@@ -90,7 +90,7 @@ impl Default for Box_ {
 pub fn main() {
     let r#box: BoxRef = BoxRef::new(Some(ItemRef::new("a".to_owned(), crn::shared(Vec::new()))), 0_i64);
     r#box.add_tag("x");
-    println!("{} {} {} {}", r#box.label().as_str(), r#box.guard().as_str(), r#box.branch().as_str(), r#box.borrow().size);
+    println!("{} {} {} {}", r#box.label(), r#box.guard(), r#box.branch(), r#box.borrow().size);
 }
 
 mod crn {

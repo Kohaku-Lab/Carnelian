@@ -118,7 +118,7 @@ pub fn main() {
     let b: i64 = total_default_b();
     println!("{}", total(a, b, c));
     println!("{}", total(7_i64, 8_i64, total_default_c()));
-    println!("{} {}", choose(&7_i64, &choose_default_rows()), choose(&"x".to_owned(), &choose_default_rows()).as_str());
+    println!("{} {}", choose(&7_i64, &choose_default_rows()), choose(&"x".to_owned(), &choose_default_rows()));
     let bag: Bag = Bag::new(crn::shared(Vec::new()), bag_default_deep(), bag_default_more());
     let other: Bag = Bag::new(crn::shared(Vec::new()), bag_default_deep(), bag_default_more());
     bag.items.borrow_mut().push(3_i64);

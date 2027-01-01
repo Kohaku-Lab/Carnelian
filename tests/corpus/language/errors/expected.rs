@@ -5,7 +5,7 @@ pub use crn::ParseError;
 #[derive(Clone, Debug)]
 pub struct ConfigError {
     pub message: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
 }
 
 impl ConfigError {
@@ -14,9 +14,8 @@ impl ConfigError {
     }
 
     /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
+    pub fn because(mut self, cause: std::sync::Arc<dyn std::error::Error + Send + Sync>) -> Self {
+        self.cause = Some(cause);
         self
     }
 }
@@ -37,19 +36,11 @@ impl std::error::Error for ConfigError {
 pub struct NotFound {
     pub name: String,
     pub tried: i64,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl NotFound {
     pub fn new(name: String, tried: i64) -> Self {
-        Self { name, tried, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { name, tried }
     }
 }
 
@@ -59,28 +50,16 @@ impl std::fmt::Display for NotFound {
     }
 }
 
-impl std::error::Error for NotFound {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for NotFound {}
 
 #[derive(Clone, Debug)]
 pub struct BadCode {
     pub code: i64,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl BadCode {
     pub fn new(code: i64) -> Self {
-        Self { code, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { code }
     }
 }
 
@@ -90,29 +69,17 @@ impl std::fmt::Display for BadCode {
     }
 }
 
-impl std::error::Error for BadCode {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for BadCode {}
 
 #[derive(Clone, Debug)]
 pub struct BadFlag {
     pub code: i64,
     pub ok: bool,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl BadFlag {
     pub fn new(code: i64, ok: bool) -> Self {
-        Self { code, ok, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { code, ok }
     }
 }
 
@@ -122,11 +89,7 @@ impl std::fmt::Display for BadFlag {
     }
 }
 
-impl std::error::Error for BadFlag {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for BadFlag {}
 
 #[derive(Debug)]
 pub enum LoadPortError {
@@ -219,7 +182,7 @@ impl From<LoadPortError> for EverythingError {
 }
 
 pub fn load_port(path: &str) -> Result<i64, LoadPortError> {
-    let text: String = crn::read_text(path).map_err(|error| ConfigError::new("cannot read the config".to_owned()).because(error))?;
+    let text: String = crn::read_text(path).map_err(|error| ConfigError::new("cannot read the config".to_owned()).because(std::sync::Arc::new(error)))?;
     Ok(crn::parse_int(crn::strip(&text))?)
 }
 

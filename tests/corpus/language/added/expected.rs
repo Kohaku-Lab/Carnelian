@@ -120,12 +120,12 @@ pub fn main() {
     let n: i64 = 4;
     println!("{} {} {}", crn::bool_text(n.is_even()), crn::bool_text(n.plus(3).is_even()), n.plus(1).plus(2));
     let text: &str = "two words";
-    println!("{} {} {}", <str as StrMethods>::loud(text).as_str(), <str as StrMethods>::loud("x").as_str(), <str as StrMethods>::loud(&<str as StrMethods>::first_word(text)).as_str());
+    println!("{} {} {}", <str as StrMethods>::loud(text), <str as StrMethods>::loud("x"), <str as StrMethods>::loud(&<str as StrMethods>::first_word(text)));
     let shapes: Vec<std::rc::Rc<dyn Shape>> = vec![std::rc::Rc::<i64>::new(n) as std::rc::Rc<dyn Shape>, std::rc::Rc::new(text.to_owned()) as std::rc::Rc<dyn Shape>, std::rc::Rc::<i64>::new(3_i64) as std::rc::Rc<dyn Shape>];
     println!("{} {} {}", crn::repr(&areas(&shapes)), crn::float_text(largest(&vec![1_i64, 2_i64, 3_i64])), crn::float_text(largest(&vec!["a".to_owned(), "bcd".to_owned()])));
     println!("{} {}", crn::float_text(n.twice()), crn::float_text(text.to_owned().twice()));
     for word in ["a b".to_owned(), "c".to_owned()].iter().map(String::as_str) {
-        println!("{} {}", <str as StrMethods>::loud(word).as_str(), <str as StrMethods>::first_word(word).as_str());
+        println!("{} {}", <str as StrMethods>::loud(word), <str as StrMethods>::first_word(word));
     }
 }
 

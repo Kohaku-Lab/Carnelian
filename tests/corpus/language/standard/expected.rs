@@ -126,7 +126,7 @@ pub fn tallied(words: &[String]) -> String {
     let count: Option<i64> = tally.borrow().counts.borrow().get("b").map(|one| *one);
     let other_text: String = crn::repr(&count);
     let count_count_count: i64 = crn::count(tally.borrow().counts.borrow().len(), 65);
-    format!("{} {} {} {}", text, other_text, count_count_count.to_string().as_str(), crn::count(more.len(), 65))
+    format!("{} {} {} {}", text, other_text, count_count_count, crn::count(more.len(), 65))
 }
 
 pub fn before_and_after() -> String {
@@ -189,7 +189,7 @@ pub fn inside(folder: &str, name: &str) -> String {
         let value = &found.to_str().map(|one| one.to_owned());
         value.clone()
     } else { None };
-    format!("{} {} {} {}", known.as_deref().unwrap_or("None").to_string().as_str(), crn::bool_text(path.exists()), crn::bool_text(path.is_dir()), crn::bool_text((path.to_string_lossy()).into_owned().ends_with(name)))
+    format!("{} {} {} {}", known.as_deref().unwrap_or("None"), crn::bool_text(path.exists()), crn::bool_text(path.is_dir()), crn::bool_text((path.to_string_lossy()).into_owned().ends_with(name)))
 }
 
 pub fn appended(path: &str, line: &str) -> Result<(), std::io::Error> {

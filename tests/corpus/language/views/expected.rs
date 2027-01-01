@@ -6,19 +6,11 @@
 #[derive(Clone, Debug)]
 pub struct Empty {
     pub message: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl Empty {
     pub fn new(message: String) -> Self {
-        Self { message, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { message }
     }
 }
 
@@ -28,11 +20,7 @@ impl std::fmt::Display for Empty {
     }
 }
 
-impl std::error::Error for Empty {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for Empty {}
 
 /// Something that waits for its turn.
 #[derive(Eq, Clone, Debug, PartialEq)]
@@ -244,9 +232,8 @@ pub fn looks() -> Vec<String> {
         out.push(format!("{} {}", at, title));
     }
     let urgent: crn::Shared<Vec<EventRef>> = queue.urgent();
-    let urgent_count: i64 = urgent.borrow().len() as i64;
-    let text: String = urgent_count.to_string();
-    let other_text: String = crn::item(&*urgent.borrow(), 1, 129).borrow().name.as_str().to_string();
+    let text: String = (urgent.borrow().len() as i64).to_string();
+    let other_text: String = crn::item(&*urgent.borrow(), 1, 129).borrow().name.to_string();
     let titles: crn::Shared<Vec<String>> = queue.titles();
     let titles = titles.borrow();
     let text: String = format!("{} {} {}", text, other_text, crn::item(&*titles, -1, 129));
@@ -267,8 +254,7 @@ pub fn looks() -> Vec<String> {
     out.push(items.join(","));
     let names: Vec<String> = queue.in_turn("dry").borrow().iter().map(|one| one.borrow().name.clone()).collect();
     out.push(names.join(" "));
-    let in_turn_count: i64 = queue.in_turn("no").borrow().len() as i64;
-    let text: String = in_turn_count.to_string();
+    let text: String = (queue.in_turn("no").borrow().len() as i64).to_string();
     let other_text: String = queue.tagged().borrow().join(",");
     out.push(format!("{} {}", text, other_text));
     out
@@ -281,9 +267,7 @@ pub fn keeps() -> Vec<String> {
     let names: crn::Shared<Vec<String>> = queue.titles();
     queue.put(&EventRef::new("iron".to_owned(), crn::shared(vec!["hot".to_owned()]), None));
     let name_count: i64 = names.borrow().len() as i64;
-    let text: String = name_count.to_string();
-    let title_count: i64 = queue.titles().borrow().len() as i64;
-    let mut out: Vec<String> = vec![title, text, title_count.to_string()];
+    let mut out: Vec<String> = vec![title, name_count.to_string(), (queue.titles().borrow().len() as i64).to_string()];
     if let Some(called) = &queue.called("dry") {
         let event: &EventRef = called;
         let event = event.borrow();
@@ -323,9 +307,7 @@ pub fn opens() -> Vec<String> {
         let found = found.borrow();
         crn::item(&*found, 0, 166).to_owned()
     } else { "none".to_owned() };
-    let text: String = (crn::int(one) + 1_i64).at(167).to_string();
-    let total: i64 = crn::sum(&*rows.borrow(), 167);
-    return vec![text, word, total.to_string(), texts.borrow().join(""), found];
+    return vec![(crn::int(one) + 1_i64).at(167).to_string(), word, crn::sum(&*rows.borrow(), 167).to_string(), texts.borrow().join(""), found];
 }
 
 mod crn {

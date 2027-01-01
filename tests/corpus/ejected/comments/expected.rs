@@ -35,19 +35,11 @@ impl ItemRef {
 pub struct NoPrice {
     // What it was asked for.
     pub name: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl NoPrice {
     pub fn new(name: String) -> Self {
-        Self { name, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { name }
     }
 }
 
@@ -57,11 +49,7 @@ impl std::fmt::Display for NoPrice {
     }
 }
 
-impl std::error::Error for NoPrice {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for NoPrice {}
 
 // Between two declarations.
 pub fn sign(at: i64) -> String {

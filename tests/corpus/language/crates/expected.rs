@@ -5,7 +5,7 @@
 #[derive(Clone, Debug)]
 pub struct NoNumber {
     pub text: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
 }
 
 impl NoNumber {
@@ -14,9 +14,8 @@ impl NoNumber {
     }
 
     /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
+    pub fn because(mut self, cause: std::sync::Arc<dyn std::error::Error + Send + Sync>) -> Self {
+        self.cause = Some(cause);
         self
     }
 }
@@ -45,7 +44,7 @@ pub fn first_number(text: &str) -> Result<i64, NoNumber> {
     } else {
         return Err(NoNumber::new(text.to_owned()));
     }
-    crn::parse_int(&found.as_str().to_owned()).map_err(|error| NoNumber::new(text.to_owned()).because(error))
+    crn::parse_int(&found.as_str().to_owned()).map_err(|error| NoNumber::new(text.to_owned()).because(std::sync::Arc::new(error)))
 }
 
 pub fn words(text: &str) -> Vec<String> {
@@ -135,7 +134,7 @@ pub fn tell(wrong: &str) -> Result<String, regex::Error> {
     let words: Vec<String> = vec!["a.b".to_owned(), "c".to_owned()];
     let made = pattern(&words)?;
     let both: crn::Shared<Vec<regex::Regex>> = crn::shared(vec![made.clone(), regex::Regex::new(wrong)?]);
-    Ok(format!("{} {} {}", count(&made, "a.b axb c").to_string().as_str(), crn::bool_text(any_of(&both, "zz")), longest(&made, "c a.b").as_str()))
+    Ok(format!("{} {} {}", count(&made, "a.b axb c"), crn::bool_text(any_of(&both, "zz")), longest(&made, "c a.b")))
 }
 
 /// The text with stars for what is found. `replace_all` takes many kinds of things, so it is called in Rust.

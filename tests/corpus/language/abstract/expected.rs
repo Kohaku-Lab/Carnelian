@@ -240,7 +240,7 @@ impl CounterRef {
     }
 
     pub fn text(&self) -> String {
-        format!("{}: {}", self.borrow().name.as_str().to_string().as_str(), self.len())
+        format!("{}: {}", self.borrow().name, self.len())
     }
 }
 

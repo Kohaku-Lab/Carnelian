@@ -6,7 +6,7 @@
 pub struct Bad {
     pub text: String,
     pub at: i64,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
 }
 
 impl Bad {
@@ -15,9 +15,8 @@ impl Bad {
     }
 
     /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
+    pub fn because(mut self, cause: std::sync::Arc<dyn std::error::Error + Send + Sync>) -> Self {
+        self.cause = Some(cause);
         self
     }
 }
@@ -37,7 +36,7 @@ impl std::error::Error for Bad {
 #[derive(Clone, Debug)]
 pub struct Worse {
     pub text: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
 }
 
 impl Worse {
@@ -46,9 +45,8 @@ impl Worse {
     }
 
     /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
+    pub fn because(mut self, cause: std::sync::Arc<dyn std::error::Error + Send + Sync>) -> Self {
+        self.cause = Some(cause);
         self
     }
 }
@@ -149,7 +147,9 @@ pub fn number(text: &str) -> Result<i64, Bad> {
     let result = crn::parse_int(text);
     let number = match result {
         Ok(value) => value,
-        Err(error) => return Err(Bad::new(text.to_owned(), 0_i64).because(error)),
+        Err(error) => {
+            return Err(Bad::new(text.to_owned(), 0_i64).because(std::sync::Arc::new(error)));
+        }
     };
     Ok(number)
 }
@@ -175,7 +175,7 @@ pub fn told(said: &crn::Shared<Vec<String>>, text: &str) -> Result<i64, Worse> {
             let said = said.borrow();
             let text: String = text + crn::item(&*said, 0, 37);
             drop(said);
-            return Err(Worse::new(text).because(error));
+            return Err(Worse::new(text).because(std::sync::Arc::new(error)));
         }
     };
     said.borrow_mut().push("fine".to_owned());
@@ -191,7 +191,7 @@ pub fn numbered(texts: &crn::Shared<Vec<String>>) -> Result<i64, Bad> {
         if text == "stop" {
             break;
         }
-        let number = crn::parse_int(text).map_err(|error| Bad::new(text.to_owned(), at).because(error))?;
+        let number = crn::parse_int(text).map_err(|error| Bad::new(text.to_owned(), at).because(std::sync::Arc::new(error)))?;
         total = (crn::int(total) + (crn::int(at) * number).at(49)).at(49);
     }
     Ok(total)
@@ -231,10 +231,10 @@ pub fn try_all(texts: &crn::Shared<Vec<String>>) {
             };
             match failed {
                 Failed1::Bad(error) => {
-                    println!("bad {} {}", error.text.as_str(), error.at);
+                    println!("bad {} {}", error.text, error.at);
                 }
                 Failed1::Worse(error) => {
-                    println!("worse {}", error.text.as_str());
+                    println!("worse {}", error.text);
                 }
             }
         }
@@ -295,7 +295,7 @@ pub fn main() {
                 println!("{}", told);
             }
             Err(error) => {
-                println!("worse {} {}", error.text.as_str(), crn::repr(&said));
+                println!("worse {} {}", error.text, crn::repr(&said));
             }
         }
     }
@@ -305,7 +305,7 @@ pub fn main() {
                 println!("{}", numbered);
             }
             Err(error) => {
-                println!("bad {} {}", error.text.as_str(), error.at);
+                println!("bad {} {}", error.text, error.at);
             }
         }
     }

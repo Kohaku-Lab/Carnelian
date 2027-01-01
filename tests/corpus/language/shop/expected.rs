@@ -26,7 +26,7 @@ impl ItemRef {
 
     pub fn label(&self) -> String {
         let self_ = self.borrow();
-        let text: String = format!("{}: {}", self_.name.as_str(), self_.count);
+        let text: String = format!("{}: {}", self_.name, self_.count);
         drop(self_);
         text
     }
@@ -61,7 +61,7 @@ pub fn first_above(xs: &[i64], limit: i64) -> i64 {
 }
 
 pub fn report(items: &[ItemRef]) -> String {
-    let lines: Vec<String> = (1_i64..).zip(items.iter()).map(|(i, item)| format!("{} {}", format!("{:>2}", i), item.label().as_str())).collect();
+    let lines: Vec<String> = (1_i64..).zip(items.iter()).map(|(i, item)| format!("{:>2} {}", i, item.label())).collect();
     lines.join("\n")
 }
 

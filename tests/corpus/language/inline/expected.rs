@@ -34,19 +34,11 @@ impl carnelian_std::Apart for Point {
 #[derive(Clone, Debug)]
 pub struct OutOfRange {
     pub at: i64,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl OutOfRange {
     pub fn new(at: i64) -> Self {
-        Self { at, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { at }
     }
 }
 
@@ -56,11 +48,7 @@ impl std::fmt::Display for OutOfRange {
     }
 }
 
-impl std::error::Error for OutOfRange {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for OutOfRange {}
 
 #[derive(Debug)]
 pub enum ByteAtError {

@@ -120,7 +120,7 @@ pub fn main() {
     println!("{} {}", up.borrow().x, up.borrow().y);
     let road: LineRef = ROAD.with(|one| (**one).clone());
     println!("{} {}", road.borrow().start.borrow().x, road.borrow().end.borrow().y);
-    println!("{}", road.borrow().label.as_str());
+    println!("{}", road.borrow().label);
     let center: PointRef = CENTER.with(|one| (**one).clone());
     println!("{}", center.total());
     let own: PointRef = PointRef::from(carnelian_std::Apart::apart(&*up.borrow()));

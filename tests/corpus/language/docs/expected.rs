@@ -35,19 +35,11 @@ impl WordRef {
 #[derive(Clone, Debug)]
 pub struct NoWords {
     pub message: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl NoWords {
     pub fn new(message: String) -> Self {
-        Self { message, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { message }
     }
 }
 
@@ -57,11 +49,7 @@ impl std::fmt::Display for NoWords {
     }
 }
 
-impl std::error::Error for NoWords {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for NoWords {}
 
 /// The words of a text, in their order.
 ///

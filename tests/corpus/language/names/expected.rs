@@ -3,19 +3,11 @@
 #[derive(Clone, Debug)]
 pub struct OrderError {
     pub message: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl OrderError {
     pub fn new(message: String) -> Self {
-        Self { message, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { message }
     }
 }
 
@@ -25,28 +17,16 @@ impl std::fmt::Display for OrderError {
     }
 }
 
-impl std::error::Error for OrderError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for OrderError {}
 
 #[derive(Clone, Debug)]
 pub struct SoldOut {
     pub message: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl SoldOut {
     pub fn new(message: String) -> Self {
-        Self { message, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { message }
     }
 }
 
@@ -56,11 +36,7 @@ impl std::fmt::Display for SoldOut {
     }
 }
 
-impl std::error::Error for SoldOut {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for SoldOut {}
 
 #[derive(Eq, Clone, Debug, PartialEq)]
 pub struct New {

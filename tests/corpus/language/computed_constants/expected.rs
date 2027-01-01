@@ -94,7 +94,7 @@ pub fn main() {
     println!("first");
     println!("{} {} {} {}", TEXT.as_str(), *MORE, TEXT.as_str(), *NUMBER);
     let child: Child = Child::new(base_default_amount(), child_default_label());
-    println!("{} {} {} {} {}", child.base.amount, child.label.as_str(), *BaseRef::VALUE(), *ChildRef::VALUE(), ChildRef::LABEL().as_str());
+    println!("{} {} {} {} {}", child.base.amount, child.label, *BaseRef::VALUE(), *ChildRef::VALUE(), ChildRef::LABEL());
 }
 
 pub fn base_default_amount() -> i64 {

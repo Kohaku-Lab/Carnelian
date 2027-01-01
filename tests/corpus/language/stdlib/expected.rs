@@ -19,7 +19,7 @@ pub fn main() {
                     break 'tried1 Failed1::UrlError(error);
                 }
             };
-            println!("{}", percent_decode.as_str());
+            println!("{}", percent_decode);
             let result = __crn_std::encoding::url::percent_decode("a%2");
             let percent_decode = match result {
                 Ok(value) => value,
@@ -27,7 +27,7 @@ pub fn main() {
                     break 'tried1 Failed1::UrlError(error);
                 }
             };
-            println!("{}", percent_decode.as_str());
+            println!("{}", percent_decode);
             break 'done1;
         };
         match failed {
@@ -57,19 +57,11 @@ pub mod hex {
 #[derive(Clone, Debug)]
 pub struct HexError {
     pub message: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
 }
 
 impl HexError {
     pub fn new(message: String) -> Self {
-        Self { message, cause: None }
-    }
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
-        self
+        Self { message }
     }
 }
 
@@ -79,11 +71,7 @@ impl std::fmt::Display for HexError {
     }
 }
 
-impl std::error::Error for HexError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
+impl std::error::Error for HexError {}
 
 /// The digits of these bytes, with small letters.
 pub fn encode(data: &[u8]) -> String {
@@ -263,7 +251,7 @@ const _PERCENT: i64 = 37;
 #[derive(Clone, Debug)]
 pub struct UrlError {
     pub message: String,
-    cause: Option<std::sync::Arc<dyn std::error::Error + std::marker::Send + std::marker::Sync>>,
+    cause: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
 }
 
 impl UrlError {
@@ -272,9 +260,8 @@ impl UrlError {
     }
 
     /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error + std::marker::Send + std::marker::Sync + 'static) -> Self {
-        self.cause = Some(std::sync::Arc::new(cause));
+    pub fn because(mut self, cause: std::sync::Arc<dyn std::error::Error + Send + Sync>) -> Self {
+        self.cause = Some(cause);
         self
     }
 }
@@ -329,7 +316,7 @@ pub fn percent_decode(text: &str) -> Result<String, UrlError> {
         data.push((crn::int(value) + low).at(42));
         at = (crn::int(at) + 3_i64).at(43);
     }
-    crn::decode(&crn::to_bytes(&data, 45)).map_err(|error| UrlError::new("this is no UTF-8".to_owned()).because(error))
+    crn::decode(&crn::to_bytes(&data, 45)).map_err(|error| UrlError::new("this is no UTF-8".to_owned()).because(std::sync::Arc::new(error)))
 }
 
 /// The names and values of a query, in their order. A `?` may stand before them, and a `+` is a space.
@@ -357,7 +344,7 @@ pub fn encode_query(pairs: &crn::Shared<Vec<(String, String)>>) -> String {
     crn::join_text(pairs.borrow().iter().map(|other_value| {
         let name: &str = other_value.0.as_str();
         let value: &str = other_value.1.as_str();
-        format!("{}={}", percent_encode(name).as_str().to_string().as_str(), percent_encode(value).as_str())
+        format!("{}={}", percent_encode(name), percent_encode(value))
     }), "&")
 }
 
@@ -750,7 +737,7 @@ impl DurationRef {
 
     /// The time as it appears in a list.
     pub fn repr(&self) -> String {
-        self.text().as_str().to_string()
+        self.text()
     }
 }
 
