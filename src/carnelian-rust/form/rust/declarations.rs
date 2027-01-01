@@ -132,6 +132,8 @@ pub struct Abilities {
     pub says_at_most: bool,
     pub says_text: bool,
     pub says_repr: bool,
+    /// Whether that takes an object wherever it stands.
+    pub says_in_place: bool,
     /// Whether this is about the handle for any kind of a class.
     pub is_kin: bool,
     pub span: Span,

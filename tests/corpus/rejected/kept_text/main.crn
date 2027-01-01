@@ -1,0 +1,33 @@
+# An object cannot be written as text where a part of it would be kept by its own `__repr__`.
+class Kept:
+    size: int
+
+    def __repr__(self) -> str:
+        all = [self]
+        return f"Kept<{len(all)}>"
+
+
+class Box:
+    kept: own Kept
+
+
+class Row:
+    boxes: list[Box]
+
+
+class Told:
+    kept: own Kept
+
+    def __repr__(self) -> str:
+        return "told"
+
+
+def said[T: Shown](one: T) -> str:
+    return str(one)
+
+
+def main():
+    print([Box(Kept(1))])
+    text = f"{Row([])}"
+    other = said(Box(Kept(1)))
+    print(Told(Kept(1)), repr(Kept(2)), said(Kept(3)))

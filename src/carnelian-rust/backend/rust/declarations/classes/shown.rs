@@ -17,10 +17,27 @@ pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, o
         }
     }
 
+    // A method that takes the object wherever it stands says it for one without a handle, too.
+    if one.abilities.says_in_place {
+        says_in_place(out, one);
+    }
+
     // `kind!` writes that of the handle for the file of the class.
     if is_foreign || !delegate || one.families.is_empty() {
         write_repr(out, one, is_foreign, goes_round, delegate);
     }
+}
+
+/// What an object says that has no handle, such as a field that somebody owns.
+fn says_in_place(out: &mut Rust, one: &Struct) {
+    let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
+    let (generics, args) = (&one.abilities.generics, &one.abilities.args);
+
+    line(0, &format!("\nimpl{generics} crn::Repr for {}{args} {{", one.data));
+    line(1, "fn write(&self, out: &mut String) {");
+    line(2, "*out += &Self::repr(&carnelian_std::own::Lent::new(self));");
+    line(1, "}");
+    line(0, "}");
 }
 
 /// The handle guards circular references and delegates to its data.

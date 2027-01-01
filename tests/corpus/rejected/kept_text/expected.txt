@@ -1,0 +1,20 @@
+main.crn:30:5: type: `kept` stands right in a `Box`, and `__repr__` of `Kept` would keep it elsewhere, too
+   |
+30 |     print([Box(Kept(1))])
+   |     ^^^^^^^^^^^^^^^^^^^^^
+   = let it have a pointer: kept: Kept
+   = say it there:          def __repr__(self) -> str:  # in Box
+
+main.crn:31:12: type: `kept` stands right in a `Box`, and `__repr__` of `Kept` would keep it elsewhere, too
+   |
+31 |     text = f"{Row([])}"
+   |            ^^^^^^^^^^^^
+   = let it have a pointer: kept: Kept
+   = say it there:          def __repr__(self) -> str:  # in Box
+
+main.crn:32:13: type: `kept` stands right in a `Box`, and `__repr__` of `Kept` would keep it elsewhere, too
+   |
+32 |     other = said(Box(Kept(1)))
+   |             ^^^^^^^^^^^^^^^^^^
+   = let it have a pointer: kept: Kept
+   = say it there:          def __repr__(self) -> str:  # in Box

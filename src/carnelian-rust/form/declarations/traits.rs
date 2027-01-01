@@ -170,6 +170,7 @@ pub(super) fn abilities(
         says_at_most: says.at_most,
         says_text: says.text,
         says_repr: says.repr,
+        says_in_place: false,
         is_kin: false,
         span,
     }

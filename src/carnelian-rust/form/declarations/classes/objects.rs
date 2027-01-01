@@ -5,6 +5,7 @@ use crate::form::declarations::traits::abilities;
 use crate::form::nicer::Nicer;
 use crate::form::rust::{self, Expr};
 use crate::form::words::{self, Words};
+use crate::homes::name_of;
 use crate::layout;
 use crate::program::{self, is_public, Param};
 use crate::source::Span;
@@ -64,6 +65,12 @@ impl File<'_> {
             methods: self.asks_below(one, methods),
             span: one.span,
         }
+    }
+
+    /// Whether `__repr__` takes an object of this class wherever that stands.
+    fn takes_any(&self, one: &program::Class) -> bool {
+        let ty = Type::Class(one.name.clone(), Vec::new());
+        self.program.takes_anywhere(&name_of("__repr__", Some(&one.name.path)), 0, &ty)
     }
 
     /// The methods that compare it with an object of a class above, each with the handle for that.
@@ -137,6 +144,7 @@ impl File<'_> {
     /// A class's display wrappers, after all the functions have said what they show.
     pub fn show_class(&mut self, class: &program::Class, made: &mut rust::Struct) {
         made.is_shown = self.shown.contains(&class.name.path);
+        made.abilities.says_in_place = class.says.repr && self.takes_any(class);
         if made.is_shown || class.is_error {
             let foreign = in_file(&class.name);
             self.show_fields(&class.fields, &mut made.fields, "self.", foreign);

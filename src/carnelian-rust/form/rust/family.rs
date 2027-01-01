@@ -98,6 +98,7 @@ impl Abilities {
             says_at_most: false,
             says_text: false,
             says_repr: false,
+            says_in_place: false,
             ..self.clone()
         }
     }

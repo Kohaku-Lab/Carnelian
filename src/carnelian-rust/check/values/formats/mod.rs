@@ -1,7 +1,7 @@
 //! Texts and templates with values in them.
 
 mod converting;
-mod errors;
+mod repr;
 mod sizes;
 mod spec;
 mod templates;
@@ -30,18 +30,10 @@ impl Checker {
                     let repr = *conversion == Some('r')
                         || conversion.is_none() && debug.is_some() && spec.is_none();
                     let value = self.value(value);
-
-                    let value = if repr {
-                        if value.ty != Type::None {
-                            self.need_repr(&value);
-                        }
-                        value
-                    } else if *conversion == Some('s') && spec.is_some() {
-                        self.printed_text(value)
-                    } else {
-                        let value = self.as_text(value);
-                        self.need_text(&value);
-                        value
+                    let is_padded_text = *conversion == Some('s') && spec.is_some();
+                    let (value, repr) = match is_padded_text {
+                        true => (self.printed_text(value), false),
+                        false => self.written(value, repr),
                     };
 
                     let spec = self.spec(spec.as_deref().unwrap_or(""), &value, repr);
