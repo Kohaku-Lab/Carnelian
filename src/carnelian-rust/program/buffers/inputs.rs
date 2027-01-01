@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::uses::{Analysis, Uses};
-use crate::program::{Mode, Param, Program};
+use crate::program::{Function, Mode, Param, Program};
 use crate::source::SourceFile;
 use crate::types::Type;
 
@@ -74,6 +74,17 @@ impl Buffers {
         plans
     }
 
+    /// Methods use their regular Rust entry and cannot lend a slice into it.
+    pub fn method(one: &Function) -> Option<Self> {
+        let mut plan = Self::default();
+        for (at, param) in one.params.iter().enumerate() {
+            let Some(ty) = number(param) else { continue };
+            let why = "this method takes a list, not an array; pass a list";
+            plan.inputs.insert(at, (ty, Access::Refuse(why.into())));
+        }
+        (!plan.inputs.is_empty()).then_some(plan)
+    }
+
     /// Reborrow a shared list at each use, not once around the entire call.
     fn keep_aliases(&mut self, params: &[Param]) {
         let borrowed =
@@ -94,7 +105,7 @@ impl Buffers {
 
 /// The exact Rust scalar representation, not Python's integer or float family.
 pub(super) fn number(param: &Param) -> Option<&'static str> {
-    if param.passing.collects() || param.default.is_some() {
+    if param.passing.collects() {
         return None;
     }
     let Type::List(item) = &param.ty else { return None };

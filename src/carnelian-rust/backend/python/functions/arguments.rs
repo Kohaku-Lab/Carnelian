@@ -1,5 +1,6 @@
 //! What goes into the call: the lines before it and after it, and each argument.
 
+use crate::backend::python::conversions;
 use crate::backend::python::functions::calling::{free, now};
 use crate::backend::python::functions::identity;
 use crate::backend::python::functions::params::given;
@@ -13,7 +14,13 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     let (mut before, mut after) = (Vec::new(), Vec::new());
     let me = free(one, "me");
 
-    if identity::tracks(one) {
+    let tracks = identity::tracks(one);
+    if tracks {
+        let objects = free(one, "objects");
+        before.push(format!("let mut {objects} = crn::Objects::default();"));
+    }
+    conversions::prepare(one, &mut before, &mut after);
+    if tracks {
         identity::prepare(one, &mut before, &mut after);
     }
 
@@ -27,8 +34,10 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
         before.push(format!("let {me} = self.changed()?;"));
     }
 
-    for param in one.params.iter().filter(|param| !param.way.is_placed()) {
-        argument(one, param, &mut before, &mut after);
+    for (i, param) in one.params.iter().enumerate() {
+        if !param.way.is_placed() && !conversions::borrows(one, i) {
+            argument(one, param, &mut before, &mut after);
+        }
     }
     handed::placed(one, &mut before);
     (before, after)

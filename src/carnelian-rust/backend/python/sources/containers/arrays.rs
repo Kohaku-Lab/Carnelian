@@ -8,6 +8,30 @@ pub(crate) mod arrays {
     use std::mem::{align_of, size_of};
     use std::ops::Range;
 
+    /// A default expression or a supplied object, including an explicit Python None.
+    pub(in super::super) enum Arg<'py, T> {
+        Default(T),
+        Given(Bound<'py, PyAny>),
+    }
+
+    impl<'a, 'py, T> FromPyObject<'a, 'py> for Arg<'py, T> {
+        type Error = PyErr;
+
+        fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+            Ok(Self::Given(value.to_owned()))
+        }
+    }
+
+    /// A sequence passed to an entry that cannot use a native array.
+    pub fn list_only(value: &Bound<'_, PyAny>, why: &'static str) -> PyResult<()> {
+        if value.is_instance_of::<pyo3::types::PyList>() { return Ok(()); }
+        match pyo3::types::PyMemoryView::from(value) {
+            Ok(_) => Err(PyTypeError::new_err(why)),
+            Err(e) if e.is_instance_of::<PyTypeError>(value.py()) => Ok(()),
+            Err(e) => Err(e),
+        }
+    }
+
     /// The byte ranges already supplied to this call, including read-only arguments.
     #[derive(Default)]
     pub(in super::super) struct Inputs(Vec<(Range<usize>, bool, &'static str)>);

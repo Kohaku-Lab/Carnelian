@@ -94,7 +94,10 @@ impl Uses {
             match &line.kind {
                 StmtKind::Rust(_) | StmtKind::Together(_) => self.opaque = true,
                 StmtKind::Return(Some(value)) => self.kept |= self.holds(value),
-                StmtKind::Set { value, .. } => self.opaque |= self.holds(value),
+                StmtKind::Set { var, value, is_first } if self.aliases.contains(var) => {
+                    self.opaque |= !is_first || !self.holds(value);
+                }
+
                 StmtKind::Put { place, value } => {
                     self.kept |= self.holds(value);
                     if self.changes_size(place, false) {
@@ -149,14 +152,22 @@ impl Uses {
             }
 
             ExprKind::Builtin { function, .. } if function.is_clone() => self.opaque = true,
+            _ => self.kept |= self.stores(value),
+        }
+    }
+
+    /// Only the produced value of a comprehension is stored, not its sources.
+    fn stores(&self, value: &Expr) -> bool {
+        match &value.kind {
             ExprKind::Method {
                 method: Method::Append | Method::Insert | Method::SetDefault,
                 args,
                 ..
             }
-            | ExprKind::Fields { args, .. } => {
-                self.kept |= args.iter().any(|v| self.holds(v));
-            }
+            | ExprKind::Fields { args, .. } => args.iter().any(|v| self.holds(v)),
+
+            ExprKind::Comprehension(c) | ExprKind::SetComprehension(c) => self.holds(&c.element),
+            ExprKind::DictComprehension(c) => self.holds(&c.value) || self.holds(&c.key),
 
             ExprKind::List(_)
             | ExprKind::Tuple(_)
@@ -164,10 +175,8 @@ impl Uses {
             | ExprKind::Some(_)
             | ExprKind::Variant { .. }
             | ExprKind::Dict(_)
-            | ExprKind::Choice { .. } => {
-                self.kept |= value.children().iter().any(|one| self.holds(one));
-            }
-            _ => {}
+            | ExprKind::Choice { .. } => value.children().iter().any(|one| self.holds(one)),
+            _ => false,
         }
     }
 

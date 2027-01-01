@@ -5,5 +5,5 @@ mod standard;
 mod unions;
 mod values;
 
-pub use buffers::{attached, parameter, prepare};
+pub use buffers::{attached, borrows, parameter, prepare};
 pub use values::support;

@@ -11,10 +11,39 @@ from crates import build_extension, to_rust
 MODULE = """
 export total, scale, grow, saved, pair, add, fail, parse, two, owned, move, byte_count to python
 export replace, truncate, keep, count, first, bump, shared to python
+export made, grouped, defaulted, mixed, pick, Meter to python
 
 
 def total(xs: list[float]) -> float:
     return sum(xs)
+
+
+def made(xs: list[int]) -> list[list[int]]:
+    return [xs for _ in range(2)]
+
+
+def grouped(xs: list[int]) -> dict[int, list[int]]:
+    return {i: xs for i in range(2)}
+
+
+def defaulted(xs: list[float] = [1.0]) -> float:
+    other = xs
+    return other[0]
+
+
+def mixed(xs: list[float], ys: list[float] = [0.0]) -> tuple[list[float], list[float]]:
+    return xs, ys
+
+
+def pick(mutable xs: view list[float], ys: list[float] = [3.0]):
+    xs[0] = ys[0]
+
+
+class Meter:
+    offset: float
+
+    def read(self, xs: list[float] = [1.0]) -> float:
+        return xs[0] + self.offset
 
 
 def scale(mutable xs: view list[float], factor: float):
@@ -150,6 +179,50 @@ def test_retained_and_owned_inputs_are_independent(arrays):
     assert saved == [2.0] and owned == [2**60 + 1]
 
 
+def test_comprehension_retains_a_handle_not_a_slice(arrays):
+    for source in ([2], array("q", [2])):
+        for collect in (arrays.made, arrays.grouped):
+            result = collect(source)
+            assert result[0] is result[1]
+            result[0].append(7)
+            assert result[1] == [2, 7] and list(source) == [2]
+
+
+def test_omission_is_not_an_explicit_array_or_none(arrays):
+    xs = array("d", [4, 5])
+    assert arrays.defaulted() == 1 and arrays.defaulted(xs=xs) == 4
+    with pytest.raises(TypeError, match="astype"):
+        arrays.defaulted(array("f", [3]))
+    with pytest.raises(ValueError, match="ascontiguousarray"):
+        arrays.defaulted(memoryview(xs)[::-1])
+    with pytest.raises(TypeError):
+        arrays.defaulted(None)
+    with pytest.raises(ValueError, match="overlap"):
+        arrays.pick(xs, ys=xs)
+    assert xs[0] == 4
+    arrays.pick(xs)
+    assert xs[0] == 3
+
+
+def test_retained_identity_is_per_object_not_per_address(arrays):
+    xs = array("d", [4])
+    for source in (xs, list(xs), memoryview(xs)):
+        a, b = arrays.mixed(source, source)
+        assert a is b
+        a[0] = 7
+        assert b == [7] and list(source) == [4]
+    a, b = arrays.mixed(memoryview(xs), memoryview(xs))
+    assert a == b and a is not b
+    assert arrays.mixed(xs) == ([4], [0])
+
+
+def test_methods_accept_sequences_but_do_not_silently_copy_buffers(arrays):
+    meter = arrays.Meter(2.0)
+    assert meter.read() == 3 and meter.read((5.0,)) == 7
+    with pytest.raises(TypeError, match="pass a list"):
+        meter.read(array("d", [1.0]))
+
+
 def test_helpers_retention_and_slice_targets(arrays):
     xs = array("q", [4, 3, 4])
     for resize in (arrays.truncate, arrays.replace):
@@ -241,7 +314,7 @@ def test_a_loan_keeps_the_gil(tmp_path):
     path = tmp_path / "invalid.crn"
     path.write_text(
         "export size to python(release_gil=True)\n\n\n"
-        "def size(xs: list[float]) -> int:\n    return len(xs)\n",
+        "def size(xs: list[float] = [1.0]) -> int:\n    return len(xs)\n",
         encoding="utf-8",
     )
     result = subprocess.run(

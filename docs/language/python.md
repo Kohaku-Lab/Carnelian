@@ -117,6 +117,11 @@ An `own` parameter or a list that the function keeps after returning needs indep
 `carnelian explain` reports the copy. A returned list is a Python list, not an array. Use `bytes`
 instead of `list[u8]` as a return type.
 
+This array entry is for top-level numeric list arguments of exported functions. An explicit
+argument is checked even if the parameter has a default. Methods take lists instead. The generated
+`.pyi` shows the ordinary `Sequence` or `list` form: those annotations cannot express the buffer's
+format, layout or write permissions.
+
 ## Standard values and unions
 
 Pass a `datetime.date` for `Date`, a `datetime.datetime` for `DateTime`, and a

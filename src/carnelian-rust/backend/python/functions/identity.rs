@@ -115,9 +115,15 @@ pub fn property(field: &PyParam, name: &str) -> String {
 pub fn prepare(one: &PyFunction, before: &mut Vec<String>, after: &mut Vec<String>) {
     let objects = free(one, "objects");
     let py = free(one, "py");
-    before.push(format!("let mut {objects} = crn::Objects::default();"));
     let delayed = many(&one.params);
-    for p in one.params.iter().filter(|p| (delayed || p.way.is_changed()) && count(&p.ty) > 0) {
+    for (i, p) in one.params.iter().enumerate() {
+        if !(delayed || p.way.is_changed())
+            || count(&p.ty) == 0
+            || crate::backend::python::conversions::borrows(one, i)
+        {
+            continue;
+        }
+
         let (name, ty) = (&p.name, &p.rust);
         let path = path(&p.ty, p.way == Way::Value, p.is_view);
         let local = now(one, p);

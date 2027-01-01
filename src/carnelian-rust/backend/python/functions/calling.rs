@@ -3,7 +3,7 @@
 use crate::backend::python::conversions;
 use crate::backend::python::functions::arguments::{around, call};
 use crate::backend::python::functions::identity;
-use crate::backend::python::functions::params::signature;
+use crate::backend::python::functions::params::callable;
 use crate::backend::python::functions::special::{
     as_asked, entered, is_special, more_params, other_result,
 };
@@ -46,7 +46,6 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     };
 
     let mut ran = handed::run(one, conversions::attached(one, ran), &mut before);
-    conversions::prepare(one).iter().for_each(|text| line(deep + 1, text));
     before.iter().for_each(|text| line(deep + 1, text));
     if !after.is_empty() {
         let given = free(one, "given");
@@ -124,7 +123,7 @@ fn mark_of(one: &PyFunction, class: Option<&str>) -> Option<String> {
         (Some(_), MethodKind::Class) => Some("$cls"),
         (Some(_), MethodKind::Instance) => Some("$self"),
     };
-    let mark = signature(&one.params, me);
+    let mark = callable(one, me);
 
     match is_special(one) {
         true if one.name == "__call__" => {
@@ -165,7 +164,13 @@ fn head(one: &PyFunction, is_method: bool) -> String {
         || !one.raises.is_empty()
         || one.releases
         || handed::needs_py(one)
-        || delayed && one.params.iter().any(identity::later);
+        || delayed
+            && one
+                .params
+                .iter()
+                .enumerate()
+                .any(|(i, p)| identity::later(p) && !conversions::borrows(one, i));
+
     let interpreter = needs_py.then(|| format!("{}: pyo3::Python<'_>", free(one, "py")));
 
     let params = receiver
