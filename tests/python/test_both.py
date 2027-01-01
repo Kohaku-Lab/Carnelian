@@ -5,6 +5,7 @@ import contextlib
 import inspect
 import io
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -14,6 +15,10 @@ from crates import build, build_group, standalone, to_rust
 
 BOTH = Path(__file__).resolve().parents[1] / "corpus" / "both"
 PROGRAMS = sorted(BOTH.glob("*.crn"))
+
+# An older Python prints something else here: the order in which `sort` compares, how a dataclass
+# compares a field that is not equal to itself, and the text of `{a != b=}`.
+SINCE_3_13 = {"asked_order", "same_object", "debug_texts"}
 
 
 @pytest.fixture(scope="module")
@@ -52,6 +57,9 @@ def test_input_prompt_line_ends_and_eof():
 
 @pytest.mark.parametrize("program", PROGRAMS, ids=lambda program: program.stem)
 def test_python_and_rust_print_the_same(program: Path, binary: Path):
+    if program.stem in SINCE_3_13 and sys.version_info < (3, 13):
+        pytest.skip("Python prints this since 3.13")
+
     ran = subprocess.run([binary, program.stem], capture_output=True, encoding="utf-8")
     assert ran.returncode == 0, ran.stderr
 
