@@ -63,6 +63,17 @@ jobs:
         with:
           python-version: '3.13'
 
+      # What the compiler found out about a version of a crate does not change.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/carnelian-crates/*/*.json
+          key: crates-${{ runner.os }}-rust-${{ github.run_id }}
+          restore-keys: |
+            crates-${{ runner.os }}-rust-
+            crates-${{ runner.os }}-
+      - run: printf '%s\n' "TMPDIR=$RUNNER_TEMP" "TEMP=$RUNNER_TEMP" "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+        shell: bash
+
       - uses: taiki-e/install-action@81b89d44df846439960c6ad4e5581e1a72ab5ba7 # v2.91.16
         with:
           tool: nextest@0.9.155

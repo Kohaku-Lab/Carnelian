@@ -2,7 +2,8 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::{env, fs};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{env, fs, thread};
 
 use carnelian::cli::run;
 use carnelian::form::rust::{Module, Why};
@@ -241,15 +242,29 @@ fn it_names_every_copy_of_the_rust_and_no_other() {
         programs(&Path::new(ROOT).join(name), &mut found);
     }
 
-    let (mut all, mut wrong) = (0, Vec::new());
-    for path in found {
-        let name = path.to_string_lossy().replace('\\', "/");
-        let file = SourceFile::new(name.clone(), &fs::read_to_string(&path).unwrap());
-        if let Ok(module) = forms(&file, &mut Crates::near(&name)) {
-            wrong.extend(differences(&module, &file));
-            all += module.copies.len();
+    let next = AtomicUsize::new(0);
+    let look = || {
+        let (mut all, mut wrong) = (0, Vec::new());
+
+        while let Some(path) = found.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let name = path.to_string_lossy().replace('\\', "/");
+            let file = SourceFile::new(name.clone(), &fs::read_to_string(path).unwrap());
+            if let Ok(module) = forms(&file, &mut Crates::near(&name)) {
+                wrong.extend(differences(&module, &file));
+                all += module.copies.len();
+            }
         }
-    }
+
+        (all, wrong)
+    };
+
+    let workers = thread::available_parallelism().map_or(1, |n| n.get().min(6));
+    let parts: Vec<(usize, Vec<String>)> = thread::scope(|scope| {
+        let running: Vec<_> = (0..workers).map(|_| scope.spawn(look)).collect();
+        running.into_iter().map(|one| one.join().unwrap()).collect()
+    });
+    let all: usize = parts.iter().map(|(count, _)| count).sum();
+    let wrong: Vec<String> = parts.into_iter().flat_map(|(_, wrong)| wrong).collect();
 
     let some = wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n");
     assert!(wrong.is_empty(), "{} wrong:\n{some}", wrong.len());
