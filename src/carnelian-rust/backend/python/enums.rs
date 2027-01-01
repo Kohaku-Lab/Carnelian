@@ -135,9 +135,8 @@ fn initializer(one: &PyEnum, variant: &PyVariant, class: &str) -> String {
         }
     };
 
-    let names = variant.fields.iter().map(|field| format!("{:?}, ", field.python()));
-    let names: String = names.collect();
-    let types = "&'static str, ".repeat(variant.fields.len());
+    let names = variant.fields.iter().map(|field| format!("{:?}", field.python()));
+    let names = names.collect::<Vec<_>>().join(", ");
 
     let lines: String = prepare.iter().map(|line| format!("{line}\n        ")).collect();
     let constructor = [
@@ -158,8 +157,7 @@ fn initializer(one: &PyEnum, variant: &PyVariant, class: &str) -> String {
         ("SIGNATURE", &signature(&variant.fields, None)),
         ("PARAMS", &params),
         ("VALUES", &values.collect::<Vec<String>>().join(", ")),
-        ("TYPES", types.trim_end()),
-        ("NAMES", names.trim_end()),
+        ("NAMES", &names),
         ("FIELDS", &getters(one, variant)),
     ];
 

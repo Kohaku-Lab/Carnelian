@@ -13,8 +13,10 @@ impl {CLASS} {
 
     /// The parts, in the order in which a `case` names them.
     #[classattr]
-    fn __match_args__() -> ({TYPES}) {
-        ({NAMES})
+    fn __match_args__(
+        py: pyo3::Python<'_>,
+    ) -> pyo3::PyResult<pyo3::Bound<'_, pyo3::types::PyTuple>> {
+        pyo3::types::PyTuple::new(py, [{NAMES}])
     }
 {FIELDS}
 }
