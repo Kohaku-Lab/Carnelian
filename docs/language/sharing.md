@@ -18,7 +18,7 @@ the change instead.
 
 `b = a` gives a list another name. After `b.sort()`, both names show the sorted items. The same applies to fields
 and items: `row = rows[0]` refers to the first row, and after `rows.append(a)` a change of `a` shows in `rows`.
-An object in two lists is one object. This is as in Python, and needs no word.
+An object in two lists is one object. All of this is as in Python.
 
 Use `clone` to keep an independent copy, including nested values:
 
@@ -31,22 +31,22 @@ def two_rows() -> list[list[str]]:
     return rows
 ```
 
-The copy has everything once, as `copy.deepcopy` of Python does: an object that stands in two places of `a` is
-one object in both places of `clone(a)`. A function in it is the same one in the copy, with
-all that it uses. An iterator cannot be copied, nor an object that has one in a field.
+It works like `copy.deepcopy` in Python. An object that is in two places of `a` is one object in both places of
+`clone(a)`. A function is not copied: both use the same one. An iterator cannot be copied, and neither can an object
+that has one in a field.
 
-Two words make a place faster. Without them a program means the same, so add them where time matters.
+`view` and `own` make a program faster. They do not change what it computes, so add them only where time matters.
 
 | Before a type | A parameter | What the caller has afterwards |
 |---|---|---|
-| nothing | is shared; the function may keep it | the same thing |
-| [`view`](#only-lent) | is lent for the call; the function cannot keep it | the same thing |
-| [`own`](#to-hand-over) | is handed over | nothing; using the name again is an error |
+| nothing | is shared; the function may keep it | the same object |
+| [`view`](#lend-with-view) | is lent for the call; the function cannot keep it | the same object |
+| [`own`](#hand-over-with-own) | is handed over | nothing; using the name again is an error |
 
-Numbers, texts, bytes, tuples and enums never change, so nobody can tell whether they are shared. They do not take
-`view`. `own str` saves a copy of a text that the function keeps.
+Numbers, texts, bytes, tuples and enums never change, so it makes no difference whether they are shared, and they do not
+take `view`. `own str` avoids copying a text that the function keeps.
 
-### Only lent
+### Lend with `view`
 
 `view` before a list, dict, set or object lends it. With `mutable`, the function can change it as well:
 
@@ -62,7 +62,7 @@ def fill(mutable counts: view list[int], n: int):
 
 If a list changes through another name while a function has a `view` of it, the program stops and names the line.
 
-### Results to look at
+### Results that are only read
 
 A result can be a `view`, too. It refers to part of an input, and the caller can read it but not change it:
 
@@ -85,22 +85,22 @@ An `own` item or field cannot be such a result: return its number with `-> int`,
 ### What is copied
 
 `carnelian explain shop.crn` lists the copies that a program makes, why, and which of them are in a loop. Most are
-texts: a text that a function keeps or returns is copied unless it is [handed over](#to-hand-over) as `own str`.
+texts: a text that a function keeps or returns is copied unless it is [handed over](#hand-over-with-own) as `own str`.
 
-### To hand over
+### Hand over with `own`
 
-`own` before a parameter takes the thing itself, for a function that keeps it or uses it up:
+`own` before a parameter moves the object into the function. Use it when the function keeps the object or uses it up:
 
 ```python
 def remember(mutable history: list[Item], item: own Item):
     history.append(item)
 ```
 
-After `remember(history, tea)`, `tea` has no value any more. If something else still has the item, such as another
-list, the program stops there instead of making a copy.
+After `remember(history, tea)`, the name `tea` cannot be used any more. If something else still holds the item, such as
+another list, the program stops at that line instead of making a copy.
 
-`own` also stands before a result, a field, or what a list or a dict holds. `list[own Item]` keeps the items
-themselves in the list, next to each other, instead of pointers to them:
+`own` also stands before a result, a field, or what a list or a dict holds. A `list[Item]` holds
+pointers to its items. A `list[own Item]` holds the items themselves, next to each other in memory:
 
 ```python
 def restocked(names: view list[str]) -> own list[own Item]:
@@ -110,16 +110,21 @@ def restocked(names: view list[str]) -> own list[own Item]:
     return items
 ```
 
-`first` still refers to the first item. While a name does that, the program stops if the item would move, as with
-`items.pop(0)` or `items.sort()`, also in a function that got the list. An item is in one such list only: `items.copy()` is an error, and
-`[clone(item) for item in items]` makes a second list. A class cannot have an `own` field of itself, which would
-have no end: write `next: Node | None`, or `children: own list[own Node]`.
+`first` still refers to the first item. While it does, the item must not move: `items.pop(0)` and `items.sort()` stop the
+program, in this function or in one that gets the list.
 
-A function with a `view list[Item]` takes a `list[own Item]` as well if it leaves the items with the list.
-It can read `items[0].count` or, with `mutable`, change it. To give the first item back, return `clone(items[0])`.
-The same goes for the values of a `view dict[str, Item]`. Such a function cannot yet use the list as a whole, as
-`items.sort()` or `f"{items}"` do, or change one item while another has a name; write `view list[own Item]` for that. A plain `list[Item]` is one that the function may keep,
-so it does not take a `list[own Item]`.
+An item can be in only one such list. `items.copy()` is an error, and `[clone(item) for item in items]` makes a second list
+of copies. A class cannot have an `own` field of its own type, as it would never end. Write `next: Node | None`, or
+`children: own list[own Node]`.
+
+A function that takes a `view list[Item]` also accepts a `list[own Item]`, as long as the items stay in the list. It can read
+`items[0].count` and, with `mutable`, change it. To return the first item, write `return clone(items[0])`. The values of a
+`view dict[str, Item]` work the same way.
+
+Some functions need `view list[own Item]` instead: those that use the whole list, as in `items.sort()` or `f"{items}"`, and
+those that change one item while another one has a name.
+
+A function that takes a plain `list[Item]` may keep the list, so it does not accept a `list[own Item]`.
 
 ## Speed
 

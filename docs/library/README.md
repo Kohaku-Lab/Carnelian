@@ -4,8 +4,8 @@ Modules that come with the compiler. `from std.json import parse` takes a name f
 and a program holds only those that it uses. `carnelian eject` leaves them in the project as Rust.
 
 Reading and writing files needs none of them: `open`, `read_text`, `write_text` and the ones for bytes are
-[part of the language](../language/errors.md#files). What Rust brings along is a step away, too, as
-[`from rust.std...`](../rust/crates.md#what-rust-brings-along).
+[part of the language](../language/errors.md#files). Rust's own standard library is there as well, as
+[`from rust.std...`](../rust/crates.md#rusts-standard-library).
 
 | Page | What is there |
 |---|---|

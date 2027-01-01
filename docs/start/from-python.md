@@ -5,7 +5,7 @@ are one list, as in Python. This page has what differs.
 
 ## What does not compile
 
-Some programs that Python runs are refused here, because they can surprise whoever reads them. The message offers the repair.
+Some programs that Python runs are refused here, because they can surprise a reader. The message offers the repair.
 
 A function that changes what it is given has to say so:
 

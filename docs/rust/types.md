@@ -2,8 +2,9 @@
 
 Public names become Rust items; names starting with `_` stay private. Rust supplies every argument, including
 ones with defaults. A function with `raise` returns a `Result`: one declared error is the error type, and
-several produce an enum such as `LoadPortError` for `load_port`. A `PathError` that a function gives as the `AppError`
-above it is still there: `PathError::try_from(error)` gives it, or the `AppError` back if it is another one.
+several produce an enum such as `LoadPortError` for `load_port`. If a function returns
+a `PathError` as its parent `AppError`, `PathError::try_from(error)` gives the `PathError`. For any other kind it gives the
+`AppError` back.
 
 ## Calling a class from Rust
 
@@ -69,14 +70,17 @@ your Rust does this, write `any Animal` somewhere in the `.crn` files. Without e
 | `mutable x: view T` | `&mut Vec<i64>` | `&mut Vec<PlayerRef>` | `&mut Player` |
 | `x: own T` | `Vec<i64>` | `Vec<PlayerRef>` | `Player` |
 
-- Without a word, a list, dict, set or object is shared. The function may keep it, and everyone who has it sees changes.
+- Without `view` or `own`, a list, dict, set or object is shared. The function may keep it, and a change is visible to all that
+  hold it.
 - `view` lends it for the call. The function cannot keep it.
 - `own` hands it over. As a result, `-> own list[Player]` gives a `Vec<PlayerRef>` and `-> list[Player]` an
   `Rc<RefCell<Vec<PlayerRef>>>`.
-- Each word is about the thing right behind it. `list[own Player]` puts the data itself in the list, so
+- Each word applies to the type right behind it. `list[own Player]` puts the data itself in the list, so
   `view list[own Player]` takes a `&[Player]` and `own list[own Player]` is a `Vec<Player>`.
 
-With `view` and `own` in the signature, a function takes and gives the types that Rust code has anyway:
+The generated file writes `crn::Shared<T>` for `Rc<RefCell<T>>`. It is a short name for the same type.
+
+With `view` and `own` in the signature, a function uses the types that Rust code usually has:
 
 ```python
 class Reading:
@@ -169,7 +173,7 @@ pub fn top<T: Clone>(
 `list[int] | None` an `Option<Rc<RefCell<Vec<i64>>>>`.
 
 - `-> view Player` gives the same `PlayerRef` as `-> Player`, `-> list[view Player]` the same as `-> list[Player]`, and
-  `-> view str` a `String`. The word says to Carnelian code that the result is there to look at. An item of a
+  `-> view str` a `String`. `view` tells only Carnelian code that the result is read-only. An item of a
   `list[own Player]` has no `PlayerRef`, so it cannot be a `-> view Player`.
 - An object with `next: Node | None` has a field of the type `Option<NodeRef>`.
 - Both `Player` and `PlayerRef` have `new`. If all fields have defaults, both have `Default` as well.

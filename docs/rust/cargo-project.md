@@ -119,13 +119,13 @@ A Rust struct or enum with accessible fields of known types and `Clone`, `Debug`
 Carnelian type: construct it from fields, update fields and match variants. `pub(crate)` is visible within the
 project. Use other types through their functions and methods.
 
-`view Ticket` takes a `&Ticket` and `own Ticket` a `Ticket`, so Rust can pass what it has. Without a word, a
-Rust struct is shared like a class: a result `-> Ticket` is an `Rc<RefCell<Ticket>>`.
+`view Ticket` takes a `&Ticket` and `own Ticket` a `Ticket`, so Rust can pass what it has. Without `view` or
+`own`, a Rust struct is shared like a class: a result `-> Ticket` is an `Rc<RefCell<Ticket>>`.
 
 Rust can use types from `.crn` files in the same build. Put a trait that Rust implements in a `.crn` file without
 `rust.crate` imports. Build modules using `rust.crate` with Cargo rather than `carnelian run`.
 
-## Leaving again
+## Leave Carnelian
 
 `carnelian eject` writes a formatted `.rs` file beside each `.crn` file and replaces `include!` with module
 declarations. It removes the compiler from `Cargo.toml` and its call from `build.rs`, deleting the build script

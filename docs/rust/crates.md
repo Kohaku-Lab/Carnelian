@@ -1,6 +1,6 @@
 # Rust crates
 
-## What Rust brings along
+## Rust's standard library
 
 `rust.std` gives access to Rust's standard library without a dependency in `Cargo.toml`.
 
@@ -212,7 +212,7 @@ and `interleave` from [std.seq](../library/text.md#stdseq).
 | `itertools::interleave(a, b).collect::<Vec<_>>()` | `interleave(a, b)` |
 | `itertools::equal(a, b)` | `a == b` |
 
-## Values that change
+## Methods that change a value
 
 ```python
 from rust.std.process import Command
@@ -324,7 +324,7 @@ def main():
 ```
 
 In a Cargo project, enable `derive` on `clap` and `serde`. Pass `tea 3` to print `{"item":"tea","count":3}`.
-To read a value, derive `Deserialize` and call `from_str[Order](../language/text) or stop`.
+To read a value, derive `Deserialize` and call `from_str[Order](text) or stop`.
 
 ## Callbacks a crate keeps
 

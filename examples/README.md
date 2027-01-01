@@ -49,7 +49,7 @@ carnelian run examples/language/functions/functions.crn
 | [Library](language/library/library.crn) | the standard library: `from std.json import parse`, and other modules |
 | [Bytes](language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
-| [Standard](language/standard/standard.crn) | what Rust brings along: files, writers, time, `HashMap` |
+| [Standard](language/standard/standard.crn) | Rust's standard library: files, writers, time, `HashMap` |
 | [Python](language/python/python.crn) | `export ... to python`: functions, classes and errors for Python |
 
 Many topics also have a `refused.crn`, with programs that are not compiled, and a `refused.txt` with the messages

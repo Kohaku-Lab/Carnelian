@@ -248,7 +248,7 @@ pub fn top_names(users: &crn::Shared<Vec<UserRef>>, limit: i64) -> crn::Shared<V
 }
 ```
 
-Without another word a list is shared, as in Python: everyone who has it sees the changes. `UserRef` is a pointer to a
+Without `view` or `own` a list is shared, as in Python: every name for it sees the changes. `UserRef` is a pointer to a
 `User`, which is a plain `struct`.
 
 Where it has to be fast, or where Rust calls it, change the first line. `view` borrows the list, and `own` gives the result
@@ -271,7 +271,8 @@ pub fn top_names(users: &[UserRef], limit: i64) -> Vec<String> {
 </picture>
 </p>
 
-`crn` is a small module at the end of the same file, with the helpers that this file needs. Dicts, sets and some other types
+`crn` is a small module at the end of the same file, with the helpers that this file needs.
+`crn::Shared<T>` is its short name for `Rc<RefCell<T>>`. Dicts, sets and some other types
 come from a small crate, `carnelian-std`, and an `async` program uses Tokio. There is no interpreter and no garbage
 collector. `carnelian eject` leaves you with the Rust alone.
 

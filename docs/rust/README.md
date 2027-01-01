@@ -14,8 +14,8 @@ Rust receives.
 
 ## How much of a crate
 
-Most public functions and methods of common crates can be called, and not all. Crates whose signatures are made of
-unusual bounds, such as `ndarray`, `rayon` and `itertools`, fit least. Whole programs with web servers, SQLite, parallel search and
+You can call most public functions and methods of common crates, but not all of them. Crates with unusual trait bounds in
+their signatures, such as `ndarray`, `rayon` and `itertools`, work least. Whole programs with web servers, SQLite, parallel search and
 TCP are in [`tests/projects/`](../../tests/projects/): [an echo server](../../tests/projects/two_client_echo/main.crn), for example.
 
 [When a crate does not fit](when-stuck.md) says what to do.

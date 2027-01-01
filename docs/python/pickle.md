@@ -12,9 +12,9 @@ with ProcessPoolExecutor() as pool:
     print(list(pool.map(shop.count_all, [tea, milk])))
 ```
 
-Every field comes back as it was, private ones too, and `__init__` does not run again. Two fields that lead to one object
-or list still do; a `Json` comes back as one of its own. Where a process starts anew, as on Windows, call
-`allow_imports()` at the top of the main script.
+Every field comes back as it was, private ones too, and `__init__` does not run again. If two fields hold the same object
+or list, they do so again afterwards. Only a `Json` value becomes a copy for each field. On Windows, a new process starts
+without your imports, so call `allow_imports()` at the top of the main script.
 
 | What | Python raises |
 |---|---|

@@ -13,10 +13,11 @@ enum Delivery:
 `Delivery.Pickup` is a value. `Delivery.Ship("12 Main St")` carries an address. Enums can also have methods,
 constants and recursive variants. Equality compares the variant and its contents. Define `__lt__` to order enums.
 
-An enum never changes. An object that it holds is shared as everywhere, and changes for all who have it. With `own`, as in
-`Move(who: own Player)`, the player stands right in the enum: a `case` can read it, and changing it is an error. Write
-`Move(who: Player)` for one that changes. Where two names for such an enum are both still used, as after `other = turn`,
-the program may copy the player as well.
+An enum value never changes. An object in it is shared, so a change of that object is visible everywhere.
+
+With `own`, as in `Move(who: own Player)`, the enum holds the player itself instead of a pointer. A `case` can read that player,
+but not change it. Write `Move(who: Player)` for a player that changes. If two names for such an enum are both used later, as
+after `other = turn`, the program may copy the player, too.
 
 ## Match
 

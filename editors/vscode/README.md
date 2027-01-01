@@ -36,7 +36,7 @@ npm run package
 code --install-extension carnelian-0.0.1.vsix
 ```
 
-*Format Document* lays a file out as `carnelian format` does. With `"editor.formatOnSave": true` in the settings that happens each
+*Format Document* formats a file as `carnelian format` does. With `"editor.formatOnSave": true` in the settings that happens each
 time a file is saved.
 
 Other editors can start the same server: `carnelian serve` speaks the Language Server Protocol over standard input and output.

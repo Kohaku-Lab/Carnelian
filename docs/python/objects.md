@@ -1,7 +1,7 @@
 # What an object owns
 
-A field marked [`own`](../language/sharing.md#to-hand-over) is used where it is, so every change is a change of the object. Here `Team` has
-`lead: own Player` and `players: own list[own Player]`:
+A field marked [`own`](../language/sharing.md#hand-over-with-own) belongs to its object, and Python changes it in
+place. Here `Team` has `lead: own Player` and `players: own list[own Player]`:
 
 ```py
 team.players[0].hp = 5
@@ -12,22 +12,25 @@ team.players.sort(key=lambda player: player.hp)
 Such a list or dict has the methods of a `list` or `dict` of Python. It is a `MutableSequence` or `MutableMapping`, and
 `list(team.players)` makes a real list, for `json.dumps` for example. A slice cannot be assigned. A set is still a copy.
 
-**An object put there goes on as that place.** After `team.lead = ann`, changing `ann.hp` changes `team.lead.hp`. An object
-has one such place: when it is in another one already, or something else holds it, Python raises `TypeError`, nothing has
-changed, and `copy.copy(ann)` gives one that can go there.
+**An object that you put there stays the same object.** After `team.lead = ann`, changing `ann.hp` changes `team.lead.hp`. An
+object can be in one such place only. If it is in one already, or something else holds it, Python raises `TypeError` and
+changes nothing. Put `copy.copy(ann)` there instead.
 
 **An `own` parameter takes the object away.** After `retire(ann)`, using `ann` raises `RuntimeError`. Call
 `retire(copy.copy(ann))` to keep it.
 
-**A name for a place ends when something moves there.** After `eve = team.players[2]`, removing the first player moves all behind
-it. Using `eve` then raises `RuntimeError` with the line that moved it, while a plain Python list would go on. Look it up
-again, as `team.players[1]`. Replacing, sorting and clearing end the names of what they move; appending and changing end none.
+**A name for an item stops working when the item moves.** After `eve = team.players[2]`, removing the first player moves all
+players behind it. Using `eve` then raises `RuntimeError`, and names the line that moved it. Look the player up again, as
+`team.players[1]`. Replacing, sorting and clearing do the same to the items that they move. Appending an item or changing one
+does not.
 
-A function that may keep an object, such as `-> list[Player]` of its argument, needs one that stands alone. For a `list[own
-Player]`, a function that only looks takes a list of Python as well, and until it returns nobody can change those objects.
-A `mutable players: view list[own Player]` takes only the list of an object. A function that only looks at or changes a dict of
-such objects takes only the dict of an object. Give a list, tuple or iterator of such objects, not another kind of
-collection.
+What a function accepts depends on what it does:
+
+- One that may keep an object needs an object that is not inside another one.
+- One that only reads a `list[own Player]` also accepts a list, a tuple or an iterator from Python. Until it returns, those
+  objects cannot be changed.
+- One with `mutable players: view list[own Player]` accepts only a list that belongs to an object, such as `team.players`.
+- One that reads or changes a dict of such objects accepts only a dict that belongs to an object.
 
 | In Carnelian | In Python |
 |---|---|
