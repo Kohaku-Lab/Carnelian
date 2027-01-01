@@ -10,6 +10,15 @@ use crate::syntax::tree;
 use crate::syntax::write_value;
 use crate::types::Type;
 
+/// An open parameter or a tuple with an open part is borrowed even when a call fills it with small values.
+pub(super) fn borrowed_when_plain(ty: &Type) -> bool {
+    match ty.bare() {
+        Type::Param(_) => true,
+        Type::Tuple(parts) => parts.iter().any(borrowed_when_plain),
+        _ => false,
+    }
+}
+
 impl Checker {
     /// Parameters or fields; `what` is "parameters" or "fields". A call gives them in this order, unless an
     /// `__init__` makes the object: `is_made`.
@@ -54,7 +63,7 @@ impl Checker {
             _ => ty,
         };
 
-        let is_open = matches!(ty.bare(), Type::Param(_));
+        let is_open = borrowed_when_plain(&ty);
         let lends = matches!(&ty, Type::Param(one) if one.can.stays);
         let guard =
             mode == Mode::Mutable && matches!(&ty, Type::Rust(t) if t.borrows && t.can_change);

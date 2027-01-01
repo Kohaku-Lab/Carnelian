@@ -1,0 +1,80 @@
+# What may be None is compared with an object, a list or another one that may be None by what is in it.
+
+
+class Row:
+    n: int
+
+
+class Pair:
+    left: Row | None
+    right: Row | None
+
+
+def same(one: Row | None, other: Row) -> bool:
+    return one == other
+
+
+def both(one: Row | None, other: Row | None) -> bool:
+    return one == other
+
+
+def has_first(rows: view dict[str, Row], row: Row) -> bool:
+    return rows.get("a") == row
+
+
+class Never:
+    n: int
+
+    def __eq__(self, other: Never) -> bool:
+        return False
+
+
+class Reading:
+    value: float
+
+
+def identity():
+    one = Never(1)
+    items = {"a": one}
+    print(
+        items.get("a") == one, one != items.get("a"), one == items.get("a"), items.get("a") != one
+    )
+    print(items.get("a") == items.get("a"), items.get("a") != items.get("a"))
+    print(items.get("z") == items.get("x"), items.get("z") != items.get("x"))
+    print(one in [one], [one] == [one], items == items, (one, 1) != (one, 1))
+
+    high = 1e308 * 10.0
+    nan = high - high
+    reading = Reading(nan)
+    data = {"a": reading}
+    print(data.get("a") == reading, data.get("a") != reading, reading != data.get("a"))
+    print(data.get("a") == Reading(nan), data.get("a") != Reading(nan))
+
+
+def main():
+    identity()
+    rows: dict[str, Row] = {"a": Row(2), "b": Row(3)}
+    row = Row(2)
+    print(
+        rows.get("a") == Row(2), Row(2) == rows.get("a"), rows.get("a") == row, row == rows.get("z")
+    )
+    print(
+        rows.get("a") != Row(2),
+        Row(3) != rows.get("a"),
+        rows.get("z") != row,
+        rows.get("z") == rows.get("y"),
+    )
+    print(has_first(rows, Row(2)), has_first(rows, Row(3)))
+
+    maybe: Row | None = Row(2)
+    nothing: Row | None = None
+    print(maybe == Row(2), nothing == Row(2), maybe == nothing, maybe == rows.get("a"))
+    print(same(maybe, row), same(None, row), both(maybe, Row(2)), both(None, None))
+
+    items: list[Row | None] = [Row(1), None]
+    print(items[0] == Row(1), items[1] == Row(1), Row(1) in items, Row(4) in items)
+    pair = Pair(Row(5), None)
+    print(pair.left == Row(5), pair.right == Row(5), Row(5) != pair.left)
+
+    lists: dict[str, list[int]] = {"a": [1]}
+    print(lists.get("a") == [1], [2] == lists.get("a"), lists.get("z") != [1])

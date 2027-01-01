@@ -1,0 +1,35 @@
+# Equality in both directions, including where the only comparison method is on a subclass.
+
+
+class Base:
+    n: int
+
+
+class Never(Base):
+    def __eq__(self, other: Never) -> bool:
+        return False
+
+
+def compare(flag: bool):
+    a: Never | None = Never(1) if flag else None
+    b: Never | None = Never(1) if flag else None
+    print(a == b, a == Never(1), a == a, a != b)
+
+    one = Never(1)
+    u: Never | int = one if flag else 99
+    print(u == one, one == u, u != one, one != u)
+
+    missing: Never | int | None = one if flag else None
+    print(missing == one, one == missing, missing == u, u == missing)
+    print(missing != one, one != missing, missing != u, u != missing)
+    above: Base | int = one if flag else 99
+    print(above == one, one == above, above != one, one != above)
+
+    rows: dict[str, Base] = {"a": one}
+    print(rows.get("a") == rows.get("a"), rows.get("a") != rows.get("a"))
+    print(rows.get("a") == one, one == rows.get("a"), rows.get("a") != one, one != rows.get("a"))
+
+
+def main():
+    compare(True)
+    compare(False)

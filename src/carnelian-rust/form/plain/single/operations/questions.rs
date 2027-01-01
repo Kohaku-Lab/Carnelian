@@ -17,8 +17,9 @@ impl Plain<'_> {
         let x = self.examined(a);
         let y = self.examined(b);
         if matches!(op, Comparison::Equal | Comparison::Differs) {
-            if let Some(asked) = self.asks_itself(left, op == Comparison::Differs, [&x, &y]) {
-                return asked;
+            let handles = !self.stands(a) && !self.stands(b);
+            if let Some(asked) = self.asks_itself(left, handles, [&x, &y]) {
+                return if op == Comparison::Differs { Expr::Not(Box::new(asked)) } else { asked };
             }
         }
 
@@ -57,43 +58,47 @@ impl Plain<'_> {
 
     /// Two objects whose class has an `__eq__`, which also runs for one and the same. Everywhere else, such as in
     /// a list, an object is equal to itself, and that is what `==` of Rust says.
-    fn asks_itself(&self, ty: &Type, is_turned: bool, [x, y]: [&Expr; 2]) -> Option<Expr> {
-        let turn = |asked: Expr| if is_turned { Expr::Not(Box::new(asked)) } else { asked };
-        if self.has_equals(ty) {
-            return Some(turn(self.equals(ty, x.clone(), y.clone())));
+    fn asks_itself(&self, ty: &Type, handles: bool, [x, y]: [&Expr; 2]) -> Option<Expr> {
+        let inner = |part| self.asks_itself(part, true, [&Expr::name("a"), &Expr::name("b")]);
+        let mut cases = Vec::new();
+        match ty {
+            Type::Class(..) if self.has_equals(ty) || handles && self.program.has_kinds(ty) => {
+                return Some(self.equals(ty, x.clone(), y.clone()));
+            }
+            Type::Maybe(part) => cases.push(("Some".to_owned(), inner(part)?)),
+            _ => {
+                let union = ty.union()?;
+                let name = layout::type_name(&union.name);
+
+                for part in &union.members {
+                    if let Some(asked) = inner(part) {
+                        let case = layout::variant_name(&part.tag());
+                        cases.push((format!("{name}::{case}"), asked));
+                    }
+                }
+            }
         }
-
-        // The class of each alternative, with the pattern for it.
-        let cases: Vec<(String, &Type)> = match (ty, ty.union()) {
-            (Type::Maybe(inner), None) if self.has_equals(inner) => {
-                vec![("Some".to_owned(), inner)]
-            }
-
-            (Type::Enum(_), Some(one)) => {
-                let own = one.members.iter().filter(|member| self.has_equals(member));
-                let name = layout::type_name(&one.name);
-                let case = |of: &Type| layout::variant_name(&of.tag());
-                own.map(|member| (format!("{name}::{}", case(member)), member)).collect()
-            }
-            _ => return None,
-        };
 
         if cases.is_empty() {
             return None;
         }
-        let (not, sign) = if is_turned { ("!", "!=") } else { ("", "==") };
-        let mut text = Vec::new();
-        for (case, of) in cases {
-            text.push(Ok(format!("if let ({case}(a), {case}(b)) = (")));
-            text.extend([Err(x.clone()), Ok(", ".to_owned()), Err(y.clone())]);
-            text.push(Ok(format!(") {{ {not}")));
-            text.push(Err(self.equals(of, Expr::name("a"), Expr::name("b"))));
-            text.push(Ok(" } else ".to_owned()));
-        }
+        let mut text = vec![
+            Ok("match (".to_owned()),
+            Err(x.clone()),
+            Ok(", ".to_owned()),
+            Err(y.clone()),
+            Ok(") { ".to_owned()),
+        ];
 
-        text.push(Ok("{ ".to_owned()));
-        text.extend([Err(x.clone()), Ok(format!(" {sign} ")), Err(y.clone())]);
-        text.push(Ok(" }".to_owned()));
+        for (case, asked) in cases {
+            text.push(Ok(format!("({case}(a), {case}(b)) => ")));
+            match asked {
+                Expr::Written(inner) => text.extend(inner),
+                call => text.push(Err(call)),
+            }
+            text.push(Ok(", ".to_owned()));
+        }
+        text.push(Ok("(a, b) => a == b }".to_owned()));
         Some(Expr::Written(text))
     }
 
