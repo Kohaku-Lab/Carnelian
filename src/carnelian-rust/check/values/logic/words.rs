@@ -19,12 +19,11 @@ impl Checker {
 
         match &of.ty {
             Type::Maybe(_) => (ExprKind::IsNone { of: Box::new(of), is_not }, Type::Bool),
-            Type::None if matches!(of.kind, ExprKind::Local(_) | ExprKind::Part { .. }) => self
-                .once("part", of, |_, part| Expr {
-                    kind: ExprKind::Bool(!is_not),
-                    ty: Type::Bool,
-                    span: part.span,
-                }),
+            Type::None if of.stored_none() => self.once("part", of, |_, part| Expr {
+                kind: ExprKind::Bool(!is_not),
+                ty: Type::Bool,
+                span: part.span,
+            }),
 
             Type::Broken => self.broken(),
             ty => {

@@ -85,6 +85,9 @@ pub enum Does {
     /// A list or a text, several times.
     Repeat,
     Contains,
+    /// A running sum and its compensation.
+    AddFloat,
+    TotalFloat,
     /// From one place to another. A slot is there only for the ends that the program writes.
     Slice {
         has: [bool; 3],

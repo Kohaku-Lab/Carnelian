@@ -31,8 +31,18 @@ flowchart TD
     up --> again["the same question there"]
 ```
 
-One `or raise` covers all failing calls in `int(a) + int(b) or raise`. With no failing call, `or raise` and
-`or stop` test truth instead: `name or raise ConfigError("missing name")` rejects an empty string.
+`or raise` and `or stop` each handle one thing:
+
+- **Failure first.** In `int(a) + int(b) or raise`, either conversion can fail. In `read_line() or raise`, a read
+  error goes to the caller, but the end of the input is still `None`.
+- **Otherwise, absence.** `counts.get(key) or raise Missing(key)` raises only for `None`. It keeps `0`, just as
+  `names.get(key) or stop` keeps `""`. There is no error to pass on from `None`, so name one or use `or stop`.
+
+Handlers apply to the whole expression, from left to right. `int(text) if ready else 1 or stop` covers the conversion.
+`lookup(n) or raise or raise Missing("lost")` passes on failures first, then raises `Missing` if the result is `None`.
+
+The two-word keywords do not test truth. To reject an empty string, write `if not name:` and raise the error inside.
+Ordinary `or` tests truth as in Python. Write `(int(text) or stop) or 5` to replace a successful zero with `5`.
 
 ## Handling an error
 

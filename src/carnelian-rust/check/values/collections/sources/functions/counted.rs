@@ -1,0 +1,92 @@
+//! `range`, `enumerate` and `reversed`.
+
+use crate::check::checker::Checker;
+use crate::check::values::collections::sources::Part;
+use crate::diagnostics::Kind;
+use crate::program::{Expr, ExprKind, Source};
+use crate::syntax::{tree, write_value};
+use crate::types::Type;
+
+impl Checker {
+    /// `range(to)`, `range(from, to)` or `range(from, to, step)`.
+    pub(in crate::check::values::collections::sources) fn range(
+        &mut self,
+        call: &tree::Expr,
+        args: &[tree::Arg],
+    ) -> (Source, Part) {
+        let numbers = args.iter().map(|arg| {
+            self.expected(&arg.value, &Type::Int, |given| {
+                format!("`range` counts with int, and this is {given}")
+            })
+        });
+        let mut numbers: Vec<Expr> = numbers.collect();
+
+        if numbers.is_empty() || numbers.len() > 3 {
+            let message = "`range` takes 1 to 3 values".to_owned();
+            let write = "range(from, to, step)".to_owned();
+            self.wrong_type(call.span, message, "what it takes", write);
+            numbers = vec![self.broken_at(call.span)];
+        }
+
+        let step = (numbers.len() == 3).then(|| numbers.remove(2));
+        if matches!(step, Some(Expr { kind: ExprKind::Int(0), .. })) {
+            self.wrong(Kind::Type, call.span, "with steps of 0 this never ends");
+        }
+        let from = (numbers.len() == 2).then(|| numbers.remove(0));
+        let to = numbers.remove(0);
+        let (from, step) = (from.map(Box::new), step.map(Box::new));
+        (Source::Range { from, to: Box::new(to), step }, Part::new(Type::Int))
+    }
+
+    /// `enumerate(xs)`, `enumerate(xs, from)` or `enumerate(xs, start=from)`.
+    pub(in crate::check::values::collections::sources) fn enumerate(
+        &mut self,
+        call: &tree::Expr,
+        args: &[tree::Arg],
+    ) -> (Source, Part) {
+        let [of, rest @ ..] = args else {
+            let message = "`enumerate` takes something to go through".to_owned();
+            self.wrong_type(call.span, message, "what it takes", "enumerate(xs)".to_owned());
+            return (Source::Zip(vec![], None), Part::new(Type::Broken));
+        };
+        let (of, part) = self.source(&of.value);
+
+        let from = rest.first().map(|from| {
+            self.expected(&from.value, &Type::Int, |given| {
+                format!("`enumerate` counts with int, and this is {given}")
+            })
+        });
+        if let [_, more, ..] = rest {
+            self.wrong(Kind::Type, more.value.span, "`enumerate` takes no more than 2 values");
+        }
+
+        let part = Part::Several(vec![Part::new(Type::Int), part]);
+        (Source::Enumerate { of: Box::new(of), from }, part)
+    }
+
+    /// `reversed(xs)`, for a list or a range.
+    pub(in crate::check::values::collections::sources) fn reversed(
+        &mut self,
+        call: &tree::Expr,
+        args: &[tree::Arg],
+    ) -> (Source, Part) {
+        let [of] = args else {
+            let message = "`reversed` takes one list or range".to_owned();
+            self.wrong_type(call.span, message, "what it takes", "reversed(xs)".to_owned());
+            return (Source::Zip(vec![], None), Part::new(Type::Broken));
+        };
+        let (source, part) = self.source(&of.value);
+
+        let is_right = match &source {
+            Source::List(_) | Source::Range { step: None, .. } => true,
+            Source::Zip(parts, _) => parts.is_empty(),
+            _ => false,
+        };
+        if !is_right {
+            let message = "`reversed` goes through a list, or a range with steps of 1".to_owned();
+            let write = format!("reversed(list({}))", write_value(&of.value));
+            self.wrong_type(of.value.span, message, "make a list of it", write);
+        }
+        (Source::Reversed(Box::new(source)), part)
+    }
+}

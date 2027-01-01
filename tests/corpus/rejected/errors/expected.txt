@@ -17,11 +17,11 @@ main.crn:18:16: error: `IoError` goes to the caller, and the function does not s
    |                ^^^^^^^^^^
    = say so in its first line: raise IoError
 
-main.crn:22:12: type: nothing here can fail, so there is nothing to pass on
+main.crn:22:12: type: this is int, cannot fail and cannot be None
    |
 22 |     return number or raise
    |            ^^^^^^^^^^^^^^^
-   = raise an error of your own: or raise SomeError(...)
+   = remove `or raise`: number
 
 main.crn:25:43: name: `ConfigError` is there twice
    |

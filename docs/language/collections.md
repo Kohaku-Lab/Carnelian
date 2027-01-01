@@ -52,6 +52,9 @@ def positions(words: list[str]) -> dict[str, list[int]]:
 - `dict(pairs)` takes anything that gives a key and a value at each step, such as `d.items()`, `enumerate(names)`
   or `zip(names, counts)`. `dict((n, n * n) for n in xs)` maps numbers to their squares.
   The last value for a key wins without moving it.
+- `dict.fromkeys(keys, value)` uses one value for all the keys, in first-seen order. Without `value`,
+  each key gets `None`. `dict.fromkeys(keys, [])` shares a single list. For a separate list per key,
+  write `{key: [] for key in keys}` with the item type on the dictionary.
 - `dict(d)` and `d.copy()` copy the outer dict. `{**d, "tea": 3}` and `d | other` also make new dicts.
 - Iterate over keys, `d.items()` or `d.values()`. In `for key, n in d.items():`, `d[key] = n + 1` updates
   the current entry. To remove a key and keep iterating, loop over `list(d)` instead.
@@ -101,7 +104,8 @@ def biggest(rows: list[list[int]]) -> list[int]:
 ```
 
 Read each `for` and `if` from left to right. Use braces for a set (`{len(w) for w in words}`) or a dict
-(`{w: len(w) for w in words}`). `sum`, `min`, `max`, `any` and `all` also accept a generator expression:
+(`{w: len(w) for w in words}`). `sum(xs, start=10)` adds the numbers in `xs` to 10. A starting value is
+evaluated after the source and before its first item. `sum`, `min`, `max`, `any` and `all` also accept a generator expression:
 `any(price < 100 for price in prices)`. `max(prices, default=0)` evaluates the default even for a nonempty list.
 
 A generator expression is an `Iterator[T]`. Save it, pass it to a function or return it:
@@ -134,6 +138,10 @@ construction. The same [iterator](iterators.md) rules apply to closing, sharing 
 
 `map(f, xs)` applies a function to each item. `filter(test, xs)` keeps matches and `filter(None, xs)` keeps
 truthy items. Like `zip`, they process one item at a time. `list(...)` collects the results.
+
+`zip(xs, ys)` ends at the shorter source. `zip(xs, ys, strict=True)` stops the program if one source
+ends before the other. It checks only when asking for another row, so `break` does not check the rest.
+Sources advance left to right. Finding a mismatch consumes the first item that has no partner.
 
 ---
 

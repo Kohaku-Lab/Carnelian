@@ -47,6 +47,7 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         }
 
         Function::List | Function::Set | Function::Dict => in_steps(Gives::Shared),
+        Function::FromKeys => in_steps(Gives::Shared),
         Function::Sorted => in_steps(Gives::Shared).runs(&[Runs::Orders, Runs::Calls]),
         Function::All | Function::Any => in_steps(Gives::Value).runs(&[Runs::Shows]),
         Function::Base(_) | Function::Range => in_steps(Gives::Value),
@@ -101,6 +102,10 @@ fn of_numbers(function: Function, first: &Type, arity: usize) -> Contract {
         (Function::Round, Type::Int | Type::BigInt) => "{0}",
         (Function::Round, _) => "crn::round({0}, {line})",
 
+        (Function::Pow, Type::BigInt) if arity == 3 => {
+            "crn::big_result(carnelian_std::bigint::power_mod({0}, {1}, {2}), {line})"
+        }
+        (Function::Pow, Type::Int) if arity == 3 => "crn::power_mod({0}, {1}, {2}, {line})",
         (Function::Sum, Type::Int) => "crn::sum({0}, {line})",
         (Function::Sum, Type::BigInt) => "{0}.iter().sum::<carnelian_std::bigint::BigInt>()",
         (Function::Sum, _) => "crn::sum_floats({0})",

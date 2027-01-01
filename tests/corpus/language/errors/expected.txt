@@ -22,5 +22,5 @@ BadCode(code=7) | BadFlag(code=7, ok=True)
  -1
 main.crn:25: "many" is no int
 true
-main.crn:56: 10000000000000000000 does not fit into int
+main.crn:58: 10000000000000000000 does not fit into int
 true

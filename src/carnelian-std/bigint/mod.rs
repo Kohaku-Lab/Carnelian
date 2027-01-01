@@ -4,7 +4,7 @@ mod arithmetic;
 mod conversions;
 mod division;
 
-pub use arithmetic::{divmod, floor, left, power, remainder, right, round};
+pub use arithmetic::{divmod, floor, left, power, power_mod, remainder, right, round};
 pub use conversions::{
     absolute, compare, compare_float, float, hash, integer, literal, number, parse,
 };

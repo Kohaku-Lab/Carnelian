@@ -65,6 +65,10 @@ Use `or stop` for a call that can fail.
 | `2 ** 3`, `pow(2, 3)` | `8` |
 | `int(1.9)`, `round(1.9)`, `float(2)` | `1`, `2`, `2.0` |
 
+With three integer arguments `pow(a, b, m)` gives the remainder of the power without building the whole
+power. `pow(2, 3, -5)` is `-2`. A negative exponent uses the inverse: `pow(2, -1, 5)` is `3`. A zero
+modulus or a negative exponent without an inverse stops the program.
+
 `hex(-42)`, `bin(-42)` and `oct(-42)` give `"-0x2a"`, `"-0b101010"` and `"-0o52"`. The sign stands
 before the prefix. These functions take an `int` or a `bigint`.
 

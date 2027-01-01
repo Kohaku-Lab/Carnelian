@@ -97,12 +97,15 @@ parts     = "(" [ case { "," case } { "," NAME "=" case } | NAME "=" case { "," 
 names     = name { "," name } ;
 name      = NAME | "(" name "," name { "," name } [ "," ] ")" ;
 
-value     = either [ "if" either "else" value ] | lambda ;
+value     = handled ;
+handled   = choice { rescue } ;
+rescue    = "or" "raise" [ part ] | "or" "stop" ;
+choice    = either [ "if" either "else" choice ] | lambda ;
 lambda    = "lambda" [ lambda-params [ "," ] ] ":" value ;
 lambda-params = untyped { "," untyped } [ "," lambda-star ] | lambda-star ;
 lambda-star = "**" NAME | "*" ( NAME | "," untyped ) { "," untyped } [ "," "**" NAME ] ;
 untyped   = NAME [ "=" value ] ;
-either    = both { "or" ( both | "raise" [ part ] | "stop" ) } ;
+either    = both { "or" both } ;
 both      = inverse { "and" inverse } ;
 inverse   = compared | "not" inverse ;
 compared  = bits ( { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) bits } | "is" [ "not" ] "None" ) ;
@@ -135,7 +138,7 @@ dict-part = "**" value | entry ;
 set       = "{" value { "," value } [ "," ] "}" | "{" value each "}" ;
 entry     = value ":" value ;
 each      = clause { clause } ;
-clause    = "for" names "in" either { "if" either } ;
+clause    = "for" names "in" either { rescue } { "if" either { rescue } } ;
 ```
 
 `:=` may bind the first value tested by `if`, `elif` or `while`, including the leftmost

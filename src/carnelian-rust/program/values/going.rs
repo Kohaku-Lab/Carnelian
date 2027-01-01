@@ -87,7 +87,7 @@ pub enum Source {
         count: Expr,
     },
     /// Several things side by side, up to the end of the shortest.
-    Zip(Vec<Source>),
+    Zip(Vec<Source>, Option<Box<Expr>>),
     /// The characters of a text.
     Chars(Expr),
     /// What a set holds.

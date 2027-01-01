@@ -24,17 +24,23 @@ pub fn errors(out: &mut Rust, one: &Binding) {
     }
 }
 
-/// Writes the function that finds out which error it is.
+/// Writes the function that gives the exception for an error, and what finds out which error it is. The text of an
+/// error may be made by lines of a program. Where these stop, that is the exception, and the one around it stays.
 fn raised(out: &mut Rust, one: &Binding) {
-    let head = "
+    let (given, takes) = match one.contexts {
+        true => ("py, error, true", ", history: bool"),
+        false => ("py, error", ""),
+    };
+
+    let head = format!(
+        "
 /// An error as Python raises it, with what caused it.
 #[allow(dead_code)]
-pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static)) -> pyo3::PyErr {";
-    out.line(1, head, None);
-    if one.contexts {
-        out.line(2, "exception(py, error, true)", None);
-        out.line(1, "}\nfn exception(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static), history: bool) -> pyo3::PyErr {", None);
-    }
+pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static)) -> pyo3::PyErr {{
+    /// The exception for an error whose text does not stop.
+    fn __exception(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static){takes}) -> pyo3::PyErr {{"
+    );
+    out.line(1, &head, None);
 
     one.errors.iter().filter(|error| error.is_open_error).for_each(|error| below(out, error));
     imported(out, one);
@@ -42,21 +48,8 @@ pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'sta
     // One of several is looked at by itself.
     one.all_functions().for_each(|function| several(out, function));
 
-    // The errors of the program, and those of the language.
-    let converts = one.reads_numbers || !one.errors.is_empty() || !one.library_errors.is_empty();
-    let mutable = if converts { "mut " } else { "" };
-    out.line(2, &format!("let {mutable}made = crn::other(error);"), None);
-    if one.reads_numbers {
-        out.line(2, "if error.is::<super::crn::ParseError>() {", None);
-        out.line(3, "made = pyo3::exceptions::PyValueError::new_err(error.to_string());", None);
-        out.line(2, "}", None);
-    }
-
-    for (error, exception) in &one.library_errors {
-        own(out, error, &format!("pyo3::exceptions::Py{exception}"));
-    }
-    one.errors.iter().for_each(|error| own(out, error, &error.name));
-
+    out.line(2, "let made =", None);
+    kinds(out, one);
     if one.contexts {
         out.line(2, "if history {", None);
         earlier(out, one);
@@ -66,7 +59,42 @@ pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'sta
 made.set_cause(py, error.source().map(|cause| raised(py, cause)));
 made";
     out.line(2, end, None);
+    out.line(2, "}", None);
+
+    out.line(2, &made(given), None);
     out.line(1, "}", None);
+}
+
+/// What makes the exception for an error, or the one for a stop in its text.
+fn made(given: &str) -> String {
+    format!("crn::run(|| __exception({given})).unwrap_or_else(|stop| stop)")
+}
+
+/// Writes the exception for each kind of error: those of the program, those of the language, and any other. Only one
+/// of them asks for the text.
+fn kinds(out: &mut Rust, one: &Binding) {
+    let mut start = "";
+    if one.reads_numbers {
+        out.line(2, "if error.is::<super::crn::ParseError>() {", None);
+        out.line(3, "pyo3::exceptions::PyValueError::new_err(error.to_string())", None);
+        start = "} else ";
+    }
+
+    for (error, exception) in &one.library_errors {
+        own(out, error, &format!("pyo3::exceptions::Py{exception}"), start);
+        start = "} else ";
+    }
+    for error in &one.errors {
+        own(out, error, &error.name, start);
+        start = "} else ";
+    }
+
+    if start.is_empty() {
+        return out.line(2, "crn::other(error);", None);
+    }
+    out.line(2, "} else {", None);
+    out.line(3, "crn::other(error)", None);
+    out.line(2, "};", None);
 }
 
 /// Writes how an error in the place of one above it becomes its own exception, and never that of the one above.
@@ -98,12 +126,12 @@ fn earlier(out: &mut Rust, one: &Binding) {
 }
 let mut link = made.value(py).clone();
 for item in previous {
-    let inner = exception(py, item, false);
+    let inner = MADE;
     let next = inner.value(py);
     if link.setattr(\"__context__\", next).is_err() { break; }
     link = next.clone();
 }";
-    out.line(2, text, None);
+    out.line(2, &text.replace("MADE", &made("py, item, false")), None);
 }
 
 /// A foreign exception belongs to its defining file, but its cause may come from here.
@@ -143,20 +171,24 @@ fn several(out: &mut Rust, function: &PyFunction) {
     out.line(2, "}", origin);
 }
 
-/// Writes how an error of the program becomes its exception, with its fields.
-fn own(out: &mut Rust, error: &PyClass, exception: &str) {
+/// Writes how an error of the program becomes its exception, with its fields. `start` ends the kind before it.
+fn own(out: &mut Rust, error: &PyClass, exception: &str, start: &str) {
     let origin = Some(error.span);
     let name = &error.name;
     let is_used = error.fields.iter().any(|field| field.is_public);
 
     let own = if is_used { "own" } else { "_" };
-    let line = format!("if let Some({own}) = error.downcast_ref::<super::{name}>() {{");
+    let line = format!("{start}if let Some({own}) = error.downcast_ref::<super::{name}>() {{");
     out.line(2, &line, origin);
-    out.line(3, &format!("made = {exception}::new_err(error.to_string());"), origin);
+    let made = format!("{exception}::new_err(error.to_string())");
+    if !is_used {
+        return out.line(3, &made, origin);
+    }
 
+    out.line(3, &format!("let made = {made};"), origin);
     for field in error.fields.iter().filter(|field| field.is_public) {
         let value = format!("own.{}.to_python(py, crn::Owns::Nothing)", field.name);
         out.line(3, &format!("crn::holds(py, &made, {:?}, {value});", field.python()), origin);
     }
-    out.line(2, "}", origin);
+    out.line(3, "made", origin);
 }

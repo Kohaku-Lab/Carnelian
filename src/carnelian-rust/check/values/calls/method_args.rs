@@ -44,6 +44,19 @@ impl Checker {
                 return self.set_update_arg(&arg.value, of_ty, ty, &name.text);
             }
 
+            if matches!(method, Method::StartsWith | Method::EndsWith) {
+                let value = self.value_as(&arg.value, Some(ty));
+                let fits = match &value.ty {
+                    Type::Tuple(parts) => parts.iter().all(|part| ty.takes(part)),
+                    one => ty.takes(one),
+                };
+                if !fits {
+                    let message = format!("`{}` takes {ty} or a tuple of {ty}", name.text);
+                    self.wrong(Kind::Type, value.span, message);
+                }
+                return value;
+            }
+
             if method == Method::Extend && matches!(ty, Type::List(item) if **item == Type::Broken)
             {
                 return self.as_list(&arg.value);
@@ -69,6 +82,37 @@ impl Checker {
             })
         });
         Some(checked.collect())
+    }
+
+    /// Evaluate a tuple once, then compare individual parts until one matches.
+    pub(super) fn affixes(
+        &mut self,
+        method: Method,
+        of: Expr,
+        choices: Expr,
+        count: usize,
+    ) -> (ExprKind, Type) {
+        let span = choices.span;
+        self.held_once("text", of, |checker, text| {
+            let (kind, ty) = checker.held_once("choices", choices, |_, parts| {
+                let test = |at| {
+                    let kind = ExprKind::Part { of: Box::new(parts.clone()), at };
+                    let args = vec![Expr { kind, ty: text.ty.clone(), span }];
+                    let kind = ExprKind::Method { method, of: Box::new(text.clone()), args };
+                    Expr { kind, ty: Type::Bool, span }
+                };
+
+                (0..count)
+                    .map(test)
+                    .reduce(|a, b| {
+                        let op = tree::Logic::Or;
+                        let kind = ExprKind::Logic { op, left: Box::new(a), right: Box::new(b) };
+                        Expr { kind, ty: Type::Bool, span }
+                    })
+                    .unwrap_or(Expr { kind: ExprKind::Bool(false), ty: Type::Bool, span })
+            });
+            Expr { kind, ty, span }
+        })
     }
 
     /// A method that reads a generator expression or a stored iterator one item at a time.

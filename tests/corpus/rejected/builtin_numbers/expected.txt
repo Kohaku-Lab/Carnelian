@@ -27,12 +27,6 @@ main.crn:13:29: type: `divmod` takes two numbers, not str
 13 |     print(divmod(1), divmod("a", 2), pow(2, 3, 5))
    |                             ^^^
 
-main.crn:13:38: type: `pow` takes 2 values, and gets 3 values
-   |
-13 |     print(divmod(1), divmod("a", 2), pow(2, 3, 5))
-   |                                      ^^^^^^^^^^^^
-   = what it takes: pow(a, b)
-
 main.crn:14:11: type: `bool` takes 1 value, and gets 2 values
    |
 14 |     print(bool(1, 2), b"a" * 1.25)

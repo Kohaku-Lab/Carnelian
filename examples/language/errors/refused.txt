@@ -12,9 +12,9 @@ refused.crn:15:31: error: `OrderError` goes to the caller, and the function does
    |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = say so in its first line: raise OrderError
 
-refused.crn:20:12: type: nothing here can fail, so there is nothing to pass on
+refused.crn:20:12: type: this is int, cannot fail and cannot be None
    |
 20 |     return number * 2 or raise
    |            ^^^^^^^^^^^^^^^^^^^
-   = raise an error of your own: or raise SomeError(...)
+   = remove `or raise`: number * 2
 

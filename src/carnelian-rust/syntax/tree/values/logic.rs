@@ -48,13 +48,13 @@ impl Comparison {
     }
 }
 
-/// What stands behind the `or` of `value or raise`.
+/// What to do on failure or when a value is absent.
 #[derive(Clone, Debug)]
 pub enum Rescue {
-    /// `raise`: the error goes on to the caller.
+    /// `or raise`: the error goes on to the caller.
     Pass,
-    /// `raise error`: this error goes to the caller, and the first one is its cause.
+    /// `or raise error`: this error goes to the caller, and the first one is its cause.
     Other(Box<Expr>),
-    /// `stop`: the program ends here.
+    /// `or stop`: the program ends here.
     Stop,
 }

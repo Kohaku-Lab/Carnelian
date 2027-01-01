@@ -135,11 +135,11 @@ impl Parser {
         if !self.eat_word("in") {
             return self.fail_here("`in` is missing after the name for each item");
         }
-        let source = self.either()?;
+        let source = self.handled(false)?;
 
         let mut conditions = Vec::new();
         while self.eat_word("if") {
-            conditions.push(self.either()?);
+            conditions.push(self.handled(false)?);
         }
 
         let next = match self.is_word("for") {

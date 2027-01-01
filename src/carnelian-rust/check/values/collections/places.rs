@@ -2,6 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::program::{Expr, ExprKind};
+use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
 
@@ -9,8 +10,19 @@ impl Checker {
     /// `of[at]`.
     pub fn index(&mut self, of: &tree::Expr, at: &tree::Expr) -> (ExprKind, Type) {
         let whole = of.span.to(at.span);
+        let of = self.index_receiver(of);
+        self.index_on(of, at, whole)
+    }
+
+    /// The checked container of an item read or assignment.
+    pub fn index_receiver(&mut self, of: &tree::Expr) -> Expr {
         let mut of = self.value(of);
         self.inner_shape(&mut of);
+        of
+    }
+
+    /// A lookup on a receiver whose type is already known at the access.
+    pub fn index_on(&mut self, of: Expr, at: &tree::Expr, whole: Span) -> (ExprKind, Type) {
         if of.ty == Type::Broken {
             self.value(at);
             return self.broken();

@@ -24,6 +24,7 @@ pub fn of_text(method: Method, count: usize) -> Option<Contract> {
         Method::Capitalize => Contract::of("crn::capitalize({0})"),
         Method::Casefold => Contract::of("crn::casefold({0})"),
         Method::Swapcase => Contract::of("crn::swapcase({0})"),
+        Method::Replace if count == 3 => Contract::of("crn::replace_n({0}, {1}, {2}, {3})"),
         Method::Replace => Contract::of("{0}.replace({1}, {2})"),
 
         Method::Ljust => Contract::of("crn::ljust({0}, {1}, {2|\" \"}, {line})"),
@@ -94,7 +95,7 @@ pub fn of_bytes(method: Method) -> Option<Contract> {
         Method::Hex => Contract::of("crn::hex({0})"),
         Method::Upper => Contract::of("{0}.to_ascii_uppercase()"),
         Method::Lower => Contract::of("{0}.to_ascii_lowercase()"),
-        Method::Replace => Contract::of("crn::bytes_replace({0}, {1}, {2})"),
+        Method::Replace => Contract::of("crn::bytes_replace({0}, {1}, {2}, {3|-1})"),
         Method::Join => Contract::of("{1}.join({0})"),
 
         Method::StartsWith => Contract::of("{0}.starts_with({1})"),

@@ -28,6 +28,25 @@ pub fn power(base: &BigInt, exponent: i64) -> Result<BigInt, &'static str> {
     Ok(Pow::pow(base, exponent))
 }
 
+/// An integer power reduced to a remainder with the modulus's sign.
+pub fn power_mod(
+    base: &BigInt,
+    exponent: &BigInt,
+    modulus: &BigInt,
+) -> Result<BigInt, &'static str> {
+    if modulus.is_zero() {
+        return Err("the modulus of `pow` cannot be zero");
+    }
+    if modulus.abs() == BigInt::from(1) {
+        return Ok(BigInt::zero());
+    }
+    if exponent.is_negative() {
+        let inverse = base.modinv(modulus).ok_or("the base has no inverse for this modulus")?;
+        return Ok(inverse.modpow(&-exponent, modulus));
+    }
+    Ok(base.modpow(exponent, modulus))
+}
+
 /// The nearest multiple of the decimal unit, with an even quotient on ties.
 pub fn round(value: &BigInt, digits: i64) -> BigInt {
     if digits >= 0 {
