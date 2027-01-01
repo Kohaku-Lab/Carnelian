@@ -182,7 +182,7 @@ fn write_modules(
     for Checked { path, file, mut program, .. } in ready {
         let mut module =
             shared.lower_module(&mut program, &file, false).map_err(|e| incomplete(e, &file))?;
-        if let Some(py) = module.python.as_mut().filter(|one| !one.is_hidden) {
+        if let Some(py) = &mut module.python {
             py.traceback = Some(["super", "super", tb_mod, "capture"].join("::"));
             has_python = true;
         }

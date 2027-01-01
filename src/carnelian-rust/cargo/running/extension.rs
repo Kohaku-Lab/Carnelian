@@ -1,6 +1,5 @@
 //! Building files as an extension module, for a program of Python that imports them.
 
-use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -41,7 +40,7 @@ struct Part {
 /// looked for below `root`, or else in its folder. Gives what is wrong as a text.
 pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Extension, String> {
     let mut crates = Crates::near(&path.to_string_lossy());
-    let made = rust_of(path, root, &mut crates, &mut BTreeSet::new())?;
+    let made = rust_of(path, root, &mut crates)?;
 
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if !made.iter().any(|one| one.path == path && one.is_open) {
@@ -58,18 +57,13 @@ pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Exten
     build(made, &crates, python).map_err(failed)?
 }
 
-/// The Rust of all files that belong together. One that this file does not need may be wrong, and is `left_out`.
-fn rust_of(
-    path: &Path,
-    root: Option<&Path>,
-    crates: &mut Crates,
-    left_out: &mut BTreeSet<PathBuf>,
-) -> Result<Vec<Made>, String> {
+/// The Rust of all files that belong together. One that this file does not need may be wrong, and is left out.
+fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<Made>, String> {
     let all = linked(path, root).map_err(|why| format!("cannot read {}: {why}", path.display()))?;
     let (mut checked, mut wrong) = (Vec::new(), String::new());
     let mut shared = Shared::default();
 
-    for one in all.into_iter().filter(|one| !left_out.contains(&one.path)) {
+    for one in all {
         if needs_project(&one.file) {
             match one.is_needed {
                 true => return Err(format!("{}: {ONLY_THERE}", one.file.name)),
@@ -97,23 +91,11 @@ fn rust_of(
         found.iter().for_each(|error| wrong += &render(error, &all[at].file));
     }
 
-    let (mut made, before) = (Vec::new(), left_out.len());
-    for one in checked {
-        let path = one.0.path.clone();
-        match lowered(one, &mut shared, &mut wrong) {
-            Some(one) => made.push(one),
-            None => _ = left_out.insert(path),
-        }
-    }
-
-    if !wrong.is_empty() {
-        return Err(format!("this is wrong:\n\n{}", wrong.trim_end()));
-    }
-
-    // The others may name what such a file would have had.
-    match left_out.len() == before {
+    let made =
+        checked.into_iter().filter_map(|one| lowered(one, &mut shared, &mut wrong)).collect();
+    match wrong.is_empty() {
         true => Ok(made),
-        false => rust_of(path, root, crates, left_out),
+        false => Err(format!("this is wrong:\n\n{}", wrong.trim_end())),
     }
 }
 
@@ -134,8 +116,7 @@ fn lowered(
     };
 
     let rust = crate::rust(&module, &one.file);
-    let is_open = module.python.is_some_and(|one| !one.is_hidden);
-    Some(Made { path: one.path, rust, is_open, doc: module.doc })
+    Some(Made { path: one.path, rust, is_open: module.python.is_some(), doc: module.doc })
 }
 
 /// Builds the Rust of files, unless the same was built before.

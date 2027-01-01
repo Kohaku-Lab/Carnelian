@@ -14,11 +14,8 @@ pub fn errors(out: &mut Rust, one: &Binding) {
     }
 
     let is_raised = one.all_functions().any(|function| !function.raises.is_empty());
-    if is_raised || !one.errors.is_empty() || one.known_errors.is_asked {
+    if is_raised || !one.errors.is_empty() {
         raised(out, one);
-    }
-    if one.known_errors.is_asked {
-        known(out, one);
     }
 }
 
@@ -35,14 +32,10 @@ pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'sta
     }
 
     one.errors.iter().filter(|error| error.is_open_error).for_each(|error| below(out, error));
-    let is_alone = one.known_errors.others.is_empty() && !one.known_errors.is_asked;
-    if is_alone {
-        imported(out, one);
-    }
+    imported(out, one);
 
     // One of several is looked at by itself.
     one.all_functions().for_each(|function| several(out, function));
-    asks(out, one);
 
     // The errors of the program, and those of the language.
     let converts = one.reads_numbers || !one.errors.is_empty() || !one.library_errors.is_empty();
@@ -69,60 +62,6 @@ made.set_cause(py, error.source().map(|cause| raised(py, cause)));
 made";
     out.line(2, end, None);
     out.line(1, "}", None);
-}
-
-/// Whether an error is one that this file knows, as Rust asks that.
-fn is_known(one: &Binding) -> Option<String> {
-    let own = one.errors.iter().map(|error| &error.name);
-    let library = one.library_errors.iter().map(|(error, _)| &error.name);
-    let parse = one.reads_numbers.then(|| "crn::ParseError".to_owned());
-
-    let all = own.chain(library).chain(&parse);
-    let all: Vec<String> = all.map(|name| format!("error.is::<super::{name}>()")).collect();
-    (!all.is_empty()).then(|| all.join(" || "))
-}
-
-/// Writes the function that others ask for the exception of an error.
-fn known(out: &mut Rust, one: &Binding) {
-    let (history, made) = match one.contexts {
-        true => (", history: bool", "exception(py, error, history)"),
-        false => ("", "raised(py, error)"),
-    };
-    let head = format!(
-        "
-/// The exception for an error that this file knows.
-#[allow(dead_code)]
-pub(crate) fn known(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static){history}) -> Option<pyo3::PyErr> {{"
-    );
-    out.line(1, &head, None);
-
-    let is_known = is_known(one).unwrap_or_else(|| "false".to_owned());
-    out.line(2, &format!("let is_known = {is_known};"), None);
-    out.line(2, &format!("is_known.then(|| {made})"), None);
-    out.line(1, "}", None);
-}
-
-/// Writes how the other files are asked for an error that this one does not know.
-fn asks(out: &mut Rust, one: &Binding) {
-    let given = if one.contexts { "py, error, history" } else { "py, error" };
-    let mut others = one.known_errors.others.iter().map(|other| format!("{other}::known({given})"));
-    let Some(first) = others.next() else { return };
-
-    let all = others.fold(first, |all, one| format!("{all}\n            .or_else(|| {one})"));
-
-    let inner = if let Some(is_known) = is_known(one) {
-        out.line(2, &format!("if !({is_known}) {{"), None);
-        3
-    } else {
-        2
-    };
-    out.line(inner, &format!("if let Some(made) = {all} {{"), None);
-    out.line(inner + 1, "return made;", None);
-    out.line(inner, "}", None);
-
-    if inner == 3 {
-        out.line(2, "}", None);
-    }
 }
 
 /// Writes how an error in the place of one above it becomes its own exception, and never that of the one above.

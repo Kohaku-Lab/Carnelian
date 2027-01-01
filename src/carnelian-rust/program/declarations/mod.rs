@@ -9,7 +9,7 @@ mod needs;
 mod rounds;
 
 pub use asks::{Ask, Asks, Lacking};
-pub use causes::{Causes, KnownErrors, Raised};
+pub use causes::{Causes, Raised};
 pub use functions::{Default, Function, Param};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -97,8 +97,6 @@ pub struct Program {
     /// The types used for `T: Shown` at call sites.
     pub shown_args: BTreeSet<Type>,
     pub needs: Needs,
-    /// The files that know which exception an error is in Python.
-    pub known_errors: KnownErrors,
     /// Whether Serde collections are needed in this project.
     pub serde_collections: bool,
     /// Shifted span ranges for code copied from ancestor classes in other files.

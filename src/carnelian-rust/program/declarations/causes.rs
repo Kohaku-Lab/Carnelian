@@ -21,15 +21,6 @@ pub struct Causes {
     pub before_io: BTreeSet<String>,
 }
 
-/// Which files of a project know the exception of an error, for a file that meets one of another file.
-#[derive(Clone, Debug, Default)]
-pub struct KnownErrors {
-    /// The bindings of the others, from inside of that of this file.
-    pub others: Vec<String>,
-    /// Whether this file is one that others ask.
-    pub is_asked: bool,
-}
-
 impl Causes {
     /// Includes the causes of another module under the names used in this one.
     pub fn include(&mut self, other: &Self, name: impl Fn(&str) -> String) {

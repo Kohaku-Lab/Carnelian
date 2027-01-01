@@ -14,8 +14,7 @@ from pathlib import Path
 from types import ModuleType
 
 TARGET = Path(tempfile.gettempdir()) / "carnelian-tests"
-ROOT = Path(__file__).resolve().parents[2]
-LIBRARY = (ROOT / "src" / "carnelian-std").as_posix()
+LIBRARY = (Path(__file__).resolve().parents[2] / "src" / "carnelian-std").as_posix()
 
 MANIFEST = f"""
 [package]
@@ -179,11 +178,7 @@ def build_extension(name: str, rust: str, is_fast: bool = False, **others: str) 
     if sys.platform == "darwin":
         renew(folder / "build.rs", LINKED)
 
-    return load_extension(folder, name, *(["--release"] if is_fast else []))
-
-
-def load_extension(folder: Path, name: str, *options: str) -> ModuleType:
-    """Builds a project that is an extension, and imports it."""
+    options = ["--release"] if is_fast else []
     target = cargo_build(folder, "--features", "python", *options)
 
     library = {"nt": f"{name}.dll"}.get(os.name, f"lib{name}.so")

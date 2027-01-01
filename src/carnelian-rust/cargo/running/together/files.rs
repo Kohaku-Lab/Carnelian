@@ -10,7 +10,6 @@ use crate::cargo::files::module_name;
 use crate::cargo::library::Library;
 use crate::cargo::messages::Map;
 use crate::cargo::running::together::causes;
-use crate::cargo::running::together::exceptions::Exceptions;
 use crate::cargo::running::together::families::{Asks, Families, Records};
 use crate::cargo::running::together::owners::{ClassRequests, Owners};
 use crate::cargo::running::together::paths::{norm_path, parts, relative};
@@ -35,7 +34,6 @@ pub struct Shared {
     shown: ClassRequests,
     needs: Needs,
     causes: Causes,
-    exceptions: Exceptions,
     pub library: Library,
 }
 
@@ -62,7 +60,6 @@ impl Shared {
         self.needs.note(program);
         self.families.note(program, here);
         causes::note(&mut self.causes, program, here);
-        self.exceptions.note(program, here);
 
         self.asks.note(program, here);
         self.records.note(program, here);
@@ -88,7 +85,6 @@ impl Shared {
         program.needs = self.needs.clone();
         program.needs.goes_round |= self.families.is_there();
         causes::share(&mut self.causes, program, here);
-        self.exceptions.share(program, here);
 
         self.families.share(program, here);
         self.asks.share(program, here);

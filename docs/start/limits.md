@@ -42,6 +42,7 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | pass an array to a method | export a function that takes it |
 | see a change of a list, a dict or a set that may be `None`, as in `mutable xs: list[int] \| None` | return the changed one |
 | get an error class that has a `__str__` of its own | give the error fields, or a message where it is raised |
+| tell the class of a `__cause__` if the file that defines the error does not import the class of its cause: it is a plain `Exception` with the same text | define both in one file |
 | read the fields of an error that Python itself made: `e.code` is an `AttributeError` | raise it in Carnelian |
 
 [For Python](../python/README.md) says what works.

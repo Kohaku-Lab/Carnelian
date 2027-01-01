@@ -8,7 +8,6 @@
 //! - `owners`: which of them has what all of them need
 
 mod causes;
-mod exceptions;
 mod families;
 mod files;
 mod owners;
