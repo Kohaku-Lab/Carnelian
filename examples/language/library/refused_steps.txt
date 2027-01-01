@@ -4,6 +4,7 @@ refused.crn:9:12: error: this may raise `JsonError`, and nothing says what happe
   |            ^^^^^^^^^^^
   = pass it on to the caller:   parse(text) or raise
   = raise an error of your own: parse(text) or raise SomeError(...)
+  = use another value instead:  parse(text) fallback ...
   = end the program there:      parse(text) or stop
 
 refused.crn:14:11: type: there is no case for `Json.Bool(_)`

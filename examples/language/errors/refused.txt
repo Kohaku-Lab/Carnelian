@@ -4,6 +4,7 @@ refused.crn:10:12: error: this may raise `ParseError`, and nothing says what hap
    |            ^^^^^^^^^
    = pass it on to the caller:   int(text) or raise
    = raise an error of your own: int(text) or raise SomeError(...)
+   = use another value instead:  int(text) fallback 0
    = end the program there:      int(text) or stop
 
 refused.crn:15:31: error: `OrderError` goes to the caller, and the function does not say so

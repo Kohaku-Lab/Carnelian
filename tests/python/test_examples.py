@@ -596,6 +596,7 @@ def guide_programs() -> dict[str, str]:
         "numbers",
         "command",
         "copying",
+        "original",
         "database",
         "csv_writer",
         "arguments",

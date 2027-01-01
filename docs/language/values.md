@@ -168,11 +168,11 @@ ordinary addition. Display uses the stored integer directly, so `print`, `str`, 
 text keep every bit of a `u64`. Arithmetic still requires its value to fit into `int`.
 
 ```python
-def main():
+def show_bits():
     bits = f64(-0.0).to_bits()
     print(bits.to_be_bytes())
     print(f64.from_bits(bits))
-    print(u32.from_le_bytes(b"\\x00\\x01\\x00\\x00").leading_zeros())
+    print(u32.from_le_bytes(b"\x00\x01\x00\x00").leading_zeros())
 ```
 
 `from_be_bytes` and `from_le_bytes` take exactly as many bytes as the type needs. For `usize` this
