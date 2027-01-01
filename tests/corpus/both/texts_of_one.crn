@@ -1,0 +1,60 @@
+"""A text reads what it says before a later part changes that, also by another name."""
+
+
+class AppError(Exception):
+    code: int
+
+
+class Word:
+    word: str
+    all: list[str]
+    times: int = 0
+
+    def more(mutable self) -> str:
+        self.word += "!"
+        self.all[0] = self.word
+        self.all.append("m")
+        self.times += 1
+        return self.word
+
+    def said(mutable self, mutable other: Word) -> str:
+        return f"{self.word} {self.all[0]} {self.times} {other.more()} {self.word}"
+
+    def tried(mutable self, mutable other: Word) -> str:
+        try:
+            return f"{self.word} {self.all[0]} {parsed(other)} {self.times}"
+        except AppError as e:
+            return f"{self.word} {self.all[0]} {e.code} {other.more()}"
+
+
+def parsed(mutable one: Word) -> int raise AppError:
+    one.more()
+    if one.times % 2 == 0:
+        raise AppError(one.times)
+    return one.times
+
+
+def both(mutable one: Word, mutable two: Word, mutable names: list[str]) -> str:
+    return f"{one.word} {names[0]} {len(names)} {two.more()} {names[0]} {len(names)}"
+
+
+def listed(mutable names: list[str], mutable same: list[str]) -> str:
+    return f"{names[-1]} {str(names[0])} {added(same)} {names[-1]}"
+
+
+def added(mutable names: list[str]) -> int:
+    names.append("z" + str(len(names)))
+    names[0] = "first"
+    return len(names)
+
+
+def main():
+    one = Word("a", ["a"])
+    print(one.said(one))
+    print(both(one, one, one.all))
+    for _ in range(3):
+        print(one.tried(one))
+    print(listed(one.all, one.all))
+    print(one.word, one.more(), one.all[0], added(one.all), one.all[0])
+    text = one.word + one.more() + one.word
+    print(text, [one.word, one.more(), one.word])
