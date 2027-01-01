@@ -78,11 +78,10 @@ main.crn:68:14: type: this file is open to be read
    |              ^^^^^
    = open it to be written: open(path, "w")
 
-main.crn:72:36: type: only a new error of your own can be raised
+main.crn:72:36: name: there is no function `Wrong`
    |
 72 |     with (open(path, "w") or raise Wrong(path)) as file:
-   |                                    ^^^^^^^^^^^
-   = make one: raise SomeError(...)
+   |                                    ^^^^^
 
 main.crn:73:20: type: `text` is str, and this is bytes
    |

@@ -16,10 +16,14 @@ impl File<'_> {
         }
 
         let is_open = self.program.open_errors.contains(&one.name.path);
+        let through_parent = self.program.inherited_cause(one);
+
         rust::ErrorFamily {
             is_open,
             is_copied: self.program.copied_errors.contains(&one.name.path),
-            is_caused: self.program.causes.caused.contains(&one.name.path),
+            is_caused: through_parent || self.program.changes_cause(&one.name.path),
+            through_parent,
+            clears: self.program.causes.cleared.contains(&one.name.path),
             in_python: self.program.needs.goes_to_python.then_some(one.is_python),
             says: self.program.needs.says_errors.then_some(match one.says {
                 says if says.repr => "says",

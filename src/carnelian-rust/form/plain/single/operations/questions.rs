@@ -12,13 +12,17 @@ use crate::types::Type;
 impl Plain<'_> {
     /// The two values have already been computed in their written order.
     pub(super) fn comparison(&mut self, op: Comparison, a: Slot, b: Slot) -> Expr {
+        if matches!(op, Comparison::Is | Comparison::IsNot) {
+            return self.same_object(a, b, op == Comparison::IsNot);
+        }
         let sign = Sign::Comparison(op);
         let (left, right) = (&self.body.slots[a].ty, &self.body.slots[b].ty);
         let x = self.examined(a);
         let y = self.examined(b);
         if matches!(op, Comparison::Equal | Comparison::Differs) {
             let handles = !self.stands(a) && !self.stands(b);
-            if let Some(asked) = self.asks_itself(left, handles, [&x, &y]) {
+            let asked = self.compared_if_there([a, b], [&x, &y]);
+            if let Some(asked) = asked.or_else(|| self.asks_itself(left, handles, [&x, &y])) {
                 return if op == Comparison::Differs { Expr::Not(Box::new(asked)) } else { asked };
             }
         }

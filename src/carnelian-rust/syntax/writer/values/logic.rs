@@ -37,11 +37,6 @@ pub fn logic(one: &Expr, around: u8) -> String {
             bracketed(format!("{}{rest}", value(first, COMPARED)), COMPARE, around)
         }
 
-        ExprKind::IsNone { of, is_not } => {
-            let word = if *is_not { "is not" } else { "is" };
-            bracketed(format!("{} {word} None", value(of, COMPARED)), COMPARE, around)
-        }
-
         ExprKind::Choice { condition, yes, no } => {
             let (condition, yes) = (value(condition, OR), value(yes, OR));
             bracketed(format!("{yes} if {condition} else {}", value(no, CHOICE)), CHOICE, around)
@@ -52,7 +47,10 @@ pub fn logic(one: &Expr, around: u8) -> String {
                 Rescue::Pass => "or raise".to_owned(),
                 Rescue::Other(error) => format!("or raise {}", value(error, TIGHTEST)),
                 Rescue::Stop => "or stop".to_owned(),
+                Rescue::Fallback(None) => "fallback pass".to_owned(),
+                Rescue::Fallback(Some(other)) => format!("fallback {}", value(other, CHOICE)),
             };
+
             let left = value(tried, u8::from(matches!(tried.kind, ExprKind::Lambda(_))));
             bracketed(format!("{left} {how}"), 0, around)
         }

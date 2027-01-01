@@ -46,8 +46,12 @@
       "has_main": false,
       "verdict": "reject",
       "reason": "G",
-      "batch": "D",
-      "why": "executable statements belong inside functions such as `def main():`"
+      "why": "executable statements belong inside functions such as `def main():`",
+      "expect_message": [
+        "a file is made of",
+        "def main():"
+      ],
+      "repair_code": "def main():\n    print(1)\n"
     },
     {
       "id": "Module.body.if_main",
@@ -58,8 +62,13 @@
       "has_main": false,
       "verdict": "reject",
       "reason": "G",
-      "batch": "D",
-      "why": "entry point is `def main():`; `if __name__ == \"__main__\":` is not used"
+      "why": "entry point is `def main():`; `if __name__ == \"__main__\":` is not used",
+      "expect_message": [
+        "starts at `def main():`",
+        "if __name__",
+        "def main():"
+      ],
+      "repair_code": "def main():\n    print(1)\n"
     },
     {
       "id": "Module.body.semicolon",
@@ -69,8 +78,12 @@
       "code": "def main():\n    x = 1; y = 2\n    print(x + y)\n",
       "verdict": "reject",
       "reason": "G",
-      "batch": "D",
-      "why": "one statement per line; semicolons are not used to chain statements"
+      "why": "one statement per line; semicolons are not used to chain statements",
+      "expect_message": [
+        "one statement per line without `;`",
+        "on its own line"
+      ],
+      "repair_code": "def main():\n    x = 1\n    y = 2\n    print(x + y)\n"
     },
     {
       "id": "Module.body.line_continuation",
@@ -80,7 +93,6 @@
       "code": "def main():\n    x = 1 + \\\n        2\n    print(x)\n",
       "verdict": "reject",
       "reason": "G",
-      "batch": "D",
       "why": "use parentheses for multi-line expressions instead of backslash continuation"
     },
     {
@@ -109,8 +121,12 @@
       "code": "def f(x: int):\n    return x + 1\n\ndef main():\n    print(f(2))\n",
       "verdict": "reject",
       "reason": "T",
-      "batch": "D",
-      "why": "functions that return a value must declare their return type"
+      "why": "functions that return a value must declare their return type",
+      "expect_message": [
+        "this gives int, and the function gives nothing",
+        "-> int:"
+      ],
+      "repair_code": "def f(x: int) -> int:\n    return x + 1\n\ndef main():\n    print(f(2))\n"
     },
     {
       "id": "FunctionDef.no_param_ann",
@@ -120,8 +136,12 @@
       "code": "def f(x) -> int:\n    return x + 1\n\ndef main():\n    print(f(2))\n",
       "verdict": "reject",
       "reason": "T",
-      "batch": "D",
-      "why": "top-level function parameters must declare their types"
+      "why": "top-level function parameters must declare their types",
+      "expect_message": [
+        "the parameter `x` has no type",
+        "x: int"
+      ],
+      "repair_code": "def f(x: int) -> int:\n    return x + 1\n\ndef main():\n    print(f(2))\n"
     },
     {
       "id": "FunctionDef.single_line_suite",
@@ -176,8 +196,7 @@
       "code": "def main():\n    def inner(y: int = 1) -> int:\n        return y\n    print(inner())\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "default parameters on inner functions are planned in batch C"
+      "why": "default parameters on inner functions are not implemented yet"
     },
     {
       "id": "FunctionDef.inner_vararg",
@@ -187,8 +206,7 @@
       "code": "def main():\n    def inner(*xs: int) -> int:\n        return len(xs)\n    print(inner(1, 2))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "starred parameters on inner functions are planned in batch C"
+      "why": "starred parameters on inner functions are not implemented yet"
     },
     {
       "id": "FunctionDef.decorator_name",
@@ -209,8 +227,10 @@
       "py_code": "from collections.abc import Callable\ndef add(k: int):\n    def dec(g: Callable[[int], int]) -> Callable[[int], int]:\n        def wrap(x: int) -> int:\n            return g(x) + k\n        return wrap\n    return dec\n\n@add(2)\ndef f(x: int) -> int:\n    return x * 2\n\ndef main():\n    print(f(3))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "decorators with arguments (`@dec(...)`) are not implemented yet"
+      "why": "decorators with arguments (`@dec(...)`) are not implemented yet",
+      "expect_message": [
+        "decorators with arguments are not supported yet"
+      ]
     },
     {
       "id": "FunctionDef.decorator_attr",
@@ -221,8 +241,10 @@
       "py_code": "from collections.abc import Callable\nclass M:\n    @staticmethod\n    def dec(g: Callable[[int], int]) -> Callable[[int], int]:\n        return g\n\n@M.dec\ndef f(x: int) -> int:\n    return x\n\ndef main():\n    print(f(3))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "dotted decorators (`@M.dec`) are not implemented yet"
+      "why": "dotted decorators (`@M.dec`) are not implemented yet",
+      "expect_message": [
+        "dotted decorators are not supported yet"
+      ]
     },
     {
       "id": "FunctionDef.type_params_basic",
@@ -246,8 +268,12 @@
       "code": "class Base:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n\nclass Sub(Base):\n    pass\n\ndef f[T: Base](x: T) -> int:\n    return x.v\n\ndef main():\n    print(f(Sub(3)))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "class bounds on type parameters (`[T: Base]`) are not implemented yet"
+      "why": "class bounds on type parameters (`[T: Base]`) are not implemented yet",
+      "expect_message": [
+        "class bounds like `[T: Base]` are not supported yet",
+        "trait Base:"
+      ],
+      "repair_code": "trait HasV:\n    def get_v(self) -> int\n\nclass Base:\n    v: int\n\nimplement HasV for Base:\n    def get_v(self) -> int:\n        return self.v\n\ndef f[T: HasV](x: T) -> int:\n    return x.get_v()\n\ndef main():\n    print(f(Base(5)))\n"
     },
     {
       "id": "FunctionDef.type_params_constrained",
@@ -257,8 +283,13 @@
       "code": "def f[T: (int, str)](x: T) -> T:\n    return x\n\ndef main():\n    print(f(1))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "constrained type parameters (`[T: (int, str)]`) are not implemented yet"
+      "why": "constrained type parameters (`[T: (int, str)]`) are not implemented yet",
+      "expect_message": [
+        "constrained type parameters",
+        "not supported yet",
+        "int | str"
+      ],
+      "repair_code": "def f(x: int | str) -> int | str:\n    return x\n\ndef main():\n    print(f(1))\n"
     },
     {
       "id": "FunctionDef.type_params_default",
@@ -268,8 +299,13 @@
       "code": "def f[T = int](x: T) -> T:\n    return x\n\ndef main():\n    print(f(1))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "default type parameters (`[T = int]`) are not implemented yet"
+      "why": "default type parameters (`[T = int]`) are not implemented yet",
+      "expect_message": [
+        "default type parameters",
+        "not supported yet",
+        "[T]"
+      ],
+      "repair_code": "def f[T](x: T) -> T:\n    return x\n\ndef main():\n    print(f(1))\n"
     },
     {
       "id": "FunctionDef.type_params_paramspec",
@@ -279,8 +315,11 @@
       "code": "def f[**P](x: int) -> int:\n    return x\n\ndef main():\n    print(1)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "ParamSpec (`[**P]`) is not implemented yet"
+      "why": "ParamSpec (`[**P]`) is not implemented yet",
+      "expect_message": [
+        "parameter packs",
+        "not supported yet"
+      ]
     },
     {
       "id": "FunctionDef.type_params_vartuple",
@@ -290,8 +329,11 @@
       "code": "def f[*Ts](x: int) -> int:\n    return x\n\ndef main():\n    print(f(1))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "type variable tuples (`[*Ts]`) are not implemented yet"
+      "why": "type variable tuples (`[*Ts]`) are not implemented yet",
+      "expect_message": [
+        "type variable tuples",
+        "not supported yet"
+      ]
     },
     {
       "id": "arguments.defaults_basic",
@@ -320,8 +362,12 @@
       "py_code": "def f(x: int, xs: list[int] = []) -> int:\n    xs.append(x)\n    return len(xs)\n\ndef main():\n    print(f(1), f(2))\n",
       "verdict": "reject",
       "reason": "M",
-      "batch": "D",
-      "why": "a mutable parameter modifies the caller's value and cannot have a default"
+      "why": "a mutable parameter modifies the caller's value and cannot have a default",
+      "expect_message": [
+        "is changed for the caller, and a default has none",
+        "mutable xs: list[int]"
+      ],
+      "repair_code": "def f(x: int, mutable xs: list[int]) -> int:\n    xs.append(x)\n    return len(xs)\n\ndef main():\n    xs: list[int] = []\n    print(f(1, xs), f(2, xs))\n"
     },
     {
       "id": "arguments.posonlyargs",
@@ -331,8 +377,12 @@
       "code": "def f(a: int, /, b: int) -> int:\n    return a + b\n\ndef main():\n    print(f(1, b=2))\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "positional-only `/` markers are omitted to avoid opaque parameter symbols"
+      "why": "positional-only `/` markers are omitted to avoid opaque parameter symbols",
+      "expect_message": [
+        "`/` for positional-only parameters is not used",
+        "leave out `/`"
+      ],
+      "repair_code": "def f(a: int, b: int) -> int:\n    return a + b\n\ndef main():\n    print(f(1, 2))\n"
     },
     {
       "id": "arguments.vararg",
@@ -423,8 +473,13 @@
       "is_async": true,
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "recursive `async def` functions are not implemented yet"
+      "why": "recursive `async def` functions are not implemented yet",
+      "expect_message": [
+        "recursive `async def`",
+        "not supported yet",
+        "while ...:"
+      ],
+      "repair_code": "async def f(n: int) -> int:\n    total = 0\n    k = n\n    while k > 0:\n        total += k\n        k -= 1\n    return total\n\nasync def main():\n    print(await f(3))\n"
     },
     {
       "id": "AsyncFunctionDef.async_gen",
@@ -436,8 +491,10 @@
       "is_async": true,
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "async generators (`async def` with `yield`) are not implemented yet"
+      "why": "async generators (`async def` with `yield`) are not implemented yet",
+      "expect_message": [
+        "cannot await yet"
+      ]
     },
     {
       "id": "ClassDef.empty",
@@ -465,8 +522,12 @@
       "code": "class P:\n    def __init__(self, x: int):\n        self.x = x\n\ndef main():\n    p = P(3)\n    print(p.x)\n",
       "verdict": "reject",
       "reason": "N",
-      "batch": "D",
-      "why": "class fields must be declared with types in the class body"
+      "why": "class fields must be declared with types in the class body",
+      "expect_message": [
+        "has no field `x`",
+        "x: int"
+      ],
+      "repair_code": "class P:\n    x: int\n    def __init__(self, x: int):\n        self.x = x\n\ndef main():\n    p = P(3)\n    print(p.x)\n"
     },
     {
       "id": "ClassDef.field_default",
@@ -532,8 +593,12 @@
       "py_code": "class A:\n    a: int = 1\nclass B:\n    b: int = 2\nclass C(A, B):\n    pass\ndef main():\n    c = C()\n    print(c.a, c.b)\n",
       "verdict": "reject",
       "reason": "T",
-      "batch": "D",
-      "why": "a class has at most one parent class; share behavior with traits"
+      "why": "a class has at most one parent class; share behavior with traits",
+      "expect_message": [
+        "is a kind of one class",
+        "trait B:"
+      ],
+      "repair_code": "class A:\n    a: int\n\ntrait B:\n    def get_b(self) -> int\n\nclass C(A):\n    b: int\n\nimplement B for C:\n    def get_b(self) -> int:\n        return self.b\n\ndef main():\n    c = C(1, 2)\n    print(c.a, c.get_b())\n"
     },
     {
       "id": "ClassDef.keywords_metaclass",
@@ -543,8 +608,12 @@
       "code": "class C(metaclass=type):\n    pass\n\ndef main():\n    c = C()\n    print(1)\n",
       "verdict": "reject",
       "reason": "G",
-      "batch": "D",
-      "why": "class header keyword options such as metaclass are not used"
+      "why": "class header keyword options such as metaclass are not used",
+      "expect_message": [
+        "class options like `metaclass=...` are not used",
+        "class C:"
+      ],
+      "repair_code": "class C:\n    x: int\n\ndef main():\n    print(C(1).x)\n"
     },
     {
       "id": "ClassDef.decorator",
@@ -554,8 +623,11 @@
       "code": "def dec(cls):\n    return cls\n\n@dec\nclass C:\n    pass\n\ndef main():\n    c = C()\n    print(1)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "class decorators other than `@derive(...)` are not implemented yet"
+      "why": "class decorators other than `@derive(...)` are not implemented yet",
+      "expect_message": [
+        "class decorators are not supported yet",
+        "@derive(...)"
+      ]
     },
     {
       "id": "ClassDef.type_params",
@@ -579,8 +651,12 @@
       "code": "def main():\n    class Local:\n        x: int = 1\n    print(Local().x)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "classes defined inside functions are not implemented yet"
+      "why": "classes defined inside functions are not implemented yet",
+      "expect_message": [
+        "defining a class inside a function is not supported yet",
+        "class Name:"
+      ],
+      "repair_code": "class Local:\n    x: int\n\ndef main():\n    print(Local(1).x)\n"
     },
     {
       "id": "ClassDef.dunder_call",
@@ -655,8 +731,12 @@
       "code": "def main():\n    x = 1\n    del x\n    print(2)\n",
       "verdict": "reject",
       "reason": "N",
-      "batch": "D",
-      "why": "local bindings stay in scope and cannot be deleted with del"
+      "why": "local bindings stay in scope and cannot be deleted with del",
+      "expect_message": [
+        "stays in scope and cannot be deleted",
+        "x = None"
+      ],
+      "repair_code": "def main():\n    x: int | None = 1\n    x = None\n    print(x is None)\n"
     },
     {
       "id": "Delete.targets.dict_item",
@@ -693,8 +773,12 @@
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(1, 2)\n    del p.x\n    print(p.y)\n",
       "verdict": "reject",
       "reason": "T",
-      "batch": "D",
-      "why": "objects always have their declared fields; fields cannot be deleted"
+      "why": "objects always have their declared fields; fields cannot be deleted",
+      "expect_message": [
+        "always has its declared fields",
+        "p.x = None"
+      ],
+      "repair_code": "class P:\n    x: int | None\n\ndef main():\n    p = P(1)\n    p.x = None\n    print(p.x is None)\n"
     },
     {
       "id": "Delete.targets.multi",
@@ -884,8 +968,12 @@
       "code": "def main():\n    x = 1\n    x = \"hi\"\n    print(x)\n",
       "verdict": "reject",
       "reason": "T",
-      "batch": "D",
-      "why": "a local variable keeps one type throughout its scope"
+      "why": "a local variable keeps one type throughout its scope",
+      "expect_message": [
+        "`x` is int, and this is str",
+        "use another name, or give the wider type"
+      ],
+      "repair_code": "def main():\n    x: int | str = 1\n    x = \"hi\"\n    print(x)\n"
     },
     {
       "id": "TypeAlias.simple",
@@ -923,8 +1011,12 @@
       "code": "type Pair[T] = tuple[T, T]\n\ndef main():\n    p: Pair[int] = (1, 2)\n    print(p[0], p[1])\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "generic type aliases (`type Pair[T] = ...`) are not implemented yet"
+      "why": "generic type aliases (`type Pair[T] = ...`) are not implemented yet",
+      "expect_message": [
+        "generic type aliases are not supported yet",
+        "class Pair[T]:"
+      ],
+      "repair_code": "class Pair[T]:\n    first: T\n    second: T\n\ndef main():\n    p = Pair(1, 2)\n    print(p.first, p.second)\n"
     },
     {
       "id": "TypeAlias.local",
@@ -934,8 +1026,12 @@
       "code": "def main():\n    type Num = int\n    x: Num = 3\n    print(x)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "type aliases inside functions are not implemented yet"
+      "why": "type aliases inside functions are not implemented yet",
+      "expect_message": [
+        "defining a `type` alias inside a function is not supported yet",
+        "type Name = int"
+      ],
+      "repair_code": "type Num = int\n\ndef main():\n    x: Num = 1\n    print(x)\n"
     },
     {
       "id": "AugAssign.op.Add",
@@ -1054,8 +1150,12 @@
       "py_code": "from __future__ import annotations\nclass M:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __matmul__(self, o: M) -> M:\n        return M(self.v * o.v)\n\ndef main():\n    a = M(2)\n    a @= M(3)\n    print(a.v)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "augmented matrix multiplication `@=` is not implemented yet"
+      "why": "augmented matrix multiplication `@=` is not implemented yet",
+      "expect_message": [
+        "`@=` is not supported yet",
+        "a = a.matmul(b)"
+      ],
+      "repair_code": "class M:\n    v: int\n    def matmul(self, other: M) -> M:\n        return M(self.v * other.v)\n\ndef main():\n    a = M(2)\n    a = a.matmul(M(3))\n    print(a.v)\n"
     },
     {
       "id": "AugAssign.target.attr",
@@ -1110,8 +1210,7 @@
       "code": "def main():\n    x: int\n    x = 1\n    print(x)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "type declaration without immediate initializer is planned in batch C"
+      "why": "type declaration without immediate initializer is not implemented yet"
     },
     {
       "id": "AnnAssign.nonsimple_attr",
@@ -1121,8 +1220,12 @@
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(1, 2)\n    p.x: int = 2\n    print(p.x)\n",
       "verdict": "reject",
       "reason": "T",
-      "batch": "D",
-      "why": "field types are declared in the class body, not on assignments"
+      "why": "field types are declared in the class body, not on assignments",
+      "expect_message": [
+        "belongs in its `class`, not on an assignment",
+        "p.x = ..."
+      ],
+      "repair_code": "class P:\n    x: int\n\ndef main():\n    p = P(1)\n    p.x = 2\n    print(p.x)\n"
     },
     {
       "id": "AnnAssign.nonsimple_paren",
@@ -1141,8 +1244,12 @@
       "code": "def main():\n    x: \"int\" = 1\n    print(x)\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "type annotations do not use quotes; forward class names work directly"
+      "why": "type annotations do not use quotes; forward class names work directly",
+      "expect_message": [
+        "types need no quotes; forward class names work directly",
+        "int"
+      ],
+      "repair_code": "def main():\n    x: int = 1\n    print(x)\n"
     },
     {
       "id": "For.target.name",
@@ -1206,8 +1313,13 @@
       "code": "def main():\n    for x in [1, 2]:\n        if x == 9:\n            break\n    else:\n        print(\"done\")\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "loop else runs when no break happens and is easily misread as an empty-list branch"
+      "why": "loop else runs when no break happens and is easily misread as an empty-list branch",
+      "expect_message": [
+        "`for ... else` is not used",
+        "no `break` happens",
+        "found = False"
+      ],
+      "repair_code": "def main():\n    found = False\n    for x in [1, 2]:\n        if x == 3:\n            found = True\n            break\n    if not found:\n        print(0)\n"
     },
     {
       "id": "For.single_line",
@@ -1226,8 +1338,12 @@
       "code": "def main():\n    for i in range(3):\n        pass\n    print(i)\n",
       "verdict": "reject",
       "reason": "N",
-      "batch": "D",
-      "why": "loop variable is uninitialized if the iterable is empty"
+      "why": "loop variable is uninitialized if the iterable is empty",
+      "expect_message": [
+        "has a value only on some of the ways",
+        "i = ..."
+      ],
+      "repair_code": "def main():\n    last = 0\n    for i in range(3):\n        last = i\n    print(last)\n"
     },
     {
       "id": "For.iter.dict",
@@ -1256,8 +1372,10 @@
       "is_async": true,
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "`async for` loops are not implemented yet"
+      "why": "`async for` loops are not implemented yet",
+      "expect_message": [
+        "`async for` is not supported yet"
+      ]
     },
     {
       "id": "While.basic",
@@ -1276,8 +1394,13 @@
       "code": "def main():\n    n = 2\n    while n > 0:\n        n -= 1\n    else:\n        print(\"done\")\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "loop else runs when no break happens and is easily misread as a false-condition branch"
+      "why": "loop else runs when no break happens and is easily misread as a false-condition branch",
+      "expect_message": [
+        "`while ... else` is not used",
+        "no `break` happens",
+        "found = False"
+      ],
+      "repair_code": "def main():\n    n = 2\n    found = False\n    while n > 0:\n        n -= 1\n    if not found:\n        print(0)\n"
     },
     {
       "id": "While.walrus",
@@ -1360,8 +1483,12 @@
       "py_code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(self, t, v, tb):\n        print(\"exit\")\n\ndef main():\n    with Ctx(7) as x:\n        print(x)\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "`__exit__` takes either no args after self or `(failed: bool, error: Exception | None)`"
+      "why": "`__exit__` takes either no args after self or `(failed: bool, error: Exception | None)`",
+      "expect_message": [
+        "`__exit__` takes either no arguments after self or both failed and error",
+        "failed: bool, error: Exception | None"
+      ],
+      "repair_code": "class Ctx:\n    def __enter__(self) -> int:\n        return 1\n    def __exit__(mutable self, failed: bool, error: Exception | None):\n        pass\n\ndef main():\n    with Ctx() as v:\n        print(v)\n"
     },
     {
       "id": "With.single_no_as",
@@ -1433,8 +1560,10 @@
       "is_async": true,
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "`async with` blocks are not implemented yet"
+      "why": "`async with` blocks are not implemented yet",
+      "expect_message": [
+        "`async with` is not supported yet"
+      ]
     },
     {
       "id": "MatchValue.int_neg",
@@ -1462,8 +1591,12 @@
       "code": "class Color:\n    RED = 1\n\ndef main():\n    x = 1\n    match x:\n        case Color.RED:\n            print(\"red\")\n        case _:\n            print(\"no\")\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "matching class constants in `case Class.CONST:` is not implemented yet"
+      "why": "matching class constants in `case Class.CONST:` is not implemented yet",
+      "expect_message": [
+        "not supported yet",
+        "case value if value == Color.RED:"
+      ],
+      "repair_code": "class Color:\n    RED = 1\n\ndef main():\n    c = 1\n    match c:\n        case value if value == Color.RED:\n            print(\"red\")\n        case _:\n            print(\"other\")\n"
     },
     {
       "id": "MatchSingleton.none_bool",
@@ -1536,8 +1669,12 @@
       "code": "def main():\n    d = {\"a\": 1, \"b\": 2}\n    match d:\n        case {\"a\": x, **rest}:\n            print(x, len(rest))\n        case _:\n            print(0)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "dict patterns in match are not implemented yet"
+      "why": "dict patterns in match are not implemented yet",
+      "expect_message": [
+        "not supported yet",
+        "case d if \"a\" in d:"
+      ],
+      "repair_code": "def main():\n    d = {\"a\": 1, \"b\": 2}\n    match d:\n        case m if \"a\" in m:\n            print(m[\"a\"])\n        case _:\n            print(0)\n"
     },
     {
       "id": "MatchClass.keyword",
@@ -1545,10 +1682,8 @@
       "field": "cls/kwd_attrs/kwd_patterns",
       "shape": "class pattern with keyword attrs (P(x=a, y=2))",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(7, 2)\n    match p:\n        case P(x=a, y=2):\n            print(a)\n        case _:\n            print(0)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "F",
-      "why": "matching object attributes in `case P(x=a):` is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "MatchClass.positional",
@@ -1557,10 +1692,8 @@
       "shape": "class pattern with positional args (P(a, 2))",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(7, 2)\n    match p:\n        case P(a, 2):\n            print(a)\n        case _:\n            print(0)\n",
       "py_code": "class P:\n    __match_args__ = ('x', 'y')\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(7, 2)\n    match p:\n        case P(a, 2):\n            print(a)\n        case _:\n            print(0)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "F",
-      "why": "positional class patterns `case P(a, b):` are not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "MatchClass.type_check",
@@ -1590,6 +1723,15 @@
       "output": "same"
     },
     {
+      "id": "Raise.named_error",
+      "node": "Raise",
+      "field": "exc",
+      "shape": "raise an error kept under a name",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    error = Bad(\"bad\")\n    try:\n        raise error\n    except Bad as caught:\n        print(caught)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
       "id": "Raise.builtin_valueerror",
       "node": "Raise",
       "field": "exc",
@@ -1597,8 +1739,7 @@
       "code": "def main():\n    try:\n        raise ValueError(\"bad\")\n    except ValueError:\n        print(\"ok\")\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "crates",
-      "why": "raising standard Python error types directly is in progress"
+      "why": "raising standard Python error types directly is not implemented yet"
     },
     {
       "id": "Raise.class_no_call",
@@ -1608,8 +1749,7 @@
       "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise Bad\n    except Bad:\n        print(\"ok\")\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "raising an error class without parentheses is planned in batch C"
+      "why": "raising an error class without parentheses is not implemented yet"
     },
     {
       "id": "Raise.bare_reraise",
@@ -1664,8 +1804,12 @@
       "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise Bad(\"x\")\n    except:\n        print(\"bare\")\n",
       "verdict": "reject",
       "reason": "E",
-      "batch": "D",
-      "why": "except handlers must name the error types they catch"
+      "why": "except handlers must name the error types they catch",
+      "expect_message": [
+        "`except` says which errors it is for",
+        "except Exception:"
+      ],
+      "repair_code": "class Bad(Exception):\n    msg: str\n\ndef main():\n    try:\n        raise Bad(\"x\")\n    except Exception:\n        print(\"caught\")\n"
     },
     {
       "id": "Try.orelse",
@@ -1702,8 +1846,12 @@
       "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise ExceptionGroup(\"g\", [Bad(\"a\")])\n    except* Bad as eg:\n        print(len(eg.exceptions))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "exception groups (`except*`) are not implemented yet"
+      "why": "exception groups (`except*`) are not implemented yet",
+      "expect_message": [
+        "exception groups with `except*` are not supported yet",
+        "except Exception as error:"
+      ],
+      "repair_code": "class Bad(Exception):\n    msg: str\n\ndef main():\n    try:\n        raise Bad(\"x\")\n    except Exception as error:\n        print(error)\n"
     },
     {
       "id": "Assert.no_msg",
@@ -1731,8 +1879,12 @@
       "code": "import math\n\ndef main():\n    print(math.floor(3.7))\n",
       "verdict": "reject",
       "reason": "N",
-      "batch": "D",
-      "why": "imports must name std, rust crate, or local file explicitly"
+      "why": "imports must name std, rust crate, or local file explicitly",
+      "expect_message": [
+        "takes names from the standard library, Rust crates or other files",
+        "from std."
+      ],
+      "repair_code": "from std.math import floor\n\ndef main():\n    print(floor(3.7))\n"
     },
     {
       "id": "Import.alias",
@@ -1742,8 +1894,12 @@
       "code": "import math as m\n\ndef main():\n    print(m.floor(3.7))\n",
       "verdict": "reject",
       "reason": "N",
-      "batch": "D",
-      "why": "imports must name std, rust crate, or local file explicitly"
+      "why": "imports must name std, rust crate, or local file explicitly",
+      "expect_message": [
+        "takes names from the standard library, Rust crates or other files",
+        "from std."
+      ],
+      "repair_code": "from std.math import floor as fl\n\ndef main():\n    print(fl(3.7))\n"
     },
     {
       "id": "ImportFrom.stdlib_py",
@@ -1753,8 +1909,12 @@
       "code": "from math import floor\n\ndef main():\n    print(floor(3.7))\n",
       "verdict": "reject",
       "reason": "N",
-      "batch": "D",
-      "why": "standard library imports use `from std.<module> import ...`"
+      "why": "standard library imports use `from std.<module> import ...`",
+      "expect_message": [
+        "takes names from the standard library, Rust crates or other files",
+        "from std."
+      ],
+      "repair_code": "from std.math import floor\n\ndef main():\n    print(floor(3.7))\n"
     },
     {
       "id": "ImportFrom.relative_dot",
@@ -1803,8 +1963,12 @@
       },
       "verdict": "reject",
       "reason": "N",
-      "batch": "D",
-      "why": "wildcard imports hide where each imported name comes from"
+      "why": "wildcard imports hide where each imported name comes from",
+      "expect_message": [
+        "importing `*` hides where each name comes from",
+        "from .module import name"
+      ],
+      "repair_code": "from .helper import add1\n\ndef main():\n    print(add1(4))\n"
     },
     {
       "id": "ImportFrom.bare_dot",
@@ -1821,8 +1985,12 @@
       },
       "verdict": "reject",
       "reason": "N",
-      "batch": "D",
-      "why": "relative imports name the file and imported items (`from .mod import name`)"
+      "why": "relative imports name the file and imported items (`from .mod import name`)",
+      "expect_message": [
+        "relative imports name the file before `import`",
+        "from .helper import name"
+      ],
+      "repair_code": "from .helper import add1\n\ndef main():\n    print(add1(4))\n"
     },
     {
       "id": "Global.basic",
@@ -1832,8 +2000,12 @@
       "code": "count = 0\n\ndef inc():\n    global count\n    count += 1\n\ndef main():\n    inc()\n    print(count)\n",
       "verdict": "reject",
       "reason": "M",
-      "batch": "D",
-      "why": "global mutation is not allowed because callers cannot see external state changes"
+      "why": "global mutation is not allowed because callers cannot see external state changes",
+      "expect_message": [
+        "changing a `global` variable hides state changes",
+        "return count + 1"
+      ],
+      "repair_code": "def inc(count: int) -> int:\n    return count + 1\n\ndef main():\n    print(inc(0))\n"
     },
     {
       "id": "Nonlocal.basic",
@@ -1843,8 +2015,12 @@
       "code": "def main():\n    count = 0\n    def inc():\n        nonlocal count\n        count += 1\n    inc()\n    print(count)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "`nonlocal` rebinding in nested functions is not implemented yet"
+      "why": "`nonlocal` rebinding in nested functions is not implemented yet",
+      "expect_message": [
+        "`nonlocal` is not supported yet",
+        "count = [0]"
+      ],
+      "repair_code": "def main():\n    count = [0]\n    def inc():\n        count[0] += 1\n    inc()\n    print(count[0])\n"
     },
     {
       "id": "Expr.bare_expr",
@@ -1854,8 +2030,12 @@
       "code": "def main():\n    1 + 2\n    print(3)\n",
       "verdict": "reject",
       "reason": "D",
-      "batch": "D",
-      "why": "unused expression results must be bound or explicitly discarded with `_ =`"
+      "why": "unused expression results must be bound or explicitly discarded with `_ =`",
+      "expect_message": [
+        "this line does nothing with the result",
+        "_ = 1 + 2"
+      ],
+      "repair_code": "def main():\n    _ = 1 + 2\n    print(3)\n"
     },
     {
       "id": "Pass.basic",
@@ -1937,8 +2117,12 @@
       "code": "def main():\n    y = (x := 3) + x\n    print(x, y)\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "`:=` is restricted to the start of an if, elif, or while test"
+      "why": "`:=` is restricted to the start of an if, elif, or while test",
+      "expect_message": [
+        "`:=` must be the first value tested by `if`, `elif` or `while`",
+        "give it a line of its own"
+      ],
+      "repair_code": "def main():\n    x = 3\n    y = x + x\n    print(x, y)\n"
     },
     {
       "id": "NamedExpr.in_comp",
@@ -1948,8 +2132,12 @@
       "code": "def main():\n    out = [y for x in [1, 2, 3] if (y := x * 2) > 2]\n    print(out)\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "`:=` is restricted to the start of an if, elif, or while test"
+      "why": "`:=` is restricted to the start of an if, elif, or while test",
+      "expect_message": [
+        "`:=` must be the first value tested by `if`, `elif` or `while`",
+        "give it a line of its own"
+      ],
+      "repair_code": "def main():\n    out: list[int] = []\n    for x in [1, 2, 3]:\n        y = x * 2\n        if y > 2:\n            out.append(y)\n    print(out)\n"
     },
     {
       "id": "NamedExpr.in_call",
@@ -1959,8 +2147,12 @@
       "code": "def main():\n    print(x := 5)\n    print(x)\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "`:=` is restricted to the start of an if, elif, or while test"
+      "why": "`:=` is restricted to the start of an if, elif, or while test",
+      "expect_message": [
+        "`:=` must be the first value tested by `if`, `elif` or `while`",
+        "give it a line of its own"
+      ],
+      "repair_code": "def main():\n    x = 5\n    print(x)\n"
     },
     {
       "id": "BinOp.Add.int",
@@ -1997,8 +2189,12 @@
       "code": "def main():\n    t = (1,) + (2,)\n    print(t[0], t[1])\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "concatenating tuples with `+` is not implemented yet"
+      "why": "concatenating tuples with `+` is not implemented yet",
+      "expect_message": [
+        "joining tuples with `+` is not supported yet",
+        "(a[0], b[0])"
+      ],
+      "repair_code": "def main():\n    a = (1,)\n    b = (2,)\n    t = (a[0], b[0])\n    print(t)\n"
     },
     {
       "id": "BinOp.Sub.int",
@@ -2098,8 +2294,12 @@
       "code": "def main():\n    print(\"%s=%d\" % (\"a\", 1))\n",
       "verdict": "reject",
       "reason": "T",
-      "batch": "D",
-      "why": "percent-formatting on strings is not supported; use f-strings"
+      "why": "percent-formatting on strings is not supported; use f-strings",
+      "expect_message": [
+        "text formatting with `%` is not used",
+        "f-string"
+      ],
+      "repair_code": "def main():\n    k = \"a\"\n    v = 1\n    print(f\"{k}={v}\")\n"
     },
     {
       "id": "BinOp.Pow.int",
@@ -2212,8 +2412,12 @@
       "py_code": "from __future__ import annotations\nclass M:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __matmul__(self, o: M) -> M:\n        return M(self.v * o.v)\n\ndef main():\n    print((M(2) @ M(3)).v)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "matrix multiplication operator `@` is not implemented yet"
+      "why": "matrix multiplication operator `@` is not implemented yet",
+      "expect_message": [
+        "`@` for matrix multiplication is not supported yet",
+        "a.matmul(b)"
+      ],
+      "repair_code": "class M:\n    v: int\n    def matmul(self, other: M) -> int:\n        return self.v * other.v\n\ndef main():\n    print(M(2).matmul(M(3)))\n"
     },
     {
       "id": "UnaryOp.USub",
@@ -2295,8 +2499,7 @@
       "code": "def main():\n    f = lambda x, y=10: x + y\n    print(f(1))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "default parameters on lambdas are planned in batch C"
+      "why": "default parameters on lambdas are not implemented yet"
     },
     {
       "id": "Lambda.vararg",
@@ -2306,8 +2509,7 @@
       "code": "def main():\n    f = lambda *xs: len(xs)\n    print(f(1, 2, 3))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "starred parameters on lambdas are planned in batch C"
+      "why": "starred parameters on lambdas are not implemented yet"
     },
     {
       "id": "Lambda.loop_capture",
@@ -2383,8 +2585,7 @@
       "code": "def main():\n    xs = [1, 2]\n    s = {*xs, 4}\n    print(sorted(s))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "starred unpacking in set literals is planned in batch C"
+      "why": "starred unpacking in set literals is not implemented yet"
     },
     {
       "id": "ListComp.basic_if",
@@ -2422,8 +2623,10 @@
       "is_async": true,
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "`async for` inside comprehensions is not implemented yet"
+      "why": "`async for` inside comprehensions is not implemented yet",
+      "expect_message": [
+        "`async for` in comprehensions is not supported yet"
+      ]
     },
     {
       "id": "SetComp.basic",
@@ -2469,8 +2672,12 @@
       "code": "def g():\n    yield 1\n    yield 2\n\ndef main():\n    print(list(g()))\n",
       "verdict": "reject",
       "reason": "E",
-      "batch": "D",
-      "why": "yielding functions must declare `-> yield T` in their signature"
+      "why": "yielding functions must declare `-> yield T` in their signature",
+      "expect_message": [
+        "a function that yields says so in its first line",
+        "-> yield int"
+      ],
+      "repair_code": "def g() -> yield int:\n    yield 1\n    yield 2\n\ndef main():\n    print([x for x in g()])\n"
     },
     {
       "id": "Yield.py_iterator_ann",
@@ -2481,8 +2688,12 @@
       "py_code": "from collections.abc import Iterator\ndef g() -> Iterator[int]:\n    yield 1\n    yield 2\n\ndef main():\n    print(list(g()))\n",
       "verdict": "reject",
       "reason": "E",
-      "batch": "D",
-      "why": "yielding functions declare `-> yield T` instead of `-> Iterator[T]`"
+      "why": "yielding functions declare `-> yield T` instead of `-> Iterator[T]`",
+      "expect_message": [
+        "a yielding function uses `-> yield int`, not `-> Iterator[int]`",
+        "-> yield int"
+      ],
+      "repair_code": "def g() -> yield int:\n    yield 1\n    yield 2\n\ndef main():\n    print([x for x in g()])\n"
     },
     {
       "id": "Yield.bare",
@@ -2493,8 +2704,12 @@
       "py_code": "def g():\n    yield\n\ndef main():\n    for _ in g():\n        print(1)\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "yield requires an explicit value expression"
+      "why": "yield requires an explicit value expression",
+      "expect_message": [
+        "`yield` needs a value to give out",
+        "yield value"
+      ],
+      "repair_code": "def g() -> yield int | None:\n    yield None\n\ndef main():\n    print([x for x in g()])\n"
     },
     {
       "id": "Yield.as_expr",
@@ -2505,8 +2720,12 @@
       "py_code": "def g():\n    v = yield 1\n    yield 2\n\ndef main():\n    it = g()\n    print(next(it))\n",
       "verdict": "reject",
       "reason": "R",
-      "batch": "D",
-      "why": "yield sends values out and does not receive values from the caller"
+      "why": "yield sends values out and does not receive values from the caller",
+      "expect_message": [
+        "`yield` does not receive a value from the caller",
+        "yield value"
+      ],
+      "repair_code": "def g() -> yield int:\n    yield 1\n\ndef main():\n    print([x for x in g()])\n"
     },
     {
       "id": "YieldFrom.basic",
@@ -2517,8 +2736,7 @@
       "py_code": "def g():\n    yield from [1, 2]\n\ndef main():\n    print(list(g()))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "yield from delegation is planned in batch C"
+      "why": "yield from delegation is not implemented yet"
     },
     {
       "id": "Compare.Eq",
@@ -2598,10 +2816,8 @@
       "field": "ops",
       "shape": "comparison is (object identity)",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    a = P(1, 2)\n    b = P(1, 2)\n    print(a is a, a is b)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "review-b",
-      "why": "identity comparison `is` on objects is in progress"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Compare.IsNot.obj",
@@ -2609,10 +2825,40 @@
       "field": "ops",
       "shape": "comparison is not (object identity)",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    a = P(1, 2)\n    b = P(1, 2)\n    print(a is not b)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.Is.value_int",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is on numbers (value identity)",
+      "code": "def main():\n    a = 1\n    b = 1\n    print(a is b)\n",
       "verdict": "reject",
-      "reason": "U",
-      "batch": "review-b",
-      "why": "identity comparison `is not` on objects is in progress"
+      "reason": "R",
+      "why": "numbers are values without object identity; compare them with `==`",
+      "repair_code": "def main():\n    a = 1\n    b = 1\n    print(a == b)\n"
+    },
+    {
+      "id": "Compare.IsNot.value_str",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is not on strings (value identity)",
+      "code": "def main():\n    a = \"hi\"\n    b = \"hi\"\n    print(a is not b)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "strings are values without object identity; compare them with `!=`",
+      "repair_code": "def main():\n    a = \"hi\"\n    b = \"hi\"\n    print(a != b)\n"
+    },
+    {
+      "id": "Compare.Is.value_fn",
+      "node": "Compare",
+      "field": "ops",
+      "shape": "comparison is on functions (value identity)",
+      "code": "def inc(x: int) -> int:\n    return x + 1\n\ndef main():\n    f = inc\n    print(f is inc)\n",
+      "verdict": "reject",
+      "reason": "R",
+      "why": "functions have no object identity comparison with `is`"
     },
     {
       "id": "Compare.In.list",
@@ -2703,8 +2949,7 @@
       "code": "def f(a: int, b: int) -> int:\n    return a + b\n\ndef main():\n    pair = [3, 4]\n    print(f(*pair))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "starred unpacking into fixed call parameters is planned in batch C"
+      "why": "starred unpacking into fixed call parameters is not implemented yet"
     },
     {
       "id": "Call.dstar_unpack",
@@ -2733,8 +2978,12 @@
       "code": "def main():\n    print((lambda x: x + 1)(5))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "calling a standalone untyped lambda directly is not implemented yet"
+      "why": "calling a standalone untyped lambda directly is not implemented yet",
+      "expect_message": [
+        "calling a `lambda` directly is not supported yet",
+        "def f(x: int) -> int:"
+      ],
+      "repair_code": "def f(x: int) -> int:\n    return x + 1\n\ndef main():\n    print(f(5))\n"
     },
     {
       "id": "FormattedValue.basic",
@@ -2780,7 +3029,6 @@
       "code": "def main():\n    s = \"café\"\n    print(f\"{s!a}\")\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
       "why": "f-string `!a` conversion is not implemented yet"
     },
     {
@@ -2904,7 +3152,6 @@
       "code": "def main():\n    z = 2 + 3j\n    print(z)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
       "why": "complex number literals (`1j`) are not implemented yet"
     },
     {
@@ -2960,8 +3207,7 @@
       "code": "def main():\n    def f():\n        ...\n    f()\n    print(1)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "standalone ellipsis `...` as pass is planned in batch C"
+      "why": "standalone ellipsis `...` as pass is not implemented yet"
     },
     {
       "id": "Attribute.method_on_literal",
@@ -3061,8 +3307,7 @@
       "code": "def main():\n    a = (1, 2)\n    t = (*a, 3)\n    print(t[0], t[2])\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "starred unpacking in tuple literals is planned in batch C"
+      "why": "starred unpacking in tuple literals is not implemented yet"
     },
     {
       "id": "Name.unicode_id",
@@ -3081,8 +3326,7 @@
       "code": "def main():\n    match = 1\n    print(match)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "soft keyword `match` as variable name is planned in batch C"
+      "why": "soft keyword `match` as variable name is not implemented yet"
     },
     {
       "id": "Name.soft_kw_case",
@@ -3092,8 +3336,7 @@
       "code": "def main():\n    case = 2\n    print(case)\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "C",
-      "why": "soft keyword `case` as variable name is planned in batch C"
+      "why": "soft keyword `case` as variable name is not implemented yet"
     },
     {
       "id": "Name.soft_kw_type",
@@ -3112,8 +3355,10 @@
       "code": "def main():\n    t = ()\n    print(len(t))\n",
       "verdict": "reject",
       "reason": "U",
-      "batch": "D",
-      "why": "empty tuples `()` are not implemented yet"
+      "why": "empty tuples `()` are not implemented yet",
+      "expect_message": [
+        "empty tuples `()` are not supported yet"
+      ]
     },
     {
       "id": "Tuple.one_elem",
@@ -3132,8 +3377,12 @@
       "code": "def main():\n    t = (1, 2, 3, 4, 5, 6, 7, 8, 9)\n    print(t[8])\n",
       "verdict": "reject",
       "reason": "L",
-      "batch": "D",
-      "why": "tuples currently support up to 8 elements"
+      "why": "tuples currently support up to 8 elements",
+      "expect_message": [
+        "a tuple holds up to 8 values so far",
+        "class Name:"
+      ],
+      "repair_code": "class Row:\n    a: int\n    b: int\n    c: int\n\ndef main():\n    r = Row(1, 2, 3)\n    print(r.a, r.b, r.c)\n"
     }
   ]
 }

@@ -82,7 +82,7 @@ impl<'a> Words<'a> {
     /// Includes types shown on the other side of a call, even if they do not occur in this body.
     pub fn declarations(&mut self) {
         let program = self.program;
-        for ty in &program.shown_args {
+        for (_, ty) in &program.shown_args {
             self.need(Helper::Shown);
             self.describe(ty);
             if matches!(ty.bare(), Type::List(_)) {

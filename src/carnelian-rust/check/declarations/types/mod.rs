@@ -1,6 +1,7 @@
 //! Types as they are written.
 
 mod iteration;
+pub use iteration::has_yield;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;

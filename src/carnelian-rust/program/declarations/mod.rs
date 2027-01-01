@@ -94,8 +94,10 @@ pub struct Program {
     pub shown: BTreeSet<String>,
     /// What it asks of objects that may be of a class below.
     pub asks: Asks,
-    /// The types used for `T: Shown` at call sites.
-    pub shown_args: BTreeSet<Type>,
+    /// The types used for `T: Shown` at call sites, each with the name of what is called.
+    pub shown_args: BTreeSet<(String, Type)>,
+    /// The same for what compares them: `Equal`, `Ordered` and `Key`.
+    pub compared_args: BTreeSet<(String, Type)>,
     pub needs: Needs,
     /// Whether Serde collections are needed in this project.
     pub serde_collections: bool,
@@ -112,8 +114,7 @@ pub struct Program {
 impl Program {
     /// Whether a function takes an argument wherever that stands. It only uses it, and one has such a place.
     pub fn takes_anywhere(&self, function: &str, at: usize, ty: &Type) -> bool {
-        self.needs.placed.contains(&ty.to_string())
-            && self.lends.get(function).is_some_and(|all| all.contains(&at))
+        self.needs.has_place(ty) && self.lends.get(function).is_some_and(|all| all.contains(&at))
     }
 
     /// Every function and method, to change it.

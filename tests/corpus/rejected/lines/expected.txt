@@ -2,7 +2,7 @@ main.crn:8:11: syntax: `except` says which errors it is for
   |
 8 |     except:
   |           ^
-  = name them: except IoError as error:
+  = catch any error with: except Exception:
 
 main.crn:13:8: syntax: this `try` does not say what happens when something fails
    |
@@ -35,6 +35,7 @@ main.crn:27:1: syntax: a file is made of `def name(...):`, `class Name:` and `na
    |
 27 | type Row: list[int]
    | ^^^^
+   = put code to run in: def main():
 
 main.crn:31:13: syntax: `match` has no lines below it
    |

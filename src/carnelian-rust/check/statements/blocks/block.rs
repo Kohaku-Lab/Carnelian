@@ -68,7 +68,7 @@ impl Checker {
             }
 
             tree::StmtKind::Raise { error, cause } => {
-                vec![self.raised_line(error, cause.as_ref(), line.span)]
+                vec![self.raised_line(error.as_ref(), cause.as_ref(), line.span)]
             }
             tree::StmtKind::Assert { condition, message } => {
                 vec![self.asserted(condition, message.as_ref())]

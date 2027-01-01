@@ -2,6 +2,7 @@ main.crn:17:13: type: `b` is str, and this is int
    |
 17 |     a = b = 1
    |             ^
+   = use another name, or give the wider type: b: str | int = ...
 
 main.crn:21:14: type: there are 3 items for 2 names
    |

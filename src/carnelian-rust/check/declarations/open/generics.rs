@@ -60,7 +60,10 @@ impl Checker {
         }
 
         if self.classes.contains(&full) || self.enums.contains_key(&full) {
-            let message = format!("`{}` is a type, and here a trait is needed", name.text);
+            let message = format!(
+                "class bounds like `[T: {}]` are not supported yet; only trait bounds work so far",
+                name.text
+            );
             let write = format!("trait {}:", name.text);
             self.wrong_type(name.span, message, "say what a type has to do", write);
             return None;

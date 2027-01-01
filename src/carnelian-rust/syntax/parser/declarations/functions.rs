@@ -50,7 +50,7 @@ impl Parser {
     ) -> Parsed<Function> {
         let is_async = self.eat_word("async");
         if !self.eat_word("def") {
-            return self.fail_here("write `async def` before the function name");
+            return self.missing_def(is_async);
         }
         let name = self.name("the function")?;
         let generics = self.generics()?;
@@ -95,6 +95,17 @@ impl Parser {
         })
     }
 
+    /// Reports a missing `def` behind `async`, naming `async for` and `async with` directly.
+    fn missing_def(&mut self, is_async: bool) -> Parsed<Function> {
+        if is_async && self.is_word("for") {
+            return self.fail_here("`async for` is not supported yet");
+        }
+        if is_async && self.is_word("with") {
+            return self.fail_here("`async with` is not supported yet");
+        }
+        self.fail_here("write `async def` before the function name")
+    }
+
     /// Reads parameters in order, marking all names behind `*` as keyword only.
     fn parameters(
         &mut self,
@@ -104,6 +115,12 @@ impl Parser {
         let mut out = Vec::new();
 
         while !self.is_mark(")") {
+            if self.is_mark("/") {
+                let message = "`/` for positional-only parameters is not used";
+                let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+                return self.fail(wrong.or("leave out `/`", "def f(a: int, b: int):"));
+            }
+
             let passing = if self.eat_mark("**") {
                 Passing::Options
             } else if self.eat_mark("*") {

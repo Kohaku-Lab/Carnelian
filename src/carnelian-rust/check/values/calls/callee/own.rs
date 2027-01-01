@@ -24,11 +24,6 @@ impl Checker {
         // What no argument tells has to be written in Rust, too.
         let explicit = choice.is_written;
         let is_said = !explicit && says_all(head, &choice);
-        let is_raising = std::mem::take(&mut self.is_raising);
-        if head.is_error && !is_raising {
-            let message = format!("a `{}` can only be made to be raised", short(name));
-            self.wrong(Kind::Type, call.span, message);
-        }
 
         if head.is_async && short(name) == "main" {
             let why = "`main` starts the runtime and cannot be called here".to_owned();

@@ -67,10 +67,11 @@ main.crn:85:9: type: nobody knows which of several errors goes on here
    |         ^^^^^
    = write one for each: except OneError:
 
-main.crn:92:32: error: only the error that an `except` is for can be the cause
+main.crn:92:32: type: `from` needs an error, and this is str
    |
 92 |         raise Closed("a") from name
    |                                ^^^^
+   = give it an error: from SomeError(...)
 
 main.crn:100:12: error: an `except` above is for `Missing` already
     |

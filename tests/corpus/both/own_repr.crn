@@ -1,0 +1,58 @@
+"""What a class says in `__repr__` comes wherever an object of it stands, also where nobody shares it."""
+
+
+class Part:
+    size: int
+
+    def __repr__(self) -> str:
+        return f"Part<{self.size}>"
+
+
+class Box:
+    part: own Part
+    spare: own Part | None = None
+
+
+class Named(Exception):
+    part: Part
+
+
+class Animal:
+    hp: int
+
+    def __repr__(self) -> str:
+        return f"Animal<{self.hp}>"
+
+
+class Dog(Animal):
+    def __repr__(self) -> str:
+        return f"Dog<{self.hp}>"
+
+
+def lent(part: view Part) -> str:
+    return repr(part) + f"{part!r}"
+
+
+def owned(part: own Part) -> str:
+    return repr(part)
+
+
+def both(one: Animal) -> str:
+    return repr(one) + f" {one!r}"
+
+
+def main():
+    print(repr(Part(1)), f"{Part(2)!r}", f"{Part(3)!r:>10}|")
+    part = Part(4)
+    print(f"{part=}", repr([part]), repr(part))
+    print(lent(Part(5)), owned(Part(6)))
+
+    print(Box(Part(7)), Box(Part(8), Part(9)))
+    parts: list[own Part] = [Part(10), Part(11)]
+    print(parts, repr(parts[0]))
+
+    print(both(Dog(1)), both(Animal(2)))
+    try:
+        raise Named(Part(12))
+    except Named as error:
+        print(repr(error.part))

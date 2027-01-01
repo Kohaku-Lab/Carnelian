@@ -111,7 +111,7 @@ impl Checker {
             Some(one) => {
                 if is_class {
                     let field = tree::Name { text: part.name.clone(), span: one.span };
-                    self.is_of_this_file(&head.gives, &field);
+                    return self.field_case(&head.gives, field, part.ty.held(), one, found);
                 }
 
                 // One of the same enum is on its own, and Rust cannot look there.
@@ -152,7 +152,7 @@ impl Checker {
     }
 
     /// The case for each part of a variant. Without one it takes any value.
-    fn in_order<'a>(
+    pub(super) fn in_order<'a>(
         &mut self,
         case: &tree::Case,
         written: &str,
@@ -187,7 +187,34 @@ impl Checker {
             return None;
         }
 
+        self.place_parts(written, &form, &names, parts, &mut cases, head.is_class)?;
+        Some(cases)
+    }
+
+    /// Checks each named or positional pattern against the declaration's fields.
+    fn place_parts<'a>(
+        &mut self,
+        written: &str,
+        form: &str,
+        names: &[&str],
+        parts: &'a [CasePart],
+        cases: &mut [Option<&'a tree::Case>],
+        is_class: bool,
+    ) -> Option<()> {
+        let mut keyword = false;
         for (at, part) in parts.iter().enumerate() {
+            if keyword && part.name.is_none() && is_class {
+                let why = "a positional field must come before the named fields";
+                self.wrong_type(
+                    part.case.span,
+                    why.to_owned(),
+                    "put the fields in order",
+                    format!("case {form}:"),
+                );
+                return None;
+            }
+
+            keyword |= part.name.is_some();
             let place = match &part.name {
                 Some(name) => names.iter().position(|one| *one == name.text),
                 None => (at < names.len()).then_some(at),
@@ -203,7 +230,8 @@ impl Checker {
                 }
             }
         }
-        Some(cases)
+
+        Some(())
     }
 
     /// Says that a case is for nothing that is in this enum.

@@ -4,5 +4,6 @@ mod coverage;
 mod inside;
 mod lists;
 mod matched;
+mod objects;
 mod parts;
 mod wrong;

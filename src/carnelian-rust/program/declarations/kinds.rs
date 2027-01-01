@@ -23,6 +23,19 @@ impl Program {
         class == of || one.is_some_and(|one| self.above(one).any(|above| above == of))
     }
 
+    /// Whether this error is assigned a cause or needs to forward a clear to a subclass.
+    pub fn changes_cause(&self, name: &str) -> bool {
+        self.causes.caused.contains(name)
+            || self.open_errors.contains(name) && self.causes.cleared.contains(name)
+    }
+
+    /// Whether a cause can be set through an error above this one.
+    pub fn inherited_cause(&self, class: &Class) -> bool {
+        self.above(class)
+            .take_while(|name| self.open_errors.contains(*name))
+            .any(|name| self.changes_cause(name))
+    }
+
     /// The class at the top above another one.
     pub fn top_of(&self, class: &str) -> Option<&ClassName> {
         let find =

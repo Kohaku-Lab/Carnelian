@@ -160,7 +160,7 @@ impl Known<'_> {
         let kept = &self.body.slots[slot];
         let is_given = kept.given.is_some() && !kept.is_view && !kept.is_own;
         let is_anywhere = is_given
-            && self.program.needs.placed.contains(&kept.ty.to_string())
+            && self.program.needs.has_place(&kept.ty)
             && self.lends.get(self.name).is_some_and(|all| all.contains(&slot));
 
         match (is_anywhere, self.homes.guests[slot]) {

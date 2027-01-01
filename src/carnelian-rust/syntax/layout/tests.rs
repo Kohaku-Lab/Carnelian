@@ -17,6 +17,20 @@ fn spaces_are_where_they_belong() {
 }
 
 #[test]
+fn fallback_is_a_keyword_only_after_a_value() {
+    let text = "def fallback(x: int):
+    a = pair(x) fallback (1, 2)
+    b = load(x) fallback [1, 2]
+    c = load(x) fallback {2, 3}
+    d = parse(x) + 1 fallback -1
+    e = parse(x) if ready else x fallback -2
+    f = parse(x) fallback fallback(x)
+    return fallback[0] - 1
+";
+    assert_eq!(laid_out(text), text);
+}
+
+#[test]
 fn a_block_has_lines_of_its_own_and_a_value_does_not() {
     let text = "def f(a: int) -> int:\n    if a: return 1\n    else: pass\n    return match a:\n        case 1: 2\n        case _: 3\n";
     let made = "def f(a: int) -> int:\n    if a:\n        return 1\n    else:\n        pass\n    return match a:\n        case 1: 2\n        case _: 3\n";

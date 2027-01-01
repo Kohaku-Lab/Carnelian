@@ -1,0 +1,123 @@
+"""A generic class is in another one and says when two of it are equal. Each place asks of `T` only what it uses."""
+
+
+class Stack[T]:
+    rows: list[T]
+
+    def __eq__(self, other: Stack[T]) -> bool:
+        return len(self.rows) == len(other.rows)
+
+
+class Copies[A, B]:
+    rows: list[A]
+    more: list[B]
+
+    def __eq__(self, other: Copies[A, B]) -> bool:
+        mine = clone(self.more)
+        return len(mine) == len(other.more)
+
+    def __len__(self) -> int:
+        return len(clone(self.rows))
+
+
+class Shelf[T]:
+    low: Stack[T]
+    tag: T
+
+
+class House[T]:
+    shelf: Shelf[list[T]]
+    all: list[Stack[T]]
+    named: dict[str, Stack[T]]
+
+
+class Node[T]:
+    low: Stack[T]
+    next: Node[T] | None = None
+
+
+class Tree[T]:
+    low: own Stack[T]
+    kids: list[Tree[T]]
+
+
+class Turned[T, U]:
+    low: Copies[U, T]
+
+
+class Room[T]:
+    shelf: Turned[T, int]
+    next: Room[T] | None = None
+
+
+class Twice[A, B]:
+    first: Alone[A]
+    second: Alone[B]
+    one: Stack[A]
+    more: list[Copies[A, B]]
+    other: Copies[B, A]
+
+
+class Alone[T]:
+    item: T
+
+
+class Swapped[A, B]:
+    low: Copies[A, B]
+    tag: B
+    next: Swapped[B, A] | None = None
+
+
+class Left[A, B]:
+    all: list[Right[A, B]]
+
+
+class Right[A, B]:
+    low: Copies[A, B]
+    all: list[Left[B, A]]
+
+
+def paired[A, B](a: Left[A, B], b: Left[A, B]) -> bool:
+    return a == b
+
+
+def same[T](a: Room[T], b: Room[T]) -> bool:
+    return a == b
+
+
+def alike[T: Equal](a: Shelf[T], b: Shelf[T]) -> bool:
+    return a == b
+
+
+def has[T](all: list[Stack[T]], one: Stack[T]) -> bool:
+    return one in all
+
+
+def size[A, B](one: Copies[A, B]) -> int:
+    return len(one)
+
+
+def main():
+    a = Shelf(Stack([1]), 1)
+    print(a == Shelf(Stack([2]), 1), a == Shelf(Stack([2]), 2), alike(a, Shelf(Stack([3]), 1)))
+    left = House(Shelf(Stack([[1]]), [1]), [Stack([1])], {"a": Stack([1])})
+    right = House(Shelf(Stack([[2, 3]]), [1]), [Stack([2])], {"a": Stack([3])})
+    print(left == right, has(left.all, Stack([5])), has(left.all, Stack([5, 6])))
+
+    print(Node(Stack([1]), Node(Stack([2]))) == Node(Stack([5]), Node(Stack([6, 7]))))
+    none: list[Tree[int]] = []
+    print(Tree[int](Stack([1]), none) == Tree[int](Stack([3]), none))
+    one = Room(Turned(Copies([1], ["a"])))
+    other = Room(Turned(Copies([2, 3], ["b"])))
+    print(one == other, same(one, other), size(one.shelf.low), size(other.shelf.low))
+
+    turned = Swapped(Copies([1], ["a"]), "x", Swapped(Copies(["a"], [1]), 1))
+    print(turned == Swapped(Copies([2], ["b"]), "x", Swapped(Copies(["b"], [2]), 1)))
+    print(turned == clone(turned), turned == Swapped(Copies([2], ["b"]), "x"))
+    ends: list[Left[str, int]] = []
+    first = Left([Right(Copies([1], ["x"]), ends)])
+    print(first == Left([Right(Copies([2], ["y"]), ends)]), paired(first, Left([])))
+
+    twice = Twice(Alone(1), Alone("a"), Stack([1]), [Copies([1], ["a"])], Copies(["a"], [1]))
+    again = Twice(Alone(1), Alone("a"), Stack([2]), [Copies([2], ["b"])], Copies(["b"], [3]))
+    print(twice == again, twice == Twice(Alone(1), Alone("b"), Stack([2]), [], Copies(["b"], [3])))

@@ -91,16 +91,11 @@ main.crn:97:22: syntax: there can be one `*` in a list of cases
 97 |         case [*a, 1, *b]:
    |                      ^^
 
-main.crn:105:14: type: a case cannot look into an object so far
-    |
-105 |         case User(name):
-    |              ^^^^^^^^^^
-    = ask behind the case: case one if one.name == ...:
-
 main.crn:112:17: type: `text` is str, and this is int
     |
 112 |         case 1: 1
     |                 ^
+    = use another name, or give the wider type: text: str | int = ...
 
 main.crn:119:14: type: the tuple holds 2 values, and needs a case for each
     |

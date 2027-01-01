@@ -274,6 +274,11 @@ impl Checker {
         if self.gives.takes(&Type::None) || body.iter().any(Stmt::ends_block) {
             return;
         }
+        if matches!(self.gives, Type::Iterator(_))
+            && crate::check::declarations::types::has_yield(&function.body)
+        {
+            return;
+        }
 
         let name = &function.name;
         let message = format!("`{}` can end without giving {}", name.text, self.gives);

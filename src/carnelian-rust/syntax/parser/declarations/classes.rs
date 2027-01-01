@@ -3,7 +3,9 @@
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
-use crate::syntax::tree::{Class, Const, Function, Implement, MethodKind, Name, Param, Trait};
+use crate::syntax::tree::{
+    Class, Const, Function, Implement, MethodKind, Name, Param, Trait, TypeName,
+};
 
 /// What a line of a class is.
 enum Member {
@@ -19,12 +21,7 @@ impl Parser {
         let what = if is_struct { "the struct" } else { "the class" };
         let name = self.name(what)?;
         let generics = self.generics()?;
-
-        let mut bases = Vec::new();
-        if self.eat_mark("(") {
-            bases = self.list(")", Self::type_name)?;
-            self.need(")", "after what it is a kind of")?;
-        }
+        let bases = self.class_bases(&name.text)?;
 
         self.begin_block(what)?;
         let doc = self.doc()?;
@@ -56,6 +53,26 @@ impl Parser {
             }
         }
         Ok(class)
+    }
+
+    /// Reads `(Base, ...)` behind a class name, rejecting keyword class options like `metaclass=`.
+    fn class_bases(&mut self, class_name: &str) -> Parsed<Vec<TypeName>> {
+        if !self.eat_mark("(") {
+            return Ok(Vec::new());
+        }
+
+        let bases = self.list(")", |parser| {
+            let base = parser.type_name()?;
+            if parser.is_mark("=") {
+                let message = "class options like `metaclass=...` are not used";
+                let wrong = Diagnostic::new(Wrong::Syntax, base.name.span, message);
+                return parser
+                    .fail(wrong.or("leave out the option", format!("class {class_name}:")));
+            }
+            Ok(base)
+        })?;
+        self.need(")", "after what it is a kind of")?;
+        Ok(bases)
     }
 
     /// Reads a trait behind its `trait`.

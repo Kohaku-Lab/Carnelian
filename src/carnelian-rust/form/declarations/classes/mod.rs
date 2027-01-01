@@ -6,6 +6,7 @@
 //! - `enums`: the alternatives of each enum
 
 mod enums;
+mod equal;
 mod errors;
 mod families;
 mod objects;

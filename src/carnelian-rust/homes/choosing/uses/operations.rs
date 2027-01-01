@@ -80,7 +80,7 @@ fn row(
         IsInstance(_) => Contract::of("{0:is}"),
         As => Contract::of("{as}").uses(&[Use::Keep]).gives(Gives::Pointer),
 
-        HashOwn | Format(_) | FormatSize { .. } | Because | Says | Options(_) => display(does)?,
+        HashOwn | Format(_) | FormatSize { .. } | Because | Says | Options(_) => text(does, arity)?,
         Slice { has } => slice(first, has[2]),
         Delete => deleted(first),
         DeleteSlice { .. } => Contract::change("{slice}", Moves::All),
@@ -119,12 +119,13 @@ fn scalar(does: &Does, first: &Type) -> Option<Contract> {
 }
 
 /// Text, errors and hashing.
-fn display(does: &Does) -> Option<Contract> {
+fn text(does: &Does, arity: usize) -> Option<Contract> {
     Some(match does {
         Does::HashOwn => Contract::of("crn::hash_own({0})"),
         Does::Format(_) => Contract::of("{format}").runs(&[Runs::Shows]),
         Does::FormatSize { width: true } => Contract::of("crn::format_size({0}, true, {line})"),
         Does::FormatSize { width: false } => Contract::of("crn::format_size({0}, false, {line})"),
+        Does::Because if arity == 1 => Contract::of("{0}.__set_cause(None)").uses(&[Use::Keep]),
         Does::Because => Contract::of("{0}.because({1})").uses(&[Use::Keep, Use::Keep]),
         Does::Says => Contract::of("{0}.to_string()").runs(&[Runs::Shows]),
         Does::Options(_) => Contract::of("{options}").gives(Gives::Shared),
@@ -159,6 +160,7 @@ fn negate(first: &Type) -> Contract {
 fn compared(sign: Comparison) -> Contract {
     let comparison = Contract::of("{compare}");
     match sign {
+        Comparison::Is | Comparison::IsNot => comparison,
         Comparison::Equal | Comparison::Differs => comparison.runs(&[Runs::Equals]),
         Comparison::In | Comparison::NotIn => comparison.runs(&[Runs::Equals, Runs::Hashes]),
         _ => comparison.runs(&[Runs::Equals, Runs::Orders]),

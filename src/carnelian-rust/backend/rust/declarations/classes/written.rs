@@ -98,10 +98,8 @@ const FLATTENED: [(&[&str], &str); 2] = [
 /// Writes what an object holds, behind the type that everybody who has it shares, if they do.
 fn holds(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
-    let derive = one
-        .can
-        .iter()
-        .filter(|name| name.as_str() != "PartialEq" || one.links.is_empty() || !one.auto_eq);
+    let derive =
+        one.can.iter().filter(|name| name.as_str() != "PartialEq" || !recursive::compares(one));
     let traits = derive.cloned().collect::<Vec<_>>().join(", ");
 
     out.line(0, &format!("#[derive({traits})]"), origin);

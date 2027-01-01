@@ -1,0 +1,79 @@
+main.crn:39:11: type: a `Kept` stands right in a `Pair`, and its `__eq__` would keep it elsewhere, too
+   |
+39 |     print(same(p, p))
+   |           ^^^^^^^^^^
+   = let it have a pointer: left: Kept
+   = say it there:          def __eq__(...):  # in Pair
+
+main.crn:40:11: type: a `Kept` stands right in a `Pair`, and its `__repr__` would keep it elsewhere, too
+   |
+40 |     print(told(p))
+   |           ^^^^^^^
+   = let it have a pointer: left: Kept
+   = say it there:          def __repr__(...):  # in Pair
+
+main.crn:41:11: type: a `Kept` stands right in a `Pair`, and its `__eq__` would keep it elsewhere, too
+   |
+41 |     print(has([p], p))
+   |           ^^^^^^^^^^^
+   = let it have a pointer: left: Kept
+   = say it there:          def __eq__(...):  # in Pair
+
+main.crn:42:12: type: a `Kept` stands right in a `Pair`, and its `__eq__` would keep it elsewhere, too
+   |
+42 |     seen = Seen([p])
+   |            ^^^^^^^^^
+   = let it have a pointer: left: Kept
+   = say it there:          def __eq__(...):  # in Pair
+
+main.crn:43:11: type: a `Kept` stands right in a `Pair`, and its `__eq__` would keep it elsewhere, too
+   |
+43 |     print(seen.has(p))
+   |           ^^^^^^^^^^^
+   = let it have a pointer: left: Kept
+   = say it there:          def __eq__(...):  # in Pair
+
+main.crn:44:12: type: a `Kept` stands right in a `Pair`, and its `__eq__` would keep it elsewhere, too
+   |
+44 |     none = Seen[Pair]([])
+   |            ^^^^^^^^^^^^^^
+   = let it have a pointer: left: Kept
+   = say it there:          def __eq__(...):  # in Pair
+
+main.crn:52:12: type: `==` cannot compare list[T] and list[T]
+   |
+52 |     return a == b
+   |            ^^^^^^
+   = say that it can: [T: Equal]
+
+main.crn:56:12: type: `a.spare` stands right in another object, and cannot be elsewhere, too
+   |
+56 |     return a.spare == b.spare
+   |            ^^^^^^^
+   = put a copy there:      clone(a.spare)
+   = let it have a pointer: spare: Kept | None
+
+main.crn:56:23: type: `b.spare` stands right in another object, and cannot be elsewhere, too
+   |
+56 |     return a.spare == b.spare
+   |                       ^^^^^^^
+   = put a copy there:      clone(b.spare)
+   = let it have a pointer: spare: Kept | None
+
+main.crn:60:12: type: `<` cannot compare T and T
+   |
+60 |     return a < b
+   |            ^^^^^
+   = say that it can: [T: Ordered]
+
+main.crn:69:12: type: `==` cannot compare Node[A, B] and Node[A, B]
+   |
+69 |     return a == b
+   |            ^^^^^^
+   = say that it can: [B: Equal]
+
+main.crn:73:15: type: Node[A, B] is not written as text
+   |
+73 |     return f"{a}"
+   |               ^
+   = say how in its class: def __repr__(self) -> str:

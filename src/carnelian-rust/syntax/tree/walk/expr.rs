@@ -21,10 +21,7 @@ pub fn visit_expr(expr: &mut Expr, visit: &mut impl VisitMut) {
         }
         ExprKind::Unpacked { dict: _, value } => visit_expr(value, visit),
 
-        ExprKind::Await(one)
-        | ExprKind::Unary(_, one)
-        | ExprKind::Not(one)
-        | ExprKind::IsNone { of: one, is_not: _ } => {
+        ExprKind::Await(one) | ExprKind::Unary(_, one) | ExprKind::Not(one) => {
             visit_expr(one, visit);
         }
 
@@ -93,8 +90,8 @@ fn visit_many<'a>(all: impl IntoIterator<Item = &'a mut Expr>, visit: &mut impl 
 fn visit_rescue(value: &mut Expr, how: &mut Rescue, visit: &mut impl VisitMut) {
     visit_expr(value, visit);
     match how {
-        Rescue::Pass | Rescue::Stop => {}
-        Rescue::Other(error) => visit_expr(error, visit),
+        Rescue::Pass | Rescue::Stop | Rescue::Fallback(None) => {}
+        Rescue::Other(error) | Rescue::Fallback(Some(error)) => visit_expr(error, visit),
     }
 }
 

@@ -8,7 +8,9 @@ use crate::backend::rust::declarations::consts::constant;
 use crate::backend::rust::declarations::detached::paths::deeper;
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
-use crate::backend::rust::declarations::open::{abilities, added, contract, shown_impl, traits};
+use crate::backend::rust::declarations::open::{
+    abilities, added, contract, equal_in_place, shown_impl, traits,
+};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::errors::{error, error_set, parse_error};
 use crate::backend::rust::helpers;
@@ -249,6 +251,12 @@ fn answers(out: &mut Rust, module: &Module, one: &Struct, has_open_text: bool) {
     }
 
     let mut asked = one.abilities.clone();
+    if asked.equals_in_place {
+        // Two handles are equal where their objects are.
+        equal_in_place(out, &asked, &one.data);
+        asked.says_equal = false;
+    }
+
     if one.is_open {
         abilities(
             out,

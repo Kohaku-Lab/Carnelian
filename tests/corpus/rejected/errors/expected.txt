@@ -40,33 +40,23 @@ main.crn:25:63: name: there is no error `ConfgError`
    |                                                               ^^^^^^^^^^
    = the nearest name: ConfigError
 
-main.crn:26:13: type: a `ConfigError` can only be made to be raised
-   |
-26 |     error = ConfigError("a")
-   |             ^^^^^^^^^^^^^^^^
-
-main.crn:27:11: type: only a new error of your own can be raised
+main.crn:27:11: type: `raise` needs an error, and this is Plain
    |
 27 |     raise Plain("a")
    |           ^^^^^^^^^^
-   = make one: raise SomeError(...)
+   = give it an error: raise SomeError(...)
 
-main.crn:28:11: type: only a new error of your own can be raised
+main.crn:28:11: type: `raise` needs an error, and this is str
    |
 28 |     raise "text"
    |           ^^^^^^
-   = make one: raise SomeError(...)
+   = give it an error: raise SomeError(...)
 
 main.crn:32:23: error: `IoError` goes to the caller, and the function does not say so
    |
 32 |     raise ConfigError(load(path) or raise)
    |                       ^^^^^^^^^^
    = say so in its first line: raise ConfigError, IoError
-
-main.crn:36:32: type: work this out on a line of its own, before something can fail
-   |
-36 |     return load(path) or raise ConfigError(load("b") or stop)
-   |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 main.crn:40:11: error: `ConfigError` goes to the caller, and the function does not say so
    |

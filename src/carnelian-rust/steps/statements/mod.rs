@@ -57,9 +57,9 @@ impl Writer {
             StmtKind::Return(Some(value)) => self.gives(value),
             StmtKind::Return(None) => self.leave(Way::Caller, None),
 
-            StmtKind::Raise { error, has_cause, exit } => self.raises(error, *has_cause, *exit),
+            StmtKind::Raise { error, cause, exit } => self.raises(error, cause, *exit),
             StmtKind::Again { exit, .. } => {
-                let error = self.caught.last().copied();
+                let error = self.caught.last().map(|(slot, _)| *slot);
                 self.leave(Way::Failed(*exit), error);
             }
             StmtKind::Together(lines) => self.together(lines),

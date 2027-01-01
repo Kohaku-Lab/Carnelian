@@ -29,6 +29,7 @@ impl Checker {
 
         let asked = subject;
         let subject = self.value(subject).whole_union();
+        let subject = self.match_subject(subject, arms);
         let subject = self.held(subject, arms, &mut lines);
         if subject.ty == Type::None {
             self.wrong(
@@ -170,21 +171,8 @@ impl Checker {
         }
     }
 
-    /// What a type pattern says about its subject and any name for it.
-    fn narrow_case(&mut self, subject: &Expr, case: &Case) {
-        match case {
-            Case::Some(inner) => self.narrow_case(subject, inner),
-            Case::As(inner, var) => {
-                self.narrow_case(subject, inner);
-                self.narrow_case(&self.local(*var, subject.span), inner);
-            }
-            Case::Variant { name, .. } => self.selected(subject, name),
-            _ => {}
-        }
-    }
-
     /// The types of the parts of every variant.
-    fn what_variants_hold(&self) -> Variants {
+    fn what_variants_hold(&self) -> Variants<'_> {
         let types = |head: &Head| {
             let mut fields = &head.params;
             if head.gives.union().is_some() {
@@ -203,7 +191,7 @@ impl Checker {
             }
             (of.clone(), parts)
         });
-        all.collect()
+        Variants { enums: all.collect(), checker: self }
     }
 
     /// Checks that there is a case for every value.

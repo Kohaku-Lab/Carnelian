@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::imports::{Shape, Signature};
 use crate::source::Span;
-use crate::types::{Chosen, Type};
+use crate::types::{Chosen, Foreign, Type};
 
 impl Checker {
     /// Whether this import names an error family with a concrete type supplied by a call.
@@ -54,7 +54,7 @@ impl Checker {
     }
 
     /// Records a concrete failure arriving at a handler, rejecting conflicting instantiations.
-    fn reaching_error(&mut self, name: String, ty: Type, span: Span) {
+    pub(in crate::check) fn reaching_error(&mut self, name: String, ty: Type, span: Span) {
         let Some(i) = self.catching_site(&name) else { return };
         let errors = &mut self.tries[i].concrete;
 
@@ -71,6 +71,10 @@ impl Checker {
 
     /// The error type bound to a single `except` variable.
     pub fn caught_type(&self, name: &str) -> Option<Type> {
+        if let Some(path) = crate::types::builtins::error_path(name) {
+            let error = Foreign { path: path.to_owned(), ..Foreign::default() };
+            return Some(Type::Rust(Box::new(error)));
+        }
         let alias = self.handler_name(name);
         let concrete = self.tries.last()?.concrete.iter().find(|(key, _)| key == &alias);
         if let Some((_, ty)) = concrete {

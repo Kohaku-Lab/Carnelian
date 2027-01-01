@@ -28,6 +28,7 @@ def _safe_name(case_id: str) -> str:
 
 def validate_case(case: dict[str, Any]) -> None:
     """Rejects any entry that lacks a verdict, a valid reason code, or an explanation."""
+    assert "batch" not in case, f"{case.get('id')}: internal `batch` field does not belong here"
     for key in ("id", "node", "field", "shape", "code", "verdict"):
         val = case.get(key)
         assert isinstance(val, str) and val.strip(), f"case missing `{key}`: {case.get('id')}"

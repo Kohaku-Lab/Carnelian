@@ -44,18 +44,62 @@ impl<'a> Plain<'a> {
         let first = usize::from(bad.body.first().is_some_and(only_named));
         bad.body.splice(first..first, gone);
 
-        let kind = StmtKind::Match {
-            takes: None,
-            subject,
-            arms: vec![good, bad],
-            at: Some(lines[at].span),
-        };
+        let short = matches!(handlers, [handler] if handler.fallback);
+        let kind = short.then(|| fallback(&subject, &good, &bad)).flatten().unwrap_or_else(|| {
+            StmtKind::Match {
+                takes: None,
+                subject,
+                arms: vec![good, bad],
+                at: Some(lines[at].span),
+            }
+        });
         if before.is_empty() {
             return Some(vec![kind]);
         }
         before.push(self.at_hand(kind));
         Some(vec![StmtKind::Value(Expr::block(before, Expr::Unit))])
     }
+}
+
+/// A single assignment in both arms of a fallback, keeping the alternative lazy.
+fn fallback(subject: &Expr, good: &Arm, bad: &Arm) -> Option<StmtKind> {
+    let [Stmt { kind: StmtKind::Assign { place, value: Expr::Name(name) }, .. }] =
+        good.body.as_slice()
+    else {
+        return None;
+    };
+    let (last, before) = bad.body.split_last()?;
+    let StmtKind::Assign { place: other, value } = &last.kind else { return None };
+    if good.pattern != format!("Ok({name})") || !place.is_the_place(other) {
+        return None;
+    }
+
+    let value = match (before, value) {
+        ([], value) => value,
+        (
+            [Stmt { kind: StmtKind::Let { name, value: Some(value), .. }, .. }],
+            Expr::Name(taken),
+        ) if name == taken => value,
+        _ => return None,
+    };
+
+    let value = match value {
+        Expr::Int(_) | Expr::Bool(_) | Expr::Float(_) => {
+            subject.clone().method("unwrap_or", vec![value.clone()])
+        }
+        _ if in_closure(value) => {
+            let other = Expr::Closure { params: vec!["_".into()], value: Box::new(value.clone()) };
+            subject.clone().method("unwrap_or_else", vec![other])
+        }
+        _ => return None,
+    };
+    Some(StmtKind::Assign { place: place.clone(), value })
+}
+
+/// A plain expression without an exit, a suspension or an opaque Rust fragment.
+fn in_closure(value: &Expr) -> bool {
+    !matches!(value, Expr::Await(_) | Expr::Try(_) | Expr::Return(_) | Expr::Written(_))
+        && value.parts().is_some_and(|parts| parts.into_iter().all(in_closure))
 }
 
 /// The line of a `try` that may fail, if it is the only one that leads to an `except`.

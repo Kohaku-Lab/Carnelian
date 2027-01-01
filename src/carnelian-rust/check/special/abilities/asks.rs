@@ -3,14 +3,19 @@
 use std::collections::{BTreeSet, HashSet};
 
 use crate::check::checker::Checker;
+use crate::check::special::abilities::told_apart;
 use crate::program::{is_public, Ask, Lacking, Param, Program};
 use crate::source::Span;
 use crate::stdlib::Direction;
-use crate::types::Type;
+use crate::types::{short, Type, TypeParam};
 
 impl Checker {
     /// Notes that a line asks this of a value, and so of every object that this leads to.
     pub fn asks(&mut self, ty: &Type, ask: Ask, span: Span) {
+        if ask == Ask::Compared {
+            self.copies_when_compared(ty, span, &mut BTreeSet::new());
+        }
+
         let mut seen = BTreeSet::new();
         self.asked_in(ty, ask, &mut seen);
         let classes =
@@ -23,6 +28,46 @@ impl Checker {
         let line = self.own_source.place(span.start).line;
         for name in classes {
             self.kinds.asked.wanted.entry((name, ask)).or_insert(line);
+        }
+    }
+
+    /// Notes what the `__eq__` of a generic class copies, for each of them that `==` asks here.
+    fn copies_when_compared(&mut self, ty: &Type, span: Span, seen: &mut BTreeSet<String>) {
+        match ty.held() {
+            Type::Maybe(item) | Type::List(item) | Type::Set(item) => {
+                self.copies_when_compared(item, span, seen);
+            }
+            Type::Dict(_, item) => self.copies_when_compared(item, span, seen),
+            Type::Tuple(parts) => {
+                parts.iter().for_each(|part| self.copies_when_compared(part, span, seen));
+            }
+
+            Type::Class(name, args) if !args.is_empty() && seen.insert(told_apart(ty)) => {
+                if self.says(name).equal {
+                    let key = (Some(name.path.clone()), "__eq__".to_owned());
+                    return self.copies_receiver(&key, args, span);
+                }
+                for field in self.asked_parts(ty, Ask::Compared) {
+                    self.copies_when_compared(&self.inside(ty, &field.ty), span, seen);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Notes what a call may do with the type that it chose: write it as text, or compare two.
+    pub fn note_bounds(&mut self, key: &(Option<String>, String), one: &TypeParam, ty: &Type) {
+        let of = match key {
+            (Some(class), name) if name == "__init__" => short(class),
+            (_, name) => short(name),
+        };
+
+        let asked = || (of.to_owned(), ty.clone());
+        if one.can.text {
+            self.shown_args.insert(asked());
+        }
+        if one.can.equal || one.can.order || one.can.key {
+            self.compared_args.insert(asked());
         }
     }
 

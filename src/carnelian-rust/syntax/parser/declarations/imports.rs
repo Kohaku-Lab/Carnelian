@@ -37,6 +37,10 @@ impl Parser {
                 .fail(wrong.or("take them from a file beside this one", "from .shop import Item"));
         };
 
+        if self.is_word("import") {
+            return self.missing_relative_module();
+        }
+
         let mut path = vec![self.name("the crate or the file")?];
         while self.eat_mark(".") {
             path.push(self.name("the module")?);
@@ -62,6 +66,20 @@ impl Parser {
         Ok(Import { origin, path, names })
     }
 
+    /// Reports `from . import name`, where the file name before `import` was left out.
+    fn missing_relative_module(&mut self) -> Parsed<Import> {
+        let next = self.tokens.get(self.at + 1).and_then(|one| match &one.kind {
+            Kind::Word(text) => Some(text.as_str()),
+            _ => None,
+        });
+        let module = next.unwrap_or("module");
+        let message = "relative imports name the file before `import`";
+        let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+        self.fail(
+            wrong.or("name the file and what you take", format!("from .{module} import name")),
+        )
+    }
+
     /// Reads `rust.`, `std.` or the points before the path of a file.
     fn origin(&mut self) -> Option<Origin> {
         if self.eat_word("rust") {
@@ -85,6 +103,11 @@ impl Parser {
 
     /// Reads `name as alias`.
     fn imported(&mut self) -> Parsed<Imported> {
+        if self.is_mark("*") {
+            let message = "importing `*` hides where each name comes from";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+            return self.fail(wrong.or("name each item", "from .module import name"));
+        }
         let name = self.name("what is taken")?;
         let alias = match self.eat_word("as") {
             true => Some(self.name("it here")?),

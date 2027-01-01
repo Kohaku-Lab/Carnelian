@@ -29,7 +29,8 @@ impl Expr {
             ExprKind::Await(inner) | ExprKind::Unary(_, inner) | ExprKind::Not(inner) => {
                 vec![inner]
             }
-            ExprKind::Attribute { of, .. } | ExprKind::IsNone { of, .. } => vec![of],
+
+            ExprKind::Attribute { of, .. } => vec![of],
 
             ExprKind::Binary { left, right, .. } | ExprKind::Logic { left, right, .. } => {
                 vec![left, right]
@@ -40,8 +41,8 @@ impl Expr {
 
             ExprKind::Choice { condition, yes, no } => vec![condition, yes, no],
             ExprKind::Rescue { value, how } => match how {
-                Rescue::Other(error) => vec![value, error],
-                Rescue::Pass | Rescue::Stop => vec![value],
+                Rescue::Other(error) | Rescue::Fallback(Some(error)) => vec![value, error],
+                Rescue::Pass | Rescue::Stop | Rescue::Fallback(None) => vec![value],
             },
             ExprKind::Call { callee, args } => {
                 std::iter::once(&**callee).chain(args.iter().map(|arg| &arg.value)).collect()
@@ -140,7 +141,7 @@ impl Stmt {
             StmtKind::Pass | StmtKind::Break | StmtKind::Continue | StmtKind::Rust(_) => vec![],
             StmtKind::Return(value) => value.iter().collect(),
             StmtKind::Yield(value) => vec![value],
-            StmtKind::Raise { error, cause } => std::iter::once(error).chain(cause).collect(),
+            StmtKind::Raise { error, cause } => error.iter().chain(cause).collect(),
             StmtKind::Assign { value, .. } | StmtKind::Value(value) | StmtKind::Delete(value) => {
                 vec![value]
             }
