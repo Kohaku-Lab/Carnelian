@@ -1,0 +1,17 @@
+# Python gives a copy of a list or a dict that may be None, and would not see what changes.
+export add, named, unsaid to python
+
+
+def add(mutable xs: list[int] | None = None):
+    if xs is not None:
+        xs.append(1)
+
+
+def named(mutable found: dict[str, int] | None, name: str):
+    if found is not None:
+        found[name] = 1
+
+
+def unsaid(xs: list[int] | None):
+    if xs is not None:
+        xs.append(1)

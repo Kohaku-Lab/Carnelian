@@ -112,6 +112,18 @@ impl Expr {
         }
     }
 
+    /// The value that was written, where this stands for one that may be something else, too.
+    pub fn itself(&self) -> &Expr {
+        match &self.kind {
+            ExprKind::AsAny(inner) | ExprKind::Some(inner) => inner.itself(),
+            ExprKind::Variant { args, .. } if self.ty.bare().union().is_some() => match &args[..] {
+                [inner] => inner.itself(),
+                _ => self,
+            },
+            _ => self,
+        }
+    }
+
     /// Whether this is a variable or a part of one, which can be changed there.
     pub fn is_place(&self) -> bool {
         match &self.kind {

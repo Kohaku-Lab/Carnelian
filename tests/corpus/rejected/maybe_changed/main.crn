@@ -1,0 +1,105 @@
+# A change of what may be None is one that the caller sees, so the first line says it.
+BASE = [1]
+
+
+class Small:
+    n: int
+
+
+class Bad(Exception):
+    n: int
+
+
+trait Up:
+    def rise(mutable self)
+
+
+class Step(Up):
+    n: int
+
+    def rise(mutable self):
+        self.n += 1
+
+
+def one(small: Small | None):
+    if small is not None:
+        small.n = 2
+
+
+def many(xs: list[int] | None):
+    if xs is None:
+        return
+    xs.append(2)
+
+
+def renamed(xs: list[int] | None):
+    ys = xs
+    if ys is not None:
+        ys[0] = 2
+
+
+def matched(seen: set[int] | None):
+    match seen:
+        case None:
+            pass
+        case found:
+            found.add(2)
+
+
+def walrus(d: dict[str, int] | None):
+    if (found := d) is not None:
+        found["a"] = 2
+
+
+def either(xs: list[int] | None):
+    ys = xs if xs is not None else []
+    ys.append(2)
+
+
+def given(xs: list[int] | None):
+    grow(xs)
+
+
+def rises(step: any Up | None):
+    if step is not None:
+        step.rise()
+
+
+def grow(mutable xs: list[int] | None):
+    if xs is not None:
+        xs.append(1)
+
+
+def error(mutable e: Bad | None):
+    print(e is None)
+
+
+def counted(it: Iterator[int] | None) -> int | None:
+    if it is None:
+        return 0
+    return next(it, None)
+
+
+def number(mutable n: int | None):
+    print(n)
+
+
+def again(xs: list[int] | None = None):
+    if xs is None:
+        xs = []
+    xs.append(1)
+
+
+def again_said(mutable d: dict[str, int] | None = None):
+    if d is None:
+        d = {}
+    d["a"] = 1
+
+
+def default(mutable xs: list[int] | None = [1]):
+    grow(xs)
+
+
+def main():
+    grow(BASE)
+    grow([1])

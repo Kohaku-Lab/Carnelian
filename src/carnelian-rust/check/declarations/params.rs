@@ -187,7 +187,11 @@ impl Checker {
             self.wrong_type(span, message, "leave out `mutable`", format!("{name}: {ty}"));
             return;
         }
-        if let Type::Maybe(inner) = ty {
+        let is_none = |one: &tree::Expr| matches!(one.kind, tree::ExprKind::None);
+        let needs_one = |one: &tree::Expr| !matches!(ty, Type::Maybe(_)) || !is_none(one);
+
+        if ty.hides_changes() {
+            let inner = ty.bare();
             let message = format!("`{name}` may be None, and cannot be `mutable` so far");
             let write = format!("mutable {name}: {inner}");
             self.wrong_type(span, message, "ask for it before the call", write);
@@ -196,7 +200,7 @@ impl Checker {
                 format!("a value of type {ty} never changes; a name only gets another one");
 
             self.wrong_type(span, message, "give the new one back", format!("-> {ty}:"));
-        } else if param.default.is_some() {
+        } else if param.default.as_ref().is_some_and(needs_one) {
             let message = format!("`{name}` is changed for the caller, and a default has none");
             self.wrong(Kind::Type, span, message);
         }

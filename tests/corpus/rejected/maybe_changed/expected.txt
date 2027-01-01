@@ -1,0 +1,104 @@
+main.crn:26:9: type: `small` belongs to the caller, who would see the change
+   |
+26 |         small.n = 2
+   |         ^^^^^^^^^^^
+   = say so in the first line: mutable small: Small | None
+   = change one of your own:   own = clone(small)
+
+main.crn:32:5: type: `xs` belongs to the caller, who would see the change
+   |
+32 |     xs.append(2)
+   |     ^^^^^^^^^^^^
+   = say so in the first line: mutable xs: list[int] | None
+   = change one of your own:   own = clone(xs)
+
+main.crn:38:9: type: `xs` belongs to the caller, who would see the change
+   |
+38 |         ys[0] = 2
+   |         ^^^^^^^^^
+   = say so in the first line: mutable xs: list[int] | None
+   = change one of your own:   own = clone(xs)
+
+main.crn:46:13: type: `found` may be in `seen`, which belongs to the caller, who would see the change
+   |
+46 |             found.add(2)
+   |             ^^^^^^^^^^^^
+   = say so in the first line: mutable seen: set[int] | None
+   = change one of your own:   own = clone(found)
+
+main.crn:51:9: type: `d` belongs to the caller, who would see the change
+   |
+51 |         found["a"] = 2
+   |         ^^^^^^^^^^^^^^
+   = say so in the first line: mutable d: dict[str, int] | None
+   = change one of your own:   own = clone(d)
+
+main.crn:56:5: type: `ys` may be in `xs`, which belongs to the caller, who would see the change
+   |
+56 |     ys.append(2)
+   |     ^^^^^^^^^^^^
+   = say so in the first line: mutable xs: list[int] | None
+   = change one of your own:   own = clone(ys)
+
+main.crn:60:5: type: `xs` belongs to the caller, who would see the change
+   |
+60 |     grow(xs)
+   |     ^^^^^^^^
+   = say so in the first line: mutable xs: list[int] | None
+   = change one of your own:   own = clone(xs)
+
+main.crn:65:9: type: `step` belongs to the caller, who would see the change
+   |
+65 |         step.rise()
+   |         ^^^^^^^^^^^
+   = say so in the first line: mutable step: any Up | None
+   = change one of your own:   own = clone(step)
+
+main.crn:73:19: type: `e` may be None, and cannot be `mutable` so far
+   |
+73 | def error(mutable e: Bad | None):
+   |                   ^
+   = ask for it before the call: mutable e: Bad
+
+main.crn:80:12: type: `it` belongs to the caller, who would see the change
+   |
+80 |     return next(it, None)
+   |            ^^^^^^^^^^^^^^
+   = ask for it before the call: mutable it: Iterator[int]
+
+main.crn:83:20: type: a value of type int | None never changes; a name only gets another one
+   |
+83 | def number(mutable n: int | None):
+   |                    ^
+   = give the new one back: -> int | None:
+
+main.crn:90:5: type: `xs` belongs to the caller, who would see the change
+   |
+90 |     xs.append(1)
+   |     ^^^^^^^^^^^^
+   = give it another name first:    own = xs if xs is not None else []
+   = then say so in the first line: mutable xs: list[int] | None
+   = change one of your own:        own = clone(xs)
+
+main.crn:95:9: type: `d` is what the caller gave, on every way
+   |
+95 |         d = {}
+   |         ^
+   = use another name: own = d if d is not None else {}
+
+main.crn:99:21: type: `xs` is changed for the caller, and a default has none
+   |
+99 | def default(mutable xs: list[int] | None = [1]):
+   |                     ^^
+
+main.crn:104:10: type: `BASE` is a value of the whole file, and never changes
+    |
+104 |     grow(BASE)
+    |          ^^^^
+    = change one of your own: own = clone(BASE)
+
+main.crn:105:10: type: this has no name, so nobody would see the change
+    |
+105 |     grow([1])
+    |          ^^^
+    = give it one first: own = ...

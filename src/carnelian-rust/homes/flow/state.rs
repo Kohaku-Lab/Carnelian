@@ -110,7 +110,7 @@ impl Flow<'_> {
     pub fn at(&self, place: &Place) -> Owned {
         let owned = self.of(place.root);
         match place.path.as_slice() {
-            [] => owned,
+            [] | [Link::Known] => owned,
             [Link::Item(at)] if self.numbers.get(at) == Some(&-1) => match owned.last {
                 Some(last) => *last,
                 None => owned.part(),
@@ -222,8 +222,13 @@ impl Flow<'_> {
         self.forget_last(Some(ty));
 
         let owned = self.of(slot);
-        let is_itself = self.body.slots[slot].ty.bare() == ty;
-        let shares = if is_itself { owned.itself } else { owned.inside };
+        let own = self.body.slots[slot].ty.bare();
+        let shares = match own == ty {
+            true => owned.itself,
+            // A method of a class below changes the very object.
+            false if self.reach.may_be(own, ty) => owned.all(),
+            false => owned.inside,
+        };
         let holds = shares.iter().filter(|(_, from)| self.reach.holds(from, ty));
 
         // One owner may have it in several ways, and is told once.

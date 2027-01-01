@@ -10,6 +10,8 @@ def restock(mutable items: list[Item], count: int):
         item.add(count)
 ```
 
+For something that may be missing write `mutable items: list[Item] | None`, which can have `= None` as its default.
+
 `restock(items, 2)` changes the caller's items. A method can also change a fresh object if you use the result:
 `roll = Rng(42).randint(1, 6)` uses a generator from `std.random`. Give the object a name if you want to keep
 the change instead.

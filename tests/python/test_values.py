@@ -226,3 +226,37 @@ def test_what_is_lent_is_a_value_for_python(values: ModuleType):
     assert papers[1].copies == 3
     drawer.names = []
     assert "empty" in refused(drawer.first, values.Lost)
+
+
+MAYBE = """export Item, raised, kept to python
+
+
+class Item:
+    name: str
+    count: int = 0
+
+
+def raised(mutable one: Item | None = None) -> int:
+    if one is None:
+        return 0
+    one.count += 1
+    return one.count
+
+
+def kept(mutable one: Item | None) -> Item | None:
+    if one is not None:
+        one.count += 10
+    return one
+"""
+
+
+def test_an_object_that_may_be_none_changes_for_python():
+    """Python sees the change of the very object, and may leave it out."""
+    source = Path(tempfile.mkdtemp()) / "maybe_shop.crn"
+    source.write_text(MAYBE, encoding="utf-8")
+    shop = build_extension("maybe_shop", to_rust(source))
+    tea = shop.Item("tea")
+
+    assert [shop.raised(tea), shop.raised(tea), shop.raised(), shop.raised(None)] == [1, 2, 0, 0]
+    assert shop.kept(tea) == tea and tea.count == 12
+    assert shop.kept(None) is None

@@ -222,6 +222,28 @@ impl Type {
         }
     }
 
+    /// How a program gives `name` another name, with something new where it is None.
+    pub fn renamed(&self, name: &str) -> String {
+        let Type::Maybe(inner) = self else { return format!("own = {name}") };
+        let new = match &**inner {
+            Type::List(_) => "[]",
+            Type::Dict(..) => "{}",
+            Type::Set(_) => "set()",
+            _ => "...",
+        };
+        format!("own = {name} if {name} is not None else {new}")
+    }
+
+    /// Whether it may be None and is a value of its own where it is not, so that nobody else would see a change of it.
+    pub fn hides_changes(&self) -> bool {
+        let Type::Maybe(inner) = self else { return false };
+        match &**inner {
+            Type::Class(name, _) => name.is_error,
+            Type::Rust(_) | Type::Iterator(_) | Type::Own(_) | Type::Param(_) => true,
+            _ => false,
+        }
+    }
+
     /// Whether it can be the key of a dict.
     pub fn is_key(&self) -> bool {
         match self {

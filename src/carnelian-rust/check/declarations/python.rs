@@ -203,6 +203,7 @@ impl Checker {
     /// Checks that Python sees the effects of a `mutable` parameter.
     fn change_is_seen(&mut self, param: &Param, span: Span) {
         let can_change_inside = match &param.ty {
+            Type::Maybe(one) => !matches!(**one, Type::Class(..) | Type::Any(..)),
             Type::List(item) => item.can_change(),
             Type::Dict(_, value) => value.can_change(),
             Type::Tuple(_) | Type::Enum(_) => true,

@@ -10,7 +10,7 @@ use crate::homes::reach::Reach;
 use crate::homes::Summaries;
 use crate::program::Exit;
 use crate::source::Span;
-use crate::steps::{Body, Line, Make, Slot, Step, Way};
+use crate::steps::{Body, Line, Make, Shape, Slot, Step, Way};
 
 /// Whose the value of each slot may be at a line. There is none where nobody comes.
 pub type State = Option<Vec<Owned>>;
@@ -147,11 +147,11 @@ impl<'a> Flow<'a> {
                 join(&mut self.state, after);
             }
 
-            Step::Open { on, parts, no, .. } => {
+            Step::Open { on, parts, no, shape, .. } => {
                 let before = self.state.clone();
                 self.lines(no);
                 self.state = before;
-                let part = self.of(*on).part();
+                let part = self.opened(*on, shape);
                 parts.iter().flatten().for_each(|slot| self.gets(*slot, part.clone()));
             }
 
@@ -160,6 +160,14 @@ impl<'a> Flow<'a> {
             Step::Leave { to, with } => self.leaves(*to, *with),
             Step::Rust(_) => self.moves_all(),
             _ => self.nested(step),
+        }
+    }
+
+    /// Whose what comes out of a value may be. What may be None is the very object where it is not.
+    fn opened(&self, on: Slot, shape: &Shape) -> Owned {
+        match shape {
+            Shape::Some => self.of(on),
+            Shape::Variant { .. } => self.of(on).part(),
         }
     }
 

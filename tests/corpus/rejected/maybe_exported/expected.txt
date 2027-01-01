@@ -1,0 +1,18 @@
+main.crn:5:17: type: Python would not see what changes inside of `xs`
+  |
+5 | def add(mutable xs: list[int] | None = None):
+  |                 ^^
+  = give the new one back: -> list[int] | None:
+
+main.crn:10:19: type: Python would not see what changes inside of `found`
+   |
+10 | def named(mutable found: dict[str, int] | None, name: str):
+   |                   ^^^^^
+   = give the new one back: -> dict[str, int] | None:
+
+main.crn:17:9: type: `xs` belongs to the caller, who would see the change
+   |
+17 |         xs.append(1)
+   |         ^^^^^^^^^^^^
+   = say so in the first line: mutable xs: list[int] | None
+   = change one of your own:   own = clone(xs)

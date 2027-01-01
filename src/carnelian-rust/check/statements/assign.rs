@@ -157,7 +157,11 @@ impl Checker {
 
         if matches!(self.vars[var].role, Role::Param(Mode::Mutable) | Role::Me(_)) {
             let message = format!("`{}` is what the caller gave, on every way", name.text);
-            self.wrong_type(name.span, message, "use another name", "own = ...".to_owned());
+            let write = match &self.vars[var].ty {
+                ty @ Type::Maybe(_) => ty.renamed(&name.text),
+                _ => "own = ...".to_owned(),
+            };
+            self.wrong_type(name.span, message, "use another name", write);
             return StmtKind::Pass;
         }
 

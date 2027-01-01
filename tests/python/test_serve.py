@@ -221,6 +221,13 @@ def g() raise A:
             True,
         ),
         (
+            "say so in the first line",
+            "def f(xs: list[int] | None = None):\n    if xs is not None:\n        xs.append(1)\n",
+            "def f(mutable xs: list[int] | None = None):\n    if xs is not None:\n"
+            "        xs.append(1)\n",
+            True,
+        ),
+        (
             PASSED,
             "def load(p: str) -> str:\n    return read_text(p).strip()\n",
             "def load(p: str) -> str raise IoError:\n    return (read_text(p) or raise).strip()\n",
@@ -350,11 +357,15 @@ def test_no_edit_where_the_first_line_cannot_say_it(editor: Editor, program: str
 
 
 def test_no_edit_for_what_cannot_be_mutable(editor: Editor):
-    """A parameter that may be None cannot, so `mutable` would be the next mistake."""
-    program = "class N:\n    n: int\n    next: N | None = None\n\n\n"
-    program += "def f(head: N | None):\n    at = head\n    while at is not None:\n"
-    program += "        rest = at.next\n        at.next = None\n        at = rest\n"
-    assert repaired(editor, program) == {}
+    """An iterator that may be None cannot, so `mutable` would be the next mistake."""
+    program = "def f(it: Iterator[int] | None) -> int | None:\n    if it is None:\n"
+    assert repaired(editor, program + "        return 0\n    return next(it, None)\n") == {}
+
+
+def test_no_edit_where_the_name_gets_another_value(editor: Editor):
+    """A `mutable` name cannot get one, so it needs another name first."""
+    program = "def f(p: list[int] | None = None):\n    if p is None:\n        p = []\n"
+    assert repaired(editor, program + "    p.append(1)\n") == {}
 
 
 def test_what_is_wrong_in_another_file_is_not_edited_here(editor: Editor):

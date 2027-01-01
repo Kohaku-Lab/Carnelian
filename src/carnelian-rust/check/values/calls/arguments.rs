@@ -192,17 +192,17 @@ impl Checker {
         }
 
         // What is changed is the value itself, whichever of several types it has.
-        let place = match &value.kind {
-            ExprKind::AsAny(inner) => inner.as_ref(),
-            _ => Self::template_place(&value).unwrap_or(&value),
-        };
+        let place = Self::template_place(&value).unwrap_or(&value).itself();
         let progress = matches!(value.ty, Type::Iterator(_))
             && (matches!(_arg.kind, tree::ExprKind::Generator(_))
                 || _key.1.starts_with("__crn_std::itertools::") && value.is_temporary());
-        if !progress && !self.need_place(place) {
+        let is_none = matches!(place.kind, ExprKind::Nothing);
+        if !progress && !is_none && !self.need_place(place) {
             return self.broken_at(value.span);
         }
-        self.change_by_call(place, value.span);
+        if !is_none {
+            self.change_by_call(place, value.span);
+        }
 
         let (ty, span) = (value.ty.clone(), value.span);
         let value = self.passed_value(param, value);

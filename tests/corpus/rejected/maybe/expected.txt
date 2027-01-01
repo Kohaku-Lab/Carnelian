@@ -108,12 +108,6 @@ main.crn:115:12: type: this is int, and never None
 115 |     return x is None
     |            ^
 
-main.crn:118:21: type: `point` may be None, and cannot be `mutable` so far
-    |
-118 | def changed(mutable point: Point | None):
-    |                     ^^^^^
-    = ask for it before the call: mutable point: Point
-
 main.crn:125:9: type: `points` belongs to the caller, who would see the change
     |
 125 |         lead.x = 3

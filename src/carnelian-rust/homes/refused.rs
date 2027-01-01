@@ -1,6 +1,6 @@
 //! What is said where a word does not hold.
 
-use crate::diagnostics::{Diagnostic, Edit, Kind};
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::owners::Owner;
 use crate::source::Span;
 use crate::steps::{Body, Kept, Slot};
@@ -34,22 +34,29 @@ pub fn unknown(span: Span) -> Diagnostic {
     Diagnostic::new(Kind::Type, span, message).or("use a copy", "clone(...)")
 }
 
-/// How the first line says that a parameter changes, and the edit for that.
-fn said_first(given: &Kept, name: &str) -> (String, Option<Edit>) {
+/// Adds how the first line says that a parameter changes, with the edit for that.
+fn said_first(wrong: Diagnostic, body: &Body, given: &Kept, name: &str) -> Diagnostic {
+    // Of these only one that is there can be changed for the caller.
+    if given.ty.hides_changes() {
+        let says = format!("mutable {name}: {}", given.ty.bare());
+        return wrong.or("ask for it before the call", says);
+    }
+
+    let view = if given.is_view { "view " } else { "" };
     let says = match name {
         "self" => "mutable self".to_owned(),
-        _ => {
-            let view = if given.is_view { "view " } else { "" };
-            format!("mutable {name}: {view}{}", given.ty)
-        }
+        _ => format!("mutable {name}: {view}{}", given.ty),
     };
 
+    // A name that gets another value cannot be `mutable`. One that is a `view` has a second slot anyway.
+    let is_again =
+        |one: &Kept| one.given.is_none() && one.site == given.site && one.name == given.name;
+    if !given.is_view && body.slots.iter().any(is_again) {
+        let wrong = wrong.or("give it another name first", given.ty.renamed(name));
+        return wrong.or("then say so in the first line", says);
+    }
     let site = Span::new(given.site, given.site);
-    let changes = vec![(site, "mutable ".to_owned())];
-
-    // One that may be None cannot be `mutable`.
-    let edit = (!matches!(given.ty, Type::Maybe(_))).then_some(Edit { changes, keeps: true });
-    (says, edit)
+    wrong.or("say so in the first line", says).same(site, "mutable ")
 }
 
 /// Something changes that somebody else has, and the first line of the function does not say so.
@@ -84,14 +91,13 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
         _ => format!("`{name}` belongs to the caller, who would see the change"),
     };
 
-    let (means, write) = own(changed.unwrap_or(name));
     let span = if held { Span::new(given.site, given.site + name.len()) } else { span };
     let wrong = Diagnostic::new(Kind::Type, span, message);
-    let (says, edit) = said_first(given, name);
-    let wrong = wrong.or("say so in the first line", says).edit(edit);
+    let wrong = said_first(wrong, body, given, name);
     if held || given.ty.has(&|one| matches!(one, Type::Iterator(_))) {
         wrong
     } else {
+        let (means, write) = own(changed.unwrap_or(name));
         wrong.or(means, write)
     }
 }

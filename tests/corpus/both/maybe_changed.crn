@@ -1,0 +1,119 @@
+"""What may be None can be changed for the caller, where the first line says so."""
+
+
+class Node:
+    value: int
+    next: Node | None = None
+
+
+class Small:
+    n: int
+
+
+class Other:
+    k: int
+
+
+class Big(Small):
+    more: int
+
+
+class Bag:
+    items: list[int] | None
+    last: Small | None
+
+    def add(mutable self, x: int):
+        if self.items is not None:
+            self.items.append(x)
+        match self.last:
+            case None:
+                pass
+            case one:
+                one.n += x
+
+
+def turned(mutable head: Node | None) -> Node | None:
+    before: Node | None = None
+    at = head
+    while at is not None:
+        rest = at.next
+        at.next = before
+        before = at
+        at = rest
+    return before
+
+
+def add(x: int, mutable xs: list[int] | None = None) -> int:
+    if xs is None:
+        return 0
+    xs.append(x)
+    return len(xs)
+
+
+def added(mutable xs: list[int] | None = None) -> int:
+    own = xs if xs is not None else []
+    own.append(9)
+    return len(own)
+
+
+def named(mutable found: dict[str, int] | None, mutable seen: set[str] | None, name: str):
+    if found is not None:
+        found[name] = len(name)
+    if (names := seen) is not None:
+        names.add(name)
+
+
+def raised(mutable one: Small | None):
+    if one is not None:
+        one.n += 1
+
+
+def passed_on(mutable one: Small | None):
+    raised(one)
+    assert one is not None
+    one.n *= 10
+
+
+def either(mutable one: Small | Other):
+    if isinstance(one, Small):
+        one.n = 7
+    else:
+        one.k = 8
+
+
+def main():
+    first = Node(1, Node(2, Node(3)))
+    head = turned(first)
+    while head is not None:
+        print(head.value)
+        head = head.next
+
+    xs = [1]
+    print(add(2, xs), add(3), add(4, None), xs)
+    print(added(xs), added(), xs)
+    found = {"a": 1}
+    seen = {"a"}
+    named(found, seen, "tea")
+    named(None, None, "tea")
+    print(found, "tea" in seen)
+
+    small = Small(1)
+    raised(small)
+    raised(None)
+    passed_on(small)
+    maybe: Small | None = small
+    raised(maybe)
+    print(small.n)
+    big = Big(1, 2)
+    raised(big)
+    print(big.n, big.more)
+
+    other = Other(1)
+    either(small)
+    either(other)
+    print(small.n, other.k)
+
+    bag = Bag(xs, small)
+    bag.add(5)
+    raised(bag.last)
+    print(xs, small.n)
