@@ -138,6 +138,10 @@ pub fn visit_stmt(line: &mut Stmt, visit: &mut impl VisitMut) {
             visit_expr(value, visit);
         }
 
+        StmtKind::Chain { targets, value } => {
+            visit_expr(value, visit);
+            targets.iter_mut().for_each(|t| visit_pattern(t, visit));
+        }
         StmtKind::Delete(value) | StmtKind::Value(value) => visit_expr(value, visit),
         StmtKind::Assert { condition, message } => {
             visit_expr(condition, visit);
@@ -190,7 +194,7 @@ fn visit_for(
 fn visit_with(items: &mut [WithItem], body: &mut [Stmt], visit: &mut impl VisitMut) {
     for item in items {
         visit_expr(&mut item.value, visit);
-        item.name.iter_mut().for_each(|n| visit.new_name(n));
+        item.target.iter_mut().for_each(|t| visit_pattern(t, visit));
     }
     body.iter_mut().for_each(|one| visit_stmt(one, visit));
 }

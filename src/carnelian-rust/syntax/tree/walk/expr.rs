@@ -144,6 +144,8 @@ fn visit_each(each: &mut Each, visit: &mut impl VisitMut) {
 pub fn visit_pattern(pattern: &mut Pattern, visit: &mut impl VisitMut) {
     match pattern {
         Pattern::Name(name) => visit.new_name(name),
+        Pattern::Place(place) => visit_expr(place, visit),
+        Pattern::Rest(inner) => visit_pattern(inner, visit),
         Pattern::Several(parts) => parts.iter_mut().for_each(|one| visit_pattern(one, visit)),
     }
 }

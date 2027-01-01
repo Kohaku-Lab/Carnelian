@@ -5,7 +5,7 @@
 
 use crate::source::Span;
 use crate::syntax::tree::{
-    Arg, Expr, ExprKind, Function, Item, Name, Rescue, Stmt, StmtKind, WithItem,
+    Arg, Expr, ExprKind, Function, Item, Name, Rescue, Stmt, StmtKind, Target, WithItem,
 };
 use crate::syntax::write_value;
 
@@ -102,12 +102,33 @@ fn in_lines(lines: &mut Vec<Stmt>, count: &mut usize) {
         if let StmtKind::If { branches, otherwise } = &mut line.kind {
             made.extend(bindings(branches, otherwise));
         }
+
         match line.kind {
             StmtKind::With { items, body } => made.extend(opened(&items, body, line.span, count)),
+            StmtKind::Chain { targets, value } => {
+                let name = saved("chain", value.span, count);
+                let kind = Target::Name(name.clone()).assign(value);
+                made.push(Stmt { kind, span: line.span });
+
+                for target in targets {
+                    made.extend(target.bind_input(named(&name)));
+                }
+            }
             _ => made.push(line),
         }
     }
     *lines = made;
+}
+
+/// A name for the single input to one or several destinations.
+fn saved(role: &str, span: Span, count: &mut usize) -> Name {
+    *count += 1;
+    Name { text: format!("{role}.item{count}"), span }
+}
+
+/// A read of the saved input.
+fn named(name: &Name) -> Expr {
+    Expr { kind: ExprKind::Name(name.text.clone()), span: name.span }
 }
 
 /// Puts a condition's assignment just before its test, within the preceding `else` for `elif`.
@@ -193,16 +214,28 @@ fn opened(items: &[WithItem], body: Vec<Stmt>, span: Span, count: &mut usize) ->
         Stmt { kind: value, span: at },
         Stmt { kind: StmtKind::Value(special(BEGIN)), span: at },
     ];
-    if let Some(name) = &first.name {
+
+    let mut bindings = Vec::new();
+    if let Some(target) = &first.target {
         lines[1].kind = StmtKind::Value(special(BEFORE));
-        let kind = StmtKind::Assign { name: name.clone(), ty: None, value: special(ENTERED) };
+        let name = match target {
+            Target::Name(n) => n.clone(),
+            _ => {
+                let name = saved("entered", target.span(), count);
+                bindings.extend(target.clone().bind_input(named(&name)));
+                name
+            }
+        };
+
+        let kind = Target::Name(name).assign(special(ENTERED));
         lines.push(Stmt { kind, span: at });
     }
 
     // The lines, and what comes after them.
     let finally = vec![Stmt { kind: StmtKind::Value(end_of(&first.value, held(end))), span: at }];
 
-    let body = opened(rest, body, span, count);
+    bindings.extend(opened(rest, body, span, count));
+    let body = bindings;
     let (handlers, otherwise) = (Vec::new(), Vec::new());
     lines.push(Stmt { kind: StmtKind::Try { body, handlers, otherwise, finally }, span });
     lines

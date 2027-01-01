@@ -164,13 +164,8 @@ pub struct Each {
     pub next: Option<Box<Each>>,
 }
 
-/// The names behind `for`.
-#[derive(Clone, Debug)]
-pub enum Pattern {
-    Name(Name),
-    /// `a, b`
-    Several(Vec<Pattern>),
-}
+/// The target behind `for`, including in a comprehension.
+pub type Pattern = crate::syntax::tree::Target;
 
 /// A piece of `f"..."`.
 #[derive(Clone, Debug)]

@@ -675,10 +675,8 @@
       "field": "targets",
       "shape": "delete list index (del xs[0])",
       "code": "def main():\n    xs = [10, 20, 30]\n    del xs[0]\n    print(xs)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "del xs[i] as pop without result is planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Delete.targets.list_slice",
@@ -706,10 +704,8 @@
       "field": "targets",
       "shape": "multiple delete targets (del a, b)",
       "code": "def main():\n    xs = [1, 2, 3]\n    del xs[0], xs[0]\n    print(xs)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "multi-target del statements are planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Assign.targets.name",
@@ -726,10 +722,8 @@
       "field": "targets",
       "shape": "multiple targets (a = b = 1)",
       "code": "def main():\n    a = b = 1\n    print(a, b)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "chained assignment targets are planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Assign.targets.attr",
@@ -854,10 +848,8 @@
       "field": "targets",
       "shape": "List unpacking target ([a, b] = [1, 2])",
       "code": "def main():\n    [a, b] = [1, 2]\n    print(a, b)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "list-shaped unpacking targets are planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Assign.targets.swap",
@@ -1187,10 +1179,8 @@
       "field": "target",
       "shape": "list target (for [a, b] in pairs)",
       "code": "def main():\n    for [a, b] in [(1, 2)]:\n        print(a, b)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "list-shaped loop targets are planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "For.target.starred",
@@ -1198,10 +1188,8 @@
       "field": "target",
       "shape": "starred target (for a, *rest in rows)",
       "code": "def main():\n    for a, *rest in [[1, 2, 3]]:\n        print(a, rest)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "starred loop unpacking targets are planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "For.target.attr",
@@ -1209,10 +1197,8 @@
       "field": "target",
       "shape": "attribute target (for p.x in [1, 2])",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\ndef main():\n    p = P(0, 0)\n    for p.x in [1, 2]:\n        pass\n    print(p.x)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "attribute loop targets are planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "For.orelse",
@@ -1416,10 +1402,8 @@
       "shape": "parenthesized multi-item with (Python 3.10+)",
       "code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(mutable self):\n        print(\"exit\")\n\ndef main():\n    with (\n        Ctx(1) as a,\n        Ctx(2) as b,\n    ):\n        print(a, b)\n",
       "py_code": "class Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(self, t, v, tb):\n        print(\"exit\")\n\ndef main():\n    with (\n        Ctx(1) as a,\n        Ctx(2) as b,\n    ):\n        print(a, b)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "parenthesized multi-item with headers are planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "With.as_tuple",
@@ -1428,10 +1412,8 @@
       "shape": "tuple unpacking target in as (with ctx as (a, b):)",
       "code": "class PairCtx:\n    def __enter__(self) -> tuple[int, int]:\n        return (1, 2)\n    def __exit__(mutable self):\n        pass\n\ndef main():\n    with PairCtx() as (a, b):\n        print(a, b)\n",
       "py_code": "class PairCtx:\n    def __enter__(self) -> tuple[int, int]:\n        return (1, 2)\n    def __exit__(self, t, v, tb):\n        pass\n\ndef main():\n    with PairCtx() as (a, b):\n        print(a, b)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "tuple unpacking in with-as targets is planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "With.as_attr",
@@ -1440,10 +1422,8 @@
       "shape": "attribute target in as (with ctx as p.x:)",
       "code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\nclass Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(mutable self):\n        print(\"exit\")\n\ndef main():\n    p = P(0, 0)\n    with Ctx(7) as p.x:\n        print(p.x)\n",
       "py_code": "class P:\n    x: int\n    y: int\n    def __init__(self, x: int, y: int):\n        self.x = x\n        self.y = y\n\nclass Ctx:\n    v: int\n    def __init__(self, v: int):\n        self.v = v\n    def __enter__(self) -> int:\n        return self.v\n    def __exit__(self, t, v, tb):\n        print(\"exit\")\n\ndef main():\n    p = P(0, 0)\n    with Ctx(7) as p.x:\n        print(p.x)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "A",
-      "why": "attribute targets in with-as are planned in batch A"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "AsyncWith.basic",

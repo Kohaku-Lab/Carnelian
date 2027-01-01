@@ -4,6 +4,7 @@ mod cases;
 mod declarations;
 mod parameters;
 mod statements;
+mod targets;
 mod types;
 mod values;
 mod walk;
@@ -15,6 +16,7 @@ pub use declarations::{
 };
 pub use parameters::Passing;
 pub use statements::{Handler, RustLine, Stmt, StmtKind, WithItem};
+pub use targets::Target;
 pub use types::{TypeForm, TypeName};
 pub use values::{
     Arg, Comparison, Comprehension, DictComprehension, Each, Expr, ExprKind, FormatPart, Lambda,

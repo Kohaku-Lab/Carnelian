@@ -18,7 +18,53 @@ pub struct Items {
     pub slots: Vec<Slot>,
 }
 
+/// A name for one input to a loop's assignment, distinct from every user name.
+struct PrivateItem(usize);
+
+impl tree::VisitMut for PrivateItem {
+    fn new_name(&mut self, name: &mut tree::Name) {
+        name.text = format!("each.{}.{}", self.0, name.text);
+    }
+}
+
 impl Checker {
+    /// Each item enters the same assignment as a value on a line, before any filters.
+    pub fn target_items(
+        &mut self,
+        target: &Pattern,
+        part: &Part,
+        expression: bool,
+    ) -> (Items, Vec<crate::program::Stmt>) {
+        if target.binds_names() {
+            return (self.items(target, part), Vec::new());
+        }
+        if expression {
+            for place in target.places() {
+                let why = "a comprehension cannot change a place outside it; use a for loop";
+                self.wrong(Kind::Type, place.span, why);
+            }
+        }
+
+        let span = target.span();
+        let mut input = part.names(span, &mut 0);
+        tree::visit_pattern(&mut input, &mut PrivateItem(span.start));
+        let mut items = self.items(&input, part);
+        for name in target.names() {
+            self.names.remove(&name.text);
+        }
+
+        let bindings = self.block(&target.clone().bind_input(input.place()));
+        items.vars = target
+            .names()
+            .into_iter()
+            .filter_map(|n| self.meaning(&n.text)?.place.root())
+            .collect();
+        if let Some(around) = self.loops.last_mut() {
+            around.items = items.vars.clone();
+        }
+        (items, bindings)
+    }
+
     /// Variables for the names behind `for`, each with an item of `part`.
     pub fn items(&mut self, target: &Pattern, part: &Part) -> Items {
         let mut found = Items::default();
@@ -77,6 +123,7 @@ impl Checker {
                 return Slot::One(var);
             }
             Pattern::Several(names) => names,
+            Pattern::Place(_) | Pattern::Rest(_) => return Slot::Several(Vec::new()),
         };
 
         let types = self.parts_for(names.len(), &place.ty, target.span());

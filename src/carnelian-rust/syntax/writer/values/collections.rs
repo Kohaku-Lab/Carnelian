@@ -58,17 +58,20 @@ fn each(one: &Each) -> String {
 pub fn pattern(one: &Pattern) -> String {
     let parts = match one {
         Pattern::Name(name) => return name.text.clone(),
+        Pattern::Place(place) => return value(place, 0),
+        Pattern::Rest(part) => return format!("*{}", pattern(part)),
         Pattern::Several(parts) => parts,
     };
 
     let parts: Vec<String> = parts
         .iter()
         .map(|part| match part {
-            Pattern::Name(name) => name.text.clone(),
             Pattern::Several(_) => format!("({})", pattern(part)),
+            _ => pattern(part),
         })
         .collect();
-    parts.join(", ")
+    let comma = if parts.len() == 1 { "," } else { "" };
+    format!("{}{comma}", parts.join(", "))
 }
 
 /// `of[from:to]` or `of[from:to:step]`.

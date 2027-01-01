@@ -128,6 +128,10 @@ impl Qualify<'_> {
                 self.new_name(name);
             }
             StmtKind::Unpack { target, value, .. } => self.unpacked(target, value),
+            StmtKind::Chain { targets, value } => {
+                self.values([value]);
+                targets.iter_mut().for_each(|t| visit_pattern(t, self));
+            }
 
             StmtKind::Function(inner) => {
                 self.new_name(&mut inner.name);
@@ -166,7 +170,7 @@ impl Qualify<'_> {
     fn held(&mut self, items: &mut [WithItem], body: &mut [Stmt]) {
         for item in items {
             self.values([&mut item.value]);
-            item.name.iter_mut().for_each(|name| self.new_name(name));
+            item.target.iter_mut().for_each(|t| visit_pattern(t, self));
         }
         self.block(body);
     }
