@@ -1,9 +1,10 @@
 //! The Rust name of a callable and the call with its arguments in their original order.
 
 use crate::form::plain::{count, Plain};
-use crate::form::rust::{Expr, Helper, StmtKind};
+use crate::form::questions::agree;
+use crate::form::rust::{printed, Expr, Helper, StmtKind};
 use crate::homes::{Home, Uses};
-use crate::imports::Receiver;
+use crate::imports::{Receiver, Shape};
 use crate::layout;
 use crate::program::{FileCall, RustCall, RustName};
 use crate::steps::{Does, Line, Slot, Step};
@@ -143,7 +144,17 @@ impl Plain<'_> {
                 return Expr::block(vec![self.at_hand(message)], log);
             }
         }
-        self.rust_call(call, args)
+        let made = self.rust_call(call, args);
+
+        // What it gives is known by its own signature.
+        let name = match &made {
+            Expr::Call { function, .. } => function.clone(),
+            Expr::Method { name, .. } => format!(".{}", printed(name)),
+            _ => return made,
+        };
+        let is_text = call.gives == Shape::OwnText && !call.raises && !call.is_async;
+        agree(&mut self.told.texts, name, is_text);
+        made
     }
 
     /// A registration taking a named function by value.

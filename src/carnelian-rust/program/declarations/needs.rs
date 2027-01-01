@@ -80,7 +80,7 @@ pub struct Needs {
     pub retained: BTreeSet<String>,
     pub iterator_callers: BTreeMap<String, BTreeSet<String>>,
     pub copies_deeply: bool,
-    /// An error says what `repr` gives.
+    /// Somebody asks for the `repr` of an error, also of one in something else, or an error says it itself.
     pub says_errors: bool,
     /// An object may be in itself.
     pub goes_round: bool,

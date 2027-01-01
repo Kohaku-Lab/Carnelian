@@ -84,7 +84,7 @@ fn error_impls(one: &Struct, params: &str, names: &str, upper: bool) -> String {
 impl {name} {{
 {allow}    pub fn new({params}) -> Self {{
         Self {{ {names} }}
-    }}{}
+    }}{}{}
 }}
 
 impl std::fmt::Display for {name} {{
@@ -95,6 +95,7 @@ impl std::fmt::Display for {name} {{
 
 impl std::error::Error for {name} {{{}}}",
         because(one),
+        named(one),
         shown(one),
         source(one)
     )
@@ -146,6 +147,38 @@ fn shown(one: &Struct) -> String {
         );
     }
 
+    let (template, values) = holds(one);
+    format!("write!(out, {template}{values})")
+}
+
+/// What `repr` gives of an error that `str` shows in another way.
+fn named(one: &Struct) -> String {
+    if !one.error.is_named {
+        return String::new();
+    }
+
+    let (template, values) = match one.fields.as_slice() {
+        // Nobody wrote a name for the only text that it has.
+        [field] if field.written == "message" => {
+            let text = format!("crn::repr(&self.{})", field.name);
+            (format!("\"{}({{}})\"", one.written), format!(", {text}"))
+        }
+        _ => holds(one),
+    };
+    format!(
+        "
+
+    /// What `repr` gives.
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn __named(&self) -> String {{
+        format!({template}{values})
+    }}"
+    )
+}
+
+/// The template with the name of an error and what it holds, and the values for that.
+fn holds(one: &Struct) -> (String, String) {
     let mut holds = Vec::new();
     let mut values = String::new();
 
@@ -161,5 +194,5 @@ fn shown(one: &Struct) -> String {
         }
     }
 
-    format!("write!(out, \"{name}({})\"{values})", holds.join(", "))
+    (format!("\"{}({})\"", one.written, holds.join(", ")), values)
 }

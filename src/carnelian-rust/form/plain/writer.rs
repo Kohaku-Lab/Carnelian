@@ -5,25 +5,18 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::diagnostics::Diagnostic;
 use crate::form::declarations::Errors;
 use crate::form::loops::Sources;
+use crate::form::plain::copies::Told;
 use crate::form::plain::flow::{Frame, Raises};
 use crate::form::plain::variables::is_value;
 use crate::form::plain::variables::{anywhere, changing, unread, Begins, How, Names};
 use crate::form::plain::Places;
-use crate::form::rust::{self, Copy, Expr, Helper, Scan, Stmt, StmtKind};
+use crate::form::rust::{self, Expr, Helper, Stmt, StmtKind};
 use crate::form::updates::Updates;
 use crate::homes::{From, Home, Homes, Reach};
 use crate::layout;
 use crate::program::{Function, Program};
 use crate::source::Span;
 use crate::steps::{ends, Body, Slot};
-
-/// What the lines of a function copy, how often they ask for that, and where they look for a character.
-#[derive(Default)]
-pub struct Told {
-    pub copies: Vec<Copy>,
-    pub clones: usize,
-    pub scans: Vec<Scan>,
-}
 
 /// The lines of one function, with all that is known about its slots.
 pub struct Plain<'a> {

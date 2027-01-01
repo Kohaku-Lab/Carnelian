@@ -1,0 +1,81 @@
+"""An error inside of something else is written as the one that it is."""
+
+
+class In(Exception):
+    tags: list[int]
+
+
+class In2(In):
+    k: int
+
+
+class In3(In2):
+    z: str
+
+    def __str__(self) -> str:
+        return "three"
+
+
+class Said(Exception):
+    a: int
+
+    def __str__(self) -> str:
+        return "text"
+
+
+class Own(Said):
+    def __repr__(self) -> str:
+        return "<own>"
+
+
+class Pet:
+    name: str
+    bad: list[In]
+    last: Said | None
+
+
+class Out(Exception):
+    inner: In
+    many: list[In]
+    named: dict[str, In]
+    maybe: In | None
+    said: Said | None
+    pet: Pet
+
+
+def one(n: int) raise In:
+    if n == 0:
+        raise In([0])
+    if n == 1:
+        raise In2([1], 2)
+    raise In3([2], 3, "z")
+
+
+def two(n: int) raise Said:
+    if n == 1:
+        raise Own(1)
+    raise Said(n)
+
+
+def out(n: int) raise Out:
+    try:
+        one(n)
+    except In as e:
+        try:
+            two(n)
+        except Said as s:
+            raise Out(e, [e], {"a": e}, e, s, Pet("p", [e, e], s))
+
+
+def main():
+    for n in range(3):
+        try:
+            out(n)
+        except Out as e:
+            print(e)
+            print(repr(e) == str(e), e.pet.name)
+            print(repr(e.inner), str(e.inner), f"{e.inner!r}")
+        try:
+            two(n)
+        except Said as e:
+            print(repr(e), f"{e!r}", e)

@@ -1,6 +1,7 @@
 //! Texts and templates with values in them.
 
 mod converting;
+mod errors;
 mod templates;
 
 use std::collections::HashSet;
@@ -27,9 +28,12 @@ impl Checker {
                     let repr = *repr || debug.is_some() && spec.is_none();
                     let value = self.value(value);
                     let value = if repr { value } else { self.as_text(value) };
-                    if !repr || value.ty != Type::None {
-                        self.need_text(&value);
+                    match repr {
+                        true if value.ty == Type::None => {}
+                        true => self.need_repr(&value),
+                        false => self.need_text(&value),
                     }
+
                     let spec = self.spec(spec.as_deref().unwrap_or(""), &value, repr);
                     pieces.push(Piece::Value { value, spec: Box::new(spec) });
                 }
@@ -79,16 +83,16 @@ impl Checker {
 
     /// Whether a value of this type can be written as text. An error is raised, and not written.
     pub fn can_show(&self, ty: &Type) -> bool {
-        self.shows(ty, &mut Vec::new())
+        self.shows(ty, false, &mut Vec::new())
     }
 
-    /// The same, where the enums in `seen` are looked into already.
-    fn shows(&self, ty: &Type, seen: &mut Vec<String>) -> bool {
+    /// The same, where the enums in `seen` are looked into already, and `errors` have one.
+    pub(super) fn shows(&self, ty: &Type, errors: bool, seen: &mut Vec<String>) -> bool {
         match ty {
-            Type::Maybe(inner) | Type::Own(inner) => self.shows(inner, seen),
-            Type::List(item) | Type::Set(item) => self.shows(item, seen),
+            Type::Maybe(inner) | Type::Own(inner) => self.shows(inner, errors, seen),
+            Type::List(item) | Type::Set(item) => self.shows(item, errors, seen),
             Type::Tuple(parts) => {
-                parts.iter().all(|part| *part == Type::None || self.shows(part, seen))
+                parts.iter().all(|part| *part == Type::None || self.shows(part, errors, seen))
             }
             Type::Sized(_) | Type::Distinct(..) | Type::Bytes => true,
 
@@ -97,10 +101,12 @@ impl Checker {
                 seen.push(one.name.clone());
                 let heads = self.variants.get(&one.name).into_iter().flatten();
                 let mut parts = heads.flat_map(|(_, head)| &head.params);
-                parts.all(|part| self.shows(&part.ty, seen))
+                parts.all(|part| self.shows(&part.ty, errors, seen))
             }
 
-            Type::Dict(key, value) => self.shows(key, seen) && self.shows(value, seen),
+            Type::Dict(key, value) => {
+                self.shows(key, errors, seen) && self.shows(value, errors, seen)
+            }
             Type::Class(name, _) if name.path == Type::TEMPLATE => false,
             Type::Class(name, _) if self.says(name).repr || seen.contains(&name.path) => true,
             Type::Class(name, _) => {
@@ -113,9 +119,9 @@ impl Checker {
                 let mut fields = fields.map(|one| (&one.name, self.inside(ty, &one.ty)));
                 let is_shown = |(field, ty): (&String, Type)| {
                     (!generic_near || is_public(field) || !has_private_type(&ty))
-                        && self.shows(&ty, seen)
+                        && self.shows(&ty, errors, seen)
                 };
-                !name.is_error && fields.all(is_shown)
+                (errors || !name.is_error) && fields.all(is_shown)
             }
 
             Type::Param(one) => one.can.text,

@@ -87,6 +87,9 @@ def as_exception(one: type) -> type:
     shown.is_made = True
     if names and names != ["message"] and not says:
         one.__str__ = shown
+    own = any("__repr__" in vars(of) and not hasattr(of.__repr__, "is_made") for of in line)
+    if names and names != ["message"] and not own:
+        one.__repr__ = shown
     one.__init__ = make
     return one
 

@@ -3,8 +3,9 @@
 use std::collections::HashSet;
 
 use crate::form::plain::Plain;
+use crate::form::questions::texts::Texts;
 use crate::homes::{Home, Layer};
-use crate::layout::{self, data_name, handle_name, method_name};
+use crate::layout::{data_name, handle_name};
 use crate::program::Program;
 use crate::steps::{Body, Does, Kind, Line, Slot, Step};
 use crate::types::Type;
@@ -32,8 +33,8 @@ pub struct Known {
     pub copied: HashSet<String>,
     /// The names of what nobody changes as long as they are there.
     pub fixed: HashSet<String>,
-    /// The functions and methods of the program that give a text of their own.
-    pub texts: HashSet<String>,
+    /// The functions and methods that give a text of their own.
+    pub texts: Texts,
 }
 
 impl Known {
@@ -81,36 +82,9 @@ impl Known {
                 known.quiet.insert(name);
             }
         }
-        (known.fixed, known.texts) = (fixed(plain), texts(plain));
+        (known.fixed, known.texts) = (fixed(plain), Texts::new(plain));
         known
     }
-}
-
-/// The functions that give a text of their own, where nothing else that is called here has the same name.
-fn texts(plain: &Plain<'_>) -> HashSet<String> {
-    let all = plain.program.all_functions().map(|(one, class)| {
-        let name = if class.is_some() { method_name(&one.name) } else { layout::name(&one.name) };
-        let is_text = one.gives == Type::Str && one.lent.is_none() && !one.yields && !one.is_async;
-        (name, is_text)
-    });
-    let (texts, others): (Vec<_>, Vec<_>) = all.partition(|(_, is_text)| *is_text);
-
-    let mut names: HashSet<String> = texts.into_iter().map(|(name, _)| name).collect();
-    others.iter().for_each(|(name, _)| _ = names.remove(name));
-    plain.body.lines.iter().for_each(|line| without_foreign(line, &mut names));
-    names
-}
-
-/// Leaves out the names of what a line calls of a crate.
-fn without_foreign(line: &Line, names: &mut HashSet<String>) {
-    if let Step::Call { does, .. } | Step::Try { does, .. } = &line.step {
-        if let Does::Crate(call) = does.itself() {
-            let name = format!("{:?}", call.name);
-            names.retain(|one| !name.contains(one.as_str()));
-        }
-    }
-    let below = line.step.below().into_iter().flatten();
-    below.for_each(|line| without_foreign(line, names));
 }
 
 /// The names of what nobody changes, where no other slot has the same one.
