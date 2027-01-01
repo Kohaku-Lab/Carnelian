@@ -29,7 +29,7 @@ const VARIANTS: &str = include_str!("../sources/pickling/variants.rs");
 /// Writes the methods of a class that `pickle` calls.
 pub fn class_methods(out: &mut Rust, one: &PyClass) {
     out.line(0, "", None);
-    out.line(2, &filled(CLASS, &[("TYPE", &one.name)]), Some(one.span));
+    out.line(2, &filled(CLASS, &[("AT", AT), ("TYPE", &one.name)]), Some(one.span));
 }
 
 /// Writes how the fields of a class go, and how an object is made of them again.
@@ -117,7 +117,7 @@ pub fn enum_parts(one: &PyEnum, known: &Known) -> (String, String) {
     };
     let places = [("AT", AT), ("ENUM", name), ("PYTHON", python), ("USES", &uses)];
     let (methods, variants) = (filled(ENUM, &places), filled(VARIANTS, &places));
-    (methods.replace("{BACK}", &backs), variants.replace("{OUT}", &outs))
+    (methods, variants.replace("{OUT}", &outs).replace("{BACK}", &backs))
 }
 
 /// The fields of something as `pickle` gets them, and as they come back.

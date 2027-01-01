@@ -15,4 +15,4 @@ mod leaving;
 
 pub use back::*;
 pub use kept::Kept;
-pub use leaving::{Leaving, SHARED, WHOLE};
+pub use leaving::{Again, Leaving, PARTS, SHARED, WHOLE};

@@ -145,18 +145,20 @@ keeps them until it is done.
 - A static method `__crn_unpickle` of each class does all steps back, as `pickle` has to find it by a name that can be
   imported. It checks the names of the fields, their number and types. The stub does not mention it.
 - An enum has no pointer. Its value goes as the name of the variant and the parts, with a `Kept` of its own in
-  something else, which notes the way but is not shared. A union goes as the name of its type and the value.
+  something else, which is not shared. It has a copy of the value. A union goes as the name of its type and the value.
 - A value of `std` cannot change, so it goes as the one of Python.
 - Something right inside of another object has no pointer either. It goes among the fields of that one (`crn_parts`).
-- A `Kept` notes what led to it first. One that leads back to one of those is refused; otherwise `pickle` would go round
-  until Python stops it.
+- The steps are `whole`, `shared` and `parts`. The names of fields stand apart from them, so a field may have any name.
+- `pickle` asks a `Kept` once for its parts. When somebody asks again, the `Kept` looks whether it can be reached from
+  what is in it now, and refuses the circle. Otherwise another pickler asked, or another thread. Nothing is noted about
+  the way to a `Kept`, which differs from one pickler to the next.
 
 `backend/python/pickling/` writes the fields by their types. What has no pointer goes by `ToPython` and `FromPython`, so a
 type that can cross the boundary can be pickled.
 
 `pickle` also needs the module of a class. `add_to` takes the name of the extension module. The library of
-`allow_imports()` has a module for each file, and `importing.py` names all in it after the place where Python finds the
-file, also for a file that nobody imported yet.
+`allow_imports()` has a module for each file, and `importing.py` names all in it after the module that was imported,
+which may be a link to the file. A file that nobody imported yet has a name by its place beside that one.
 
 ## The lock of Python
 
