@@ -219,16 +219,19 @@ fn imported(out: &mut Rust, one: &Binding) {
         (own, others) => own.or(others),
     };
 
+    // Who walks through the errors before one asks for each without those before it.
+    let history = if one.contexts { "history" } else { "true" };
     for error in one.near.iter().filter(|error| error.is_error) {
         out.line(2, &format!("if error.is::<{}>() {{", error.rust), None);
         if let Some(found) = &found {
             let cause = format!("let cause = error.source().and_then(|error| {found});");
             out.line(3, &cause, None);
 
-            let made = format!("return {}::__caused(py, error, cause, true);", error.binding);
+            let made = format!("return {}::__caused(py, error, cause, {history});", error.binding);
             out.line(3, &made, None);
         } else {
-            out.line(3, &format!("return {}::raised(py, error);", error.binding), None);
+            let made = format!("return {}::__caused(py, error, None, {history});", error.binding);
+            out.line(3, &made, None);
         }
         out.line(2, "}", None);
     }

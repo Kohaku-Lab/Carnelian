@@ -255,6 +255,114 @@ def test_a_cause_that_is_a_value_keeps_its_class(tmp_path: Path):
     ]
 
 
+# Each file closes something with an error of its own while another error is under way.
+CLOSES = """from .FROM import run_LESS, LESS
+
+export NAME, run_NAME to python
+
+
+class NAME(Exception):
+    def __str__(self) -> str:
+        print("text of NAME")
+        return "NAME"
+
+
+class Gate:
+    def __enter__(self) -> Gate:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None) raise NAME:
+        raise NAME()
+
+
+def run_NAME() raise NAME, RAISES:
+    with Gate():
+        run_LESS() or raise
+"""
+
+FIRST = """export A, run_A to python
+
+
+class A(Exception):
+    def __str__(self) -> str:
+        print("text of A")
+        return "A"
+
+
+def run_A() raise A:
+    raise A()
+"""
+
+USE_CLOSES = """import carnelian
+
+carnelian.allow_imports()
+import a, b, c, d
+
+try:
+    d.run_D()
+except d.D as error:
+    one, seen = error, []
+    while one is not None:
+        seen.append(type(one).__name__)
+        one = one.__context__
+    print(seen)
+"""
+
+
+def test_errors_before_one_are_asked_for_their_text_once(tmp_path: Path):
+    """Each of them is from another file."""
+    files = {"a": FIRST}
+    for name, less, raises in [("B", "A", "A"), ("C", "B", "B, A"), ("D", "C", "C, B, A")]:
+        text = CLOSES.replace("NAME", name).replace("LESS", less).replace("RAISES", raises)
+        others = "".join(f"from .{one.lower()} import {one}\n" for one in raises.split(", ")[1:])
+        files[name.lower()] = others + text.replace("FROM", less.lower())
+    write(tmp_path, files)
+    said = [f"text of {name}" for name in "DCBA"]
+    assert used(tmp_path, USE_CLOSES) == [*said, "['D', 'C', 'B', 'A']"]
+
+
+# The file that closes with an `IoError` has nothing for Python. The other knows no `ParseError`.
+LOW = """class Gate:
+    def __enter__(self) -> Gate:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None) raise IoError:
+        with (open("not/there.txt") or raise) as file:
+            pass
+
+
+def go() raise IoError, ParseError:
+    with Gate():
+        _ = int("nope") or raise
+"""
+
+HIGH = """from .low import go
+
+export run to python
+
+
+def run() raise IoError, ParseError:
+    go() or raise
+"""
+
+USE_HIGH = """import carnelian
+
+carnelian.allow_imports()
+import high
+
+try:
+    high.run()
+except OSError as error:
+    print(type(error).__name__, type(error.__context__).__name__)
+"""
+
+
+def test_an_error_before_one_of_the_system_keeps_its_class(tmp_path: Path):
+    """Another file says what became of the number."""
+    write(tmp_path, {"low": LOW, "high": HIGH})
+    assert used(tmp_path, USE_HIGH) == ["FileNotFoundError ValueError"]
+
+
 GATE = """from .base import Bad
 
 

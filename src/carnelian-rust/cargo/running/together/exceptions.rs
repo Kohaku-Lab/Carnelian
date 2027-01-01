@@ -21,13 +21,15 @@ pub struct Exceptions {
 }
 
 impl Exceptions {
-    /// Notes whether a file has an error that Python has, or gives one of the language or its library as a cause.
+    /// Notes whether a file has an error that Python has, or gives one of the language or its library as a cause
+    /// or as one before another.
     pub fn note(&mut self, program: &Program, here: &Path) {
         let has_own = program.classes.iter().any(|one| one.is_error && one.is_python);
 
         // Every binding knows an `IoError`.
         let is_known = |name: &String| name != "IoError" && python_exception(name).is_some();
-        let gives = program.causes.edges.values().flatten().any(is_known);
+        let gives = program.causes.edges.values().flatten().chain(&program.causes.before_io);
+        let gives = gives.into_iter().any(is_known);
         if has_own || gives {
             self.knows.insert(norm_path(here));
         }
