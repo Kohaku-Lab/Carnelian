@@ -64,6 +64,9 @@ may be where those fifteen began.
 - Some signatures cannot be written in Carnelian, such as those with unusual bounds. The message names the reason.
 - A value that borrows from another one, such as a `regex::Match`, cannot be stored or returned.
 
+Of 2,778 public functions and methods in fifteen common crates, 1,972 (71%) have at least one call that compiles. That does not
+mean that they take every type that Rust lets them take. [Each crate by itself](../rust/README.md#how-much-of-a-crate).
+
 [When a crate does not fit](../rust/when-stuck.md) shows the ways around.
 
 ## Threads
