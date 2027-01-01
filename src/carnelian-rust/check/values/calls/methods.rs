@@ -173,29 +173,15 @@ impl Checker {
         let Some(args) = self.method_args(method, &of.ty, &form, name, args) else {
             return (ExprKind::Broken, form.gives);
         };
+        if matches!(method, Method::StartsWith | Method::EndsWith) {
+            if let Type::Tuple(items) = &args[0].ty {
+                return self.affixes(method, of, args[0].clone(), items.len());
+            }
+        }
         self.infer_method(&of, method, &args, &mut form.gives, before);
 
-        let item = match &of.ty {
-            Type::List(item) => Some(&**item),
-            Type::Tuple(parts) => parts.first(),
-            _ => None,
-        };
-        let compares = matches!(method, Method::Index | Method::Count | Method::Remove);
-        if let Some(item) = item.filter(|_| compares) {
-            self.asks(item, Ask::Compared, name.span);
-            if !self.has_equal(item) {
-                let message = format!("`{}` needs items that can be compared with `==`", name.text);
-
-                match item {
-                    Type::Param(one) => self.wrong_type(
-                        name.span,
-                        message,
-                        "say that it can",
-                        format!("[{}: Equal]", one.name),
-                    ),
-                    _ => self.wrong(Kind::Type, name.span, message),
-                }
-            }
+        if matches!(method, Method::Index | Method::Count | Method::Remove) {
+            self.comparable_items(&of.ty, name);
         }
 
         self.changed_receiver(method, &of);
@@ -208,6 +194,30 @@ impl Checker {
         // Not all bytes are a text.
         let made = Expr { kind, ty: form.gives, span };
         self.handled(made, &["ParseError".to_owned()], &format!("{written}.decode()"))
+    }
+
+    /// A search for an item requires equality on the item type.
+    fn comparable_items(&mut self, ty: &Type, name: &tree::Name) {
+        let item = match ty {
+            Type::List(item) => &**item,
+            Type::Tuple(parts) if !parts.is_empty() => &parts[0],
+            _ => return,
+        };
+        self.asks(item, Ask::Compared, name.span);
+        if self.has_equal(item) {
+            return;
+        }
+
+        let message = format!("`{}` needs items that can be compared with `==`", name.text);
+        match item {
+            Type::Param(one) => self.wrong_type(
+                name.span,
+                message,
+                "say that it can",
+                format!("[{}: Equal]", one.name),
+            ),
+            _ => self.wrong(Kind::Type, name.span, message),
+        }
     }
 
     /// A repair for Rust extraction methods on optional or fallible calls.

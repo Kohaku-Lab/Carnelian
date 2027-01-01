@@ -33,6 +33,9 @@ and trailing zeros. `E` and `G` use uppercase letters.
 `text.replace(old, new, count)` replaces at most `count` non-overlapping matches from the left in `str`
 or `bytes`. A negative count replaces every match. `"aaa".replace("a", "b", 2)` gives `"bba"`.
 
+`name.endswith((".jpg", ".png"))` checks either suffix. `startswith` also accepts a tuple of choices.
+All the choices must be strings for `str`, or byte strings for `bytes`.
+
 | Task | Methods |
 |---|---|
 | Split or replace | `split`, `splitlines`, `chars`, `replace`, `strip`, `removeprefix`, `removesuffix` |
