@@ -94,6 +94,11 @@ impl Checker {
                 }
             }
 
+            Type::Rust(one) if ask == Ask::Copied => {
+                for part in self.apart_parts(one).unwrap_or_default() {
+                    self.asked_in(part, ask, seen);
+                }
+            }
             Type::Any(name) if ask == Ask::Copied => {
                 seen.insert(name.clone());
             }

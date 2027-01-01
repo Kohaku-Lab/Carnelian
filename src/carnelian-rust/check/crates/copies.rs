@@ -7,12 +7,14 @@ use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Program, Role, RustCall};
 use crate::source::Span;
 use crate::syntax::tree::{Item, Module};
-use crate::types::Type;
+use crate::types::{Foreign, Type};
 
 impl Checker {
     /// A direct crate value uses its own Clone implementation, including for shared handles.
     pub fn check_clone(&mut self, ty: &Type, span: Span) {
         let Type::Rust(one) = ty else { return self.copies_deeply(ty, span) };
+        // This module requests copy support even if the call uses the crate's own implementation.
+        self.copied_types.entry(self.at.clone()).or_default();
         if !one.is_clone && !one.is_copy {
             let why = format!("`clone` cannot copy `{ty}`: it does not implement Rust's `Clone`; use the original or make another value");
             self.wrong(Kind::Type, span, why);
@@ -33,13 +35,38 @@ impl Checker {
     /// Follow stored values and generic copy bounds, but not callback signatures or opaque type arguments.
     pub fn without_apart<'a>(&self, ty: &'a Type) -> Option<&'a Type> {
         match ty {
-            Type::Rust(_) if !self.has_rust_trait(ty, "carnelian_std::Apart") => Some(ty),
+            Type::Rust(one) => match self.apart_parts(one) {
+                Some(parts) => parts.iter().find_map(|part| self.without_apart(part)),
+                None if self.has_rust_trait(ty, "carnelian_std::Apart") => None,
+                None => Some(ty),
+            },
+
             Type::Own(t) | Type::Maybe(t) | Type::List(t) | Type::Set(t) | Type::Distinct(_, t) => {
                 self.without_apart(t)
             }
             Type::Dict(k, v) => self.without_apart(k).or_else(|| self.without_apart(v)),
             Type::Tuple(parts) | Type::Class(_, parts) => {
                 parts.iter().find_map(|p| self.without_apart(p))
+            }
+            _ => None,
+        }
+    }
+
+    /// Inputs to the library's Apart implementations, for both bounds and class dependencies.
+    pub fn apart_parts<'a>(&self, one: &'a Foreign) -> Option<&'a [Type]> {
+        let args = one.args.as_slice();
+        match (one.path.as_str(), args) {
+            ("std::string::String", []) => Some(args),
+            ("std::vec::Vec" | "std::option::Option" | "std::boxed::Box", [_]) => Some(args),
+            ("std::rc::Rc", [Type::Rust(cell)])
+                if cell.path == "std::cell::RefCell" && cell.args.len() == 1 =>
+            {
+                Some(&cell.args)
+            }
+
+            ("std::collections::HashMap", [key, _]) => {
+                let hashes = self.has_rust_trait(key, "std::hash::Hash");
+                (hashes && self.has_rust_trait(key, "std::cmp::Eq")).then_some(args)
             }
             _ => None,
         }
