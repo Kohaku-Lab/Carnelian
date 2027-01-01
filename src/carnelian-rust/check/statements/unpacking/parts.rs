@@ -38,10 +38,17 @@ impl Checker {
     }
 
     /// Separate inputs keep their own expected types and may name borrowed parts directly.
-    /// Only a suffix that cannot act, fail or see earlier writes may follow a publication.
+    /// Fresh block locals have no earlier observers, even on an exceptional exit.
     fn give_names(&mut self, pairs: Vec<(tree::Name, &tree::Expr)>) -> Vec<StmtKind> {
+        // A name carried around a loop or declared for a join already has a binding.
+        // Earlier closures cannot capture new slots; named_parts excludes reads in the inputs.
+        let fresh = pairs.iter().all(|(name, _)| !self.names.contains_key(&name.text));
         let mut writes: Vec<_> =
             pairs.into_iter().map(|(name, v)| self.assign(&name, None, v)).collect();
+        if fresh && writes.iter().all(|s| matches!(s, StmtKind::Set { is_first: true, .. })) {
+            return writes;
+        }
+
         let last = writes.iter().rposition(|line| match line {
             StmtKind::Set { value, .. } => value.may_act_or_stop(),
             _ => true,

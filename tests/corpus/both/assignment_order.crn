@@ -20,7 +20,31 @@ def exchange(mutable rows: view list[own Row]):
     rows[at(0)], rows[at(1)] = rows[at(1)], rows[at(0)]
 
 
+def revisited():
+    before, after = 7, 8
+    for text in ["1", "bad"]:
+        try:
+            before, after = before_next(text), int(text)
+        except ParseError:
+            print(before, after)
+        finally:
+            print(before, after)
+
+    for choice in [True, False]:
+        match choice:
+            case True:
+                left, right = at(1), at(2)
+            case False:
+                left, right = at(3), at(4)
+        print(left, right)
+
+
+def before_next(text: str) -> int:
+    return len(text)
+
+
 def main():
+    revisited()
     a = 7
     b = 2
     try:
