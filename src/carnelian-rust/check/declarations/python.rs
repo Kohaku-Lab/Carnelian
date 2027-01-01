@@ -221,6 +221,8 @@ impl Checker {
     /// Checks that Python may use every class in a type.
     fn goes_to_python(&mut self, ty: &Type, span: Span) {
         let ty = ty.held();
+        self.separate_keys(ty, span);
+
         match ty {
             Type::List(item) if **item == Type::Sized(Size::U8) => {
                 let message = "Python has the same for this as for bytes".to_owned();
@@ -233,9 +235,11 @@ impl Checker {
                 self.goes_to_python(key, span);
                 self.goes_to_python(value, span);
             }
+
             Type::Enum(one) if !one.members.is_empty() => {
-                let message = format!("Python cannot take or return {ty}");
-                self.wrong_type(span, message, "use one type", one.members[0].to_string());
+                if self.separate(&one.members, span) {
+                    one.members.iter().for_each(|part| self.goes_to_python(part, span));
+                }
             }
             Type::Enum(one) => self.is_marked(&one.name, span),
 
@@ -267,7 +271,7 @@ impl Checker {
             let why = "Template cannot cross the Python boundary".to_owned();
             return self.wrong_type(span, why, "make the template inside", "t\"...\"".to_owned());
         }
-        if self.pythons.contains(name) {
+        if self.pythons.contains(name) || crate::stdlib::python_value(name).is_some() {
             return;
         }
         if is_of_project(name) {

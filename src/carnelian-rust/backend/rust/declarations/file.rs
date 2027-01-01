@@ -154,6 +154,9 @@ fn types(out: &mut Rust, module: &Module) {
         out.line(0, "", None);
         if let Some(union) = &one.union {
             super::unions::write(out, one, union, has_open_text);
+            if union.from.is_none() && module.needs.copies_deeply && one.is_copied {
+                super::classes::apart::of_enum(out, one);
+            }
         } else {
             enumeration(out, one);
 

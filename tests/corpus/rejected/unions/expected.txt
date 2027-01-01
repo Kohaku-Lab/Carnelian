@@ -46,8 +46,8 @@ main.crn:43:8: type: test whether int | str | None has a value
    |        ^
    = ask for it: x is not None
 
-main.crn:47:16: type: Python cannot take or return int | str
+main.crn:47:16: type: Python cannot tell `int` and `bigint` apart here
    |
-47 | def outside(x: int | str):
+47 | def outside(x: int | bigint):
    |                ^^^
-   = use one type: int
+   = export separate functions, each with one type: bigint
