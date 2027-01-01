@@ -2,50 +2,39 @@
 
 <p>
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/through-tall-dark.svg">
-  <source media="(max-width: 600px)" srcset="../pictures/through-tall-light.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="../pictures/through-dark.svg">
-  <img src="../pictures/through-light.svg" width="100%" alt="One line, player.hp += 5, on its way through the compiler. The check says what each name is. The steps say what happens, in order. Homes says how each thing is held. Then the Rust is written. What is wrong ends as a message at the check.">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/compiler-tall-dark.svg">
+  <source media="(max-width: 600px)" srcset="../pictures/compiler-tall-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../pictures/compiler-dark.svg">
+  <img src="../pictures/compiler-light.svg" width="100%" alt="The compiler in two levels. Outside, carnelian reads a program and the signatures of Rust crates and writes Rust, and cargo builds a program, a crate, a Python module or WebAssembly. Inside are six stages, syntax, check, steps, homes, form and backend, each with its parts, and the tables they look things up in.">
 </picture>
 </p>
 
-A `.crn` file passes these stages. Each is a module of `src/carnelian-rust/`, and one may use only those above it in the
-table (`tests/compiler/layers.rs`).
+Each stage is a module of `src/carnelian-rust/`, and one may use only those above it in the table
+(`tests/compiler/layers.rs`). `lib.rs` lists all of them in that order, from the bottom to the top.
 
-What happens to one function:
+### One function
 
-```mermaid
-flowchart TD
-    text["the text"] -->|syntax| tree["a tree"]
-    tree -->|check| program["names and types are settled"]
-    program -->|steps| steps["what is done, in order"]
-    steps -->|homes| homes["pointer, borrow or the object itself,<br/>for each value"]
-    homes -->|form| form["a small tree of Rust"]
-    form -->|backend| rust["Rust, the binding for Python, the stub"]
-    tree -.->|a broken rule| wrong["a message"]
-    homes -.->|view, own or mutable<br/>does not hold| wrong
-```
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/function-tall-dark.svg">
+  <source media="(max-width: 600px)" srcset="../pictures/function-tall-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../pictures/function-dark.svg">
+  <img src="../pictures/function-light.svg" width="100%" alt="The function heal as each stage hands it on: three lines, their types, sixteen steps, how each thing is held, a line of Rust for each step, and the same as a for loop of four lines. A text in the place of 5 ends with a message at the check, and a missing mutable at homes.">
+</picture>
+</p>
 
-The modules stand in four groups. What is further right uses what is further left:
+### What stands between the stages
 
-```mermaid
-flowchart LR
-    subgraph read["reads"]
-        r["source, diagnostics,<br/>syntax"]
-    end
-    subgraph know["knows"]
-        k["stdlib, types, imports,<br/>contracts, program"]
-    end
-    subgraph decide["decides"]
-        d["check, steps,<br/>homes"]
-    end
-    subgraph write["writes"]
-        w["layout, form,<br/>backend"]
-    end
-    read --> know --> decide --> write --> use(["cargo, serve, cli"])
-```
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/data-tall-dark.svg">
+  <source media="(max-width: 600px)" srcset="../pictures/data-tall-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../pictures/data-dark.svg">
+  <img src="../pictures/data-light.svg" width="100%" alt="What stands between the stages: the steps of a function, the places they name, the contract of each operation, and the kinds, which say how a thing goes to a step.">
+</picture>
+</p>
 
-Inside a group, too, one may use only those before it. `lib.rs` lists all of them in that order, from the bottom to the top.
+### All modules
 
 | Module | Takes | Gives | It decides |
 |---|---|---|---|

@@ -75,6 +75,19 @@ the table for that. Its `None` means that this kind does not do here, and then a
 
 ## How a guess is made
 
+```mermaid
+flowchart TD
+    slot["a slot"] --> word{"does the first line<br/>say how it is had?"}
+    word -->|"view, own"| said["as it says"]
+    word -->|no| value{"does it ever<br/>change?"}
+    value -->|no| copy["Value"]
+    value -->|yes| guess["guess what costs least:<br/>a borrow, or the thing itself"]
+    guess --> ask{"does that hold in every<br/>step, on every way?"}
+    ask -->|yes| keep["the guess stays"]
+    ask -->|no| back["Shared: a pointer"]
+    back -.->|"another guess may<br/>depend on it"| ask
+```
+
 `choosing/deciding/kinds.rs` begins with what costs least for each slot (`guesses/first.rs`) and asks for each guess whether it
 holds. Those that do not go back to a pointer, or to a value of their own (`guesses/back.rs`). That can make another guess
 wrong, so it asks again until nothing changes.

@@ -200,16 +200,36 @@ def is_empty(db: Connection) -> bool raise SqlError:
 Most functions of common crates work, but not all of them: expect to work around something when you use a crate for the first
 time. [When a crate does not fit](docs/rust/when-stuck.md) says how. [Rust crates](docs/rust/crates.md) has more examples.
 
-## The Rust it becomes
+## How it works
+
+The compiler first finds out what a program means, without thinking of Rust. Only then it decides who holds each object, and
+writes the Rust for it.
 
 <p>
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/pictures/through-tall-dark.svg">
-  <source media="(max-width: 600px)" srcset="docs/pictures/through-tall-light.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/through-dark.svg">
-  <img src="docs/pictures/through-light.svg" width="100%" alt="One line, player.hp += 5, on its way through the compiler. The check says what each name is. The steps say what happens, in order. Homes says how each thing is held. Then the Rust is written. What is wrong ends as a message at the check.">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/pictures/compiler-tall-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/pictures/compiler-tall-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/compiler-dark.svg">
+  <img src="docs/pictures/compiler-light.svg" width="100%" alt="The compiler in two levels. Outside, carnelian reads a program and the signatures of Rust crates and writes Rust, and cargo builds a program, a crate, a Python module or WebAssembly. Inside are six stages, syntax, check, steps, homes, form and backend, each with its parts, and the tables they look things up in.">
 </picture>
 </p>
+
+The same way with one function in it. The stages have the same numbers:
+
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/pictures/function-tall-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/pictures/function-tall-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/function-dark.svg">
+  <img src="docs/pictures/function-light.svg" width="100%" alt="The function heal as each stage hands it on: three lines, their types, sixteen steps, how each thing is held, a line of Rust for each step, and the same as a for loop of four lines. A text in the place of 5 ends with a message at the check, and a missing mutable at homes.">
+</picture>
+</p>
+
+[Inside the compiler](docs/internals/README.md) goes on from here, down to the single tables.
+
+## The Rust it becomes
+
+A longer function, with nothing but its types written down:
 
 ```python
 class User:

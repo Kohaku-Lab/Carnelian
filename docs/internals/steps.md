@@ -61,6 +61,19 @@ A `Way` says where a `Leave` goes:
 | `Stop` | the program ends | no |
 | `Never` | nowhere: these lines are not reached | no |
 
+```mermaid
+flowchart TD
+    leave["Leave"] --> stops{"Stop?"}
+    stops -->|yes| over["the program ends,<br/>nothing is closed"]
+    stops -->|no| value["work out what<br/>goes along"]
+    value --> closes["run the lines closes<br/>of the innermost scope"]
+    closes --> own{"do they leave<br/>by themselves?"}
+    own -->|yes| other["their way wins; an error<br/>keeps the earlier one"]
+    own -->|no| more{"another scope<br/>on the way?"}
+    more -->|yes| closes
+    more -->|no| there["behind a loop, at an except,<br/>or at the caller"]
+```
+
 A scope can be left in three manners, and `__exit__(self, failed, error)` tells them apart:
 
 | The block | `failed`, `error` |
