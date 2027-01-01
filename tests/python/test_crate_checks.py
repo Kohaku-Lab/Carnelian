@@ -51,6 +51,14 @@ def test_a_missing_dependency_is_not_a_standalone_import(tmp_path: Path):
     assert "cargo add regex" in check(tmp_path, "script.crn").stderr
 
 
+def test_cargo_may_write_in_colors(tmp_path: Path):
+    """What cargo says is read, also where the environment asks for colors."""
+    text = 'from rust.regex import Regex\n\ndef main():\n    pattern = Regex("a") or stop\n'
+    (tmp_path / "script.crn").write_text(text + '    print(pattern.is_match("a"))\n')
+    checked = check(tmp_path, "script.crn", CARGO_TERM_COLOR="always")
+    assert (checked.returncode, checked.stderr) == (0, "")
+
+
 def test_check_names_missing_features_only_for_project_sources(tmp_path: Path):
     """The same file can be a project module or an independent script."""
     manifest = shop(tmp_path)
