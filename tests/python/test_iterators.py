@@ -456,3 +456,63 @@ def main():
     print(xs)
 """
     assert run(tmp_path, program) == (0, "0 1\n['left at 1']\n1\n[]\n", "")
+
+
+ENDS = """from rust.std.fs import File, read_to_string, remove_file
+from rust.std.io import BufWriter, Write
+
+
+def count() -> yield str:
+    try:
+        yield "x"
+        yield "y"
+    finally:
+        print("closed")
+
+
+def nothing(mutable out: BufWriter[File], text: str) -> int raise ParseError:
+    out.write_all(text.encode()) or stop
+    return int(text) or raise
+
+
+def buffered(path: str) -> int:
+    try:
+        out = BufWriter(File.create(path) or stop)
+        return nothing(out, "abc")
+    except ParseError:
+        print("read", read_to_string(path) or stop)
+        return -1
+
+
+def walked() -> int:
+    try:
+        it = count()
+        return int(next(it, "none"))
+    except ParseError:
+        print("except")
+        return -3
+
+
+def straight() -> int:
+    try:
+        return int(next(count(), "none"))
+    except ParseError:
+        print("except")
+        return -4
+
+
+def main():
+    path = "ends_before.txt"
+    print(buffered(path))
+    remove_file(path) or stop
+    print(walked())
+    print(straight())
+"""
+
+
+@pytest.mark.parametrize("plain", ["", "all"])
+def test_what_a_try_began_ends_before_its_except(tmp_path: Path, monkeypatch, plain: str):
+    """A file has all that was written to it, and a generator runs its `finally`."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    expected = "read abc\n-1\nclosed\nexcept\n-3\nclosed\nexcept\n-4\n"
+    assert run(tmp_path, ENDS) == (0, expected, "")

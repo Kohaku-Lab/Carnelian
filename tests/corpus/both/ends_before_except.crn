@@ -1,0 +1,171 @@
+"""What a `try` looks at or opens for its call is free again when an `except` begins."""
+
+
+class AppError(Exception):
+    code: int
+
+
+class SubError(AppError):
+    path: str
+
+
+class OtherError(Exception):
+    why: str
+
+
+class Door:
+    name: str
+
+    def __enter__(self) -> Door:
+        print("open", self.name)
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None):
+        print("close", self.name, failed)
+
+
+class Box:
+    names: list[str]
+    more: list[str]
+
+    def number(mutable self, at: int) -> int:
+        try:
+            return int(self.names[at])
+        except ParseError:
+            self.names.append("bad")
+            self.names[at] = "7"
+            return len(self.names)
+
+    def both(mutable self) -> int:
+        try:
+            n = pick(self.names[0], self.more[0])
+            print("picked", n)
+        except AppError as e:
+            self.more.append(self.names[0])
+            self.names.clear()
+            return e.code + len(self.more)
+        return len(self.names)
+
+
+def pick(one: str, two: str) -> int raise AppError:
+    if one == two:
+        raise AppError(3)
+    return len(one)
+
+
+def load(name: str) -> int raise AppError, OtherError:
+    if name == "app":
+        raise AppError(1)
+    if name == "sub":
+        raise SubError(2, name)
+    if name == "other":
+        raise OtherError(name)
+    return len(name)
+
+
+def number(mutable names: list[str]) -> int:
+    try:
+        return int(names[0])
+    except ParseError:
+        names.append("bad")
+        return len(names)
+
+
+def said(mutable names: list[str]):
+    try:
+        print(int(names[0]))
+    except ParseError:
+        names[0] = "12"
+        print(names)
+
+
+def several(mutable names: list[str]) -> str:
+    try:
+        return str(load(names[0]))
+    except SubError as e:
+        names.append(e.path)
+        return "sub" + str(len(names))
+    except AppError as e:
+        names.pop()
+        return f"app {e.code} {len(names)}"
+    except OtherError as e:
+        names.clear()
+        return e.why + str(len(names))
+
+
+def two(mutable names: list[str], mutable more: list[str]) -> int:
+    try:
+        return pick(names[0], more[0])
+    except AppError as e:
+        more.append("m")
+        names.append("n")
+        return e.code + len(more) + len(names)
+
+
+def word(mutable words: dict[str, str], key: str) -> int:
+    try:
+        return int(words[key])
+    except ParseError:
+        words[key] = "5"
+        words["new"] = key
+        return len(words)
+
+
+def again(mutable names: list[str]) -> int:
+    total = 0
+    for _ in range(3):
+        try:
+            total += int(names[-1])
+        except ParseError:
+            names.append(str(len(names)))
+    return total
+
+
+def nested(mutable names: list[str]) -> int:
+    try:
+        return int(names[0])
+    except ParseError:
+        try:
+            return int(names[1])
+        except ParseError:
+            names.insert(0, "40")
+            return len(names)
+
+
+def doors(name: str):
+    try:
+        with Door(name):
+            print(load(name))
+    except AppError as e:
+        print("after", e.code)
+    except OtherError as e:
+        print("after", e.why)
+
+
+def main():
+    names = ["a", "b"]
+    print(number(names), names)
+    said(names)
+    said(names)
+    for name in ["app", "sub", "other", "fine"]:
+        some = ["x", name]
+        some.reverse()
+        print(several(some), some)
+        doors(name)
+
+    one = ["a"]
+    for more in [["a"], ["b"]]:
+        others = more
+        print(two(one, others), one, others)
+    words = {"k": "v"}
+    print(word(words, "k"), word(words, "k"), words)
+    last = ["z"]
+    print(again(last), last)
+    for second in ["b", "2"]:
+        both = ["a", second]
+        print(nested(both), both)
+
+    box = Box(["a", "b"], ["a"])
+    print(box.both(), box.names, box.more)
+    box.names.append("q")
+    print(box.number(0), box.number(0), box.names, box.both())

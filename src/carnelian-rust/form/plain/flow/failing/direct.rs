@@ -17,8 +17,8 @@ impl<'a> Plain<'a> {
         handlers: &'a [Caught],
         lines: &[Stmt],
     ) -> Option<Vec<StmtKind>> {
-        let at = single(number, body)?;
-        let Step::Try { error, .. } = &body[at].step else { return None };
+        let call = single(number, body)?;
+        let Step::Try { error, .. } = &body[call].step else { return None };
 
         let at = lines.iter().position(|line| matches!(line.kind, StmtKind::Match { .. }))?;
         let StmtKind::Match { takes, subject, arms, .. } = &lines[at].kind else { return None };
@@ -29,7 +29,7 @@ impl<'a> Plain<'a> {
         let ways: Vec<Arm> = handlers.iter().flat_map(|one| self.handler(number, one)).collect();
 
         // One that is for the very error of the call has it by its own name.
-        let bad = match (ways.as_slice(), handlers) {
+        let mut bad = match (ways.as_slice(), handlers) {
             ([way], [handler]) if self.errors_in(*error) == handler.errors => {
                 let pattern = format!("Err({})", self.names.of(handler.into));
                 Arm { pattern, guard: None, body: way.body.clone() }
@@ -39,6 +39,11 @@ impl<'a> Plain<'a> {
 
         let mut before = lines[..at].to_vec();
         let subject = result(&mut before, subject);
+        let gone = self.gone(&before, &subject, &body[..=call])?;
+        let gone = gone.into_iter().map(|kind| Stmt { kind, span: lines[at].span });
+        let first = usize::from(bad.body.first().is_some_and(only_named));
+        bad.body.splice(first..first, gone);
+
         let kind = StmtKind::Match {
             takes: None,
             subject,
@@ -107,6 +112,11 @@ fn arrive(all: &str, lines: &mut Vec<Stmt>, ways: &[Arm], used: &mut [usize]) ->
     let held = Stmt { kind: held, span: line.span };
     *lines = std::iter::once(held).chain(ways[at].body.iter().cloned()).collect();
     Some(())
+}
+
+/// Whether a line only gives something another name.
+fn only_named(line: &Stmt) -> bool {
+    matches!(line.kind, StmtKind::Let { value: Some(Expr::Name(_)), .. })
 }
 
 /// Gives the error in the head of an arm the name that it gets in the first line.

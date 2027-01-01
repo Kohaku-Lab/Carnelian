@@ -94,6 +94,11 @@ impl Names {
         name
     }
 
+    /// Whether this is the name for what is in a slot while that is open.
+    pub fn is_open(&self, name: &str) -> bool {
+        self.open.values().any(|one| one == name)
+    }
+
     /// The object of a method, if it has another name than `self`.
     pub fn is_this(&self, slot: Slot) -> bool {
         self.slots[slot] == THIS
