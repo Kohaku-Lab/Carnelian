@@ -210,11 +210,15 @@ impl Checker {
             Ask::Compared => self.has_equal(ty),
             Ask::Written => self.can_record(ty, Direction::ToJson),
             Ask::Changed => true,
-            Ask::Copied => !ty.has(&|part| match part {
-                Type::Function(one) => !one.is_copied(),
-                Type::Iterator(_) => true,
-                _ => false,
-            }),
+
+            Ask::Copied => {
+                self.without_apart(ty).is_none()
+                    && !ty.has(&|part| match part {
+                        Type::Function(one) => !one.is_copied(),
+                        Type::Iterator(_) => true,
+                        _ => false,
+                    })
+            }
         }
     }
 }

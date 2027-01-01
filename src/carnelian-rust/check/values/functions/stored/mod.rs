@@ -1,9 +1,11 @@
 //! Which callbacks leave their defining scope and which values they can take along.
 
+mod contents;
 mod forwarding;
 
 use std::collections::BTreeSet;
 
+use self::contents::Capture;
 use self::forwarding::stored_by;
 
 use crate::check::checker::Checker;
@@ -111,12 +113,6 @@ impl Checker {
             let last = scope.map(|around| around.end).min().unwrap_or(usize::MAX);
             let later = self.gets_another(var, span.end + 1..last);
 
-            let safe = matches!(seen.ty, Type::Int | Type::Float | Type::Bool | Type::Sized(_))
-                || matches!(seen.ty, Type::Str | Type::Bytes | Type::Function(_));
-
-            let shared =
-                matches!(seen.ty, Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..));
-
             let rebound =
                 stored.assignments.iter().any(|&(id, at)| id == var && span.end < at && at < last);
 
@@ -126,9 +122,10 @@ impl Checker {
                 continue;
             }
 
-            let changed = if shared { rebound } else { variable.changes };
-            if changed || later || !(safe || shared) {
-                self.capture_error(closure, span, var, safe || shared);
+            let kind = self.capture_kind(&seen.ty);
+            let changed = if kind == Some(Capture::Shared) { rebound } else { variable.changes };
+            if changed || later || kind.is_none() {
+                self.capture_error(closure, span, var, kind.is_some());
             }
         }
     }

@@ -80,8 +80,8 @@ pub fn check(
     below: &Below,
 ) -> (Vec<Diagnostic>, Lends, Summaries) {
     let reach = Reach::new(program);
-    if wrong.is_empty() {
-        program.functions_mut().for_each(|one| lent::choose_walks(one, &reach));
+    for one in program.functions_mut().filter(|one| can_analyze(one, wrong)) {
+        lent::choose_walks(one, &reach);
     }
     let above: Above = program
         .all_functions()
@@ -157,7 +157,7 @@ fn because(
 fn steps_of(program: &Program, wrong: &[Span]) -> (Vec<(String, Body)>, Vec<Diagnostic>) {
     let (mut bodies, mut unsupported) = (Vec::new(), Vec::new());
     for (one, class) in program.all_functions() {
-        if !wrong.is_empty() && (wrong.iter().any(|at| is_in(*at, one)) || incomplete(&one.body)) {
+        if !can_analyze(one, wrong) {
             continue;
         }
 
@@ -222,6 +222,11 @@ fn settled(
         }
         summaries = next;
     }
+}
+
+/// A complete body needs the same ownership decisions even when another function has errors.
+fn can_analyze(one: &Function, wrong: &[Span]) -> bool {
+    wrong.is_empty() || !(wrong.iter().any(|at| is_in(*at, one)) || incomplete(&one.body))
 }
 
 /// A failed import can leave a broken value in a function with no local diagnostic.

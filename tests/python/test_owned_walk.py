@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from test_crate_checks import check
 from test_run import run
 
 JOBS = """class Job:
@@ -51,6 +52,27 @@ def main():
     print(consume([Job(9), Job(10)]), consume([]))
 """
     assert run(tmp_path, program) == (0, "7\n[3, 7]\n9 -1\n", "")
+
+
+def test_independent_errors_do_not_change_the_walk(tmp_path: Path):
+    """Choose the consuming walk for each intact body, even in a file with another error."""
+    walk = """def keep(jobs: own list[own Job]) -> own list[own Job]:
+    kept: list[own Job] = []
+    for job in jobs:
+        if job.number > 0:
+            kept.append(job)
+    return kept
+"""
+    broken = "def broken():\n    missing()\n\n\n"
+    for code in (
+        broken + walk,
+        walk + "\n\n" + broken,
+        walk.replace("    kept:", "    missing()\n    kept:"),
+    ):
+        (tmp_path / "main.crn").write_text(JOBS + code, encoding="utf-8")
+        result = check(tmp_path, "main.crn")
+        assert result.returncode == 1 and "no function `missing`" in result.stderr
+        assert ": type:" not in result.stderr, result.stderr
 
 
 def test_another_pointer_prevents_taking_a_job(tmp_path: Path):

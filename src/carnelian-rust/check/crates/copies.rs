@@ -5,10 +5,46 @@ use std::collections::BTreeMap;
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Program, Role, RustCall};
+use crate::source::Span;
 use crate::syntax::tree::{Item, Module};
 use crate::types::Type;
 
 impl Checker {
+    /// A direct crate value uses its own Clone implementation, including for shared handles.
+    pub fn check_clone(&mut self, ty: &Type, span: Span) {
+        let Type::Rust(one) = ty else { return self.copies_deeply(ty, span) };
+        if !one.is_clone && !one.is_copy {
+            let why = format!("`clone` cannot copy `{ty}`: it does not implement Rust's `Clone`; use the original or make another value");
+            self.wrong(Kind::Type, span, why);
+        }
+    }
+
+    /// A compound value has to copy its contents, not just clone their handles.
+    pub fn check_apart(&mut self, ty: &Type, span: Span) {
+        let Some(part) = self.without_apart(ty) else { return };
+        let why = if part.atomic_state() {
+            format!("`clone` cannot make independent atomic values in `{ty}`; `{part}` has no deep copy")
+        } else {
+            format!("`clone` needs a deep copy of `{part}` in `{ty}`; this crate type does not provide `Apart`")
+        };
+        self.wrong(Kind::Type, span, why);
+    }
+
+    /// Follow stored values and generic copy bounds, but not callback signatures or opaque type arguments.
+    pub fn without_apart<'a>(&self, ty: &'a Type) -> Option<&'a Type> {
+        match ty {
+            Type::Rust(_) if !self.has_rust_trait(ty, "carnelian_std::Apart") => Some(ty),
+            Type::Own(t) | Type::Maybe(t) | Type::List(t) | Type::Set(t) | Type::Distinct(_, t) => {
+                self.without_apart(t)
+            }
+            Type::Dict(k, v) => self.without_apart(k).or_else(|| self.without_apart(v)),
+            Type::Tuple(parts) | Type::Class(_, parts) => {
+                parts.iter().find_map(|p| self.without_apart(p))
+            }
+            _ => None,
+        }
+    }
+
     /// A value that has no copy is gone after the call that takes it.
     pub fn hands_on(&mut self, value: &Expr, end: usize) {
         if let Some(name) = self.never_copied(&value.ty) {

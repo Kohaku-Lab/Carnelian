@@ -76,12 +76,27 @@ fn outgoing(lines: &[Stmt], types: &mut BTreeSet<String>) {
     }
 }
 
-/// The argument transport chosen for each worker, without guessing from Rust text.
-fn workers(module: &Module, file: &SourceFile, to: &mut Streams) -> io::Result<()> {
+/// Keep each note's original format while interleaving worker costs, copies and scans in source order.
+fn costs(module: &Module, file: &SourceFile, to: &mut Streams) -> io::Result<()> {
+    let mut notes = Vec::new();
     for (span, message) in &module.jobs {
         let (origin, at) = module.resolve_span(*span, file);
         let line = origin.place(at.start).line;
-        writeln!(to.out, "{}:{line}: {message}", origin.name)?;
+        notes.push((span.start, format!("{}:{line}: {message}", origin.name)));
+    }
+
+    for one in &module.copies {
+        let (origin, note) = told(one, module, file);
+        notes.push((one.span.start, render(&note, origin)));
+    }
+    for one in &module.scans {
+        let (origin, note) = scanned(one, module, file);
+        notes.push((one.span.start, render(&note, origin)));
+    }
+
+    notes.sort_by_key(|(start, _)| *start);
+    for (_, note) in notes {
+        writeln!(to.out, "{note}")?;
     }
     Ok(())
 }
@@ -108,25 +123,7 @@ pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
         for error in errors {
             writeln!(to.out, "{error}")?;
         }
-        workers(&module, &file, to)?;
-
-        let mut notes: Vec<(usize, &SourceFile, Diagnostic)> = module
-            .copies
-            .iter()
-            .map(|one| {
-                let (origin, note) = told(one, &module, &file);
-                (one.span.start, origin, note)
-            })
-            .collect();
-        notes.extend(module.scans.iter().map(|one| {
-            let (origin, note) = scanned(one, &module, &file);
-            (one.span.start, origin, note)
-        }));
-
-        notes.sort_by_key(|(start, _, _)| *start);
-        for (_, origin, note) in notes {
-            writeln!(to.out, "{}", render(&note, origin))?;
-        }
+        costs(&module, &file, to)?;
 
         all += module.copies.len();
         repeated += module.copies.iter().filter(|one| one.is_repeated).count();
