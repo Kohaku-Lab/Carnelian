@@ -25,8 +25,26 @@ impl KnownPlace {
 pub struct Facts {
     pub present: bool,
     pub excluded: BTreeSet<Type>,
+    /// A closed set of types still possible after a test of several types.
+    pub possible: Vec<Type>,
     /// The class of the object, where the program asked for one below that of the place.
     pub kind: Option<Type>,
+}
+
+impl Facts {
+    /// The alternatives from both paths, unless either path admits an unknown type.
+    fn join_types(&mut self, other: &Self) {
+        if self.possible.is_empty() || other.possible.is_empty() {
+            self.possible.clear();
+            return;
+        }
+
+        for ty in &other.possible {
+            if !self.possible.contains(ty) {
+                self.possible.push(ty.clone());
+            }
+        }
+    }
 }
 
 /// What is known at a line.
@@ -64,10 +82,12 @@ impl State {
     pub fn meet(&mut self, other: &State) {
         self.unset.extend(&other.unset);
         self.sent.extend(&other.sent);
+
         self.known.retain(|place, facts| {
             let Some(also) = other.known.get(place) else { return false };
             facts.present &= also.present;
             facts.excluded.retain(|ty| also.excluded.contains(ty));
+            facts.join_types(also);
             if facts.kind != also.kind {
                 facts.kind = None;
             }

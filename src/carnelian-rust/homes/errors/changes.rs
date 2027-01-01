@@ -7,9 +7,10 @@ use crate::homes::choosing::{Uses, Want};
 use crate::homes::errors::lines::Lines;
 use crate::homes::errors::same::{as_above, errors, projection, Same};
 use crate::homes::reach::Reach;
+use crate::homes::{effects, homes, Held, Homes};
 use crate::program::{Ask, Lacking, Program};
 use crate::source::SourceFile;
-use crate::steps::{Body, Slot};
+use crate::steps::{Body, Make, Slot, Step};
 use crate::types::Type;
 
 /// The changes of errors that something else has. What a function keeps and raises, and what it changes, is noted for
@@ -21,9 +22,13 @@ pub fn changes(
     reach: &Reach,
 ) -> Vec<Diagnostic> {
     let mut found = Vec::new();
+    let mut all = None;
     for (_, body) in bodies {
         let lines = Lines::new(&body.lines);
-        originals(body, &lines, &mut found);
+        originals(body, &lines, &mut found, || {
+            homes(body, reach, all.get_or_insert_with(|| effects(bodies, reach)))
+        });
+
         for one in errors(body, &lines, reach) {
             let all =
                 one.changed.iter().filter_map(|change| refused(file, body, &lines, &one, *change));
@@ -35,12 +40,34 @@ pub fn changes(
 }
 
 /// Uses of a borrowed payload that require an owned value, including an optional value.
-fn originals(body: &Body, lines: &Lines, found: &mut Vec<Diagnostic>) {
+fn originals(
+    body: &Body,
+    lines: &Lines,
+    found: &mut Vec<Diagnostic>,
+    mut choose: impl FnMut() -> Homes,
+) {
+    let mut chosen = None;
     let mut borrowed = vec![false; body.slots.len()];
     for line in &lines.all {
         if let Some((_, into)) = projection(body, &line.step) {
             borrowed[into] = true;
         }
+
+        if let Step::Make { what: Make::Some(slot), .. } = &line.step {
+            let payload = borrowed[*slot];
+            let Some(wrong) = original_error(&body.slots[*slot].ty, line.span, payload) else {
+                continue;
+            };
+
+            let plan = chosen.get_or_insert_with(&mut choose);
+            let held = plan.held[line.number][0].1;
+            let borrowed = matches!(held, Held::Borrow | Held::BorrowMut | Held::Copy);
+            if payload || plan.guests[*slot] || borrowed {
+                found.push(wrong);
+            }
+            continue;
+        }
+
         for (slot, want) in Uses::of(body, &line.step).wants {
             if !borrowed[slot] {
                 continue;
@@ -55,7 +82,7 @@ fn originals(body: &Body, lines: &Lines, found: &mut Vec<Diagnostic>) {
                 }
                 _ => continue,
             }
-            found.extend(original_error(&body.slots[slot].ty, line.span));
+            found.extend(original_error(&body.slots[slot].ty, line.span, true));
         }
     }
 }

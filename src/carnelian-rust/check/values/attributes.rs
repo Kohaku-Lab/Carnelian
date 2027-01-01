@@ -132,6 +132,10 @@ impl Checker {
             return (narrowed.kind, narrowed.ty);
         }
 
+        if let Some(field) = self.common_field(&of, &name.text, whole.span) {
+            return field;
+        }
+
         let getter = |h: &Head| h.method_kind == tree::MethodKind::Property;
         if let Some(head) = self.method_of(&of.ty, &name.text).filter(getter) {
             return self.read_property(of, name, &head, whole);
@@ -244,11 +248,8 @@ impl Checker {
     pub fn union_hint(&self, of: &Expr, accepts: impl Fn(&Type) -> bool) -> Option<String> {
         let member = of.ty.union()?.members.iter().find(|ty| accepts(ty))?;
         let place = canonical_place(of)?;
-        let mut written = self.vars[place.var].name.clone();
-        for field in place.fields {
-            written.push('.');
-            written.push_str(&field);
-        }
+        let root = self.vars[place.var].name.clone();
+        let written = std::iter::once(root).chain(place.fields).collect::<Vec<_>>().join(".");
         Some(format!("if isinstance({written}, {member}):"))
     }
 
@@ -266,7 +267,6 @@ impl Checker {
         if let Some(one) = of.ty.foreign().and_then(|one| self.type_at(&one.path)) {
             known.extend(one.fields.keys().cloned());
         }
-        let is_enum = matches!(of.ty, Type::Enum(_));
         if let Some(class) = of.ty.key() {
             let fields = self.heads.get(class).map_or(&[][..], |head| &head.params);
             known.extend(fields.iter().map(|field| field.name.clone()));
@@ -291,7 +291,7 @@ impl Checker {
             return self.wrong_type(name.span, message, label, write.to_owned());
         }
 
-        if is_enum && known.is_empty() {
+        if matches!(of.ty, Type::Enum(_)) && known.is_empty() {
             let write = "match ...:".to_owned();
             return self.wrong_type(name.span, message, "look at what it holds", write);
         }

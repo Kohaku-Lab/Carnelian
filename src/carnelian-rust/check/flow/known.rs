@@ -31,20 +31,7 @@ impl Checker {
             ExprKind::Call { callee, args } if self.checks_type(callee) => {
                 if let [value, _] = args.as_slice() {
                     if let Some(place) = self.written_place(&value.value) {
-                        let facts = self.state.known.entry(place).or_default();
-                        facts.present |= holds;
-
-                        if let Some((members, target)) = self.union_tests.get(&condition.span.start)
-                        {
-                            let excluded = members.iter().filter(|ty| (*ty == target) != holds);
-                            facts.excluded.extend(excluded.cloned());
-                        }
-
-                        if let Some(target) = self.kinds.tests.get(&condition.span.start) {
-                            if holds {
-                                facts.kind = Some(target.clone());
-                            }
-                        }
+                        self.tested_types(place, condition.span.start, holds);
                     }
                 }
             }
@@ -64,6 +51,56 @@ impl Checker {
             }
             _ => {}
         }
+    }
+
+    /// The alternatives still possible after a type question about a stable place.
+    fn tested_types(&mut self, place: KnownPlace, at: usize, holds: bool) {
+        let mut facts = self.state.known.remove(&place).unwrap_or_default();
+        facts.present |= holds;
+        let single = self.kinds.tests.get(&at);
+        let targets = match self.union_tests.get(&at) {
+            Some((members, targets)) => {
+                let excluded = members.iter().filter(|ty| targets.contains(ty) != holds);
+                facts.excluded.extend(excluded.cloned());
+                targets.as_slice()
+            }
+            None => single.map_or(&[][..], std::slice::from_ref),
+        };
+
+        if !facts.possible.is_empty() {
+            let mut next = Vec::new();
+            for ty in &facts.possible {
+                let covered = targets.iter().any(|target| self.test_covers(target, ty));
+                if covered == holds {
+                    next.push(ty.clone());
+                } else if holds {
+                    let below = targets.iter().filter(|target| self.test_covers(ty, target));
+                    next.extend(below.cloned());
+                }
+            }
+
+            facts.possible = next;
+        } else if holds && targets.len() > 1 {
+            facts.possible = targets.to_vec();
+        }
+
+        if holds {
+            if let Some(target) = single {
+                facts.kind = Some(target.clone());
+            }
+        }
+        self.state.known.insert(place, facts);
+    }
+
+    /// Whether every value with this type passes the requested test.
+    fn test_covers(&self, target: &Type, ty: &Type) -> bool {
+        if target == ty {
+            return true;
+        }
+        if let (Some(base), Some(name)) = (self.exception_name(target), self.exception_name(ty)) {
+            return self.covers(&base, &name);
+        }
+        matches!((ty, target), (Type::Class(one, _), Type::Class(base, _)) if self.is_kind_of(one, base))
     }
 
     /// A successful chain proves every step; a failed chain does not say which step failed.
@@ -117,12 +154,16 @@ impl Checker {
             }
         }
 
-        if let Some(ty) = self.narrowed_error(&expr.ty, facts.kind.as_ref(), &facts.excluded) {
+        let known = facts.kind.as_ref().or(match facts.possible.as_slice() {
+            [only] => Some(only),
+            _ => None,
+        });
+        if let Some(ty) = self.narrowed_error(&expr.ty, known, &facts.excluded) {
             let span = expr.span;
             return program::Expr { kind: Checked::Known(Box::new(expr)), ty, span };
         }
 
-        if let (Some(Type::Class(kind, _)), Type::Class(of, _)) = (&facts.kind, &expr.ty) {
+        if let (Some(Type::Class(kind, _)), Type::Class(of, _)) = (known, &expr.ty) {
             if !self.is_kind_of(of, kind) {
                 let (ty, span) = (self.own_type(kind), expr.span);
                 return program::Expr { kind: Checked::Known(Box::new(expr)), ty, span };

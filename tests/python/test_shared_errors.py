@@ -35,6 +35,17 @@ impl std::error::Error for Inner {
     }
 }
 
+#[derive(Debug)]
+pub struct Token(pub i64);
+
+#[derive(Debug, Clone)]
+pub struct Stamp(pub i64);
+
+pub fn token() -> Token { Token(4) }
+pub fn stamp() -> Stamp { Stamp(8) }
+pub fn read_stamp(s: &Stamp) -> i64 { s.0 }
+pub fn read_token(t: &Token) -> i64 { t.0 }
+
 pub fn failed() -> Result<i64, Fault> {
     Err(Fault(7))
 }
@@ -170,6 +181,64 @@ def get(mutable log: list[Exception]) -> Fault | None:
     (native / "main.crn").write_text(source)
     result = check(native, "main.crn")
     assert result.returncode == 1 and "needs the original error" in result.stderr
+
+
+@pytest.mark.parametrize("statement", ["return b", "opt: Fault | None = b\n        return opt"])
+def test_optional_concrete_error(native: Path, statement: str):
+    """A native exception name is a borrow even with no open handler around it."""
+    source = f"""from rust.faults import Fault, failed
+
+
+def grab() -> Fault | None:
+    try:
+        _ = failed() or raise
+    except Fault as b:
+        {statement}
+    return None
+"""
+    (native / "main.crn").write_text(source)
+    result = check(native, "main.crn")
+    assert result.returncode == 1 and "cannot be copied" in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize("given", ["t", "alias"])
+def test_optional_borrowed_struct(native: Path, given: str):
+    """Aliasing a native parameter cannot turn a borrowed value into an owned one."""
+    source = f"""from rust.faults import Token
+
+
+def grab(t: Token) -> Token | None:
+    alias = t
+    return {given}
+"""
+    (native / "main.crn").write_text(source)
+    result = check(native, "main.crn")
+    assert result.returncode == 1 and "cannot be copied" in result.stderr, result.stderr
+
+
+def test_optional_transfer_and_copy(native: Path):
+    """Fresh values move, while a borrowed cloneable value can be copied."""
+    source = """from rust.faults import Token, Stamp, token, stamp, read_token, read_stamp
+
+
+def fresh() -> Token | None:
+    return token()
+
+
+def keep(s: Stamp) -> Stamp | None:
+    return s
+
+
+def main():
+    t = fresh()
+    s = stamp()
+    saved = keep(s)
+    if t is not None and saved is not None:
+        print(read_token(t), read_stamp(s), read_stamp(saved))
+"""
+    code, out, wrong = run(native, source)
+    assert code == 0 and not wrong, wrong
+    assert out == "4 8 8\n"
 
 
 def test_parent_field_after_conversion(tmp_path: Path):

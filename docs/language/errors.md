@@ -141,6 +141,10 @@ def describe(path: str) -> str:
         return f"configuration: {error}"
 ```
 
+`isinstance(error, (Missing, Closed))` asks whether the error belongs to either class. It evaluates
+its first argument once. In the matching branch, you can read `error.code` if both classes have a
+`code` field of the same type. For a field that belongs only to `Missing`, test that class first.
+
 `except Exception as error` covers any remaining errors. A call declared with just `raise` may return
 an error you do not know about, so put handlers for individual classes before `except Exception`.
 
