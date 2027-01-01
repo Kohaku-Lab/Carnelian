@@ -3103,10 +3103,8 @@
       "field": "id",
       "shape": "soft keyword `match` used as variable name",
       "code": "def main():\n    match = 1\n    print(match)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "soft keyword `match` as variable name is planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Name.soft_kw_case",
@@ -3114,10 +3112,8 @@
       "field": "id",
       "shape": "soft keyword `case` used as variable name",
       "code": "def main():\n    case = 2\n    print(case)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "soft keyword `case` as variable name is planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Name.soft_kw_type",

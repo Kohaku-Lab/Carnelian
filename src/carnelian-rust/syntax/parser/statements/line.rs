@@ -55,7 +55,7 @@ impl Parser {
         }
 
         if self.eat_word("return") {
-            if self.is_word("match") {
+            if self.starts_match() {
                 return self.case_values(|value| StmtKind::Return(Some(value)));
             }
             let value = match self.here().kind {
@@ -118,7 +118,7 @@ impl Parser {
             ExprKind::Name(text) => self.named(Name { text, span: target.span }),
             ExprKind::Attribute { .. } | ExprKind::Index { .. } | ExprKind::Slice { .. } => {
                 self.need("=", "before the value")?;
-                if self.is_word("match") {
+                if self.starts_match() {
                     return self
                         .case_values(|value| StmtKind::Put { place: target.clone(), value });
                 }
@@ -210,7 +210,7 @@ impl Parser {
         };
 
         self.need("=", "before the value")?;
-        if self.is_word("match") {
+        if self.starts_match() {
             return self.case_values(|value| {
                 let (name, ty) = (name.clone(), ty.clone());
                 StmtKind::Assign { name, ty, value }

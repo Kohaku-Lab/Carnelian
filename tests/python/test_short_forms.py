@@ -157,6 +157,28 @@ def main():
         assert code == 1 and "x" in error, error
 
 
+def test_contextual_names(tmp_path: Path):
+    """The subject and the block may refer to names spelled like soft keywords."""
+    program = """def pick(match: int, case: int) -> int:
+    match match:
+        case 1:
+            return case
+        case _:
+            return match
+
+
+def main():
+    match: int = 1
+    case = 2
+    answer = match + case
+    print(pick(match, case), pick(case, match), answer)
+"""
+    matches_python(tmp_path, program)
+    for old, new in [("match match:", "match match"), ("case 1:", "value 1:")]:
+        code, _, error = run(tmp_path, program.replace(old, new))
+        assert code == 1 and "syntax:" in error, (new, error)
+
+
 def test_fresh_defaults(tmp_path: Path):
     """Independent defaults run after supplied arguments on each omission."""
     program = """def stamp(n: int) -> int:

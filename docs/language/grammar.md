@@ -2,7 +2,8 @@
 
 `"def"` is written as it stands, `[ a ]` may be missing, `{ a }` comes any number of times, and
 `a | b` is one of the two. `NEWLINE` ends a line that says something; `INDENT` and `DEDENT` begin
-and end deeper lines. `NAME` is a word that is no keyword. `INT` is digits, also behind `0x`, `0o` or
+and end deeper lines. `NAME` is a word that is no keyword. `match` and `case` are names except
+where they introduce a matching block or one of its arms. `INT` is digits, also behind `0x`, `0o` or
 `0b`, and `FLOAT` has a point or an exponent, all with `_` between the digits where that helps the
 reader. `TEXT` stands between `"` or `'` on one line, or between three of them on several, with `\n`,
 `\t`, `\r`, `\0`, `\\`, `\"`, `\'`, `\x41` and `\u1234` in it. Behind an `r`, a `TEXT` has
