@@ -1,0 +1,4 @@
+main.crn:5:7: name: there is no kit.crn
+  |
+5 | from .kit import Shelf, found, through
+  |       ^^^

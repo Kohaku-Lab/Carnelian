@@ -44,6 +44,8 @@ pub struct Exports {
 
     /// The open types that the functions copy.
     pub copied_types: HashMap<Key, BTreeSet<String>>,
+    /// Those that functions and classes ask for None.
+    pub asks_none: HashMap<Key, BTreeSet<String>>,
 }
 
 impl Checker {
@@ -105,6 +107,7 @@ impl Checker {
             types,
 
             copied_types: self.copied_types.clone(),
+            asks_none: self.asks_none.clone(),
         }
     }
 }
@@ -147,13 +150,15 @@ impl Exports {
             class_consts: moved_class_consts(path, &self.class_consts),
             types: renamed(path, &self.types, |ty| moved_type(path, ty)),
 
-            copied_types: self
-                .copied_types
-                .iter()
-                .map(|(key, types)| (moved_key(path, key), types.clone()))
-                .collect(),
+            copied_types: moved_types(path, &self.copied_types),
+            asks_none: moved_types(path, &self.asks_none),
         }
     }
+}
+
+/// Moves what is known of the open types of functions.
+fn moved_types(path: &str, all: &HashMap<Key, BTreeSet<String>>) -> HashMap<Key, BTreeSet<String>> {
+    all.iter().map(|(key, types)| (moved_key(path, key), types.clone())).collect()
 }
 
 /// Moves class and enum constants under the path another file uses.

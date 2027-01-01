@@ -181,7 +181,8 @@ impl Checker {
     fn come_back(&mut self, around: Around) {
         (self.tries, self.loops) = (around.tries, around.loops);
         (self.caught, self.rescues) = (around.caught, around.rescues);
-        (self.raises, self.at) = (around.raises, around.at);
+        self.raises = around.raises;
+        self.absent_around(around.at);
         (self.sealed, self.depth) = (around.sealed, around.depth);
         self.first_line = around.first_line;
     }

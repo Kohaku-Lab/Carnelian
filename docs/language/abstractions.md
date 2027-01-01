@@ -154,6 +154,9 @@ When the arguments don't tell you the type, supply it in brackets: `Stack[int]([
 | `[T: Shown]` | call `str`, `print` or use an f-string |
 | `[T: Shape]` | call the methods of the `Shape` trait below |
 
+A function or class with `T | None` in it, such as `def find[T](items: list[T]) -> T | None`, doesn't take `int | None`
+as its `T`: nobody could tell a `None` that was found from nothing. Leave the `None` items out before the call.
+
 `[T: Key and Shown]` requires both abilities. If a function in another file needs text rather than the original
 objects, `str(rows)` represents the list as a whole; `[str(row) for row in rows]` gives one string per item.
 

@@ -83,6 +83,7 @@ impl Checker {
             self.can_all(name, head, imported, one, &ty, span);
             self.record_call(key, &ty, span);
             self.copy_bound(key, &one.name, &ty, span);
+            self.is_never_absent(key, head, one, &ty, span);
         }
 
         // What a type of a crate can do depends on what it is made for.

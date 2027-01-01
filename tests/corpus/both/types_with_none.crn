@@ -1,0 +1,39 @@
+# What may be None is a `T` like any other where a function never says None for nothing.
+
+
+class Node[T]:
+    item: T
+    after: Node[T] | None = None
+
+    def count(self) -> int:
+        return 1 if self.after is None else 1 + self.after.count()
+
+
+def last[T](items: list[T]) -> T:
+    return items[-1]
+
+
+def turned[T](items: list[T]) -> list[T]:
+    return [items[-at] for at in range(1, len(items) + 1)]
+
+
+def first_list[T](lists: list[list[T]]) -> list[T] | None:
+    return lists[0] if len(lists) > 0 else None
+
+
+def pick[T](one: T | None, other: T) -> T:
+    return one if one is not None else other
+
+
+def has[T](items: dict[str, T], key: str) -> bool:
+    return items.get(key) is not None
+
+
+def main():
+    items: list[int | None] = [1, None]
+    item = last(items)
+    print(item, last([1, 2]), turned(items), first_list([items]))
+
+    one: int | None = None
+    print(pick(one, 3), pick(4, 3), Node(one, Node(one)).count())
+    print(has({"a": 1}, "a"), has({"a": 1}, "b"), has({"a": [one]}, "a"))

@@ -153,6 +153,7 @@ impl Checker {
         // A number that has only so much room is an int or a float, unless the program says it is not.
         let ty = ty.held().clone();
         let made = self.in_its_place(Expr { kind, ty, span }, written, is_source);
+        self.notes_absent(&made.ty);
         if !matches!(made.ty, Type::Function(_)) {
             self.can_leave(&made.ty, span);
         }

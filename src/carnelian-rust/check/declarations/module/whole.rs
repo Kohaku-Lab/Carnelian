@@ -143,9 +143,10 @@ impl Checker {
         }
     }
 
-    /// How much is known about which open types functions copy.
+    /// How much is known about which open types functions copy, and which they ask for None.
     fn known(&self) -> usize {
-        self.copied_types.values().map(|types| types.len()).sum()
+        let all = self.copied_types.values().chain(self.asks_none.values());
+        all.map(|types| types.len()).sum()
     }
 
     /// The classes and functions with what is in them.

@@ -191,6 +191,13 @@ impl Checker {
         self.in_async = head.is_async;
         self.is_in_test = class.is_none() && head.is_test;
         self.gives = head.gives.clone();
+
+        self.notes_absent(&head.gives);
+        self.has_no_absent(
+            &head.gives,
+            function.gives.as_ref().map_or(function.name.span, |one| one.name.span),
+        );
+
         self.yields = None;
         self.view = head.view;
 

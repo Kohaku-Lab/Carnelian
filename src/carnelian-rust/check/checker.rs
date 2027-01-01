@@ -166,6 +166,8 @@ pub struct Checker {
     /// The fields that are `own`, by the class and the name, once somebody asked.
     pub own_fields: Option<Arc<BTreeSet<(String, String)>>>,
     pub copied_types: HashMap<(Option<String>, String), BTreeSet<String>>,
+    /// The open types of which each function or class asks whether there is one.
+    pub asks_none: HashMap<(Option<String>, String), BTreeSet<String>>,
     /// The class and the name of the function that is being checked.
     pub at: (Option<String>, String),
 

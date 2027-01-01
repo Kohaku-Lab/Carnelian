@@ -110,6 +110,7 @@ impl Checker {
         }
 
         self.copied_types.extend(one.copied_types);
+        self.asks_none.extend(one.asks_none);
     }
 
     /// Lets a name of this file mean what another file has under its own.

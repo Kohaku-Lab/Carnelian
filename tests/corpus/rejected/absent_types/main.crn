@@ -1,0 +1,46 @@
+"""What may be None cannot be the `T` of a function that says None where there is none."""
+
+from std.seq import find
+
+from .kit import Shelf, found, through
+
+
+def has[T](items: dict[str, T], key: str) -> bool:
+    return items.get(key) is not None
+
+
+def ping[T](items: list[T], left: int) -> bool:
+    return pong(items, left - 1) if left > 0 else True
+
+
+def pong[T](items: list[T], left: int) -> bool:
+    def is_none(at: int) -> bool:
+        item: T | None = items[at]
+        return item is None
+
+    return ping(items, left - 1) if left > 0 else is_none(0)
+
+
+def wrapped[U](item: U) -> bool:
+    items: dict[str, U | None] = {"a": item, "b": None}
+    return has(items, "b")
+
+
+def size(shelf: Shelf[int | None]) -> int:
+    return len(shelf.items)
+
+
+class Room:
+    shelf: Shelf[int | None]
+
+
+def main():
+    ages: dict[str, int | None] = {"a": 1, "b": None}
+    items: list[int | None] = [1, None]
+    one: int | None = None
+
+    print(has(ages, "b"), found(ages, "b"), through(ages))
+    print(ping(items, 3), wrapped(1))
+    shelf = Shelf(items)
+    print(shelf.first(), find(items, lambda item: item is None))
+    print(Shelf([one]).first())
