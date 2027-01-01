@@ -70,6 +70,13 @@ impl Checker {
         right: &Expr,
         span: Span,
     ) -> Option<ExprKind> {
+        // Compare the two optional values first. Only two present objects call `__eq__`.
+        if matches!(op, Comparison::Equal | Comparison::Differs)
+            && matches!(right.ty, Type::Maybe(_))
+            && left.ty == *right.ty.bare()
+        {
+            return None;
+        }
         let not = |one: Expr| ExprKind::Not(Box::new(one));
 
         match op {

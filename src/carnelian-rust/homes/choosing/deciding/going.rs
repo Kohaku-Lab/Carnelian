@@ -105,21 +105,30 @@ impl Deciding<'_> {
         matches!(does.itself(), Does::Function { .. } | Does::Method { .. } | Does::Static { .. })
     }
 
-    /// Both sides of a class comparison must have the same representation.
+    /// Both sides must agree on the pointer inside `Some`, including when the other side is a list item.
     fn compares_handles(&self, line: usize, slot: Slot) -> bool {
         let uses = &self.uses[line];
         let ty = &self.body.slots[slot].ty;
-        if !matches!(ty, Type::Class(..)) || !uses.runs.contains(&Runs::Equals) {
+        let is_maybe = matches!(ty, Type::Maybe(_)) && is_object(ty);
+        if !uses.runs.contains(&Runs::Equals) || !(is_maybe || matches!(ty, Type::Class(..))) {
             return false;
         }
 
         uses.wants.iter().any(|(other, _)| {
-            *other != slot
-                && self.body.slots[*other].ty == *ty
-                && matches!(
-                    self.kinds[*other],
-                    Kind::Shared | Kind::View(Layer::Pointer) | Kind::Change(Layer::Pointer)
-                )
+            let other_ty = &self.body.slots[*other].ty;
+            if *other == slot {
+                return false;
+            }
+
+            // What is in something else is behind a pointer there.
+            if other_ty != ty {
+                return is_maybe && self.reach.inside(other_ty.bare()).contains(ty);
+            }
+            match self.kinds[*other] {
+                Kind::Shared | Kind::View(Layer::Pointer) | Kind::Change(Layer::Pointer) => true,
+                Kind::Own => false,
+                _ => is_maybe,
+            }
         })
     }
 
