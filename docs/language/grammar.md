@@ -96,7 +96,7 @@ name      = NAME | "(" name "," name { "," name } [ "," ] ")" ;
 
 value     = handled ;
 handled   = choice { rescue } ;
-rescue    = "or" "raise" [ part ] | "or" "stop" ;
+rescue    = "or" "raise" [ part ] | "or" "stop" | "fallback" ( choice | "pass" ) ;
 choice    = either [ "if" either "else" choice ] | lambda ;
 lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
 either    = both { "or" both } ;

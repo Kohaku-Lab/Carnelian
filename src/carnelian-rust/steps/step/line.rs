@@ -173,6 +173,8 @@ pub enum Make {
 /// The lines for some errors.
 #[derive(Clone, Debug)]
 pub struct Caught {
+    /// The error is discarded and both paths supply a value.
+    pub fallback: bool,
     pub errors: Vec<String>,
     /// The concrete types of generic Rust errors reaching this handler.
     pub concrete: Vec<(String, Type)>,

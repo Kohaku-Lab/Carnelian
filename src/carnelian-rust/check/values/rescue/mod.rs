@@ -1,5 +1,6 @@
 //! What happens when a value cannot be had: `or raise`, `or stop`, and calls that say neither.
 
+mod fallback;
 mod going_on;
 mod sources;
 
@@ -48,12 +49,22 @@ impl Checker {
         let (is_given, is_left) = (is_word(value, GIVEN), is_word(value, LEFT));
         let found = self.found.len();
         let (left, written) = (value, how);
+        if matches!(how, tree::Rescue::Fallback(None)) && self.discarded != Some(span) {
+            let message = "`pass` is not a value; put `fallback pass` on its own line";
+            self.wrong(Kind::Type, span, message);
+            return self.broken();
+        }
+
         let (how, exit) = self.rescue_action(how);
 
         self.rescues.push(Frame { how, exit, is_used: false });
         self.is_source = is_source;
         let value = self.value_as(value, wanted);
         let is_used = self.rescues.pop().is_some_and(|frame| frame.is_used);
+
+        if let tree::Rescue::Fallback(other) = written {
+            return self.fallback(left, value, other.as_deref(), wanted, is_used);
+        }
 
         // Something else may fail later: an item, or the end of what a `with` holds.
         let has_failing_items = is_source
@@ -87,7 +98,7 @@ impl Checker {
         raises: &[String],
     ) -> Option<Failing> {
         let how = match &source.kind {
-            tree::ExprKind::Rescue { how, .. } => how,
+            tree::ExprKind::Rescue { how, .. } if !matches!(how, tree::Rescue::Fallback(_)) => how,
             _ if self.is_caught(raises) => &tree::Rescue::Pass,
             _ => {
                 let of = self.broken_at(source.span);

@@ -69,6 +69,13 @@ test("what may fail stands out", () => {
   assert.equal(scope(callback, "IoError"), "entity.name.type");
 });
 
+test("fallback after a call is a handler, elsewhere it can be a name", () => {
+  assert.equal(scope("port = int(text) fallback 5", "fallback"), "keyword.control.exception");
+  assert.equal(scope("remove_file(path) fallback pass", "fallback"), "keyword.control.exception");
+  assert.equal(scope("def fallback():", "fallback"), "entity.name.function");
+  assert.notEqual(scope("return fallback", "fallback"), "keyword.control.exception");
+});
+
 test("declarations have their names", () => {
   assert.equal(scope("def top[T: Ordered](items: list[T]) -> T:", "top"), "entity.name.function");
   assert.equal(scope("enum Event:", "Event"), "entity.name.type.class");

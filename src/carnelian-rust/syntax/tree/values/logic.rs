@@ -57,4 +57,6 @@ pub enum Rescue {
     Other(Box<Expr>),
     /// `or stop`: the program ends here.
     Stop,
+    /// A replacement value on failure, or an empty handler for `fallback pass`.
+    Fallback(Option<Box<Expr>>),
 }

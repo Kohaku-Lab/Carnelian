@@ -199,6 +199,7 @@
           "match": "\\bor\\s+(?:raise|stop)\\b",
           "name": "keyword.control.exception.carnelian"
         },
+        { "match": "(?<=[)\\]}'\"])\\s*\\Kfallback\\b", "name": "keyword.control.exception.carnelian" },
         { "match": "\\b(?:raise|try|except|finally)\\b", "name": "keyword.control.exception.carnelian" },
         { "match": "\\b(?:mutable|any|own|view)\\b(?=\\s+[A-Za-z_])", "name": "storage.modifier.carnelian" },
         { "match": "\\bmutable\\b", "name": "storage.modifier.carnelian" },

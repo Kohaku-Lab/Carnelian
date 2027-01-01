@@ -113,7 +113,12 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let word = if op == Logic::And { "and" } else { "or" };
         let asked = left;
+        let start = self.found.len();
         let left = self.value_as(left, wanted);
+        if op == Logic::Or && self.found.len() > start {
+            self.suggest_fallback(start, asked, right);
+        }
+
         if op == Logic::Or && matches!(left.ty, Type::Maybe(_)) {
             return self.or_else(asked, left, right);
         }
@@ -121,7 +126,7 @@ impl Checker {
         let left = self.fit(left, wanted.unwrap_or(&Type::Broken));
         let ty = match wanted {
             Some(_) => left.ty.clone(),
-            None => self.with_other(left.ty.clone(), right, asked, op == Logic::And),
+            None => self.with_other(left.ty.clone(), right, Some((asked, op == Logic::And))),
         };
         let left = self.fit(left, &ty);
         let right = self.supposing(asked, op == Logic::And, |checker| {
@@ -191,22 +196,9 @@ impl Checker {
         let wanted = wanted.or(other.as_ref());
 
         let yes = self.supposing(asked, true, |checker| checker.value_as(yes, wanted));
-        let mut ty = wanted.unwrap_or(&yes.ty).clone();
-        if wanted.is_none() && is_none(no) {
-            ty = ty.or_none();
-        }
-        if wanted.is_none() && !is_none(no) {
-            ty = self.with_other(ty, no, asked, false);
-        }
-        let yes = self.fit(yes, &ty);
+        let (yes, no) = self.alternatives(yes, no, wanted, Some(asked));
         let ty = yes.ty.clone();
-
-        let no = self.supposing(asked, false, |checker| {
-            checker.expected(no, &ty, |given| {
-                format!("this is one of both, and they are {ty} and {given}")
-            })
-        });
-        (ExprKind::Choice { condition, yes: Box::new(yes), no: Box::new(no) }, ty)
+        (ExprKind::Choice { condition, yes, no }, ty)
     }
 
     /// `first < second < third`. Each value is worked out once, and none after a comparison that

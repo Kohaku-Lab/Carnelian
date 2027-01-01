@@ -68,6 +68,32 @@ impl Writer {
         self.leave(Way::Failed(exit), Some(error));
     }
 
+    /// The two sides of a fallback write the same result, as in a `try` with one `except`.
+    pub fn fallback(&mut self, value: &Expr, into: Slot) {
+        let ExprKind::Fallback { number, yes, no, errors, concrete } = &value.kind else {
+            unreachable!("only a fallback has an alternative after failure")
+        };
+        let arm = |writer: &mut Self, one: &Expr| {
+            if value.ty == Type::None {
+                writer.done(one);
+            } else {
+                writer.value_into(into, one);
+            }
+        };
+
+        let body = self.block(|writer| arm(writer, yes));
+        let error = self.slot_of(Type::None, Kind::Error(errors.clone()), false);
+        let other = self.block(|writer| arm(writer, no));
+        let handler = Caught {
+            fallback: value.ty != Type::None,
+            errors: errors.clone(),
+            concrete: concrete.clone(),
+            into: error,
+            body: other,
+        };
+        self.push(Step::Catch { number: *number, body, handlers: vec![handler] });
+    }
+
     /// `try`, with its `except` inside of its `finally`.
     pub fn tried(&mut self, one: &Try) {
         if one.finally.is_empty() {
@@ -121,7 +147,13 @@ impl Writer {
             writer.lines(&handler.body);
             writer.caught.pop();
         });
-        Caught { errors: handler.errors.clone(), concrete: handler.concrete.clone(), into, body }
+        Caught {
+            fallback: false,
+            errors: handler.errors.clone(),
+            concrete: handler.concrete.clone(),
+            into,
+            body,
+        }
     }
 
     /// `assert condition, message`. Without a message it says what the program does, and the two values that were

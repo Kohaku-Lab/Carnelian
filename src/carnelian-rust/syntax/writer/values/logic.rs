@@ -52,7 +52,10 @@ pub fn logic(one: &Expr, around: u8) -> String {
                 Rescue::Pass => "or raise".to_owned(),
                 Rescue::Other(error) => format!("or raise {}", value(error, TIGHTEST)),
                 Rescue::Stop => "or stop".to_owned(),
+                Rescue::Fallback(None) => "fallback pass".to_owned(),
+                Rescue::Fallback(Some(other)) => format!("fallback {}", value(other, CHOICE)),
             };
+
             let left = value(tried, u8::from(matches!(tried.kind, ExprKind::Lambda(_))));
             bracketed(format!("{left} {how}"), 0, around)
         }

@@ -18,19 +18,21 @@ pub struct Written<'a> {
 }
 
 impl Checker {
-    /// `try:` with all that belongs to it.
-    pub fn trying(&mut self, one: &Written) -> StmtKind {
+    /// Start a protected region and record the state where its calls can fail.
+    pub fn start_try(
+        &mut self,
+        catches: Vec<String>,
+        catches_all: bool,
+        has_finally: bool,
+    ) -> usize {
         self.number_of_tries += 1;
         let number = self.number_of_tries;
-        let (catches, catches_all) = self.catches(one.handlers);
-        let start = self.state.clone();
-
         self.tries.push(Catching {
             number,
             catches,
             catches_all,
             is_open: true,
-            has_finally: !one.finally.is_empty(),
+            has_finally,
 
             came: Vec::new(),
             concrete: Vec::new(),
@@ -39,6 +41,15 @@ impl Checker {
             vars: self.vars.len(),
             loops: self.loops.len(),
         });
+
+        number
+    }
+
+    /// `try:` with all that belongs to it.
+    pub fn trying(&mut self, one: &Written) -> StmtKind {
+        let (catches, catches_all) = self.catches(one.handlers);
+        let number = self.start_try(catches, catches_all, !one.finally.is_empty());
+        let start = self.state.clone();
 
         // The way without an error.
         let at = self.tries.len() - 1;

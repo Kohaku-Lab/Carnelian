@@ -55,7 +55,9 @@ impl Checker {
         if *ty == Type::None {
             let why = "this is always `None`, not an error";
             let wrong = Diagnostic::new(Kind::Type, span, why);
+
             let (hint, mut action) = match how {
+                tree::Rescue::Fallback(_) => unreachable!("fallback takes its own error path"),
                 tree::Rescue::Other(error) => {
                     ("raise directly", format!("raise {}", write_value(error)))
                 }
@@ -92,6 +94,7 @@ impl Checker {
             }
             tree::Rescue::Stop => wrong.or("test the value explicitly", format!("assert {left}")),
             tree::Rescue::Pass => wrong.or("remove `or raise`", left),
+            tree::Rescue::Fallback(_) => unreachable!("fallback takes its own error path"),
         };
         self.found.push(repair);
     }
@@ -138,6 +141,7 @@ fn missing_value(value: &tree::Expr, left: &str, how: &tree::Rescue) -> String {
             format!("{binding}if {name} is None:\n    raise {}", write_value(error))
         }
         tree::Rescue::Stop => format!("{binding}assert {name} is not None"),
+        tree::Rescue::Fallback(_) => unreachable!("fallback takes its own error path"),
         tree::Rescue::Pass => {
             format!("{binding}if {name} is None:\n    raise Missing(\"missing value\")")
         }
