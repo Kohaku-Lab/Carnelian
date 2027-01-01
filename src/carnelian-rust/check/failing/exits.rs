@@ -8,11 +8,17 @@ use crate::source::Span;
 use crate::types::builtins::{family, ROOT_ERROR};
 use crate::types::{said, Type};
 
-/// A borrowed native payload cannot supply an owned value unless it can be copied.
-pub fn original_error(ty: &Type, span: Span) -> Option<Diagnostic> {
+/// A borrowed native value cannot supply an owned value unless it can be copied.
+pub fn original_error(ty: &Type, span: Span, payload: bool) -> Option<Diagnostic> {
     let Type::Rust(one) = ty.bare() else { return None };
     if one.is_clone || one.is_copy || one.path == "crn::ParseError" {
         return None;
+    }
+
+    if !payload {
+        let message = format!("this would copy `{ty}` into `{ty} | None`, but it cannot be copied");
+        let wrong = Diagnostic::new(Kind::Type, span, message);
+        return Some(wrong.or("give it a value of its own", "item = ..."));
     }
     let message = format!("`{ty}` may be shared; this needs the original error");
     let wrong = Diagnostic::new(Kind::Type, span, message);
@@ -121,7 +127,7 @@ impl Checker {
             carries = false;
             if shared {
                 if let Some(ty) = self.error_type(name) {
-                    self.found.extend(original_error(&ty, span));
+                    self.found.extend(original_error(&ty, span, true));
                 }
             }
         }

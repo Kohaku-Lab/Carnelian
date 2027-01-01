@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::near::bare_builtin;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind};
+use crate::program::{Expr, ExprKind, Logic};
 use crate::source::Span;
 use crate::syntax::tree::{Arg, Expr as Written, ExprKind as Form};
 use crate::types::builtins::Function;
@@ -27,6 +27,9 @@ impl Checker {
             return self.broken();
         }
 
+        if let Form::Tuple(types) = &target.kind {
+            return self.any_instance(value, types, call.span);
+        }
         if let Form::Attribute { of, name } = &target.kind {
             if let Form::Name(owner) = &of.kind {
                 let owner = self.full(owner);
@@ -55,6 +58,55 @@ impl Checker {
         self.instance_of(value, name, call.span)
     }
 
+    /// A tuple of types asks about one value, keeping each possible outcome for the branch.
+    fn any_instance(&mut self, value: Expr, types: &[Written], span: Span) -> (ExprKind, Type) {
+        let mut targets = Vec::new();
+        for test in types {
+            let Form::Name(name) = &test.kind else {
+                let message = "each entry in an `isinstance` tuple must name a type";
+                self.wrong(Kind::Type, test.span, message);
+                return self.broken();
+            };
+            let Some(ty) = self.test_type(name, test.span) else { return self.broken() };
+            if !targets.contains(&ty) {
+                targets.push(ty);
+            }
+        }
+
+        let Some(first) = targets.first() else { return self.fixed_test(false, span) };
+        if targets.len() == 1 {
+            return self.test_instance(value, first.clone(), span);
+        }
+
+        let value = self.test_subject(value);
+        let subject = value.ty.bare();
+        let members = subject.union().map(|one| one.members.as_slice());
+        let members = members.or_else(|| subject.alternatives()).unwrap_or_default();
+
+        for target in &targets {
+            if subject.union().is_some() && members.contains(target) {
+                continue;
+            }
+            if !self.can_test_kind(subject, target, span) {
+                let message = format!("`{target}` is not a possible type of `{subject}`");
+                self.wrong(Kind::Type, span, message);
+                return self.broken();
+            }
+        }
+
+        self.kinds.tests.remove(&span.start);
+        self.union_tests.insert(span.start, (members.to_vec(), targets.clone()));
+        self.once("subject", value, |_, of| {
+            let mut tests = targets.into_iter().map(|target| asks(&of, target, span));
+            let first = tests.next().unwrap();
+            tests.fold(first, |left, right| {
+                let (left, right) = (Box::new(left), Box::new(right));
+                let kind = ExprKind::Logic { op: Logic::Or, left, right };
+                Expr { kind, ty: Type::Bool, span }
+            })
+        })
+    }
+
     /// Resolves a runtime type test or a case for a union member.
     pub fn test_type(&mut self, name: &str, span: Span) -> Option<Type> {
         let full = self.full(name);
@@ -79,10 +131,15 @@ impl Checker {
     /// Checks whether the target is a possible type of the value.
     fn instance_of(&mut self, value: Expr, name: &str, span: Span) -> (ExprKind, Type) {
         let Some(target) = self.test_type(name, span) else { return self.broken() };
+        self.test_instance(value, target, span)
+    }
+
+    /// A type question with its target already resolved.
+    fn test_instance(&mut self, value: Expr, target: Type, span: Span) -> (ExprKind, Type) {
         let subject = value.ty.bare();
         if let Some(union) = subject.union() {
             if union.members.contains(&target) {
-                self.union_tests.insert(span.start, (union.members.clone(), target.clone()));
+                self.union_tests.insert(span.start, (union.members.clone(), vec![target.clone()]));
                 let kind = ExprKind::IsVariant { of: Box::new(value), variant: target.tag() };
                 return (kind, Type::Bool);
             }
@@ -102,6 +159,43 @@ impl Checker {
             return (kind, Type::Bool);
         }
         self.fixed_test(same, span)
+    }
+
+    /// A field with the same type on every class that passed a tuple test.
+    pub fn common_field(
+        &mut self,
+        value: &Expr,
+        field: &str,
+        span: Span,
+    ) -> Option<(ExprKind, Type)> {
+        let place = crate::check::flow::canonical_place(value)?;
+        let possible = &self.state.known.get(&place)?.possible;
+        if possible.len() < 2 || matches!(value.ty, Type::Maybe(_)) {
+            return None;
+        }
+        let ty = self.field_type(&possible[0], field)?;
+        if !possible.iter().skip(1).all(|one| self.field_type(one, field).as_ref() == Some(&ty)) {
+            return None;
+        }
+
+        let types = possible.clone();
+        let ty = ty.held().clone();
+        Some(self.once("subject", value.clone(), |_, of| {
+            let read = |target: &Type| {
+                let kind = ExprKind::Known(Box::new(of.clone()));
+                let item = Expr { kind, ty: target.clone(), span };
+                let kind = ExprKind::Field { of: Box::new(item), name: field.to_owned() };
+                Expr { kind, ty: ty.clone(), span }
+            };
+
+            let (last, others) = types.split_last().unwrap();
+            others.iter().rev().fold(read(last), |no, target| {
+                let condition = Box::new(asks(&of, target.clone(), span));
+                let (yes, no) = (Box::new(read(target)), Box::new(no));
+                let kind = ExprKind::Choice { condition, yes, no };
+                Expr { kind, ty: ty.clone(), span }
+            })
+        }))
     }
 
     /// A copied method still asks about the family, even when its receiver is a subclass.
@@ -152,4 +246,15 @@ impl Checker {
         self.wrong_type(span, message, "replace the test", result.to_owned());
         self.broken()
     }
+}
+
+/// A runtime question about one member of a union or a class hierarchy.
+fn asks(value: &Expr, target: Type, span: Span) -> Expr {
+    let of = Box::new(value.clone());
+    let kind = if value.ty.bare().union().is_some() {
+        ExprKind::IsVariant { of, variant: target.tag() }
+    } else {
+        ExprKind::IsInstance { of, target }
+    };
+    Expr { kind, ty: Type::Bool, span }
 }

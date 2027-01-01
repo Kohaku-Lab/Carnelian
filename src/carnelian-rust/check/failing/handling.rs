@@ -174,7 +174,7 @@ impl Checker {
                 return false;
             }
             if types.contains(target) {
-                self.union_tests.insert(span.start, (types.to_vec(), target.clone()));
+                self.union_tests.insert(span.start, (types.to_vec(), vec![target.clone()]));
             }
         }
 
