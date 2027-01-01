@@ -59,23 +59,31 @@ impl Checker {
     /// Wrap a member before looking for `__eq__`: only two present values of the same case ask it.
     fn as_cases(&mut self, left: Expr, right: Expr) -> (Expr, Expr) {
         let (a, b) = (&left.ty, &right.ty);
-        let union = [a, b].into_iter().find(|ty| ty.bare().union().is_some());
-        if let Some(ty) = union.cloned() {
-            return (fitted(left, &ty), fitted(right, &ty));
-        }
-        if !matches!(a, Type::Maybe(_)) && !matches!(b, Type::Maybe(_)) {
+        let optional = matches!(a, Type::Maybe(_)) || matches!(b, Type::Maybe(_));
+        if a == b
+            || !optional
+                && a.union().is_none()
+                && b.union().is_none()
+                && !matches!((a, b), (Type::Class(..), Type::Class(..)))
+        {
             return (left, right);
         }
 
-        let base = if a.bare() == b.bare() || self.is_below(b.bare(), a.bare()) {
-            a.bare()
-        } else if self.is_below(a.bare(), b.bare()) {
-            b.bare()
-        } else {
-            return (left, right);
-        };
-        let target = base.clone().or_none();
-        (self.fit(left, &target), self.fit(right, &target))
+        // Try both declared alternatives, lifting either when the other value may be absent.
+        // Numeric equality keeps its own widths: fitting a large integer to a float loses precision.
+        for base in [a.bare(), b.bare()] {
+            if base.is_number() && a.bare() != b.bare() {
+                continue;
+            }
+
+            let target = if optional { base.clone().or_none() } else { base.clone() };
+            let x = self.fit(left.clone(), &target);
+            let y = self.fit(right.clone(), &target);
+            if x.ty == target && y.ty == target {
+                return (x, y);
+            }
+        }
+        (left, right)
     }
 
     /// Two objects as those of one class, if one of them is of a kind of the other's.
