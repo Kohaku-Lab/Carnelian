@@ -28,13 +28,21 @@ def heal(mutable team: list[Player], i: int):
     team[i].hp += 1
 ```
 
+If `team[i].hp += 1` is on line 6 of `heal.crn`, the command prints:
+
 ```text
-name t3 = team[i]
-name old = t3.hp
-make t4 = Int(1)
-call t5 = Compute(Add)(old, t4)
-put t3.hp = t5
+$ carnelian steps heal.crn heal
+heal:
+  6   name t3 = team[i]
+      name old = t3.hp
+      make t4 = Int(1)
+      call t5 = Compute(Add)(old, t4)
+      put t3.hp = t5
 ```
+
+The number on the left changes with the source line. Use `Player.heal` for a method, or leave out the name to see all
+function bodies in the file, including nested functions and lambdas. The listing is for people to read. Its format may
+change, so don't parse it in a program.
 
 | Step | What it does |
 |---|---|

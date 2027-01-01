@@ -5,6 +5,7 @@ mod files;
 mod nearby;
 mod new;
 mod run;
+mod steps;
 mod wasm;
 
 pub use run::run;

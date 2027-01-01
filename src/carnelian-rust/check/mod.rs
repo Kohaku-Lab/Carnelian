@@ -17,6 +17,7 @@ mod views;
 pub use declarations::check;
 pub use declarations::{methods_name, INIT};
 pub use near::{moved, moved_type, near_path, Exports, Near};
+pub(crate) use nearest::distance;
 pub use special::rust_name;
 
 #[cfg(test)]

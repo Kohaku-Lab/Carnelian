@@ -1,6 +1,7 @@
 //! Steps as text, one on each line, to read and to compare.
 
 use crate::program::{Exit, RustCall, RustName};
+use crate::source::Span;
 use crate::steps::{Body, Does, Kept, Kind, Line, Link, Make, Place, Shape, Slot, Step, Way};
 
 /// The steps of a function. A slot without a name is `t` and its number.
@@ -10,8 +11,23 @@ pub fn text(body: &Body) -> String {
 
 /// The same, with something said behind each line, by its number.
 pub fn text_with(body: &Body, says: &dyn Fn(usize) -> String) -> String {
-    let mut out = Text { body, text: String::new(), depth: 0, says, note: String::new() };
+    let margin = None;
+    let mut out = Text { body, text: String::new(), depth: 0, says, note: String::new(), margin };
     out.lines(&body.lines);
+    out.text
+}
+
+/// One function body with source lines at the left. Nested bodies get their own listings.
+pub(crate) fn numbered(
+    body: &Body,
+    lines: &[Line],
+    width: usize,
+    at: &dyn Fn(Span) -> Option<usize>,
+) -> String {
+    let margin = Some(Margin { at, width, last: None, number: None });
+    let says = &|_| String::new();
+    let mut out = Text { body, text: String::new(), depth: 0, says, note: String::new(), margin };
+    out.lines(lines);
     out.text
 }
 
@@ -23,11 +39,24 @@ struct Text<'a> {
     says: &'a dyn Fn(usize) -> String,
     /// What is said behind the next line.
     note: String,
+    margin: Option<Margin<'a>>,
+}
+
+/// The line number to show at the first step from each source line.
+struct Margin<'a> {
+    at: &'a dyn Fn(Span) -> Option<usize>,
+    width: usize,
+    last: Option<usize>,
+    number: Option<usize>,
 }
 
 impl Text<'_> {
     /// One line.
     fn says(&mut self, line: &str) {
+        if let Some(margin) = &mut self.margin {
+            let mark = margin.number.take().map(|n| n.to_string()).unwrap_or_default();
+            self.text.push_str(&format!("{mark:>width$}   ", width = margin.width));
+        }
         self.text.push_str(&"  ".repeat(self.depth));
         self.text.push_str(line);
         self.text.push_str(&std::mem::take(&mut self.note));
@@ -45,6 +74,11 @@ impl Text<'_> {
     /// Step after step.
     fn lines(&mut self, lines: &[Line]) {
         for line in lines {
+            if let Some(margin) = &mut self.margin {
+                let n = (margin.at)(line.span);
+                margin.number = n.filter(|_| n != margin.last);
+                margin.last = n;
+            }
             self.note = (self.says)(line.number);
             self.step(&line.step);
         }
@@ -158,19 +192,18 @@ impl Text<'_> {
             Make::Variant { of, name, parts } => format!("{of}.{name}({})", self.slots(parts)),
 
             Make::Closure { params, captures, body, .. } => {
-                let kept = if captures.is_empty() {
-                    String::new()
-                } else {
-                    format!(" keeping {}", self.slots(captures))
-                };
+                let mut head = format!("make {} = lambda", self.slot(into));
+                if !params.is_empty() {
+                    head += &format!(" {}", self.slots(params));
+                }
+                if !captures.is_empty() {
+                    head += &format!(" keeping {}", self.slots(captures));
+                }
 
-                let args = if params.is_empty() {
-                    String::new()
-                } else {
-                    format!(" {}", self.slots(params))
-                };
-                let head = format!("make {} = lambda{args}{kept}:", self.slot(into));
-                return self.below(&head, body);
+                if self.margin.is_some() {
+                    return self.says(&head);
+                }
+                return self.below(&format!("{head}:"), body);
             }
             other => format!("{other:?}"),
         };

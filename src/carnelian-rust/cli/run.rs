@@ -7,6 +7,7 @@ use crate::cargo::{self, cargo, Crates, Makes, NoStart, Shared};
 use crate::cli::explain::explain;
 use crate::cli::files::{build, check, compile_with_used, eject, format, read, stubs};
 use crate::cli::new::{new, Kind};
+use crate::cli::steps::steps;
 use crate::cli::wasm::{save, wasm};
 use crate::serve::serve;
 
@@ -24,6 +25,8 @@ usage: carnelian new NAME [--lib | --python]   start a new project
        carnelian stubs FILE... [-o OUT.pyi]    write what Python can use of them
        carnelian format [--check] FILE...      lay out files, or say which ones are not
        carnelian explain FILE...               say what they copy, and why
+       carnelian steps FILE [NAME]             show only function bodies, step by step
+                                               for people, not programs: the format may change
        carnelian serve                         tell an editor what is wrong, while somebody writes
        carnelian --help | --version";
 
@@ -58,8 +61,8 @@ pub fn start(path: &str, action: Action, makes: Makes, to: &mut Streams) -> io::
         Action::Wasm { target, .. } => Some(target),
     };
     let mut crates = Crates::near(path).for_target(target);
-    let compiled = compile_with_used(&file, &mut crates, &mut shared, target, to)?;
-    let Some((module, others)) = compiled else {
+    let Some((module, others, _)) = compile_with_used(&file, &mut crates, &mut shared, target, to)?
+    else {
         return Ok(WRONG);
     };
 
@@ -165,6 +168,8 @@ fn compile(args: &[&str], to: &mut Streams) -> io::Result<i32> {
         ["run", file, args @ ..] => start(file, Action::Run(args), Makes::Program, to),
         ["wasm", args @ ..] => wasm(args, to),
 
+        ["steps", file] => steps(file, None, to),
+        ["steps", file, name] => steps(file, Some(name), to),
         ["build", file] => build(file, None, to),
         ["build", file, "-o", made] => build(file, Some(made), to),
 

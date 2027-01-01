@@ -29,13 +29,10 @@ pub fn check(files: &[&str], to: &mut Streams) -> io::Result<i32> {
 
         if let Some(root) = crates.source_project() {
             let shared = projects.entry(root.to_owned()).or_default();
-            if let Some((module, _)) = compile_with_used(&file, &mut crates, shared, None, to)? {
-                shared.library.add(&crate::rust(&module, &file).text);
-            } else {
+            if checked(&file, &mut crates, shared, to)?.is_none() {
                 worst = worst.max(WRONG);
             }
-        } else if compile_with_used(&file, &mut crates, &mut Shared::default(), None, to)?.is_none()
-        {
+        } else if checked(&file, &mut crates, &mut Shared::default(), to)?.is_none() {
             worst = worst.max(WRONG);
         }
     }
@@ -47,6 +44,22 @@ pub fn check(files: &[&str], to: &mut Streams) -> io::Result<i32> {
         }
     }
     Ok(worst)
+}
+
+/// The checked program of a file in a project, with its library requirements recorded.
+pub(super) fn checked(
+    file: &SourceFile,
+    crates: &mut Crates,
+    shared: &mut Shared,
+    to: &mut Streams,
+) -> io::Result<Option<Program>> {
+    let Some((module, _, program)) = compile_with_used(file, crates, shared, None, to)? else {
+        return Ok(None);
+    };
+    if crates.source_project().is_some() {
+        shared.library.add(&crate::rust(&module, file).text);
+    }
+    Ok(Some(program))
 }
 
 /// Lays out the files. With `is_check` it says which ones would change, and changes none.
@@ -131,8 +144,8 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
     write(&rust, made, to)
 }
 
-/// The lowered entry module and the compiled Rust of every imported local file.
-type Compiled = (Module, Vec<(std::path::PathBuf, Rust)>);
+/// The entry module, the Rust of its imports and the checked entry program.
+type Compiled = (Module, Vec<(std::path::PathBuf, Rust)>, Program);
 
 /// Checks and lowers the entry file and every local file it imports.
 pub(super) fn compile_with_used(
@@ -189,7 +202,7 @@ pub(super) fn compile_with_used(
         shared.library.add(&rust.text);
         others.push((path, rust));
     }
-    Ok(Some((module, others)))
+    Ok(Some((module, others, main.program)))
 }
 
 /// The module of one file and its requirements on the target.
