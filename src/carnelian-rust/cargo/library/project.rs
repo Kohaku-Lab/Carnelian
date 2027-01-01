@@ -1,5 +1,6 @@
 //! Repairs for a project that lacks the crate or a feature of it.
 
+use std::env;
 use std::path::Path;
 
 use crate::cargo::command::output;
@@ -108,6 +109,10 @@ pub fn is_listed(manifest: &str) -> bool {
 fn metadata(project: &Path, scope: &str) -> Option<Json> {
     let mut command = cargo();
     command.args(["metadata", "--format-version", "1", "--frozen", scope]);
+    // The packages of other systems need not be on this machine.
+    if let Ok(target) = env::var("TARGET") {
+        command.args(["--filter-platform", &target]);
+    }
     let asked = output(command.current_dir(project)).ok()?;
     if !asked.status.success() {
         return None;
