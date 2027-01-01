@@ -1,0 +1,37 @@
+# A function in another one changes what a name stands for there, and has names of its own.
+
+
+class Count:
+    n: int
+
+
+def main():
+    found = [1]
+    kept = {1}
+    ages = {"a": 1}
+    count = Count(0)
+    total = 3
+
+    def gather(x: int) -> int:
+        found.append(x)
+        found.extend([x, x])
+        found[0] += 1
+        kept.update({x})
+        kept.intersection_update({1, x})
+        ages.update({"b": x})
+        ages["a"] += 1
+        count.n += 1
+
+        own = list(found)
+        own += [0]
+        total = 10
+        total += x
+        return total + len(own)
+
+    def other() -> int:
+        found = [7]
+        found += [8]
+        return len(found)
+
+    print(gather(2), gather(3), other(), total)
+    print(found, sorted(kept), ages, count.n)
