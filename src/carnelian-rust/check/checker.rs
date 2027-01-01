@@ -10,7 +10,7 @@ use crate::check::flow::{Binding, Entered, Hiding, KnownPlace, Loop, Mention, St
 use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
 use crate::check::statements::Empty;
-use crate::check::values::{Frame, Recursive};
+use crate::check::values::{FirstLine, Frame, Recursive};
 use crate::check::views::View;
 use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::imports::Apis;
@@ -211,8 +211,8 @@ pub struct Checker {
     pub view: View,
     /// The errors it may raise.
     pub raises: Vec<String>,
-    /// The end of its first line, and whether errors stand there, if one more can.
-    pub first_line: Option<(Span, bool)>,
+    /// Its first line, if one more error can stand there.
+    pub first_line: Option<FirstLine>,
     /// What `or raise` and `or stop` around the value at hand say, from the outside in.
     pub rescues: Vec<Frame>,
     /// Every `try` around the line at hand, from the outside in, and how many the function has so far.

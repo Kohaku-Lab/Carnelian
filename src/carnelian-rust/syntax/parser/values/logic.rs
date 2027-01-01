@@ -140,8 +140,8 @@ impl Parser {
         Ok(Expr { kind: ExprKind::IsNone { of: Box::new(of), is_not }, span })
     }
 
-    /// Says that `is`, which stands at `span`, is only for `None`. The value to compare with comes next. Of numbers and
-    /// texts Python does not promise either that two are the same one, so whoever asks wants to know whether they are equal.
+    /// Says that `is`, which stands at `span`, is only for `None`. The value to compare with comes next. Only `True` and
+    /// `False` are equal to nothing but themselves, as what they are compared with has to be a bool, too.
     fn no_place<T>(&mut self, span: Span, is_not: bool) -> Parsed<T> {
         let message = "`is` asks for the same place, and a value has no place here";
         let wrong = Diagnostic::new(Wrong::Syntax, span, message);
@@ -149,9 +149,8 @@ impl Parser {
         let wrong = wrong.or("compare the values", "==");
         let whole = span.to(self.behind());
 
-        let is_plain = matches!(self.here().kind, Kind::Int(_) | Kind::Float(_) | Kind::Text(_));
-        let is_plain = is_plain || self.is_word("True") || self.is_word("False");
-        self.fail(if is_plain { wrong.same(whole, sign) } else { wrong.other(whole, sign) })
+        let is_bool = self.is_word("True") || self.is_word("False");
+        self.fail(if is_bool { wrong.same(whole, sign) } else { wrong.other(whole, sign) })
     }
 
     /// Reads a comparison, if one comes next.

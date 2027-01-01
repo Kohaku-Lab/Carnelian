@@ -3,7 +3,7 @@
 mod going_on;
 mod sources;
 
-pub use going_on::may_raise_more;
+pub use going_on::FirstLine;
 
 use crate::check::checker::Checker;
 use crate::check::declarations::{GIVEN, LEFT};

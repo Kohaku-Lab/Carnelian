@@ -236,11 +236,21 @@ impl Checker {
         let line = &before[before.rfind('\n').map_or(0, |at| at + 1)..];
         let space = &line[..line.len() - line.trim_start().len()];
 
-        let end = last.body.last()?.span.end;
+        let end = text.get(..end_of(last.body.last()?))?.trim_end().len();
         let end = end + text.get(end..)?.find(['\r', '\n']).unwrap_or(text.len() - end);
         let case = format!("\n{space}case _:\n{space}    pass");
         Some(Edit { changes: vec![(Span::new(end, end), case)], keeps: true })
     }
+}
+
+/// The end of a line with all that is below it.
+fn end_of(line: &tree::Stmt) -> usize {
+    let inner = match &line.kind {
+        tree::StmtKind::Function(one) => vec![one.body.as_slice()],
+        _ => line.blocks(),
+    };
+    let ends = inner.into_iter().filter_map(|block| block.last()).map(end_of);
+    ends.max().unwrap_or(0).max(line.span.end)
 }
 
 /// Whether a case is `None`, as it is written.

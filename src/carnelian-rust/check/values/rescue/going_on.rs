@@ -5,7 +5,8 @@ use crate::check::values::rescue::{list, said};
 use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::program::Expr;
 use crate::source::Span;
-use crate::syntax::tree;
+use crate::syntax::tree::{self, Name};
+use crate::syntax::{lex, Kind as Token, Token as Piece};
 use crate::types::builtins::ERRORS;
 
 /// What is written at each place.
@@ -49,20 +50,26 @@ impl Checker {
             return Some(Vec::new());
         }
 
-        // One that stands there and is a kind of a new one would have to go.
-        let (end, has_some) = self.first_line?;
-        let covers = |error: &String| self.raises.iter().any(|one| self.covers(error, one));
+        let line = self.first_line.as_ref()?;
         let has_name = |error: &String| {
             let name = said(error);
             ERRORS.contains(&name) || self.full(name) == *error && self.errors.contains(error)
         };
-        if !errors.iter().all(|error| has_name(error) && !covers(error)) {
+        if !errors.iter().all(has_name) {
             return None;
         }
 
-        let names: Vec<&str> = errors.iter().map(|error| said(error)).collect();
-        let before = if has_some { ", " } else { " raise " };
-        Some(vec![(end, format!("{before}{}", names.join(", ")))])
+        // One that is a kind of a new one goes, as that stands for it.
+        let is_covered =
+            |one: &Name| errors.iter().any(|new| self.covers(new, &self.full(&one.text)));
+        let stay = line.raises.iter().filter(|one| !is_covered(one));
+        let all: Vec<&str> =
+            stay.map(|one| &*one.text).chain(errors.iter().map(|one| said(one))).collect();
+
+        let Some(first) = line.raises.first() else {
+            return Some(vec![(line.end, format!(" raise {}", all.join(", ")))]);
+        };
+        Some(vec![(Span::new(first.span.start, line.end.end), all.join(", "))])
     }
 
     /// `or raise` behind a call, with brackets around both where other words stand beside them.
@@ -78,23 +85,59 @@ impl Checker {
 
 /// Whether nothing beside a value would be taken together with the `or` behind it.
 fn stands_alone(text: &str, span: Span) -> bool {
-    let (Some(before), Some(after)) = (text.get(..span.start), text.get(span.end..)) else {
-        return false;
-    };
-    let line = before.rsplit('\n').next().unwrap_or(before).trim();
-    let after = after.trim_start_matches(' ');
+    let (tokens, _) = lex(text);
+    let before = &tokens[..tokens.partition_point(|one| one.span.end <= span.start)];
+    let after = tokens.iter().find(|one| one.span.start >= span.end).map(|one| &one.kind);
 
-    let is_end = after.is_empty() || after.starts_with(['\n', '\r', ')', ',', ']', '}', ':', '#']);
-    let is_walk = line.starts_with("for ") && line.ends_with(" in") && after.starts_with(':');
-    let is_given =
-        line.ends_with('=') && !["==", "!=", "<=", ">="].iter().any(|one| line.ends_with(one));
-    let is_first = line.is_empty() || line.ends_with(['(', ',', '[', '{', ':']) || line == "return";
-    is_end && (is_walk || is_given || is_first)
+    let is_end = match after {
+        Some(Token::Mark(mark)) => [")", ",", "]", "}", ":", ";"].contains(mark),
+        Some(Token::FormatClose { .. }) | None => true,
+        Some(one) => is_line(one),
+    };
+    is_end && (begins_value(before) || walks(before) && after == Some(&Token::Mark(":")))
 }
 
-/// The end of the first line of a function, and whether errors stand there, if somebody can write more of them there.
-pub fn may_raise_more(function: &tree::Function, is_test: bool) -> Option<(Span, bool)> {
-    let is_free = function.contract.is_none() && !function.is_copy && !function.is_added;
-    let is_special = function.name.text.starts_with("__") && function.name.text != "__init__";
-    (is_free && !is_special && !is_test).then_some((function.end, !function.raises.is_empty()))
+/// Whether a value that comes behind these begins there.
+fn begins_value(before: &[Piece]) -> bool {
+    match before.last().map(|one| &one.kind) {
+        Some(Token::Mark(mark)) => {
+            let opens = ["(", ",", "[", "{", ":", ";"].contains(mark);
+            opens || mark.ends_with('=') && !["==", "!=", "<=", ">="].contains(mark)
+        }
+        Some(Token::Word(word)) => word == "return",
+        Some(Token::FormatOpen) | None => true,
+        Some(one) => is_line(one),
+    }
+}
+
+/// Whether the source of a `for` line comes behind these, and not that of a comprehension.
+fn walks(before: &[Piece]) -> bool {
+    let is_word = |one: &Piece, word: &str| matches!(&one.kind, Token::Word(own) if own == word);
+    let line = before.rsplit(|one| is_line(&one.kind)).next().unwrap_or_default();
+    let is_in = line.last().is_some_and(|one| is_word(one, "in"));
+    is_in && is_word(&line[0], "for")
+}
+
+/// Whether a piece stands between two lines.
+fn is_line(one: &Token) -> bool {
+    matches!(one, Token::Newline | Token::Indent | Token::Dedent | Token::End)
+}
+
+/// The first line of a function that somebody can write more errors into.
+#[derive(Clone, Debug)]
+pub struct FirstLine {
+    /// The errors that stand there.
+    raises: Vec<Name>,
+    /// The place behind the last of it, before the `:`.
+    end: Span,
+}
+
+impl FirstLine {
+    /// That of this function, unless what it may raise is said somewhere else.
+    pub fn of(function: &tree::Function, is_test: bool) -> Option<Self> {
+        let is_free = function.contract.is_none() && !function.is_copy && !function.is_added;
+        let is_special = function.name.text.starts_with("__") && function.name.text != "__init__";
+        (is_free && !is_special && !is_test)
+            .then(|| Self { raises: function.raises.clone(), end: function.end })
+    }
 }

@@ -195,6 +195,20 @@ def repaired(editor: Editor, program: str) -> dict[str, tuple[str, bool]]:
 
 PASSED, STOPPED = "pass it on to the caller", "end the program there"
 OTHER, NEAREST = "say what happens in every other case", "the nearest name"
+DROPPED = "or drop it on purpose"
+KINDS = """class A(Exception):
+    n: int
+
+
+class B(A):
+    k: int
+
+
+def g() raise A:
+    raise A(1)
+
+
+"""
 
 
 @pytest.mark.parametrize(
@@ -235,8 +249,65 @@ OTHER, NEAREST = "say what happens in every other case", "the nearest name"
         ),
         (
             "compare the values",
-            "def f(n: int) -> bool:\n    return n is not 1\n",
-            "def f(n: int) -> bool:\n    return n != 1\n",
+            "def f(ok: bool) -> bool:\n    return ok is not True\n",
+            "def f(ok: bool) -> bool:\n    return ok != True\n",
+            True,
+        ),
+        (
+            # Python says that `1.0 is 1` is false.
+            "compare the values",
+            "def f(x: float) -> bool:\n    return x is 1\n",
+            "def f(x: float) -> bool:\n    return x == 1\n",
+            False,
+        ),
+        (
+            DROPPED,
+            "def f(s: str):\n    len(s)\n",
+            "def f(s: str):\n    _ = len(s)\n",
+            True,
+        ),
+        (
+            # Somebody reads the `_` that this would change.
+            DROPPED,
+            "def f(s: str):\n    for _ in range(2):\n        len(s)\n        print(_)\n",
+            "def f(s: str):\n    for _ in range(2):\n        _ = len(s)\n        print(_)\n",
+            False,
+        ),
+        (
+            "say so in the first line",
+            "class N:\n    n: int\n\n    def up(self):\n        self.n += 1\n",
+            "class N:\n    n: int\n\n    def up(mutable self):\n        self.n += 1\n",
+            True,
+        ),
+        (
+            OTHER,
+            "def f(n: int):\n    match n:\n        case 1:\n            if n > 0:\n"
+            "                print(n)\n",
+            "def f(n: int):\n    match n:\n        case 1:\n            if n > 0:\n"
+            "                print(n)\n        case _:\n            pass\n",
+            True,
+        ),
+        (
+            PASSED,
+            "def f(p: str) -> int raise ParseError:\n    return (\n"
+            "        int(p)\n        + 1\n    )\n",
+            "def f(p: str) -> int raise ParseError:\n    return (\n        (int(p) or raise)\n"
+            "        + 1\n    )\n",
+            True,
+        ),
+        (
+            PASSED,
+            "def f(p: str) -> int raise ParseError:\n    return (\n"
+            "        1 +\n        int(p)\n    )\n",
+            "def f(p: str) -> int raise ParseError:\n    return (\n        1 +\n"
+            "        (int(p) or raise)\n    )\n",
+            True,
+        ),
+        (
+            # `A` stands for `B`, too.
+            PASSED,
+            KINDS + "def f() raise ParseError, B:\n    g()\n",
+            KINDS + "def f() raise ParseError, A:\n    g() or raise\n",
             True,
         ),
         (

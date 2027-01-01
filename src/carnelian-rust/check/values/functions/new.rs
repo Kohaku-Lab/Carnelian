@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use crate::check::checker::Checker;
 use crate::check::failing::{Catching, Caught};
 use crate::check::flow::Loop;
+use crate::check::values::FirstLine;
 use crate::check::values::Frame;
 use crate::diagnostics::Kind;
 use crate::program::{Closure, Expr, ExprKind, Mode, Role, Stmt, VarId};
@@ -22,7 +23,7 @@ struct Around {
     at: (Option<String>, String),
     sealed: Option<usize>,
     depth: usize,
-    first_line: Option<(Span, bool)>,
+    first_line: Option<FirstLine>,
 }
 
 impl Checker {

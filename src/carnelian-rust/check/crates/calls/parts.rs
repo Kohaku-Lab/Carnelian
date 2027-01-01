@@ -3,7 +3,6 @@
 use crate::check::checker::Checker;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind, RustCall};
-use crate::source::Span;
 
 impl Checker {
     /// Checks that a line does nothing with such a part but call its methods. `value` is what the line does, or
@@ -66,9 +65,8 @@ impl Checker {
         let source = crate::syntax::write_value(written);
         let wrong = Diagnostic::new(Kind::Type, written.span, message);
         let wrong = wrong.or("keep the result", format!("one = {source}"));
-        let start = Span::new(written.span.start, written.span.start);
         let wrong = wrong.or("or drop it on purpose", format!("_ = {source}"));
-        self.found.push(wrong.same(start, "_ = "));
+        self.found.push(wrong.edit(self.dropped(written.span)));
     }
 
     /// Checks a line that is only a value. One that changes something new does nothing.
