@@ -63,13 +63,13 @@ scope 1:
     name t7 = error#2.level
     call t8 = format "seen low " _(t7)
     call Part(Append)(log, t8)
-    leave failed to the caller with error6
+    leave failed to the caller with error#2
   except High in error9:
     name error#3 = error9
     name t10 = error#3.level
     call t11 = format "seen high " _(t10)
     call Part(Append)(log, t11)
-    leave failed to the caller with error9
+    leave failed to the caller with error#3
 at last:
   make t12 = Text("last")
   call Part(Append)(log, t12)

@@ -26,11 +26,6 @@ main.crn:33:7: type: `Loop` would be a kind of itself
 33 | class Loop(Loop):
    |       ^^^^
 
-main.crn:41:7: type: an error is a kind of no other class so far
-   |
-41 | class Worse(Problem):
-   |       ^^^^^
-
 main.crn:49:9: type: `count` does not always get a value
    |
 49 |     def __init__(self, unit: str):
