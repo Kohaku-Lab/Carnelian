@@ -10,14 +10,14 @@ fn in_steps(gives: Gives) -> Contract {
 }
 
 /// A function of the language, by the type of its first argument. Every function has a row.
-pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
+pub fn of_function(function: Function, first: &Type, arity: usize, gives: &Type) -> Contract {
     match function {
         Function::Print | Function::PrintWith(_) => Contract::of("{print}").runs(&[Runs::Shows]),
         Function::Str => Contract::of("{0:shown}").runs(&[Runs::Shows]),
         Function::Repr => Contract::of("{0:repr}").runs(&[Runs::Shows]),
         Function::Hash => Contract::of("{0:hash}").runs(&[Runs::Hashes]),
         Function::Bool => Contract::of("{0:truth}").runs(&[Runs::Shows]),
-        Function::Len => of_len(first),
+        Function::Len => of_len(first, arity),
 
         Function::Clone => of_clone(first),
         Function::CloneRound => of_round(first),
@@ -26,20 +26,19 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         }
         Function::IsInstance => Contract::of("{0:is}"),
 
+        Function::Round if *first == Type::Float && *gives == Type::BigInt => Contract::of(
+            "crn::big_result(carnelian_std::bigint::number(f64::round_ties_even({0})), {line})",
+        ),
         Function::Abs | Function::Round | Function::Sum | Function::Divmod | Function::Pow => {
             of_numbers(function, first, arity)
         }
-        Function::Int if arity == 2 => Contract::of("crn::parse_base({0}, {1})").fails(),
+        Function::Int | Function::Float if *first == Type::Str => parse(function, arity, gives),
         Function::Int | Function::Float | Function::BigInt => made_number(function, first),
 
         Function::Ord if *first == Type::Bytes => Contract::of("crn::ord_byte({0}, {line})"),
         Function::Ord => Contract::of("crn::ord({0}, {line})"),
         Function::Chr => Contract::of("crn::chr({0}, {line})"),
-        Function::Bytes if *first == Type::Bytes => Contract::of("{0}.to_vec()"),
-        Function::Bytes if matches!(first, Type::List(item) if **item == Type::Sized(Size::U8)) => {
-            Contract::of("{0}.to_vec()")
-        }
-        Function::Bytes => Contract::of("crn::to_bytes({0}, {line})"),
+        Function::Bytes => bytes(first),
 
         Function::Min | Function::Max => of_best(arity),
         Function::Dict if matches!(first, Type::Dict(..)) => {
@@ -63,17 +62,51 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
     }
 }
 
+/// A parsed number has the requested width even inside a success or failure handler.
+fn parse(function: Function, arity: usize, gives: &Type) -> Contract {
+    let rust = match (function, arity, gives) {
+        (Function::Float, _, Type::Sized(Size::F32)) => "crn::parse_single({0})",
+        (Function::Float, _, _) => "crn::parse_float({0})",
+        (_, 2, Type::BigInt) => "crn::parse_radix({0}, {1})",
+        (_, 2, Type::Sized(Size::I32)) => "crn::parse_small(crn::parse_base({0}, {1}))",
+        (_, 2, _) => "crn::parse_base({0}, {1})",
+        (_, _, Type::Sized(Size::I32)) => "crn::parse_small(crn::parse_int({0}))",
+        _ => "crn::parse_int({0})",
+    };
+    Contract::of(rust).fails()
+}
+
+/// A sequence of numbers as bytes.
+fn bytes(first: &Type) -> Contract {
+    match first {
+        Type::Bytes => Contract::of("{0}.to_vec()"),
+        Type::List(item) if **item == Type::Sized(Size::U8) => Contract::of("{0}.to_vec()"),
+        Type::List(item) if **item == Type::BigInt => {
+            Contract::of("crn::big_result(carnelian_std::bigint::bytes({0}), {line})")
+        }
+        _ => Contract::of("crn::to_bytes({0}, {line})"),
+    }
+}
+
 /// Something that goes into a file.
 fn written(rust: &'static str) -> Contract {
     Contract::of(rust).gives(Gives::Nothing).fails()
 }
 
 /// `len(x)`. A text counts its characters, and a class says it itself.
-fn of_len(of: &Type) -> Contract {
-    match of {
-        Type::Str => Contract::of("({0}.chars().count() as i64)"),
-        _ => Contract::of("({0}.len() as i64)"),
-    }
+fn of_len(of: &Type, arity: usize) -> Contract {
+    Contract::of(match (of, arity) {
+        (Type::Str, _) => "({0}.chars().count() as i64)",
+        (Type::Tuple(_), _) => "({&0}, {1}).1",
+        (Type::BigInt, 3) => {
+            "crn::big_result(carnelian_std::bigint::length({0}, {1}, {2}), {line})"
+        }
+        (Type::Int | Type::Sized(_), 3) => "crn::range_length({0}, {1}, {2}, {line})",
+
+        (Type::BigInt, _) => "crn::valid_length({0}.clone(), {line})",
+        (Type::Int | Type::Sized(_), _) => "crn::valid_length({0}, {line})",
+        _ => "({0}.len() as i64)",
+    })
 }
 
 /// `min` and `max`: the first of the items, or of the arguments, that no other goes before.

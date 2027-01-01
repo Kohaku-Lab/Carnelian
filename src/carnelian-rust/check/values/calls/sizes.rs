@@ -26,11 +26,23 @@ impl Checker {
             return self.not_called(args);
         };
 
-        let value = as_it_is(self.value(value));
+        let value = as_it_is(self.value_as(value, Some(&Type::Sized(size))));
         if value.ty == Type::Sized(size) {
             return (value.kind, value.ty);
         }
-        let value = widened(value);
+
+        let value = if value.ty == Type::BigInt {
+            use crate::types::builtins::Function;
+            let target = if size.is_float() {
+                (Function::Float, Type::Float)
+            } else {
+                (Function::Int, Type::Int)
+            };
+            crate::check::values::operators::converted(value, target.0, target.1)
+        } else {
+            widened(value)
+        };
+
         let fits = value.ty == Type::Int || size.is_float() && value.ty == Type::Float;
         if !fits && value.ty != Type::Broken {
             let takes = if size.is_float() { "an int or a float" } else { "an int" };

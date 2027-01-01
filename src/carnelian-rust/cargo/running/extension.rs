@@ -176,7 +176,7 @@ fn build(made: Vec<Made>, crates: &Crates, python: &str) -> io::Result<Result<Ex
     let all = together((&first, &rust), &files.collect::<Vec<_>>())?;
 
     // Another program may import the same at the same time.
-    let project = Project::of(&paths, Makes::Extension);
+    let project = Project::of(&paths, Makes::Extension, crates);
     let lock = project.lock()?;
     let stamp = project.write(&all, &entry(&project.name, &all, &parts), &crates.needs())?;
 

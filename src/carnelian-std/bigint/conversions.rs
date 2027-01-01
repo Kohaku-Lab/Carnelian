@@ -22,6 +22,40 @@ pub fn parse(text: &str) -> Option<BigInt> {
     text.parse().ok()
 }
 
+/// An integer with optional prefix and separators, including Python's base-zero rule.
+pub fn radix(word: &str, base: i64) -> Option<BigInt> {
+    if base != 0 && !(2..=36).contains(&base) {
+        return None;
+    }
+    let unsigned = word.strip_prefix(['+', '-']).unwrap_or(word);
+    let prefix = match unsigned.as_bytes() {
+        [b'0', b'b' | b'B', ..] => Some(2),
+        [b'0', b'o' | b'O', ..] => Some(8),
+        [b'0', b'x' | b'X', ..] => Some(16),
+        _ => None,
+    };
+
+    let radix = if base == 0 { prefix.unwrap_or(10) } else { base as u32 };
+    let digits = if prefix == Some(radix) {
+        let rest = &unsigned[2..];
+        rest.strip_prefix('_').unwrap_or(rest)
+    } else {
+        unsigned
+    };
+    let zeros = base == 0 && prefix.is_none() && digits.starts_with('0');
+    if digits.split('_').any(str::is_empty) || zeros && digits.contains(|c| c != '0' && c != '_') {
+        return None;
+    }
+
+    let n = Num::parse_bytes(digits.as_bytes(), radix)?;
+    Some(if word.starts_with('-') { -n } else { n }.into())
+}
+
+/// Clamps a slice bound or shift count that is beyond every addressable position.
+pub fn bound(value: &BigInt) -> i64 {
+    value.small().unwrap_or_else(|| if value < &BigInt::from(0) { i64::MIN } else { i64::MAX })
+}
+
 /// The hash of a Python integer on a 64-bit machine.
 pub fn hash(value: &BigInt) -> i64 {
     let modulus = (1_i64 << 61) - 1;

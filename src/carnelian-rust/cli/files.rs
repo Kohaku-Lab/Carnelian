@@ -18,14 +18,13 @@ use crate::syntax::{self, NoLayout};
 /// Says everything that is wrong with the files.
 pub fn check(files: &[&str], to: &mut Streams) -> io::Result<i32> {
     let mut worst = DONE;
-
     let mut projects = BTreeMap::new();
     for path in files {
         let Some(file) = read(path, to)? else {
             worst = worst.max(FAILED);
             continue;
         };
-        let mut crates = Crates::near(&file.name);
+        let mut crates = to.project(&file.name)?;
 
         if let Some(root) = crates.source_project() {
             let shared = projects.entry(root.to_owned()).or_default();
@@ -111,7 +110,7 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
     let Some(source) = read(file, to)? else {
         return Ok(FAILED);
     };
-    let mut crates = Crates::near(&source.name);
+    let mut crates = to.project(&source.name)?;
     let mut checked = match Checked::read(Path::new(&source.name), &source, &mut crates) {
         Ok(checked) => checked,
         Err(found) => {
@@ -136,6 +135,7 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
         }
     };
 
+    let rust = if let Some(n) = crates.description() { format!("// {n}\n{rust}") } else { rust };
     let rust = match made.map(|made| Path::new(made).parent()) {
         Some(Some(near)) if near != Path::new("") => cargo::formatted(rust, near),
         Some(_) => cargo::formatted(rust, Path::new(".")),
@@ -253,7 +253,7 @@ pub fn stubs(files: &[&str], made: Option<&str>, to: &mut Streams) -> io::Result
         }
     }
 
-    match crate::stubs(&sources) {
+    match crate::stubs_with(&sources, to.numbers) {
         Ok(text) => write(&text, made, to),
         Err(found) => {
             for (file, found) in sources.iter().zip(&found) {

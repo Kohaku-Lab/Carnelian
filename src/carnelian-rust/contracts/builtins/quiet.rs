@@ -50,7 +50,9 @@ fn rows() -> Vec<Contract> {
 
     let functions = types.iter().flat_map(|ty| {
         let all = Function::ALL.iter();
-        all.flat_map(move |(_, one)| (0..4).map(move |count| of_function(*one, ty, count)))
+        all.flat_map(move |(_, one)| {
+            (0..4).map(move |count| of_function(*one, ty, count, &Type::None))
+        })
     });
 
     let pairs = types.iter().flat_map(|left| types.iter().map(move |gives| (left, gives)));

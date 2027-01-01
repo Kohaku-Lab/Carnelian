@@ -45,6 +45,17 @@ macro_rules! scalar {
 }
 
 scalar!(i64, "int", n => Value::Integer(*n), ValueRef::Integer(n) => n);
+scalar!(i32, "i32", n => Value::Integer(i64::from(*n)),
+    ValueRef::Integer(n) => i32::try_from(n).map_err(|_| "i32")?);
+scalar!(f32, "f32", n => Value::Real(f64::from(*n)),
+ValueRef::Integer(n) => n as f32,
+ValueRef::Real(n) => {
+    let value = n as f32;
+    if n.is_finite() && !value.is_finite() {
+        return Err("f32");
+    }
+    value
+});
 scalar!(bool, "bool", b => Value::Integer(i64::from(*b)), ValueRef::Integer(n @ (0 | 1)) => n == 1);
 scalar!(f64, "float", n => Value::Real(*n), ValueRef::Real(n) => n, ValueRef::Integer(n) => n as f64);
 scalar!(Vec<u8>, "bytes", b => Value::Blob(b.clone()), ValueRef::Blob(b) => b.to_vec());

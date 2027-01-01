@@ -25,7 +25,7 @@ impl Writer {
             }
 
             Source::Chars(of) => self.start_items(of, Type::Str),
-            Source::Bytes(of) => self.start_items(of, Type::Int),
+            Source::Bytes(of, ty) => self.start_items(of, ty.clone()),
             Source::Set(_) | Source::Keys(_) | Source::Values(_) | Source::Items(_) => {
                 self.start_entries(source)
             }
@@ -102,9 +102,25 @@ impl Writer {
             Some(from) => self.value(from),
             None => self.int(0),
         };
+        if self.slots[from].ty != Type::Int {
+            return Walk::Numbered { of, number: self.numbers(vec![from], false) };
+        }
         let number = self.changing(Type::Int);
         self.name(number, from);
         Walk::Numbered { of, number }
+    }
+
+    /// The number paired with this element. An empty source never asks for a number.
+    pub(super) fn next_number(&mut self, number: Slot, end: crate::steps::Way) -> Slot {
+        let ty = self.slots[number].ty.clone();
+        if ty != Type::Int {
+            let next = (Does::Next { item: None, fails: false }, vec![number]);
+            return self.next_of_walk(next, &ty, None, end);
+        }
+        let here = self.slot(Type::Int);
+        self.name(here, number);
+        self.moves(number, Op::Add);
+        here
     }
 
     /// A list or a range from its last item to its first.
@@ -163,7 +179,7 @@ impl Writer {
 
     /// The numbers from one to another.
     pub(super) fn numbers(&mut self, args: Vec<Slot>, is_back: bool) -> Slot {
-        let walk = self.slot_of(Type::Int, Kind::Walk, true);
+        let walk = self.slot_of(self.slots[args[0]].ty.clone(), Kind::Walk, true);
         let (into, does) = (Some(walk), Does::Range { is_back });
         self.push(Step::Call { into, does, args });
         walk
@@ -176,13 +192,14 @@ impl Writer {
         };
 
         let from = from.as_ref().map(|from| self.value(from));
+        let item = to.ty.clone();
         let to = self.value(to);
         let from = from.unwrap_or_else(|| self.int(0));
         let mut ends = vec![from, to];
         if let Some(step) = step {
             ends.push(self.value(step));
         }
-        Walk::Next { walk: self.numbers(ends, is_back), item: Type::Int, shape: None, fails: None }
+        Walk::Next { walk: self.numbers(ends, is_back), item, shape: None, fails: None }
     }
 }
 

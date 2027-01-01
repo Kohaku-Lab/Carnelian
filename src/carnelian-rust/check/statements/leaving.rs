@@ -45,8 +45,13 @@ impl Checker {
             self.wrong_type(line, message, "give one item", "yield ...".to_owned());
             return StmtKind::Return(None);
         }
+
         let gives = self.gives.clone();
-        let differs = |given: &Type| format!("the function gives {gives}, and this is {given}");
+        let numbers = self.numbers;
+        let differs = |given: &Type| {
+            let actual = numbers.shown(given);
+            format!("the function gives {}, and this is {actual}", numbers.shown(&gives))
+        };
 
         let Some(value) = value else {
             if !gives.takes(&Type::None) {

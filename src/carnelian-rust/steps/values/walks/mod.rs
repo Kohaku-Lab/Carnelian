@@ -209,9 +209,7 @@ impl Writer {
 
             Walk::Numbered { of, number } => {
                 let got = self.next(of, end);
-                let here = self.slot(Type::Int);
-                self.name(here, *number);
-                self.moves(*number, Op::Add);
+                let here = self.next_number(*number, end);
                 Got::Several(vec![Got::One(here), got])
             }
 

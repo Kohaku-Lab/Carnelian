@@ -176,9 +176,13 @@ impl Index {
             Target::Item(source, item) => {
                 (source, item.name.span, item.detail.clone(), item.doc.as_str())
             }
+
             Target::Local(local) => {
                 let types = &page.typed.types;
-                let ty = types.get(&span.start).cloned().unwrap_or_else(|| local.ty.to_string());
+                let ty = types
+                    .get(&span.start)
+                    .cloned()
+                    .unwrap_or_else(|| page.typed.numbers.shown(&local.ty));
                 (page, local.name.span, format!("{name}: {ty}"), "")
             }
         };

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::io;
 
-use crate::cargo::{Crates, Shared};
+use crate::cargo::Shared;
 use crate::check::distance;
 use crate::cli::files::{checked, read, say};
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
@@ -18,7 +18,7 @@ use crate::syntax::tree::{Function, Item, Stmt, StmtKind};
 /// Checks the entire file before showing any of its functions.
 pub fn steps(path: &str, wanted: Option<&str>, to: &mut Streams) -> io::Result<i32> {
     let Some(file) = read(path, to)? else { return Ok(FAILED) };
-    let mut crates = Crates::near(&file.name);
+    let mut crates = to.project(&file.name)?;
     let mut shared = Shared::default();
     let Some(program) = checked(&file, &mut crates, &mut shared, to)? else {
         return Ok(WRONG);

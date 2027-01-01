@@ -99,7 +99,7 @@ main.crn:28:10: name: User has no `sort`
 28 |     user.sort
    |          ^^^^
 
-main.crn:29:9: type: `len` counts a list, a dict, a set or a str, and this is int
+main.crn:29:9: type: `len` counts a collection, text, bytes or a range, and this is int
    |
 29 |     len(user.age)
    |         ^^^^^^^^

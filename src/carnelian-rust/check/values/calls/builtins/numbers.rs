@@ -5,7 +5,7 @@ use crate::check::values::as_it_is;
 use crate::check::values::calls::widened;
 use crate::check::values::operators::{at_width, pair_width};
 use crate::diagnostics::Kind;
-use crate::program::{Comprehension, Expr, ExprKind, Op, Piece, Spec};
+use crate::program::{Comprehension, Expr, ExprKind, Op, Piece, Source, Spec};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::builtins::Function;
@@ -32,6 +32,66 @@ pub(super) fn has_number(value: &Expr) -> bool {
 }
 
 impl Checker {
+    /// A length does not consume a source or skip the evaluation of tuple components.
+    pub(super) fn length(&mut self, input: &tree::Expr, span: Span) -> (ExprKind, Type) {
+        if let tree::ExprKind::Call { callee, args } = &input.kind {
+            if let tree::ExprKind::Name(name) = &callee.kind {
+                if self.builtin_named(name) == Some(Function::Range)
+                    && args.iter().all(|a| a.name.is_none())
+                {
+                    return self.range_length(input, args);
+                }
+            }
+        }
+
+        let value = self.value(input);
+        if let Some(one) = self.special(&value, "__len__", Vec::new(), span) {
+            return (one.kind, one.ty);
+        }
+
+        let args = match &value.ty {
+            Type::Tuple(parts) => {
+                let kind = ExprKind::Int(parts.len() as i64);
+                vec![value, Expr { kind, ty: Type::Int, span }]
+            }
+            Type::List(_) | Type::Dict(..) | Type::Set(_) | Type::Str | Type::Bytes => vec![value],
+            Type::Broken => return self.broken(),
+
+            ty => {
+                let message = format!(
+                    "`len` counts a collection, text, bytes or a range, and this is {}",
+                    self.numbers.shown(ty)
+                );
+                if self.has_length_method(ty) {
+                    let write = format!("{}.len()", crate::syntax::write_value(input));
+                    self.wrong_type(span, message, "call the Rust method", write);
+                } else {
+                    self.wrong(Kind::Type, input.span, message);
+                }
+                return self.broken();
+            }
+        };
+        (ExprKind::Builtin { function: Function::Len, args }, Type::Int)
+    }
+
+    /// A range has three checked coordinates, even when the start or step is implicit.
+    fn range_length(&mut self, input: &tree::Expr, args: &[tree::Arg]) -> (ExprKind, Type) {
+        let Source::Range { from, to, step } = self.range(input, args).0 else {
+            return self.broken();
+        };
+        let ty = self.numbers.integer();
+        let number = |n| {
+            let value = Expr { kind: ExprKind::Int(n), ty: Type::Int, span: input.span };
+            crate::check::values::fitted(value, &ty)
+        };
+
+        let start = from.map_or_else(|| number(0), |x| *x);
+        let step = step.map_or_else(|| number(1), |x| *x);
+        let args = vec![start, *to, step];
+        let kind = ExprKind::Builtin { function: Function::Len, args };
+        (kind, ty.widened().clone())
+    }
+
     /// The operation that a class supplies for a conversion, if it has one.
     pub(super) fn conversion(
         &mut self,
@@ -44,7 +104,6 @@ impl Checker {
             Function::Int => "__int__",
             Function::Float => "__float__",
             Function::Abs => "__abs__",
-            Function::Len => "__len__",
             Function::Bool => return Some(self.truth(arg.clone())),
             Function::Repr => return self.as_repr(arg),
             _ => return None,
@@ -89,15 +148,33 @@ impl Checker {
         Some(self.every_item(source, &part, input.span))
     }
 
-    /// A sum with a starting value uses the common numeric type of that value and each item.
+    /// The seed and each element of a running sum have the accumulator's width.
+    fn summand(value: Expr, result: &Type) -> Expr {
+        let Type::Sized(width) = result else { return value };
+        let value = as_it_is(value);
+        if value.ty == *result {
+            value
+        } else {
+            at_width(widened(value), *width)
+        }
+    }
+
+    /// A sum uses the common numeric type of its seed and each item.
     pub(super) fn seeded_sum(
         &mut self,
         input: &tree::Expr,
-        start: &tree::Expr,
+        start: Option<&tree::Expr>,
     ) -> (ExprKind, Type) {
         let empty = matches!(&input.kind, tree::ExprKind::List(items) if items.is_empty());
         let items = (!empty).then(|| self.input_items(input));
-        let start = widened(self.value(start));
+        let start = match start {
+            Some(value) => widened(self.value(value)),
+            None => {
+                let zero = Expr { kind: ExprKind::Int(0), ty: Type::Int, span: input.span };
+                widened(self.fit(zero, &self.numbers.integer()))
+            }
+        };
+
         if !start.ty.is_number() {
             self.wrong(Kind::Type, start.span, "the starting value of `sum` must be a number");
             return self.broken();
@@ -109,12 +186,17 @@ impl Checker {
             self.wrong(Kind::Type, item.span, "`sum` adds numbers");
             return self.broken();
         }
+        let inputs = self.input_types(&start, &item);
         let (kind, ty) = self.calculated(Op::Add, start, item, input.span);
         let ExprKind::Arithmetic { left, right, .. } = kind else { return self.broken() };
-        let made = Comprehension { together: false, each, element: *right };
+
+        let ty = self.numbers.working(&ty, &inputs);
+        let element = Self::summand(*right, &ty);
+        let seed = Self::summand(*left, &ty);
+        let made = Comprehension { together: false, each, element };
         let list = Type::List(Box::new(ty.clone()));
         let kind = ExprKind::Comprehension(Box::new(made));
-        let args = vec![Expr { kind, ty: list, span: input.span }, *left];
+        let args = vec![Expr { kind, ty: list, span: input.span }, seed];
         (ExprKind::Builtin { function: Function::Sum, args }, ty)
     }
 
@@ -162,6 +244,7 @@ impl Checker {
             }
         }
 
+        let inputs = self.input_types(&a, &b);
         let width = pair_width(&a, &b, wanted);
         self.once("dividend", a, |checker, a| {
             let (kind, ty) = checker.once("divisor", b, |checker, b| {
@@ -170,7 +253,7 @@ impl Checker {
                     let value = Expr { kind, ty, span };
                     match width {
                         Some(size) => at_width(value, size),
-                        None => value,
+                        None => checker.worked(value, &inputs),
                     }
                 });
 

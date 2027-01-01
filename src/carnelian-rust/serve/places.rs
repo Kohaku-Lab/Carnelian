@@ -46,13 +46,31 @@ pub fn range(file: &SourceFile, span: Span) -> Json {
     ])
 }
 
+/// Project widths are information, not an error or a warning.
+pub fn numeric_note(file: &SourceFile, settings: &str) -> Json {
+    object([
+        ("range", range(file, Span::new(0, 0))),
+        ("severity", Json::Number(3.0)),
+        ("code", text("numbers")),
+        ("source", text("carnelian")),
+        ("message", text(settings)),
+    ])
+}
+
 /// A mistake with its repairs, for the list of an editor.
 pub fn shown(file: &SourceFile, one: &Diagnostic) -> Json {
-    let range = range(file, one.span);
+    let (at, message) = if let Some(origin) = &one.origin {
+        let place = origin.place(one.span.start);
+        let where_ = format!("{}:{}:{}", origin.name, place.line, place.column);
+        (Span::new(0, 0), format!("{where_}: {}", one.message))
+    } else {
+        (one.span, one.message.clone())
+    };
+    let range = range(file, at);
     let severity = if one.kind == Kind::Warning { 2.0 } else { 1.0 };
 
     let repairs = one.repairs.iter().map(|one| format!("\n{}: {}", one.means, one.write));
-    let message = one.message.clone() + &repairs.collect::<String>();
+    let message = message + &repairs.collect::<String>();
     object([
         ("range", range),
         ("severity", Json::Number(severity)),

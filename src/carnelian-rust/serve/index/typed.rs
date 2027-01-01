@@ -18,6 +18,7 @@ pub struct Local {
 /// Checked names and expressions keyed by their source offsets.
 #[derive(Default)]
 pub struct Types {
+    pub numbers: crate::types::Numbers,
     pub locals: BTreeMap<usize, Local>,
     pub bindings: BTreeMap<usize, usize>,
     pub types: BTreeMap<usize, String>,
@@ -83,10 +84,10 @@ impl Types {
         match &value.kind {
             ExprKind::Local(var) => {
                 self.bind(file, span.start, &vars[*var]);
-                self.types.entry(span.start).or_insert_with(|| value.ty.to_string());
+                self.types.entry(span.start).or_insert_with(|| self.numbers.shown(&value.ty));
             }
             ExprKind::Known(_) => {
-                self.types.insert(span.start, value.ty.to_string());
+                self.types.insert(span.start, self.numbers.shown(&value.ty));
             }
             ExprKind::Closure(one) => self.block(file, &one.body, vars),
             _ => {}

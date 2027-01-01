@@ -51,6 +51,7 @@ use homes::{Below, Lends, Summaries};
 use program::{Library, Program};
 use source::SourceFile;
 use syntax::tree::Import;
+use types::Numbers;
 
 /// The Rust of a `.crn` file, or everything that is wrong with it.
 pub fn compile(file: &SourceFile) -> Result<Rust, Vec<Diagnostic>> {
@@ -74,10 +75,22 @@ pub fn rust(module: &Module, file: &SourceFile) -> Rust {
 
 /// The `.pyi` stub for what several `.crn` files show to Python, or what is wrong with each.
 pub fn stubs(files: &[SourceFile]) -> Result<String, Vec<Vec<Diagnostic>>> {
+    stubs_with(files, types::Numbers::default())
+}
+
+/// A stub with the same command-line numeric choices as a build.
+fn stubs_with(files: &[SourceFile], numbers: Numbers) -> Result<String, Vec<Vec<Diagnostic>>> {
     let (mut found, mut all) = (Vec::new(), Vec::new());
+    let mut header = String::new();
+
     for file in files {
-        match forms(file, &mut Crates::near(&file.name)) {
+        let mut crates = Crates::near(&file.name).with_numbers(numbers);
+
+        match forms(file, &mut crates) {
             Ok(module) => {
+                if let Some(description) = crates.description() {
+                    header += &format!("# {description}\n");
+                }
                 all.extend(module.python);
                 found.push(Vec::new());
             }
@@ -86,7 +99,7 @@ pub fn stubs(files: &[SourceFile]) -> Result<String, Vec<Vec<Diagnostic>>> {
     }
 
     match found.iter().all(Vec::is_empty) {
-        true => Ok(backend::python::stubs(&all)),
+        true => Ok(header + &backend::python::stubs(&all)),
         false => Err(found),
     }
 }
@@ -96,8 +109,7 @@ pub fn forms(file: &SourceFile, crates: &mut Crates) -> Result<Module, Vec<Diagn
     cargo::Shared::default().forms(file, crates, false)
 }
 
-/// The Rust that takes the place of a file for good, with its comments, or everything that is wrong with
-/// the file.
+/// The Rust replacement for a file with its comments, or its diagnostics.
 pub fn replacement(file: &SourceFile, crates: &mut Crates) -> Result<Rust, Vec<Diagnostic>> {
     cargo::Shared::default().compile(file, crates, true)
 }
@@ -108,22 +120,13 @@ pub fn steps_text(file: &SourceFile, crates: &mut Crates) -> Result<String, Vec<
     let all = program.all_functions().map(|(one, class)| {
         let class = class.map(|class| format!("{class}.")).unwrap_or_default();
 
-        let said = match steps::steps(one) {
-            Ok(body) => steps::text(&body),
-            Err(missing) => missing
-                .iter()
-                .map(|one| {
-                    format!("missing {}: {}\n", one.what, &file.text[one.span.start..one.span.end])
-                })
-                .collect(),
-        };
+        let said = steps::describe(one, file);
         format!("{class}{}\n{said}", one.name)
     });
     Ok(all.collect::<Vec<_>>().join("\n"))
 }
 
-/// The names of the parameters that stay with the caller, for each function of a file, or everything that is
-/// wrong with the file.
+/// The parameters that stay with the caller for each function of a file, or its diagnostics.
 pub fn lent(
     file: &SourceFile,
     crates: &mut Crates,
@@ -140,8 +143,7 @@ pub fn lent(
     Ok(all.collect())
 }
 
-/// The program of a file with what its functions and those of the files around it do with what they get, or
-/// everything that is wrong with it.
+/// The program with the effects of local and imported functions, or its diagnostics.
 fn known(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Summaries), Vec<Diagnostic>> {
     checked(file, crates).map(|read| (read.program, read.summaries))
 }
@@ -185,20 +187,23 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<Read, Vec<Diagnosti
 
 /// The checked parts of a file, including what an editor can use while there are mistakes.
 fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates) -> Read {
-    if let Some(wrong) = crates.module_conflict(&file.name) {
-        return Read { found: vec![wrong], ..Read::default() };
+    let choice = crates.module_conflict(&file.name).map_or_else(|| crates.numbers(), Err);
+    match choice {
+        Ok(numbers) => analyze_imports(file, module, crates, numbers),
+        Err(wrong) => Read { found: vec![wrong], ..Read::default() },
     }
-
-    analyze_imports(file, module, crates)
 }
 
 /// Collects the declarations and effects from each of the imports.
-fn analyze_imports(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates) -> Read {
-    let mut library = Library::new();
+fn analyze_imports(
+    file: &SourceFile,
+    module: &syntax::tree::Module,
+    crates: &mut Crates,
+    numbers: Numbers,
+) -> Read {
+    let (mut library, mut raised) = (Library::new(), BTreeMap::new());
     let (mut near, mut lends) = (Near::new(), Lends::new());
-    let mut views = program::Views::new();
-    let mut summaries = Summaries::new();
-    let mut raised = BTreeMap::new();
+    let (mut views, mut summaries) = (program::Views::new(), Summaries::new());
     let mut causes = program::Causes::default();
     let sqlite = (crates.files.standard() == Some("sqlite")).then(imports::Api::sqlite);
 
@@ -233,7 +238,7 @@ fn analyze_imports(file: &SourceFile, module: &syntax::tree::Module, crates: &mu
 
     let apis = sqlite.as_ref().unwrap_or_else(|| crates.apis());
     let (mut program, found, exports) =
-        check::check_target(module, file, apis, &near, crates.pointer_bytes());
+        check::check_target(module, file, apis, &near, crates.pointer_bytes(), numbers);
     program.causes.include(&causes, str::to_owned);
     (program.raised, program.library) = (raised, library);
     (program.lends, program.views) = (lends, views);

@@ -112,7 +112,9 @@ impl Expr {
 
             ExprKind::ToFloat(inner) => inner.ty != Type::BigInt,
             ExprKind::Negate(inner) => inner.ty == Type::Float,
-            ExprKind::Builtin { function: Function::Len, .. } => true,
+            ExprKind::Builtin { function: Function::Len, args } => {
+                !matches!(args[0].ty, Type::Int | Type::BigInt | Type::Sized(_))
+            }
             _ => false,
         };
         !is_quiet || self.children().into_iter().any(Expr::may_act_or_stop)

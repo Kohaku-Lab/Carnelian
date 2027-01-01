@@ -124,7 +124,7 @@ impl Checker {
 
         let (kind, ty) = match &value.kind {
             tree::ExprKind::Int(digits) => self.int(digits, span, inside),
-            tree::ExprKind::Float(digits) => self.float(digits, span),
+            tree::ExprKind::Float(digits) => self.float(digits, span, inside),
             tree::ExprKind::Text(text) => (ExprKind::Text(text.clone()), Type::Str),
             tree::ExprKind::Bytes(bytes) => (ExprKind::Bytes(bytes.clone()), Type::Bytes),
             tree::ExprKind::Bool(one) => (ExprKind::Bool(*one), Type::Bool),
@@ -176,6 +176,7 @@ impl Checker {
             self.can_leave(&made.ty, span);
         }
 
+        let made = self.numeric_result(made, inside);
         if let Some(Type::Sized(size)) = inside {
             if made.ty.is_number() {
                 return crate::check::values::operators::write_number(made, *size);

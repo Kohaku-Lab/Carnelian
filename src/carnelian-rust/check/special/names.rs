@@ -96,7 +96,7 @@ impl Checker {
             return self.exit_signature(method, head);
         }
         let is_own = |name: &str| self.is_kind_of(&of.text, name);
-        if special && !is_written_like(row, is_own, head, method.gives_itself) {
+        if special && !is_written_like(row, is_own, head, method.gives_itself, self.numbers) {
             let message = format!("the language calls `{}`, and in another way", name.text);
             let write = row.head.replace("Self", &of.text);
             self.wrong_type(name.span, message, "how it is written", write);
@@ -111,6 +111,7 @@ fn is_written_like(
     is_own: impl Fn(&str) -> bool,
     head: &Head,
     gives_itself: bool,
+    numbers: crate::types::Numbers,
 ) -> bool {
     let is_free = row.head.contains("...");
     if is_free {
@@ -121,6 +122,7 @@ fn is_written_like(
     let is_given = match gives {
         _ if gives_itself => true,
         "str" => head.gives == Type::Str,
+        "int" if row.name == "__len__" => head.gives == numbers.integer(),
         "int" => head.gives == Type::Int,
         "float" => head.gives == Type::Float,
         "bool" => head.gives == Type::Bool,

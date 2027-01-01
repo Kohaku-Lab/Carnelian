@@ -166,32 +166,13 @@ impl Checker {
             _ => return self.not_called(written.args),
         };
 
-        // Its own functions come first, as in Rust.
-        let one = self.type_at(&ty.path);
-        let own = one.and_then(|one| inherent(one, &ty, &name.text));
-        let open = one.map(|one| one.open.clone()).unwrap_or_default();
-        let (path, signature, known) = match own {
-            Some(signature) => {
-                let known = open.into_iter().zip(ty.args.iter().cloned()).collect();
-                (RustName::Method(name.text.clone()), signature, known)
-            }
-
-            None => match self.imported_method(&of.ty, &ty, &name.text) {
-                Some((of_trait, signature)) => {
-                    let known = Chosen::from([("Self".to_owned(), of.ty.clone())]);
-                    (RustName::OfTrait(of_trait, name.text.clone()), signature, known)
-                }
-
-                None => match self.of_another(&of.ty, &name.text) {
-                    Some((path, known, signature)) => {
-                        Self::borrow_receiver(&mut of);
-                        (path, signature, known)
-                    }
-
-                    None => return self.missing_method(&of.ty, &ty, name),
-                },
-            },
+        let Some((path, signature, known, borrow)) = self.lookup_method(&of.ty, &ty, &name.text)
+        else {
+            return self.missing_method(&of.ty, &ty, name);
         };
+        if borrow {
+            Self::borrow_receiver(&mut of);
+        }
 
         if signature.as_ref().is_ok_and(|one| !one.is_method()) {
             let message = format!("`{}` is called on the type, and this is a value", name.text);
@@ -252,12 +233,42 @@ impl Checker {
         found.into_iter().next()
     }
 
+    /// The callable selected by Rust method lookup without issuing a diagnostic.
+    fn lookup_method(
+        &self,
+        of: &Type,
+        ty: &Foreign,
+        name: &str,
+    ) -> Option<(RustName, Callable, Chosen, bool)> {
+        if let Some(one) = self.type_at(&ty.path) {
+            if let Some(signature) = inherent(one, ty, name) {
+                let known = one.open.iter().cloned().zip(ty.args.iter().cloned()).collect();
+                return Some((RustName::Method(name.to_owned()), signature, known, false));
+            }
+        }
+
+        if let Some((owner, signature)) = self.imported_method(of, ty, name) {
+            let known = Chosen::from([("Self".to_owned(), of.clone())]);
+            return Some((RustName::OfTrait(owner, name.to_owned()), signature, known, false));
+        }
+        let (path, known, signature) = self.of_another(of, name)?;
+        Some((path, signature, known, true))
+    }
+
+    /// A zero-argument length method callable on this particular Rust value.
+    pub fn has_length_method(&self, of: &Type) -> bool {
+        let Type::Rust(ty) = of else { return false };
+        let Some((_, Ok(one), ..)) = self.lookup_method(of, ty, "len") else { return false };
+        one.receiver == Some(Receiver::Looks)
+            && one.params.is_empty()
+            && !one.is_async
+            && one.raises.is_none()
+            && matches!(one.gives, Shape::Int(_))
+    }
+
     /// Whether the type of a crate has a method with this name, by itself or by a trait.
     pub fn has_rust_method(&self, ty: &Foreign, name: &str) -> bool {
-        let own = self.type_at(&ty.path).is_some_and(|one| one.functions.contains_key(name));
-        let of = Type::Rust(Box::new(ty.clone()));
-        own || self.of_a_trait(self.traits_of(ty), name).is_some()
-            || self.of_another(&of, name).is_some()
+        self.lookup_method(&Type::Rust(Box::new(ty.clone())), ty, name).is_some()
     }
 
     /// Says that a type has no function with this name.
@@ -278,9 +289,7 @@ impl Checker {
 
 /// The traits of crates that the program asks for an open type to have.
 pub fn traits_said(ty: &Type) -> Vec<String> {
-    let Type::Param(one) = ty else {
-        return Vec::new();
-    };
+    let Type::Param(one) = ty else { return Vec::new() };
     one.traits.iter().filter_map(|of| of.strip_prefix("::")).map(str::to_owned).collect()
 }
 

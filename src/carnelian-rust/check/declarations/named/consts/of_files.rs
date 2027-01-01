@@ -72,7 +72,7 @@ impl Checker {
                 Some(ty) => self.expected(&one.value, ty, |given| {
                     format!("`{}` is {ty}, and this is {given}", name.text)
                 }),
-                None => self.value(&one.value),
+                None => self.element_value(&one.value, None),
             };
 
             if value.ty == Type::None {

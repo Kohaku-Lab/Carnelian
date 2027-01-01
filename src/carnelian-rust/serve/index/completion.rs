@@ -74,7 +74,7 @@ impl Index {
     fn names(&self, found: &mut Suggestions, page: &Page, at: usize) {
         for (_, local) in page.typed.locals.range(..=at).rev() {
             if local.scope.end >= at {
-                found.add(&local.name.text, 6, &local.ty.to_string());
+                found.add(&local.name.text, 6, &page.typed.numbers.shown(&local.ty));
             }
         }
         for one in &page.symbols {
@@ -102,7 +102,7 @@ impl Index {
         let ty = page.typed.receivers.get(&span.end).or_else(|| local.map(|l| &l.ty));
         if let Some(ty) = ty {
             for (name, _) in Method::of(ty) {
-                found.add(name, 2, &ty.to_string());
+                found.add(name, 2, &page.typed.numbers.shown(ty));
             }
         }
 

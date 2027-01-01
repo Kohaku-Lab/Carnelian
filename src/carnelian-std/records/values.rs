@@ -43,9 +43,15 @@ fn integer(word: &str, at: usize) -> Result<i64, FieldError> {
 read!(String, "str", at, JsonToken::Text(s) => s.into_owned());
 read!(bool, "bool", at, JsonToken::Bool(b) => b);
 read!(i64, "int", at, JsonToken::Int(n) => integer(n, at)?);
+read!(i32, "i32", at,
+    JsonToken::Int(n) => n.parse().map_err(|_| FieldError::syntax(at, "this does not fit into i32"))?,
+);
+read!(f32, "f32", at,
+    JsonToken::Int(n) | JsonToken::Float(n) => n.parse::<f32>().ok().filter(|n| n.is_finite())
+        .ok_or_else(|| FieldError::syntax(at, "this does not fit into f32"))?,
+);
 read!(f64, "float", at,
-    JsonToken::Int(n) => integer(n, at)? as f64,
-    JsonToken::Float(n) => n.parse::<f64>().ok().filter(|n| n.is_finite())
+    JsonToken::Int(n) | JsonToken::Float(n) => n.parse::<f64>().ok().filter(|n| n.is_finite())
         .ok_or_else(|| FieldError::syntax(at, "this does not fit into a float"))?,
 );
 

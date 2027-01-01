@@ -37,10 +37,10 @@ impl Checker {
         let mut said: Vec<Expr> = Vec::new();
         for one in others {
             let near = said.last().filter(|_| is_empty(one)).map(|one| one.ty.clone());
-            said.push(self.value_as(one, wanted.or(near.as_ref())));
+            said.push(self.element_value(one, wanted.or(near.as_ref())));
         }
         let near = said.first().map(|one| one.ty.clone());
-        let early = early.iter().map(|one| self.value_as(one, wanted.or(near.as_ref())));
+        let early = early.iter().map(|one| self.element_value(one, wanted.or(near.as_ref())));
         let mut made: Vec<Expr> = early.collect::<Vec<Expr>>().into_iter().chain(said).collect();
 
         if self.missing_value(&made, "list") {
@@ -109,8 +109,14 @@ impl Checker {
         let message = if value.ty == Type::None && *wanted != Type::Broken {
             "this gives nothing, and a list holds values".to_owned()
         } else if !wanted.takes(&value.ty) {
+            let numbers = self.numbers;
+
             self.differs(&value, wanted, |given| {
-                format!("the list holds {wanted}, and this is {given}")
+                format!(
+                    "the list holds {}, and this is {}",
+                    numbers.shown(wanted),
+                    numbers.shown(given)
+                )
             });
             return self.broken_at(value.span);
         } else {

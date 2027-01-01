@@ -77,8 +77,8 @@ impl Checker {
         let inner = wanted.as_ref().map(|(_, value)| value);
         let (mut keys, mut values) = (Vec::new(), Vec::new());
         for (key, value) in entries {
-            keys.push(self.value(key));
-            values.push(self.value_as(value, inner));
+            keys.push(self.element_value(key, wanted.as_ref().map(|(key, _)| key)));
+            values.push(self.element_value(value, inner));
         }
 
         if self.missing_value(&keys, "dict") || self.missing_value(&values, "dict") {

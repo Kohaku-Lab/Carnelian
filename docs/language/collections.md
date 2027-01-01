@@ -14,7 +14,13 @@ The right side is evaluated before assignment, so `xs[i], xs[j] = xs[j], xs[i]` 
 A starred name collects the remaining items in a new list. A wrong item count stops the program before assignment.
 
 A tuple holds up to eight values, each with its own type. `pair[0]` selects a fixed position. A tuple is immutable.
+`len(pair)` counts the fields. A tuple expression still evaluates each field once in source order.
 When the number of items is known only at run time, keep them in a list.
+
+`len(range(8, 1, -2))` is `4`. Carnelian computes the count without walking or storing the range.
+An empty range gives zero. A zero step or a length that does not fit the project's `int` stops the
+program; a literal zero step is rejected by `check`. With `int = "bigint"`, even the length can exceed
+64 bits. For a Rust collection with its own length method, write `q.len()`.
 
 Lists and tuples compare from left to right. The first difference decides: `[1, 9] < [2, 0]`.
 If one list is a prefix of the other, the shorter comes first: `[1] < [1, 9]`.

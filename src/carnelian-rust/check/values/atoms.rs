@@ -33,7 +33,9 @@ impl Checker {
             return (ExprKind::Int(number), Type::Int);
         }
 
-        if wanted == Some(&Type::BigInt) {
+        if wanted == Some(&Type::BigInt)
+            || self.numbers.integer() == Type::BigInt && wanted.is_none()
+        {
             return (ExprKind::BigInt(word.into_owned(), base), Type::BigInt);
         }
         let (least, most) = (i64::MIN, i64::MAX);
@@ -59,8 +61,19 @@ impl Checker {
     }
 
     /// The number with a point or an exponent that these digits write.
-    pub fn float(&mut self, digits: &str, span: Span) -> (ExprKind, Type) {
-        match digits.parse::<f64>() {
+    pub fn float(&mut self, digits: &str, span: Span, wanted: Option<&Type>) -> (ExprKind, Type) {
+        let single = matches!(wanted, Some(Type::Sized(crate::types::Size::F32)))
+            || wanted.is_none() && self.numbers.float == Some(crate::types::Floats::F32);
+        let parsed = digits.parse::<f64>();
+        if single {
+            if let (Ok(n), Ok(direct)) = (&parsed, digits.parse::<f32>()) {
+                if direct != *n as f32 && direct.is_finite() {
+                    return (ExprKind::Float(f64::from(direct)), Type::Float);
+                }
+            }
+        }
+
+        match parsed {
             Ok(number) if number.is_finite() => (ExprKind::Float(number), Type::Float),
             _ => {
                 self.wrong(Kind::Type, span, "this does not fit into float");

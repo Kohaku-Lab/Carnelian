@@ -42,7 +42,7 @@ impl Checker {
         };
 
         let parts = parts.iter().zip(wanted).map(|(part, wanted)| {
-            let part = self.value_as(part, wanted);
+            let part = self.element_value(part, wanted);
             if wanted.is_none() && unsigned_word(&part).is_some() {
                 return stored_numbers(part);
             }

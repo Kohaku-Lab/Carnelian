@@ -19,7 +19,7 @@ impl Checker {
         if items.iter().any(|item| matches!(item.kind, tree::ExprKind::Unpacked { .. })) {
             return self.set_expansion(items, wanted, span);
         }
-        let items: Vec<Expr> = items.iter().map(|one| self.value_as(one, wanted)).collect();
+        let items: Vec<Expr> = items.iter().map(|one| self.element_value(one, wanted)).collect();
 
         if self.missing_value(&items, "set") {
             return self.broken();

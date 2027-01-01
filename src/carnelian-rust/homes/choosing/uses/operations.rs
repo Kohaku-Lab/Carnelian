@@ -68,7 +68,7 @@ fn row(
         },
         Function { .. } | Method { .. } | Static { .. } | New { .. } | Crate(_) => return None,
         Await(inner) | Deferred(inner, _) => return row(inner, first, second, gives, arity),
-        Builtin(function) => of_function(*function, first, arity),
+        Builtin(function) => of_function(*function, first, arity, gives),
         Part(method) => of_method(*method, first.bare(), arity.checked_sub(1)?)?,
 
         Compute(op) => arithmetic(*op, first, second, gives)?,
@@ -96,8 +96,8 @@ fn row(
         MovesAll => moved(),
         Count => Contract::of("({0}.len() as i64)"),
         HasCount(_) => Contract::of("{has_count}").gives(Gives::Nothing),
-        Items => items(first),
-        Range { is_back } => range(*is_back, arity),
+        Items => items(first, gives),
+        Range { is_back } => range(first, *is_back, arity),
 
         Iterate(action) => Contract::iteration(*action, first),
         Next { fails, item } => next(*fails, item.as_deref(), first, gives),
@@ -193,10 +193,19 @@ fn ordered(does: &Does) -> Contract {
 }
 
 /// Each source as a fresh list.
-fn items(first: &Type) -> Contract {
+fn items(first: &Type, gives: &Type) -> Contract {
     let rust = match first {
         Type::Str => "{0}.chars().map(|c| c.to_string()).collect::<Vec<_>>()",
-        Type::Bytes => "{0}.iter().map(|&b| i64::from(b)).collect::<Vec<_>>()",
+        Type::Bytes => match gives {
+            Type::List(one) if **one == Type::BigInt => {
+                "{0}.iter().map(|&b| carnelian_std::bigint::BigInt::from(i32::from(b))).collect::<Vec<_>>()"
+            }
+            Type::List(one) if matches!(**one, Type::Sized(_)) => {
+                "{0}.iter().map(|&b| i32::from(b)).collect::<Vec<_>>()"
+            }
+            _ => "{0}.iter().map(|&b| i64::from(b)).collect::<Vec<_>>()",
+        },
+
         Type::Set(_) => "{0}.iter().cloned().collect::<Vec<_>>()",
         Type::Dict(..) => "{0}.keys().cloned().collect::<Vec<_>>()",
         _ => "{0}.to_vec()",
@@ -205,7 +214,24 @@ fn items(first: &Type) -> Contract {
 }
 
 /// Counts in source order or from the last item to the first.
-fn range(back: bool, arity: usize) -> Contract {
+fn range(first: &Type, back: bool, arity: usize) -> Contract {
+    if first == &Type::BigInt {
+        return Contract::of(match (back, arity) {
+            (_, 1) => "carnelian_std::bigint::count({0})",
+            (true, _) => "carnelian_std::bigint::reverse({0}, {1})",
+            (_, 2) => "crn::big_result(carnelian_std::bigint::range({0}, {1}, &1.into()), {line})",
+            _ => "crn::big_result(carnelian_std::bigint::range({0}, {1}, {2}), {line})",
+        });
+    }
+
+    if matches!(first, Type::Sized(_)) {
+        match arity {
+            1 => return Contract::of("(i64::from({0})..).map(|n| crn::fit::<i32>(n, {line}))"),
+            3 => return Contract::of("crn::range(i64::from({0}), i64::from({1}), i64::from({2}), {line}).map(|n| n as i32)"),
+            _ => {}
+        }
+    }
+
     Contract::of(match (back, arity) {
         (false, 2) => "({0}..{1})",
         (true, 2) => "({0}..{1}).rev()",

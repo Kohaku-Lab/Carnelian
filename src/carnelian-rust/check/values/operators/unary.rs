@@ -22,7 +22,7 @@ impl Checker {
                 return self.int(&format!("-{digits}"), span, wanted);
             }
             if let tree::ExprKind::Float(digits) = &inner.kind {
-                return self.float(&format!("-{digits}"), span);
+                return self.float(&format!("-{digits}"), span, wanted);
             }
         }
 
@@ -83,6 +83,7 @@ impl Checker {
             return self.broken();
         }
         let mask = Expr { kind: ExprKind::Int(-1), ty: Type::Int, span };
-        self.calculated(tree::Op::Differ, inner, mask, span)
+        let mask = crate::check::values::fitted(mask, &self.numbers.integer());
+        self.arithmetic(tree::Op::Differ, inner, mask, span)
     }
 }
