@@ -160,7 +160,7 @@ impl<'a> Deciding<'a> {
                 let lines = 0..self.uses.len();
                 let held: Vec<_> = lines.map(|line| self.held(line, &borrowing)).collect();
                 let quiet = borrowing.quiet(&self, &held);
-                let opened = borrowing.opened(&self, &quiet);
+                let opened = borrowing.opened(&self, &quiet, &held);
                 let edits = if wants_edits { borrowing.edits(&self) } else { Vec::new() };
 
                 let (kinds, guests, in_enums) = (self.kinds, self.guests, self.in_enums);

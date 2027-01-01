@@ -149,8 +149,13 @@ impl Borrowing {
     }
 
     /// The things behind pointers that names lead into, each for as long as any of these is needed. What is
-    /// `quiet` in a loop is opened once for all of its rounds.
-    pub fn opened(&self, of: &Deciding, quiet: &[(usize, Slot)]) -> Vec<Opened> {
+    /// `quiet` in a loop is opened once for all of its rounds. `held` says which steps change one.
+    pub fn opened(
+        &self,
+        of: &Deciding,
+        quiet: &[(usize, Slot)],
+        held: &[Vec<(Slot, Held)>],
+    ) -> Vec<Opened> {
         let mut all: Vec<(Slot, Range)> = Vec::new();
 
         for (leads, range) in self.leads.iter().zip(&self.ranges) {
@@ -173,7 +178,11 @@ impl Borrowing {
 
         let mut opened: Vec<Opened> = all
             .into_iter()
-            .map(|(slot, range)| Opened { slot, first: range.first, last: range.last })
+            .map(|(slot, range)| {
+                let lines = held[range.first..range.end].iter().flatten();
+                let changes = lines.into_iter().any(|one| *one == (slot, Held::BorrowMut));
+                Opened { slot, first: range.first, last: range.last, changes }
+            })
             .collect();
         opened.sort_by_key(|one| (one.first, one.slot));
         opened

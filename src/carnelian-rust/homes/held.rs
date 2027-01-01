@@ -75,6 +75,8 @@ pub struct Opened {
     pub first: usize,
     /// and closed behind this one, which is in the same block.
     pub last: usize,
+    /// Whether a step there changes it.
+    pub changes: bool,
 }
 
 impl Kind {

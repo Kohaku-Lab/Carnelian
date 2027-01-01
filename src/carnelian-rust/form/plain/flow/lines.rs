@@ -7,7 +7,7 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::homes::Opened;
 use crate::program::{FileCall, RustName};
-use crate::steps::{ends, goes_to, Does, Line, Make, Slot, Step, Way};
+use crate::steps::{ends, goes_to, Does, Line, Make, Step, Way};
 
 impl<'a> Plain<'a> {
     /// The lines of a block.
@@ -27,9 +27,8 @@ impl<'a> Plain<'a> {
             for slot in self.begins.before(line.number).to_vec() {
                 out.push(self.at_hand(self.declared(slot, None)));
             }
-            for slot in self.opened(|one| one.first == line.number) {
-                let exclusive = matches!(&line.step, Step::Call{does:Does::Looks(true),args,..} if args==&[slot]);
-                let kind = self.opens(slot, exclusive);
+            for one in self.opened(|one| one.first == line.number) {
+                let kind = self.opens(one.slot, one.changes);
                 out.push(self.at_hand(kind));
             }
 
@@ -63,19 +62,19 @@ impl<'a> Plain<'a> {
 
     /// Ends the borrows of a line before the next one, including a cleanup.
     pub(super) fn finish_reads(&mut self, out: &mut Vec<Stmt>, number: usize, is_end: bool) {
-        for slot in self.opened(|one| one.last == number).into_iter().rev() {
-            let kind = self.closes(slot, is_end);
+        for one in self.opened(|one| one.last == number).into_iter().rev() {
+            let kind = self.closes(one.slot, is_end);
             out.extend(kind.map(|kind| self.at_hand(kind)));
         }
     }
 
-    /// The slots that are open for some lines, of those that `is_it` says yes to.
-    fn opened(&self, is_it: impl Fn(&Opened) -> bool) -> Vec<Slot> {
+    /// What is open for some lines, of those that `is_it` says yes to.
+    fn opened(&self, is_it: impl Fn(&Opened) -> bool) -> Vec<Opened> {
         self.homes
             .opened
             .iter()
             .filter(|one| is_it(one) && self.updates.opens(one.first, one.slot))
-            .map(|one| one.slot)
+            .copied()
             .collect()
     }
 
