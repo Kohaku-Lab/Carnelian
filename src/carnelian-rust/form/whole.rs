@@ -37,6 +37,26 @@ struct Whole<'a> {
     names_parts: Cell<bool>,
 }
 
+/// The inputs which have to outlive a Python array loan.
+fn array_copies(program: &Program, copies: &mut Vec<rust::Copy>) {
+    for one in &program.functions {
+        let Some(plan) = program.buffers.get(&one.name) else { continue };
+        for (&at, (_, access)) in &plan.inputs {
+            if !matches!(access, program::BufferAccess::Copy) {
+                continue;
+            }
+
+            let param = &one.params[at];
+            copies.push(rust::Copy {
+                span: param.span.unwrap_or(one.span),
+                ty: param.ty.clone(),
+                why: rust::Why::PythonArray { owned: param.mode == program::Mode::Take },
+                is_repeated: false,
+            });
+        }
+    }
+}
+
 /// The Rust of a program that is one file, or one of several.
 pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> rust::Module {
     module_with_defaults(program, file, stands_alone).0
@@ -72,6 +92,10 @@ pub fn module_with_defaults(
     module.parses = whole.parses.take().into_iter().collect();
     whole.errors.conversions(&mut module.error_sets);
     (module.copies, module.scans) = (whole.copies.take(), whole.scans.take());
+    if program.needs.goes_to_python {
+        array_copies(program, &mut module.copies);
+    }
+
     module.copies.sort_by_key(|one| one.span.start);
     module.clones = whole.clones.get();
     if whole.names_parts.get() && !module.uses.iter().any(|one| one == layout::PARTS) {
@@ -142,6 +166,7 @@ impl<'a> Whole<'a> {
             helpers,
         );
 
+        plain.slices = self.program.buffers.get(&called).filter(|plan| plan.entry == made.name);
         plain.sources = self.nicer.sources(&body, &homes);
         self.readers.prepare(&mut plain);
         plain.sorts = self.nicer.sorts;
@@ -164,12 +189,19 @@ impl<'a> Whole<'a> {
 
         self.shorten(&mut plain, made, function, class);
 
+        self.record(&mut plain, made);
+        plain.shown_types
+    }
+
+    /// Record costs once per source function, not once per entry point.
+    fn record(&self, plain: &mut Plain<'_>, made: &mut rust::Function) {
+        if plain.slices.is_some() {
+            return;
+        }
         let copies = std::mem::take(&mut plain.told.copies);
         self.copies.borrow_mut().extend(still_there(copies, made, self.places));
         self.scans.borrow_mut().append(&mut plain.told.scans);
         self.clones.set(self.clones.get() + plain.told.clones);
-
-        plain.shown_types
     }
 
     /// The shorter forms enabled for this body.

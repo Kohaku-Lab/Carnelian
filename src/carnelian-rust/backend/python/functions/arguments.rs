@@ -69,7 +69,7 @@ fn argument(one: &PyFunction, param: &PyParam, before: &mut Vec<String>, after: 
 }
 
 /// An argument in that call.
-fn passed(one: &PyFunction, param: &PyParam) -> String {
+pub fn passed(one: &PyFunction, param: &PyParam) -> String {
     let releases = one.releases && one.detached.is_none();
     match param.way {
         Way::Placed(how) => handed::argument(one, param, how),

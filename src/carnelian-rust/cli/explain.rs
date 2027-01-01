@@ -141,6 +141,10 @@ fn told<'a>(one: &Copy, module: &'a Module, file: &'a SourceFile) -> (&'a Source
         Why::Slice(Some(of)) => format!("it is a slice of `{}`, which keeps it", short(of)),
         Why::Slice(None) => "only a slice is kept, not the whole value".to_owned(),
         Why::Kept => "something else keeps it".to_owned(),
+        Why::PythonArray { owned: true } => {
+            "`own` requires storage independent of the Python array".into()
+        }
+        Why::PythonArray { owned: false } => "the list may outlive the Python array loan".into(),
     };
 
     let told = Diagnostic::new(Kind::Copy, span, message).or("why", why);

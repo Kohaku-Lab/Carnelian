@@ -147,6 +147,8 @@ pub struct PyFunction {
     pub releases: bool,
     /// A private entry for a detached call, and whether it returns container identities.
     pub detached: Option<bool>,
+    /// The fixed-length path for compatible Python buffers.
+    pub buffers: Option<crate::program::Buffers>,
     /// Whether what a method gives is its object.
     pub gives_itself: bool,
     pub params: Vec<PyParam>,

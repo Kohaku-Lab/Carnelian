@@ -7,7 +7,8 @@ from crates import build_extension, to_rust
 
 MODULE = """
 export sizes, change, items, words, seen, upper, raw, lengths to python
-export total, add, extend, fail, halt to python(release_gil=True)
+export total, extend to python
+export add, fail, halt to python(release_gil=True)
 export Book, limit, initial to python
 export Player, Scores, Late, heal, heal_from, late, fresh, found, some_rows, first_of to python
 

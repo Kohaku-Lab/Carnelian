@@ -82,6 +82,42 @@ pub fn module(
 }
 
 impl File<'_> {
+    /// A private entry with the same checked body and a slice in each borrowed position.
+    fn buffer_entries(&mut self, result: &mut rust::Module) {
+        use crate::program::BufferAccess::{Live, Read, Write};
+        for one in &self.program.functions {
+            let Some(plan) = self.program.buffers.get(&one.name) else { continue };
+            if !plan.borrows() {
+                continue;
+            }
+
+            let mut copy = one.clone();
+            for (&i, (_, access)) in &plan.inputs {
+                if matches!(access, Read | Write) {
+                    copy.params[i].is_view = true;
+                    copy.vars[i].is_view = true;
+                }
+            }
+
+            let mut made = self.head(&copy, None);
+            made.name.clone_from(&plan.entry);
+            (self.body)(&copy, None, &mut made, &mut self.helpers, &mut self.shown);
+
+            for (&i, (scalar, access)) in &plan.inputs {
+                if matches!(access, Write) {
+                    made.params[i].ty = format!("&mut [{scalar}]");
+                } else if matches!(access, Live) {
+                    made.params[i].ty = format!("&python::crn::arrays::Live<'_, {scalar}>");
+                }
+            }
+
+            made.python_only = true;
+            made.public = false;
+            made.is_spare = true;
+            result.functions.push(made);
+        }
+    }
+
     /// Adds declarations before collecting what the file needs to use them.
     fn fill(mut self, result: &mut rust::Module, source: &SourceFile) {
         let program = self.program;
@@ -103,6 +139,9 @@ impl File<'_> {
             }
         }
 
+        if program.needs.goes_to_python {
+            self.buffer_entries(result);
+        }
         crate::form::handlers::entries(program, result);
         result.parents = program.needs.tests_types.then(|| parents(program));
 

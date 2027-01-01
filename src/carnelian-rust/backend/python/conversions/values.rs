@@ -9,6 +9,10 @@ use crate::types::Type;
 pub fn support(out: &mut Rust, one: &Binding) {
     let numbered = one.all_functions().any(|one| one.detached == Some(true));
     let more = [
+        (
+            include_str!("../sources/containers/arrays.rs"),
+            one.all_functions().any(|f| f.buffers.is_some()),
+        ),
         (include_str!("../sources/containers/returned.rs"), numbered),
         (include_str!("../sources/bigint.rs"), one.has(&|ty| *ty == Type::BigInt)),
         (include_str!("../sources/dicts.rs"), one.has(&|ty| matches!(ty, Type::Dict(..)))),

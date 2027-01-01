@@ -9,6 +9,9 @@ use crate::form::rust::{Function, Producer, StmtKind};
 pub fn function(out: &mut Rust, deep: usize, one: &Function) {
     let origin = Some(one.span);
     let head = head(one);
+    if one.python_only {
+        out.line(deep, "#[cfg(feature = \"python\")]", origin);
+    }
     doc(out, deep, "///", &one.doc, origin);
 
     if one.is_replaced {

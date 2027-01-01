@@ -176,7 +176,11 @@ impl Checker {
             if param.ty.is_exception() {
                 continue;
             }
-            self.goes_to_python(&param.ty, written.ty.name.span);
+            let byte_list = matches!(&param.ty, Type::List(t) if **t == Type::Sized(Size::U8));
+            if !byte_list || param.passing.collects() || param.default.is_some() {
+                self.goes_to_python(&param.ty, written.ty.name.span);
+            }
+
             self.param_for_python(param, written.ty.name.span);
             self.python_param_name(&written.name);
             self.change_is_seen(param, written.name.span);

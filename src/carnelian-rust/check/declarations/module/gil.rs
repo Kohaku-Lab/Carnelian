@@ -37,8 +37,16 @@ impl Checker {
             }
         }
 
+        program.buffers = crate::program::Buffers::plan(program, &self.own_source);
         let detaching = Detaching::new(program);
         for function in program.functions.iter_mut().filter(|one| one.is_python) {
+            let borrows = program.buffers.get(&function.name).is_some_and(|p| p.borrows());
+            if borrows && function.releases == Some(true) {
+                let why = Reason { what: "borrows a Python array".into(), span: function.span };
+                self.keeps_gil(&function.name, &why);
+                continue;
+            }
+
             let kept = detaching.kept(function);
             if let (Some(reason), Some(true)) = (&kept, function.releases) {
                 self.keeps_gil(&function.name, reason);

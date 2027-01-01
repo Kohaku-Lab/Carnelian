@@ -38,6 +38,7 @@ impl Interface<'_> {
             changes: one.receiver == Some(Mode::Mutable),
             releases: detached.is_some(),
             detached,
+            buffers: self.program.buffers.get(&full).cloned(),
             gives_itself: one.gives_itself,
 
             on_place: None,

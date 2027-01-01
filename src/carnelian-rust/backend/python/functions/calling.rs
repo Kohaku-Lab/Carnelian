@@ -1,8 +1,9 @@
 //! Functions and methods: arguments come over, and the result goes back.
 
+use crate::backend::python::conversions;
 use crate::backend::python::functions::arguments::{around, call};
 use crate::backend::python::functions::identity;
-use crate::backend::python::functions::params::{signature, taken};
+use crate::backend::python::functions::params::signature;
 use crate::backend::python::functions::special::{
     as_asked, entered, is_special, more_params, other_result,
 };
@@ -44,7 +45,8 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
         None => format!("crn::run(|| {call})"),
     };
 
-    let mut ran = handed::run(one, ran, &mut before);
+    let mut ran = handed::run(one, conversions::attached(one, ran), &mut before);
+    conversions::prepare(one).iter().for_each(|text| line(deep + 1, text));
     before.iter().for_each(|text| line(deep + 1, text));
     if !after.is_empty() {
         let given = free(one, "given");
@@ -166,8 +168,10 @@ fn head(one: &PyFunction, is_method: bool) -> String {
         || delayed && one.params.iter().any(identity::later);
     let interpreter = needs_py.then(|| format!("{}: pyo3::Python<'_>", free(one, "py")));
 
-    let params =
-        receiver.into_iter().chain(interpreter).chain(one.params.iter().map(|p| taken(p, delayed)));
+    let params = receiver
+        .into_iter()
+        .chain(interpreter)
+        .chain((0..one.params.len()).map(|i| conversions::parameter(one, i, delayed)));
     let more = more_params(&one.name).iter().map(|param| (*param).to_owned());
     let params: Vec<String> = params.chain(more).collect();
 
@@ -190,6 +194,6 @@ pub fn free(one: &PyFunction, name: &str) -> String {
 }
 
 /// The name for the value that a list or dict has during the call.
-pub(super) fn now(one: &PyFunction, param: &PyParam) -> String {
+pub fn now(one: &PyFunction, param: &PyParam) -> String {
     free(one, &format!("{}_now", param.python()))
 }
