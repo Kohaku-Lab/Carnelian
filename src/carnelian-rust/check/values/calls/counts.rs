@@ -60,6 +60,7 @@ pub(super) fn optional(function: Function) -> Option<(&'static str, Option<Type>
         Function::Round => Some(("ndigits", Some(Type::Int))),
         Function::Int => Some(("base", Some(Type::Int))),
         Function::Sum => Some(("start", None)),
+        Function::Pow => Some(("mod", None)),
         _ => None,
     }
 }
@@ -114,14 +115,17 @@ impl Checker {
             return true;
         }
 
-        let trailing = optional(function).map(|(name, _)| name);
+        let trailing = optional(function).and_then(|(name, _)| {
+            let required = written(function).split(", ").count();
+            let positional = args.iter().take(required).all(|arg| arg.name.is_none());
+            (positional && args.len() == required + 1).then_some(name)
+        });
+
         let options: &[&str] = match function {
             Function::Sorted => &["key", "reverse"],
             Function::Min | Function::Max => &["key", "default"],
             Function::Enumerate => &["start"],
-            _ if trailing.is_some() && args.len() == 2 && args[0].name.is_none() => {
-                trailing.as_slice()
-            }
+            _ if trailing.is_some() => trailing.as_slice(),
             Function::Print => return false,
             _ => return self.has_keyword(function.name(), args),
         };

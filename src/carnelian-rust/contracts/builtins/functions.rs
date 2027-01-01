@@ -101,6 +101,10 @@ fn of_numbers(function: Function, first: &Type, arity: usize) -> Contract {
         (Function::Round, Type::Int | Type::BigInt) => "{0}",
         (Function::Round, _) => "crn::round({0}, {line})",
 
+        (Function::Pow, Type::BigInt) if arity == 3 => {
+            "crn::big_result(carnelian_std::bigint::power_mod({0}, {1}, {2}), {line})"
+        }
+        (Function::Pow, Type::Int) if arity == 3 => "crn::power_mod({0}, {1}, {2}, {line})",
         (Function::Sum, Type::Int) => "crn::sum({0}, {line})",
         (Function::Sum, Type::BigInt) => "{0}.iter().sum::<carnelian_std::bigint::BigInt>()",
         (Function::Sum, _) => "crn::sum_floats({0})",

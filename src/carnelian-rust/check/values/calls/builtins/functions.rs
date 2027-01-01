@@ -62,8 +62,10 @@ impl Checker {
         if function == Function::Sum && args.len() == 2 {
             return self.seeded_sum(&args[0].value, &args[1].value);
         }
+
         let args = self.given_to(function, args);
         match function {
+            Function::Pow if args.len() == 3 => self.modular_power(args),
             Function::Pow => {
                 self.calculated(tree::Op::Power, args[0].clone(), args[1].clone(), call.span)
             }

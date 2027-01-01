@@ -122,6 +122,25 @@ impl Checker {
         self.all_widened(list)
     }
 
+    /// An integer power with a modulus. Any arbitrary-size operand widens all three.
+    pub(super) fn modular_power(&mut self, args: Vec<Expr>) -> (ExprKind, Type) {
+        let mut ty = Type::Int;
+        for arg in &args {
+            match arg.ty {
+                Type::Int => {}
+                Type::BigInt => ty = Type::BigInt,
+                Type::Broken => return self.broken(),
+                _ => {
+                    self.wrong(Kind::Type, arg.span, "`pow` with a modulus takes only integers");
+                    return self.broken();
+                }
+            }
+        }
+
+        let args = args.into_iter().map(|arg| self.fit(arg, &ty)).collect();
+        (ExprKind::Builtin { function: Function::Pow, args }, ty)
+    }
+
     /// The quotient and remainder with each operand evaluated exactly once.
     pub(super) fn divmod(&mut self, a: Expr, b: Expr, span: Span) -> (ExprKind, Type) {
         for arg in [&a, &b] {

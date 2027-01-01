@@ -203,6 +203,7 @@ pub enum Helper {
     Round,
     RoundFloat,
     RoundInt,
+    PowerMod,
     /// Lets a calculation work with the bits of an int.
     IntBits,
     /// Writes values of a type that is chosen later as text.
