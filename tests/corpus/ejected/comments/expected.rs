@@ -525,11 +525,13 @@ pub mod python {
             name: &str,
             fields: [(&str, Py<PyAny>); N],
         ) -> PyResult<String> {
-            let mut parts = Vec::new();
-            for (field, value) in fields {
-                parts.push(format!("{field}={}", value.bind(py).repr()?));
-            }
-            Ok(format!("{name}({})", parts.join(", ")))
+            carnelian_std::shared::python::inside(|| {
+                let mut parts = Vec::new();
+                for (field, value) in fields {
+                    parts.push(format!("{field}={}", value.bind(py).repr()?));
+                }
+                Ok(format!("{name}({})", parts.join(", ")))
+            })
         }
 
         /// A list or dict that Python may change, or one of the class `name` that refuses it.
