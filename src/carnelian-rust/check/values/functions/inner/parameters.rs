@@ -19,6 +19,20 @@ pub(super) fn taken(written: &[tree::Param], params: &[Param]) -> Vec<(tree::Nam
         .collect()
 }
 
+/// A fixed callback still takes positional arguments when they come from a tuple.
+fn positional(signature: &Signature) -> Vec<Param> {
+    signature
+        .takes
+        .iter()
+        .enumerate()
+        .map(|(i, taken)| {
+            let mut p = Param::new(&format!("argument {}", i + 1), taken.ty.clone(), Mode::Read);
+            p.is_open = taken.is_open;
+            p
+        })
+        .collect()
+}
+
 /// Whether the declaration needs argument binding before the closure call.
 pub(in crate::check::values::functions) fn special(written: &[tree::Param]) -> bool {
     written.iter().any(|p| p.default.is_some() || p.passing != Passing::Either)
@@ -160,8 +174,20 @@ impl Checker {
         args: &[tree::Arg],
         call: &tree::Expr,
     ) -> Option<(ExprKind, Type)> {
-        let var = of.root()?;
-        let params = self.local_params.get(&var)?.clone();
+        let params = match of.root().and_then(|var| self.local_params.get(&var)) {
+            Some(params) => params.clone(),
+            None if args.iter().any(|arg| {
+                matches!(arg.value.kind, tree::ExprKind::Unpacked { dict: false, .. })
+            }) =>
+            {
+                if self.has_keyword(name, args) {
+                    return Some(self.broken());
+                }
+                positional(signature)
+            }
+            None => return None,
+        };
+
         let written = params.iter().map(|p| p.name.clone()).collect();
         let head = Head {
             params,
@@ -172,6 +198,7 @@ impl Checker {
         };
         let key = (None, name.to_owned());
         let given = self.arguments(&key, &head, Choice::default(), args, call.span);
+
         if let tree::ExprKind::Call { callee, .. } = &call.kind {
             let takes: Vec<Type> = given.args.iter().map(|arg| arg.ty.clone()).collect();
             self.tell(callee, &takes);

@@ -12,6 +12,9 @@ use crate::syntax::tree::{Arg, Expr, ExprKind as Written, Name};
 use crate::syntax::write_value;
 use crate::types::{short, Type};
 
+/// The first argument position, temporary and source of a tuple expansion.
+type Group = (usize, VarId, program::Expr);
+
 /// The additional arguments in each of the two collections.
 #[derive(Default)]
 struct Extras {
@@ -57,33 +60,30 @@ impl Checker {
         if dynamic {
             check_options(head, &mut given);
         }
-        self.hold_groups(&mut given, groups);
+        if !groups.is_empty() {
+            self.hold_groups(&mut given, groups, span);
+        }
         given
     }
 
     /// Evaluate each spread after preceding arguments and before any later ones.
-    fn hold_groups(&mut self, given: &mut Given, groups: Vec<(usize, VarId, program::Expr)>) {
+    fn hold_groups(&mut self, given: &mut Given, groups: Vec<Group>, span: Span) {
         let mut start = 0;
-        let mut saved = std::mem::take(&mut given.waiting).into_iter().peekable();
         for (at, var, source) in groups {
             let Type::Tuple(parts) = &source.ty else { continue };
             for i in 0..parts.len() {
                 self.names.remove(&format!("spread.{var}.item{i}"));
             }
 
-            while saved.peek().is_some_and(|(_, e)| e.span.start < source.span.start) {
-                given.waiting.extend(saved.next());
-            }
-
             for part in given.args.iter_mut().take(at).skip(start) {
-                if part.may_act_or_stop() && !matches!(part.kind, ExprKind::Lend(_)) {
+                if !matches!(part.kind, ExprKind::Lend(_) | ExprKind::Local(_)) {
                     given.waiting.push(self.save_argument("item", part, false));
                 }
             }
             start = at + parts.len();
             given.waiting.push((var, source));
         }
-        given.waiting.extend(saved);
+        given.waiting.sort_by_key(|(_, e)| (e.span == span, e.span.start));
     }
 
     /// Keeps effects in call order even when named arguments alternate with extra options.

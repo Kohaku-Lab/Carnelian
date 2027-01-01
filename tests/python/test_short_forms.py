@@ -137,6 +137,70 @@ def main():
         assert code == 1 and why in error, (new, error)
 
 
+def test_reads_before_spread(tmp_path: Path):
+    """A later expansion can change data read by an earlier argument."""
+    program = """class Box:
+    v: int
+    def __init__(self, v: int): self.v = v
+
+
+def bump(mutable b: Box, mutable xs: list[int]) -> tuple[int, int]:
+    b.v = 99
+    xs.append(9)
+    return 1, 2
+
+
+def take(n: int, v: int, a: int, b: int):
+    print(n, v, a, b)
+
+
+def main():
+    box = Box(10)
+    xs = [1]
+    take(len(xs), box.v, *bump(box, xs))
+    print(len(xs), box.v)
+"""
+    python = program.replace("mutable ", "") + "\nmain()\n"
+    expected = subprocess.check_output([sys.executable, "-c", python], text=True)
+    assert run(tmp_path, program) == (0, expected, "")
+
+
+def test_spread_across_parameters(tmp_path: Path):
+    """A tuple can supply collected, fixed, local and callback parameters alike."""
+    program = """def total(a: int, b: int) -> int:
+    return a + b
+
+
+def rest(*items: int):
+    print(list(items))
+
+
+def both(a: int, b: int, *items: int):
+    print(a, b, list(items))
+
+
+def pair() -> tuple[int, int]:
+    print(9)
+    return 4, 5
+
+
+def main():
+    def inner(a: int, b: int, c: int) -> int: return 100*a + 10*b + c
+    p = (1, 2)
+    g = total
+    print(inner(*p, 3), g(*p))
+    rest(*p)
+    rest(*p, *pair(), 6)
+    both(*p, *pair())
+    both(0, *p, 3)
+    print([*p], sorted({*p, 3}))
+"""
+    matches_python(tmp_path, program)
+    for bad in ['rest(*(1, "b"))', 'rest(*("x", "y"))', 'rest(*(1, 2), "bad")']:
+        code, _, error = run(tmp_path, program.replace("rest(*p)", bad))
+        assert code == 1 and "type:" in error, (bad, error)
+
+
 def test_local_annotation(tmp_path: Path):
     """A local must have a compatible value on every path before the first read."""
     program = """def choose(flag: bool) -> int:
