@@ -12,6 +12,7 @@ SOURCE = """from rust.itertools import EitherOrBoth
 from rust.reqwest.redirect import Attempt
 from rust.tokio.sync import Mutex, RwLock, Semaphore, SetOnce
 from rust.tokio.sync.mpsc import Sender
+from rust.tokio.sync.watch import Receiver
 
 
 def previous(attempt: view Attempt):
@@ -33,6 +34,19 @@ async def locks(m: view Mutex[int], rw: view RwLock[int], sem: view Semaphore):
     _ = await sem.acquire() or stop
     _ = await sem.acquire_many(2) or stop
     print(sem.available_permits())
+
+
+async def shared(lock: Mutex[int], cell: RwLock[int], mutable watched: Receiver[int]):
+    try:
+        _ = await lock.lock()
+        _ = await cell.read()
+        _ = await cell.write()
+        watched.borrow_and_update()
+    finally:
+        _ = lock.try_lock() or stop
+        _ = cell.try_write() or stop
+        watched.borrow_and_update()
+        print("released")
 
 
 async def messages(sent: view Sender[int], ready: view SetOnce[int]):
@@ -101,6 +115,14 @@ DRIVER = """fn main() {
     tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(async {
         locks(&m, &rw, &sem).await;
         assert!(m.try_lock().is_ok() && rw.try_write().is_ok());
+        let m = crn::Shared::new(std::cell::RefCell::new(m));
+        let rw = crn::Shared::new(std::cell::RefCell::new(rw));
+        let (changed, watch) = tokio::sync::watch::channel(1);
+        let watch = crn::Shared::new(std::cell::RefCell::new(watch));
+        changed.send(2).unwrap();
+        shared(&m, &rw, &watch).await;
+        assert!(m.borrow_mut().try_lock().is_ok() && rw.borrow_mut().try_write().is_ok());
+        assert!(!watch.borrow_mut().has_changed().unwrap());
         messages(&sender, &ready).await;
         assert_eq!(sender.capacity(), 2);
         exits(&sender).await;
@@ -169,6 +191,7 @@ reqwest = {{ version = "=0.12.28", default-features = false }}
     result = subprocess.run([target / name], timeout=10, capture_output=True, check=True)
     assert result.stdout.splitlines() == [
         b"2",
+        b"released",
         b"2",
         b"2",
         b"returned 2",
