@@ -27,6 +27,7 @@ const TABLE: &[Row] = &[
     (Helper::BytesIndex, include_str!("sources/bytes/ops/bytes_index.rs")),
     (Helper::BytesPartition, include_str!("sources/bytes/ops/bytes_partition.rs")),
     (Helper::BytesReplace, include_str!("sources/bytes/ops/bytes_replace.rs")),
+    (Helper::ReplaceN, include_str!("sources/texts/reading/replace_n.rs")),
     (Helper::BytesSplit, include_str!("sources/bytes/ops/bytes_split.rs")),
     (Helper::BytesSplitLines, include_str!("sources/bytes/ops/bytes_splitlines.rs")),
     (Helper::BytesStrip, include_str!("sources/bytes/ops/bytes_strip.rs")),

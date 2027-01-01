@@ -19,6 +19,11 @@ pub fn form(method: Method, of: &Type, count: usize) -> Form {
         Type::List(item) => of_list(method, of, item, count),
         Type::Dict(key, value) => of_dict(method, of, key, value, count),
         Type::Set(item) => of_set(method, of, item),
+        Type::Str | Type::Bytes if method == Method::Replace && count == 3 => {
+            let takes = vec![of.clone(), of.clone(), Type::Int];
+            (takes, of.clone(), "text.replace(old, new, count)")
+        }
+
         Type::Bytes => bytes::of_bytes(method, count),
         Type::Int => of_int(method),
         Type::Float => (vec![], Type::Bool, "x.is_integer()"),
@@ -33,7 +38,8 @@ pub fn form(method: Method, of: &Type, count: usize) -> Form {
 
 /// Whether `label` is an accepted keyword argument at position `at` for `method`.
 pub fn accepts_keyword(method: Method, at: usize, label: &str) -> bool {
-    (method == Method::SplitLines && label == "keepends")
+    (method == Method::Replace && at == 2 && label == "count")
+        || (method == Method::SplitLines && label == "keepends")
         || (method == Method::ExpandTabs && label == "tabsize")
         || (matches!(method, Method::Split | Method::Rsplit)
             && ((at == 0 && label == "sep") || (at == 1 && label == "maxsplit")))

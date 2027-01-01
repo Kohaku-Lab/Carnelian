@@ -23,6 +23,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::BytesIndex, "bytes_index"),
     (Helper::BytesPartition, "bytes_partition"),
     (Helper::BytesReplace, "bytes_replace"),
+    (Helper::ReplaceN, "replace_n"),
     (Helper::BytesSplit, "bytes_split"),
     (Helper::BytesSplitLines, "bytes_splitlines"),
     (Helper::BytesStrip, "bytes_strip"),

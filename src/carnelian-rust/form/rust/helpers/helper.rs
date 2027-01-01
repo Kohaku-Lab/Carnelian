@@ -21,6 +21,7 @@ pub enum Helper {
     BytesIndex,
     BytesPartition,
     BytesReplace,
+    ReplaceN,
     BytesSplit,
     BytesSplitLines,
     BytesStrip,
