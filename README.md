@@ -237,6 +237,7 @@ become Rust again:
 </picture>
 </p>
 
+`carnelian steps FILE.crn` prints them for a program of yours, as `python -m dis` does with bytecode.
 [Inside the compiler](docs/internals/README.md) goes on from here.
 
 ## The Rust it becomes
