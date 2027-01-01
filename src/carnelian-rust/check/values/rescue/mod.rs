@@ -48,7 +48,7 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let (is_given, is_left) = (is_word(value, GIVEN), is_word(value, LEFT));
         let found = self.found.len();
-        let written = how;
+        let (left, written) = (value, how);
         let (how, exit) = self.rescue_action(how);
 
         self.rescues.push(Frame { how: how.clone(), exit, is_used: false });
@@ -72,7 +72,7 @@ impl Checker {
             return (value.kind, value.ty);
         }
         if !matches!(value.ty, Type::Maybe(_)) || matches!(how, Rescue::Pass) {
-            self.no_failure(&value, written, span);
+            self.no_failure(left, &value.ty, written, span);
             return self.broken();
         }
         self.present(value, how, exit)

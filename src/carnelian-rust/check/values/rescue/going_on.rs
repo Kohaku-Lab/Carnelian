@@ -44,20 +44,50 @@ impl Checker {
     }
 
     /// A handler needs either an error or a value that may be absent.
-    pub(super) fn no_failure(&mut self, value: &Expr, how: &tree::Rescue, span: Span) {
-        let left = self.own_source.text.get(value.span.start..value.span.end).unwrap_or("value");
-        let missing = format!("{left} or raise Missing(\"missing value\")");
-        if matches!(value.ty, Type::Maybe(_)) {
+    pub(super) fn no_failure(
+        &mut self,
+        value: &tree::Expr,
+        ty: &Type,
+        how: &tree::Rescue,
+        span: Span,
+    ) {
+        let left = write_value(value);
+        if *ty == Type::None {
+            let why = "this is always `None`, so the handler always runs";
+            let wrong = Diagnostic::new(Kind::Type, span, why);
+            let (hint, mut action) = match how {
+                tree::Rescue::Other(error) => {
+                    ("raise directly", format!("raise {}", write_value(error)))
+                }
+                tree::Rescue::Stop => {
+                    ("stop directly", "assert False, \"missing value\"".to_owned())
+                }
+                tree::Rescue::Pass => {
+                    ("raise an error of your own", "raise Missing(\"missing value\")".to_owned())
+                }
+            };
+
+            if !matches!(value.kind, tree::ExprKind::None) {
+                action = format!("{left}\n{action}");
+            }
+            return self.found.push(wrong.or(hint, action));
+        }
+
+        if matches!(ty, Type::Maybe(_)) {
+            let missing = format!("{left} or raise Missing(\"missing value\")");
             let message = "`None` has no error to pass on with `or raise`";
             self.wrong_type(span, message.to_owned(), "raise an error of your own", missing);
             return;
         }
 
-        let why = format!("this is {}, cannot fail and cannot be None", value.ty);
+        let why = format!("this is {ty}, cannot fail and cannot be None");
         let wrong = Diagnostic::new(Kind::Type, span, why);
         let repair = match how {
             tree::Rescue::Other(error) => {
-                let write = format!("if not {left}:\n    raise {}", write_value(error));
+                let negated =
+                    tree::Expr { kind: tree::ExprKind::Not(Box::new(value.clone())), span };
+                let write =
+                    format!("if {}:\n    raise {}", write_value(&negated), write_value(error));
                 wrong.or("test the value before using it", write)
             }
             tree::Rescue::Stop => wrong.or("test the value explicitly", format!("assert {left}")),

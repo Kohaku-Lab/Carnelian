@@ -29,7 +29,7 @@ impl Parser {
 
         if self.is_word("or") {
             let at = self.step();
-            let next = self.both()?;
+            let next = self.either()?;
             let message = "put the handled value in parentheses before `or`";
             let write = format!("({}) or {}", write_value(&left), write_value(&next));
             return self
