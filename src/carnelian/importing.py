@@ -86,5 +86,31 @@ def _load(file: Path, name: str):
     spec = importlib.util.spec_from_file_location(inner, library)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+
+    # The folder that Python looks for `name` in.
+    package = file.stem == "__init__"
+    top = file.parents[above + 1 if package else above]
     for path, part in parts:
-        _loaded[Path(path)] = getattr(module, part)
+        made = getattr(module, part)
+        _name(made, Path(path), top)
+        _loaded[Path(path)] = made
+
+
+def _name(made: ModuleType, file: Path, top: Path):
+    """Names the module that all exports of a file can be imported from."""
+    if not file.is_relative_to(top):
+        return
+    names = file.relative_to(top).with_suffix("").parts
+    name = ".".join(names[:-1] if names[-1] == "__init__" else names)
+
+    made.__name__ = name
+    for one in vars(made).values():
+        if hasattr(one, "__module__"):
+            one.__module__ = name
+        # The classes of variants stand in their enum.
+        if isinstance(one, type):
+            below = (kind for kind in vars(one).values() if isinstance(kind, one | type))
+            for kind in below:
+                kind = kind if isinstance(kind, type) else type(kind)
+                if kind.__base__ is one:
+                    kind.__module__ = name

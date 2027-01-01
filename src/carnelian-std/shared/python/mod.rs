@@ -4,6 +4,7 @@
 //! - `pointer`, `guards`: the pointer, and what it lends. Each step checks
 //! - `entered`: the same steps inside of a function that has checked where it begins
 //! - `constant`: a value that is made once for all threads
+//! - `pickled`: what stands for an object while `pickle` has it
 //! - `values`: what the pointer can do because the value can
 //!
 //! All this needs one CPython with a GIL in the process, that is not unloaded or started again, and
@@ -14,6 +15,7 @@ mod attachment;
 mod constant;
 mod entered;
 mod guards;
+pub mod pickled;
 mod pointer;
 #[cfg(doctest)]
 mod refused;

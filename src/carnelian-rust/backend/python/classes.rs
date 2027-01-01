@@ -2,6 +2,7 @@
 
 use crate::backend::python::functions::{self, function, given, many, signature};
 use crate::backend::python::handed;
+use crate::backend::python::pickling::{self, Known};
 use crate::backend::python::template::filled;
 use crate::backend::rust::{doc, Rust};
 use crate::form::rust::{PyClass, PyConst, PyParam};
@@ -13,7 +14,7 @@ const SHARED: &str = include_str!("sources/classes/shared.rs");
 const DATA: &str = include_str!("sources/classes/data.rs");
 
 /// Writes a class with its fields and methods, and how its objects go over.
-pub fn class(out: &mut Rust, one: &PyClass) {
+pub fn class(out: &mut Rust, one: &PyClass, known: &Known) {
     let origin = Some(one.span);
     let name = &one.name;
 
@@ -47,9 +48,11 @@ pub fn class(out: &mut Rust, one: &PyClass) {
 
     out.line(0, "", None);
     every_class(out, one);
+    pickling::class_methods(out, one);
     out.line(1, "}", origin);
 
     handles(out, one);
+    pickling::class_fields(out, one, known);
 }
 
 /// Writes `#[classattr]` getters for public class or enum constants.

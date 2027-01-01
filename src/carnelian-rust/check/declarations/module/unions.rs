@@ -102,8 +102,13 @@ impl Checker {
                     span: *span,
                 });
 
+                // A key has it anyway.
+                let has_eq = !ty.is_key() && self.has_equal(ty) && self.has_eq(ty);
+                let derives = if has_eq { vec!["Eq".to_owned()] } else { Vec::new() };
+
                 Enum {
                     name: name.clone(),
+                    derives,
                     ty: ty.clone(),
                     span: *span,
                     is_equal: self.has_equal(ty),

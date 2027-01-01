@@ -130,6 +130,34 @@ object takes the handle, which a place does not have (`placing` in `handed/calls
 | `Anywhere`, `Look` | uses it, or only looks at it, where it stands |
 | `Change`, `Move` | changes it there, and may move what stands in it |
 
+## Pickle
+
+`pickle` knows a thing by the address of its Python object. A wrapper is new each time, so two fields with one object
+would become two. What has a pointer therefore goes as a `Kept` (`carnelian_std::shared::python::pickled`): there is one for
+each pointer while somebody has it, found by its address in a weak dictionary. `pickle` holds all that it has met, which
+keeps them until it is done.
+
+| Step | For an object | For a list, dict or set |
+|---|---|---|
+| out | the wrapper gives its `Kept`, and that the fields | the `Kept` gives the items |
+| back | the class fills the fields, without `__init__` | the `Kept` holds the items until a field says their type |
+
+- A static method `__crn_unpickle` of each class does all steps back, as `pickle` has to find it by a name that can be
+  imported. It checks the names of the fields, their number and types. The stub does not mention it.
+- An enum has no pointer. Its value goes as the name of the variant and the parts, with a `Kept` of its own in
+  something else, which notes the way but is not shared. A union goes as the name of its type and the value.
+- A value of `std` cannot change, so it goes as the one of Python.
+- Something right inside of another object has no pointer either. It goes among the fields of that one (`crn_parts`).
+- A `Kept` notes what led to it first. One that leads back to one of those is refused; otherwise `pickle` would go round
+  until Python stops it.
+
+`backend/python/pickling/` writes the fields by their types. What has no pointer goes by `ToPython` and `FromPython`, so a
+type that can cross the boundary can be pickled.
+
+`pickle` also needs the module of a class. `add_to` takes the name of the extension module. The library of
+`allow_imports()` has a module for each file, and `importing.py` names all in it after the place where Python finds the
+file, also for a file that nobody imported yet.
+
 ## The lock of Python
 
 The pointers count without atomics and check that the thread is attached to Python. That needs one CPython with a GIL in the

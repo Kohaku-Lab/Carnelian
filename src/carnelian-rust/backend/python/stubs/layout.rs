@@ -24,12 +24,26 @@ fn names(all: &[Binding]) -> BTreeSet<&str> {
 pub(super) fn imports(all: &[Binding], mut body: String) -> String {
     let taken = names(all);
     let mut head = HEAD.to_owned();
+    let json = format!("{IMPORTED}JsonValue");
+    if body.contains(&json) {
+        let mut name = "JsonValue".to_owned();
+        while taken.contains(name.as_str()) {
+            name.insert(0, '_');
+        }
+        let scalar = "bool | int | float | str";
+        let alias=format!("{name}: {IMPORTED}TypeAlias = {scalar} | list[\"{name}\"] | dict[str, \"{name}\"] | None");
+        body = format!("{alias}\n\n{}", body.replace(&json, &name));
+    }
+
     for (module, group) in [
         (
             "collections.abc",
             &["Iterator", "Mapping", "MutableMapping", "MutableSequence", "Sequence", "Set"][..],
         ),
-        ("typing", &["ClassVar"][..]),
+        ("datetime", &["datetime", "date", "timedelta"][..]),
+        ("decimal", &["Decimal"][..]),
+        ("typing", &["ClassVar", "TypeAlias"][..]),
+        ("uuid", &["UUID"][..]),
     ] {
         let mut plain = Vec::new();
         let mut lines = Vec::new();

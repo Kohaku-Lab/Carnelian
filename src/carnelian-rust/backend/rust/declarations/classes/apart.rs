@@ -90,6 +90,12 @@ pub fn of_enum(out: &mut Rust, one: &Enum) {
             .collect();
         let name = &variant.name;
 
+        if one.union.is_some() {
+            let part = "carnelian_std::Apart::apart_in(value, copies)";
+            line(3, &format!("Self::{name}(value) => Self::{name}({part}),"));
+            continue;
+        }
+
         match names.is_empty() {
             true => line(3, &format!("Self::{name} => Self::{name},")),
             false => {
