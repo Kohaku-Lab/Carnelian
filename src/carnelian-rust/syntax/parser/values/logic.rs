@@ -1,6 +1,7 @@
 //! What is true, choices, and what to do when a value cannot be had. The first function reads what
 //! binds least, and each reads the next one inside.
 
+use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::{is_keyword, Kind};
 use crate::syntax::tree::{Comparison, Expr, ExprKind, Logic, Rescue};
