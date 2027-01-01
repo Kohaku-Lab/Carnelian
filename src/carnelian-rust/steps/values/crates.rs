@@ -74,11 +74,27 @@ impl Writer {
             *once = true;
 
             for slot in captures {
+                if let Some(arc) = self.reader(*slot) {
+                    let ty = self.slots[*slot].ty.clone();
+                    let mut prefix = self.block(|writer| {
+                        let inside = writer.reader_view(arc, ty);
+                        rename(body, *slot, inside);
+                    });
+                    prefix.append(body);
+                    *body = prefix;
+                    *slot = arc;
+                    continue;
+                }
+
                 let ty = &self.slots[*slot].ty;
                 if ty.foreign().is_some_and(|one| !one.is_copy)
-                    || (one.bounds.send && ty.is_container())
+                    || (one.bounds.send && (ty.is_container() || matches!(ty, Type::Class(..))))
                 {
                     let given = self.hands_over(*slot);
+
+                    if matches!(self.slots[given].ty, Type::Class(..) | Type::List(_)) {
+                        self.slots[given].kind = Kind::WorkerRecord;
+                    }
                     rename(body, *slot, given);
                     *slot = given;
                 }

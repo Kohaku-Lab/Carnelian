@@ -31,6 +31,10 @@ pub struct Variable {
     pub is_view: bool,
     /// For an item, what it is an item of, if that has a name.
     pub from: Option<Expr>,
+    /// Direct jobs reading the same owner, with the launch and final join positions.
+    pub readers: Vec<(usize, Option<usize>, Vec<String>)>,
+    /// A worker can call methods on the data even with no concurrent readers.
+    pub crosses: bool,
 }
 
 /// What a variable is there for.
@@ -64,6 +68,8 @@ impl Variable {
             is_lent: false,
             is_view: false,
             from: None,
+            readers: Vec::new(),
+            crosses: false,
         }
     }
 }

@@ -10,6 +10,7 @@ mod assign;
 mod cancel;
 mod cases;
 mod failing;
+pub(super) mod readers;
 mod together;
 
 pub use cancel::cancellable;
@@ -20,11 +21,19 @@ use crate::steps::{Make, Slot, Step, Way};
 use crate::types::Type;
 
 impl Writer {
+    /// Goes on somewhere else unless `on` holds.
+    pub fn unless(&mut self, on: Slot, to: Way) {
+        let no = self.block(|writer| writer.leave(to, None));
+        self.push(Step::Choose { on, yes: Vec::new(), no });
+    }
+
     /// Line after line.
     pub fn lines(&mut self, lines: &[Stmt]) {
         for line in lines {
             let around = std::mem::replace(&mut self.span, line.span);
+            self.start_readers();
             self.line(&line.kind);
+            self.end_readers();
             self.span = around;
         }
     }

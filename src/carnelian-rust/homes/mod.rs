@@ -83,16 +83,25 @@ pub fn check(
     if wrong.is_empty() {
         program.functions_mut().for_each(|one| lent::choose_walks(one, &reach));
     }
-    let (bodies, mut unsupported) = steps_of(program, wrong);
-    cancellable(&bodies, &mut program.needs);
-    side_by_side(program, &reach, &bodies, &mut unsupported);
-
     let above: Above = program
         .all_functions()
         .map(|(one, class)| (name_of(&one.name, class), above(program, one, class)))
         .filter(|(_, above)| !above.is_empty())
         .collect();
 
+    let (mut bodies, mut unsupported) = steps_of(program, wrong);
+    if wrong.is_empty() && unsupported.is_empty() && together::has_jobs(&bodies) {
+        let first = settled(far, &bodies, &above, below, &reach);
+        let lends = lent::lends(program, &bodies, &above, &below.lends, &first);
+        let errors = together::specialize(program, &reach, &bodies, &first, lends);
+        if !errors.is_empty() {
+            return (errors, Lends::new(), first);
+        }
+        (bodies, unsupported) = steps_of(program, wrong);
+    }
+
+    cancellable(&bodies, &mut program.needs);
+    side_by_side(program, &reach, &bodies, &mut unsupported);
     let summaries = settled(far, &bodies, &above, below, &reach);
     let mut found = changed(&bodies, &reach, &summaries);
     if !found.is_empty() {

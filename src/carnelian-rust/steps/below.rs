@@ -163,7 +163,7 @@ impl Does {
     /// What is done, whether or not it has to be waited for.
     pub fn itself(&self) -> &Does {
         match self {
-            Does::Await(one) | Does::Deferred(one, _) => one,
+            Does::Await(one) | Does::Deferred(one, ..) => one,
             one => one,
         }
     }

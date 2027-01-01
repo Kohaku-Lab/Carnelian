@@ -47,7 +47,8 @@ impl Writer {
         let first = usize::from(matches!(value.kind, ExprKind::CallMethod { .. }));
         for (at, arg) in handed(value).iter().enumerate() {
             if matches!(arg.kind, ExprKind::Own(_)) {
-                slots[first + at] = self.hands_over(slots[first + at]);
+                let source = slots[first + at];
+                slots[first + at] = self.reader(source).unwrap_or_else(|| self.hands_over(source));
             }
         }
 
@@ -62,7 +63,8 @@ impl Writer {
                     }
                 });
 
-                Some((Does::Deferred(Box::new(does), borrowed.collect()), slots))
+                let returned = value.returned_inputs();
+                Some((Does::Deferred(Box::new(does), borrowed.collect(), returned), slots))
             }
             true => Some((Does::Await(Box::new(does)), slots)),
             false => Some((does, slots)),

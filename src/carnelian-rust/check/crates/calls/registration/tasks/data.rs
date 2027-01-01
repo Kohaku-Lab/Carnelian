@@ -11,7 +11,7 @@ impl Checker {
     pub(super) fn valid_task_inputs(&mut self, head: &Head, kind: &ExprKind, span: Span) -> bool {
         let ExprKind::Call { args, .. } = kind else { return false };
         for (arg, param) in args.iter().zip(&head.params) {
-            if arg.ty.is_container() {
+            if arg.ty.is_container() || matches!(arg.ty, Type::Class(..)) {
                 if !self.container_input(arg, param, span) {
                     return false;
                 }
@@ -45,14 +45,21 @@ impl Checker {
 
     /// An explicit parameter takes ownership. A lifted capture borrows from the task's own copy.
     fn container_input(&mut self, arg: &Expr, param: &Param, span: Span) -> bool {
-        let ExprKind::Own(inner) = &arg.kind else {
+        let mut source = if let ExprKind::Own(inner) = &arg.kind {
+            &**inner
+        } else if self.work.spawned == Some(span)
+            && matches!(arg.ty, Type::List(_) | Type::Class(..))
+        {
+            arg
+        } else {
             let name = &param.name;
             let line = self.own_source.place(param.span.unwrap_or(span).start).line;
+
             let why = format!("`{name}` must go with the task, not borrow from the caller; on line {line} write `{name}: own {}`", param.ty);
             self.wrong(Kind::Type, arg.span, why);
             return false;
         };
-        let mut source = &**inner;
+
         while let ExprKind::View(one) | ExprKind::Lend(one) = &source.kind {
             source = one;
         }
@@ -67,12 +74,14 @@ impl Checker {
             _ => arg.root(),
         };
 
+        self.owns_objects |= matches!(ty, Type::Class(..));
         let name = root.map(|id| self.vars[id].name.as_str()).unwrap_or("this value");
-        let site = root.map(|id| self.vars[id].site).unwrap_or(arg.span.start);
-        let line = self.own_source.place(site).line;
+        let line =
+            self.own_source.place(root.map(|id| self.vars[id].site).unwrap_or(arg.span.start)).line;
 
-        if !self.task_data(ty) {
+        if !self.send_data(ty) {
             let hint = match ty {
+                Type::Class(..) => self.local_field(ty, name),
                 Type::List(item) if matches!(**item, Type::Class(..)) => {
                     format!("write `{name}: list[own {item}]` on line {line}")
                 }
@@ -106,11 +115,51 @@ impl Checker {
             return false;
         }
 
+        self.start_owner(id, span)
+    }
+
+    /// Do not send a binding already owned by another worker.
+    fn start_owner(&mut self, id: usize, span: Span) -> bool {
         if self.was_sent(id, span) {
             return false;
         }
+        self.vars[id].crosses = true;
         self.send_binding(id, span);
         true
+    }
+
+    /// Name the field that would carry a local handle or a foreign value with unknown effects.
+    fn local_field(&self, ty: &Type, var: &str) -> String {
+        if let Type::Class(name, _) = ty {
+            if let Some(head) = self.heads.get(&name.path) {
+                if let Some(field) = head.params.iter().find(|p| !self.worker_field(&p.ty)) {
+                    return format!(
+                        "`{var}.{}` ({}) cannot be shared across threads; pass plain data instead",
+                        field.name, field.ty
+                    );
+                }
+            }
+        }
+        format!("cannot verify the fields of `{ty}`; pass plain data instead")
+    }
+
+    /// Nested local handles and opaque data cannot be borrowed concurrently by a record worker.
+    fn worker_field(&self, ty: &Type) -> bool {
+        !ty.can_change()
+            && !ty.has_own_parts()
+            && !ty.has(&|part| matches!(part, Type::Rust(_)))
+            && self.task_item(ty)
+    }
+
+    /// Moving a record needs the same handle conversion as an explicit owned parameter.
+    pub fn send_data(&self, ty: &Type) -> bool {
+        if let Type::Class(name, _) = ty {
+            return self
+                .heads
+                .get(&name.path)
+                .is_some_and(|head| head.params.iter().all(|p| self.worker_field(&p.ty)));
+        }
+        self.task_data(ty)
     }
 
     /// The layout of owned arguments, and the stored layout of each collection entry.

@@ -102,7 +102,7 @@ impl Plain<'_> {
 
     /// Where something is, for a function that takes a place.
     pub(super) fn place_of(&mut self, slot: Slot) -> Expr {
-        if !self.is_in_enum(slot) {
+        if !self.is_in_enum(slot) && self.body.slots[slot].kind != crate::steps::Kind::Reading {
             return self.lent(slot);
         }
         Expr::call("carnelian_std::own::Lent::new", self.name(slot)).borrow()

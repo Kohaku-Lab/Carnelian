@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::failing::Written;
-use crate::check::flow::given_by;
+use crate::check::flow::{given_by, Readers};
 use crate::diagnostics::Kind;
 use crate::program::{Stmt, StmtKind};
 use crate::source::Span;
@@ -12,6 +12,7 @@ impl Checker {
     /// The lines of a block.
     pub fn block(&mut self, lines: &[tree::Stmt]) -> Vec<Stmt> {
         let mut block = Vec::new();
+        let mut readers = Readers::default();
         let mut skip = 0;
 
         for (at, line) in lines.iter().enumerate() {
@@ -34,17 +35,20 @@ impl Checker {
             self.line = line.span.start;
 
             for kind in self.statement(line) {
-                let made = Stmt { kind, span: line.span };
+                let mut made = Stmt { kind, span: line.span };
                 let is_whole = matches!(made.kind, StmtKind::Value(_));
                 made.values().into_iter().for_each(|value| self.parts_stay(value, is_whole));
 
                 if let StmtKind::Value(value) = &made.kind {
                     self.part_alone(value);
                 }
+                readers.observe(self, &made);
+                self.recover_job(&mut block, &mut made);
                 block.push(made);
             }
         }
 
+        readers.close(self);
         block
     }
 

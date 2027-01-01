@@ -26,7 +26,7 @@ A `together:` block starts one call per line. Give the results new names and use
 block. Calls may also stand alone, or give a tuple to several new names.
 
 ```python
-def subtotal(xs: view list[int]) -> int:
+def subtotal(xs: list[int]) -> int:
     return sum(xs)
 
 
@@ -42,10 +42,13 @@ If preparation fails, none starts. Otherwise each line runs on a separate thread
 runs on the caller's thread. All finish before the first error in source order is reported.
 Changes already made are not undone.
 
-A shared list cannot cross threads. `view list[int]` lets `subtotal` read the numbers without
-sharing or copying the list, which stays borrowed until both calls finish. `view` and `own` say this of the list
-alone: its items must be safe to send to a thread, too. A line cannot change
-or take what another uses, even through a different name.
+Workers can borrow plain data for the duration of the block. For example, `subtotal` reads the numbers
+without copying the list or passing a thread-local handle to the worker. Both calls may read the same list.
+A line cannot change or take what another uses, even through a different name. A function that changes
+an input still needs `mutable`. If that function raises an error, `except` and the code after it see the
+changes already made. The items of a list must also be safe to send to another thread.
+
+`carnelian explain` shows which calls borrow data and which move it into a worker.
 
 For network or file waits, put `await` on **every** call instead. All waits share one task.
 If one fails, the others are cancelled. Entered `with` blocks and `finally` clauses finish

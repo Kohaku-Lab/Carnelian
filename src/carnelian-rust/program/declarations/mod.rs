@@ -55,6 +55,8 @@ pub struct Program {
     pub causes: Causes,
     /// Slots whose stored callbacks are made for a crate that can run them off-thread.
     pub threaded: BTreeMap<String, BTreeSet<usize>>,
+    /// Where a worker borrows inputs or travels with their owners.
+    pub jobs: Vec<(Span, String)>,
     pub thread_bounds: BTreeSet<String>,
     /// Named HTTP handlers with an owned Rust entry point.
     pub handlers: BTreeMap<String, String>,
@@ -129,7 +131,8 @@ impl Program {
         let traits = traits.flat_map(|one| one.needed.iter_mut().chain(&mut one.methods));
         let added = self.added.iter_mut().flat_map(|one| &mut one.methods);
         let enums = self.enums.iter_mut().flat_map(|one| &mut one.methods);
-        self.functions.iter_mut().chain(classes).chain(traits).chain(added).chain(enums)
+        // Keep the same order as all_functions: each worker proof belongs to one body.
+        self.functions.iter_mut().chain(classes).chain(enums).chain(traits).chain(added)
     }
 
     /// Every function and method, each with the class it belongs to.

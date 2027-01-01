@@ -251,6 +251,10 @@ impl Checker {
         self.work.remember(var, &value);
 
         if !is_first {
+            // A worker owns the previous binding, not the value replacing it.
+            if self.vars[var].ty.is_container() || matches!(self.vars[var].ty, Type::Class(..)) {
+                self.state.sent.remove(&var);
+            }
             self.invalidate_var(var);
         }
 

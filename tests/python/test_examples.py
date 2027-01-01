@@ -475,6 +475,7 @@ fn main() {
     assert!(!digest::check("port", b"key", b"bad").unwrap());
     println!("{}", digest::joined(b"a", b"b"));
     assert!(command::status(".").unwrap());
+    handoff::main();
 }
 """
 
@@ -585,8 +586,8 @@ def guide_programs() -> dict[str, str]:
         + "\n\ndef main():\n    assert best_price(10.0, [Percent(0.5), Voucher(3.0)]) == 5.0\n",
     }
     # test_new.py runs these three examples in a new Cargo program and libraries.
-    *rust, shop, freight, energy, team, readings, _ = chapter("rust", *RUST_PAGES)
-    rust += [energy, readings]
+    *rust, shop, freight, energy, team, readings, _, handoff = chapter("rust", *RUST_PAGES)
+    rust += [energy, readings, handoff]
     for demo in rust_demos():
         rust.remove(demo)
     assert shop.startswith("from rust.crate.catalog") and team.startswith("class Player")
@@ -603,6 +604,7 @@ def guide_programs() -> dict[str, str]:
         "workers",
         "inline",
         "readings",
+        "handoff",
     ]
     programs.update(zip(names, rust, strict=True))
     programs["shop"], programs["index"] = chapter("python", *PYTHON_PAGES)
@@ -649,6 +651,7 @@ def test_the_documentation_runs(folder: Path):
         + hashlib.sha3_256(b"ab").hexdigest()
         + "\n"
     )
+    assert ran.stdout.endswith("3 [2, 3, 7]\n")
     for target in ("shout", "copy"):
         assert (folder / target).read_bytes() == b"8080\n"
     ran = subprocess.run(

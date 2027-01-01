@@ -89,6 +89,7 @@ pub fn module_with_defaults(
 
     whole.readers.install(&mut module);
     module.missing = whole.missing.take();
+    module.jobs.clone_from(&program.jobs);
     module.parses = whole.parses.take().into_iter().collect();
     whole.errors.conversions(&mut module.error_sets);
     (module.copies, module.scans) = (whole.copies.take(), whole.scans.take());

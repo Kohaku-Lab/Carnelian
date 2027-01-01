@@ -57,7 +57,17 @@ impl Checker {
 
             let is_async = head.is_async;
             let gives_own = head.gives_own.clone();
-            ExprKind::Call { is_async, function, types, is_told, args, lent, gives_own }
+
+            ExprKind::Call {
+                is_async,
+                function,
+                types,
+                is_told,
+                args,
+                lent,
+                gives_own,
+                returned: Vec::new(),
+            }
         };
 
         self.called(kind, head, waiting, call)

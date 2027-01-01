@@ -79,9 +79,12 @@ fn transfers(lines: &[Line], into: &mut BTreeSet<Slot>) {
             Step::Make { what: Make::Closure { captures, once: true, .. }, .. } => {
                 into.extend(captures)
             }
-            Step::Call { does: Does::Deferred(..), args, .. } => into.extend(args),
+            Step::Call { does: Does::Deferred(..) | Does::SharedOwner, args, .. } => {
+                into.extend(args)
+            }
             _ => (),
         }
+
         for below in line.step.below() {
             transfers(below, into);
         }
@@ -92,7 +95,10 @@ fn transfers(lines: &[Line], into: &mut BTreeSet<Slot>) {
 pub(super) fn transfers_to_tasks(body: &Body, out: &mut Vec<Diagnostic>) {
     let mut moved = BTreeSet::new();
     transfers(&body.lines, &mut moved);
-    moved.retain(|&i| body.slots[i].is_own && body.slots[i].ty.is_container());
+    moved.retain(|&i| {
+        let value = &body.slots[i];
+        value.is_own && (value.ty.is_container() || matches!(value.ty, Type::Class(..)))
+    });
     if moved.is_empty() {
         return;
     }
@@ -114,7 +120,7 @@ pub(super) fn transfers_to_tasks(body: &Body, out: &mut Vec<Diagnostic>) {
             *i != *into
                 && *i != *from
                 && holds(&slot.ty)
-                && paths.read_later(*i, line.number)
+                && (slot.name.is_some() || paths.read_later(*i, line.number))
                 && !paths.origins(*i, line.number).is_disjoint(&sources)
         });
 
@@ -177,7 +183,18 @@ impl Paths<'_> {
             for &line in &self.before[at] {
                 let uses = &self.uses[line];
                 let filled = uses.fills.iter().any(|(i, _)| *i == slot);
-                let changed = uses.wants.contains(&(slot, Want::Use(Use::Change)));
+                let step = &self.graph.lines[line].step;
+                // A consumed binding no longer holds anything. Its destination is still traced.
+                if matches!(step, Step::Call { does: Does::HandsOver, args, .. } if args.first() == Some(&slot))
+                {
+                    continue;
+                }
+
+                let changed = uses
+                    .wants
+                    .iter()
+                    .enumerate()
+                    .any(|(at, &(input, want))| slot == input && writes(step, at, want));
                 if !filled {
                     todo.push((line, slot));
                 }

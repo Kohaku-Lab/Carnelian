@@ -208,6 +208,13 @@ impl Type {
                 for (taken, given) in one.takes.iter().zip(&given.takes) {
                     taken.ty.learn(&given.ty, names, chosen);
                 }
+
+                // A callback returning Rust unit supplies a concrete result type, not a missing value.
+                if let (Type::Param(result), Type::None) = (&one.gives, &given.gives) {
+                    if result.name.starts_with('~') && names.contains(&result.name) {
+                        chosen.entry(result.name.clone()).or_insert(Type::None);
+                    }
+                }
                 one.gives.learn(&given.gives, names, chosen);
             }
             _ => {}

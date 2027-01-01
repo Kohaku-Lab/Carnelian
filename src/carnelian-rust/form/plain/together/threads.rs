@@ -65,6 +65,12 @@ impl<'a> Plain<'a> {
         };
 
         for (job, name) in jobs.iter().zip(&mut names) {
+            if let Step::Call { into: None, .. } = job.step {
+                outputs.retain(
+                    |out| !matches!(&out.kind, StmtKind::Value(Expr::Name(raw)) if raw == name),
+                );
+                *name = "_".into();
+            }
             if let Step::Call { into: Some(i), .. } = job.step {
                 if self.unread[i] && *name == self.names.of(i) {
                     *name = "_".into();

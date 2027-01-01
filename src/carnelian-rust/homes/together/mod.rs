@@ -12,6 +12,9 @@ mod causes;
 mod contexts;
 mod handlers;
 mod overlap;
+mod workers;
+
+pub use workers::{has_jobs, specialize};
 
 pub use batch::crosses;
 pub use callbacks::callbacks;
@@ -114,7 +117,9 @@ fn inputs(
 
         let value = does.views().contains(&at) || slot.is_own;
         let Some(bad) = local(reach, &slot.ty, value) else { continue };
-        let repair = if !value && local(reach, &slot.ty, true).is_none() {
+        let repair = if matches!(does, Does::Method { .. }) && at == 0 {
+            "call this method before starting the workers, or pass just the data it needs".into()
+        } else if !value && local(reach, &slot.ty, true).is_none() {
             let function = program.functions.iter().find(|one| one.name == name);
             let param = function.and_then(|one| one.params.get(at));
             let arg = param.map_or("value", |one| one.name.as_str());

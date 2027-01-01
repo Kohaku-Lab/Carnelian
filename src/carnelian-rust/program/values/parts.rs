@@ -1,7 +1,17 @@
 //! What stands in values: functions without a name, what happens to an error, and the pieces of a text.
 
-use crate::program::{ErrorValue, Expr, Lent, Stmt, VarId};
+use crate::program::{ErrorValue, Expr, ExprKind, Lent, Stmt, VarId};
 use crate::types::Type;
+
+impl Expr {
+    /// Which of this call's arguments are returned with a worker result.
+    pub fn returned_inputs(&self) -> Vec<usize> {
+        match &self.kind {
+            ExprKind::Call { returned, .. } => returned.clone(),
+            _ => Vec::new(),
+        }
+    }
+}
 
 /// A function that looks at the variables around it.
 #[derive(Clone, Debug)]

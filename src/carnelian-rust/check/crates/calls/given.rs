@@ -215,7 +215,9 @@ impl Checker {
         for captured in &one.looks {
             let Some(var) = captured.root() else { continue };
 
-            if bounds.kind == crate::imports::CallKind::FnOnce && captured.ty.is_container() {
+            if bounds.kind == crate::imports::CallKind::FnOnce
+                && (captured.ty.is_container() || matches!(captured.ty, Type::Class(..)))
+            {
                 self.send_container(captured, arg.span);
                 continue;
             }

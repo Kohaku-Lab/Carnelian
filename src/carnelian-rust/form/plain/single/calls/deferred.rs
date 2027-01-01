@@ -12,11 +12,13 @@ impl Plain<'_> {
         mut call: Expr,
         slots: &[Slot],
         held: &[(usize, bool)],
+        returned: &[usize],
     ) -> Expr {
         let Expr::Call { args, .. } = &mut call else {
             return self.no_rust("a deferred call without a function");
         };
         let mut before = Vec::new();
+        let mut owners = Vec::new();
         for (at, (arg, &slot)) in args.iter_mut().zip(slots).enumerate() {
             let name = self.names.fresh("input");
             let mut value = std::mem::replace(arg, Expr::Name(name.clone()));
@@ -31,11 +33,19 @@ impl Plain<'_> {
             } else if held.contains(&(at, false)) {
                 *arg = Expr::name(&name).borrow();
             }
+            if returned.contains(&at) {
+                owners.push(Expr::name(&name));
+            }
             let kind = StmtKind::Let { mutable, name, ty: None, value: Some(value) };
             before.push(self.at_hand(kind));
         }
-        let body =
-            Expr::Written(vec![Ok("async move { ".into()), Err(call.awaited()), Ok(" }".into())]);
+
+        let mut output = call.awaited();
+        if !owners.is_empty() {
+            owners.insert(0, output);
+            output = Expr::Tuple(owners);
+        }
+        let body = Expr::Written(vec![Ok("async move { ".into()), Err(output), Ok(" }".into())]);
         Expr::block(before, body)
     }
 }

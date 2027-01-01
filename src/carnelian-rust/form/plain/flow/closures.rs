@@ -206,6 +206,14 @@ impl<'a> Plain<'a> {
 
         for (at, slot) in slots.into_iter().enumerate() {
             let value = self.given(line, at);
+            // A moved owner already has its final name and mutability in the worker.
+            if self.body.slots[slot].is_own
+                && (self.body.slots[slot].ty.is_container()
+                    || matches!(self.body.slots[slot].ty, Type::Class(..)))
+                && matches!(&value, Expr::Name(name) if *name == self.names.of(slot))
+            {
+                continue;
+            }
             outside.push(self.names_again(slot, value));
 
             let itself = self.name(slot);

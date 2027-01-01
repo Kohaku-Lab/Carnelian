@@ -229,6 +229,7 @@ impl Checker {
         if let Some(function) = self.defaults.get(&value.span.start) {
             let kind = ExprKind::Call {
                 is_async: false,
+                returned: Vec::new(),
                 function: function.clone(),
                 types: Vec::new(),
                 is_told: false,
@@ -236,6 +237,7 @@ impl Checker {
                 lent: None,
                 gives_own: is_own.then(|| Box::new(ty.clone())),
             };
+
             return Expr { kind, ty: ty.clone(), span: value.span };
         }
 
