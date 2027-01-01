@@ -264,7 +264,8 @@ impl<'a> Plain<'a> {
     /// The line in which a variable begins.
     pub(super) fn declared(&self, slot: Slot, value: Option<Expr>) -> StmtKind {
         let (mutable, name) = (self.changing[slot], self.names.of(slot).to_owned());
-        StmtKind::Let { mutable, name, ty: self.type_of(slot), value }
+        let ty = if matches!(value, Some(Expr::Array(_))) { None } else { self.type_of(slot) };
+        StmtKind::Let { mutable, name, ty, value }
     }
 
     /// A line that comes from the part of the program at hand.

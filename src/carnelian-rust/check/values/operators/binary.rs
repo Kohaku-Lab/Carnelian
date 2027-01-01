@@ -197,9 +197,7 @@ impl Checker {
     fn joined(&mut self, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
         let ty = left.ty.clone();
         if matches!(ty, Type::Tuple(_)) && matches!(right.ty, Type::Tuple(_)) {
-            let msg = "joining tuples with `+` is not supported yet".to_owned();
-            self.wrong_type(span, msg, "build a new tuple", "(a[0], b[0])".to_owned());
-            return self.broken();
+            return self.joined_tuple(left, right, span);
         }
 
         if let Some(one) = [&left, &right].into_iter().find(|one| *one.ty.bare() != one.ty) {

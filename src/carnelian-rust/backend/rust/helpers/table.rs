@@ -116,6 +116,8 @@ const TABLE: &[Row] = &[
     (Helper::Power, include_str!("sources/numbers/floats/power.rs")),
     (Helper::Range, include_str!("sources/numbers/ints/range.rs")),
     (Helper::RangeLength, include_str!("sources/numbers/ints/sizes/range_length.rs")),
+    (Helper::InRange, include_str!("sources/numbers/ints/sizes/range/in_range.rs")),
+    (Helper::RangeBack, include_str!("sources/numbers/ints/sizes/range/range_back.rs")),
     (Helper::ValidLength, include_str!("sources/numbers/ints/sizes/valid_length.rs")),
     (Helper::Read, include_str!("sources/files/open/read.rs")),
     (Helper::ReadText, include_str!("sources/files/read_text.rs")),

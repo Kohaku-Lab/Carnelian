@@ -38,6 +38,7 @@ impl Expr {
                 ExprKind::Make { class: name(class), left_out: left_out.clone(), args: all(args) }
             }
             ExprKind::List(items) => ExprKind::List(all(items)),
+            ExprKind::Fixed(items) => ExprKind::Fixed(all(items)),
             ExprKind::Set(items) => ExprKind::Set(all(items)),
             ExprKind::Tuple(parts) => ExprKind::Tuple(all(parts)),
             ExprKind::Dict(entries) => {

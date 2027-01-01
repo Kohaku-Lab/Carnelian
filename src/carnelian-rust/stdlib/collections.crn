@@ -84,7 +84,7 @@ class Deque[T: Equal]:
     _front: list[T] = []
     _back: list[T]
 
-    def __init__(self, items: list[T] = []):
+    def __init__(self, items: view list[T] = []):
         """A queue with these items, the first one in front."""
         self._back = items[:]
 
@@ -154,7 +154,7 @@ class Counter[T: Key]:
 
     _counts: dict[T, int]
 
-    def __init__(self, items: list[T] = []):
+    def __init__(self, items: view list[T] = []):
         """Counts these items."""
         counts: dict[T, int] = {}
         for item in items:
@@ -165,8 +165,8 @@ class Counter[T: Key]:
         """Set the count of an item, keeping zero and negative counts."""
         self._counts[item] = count
 
-    def update(mutable self, items: list[T]):
-        """Add one per item in a list, or add the counts of a dict or Counter."""
+    def update(mutable self, items: view list[T]):
+        """Add one per item in a list or tuple, or add the counts of a dict or Counter."""
         for item in items:
             self._counts[item] = self._counts.get(item, 0) + 1
 
@@ -214,3 +214,15 @@ class Counter[T: Key]:
         """Whether each item was there as often. One that is missing counts as 0."""
         mine = all(count == other[item] for item, count in self._counts.items())
         return mine and all(count == self[item] for item, count in other._counts.items())
+
+
+def _from_counts[T: Key](items: dict[T, int]) -> Counter[T]:
+    """Take the counts at the keys, including negative and zero counts."""
+    result: Counter[T] = Counter()
+    result._update_counts(items)
+    return result
+
+
+def _from_counter[T: Key](items: Counter[T]) -> Counter[T]:
+    """A new counter whose counts are independent of the source."""
+    return _from_counts(items._counts)

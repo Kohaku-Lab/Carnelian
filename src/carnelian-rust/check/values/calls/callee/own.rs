@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::Written;
-use crate::check::declarations::{Choice, INIT};
+use crate::check::declarations::Choice;
 use crate::check::values::calls::Given;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, RustName, VarId};
@@ -16,11 +16,15 @@ impl Checker {
         &mut self,
         name: &str,
         head: &Head,
-        choice: Choice,
+        mut choice: Choice,
         args: &[tree::Arg],
 
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
+        if let Some((function, make)) = self.counter_constructor(name, head, args, &mut choice) {
+            return self.call_of(function, &make, choice, args, call);
+        }
+
         // What no argument tells has to be written in Rust, too.
         let explicit = choice.is_written;
         let is_said = !explicit && says_all(head, &choice);
@@ -34,11 +38,7 @@ impl Checker {
 
         // A class with an `__init__` is made by that.
         let is_made = !head.is_class && self.classes.contains(name);
-        let key = match is_made {
-            true => (Some(name.to_owned()), INIT.to_owned()),
-            false => (None, name.to_owned()),
-        };
-        let said = if is_made { (None, name.to_owned()) } else { key.clone() };
+        let said = (None, name.to_owned());
         let lent = self.lent_by(head).map(Box::new);
         let Given { args, left_out, waiting, head, types } =
             self.arguments(&said, head, choice, args, call.span);
@@ -55,17 +55,14 @@ impl Checker {
                 (name, types, is_said, lent)
             };
 
-            let is_async = head.is_async;
-            let gives_own = head.gives_own.clone();
-
             ExprKind::Call {
-                is_async,
+                is_async: head.is_async,
                 function,
                 types,
                 is_told,
                 args,
                 lent,
-                gives_own,
+                gives_own: head.gives_own.clone(),
                 returned: Vec::new(),
             }
         };
@@ -89,7 +86,7 @@ impl Checker {
             return self.broken();
         }
 
-        let mut variant = self.counter_input(&of.ty, name, how.args);
+        let mut variant = self.counter_update(&of.ty, name, how.args);
         let input = variant.as_mut().and_then(|(_, _, value)| value.take());
         let (name, head) = variant.as_ref().map_or((name, head), |(n, h, _)| (*n, h));
 

@@ -70,8 +70,21 @@ impl Input {
         written: &tree::Expr,
         needs: Option<&str>,
     ) -> (Source, Part) {
+        self.fitted(checker, written, needs, None)
+    }
+
+    /// Resolve views and ordinary sources from checked types, including a target list type.
+    pub(in crate::check::values::collections) fn fitted(
+        self,
+        checker: &mut Checker,
+        written: &tree::Expr,
+        needs: Option<&str>,
+        wanted: Option<&Type>,
+    ) -> (Source, Part) {
         let (of, method) = match self {
-            Input::Value(of, wrong) => return checker.source_value(written, of, wrong, needs),
+            Input::Value(of, wrong) => {
+                return checker.source_value(written, of, wrong, needs, wanted)
+            }
             Input::View(of, method) => (of, method),
         };
 

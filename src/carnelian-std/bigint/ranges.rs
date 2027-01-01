@@ -40,6 +40,32 @@ pub fn length(from: &BigInt, to: &BigInt, step: &BigInt) -> Result<BigInt, &'sta
     Ok(&last + 1)
 }
 
+/// Membership needs no iteration, even when the range has more than a machine word of items.
+pub fn in_range(
+    n: &BigInt,
+    from: &BigInt,
+    to: &BigInt,
+    step: &BigInt,
+) -> Result<bool, &'static str> {
+    let zero = BigInt::from(0);
+    if step == &zero {
+        return Err("the step of a range cannot be zero");
+    }
+    let inside = if step > &zero { from <= n && n < to } else { to < n && n <= from };
+    Ok(inside && super::remainder(&(n - from), step)? == zero)
+}
+
+/// A backwards range starting on the last reachable point, without saving the intervening items.
+pub fn range_back(
+    from: &BigInt,
+    to: &BigInt,
+    step: &BigInt,
+) -> Result<impl Iterator<Item = BigInt> + 'static, &'static str> {
+    let count = length(from, to, step)?;
+    let last = from + &(&(&count - 1) * step);
+    range(&last, &(from - step), &(-step))
+}
+
 /// The numbers reached by a nonzero signed step before the exclusive endpoint.
 pub fn range(
     from: &BigInt,

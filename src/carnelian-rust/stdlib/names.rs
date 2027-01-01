@@ -6,7 +6,9 @@ use super::ROOT;
 pub fn internal_entry(path: &str, name: &str) -> bool {
     match path {
         "std/seq.crn" => name == "_reduce",
-        "std/collections.crn" => matches!(name, "_update_counter" | "_update_counts"),
+        "std/collections.crn" => {
+            matches!(name, "_update_counter" | "_update_counts" | "_from_counts" | "_from_counter")
+        }
         "std/itertools.crn" => {
             let entries =
                 ["_walk", "_forever", "_lists", "_accumulate", "_starting", "_groupby", "_filled"];

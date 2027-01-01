@@ -12,7 +12,7 @@ pub use conversions::{
     absolute, bound, compare, compare_float, float, hash, integer, literal, number, parse, radix,
 };
 pub use division::divide;
-pub use ranges::{bytes, count, length, range, reverse};
+pub use ranges::{bytes, count, in_range, length, range, range_back, reverse};
 pub use value::BigInt;
 
 #[cfg(test)]

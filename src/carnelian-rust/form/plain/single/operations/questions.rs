@@ -180,6 +180,15 @@ impl Plain<'_> {
         let list = self.examined(of);
         let ty = &self.body.slots[item].ty;
         let wanted = &self.body.slots[of].ty;
+        if self.body.slots[of].kind == crate::steps::Kind::TextChoices {
+            let text = self.examined(item);
+            let key = match self.homes.kinds[item] {
+                crate::homes::Home::View(_) => text,
+                _ => text.method("as_ref", vec![]),
+            };
+            return list.method("contains", vec![key.borrow()]);
+        }
+
         if *wanted == Type::Str {
             let text = self.looked_at(item);
             return list.method("contains", vec![text]);

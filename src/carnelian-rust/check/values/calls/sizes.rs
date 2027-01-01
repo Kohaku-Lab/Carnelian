@@ -170,6 +170,17 @@ pub fn widened(value: Expr) -> Expr {
     Expr { kind: ExprKind::Widened(Box::new(value)), ty, span }
 }
 
+/// Convert directly from the stored width without losing an unsigned high bit.
+pub(super) fn range_integer(value: Expr) -> Expr {
+    if value.ty == Type::BigInt {
+        return value;
+    }
+    let span = value.span;
+    let kind =
+        ExprKind::Builtin { function: crate::types::builtins::Function::BigInt, args: vec![value] };
+    Expr { kind, ty: Type::BigInt, span }
+}
+
 /// Display retains the stored integer, even when it exceeds a signed word.
 pub fn stored_numbers(value: Expr) -> Expr {
     if value.ty == Type::Int {

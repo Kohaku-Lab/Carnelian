@@ -46,7 +46,9 @@ fn around(place: &mut Place) -> Vec<&mut Slot> {
 fn parts(what: &mut Make) -> Vec<&mut Slot> {
     match what {
         Make::Some(one) => vec![one],
-        Make::Tuple(all) | Make::List(all) | Make::Set(all) => all.iter_mut().collect(),
+        Make::Tuple(all) | Make::List(all) | Make::Fixed(all) | Make::Set(all) => {
+            all.iter_mut().collect()
+        }
         Make::Object { fields: all, .. } | Make::Variant { parts: all, .. } => {
             all.iter_mut().collect()
         }

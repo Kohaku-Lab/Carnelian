@@ -13,7 +13,7 @@ use crate::contracts::{Contract, Gives, Runs, Use};
 use crate::homes::{is_behind, Reach};
 use crate::imports::Shape;
 use crate::program::Comparison;
-use crate::steps::{Body, Does, Link, Make, Slot, Step, Way};
+use crate::steps::{Body, Does, Kind, Link, Make, Slot, Step, Way};
 use crate::types::{is_of_project, Type};
 
 /// What a line wants from a slot.
@@ -185,6 +185,7 @@ impl Uses {
         let raw = matches!(what, Make::Variant { .. }) && body.slots[into].ty.foreign().is_some();
         let once = matches!(what, Make::Closure { once: true, .. });
         let how = if raw || once { Use::Take } else { Use::Keep };
+        let how = if body.slots[into].kind == Kind::TextChoices { Use::Look } else { how };
         self.wants.extend(parts.map(|part| (part, Want::Use(how))));
 
         let from = match what {

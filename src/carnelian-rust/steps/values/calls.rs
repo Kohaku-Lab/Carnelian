@@ -165,7 +165,7 @@ impl Writer {
 
             ExprKind::Join { left, right } => (Does::Join, self.as_written(left, right).to_vec()),
             ExprKind::Repeat { of, times } => (Does::Repeat, self.as_written(of, times).to_vec()),
-            ExprKind::Contains { of, item } => (Does::Contains, self.as_written(of, item).to_vec()),
+            ExprKind::Contains { of, item } => (Does::Contains, self.choices(of, item)),
             ExprKind::Slice { of, from, to, step } => {
                 let ends = [from, to, step];
                 let mut args = vec![self.value(of)];

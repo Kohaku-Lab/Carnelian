@@ -15,7 +15,10 @@ impl Checker {
         wanted: Option<&Type>,
         span: Span,
     ) -> (ExprKind, Type) {
-        let wanted = item_of(wanted);
+        let wanted = match wanted {
+            Some(Type::List(item)) if items.is_empty() && item.is_key() => Some(item.as_ref()),
+            _ => item_of(wanted),
+        };
         if items.iter().any(|item| matches!(item.kind, tree::ExprKind::Unpacked { .. })) {
             return self.set_expansion(items, wanted, span);
         }

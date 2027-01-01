@@ -75,6 +75,15 @@ impl BigInt {
     }
 }
 
+impl From<i128> for BigInt {
+    fn from(n: i128) -> Self {
+        match i64::try_from(n) {
+            Ok(word) => Self::from(word),
+            Err(_) => Self::from(Num::from(n)),
+        }
+    }
+}
+
 impl From<i64> for BigInt {
     #[inline]
     fn from(n: i64) -> Self {

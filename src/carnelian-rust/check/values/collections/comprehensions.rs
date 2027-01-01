@@ -139,10 +139,8 @@ impl Checker {
         if let Some((source, part)) = self.known_source(written) {
             return self.dict_from_pairs(source, part, span, written.span);
         }
-        let hint = match (&written.kind, wanted) {
-            (tree::ExprKind::List(items), Some(Type::Dict(k, v)))
-                if items.iter().all(|e| matches!(e.kind, tree::ExprKind::Tuple(_))) =>
-            {
+        let hint = match wanted {
+            Some(Type::Dict(k, v)) => {
                 let pair = Type::Tuple(vec![(**k).clone(), (**v).clone()]);
                 Some(Type::List(Box::new(pair)))
             }
@@ -154,7 +152,7 @@ impl Checker {
                 let ty = of.ty.clone();
                 return (ExprKind::Builtin { function: Function::Dict, args: vec![of] }, ty);
             }
-            input => input.items(self, written, Some(PAIRS)),
+            input => input.fitted(self, written, Some(PAIRS), hint.as_ref()),
         };
         self.dict_from_pairs(source, part, span, written.span)
     }

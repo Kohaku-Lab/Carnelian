@@ -2,6 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::as_it_is;
+use crate::check::values::calls::sizes::range_integer;
 use crate::check::values::calls::widened;
 use crate::check::values::operators::{at_width, pair_width};
 use crate::diagnostics::Kind;
@@ -34,14 +35,9 @@ pub(super) fn has_number(value: &Expr) -> bool {
 impl Checker {
     /// A length does not consume a source or skip the evaluation of tuple components.
     pub(super) fn length(&mut self, input: &tree::Expr, span: Span) -> (ExprKind, Type) {
-        if let tree::ExprKind::Call { callee, args } = &input.kind {
-            if let tree::ExprKind::Name(name) = &callee.kind {
-                if self.builtin_named(name) == Some(Function::Range)
-                    && args.iter().all(|a| a.name.is_none())
-                {
-                    return self.range_length(input, args);
-                }
-            }
+        if let Some(args) = self.coordinates(input) {
+            let kind = ExprKind::Builtin { function: Function::Len, args };
+            return (kind, self.numbers.integer().widened().clone());
         }
 
         let value = self.value(input);
@@ -75,10 +71,19 @@ impl Checker {
     }
 
     /// A range has three checked coordinates, even when the start or step is implicit.
-    fn range_length(&mut self, input: &tree::Expr, args: &[tree::Arg]) -> (ExprKind, Type) {
-        let Source::Range { from, to, step } = self.range(input, args).0 else {
-            return self.broken();
-        };
+    pub(in crate::check::values) fn coordinates(
+        &mut self,
+        input: &tree::Expr,
+    ) -> Option<Vec<Expr>> {
+        let tree::ExprKind::Call { callee, args } = &input.kind else { return None };
+        let tree::ExprKind::Name(name) = &callee.kind else { return None };
+        if self.builtin_named(name) != Some(Function::Range)
+            || args.iter().any(|a| a.name.is_some())
+        {
+            return None;
+        }
+        let Source::Range { from, to, step } = self.range(input, args).0 else { return None };
+
         let ty = self.numbers.integer();
         let number = |n| {
             let value = Expr { kind: ExprKind::Int(n), ty: Type::Int, span: input.span };
@@ -87,9 +92,33 @@ impl Checker {
 
         let start = from.map_or_else(|| number(0), |x| *x);
         let step = step.map_or_else(|| number(1), |x| *x);
-        let args = vec![start, *to, step];
-        let kind = ExprKind::Builtin { function: Function::Len, args };
-        (kind, ty.widened().clone())
+        Some(vec![start, *to, step])
+    }
+
+    /// Direct range membership, with the needle evaluated before the three coordinates.
+    pub(in crate::check::values) fn in_range(
+        &mut self,
+        item: Expr,
+        mut args: Vec<Expr>,
+        negate: bool,
+        span: Span,
+    ) -> ExprKind {
+        if !matches!(item.ty.widened(), Type::Int | Type::BigInt) {
+            self.wrong(Kind::Type, item.span, "membership in a range needs an integer");
+            return ExprKind::Broken;
+        }
+        args.insert(0, as_it_is(item));
+        let big = args.iter().any(|v| v.ty == Type::BigInt);
+        if big {
+            args = args.into_iter().map(range_integer).collect();
+        }
+
+        let kind = ExprKind::Builtin { function: Function::InRange { big }, args };
+        if negate {
+            let test = Expr { kind, ty: Type::Bool, span };
+            return ExprKind::Not(Box::new(test));
+        }
+        kind
     }
 
     /// The operation that a class supplies for a conversion, if it has one.

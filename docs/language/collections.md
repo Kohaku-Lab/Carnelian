@@ -13,7 +13,16 @@ The right side is evaluated before assignment, so `xs[i], xs[j] = xs[j], xs[i]` 
 `key, value = line.split("=")` takes exactly two items. The same rule applies to `for key, value in rows:`.
 A starred name collects the remaining items in a new list. A wrong item count stops the program before assignment.
 
-A tuple holds up to eight values, each with its own type. `pair[0]` selects a fixed position. A tuple is immutable.
+A tuple holds one to eight values, each with its own type. `pair[0]` selects a fixed position. A tuple is immutable.
+`pair + (3,)` joins tuples. A slice such as `pair[::-1]` keeps the types of the selected positions. Its bounds and step must be constant integers so the compiler can determine those positions. The result must also have one to eight values.
+
+When an operation reads a sequence once, a tuple works like a list literal with the same items. The items must have a common type. This applies to membership (`cmd in ("open", "done")`), loops, comprehensions, `zip`, `enumerate`, `reversed`, `map`, `filter`, and built-ins such as `sum`, `sorted`, `join`, `extend` and `dict.fromkeys`. Both sides of a membership test are evaluated in order, including every tuple item, before comparisons start. Comparisons stop at the first match.
+
+`xs.extend(items)`, `seen.update(items)` for a set, `Counter(items)` and `Deque(items)` read any iterable with compatible items. A dict supplies its keys, except that `Counter` and `Counter.update` read it as a table of counts. A text supplies characters; bytes supply integers. Extending a list with itself appends the items it had when the call began.
+
+`n in range(start, stop, step)` tests bounds and step alignment without visiting the range. `reversed` can read a list, tuple, text, bytes, dict or stepped range backwards. Dict keys follow reverse insertion order. For a set or a one-way iterator, write `reversed(list(items))` to save the items first. Membership in an iterator consumes it through the first match or to the end.
+
+A tuple is not a list. Pass `list(t)` to a function that asks for `list[T]` or `view list[T]`.
 `len(pair)` counts the fields. A tuple expression still evaluates each field once in source order.
 When the number of items is known only at run time, keep them in a list.
 

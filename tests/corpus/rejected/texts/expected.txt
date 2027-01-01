@@ -4,11 +4,6 @@ main.crn:2:15: type: `>10` does not say how to write list[int]
   |               ^^
   = make a text of it first: str(...)
 
-main.crn:6:20: type: `join` takes list[str] here, and this is str
-  |
-6 |     return "".join(name[:2])
-  |                    ^^^^^^^^
-
 main.crn:15:16: type: list[Lost] is not written as text
    |
 15 |     return str([lost])

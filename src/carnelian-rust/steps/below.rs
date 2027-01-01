@@ -182,7 +182,7 @@ impl Make {
     pub fn parts(&self) -> Vec<Slot> {
         match self {
             Make::Some(one) => vec![*one],
-            Make::Tuple(all) | Make::List(all) | Make::Set(all) => all.clone(),
+            Make::Tuple(all) | Make::List(all) | Make::Fixed(all) | Make::Set(all) => all.clone(),
 
             Make::Object { fields: all, .. } | Make::Variant { parts: all, .. } => all.clone(),
             Make::Dict(entries) => entries.iter().flat_map(|(key, value)| [*key, *value]).collect(),

@@ -65,6 +65,8 @@ pub enum Function {
     PrintWith(bool),
     /// `range(from, to, step)`
     Range,
+    /// The direct membership test, not a call a program can name.
+    InRange { big: bool },
     /// `read_bytes(path)`
     ReadBytes,
     /// `read_text(path)`

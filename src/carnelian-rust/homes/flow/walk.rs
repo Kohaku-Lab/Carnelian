@@ -254,7 +254,7 @@ impl<'a> Flow<'a> {
                 let owned = self.of(*one);
                 return self.gets(into, owned);
             }
-            Make::Tuple(all) | Make::List(all) | Make::Set(all) => all.clone(),
+            Make::Tuple(all) | Make::List(all) | Make::Fixed(all) | Make::Set(all) => all.clone(),
             Make::Object { fields: all, .. } | Make::Variant { parts: all, .. } => all.clone(),
             Make::Dict(entries) => entries.iter().flat_map(|(key, one)| [*key, *one]).collect(),
 

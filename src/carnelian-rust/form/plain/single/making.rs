@@ -69,6 +69,7 @@ impl Plain<'_> {
             Make::Tuple(_) => Expr::Tuple(parts),
             Make::List(_) if parts.is_empty() => Expr::NoItems,
             Make::List(items) => self.items(ty, items, parts),
+            Make::Fixed(items) => self.items(ty, items, parts).as_array(),
             Make::Set(_) if parts.is_empty() => Expr::NoMembers,
             Make::Set(_) => Expr::Members(parts),
             Make::Dict(_) if parts.is_empty() => Expr::NoEntries,

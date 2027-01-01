@@ -27,7 +27,7 @@ impl Writer {
             Source::Chars(of) => self.start_items(of, Type::Str),
             Source::Bytes(of, ty) => self.start_items(of, ty.clone()),
             Source::Set(_) | Source::Keys(_) | Source::Values(_) | Source::Items(_) => {
-                self.start_entries(source)
+                self.start_entries(source, false)
             }
 
             Source::Range { .. } => self.start_range(source, false),
@@ -125,8 +125,12 @@ impl Writer {
 
     /// A list or a range from its last item to its first.
     fn start_back<'a>(&mut self, of: &'a Source) -> Walk<'a> {
-        if let Source::Range { .. } = of {
-            return self.start_range(of, true);
+        match of {
+            Source::Range { .. } => return self.start_range(of, true),
+            Source::Keys(_) | Source::Values(_) | Source::Items(_) => {
+                return self.start_entries(of, true)
+            }
+            _ => (),
         }
 
         match self.start(of) {
@@ -150,7 +154,7 @@ impl Writer {
     }
 
     /// The entries of a dict or a set, as it is at each step.
-    fn start_entries<'a>(&mut self, source: &Source) -> Walk<'a> {
+    fn start_entries<'a>(&mut self, source: &Source, back: bool) -> Walk<'a> {
         let (of, seen, item) = match source {
             Source::Set(of) => (of, Seen::Keys, item_of(&of.ty)),
             Source::Keys(of) => (of, Seen::Keys, entry_of(&of.ty).0),
@@ -165,7 +169,8 @@ impl Writer {
         let of = self.value(of);
         let of = self.still(of);
         let walk = self.slot_of(Type::Int, Kind::Walk, true);
-        self.push(Step::Call { into: Some(walk), does: Does::Walk, args: vec![of] });
+        let does = if back { Does::WalkBack } else { Does::Walk };
+        self.push(Step::Call { into: Some(walk), does, args: vec![of] });
         Walk::Entries { of, walk, seen, item }
     }
 

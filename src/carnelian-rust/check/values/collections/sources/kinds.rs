@@ -12,28 +12,20 @@ use crate::types::Type;
 impl Checker {
     /// What stands behind `in`, and what each item of it is.
     pub fn source(&mut self, source: &tree::Expr) -> (Source, Part) {
-        self.item_source(source, false)
-    }
-
-    /// A spread also accepts a fixed tuple of like items in place of a collection.
-    pub(super) fn item_source(&mut self, source: &tree::Expr, spread: bool) -> (Source, Part) {
-        if let tree::ExprKind::Rescue { value, how } = &source.kind {
-            if let Some(known) = self.rescued_source(value, how) {
-                return known;
-            }
-        }
-        if let Some(known) = self.known_source(source) {
+        if let Some(known) = self.walk_only(source) {
             return known;
         }
+        self.iteration_input(source, None).items(self, source, None)
+    }
 
-        let input = self.iteration_input(source, None);
-        match input {
-            super::Input::Value(of, false) if spread && matches!(of.ty, Type::Tuple(_)) => {
-                let list = self.tuple_list(of);
-                self.source_value(source, list, false, None)
+    /// An operation that supplies a walk rather than a stored collection.
+    pub(super) fn walk_only(&mut self, source: &tree::Expr) -> Option<(Source, Part)> {
+        if let tree::ExprKind::Rescue { value, how } = &source.kind {
+            if let Some(known) = self.rescued_source(value, how) {
+                return Some(known);
             }
-            other => other.items(self, source, None),
         }
+        self.known_source(source)
     }
 
     /// A source checked against a type hint and the caller's requirement on its items.
@@ -43,6 +35,7 @@ impl Checker {
         mut of: Expr,
         is_wrong: bool,
         needs: Option<&str>,
+        wanted: Option<&Type>,
     ) -> (Source, Part) {
         if self.is_reader(&of.ty) {
             of = self.lines_of(of, source);
@@ -56,6 +49,7 @@ impl Checker {
             return (Source::Iter { of, ty, fails }, part);
         }
 
+        let of = self.sequence_as(of, wanted);
         let (made, part) = self.gone_through_as(of, needs);
         match made {
             Source::Rust { of, item: Shape::Fallible(item, error), ty, .. } => {
@@ -101,41 +95,6 @@ impl Checker {
             }
         }
         None
-    }
-
-    /// The type of a name, or of something in it, before anything is made of that.
-    pub(in crate::check::values) fn seen_type_of(&self, of: &tree::Expr) -> Option<Type> {
-        match &of.kind {
-            tree::ExprKind::Name(text) => {
-                self.place_of(text, true).map(|place| self.narrowed(place).ty)
-            }
-            tree::ExprKind::Attribute { of, name } => {
-                self.field_type(&self.seen_type_of(of)?, &name.text)
-            }
-            tree::ExprKind::Index { of, .. } => match self.seen_type_of(of)? {
-                Type::List(item) | Type::Dict(_, item) => Some(*item),
-                _ => None,
-            },
-
-            tree::ExprKind::Call { callee, args } => match (&callee.kind, args.as_slice()) {
-                (tree::ExprKind::Name(name), [only])
-                    if self.builtin_named(name) == Some(Function::Clone) =>
-                {
-                    self.seen_type_of(&only.value)
-                }
-                (tree::ExprKind::Name(name), _) => {
-                    self.heads.get(&self.full(name)).map(|head| head.gives.clone())
-                }
-
-                (tree::ExprKind::Attribute { of, name }, _) => {
-                    let ty = self.seen_type_of(of)?;
-                    self.method_of(&ty, &name.text).map(|head| head.gives)
-                }
-                _ => None,
-            },
-
-            _ => None,
-        }
     }
 
     /// A value whose items are gone through.

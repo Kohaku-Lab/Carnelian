@@ -178,7 +178,7 @@ impl Text<'_> {
             Make::Some(one) => format!("Some({})", self.slot(*one)),
             Make::Tuple(all) => format!("({})", self.slots(all)),
             Make::List(all) => format!("[{}]", self.slots(all)),
-
+            Make::Fixed(all) => format!("fixed [{}]", self.slots(all)),
             Make::Set(all) => format!("set({})", self.slots(all)),
             Make::Dict(entries) => {
                 let entry = |(key, value): &(Slot, Slot)| {
