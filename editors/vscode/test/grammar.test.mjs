@@ -55,13 +55,13 @@ test("waiting for an async call keeps the function and error visible", () => {
   assert.equal(scope(line, "async"), "keyword.control");
   assert.equal(scope(line, "fetch"), "entity.name.function");
   assert.equal(scope(line, "await"), "keyword.control");
-  assert.equal(scope(line, "raise"), "keyword.control.exception");
+  assert.equal(scope(line, "or raise"), "keyword.control.exception");
 });
 
 test("what may fail stands out", () => {
   const line = "    port = load(path) or raise ConfigError(name)";
-  assert.equal(scope(line, "or"), "keyword.control.exception");
-  assert.equal(scope(line, "raise"), "keyword.control.exception");
+  assert.equal(scope("port = load(path) or stop", "or stop"), "keyword.control.exception");
+  assert.equal(scope(line, "or raise"), "keyword.control.exception");
   assert.equal(scope("found = a or b", "or"), "keyword.operator.logical");
   assert.equal(scope("def f() -> int raise IoError, Bad:", "raise"), "keyword.control.exception");
   const callback = "type Reader = () -> str raise IoError";

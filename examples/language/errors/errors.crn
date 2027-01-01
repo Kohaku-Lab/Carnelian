@@ -34,9 +34,11 @@ def order_size(text: str) -> int raise OrderError:
     return int(text) or raise OrderError("the size of the order is wrong")
 
 
-# Where nothing can fail, `or raise` is for a value that counts as False.
+# An empty name is a string, so test it directly.
 def required(name: str) -> str raise OrderError:
-    return name or raise OrderError("the order has no name")
+    if not name:
+        raise OrderError("the order has no name")
+    return name
 
 
 # A function that calls the others names every error that can come out.
