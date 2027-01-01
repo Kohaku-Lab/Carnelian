@@ -21,7 +21,7 @@ fn zero(value: &Expr) -> bool {
 
 impl Checker {
     /// `range(to)`, `range(from, to)` or `range(from, to, step)`.
-    pub(in crate::check::values::collections::sources) fn range(
+    pub(in crate::check::values) fn range(
         &mut self,
         call: &tree::Expr,
         args: &[tree::Arg],

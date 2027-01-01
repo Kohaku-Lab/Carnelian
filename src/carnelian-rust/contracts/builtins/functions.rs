@@ -17,7 +17,7 @@ pub fn of_function(function: Function, first: &Type, arity: usize, gives: &Type)
         Function::Repr => Contract::of("{0:repr}").runs(&[Runs::Shows]),
         Function::Hash => Contract::of("{0:hash}").runs(&[Runs::Hashes]),
         Function::Bool => Contract::of("{0:truth}").runs(&[Runs::Shows]),
-        Function::Len => of_len(first),
+        Function::Len => of_len(first, arity),
 
         Function::Clone => of_clone(first),
         Function::CloneRound => of_round(first),
@@ -94,11 +94,19 @@ fn written(rust: &'static str) -> Contract {
 }
 
 /// `len(x)`. A text counts its characters, and a class says it itself.
-fn of_len(of: &Type) -> Contract {
-    match of {
-        Type::Str => Contract::of("({0}.chars().count() as i64)"),
-        _ => Contract::of("({0}.len() as i64)"),
-    }
+fn of_len(of: &Type, arity: usize) -> Contract {
+    Contract::of(match (of, arity) {
+        (Type::Str, _) => "({0}.chars().count() as i64)",
+        (Type::Tuple(_), _) => "({&0}, {1}).1",
+        (Type::BigInt, 3) => {
+            "crn::big_result(carnelian_std::bigint::length({0}, {1}, {2}), {line})"
+        }
+        (Type::Int | Type::Sized(_), 3) => "crn::range_length({0}, {1}, {2}, {line})",
+
+        (Type::BigInt, _) => "crn::valid_length({0}.clone(), {line})",
+        (Type::Int | Type::Sized(_), _) => "crn::valid_length({0}, {line})",
+        _ => "({0}.len() as i64)",
+    })
 }
 
 /// `min` and `max`: the first of the items, or of the arguments, that no other goes before.

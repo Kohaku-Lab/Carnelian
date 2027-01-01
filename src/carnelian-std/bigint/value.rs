@@ -120,6 +120,18 @@ impl TryFrom<BigInt> for i64 {
     }
 }
 
+impl TryFrom<BigInt> for usize {
+    type Error = BigInt;
+
+    fn try_from(n: BigInt) -> Result<Self, Self::Error> {
+        use num_traits::ToPrimitive;
+        match n.small() {
+            Some(word) => usize::try_from(word).map_err(|_| n),
+            None => n.to_num().to_usize().ok_or(n),
+        }
+    }
+}
+
 impl FromStr for BigInt {
     type Err = num_bigint::ParseBigIntError;
 

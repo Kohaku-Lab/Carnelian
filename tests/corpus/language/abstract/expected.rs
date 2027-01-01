@@ -240,7 +240,7 @@ impl CounterRef {
     }
 
     pub fn text(&self) -> String {
-        format!("{}: {}", self.borrow().name, self.len())
+        format!("{}: {}", self.borrow().name, crn::valid_length(self.len(), 66))
     }
 }
 
@@ -521,6 +521,14 @@ mod crn {
             Some(item) => item,
             None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
         }
+    }
+
+    /// Zero is a valid length, but a negative one cannot describe a collection.
+    pub fn valid_length<T: Ord + From<i32>>(n: T, line: u32) -> T {
+        if n < T::from(0) {
+            panic!("main.crn:{line}: __len__() returned a negative length");
+        }
+        n
     }
 
     /// A value as it is written in a program.

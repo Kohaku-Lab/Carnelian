@@ -111,6 +111,8 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::PopMember, "pop_member"),
     (Helper::Power, "power"),
     (Helper::Range, "range"),
+    (Helper::RangeLength, "range_length"),
+    (Helper::ValidLength, "valid_length"),
     (Helper::Read, "read"),
     (Helper::ReadText, "read_text"),
     (Helper::Remainder, "remainder"),

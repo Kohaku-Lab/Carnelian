@@ -49,6 +49,7 @@ impl Checker {
             self.change_by_call(of, of.span);
         }
 
+        let is_length = name == "__len__";
         let (name, of) = (name.to_owned(), Box::new(of.clone()));
         let kind = ExprKind::CallMethod {
             is_async: false,
@@ -62,7 +63,14 @@ impl Checker {
             lent: None,
             gives_own: head.gives_own.clone(),
         };
-        Some(Expr { kind, ty: head.gives.clone(), span })
+        let call = Expr { kind, ty: head.gives.clone(), span };
+
+        if !is_length {
+            return Some(call);
+        }
+        let function = crate::types::builtins::Function::Len;
+        let kind = ExprKind::Builtin { function, args: vec![call] };
+        Some(Expr { kind, ty: head.gives, span })
     }
 
     /// A comparison that a class does itself, if it does.

@@ -115,6 +115,8 @@ const TABLE: &[Row] = &[
     (Helper::PopMember, include_str!("sources/sets/pop_member.rs")),
     (Helper::Power, include_str!("sources/numbers/floats/power.rs")),
     (Helper::Range, include_str!("sources/numbers/ints/range.rs")),
+    (Helper::RangeLength, include_str!("sources/numbers/ints/sizes/range_length.rs")),
+    (Helper::ValidLength, include_str!("sources/numbers/ints/sizes/valid_length.rs")),
     (Helper::Read, include_str!("sources/files/open/read.rs")),
     (Helper::ReadText, include_str!("sources/files/read_text.rs")),
     (Helper::Remainder, include_str!("sources/numbers/floats/remainder.rs")),

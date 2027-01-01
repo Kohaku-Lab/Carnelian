@@ -50,7 +50,7 @@ main.crn:47:26: type: an item is taken from a list, and this is Version
 47 |     print(a <= b, a + b, a[0], len(a), -a)
    |                          ^
 
-main.crn:47:36: type: `len` counts a list, a dict, a set or a str, and this is Version
+main.crn:47:36: type: `len` counts a collection, text, bytes or a range, and this is Version
    |
 47 |     print(a <= b, a + b, a[0], len(a), -a)
    |                                    ^

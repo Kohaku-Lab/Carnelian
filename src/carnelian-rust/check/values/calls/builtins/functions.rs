@@ -46,6 +46,7 @@ impl Checker {
                 (test, Type::Bool)
             }
             Function::Base(code) => self.base_text(code, &args[0].value),
+            Function::Len => self.length(&args[0].value, call.span),
             Function::List => self.new_list(&args[0].value, call.span),
             Function::Dict => self.new_dict(&args[0].value, wanted, call.span),
             _ => self.call_values(function, args, call, wanted),
@@ -232,13 +233,6 @@ impl Checker {
         let (ty, name) = (&arg.ty, function.name());
 
         let (fits, works) = match function {
-            Function::Len => {
-                let has_length = match ty {
-                    Type::List(_) | Type::Dict(..) | Type::Set(_) => true,
-                    ty => matches!(ty, Type::Str | Type::Bytes),
-                };
-                (has_length, "counts a list, a dict, a set or a str")
-            }
             Function::Sum => {
                 let is_right = matches!(ty, Type::List(item) if item.is_number());
                 (is_right, "adds up a list of int or float")

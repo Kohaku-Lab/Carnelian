@@ -26,6 +26,20 @@ pub fn reverse(from: &BigInt, to: &BigInt) -> impl Iterator<Item = BigInt> + 'st
     })
 }
 
+/// The exact length, computed without taking a step or narrowing an endpoint.
+pub fn length(from: &BigInt, to: &BigInt, step: &BigInt) -> Result<BigInt, &'static str> {
+    let zero = BigInt::from(0);
+    if step == &zero {
+        return Err("the step of a range cannot be zero");
+    }
+    let distance = if step > &zero { to - from } else { from - to };
+    if distance <= zero {
+        return Ok(zero);
+    }
+    let last = super::floor(&(&distance - 1), &super::absolute(step))?;
+    Ok(&last + 1)
+}
+
 /// The numbers reached by a nonzero signed step before the exclusive endpoint.
 pub fn range(
     from: &BigInt,

@@ -112,6 +112,9 @@ the parent returns something new, as long as nothing changes that result through
 ## Special methods
 
 The operation determines which method runs. For instance, `len(basket)` calls `basket.__len__()`.
+The result must be nonnegative. A negative result stops the program at the call, including when
+`if basket:` uses `__len__` because there is no `__bool__`. An explicit call to `basket.__len__()`
+returns the method's own value.
 
 ```python
 class Basket:

@@ -166,6 +166,10 @@ pub enum Helper {
     Power,
     /// Counts with steps.
     Range,
+    /// The exact number of items in a range.
+    RangeLength,
+    /// The nonnegative result of a length method.
+    ValidLength,
     /// Reads the rest of an open file.
     Read,
     /// Reads a file.
