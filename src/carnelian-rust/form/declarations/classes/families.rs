@@ -166,7 +166,7 @@ impl File<'_> {
 }
 
 /// Whether the `__eq__` of a class takes two of it wherever they stand.
-fn compares_anywhere(program: &program::Program, of: &Class) -> bool {
+pub(super) fn compares_anywhere(program: &program::Program, of: &Class) -> bool {
     let ty = Type::Class(of.name.clone(), Vec::new());
     let name = name_of("__eq__", Some(&of.name.path));
     let is_own = layout::compared_as(program, &of.name.path, "__eq__").is_none();

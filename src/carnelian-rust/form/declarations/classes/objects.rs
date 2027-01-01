@@ -1,11 +1,12 @@
 //! Data records and their shared handles.
 
+use crate::form::declarations::classes::families::compares_anywhere;
 use crate::form::declarations::file::File;
 use crate::form::declarations::traits::abilities;
 use crate::form::nicer::Nicer;
 use crate::form::rust::{self, Expr};
 use crate::form::words::{self, Words};
-use crate::homes::name_of;
+use crate::homes::{keeps_when_equal, name_of};
 use crate::layout;
 use crate::program::{self, is_public, Param};
 use crate::source::Span;
@@ -50,10 +51,10 @@ impl File<'_> {
             ordered_fields: one.ordered_fields(),
             defaults,
 
-            can: derived(one),
             links: recursive_fields(one),
             rounds: self.rounds(one),
-            auto_eq: one.is_equal && !one.says.equal,
+            can: derived(self.program, one),
+            auto_eq: is_compared(self.program, one),
             abilities,
             is_error: one.is_error,
             local_cause: self.program.causes.local.contains_key(&one.name.path),
@@ -145,6 +146,8 @@ impl File<'_> {
     pub fn show_class(&mut self, class: &program::Class, made: &mut rust::Struct) {
         made.is_shown = self.shown.contains(&class.name.path);
         made.abilities.says_in_place = class.says.repr && self.takes_any(class);
+        made.abilities.equals_in_place =
+            class.says.equal && !class.is_error && compares_anywhere(self.program, class);
         if made.is_shown || class.is_error {
             let foreign = in_file(&class.name);
             self.show_fields(&class.fields, &mut made.fields, "self.", foreign);
@@ -207,10 +210,16 @@ impl File<'_> {
 }
 
 /// The traits that Rust derives for the data of a class.
-fn derived(one: &program::Class) -> Vec<String> {
-    let mut can = derives(&one.derives, one.is_equal && !one.says.equal, false);
+fn derived(program: &program::Program, one: &program::Class) -> Vec<String> {
+    let mut can = derives(&one.derives, is_compared(program, one), false);
     without_debug(&mut can, &one.fields);
     can
+}
+
+/// Whether Rust compares two objects by their fields.
+fn is_compared(program: &program::Program, one: &program::Class) -> bool {
+    let ty = Type::Class(one.name.clone(), Vec::new());
+    one.is_equal && !one.says.equal && !keeps_when_equal(program, &ty)
 }
 
 /// Rust does not derive `Debug` for what has a function in it.

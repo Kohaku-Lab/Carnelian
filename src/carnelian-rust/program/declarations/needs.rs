@@ -6,9 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::program::Program;
 use crate::types::{short, Type};
 
-/// How a program writes that something may be missing.
-const NONE: &str = " | None";
-
 /// A parameter of a function, including its defining file.
 pub type CellId = (String, String, usize);
 
@@ -91,9 +88,9 @@ pub struct Needs {
     /// Python has objects of it, on any of its threads.
     pub goes_to_python: bool,
     /// The types of things that stand right in something else, or are lent from there, as a program writes them.
-    pub placed: BTreeSet<String>,
+    pub placed: BTreeSet<Type>,
     /// Those of them that something holds as its own.
-    pub handed: BTreeSet<String>,
+    pub handed: BTreeSet<Type>,
     /// Views that receive directly stored elements at a call site.
     pub cells: BTreeSet<CellId>,
 }
@@ -143,27 +140,47 @@ impl Needs {
 }
 
 impl Needs {
-    /// Whether an object of a class stands right in something else somewhere, whatever its type arguments are.
+    /// Whether an object of a class stands right in something else somewhere.
     pub fn places(&self, class: &str) -> bool {
-        self.placed.iter().any(|one| one.split('[').next() == Some(class))
+        self.placed.iter().any(|one| is_class(one, class))
+    }
+
+    /// Whether something of this type stands right in something else somewhere, or is lent from there.
+    pub fn has_place(&self, ty: &Type) -> bool {
+        self.placed.iter().any(|one| may_be(one, ty))
     }
 
     /// Whether something in the project has such an object as its own, or may have one.
     pub fn hands_over(&self, class: &str) -> bool {
-        let name = |one: &String| one.trim_end_matches(" | None").split('[').next() == Some(class);
-        self.handed.iter().any(name)
+        self.handed.iter().any(|one| is_class(one.bare(), class))
+    }
+}
+
+/// Whether a function that takes `wanted` may get something of a type that stands somewhere. An open type may be any, and a
+/// class has one method for all of its type arguments.
+fn may_be(placed: &Type, wanted: &Type) -> bool {
+    match (placed, wanted) {
+        (Type::Param(_), _) | (_, Type::Param(_)) => true,
+        (Type::Class(one, _), Type::Class(other, _)) => short(one) == short(other),
+        (Type::Maybe(one), Type::Maybe(other))
+        | (Type::List(one), Type::List(other))
+        | (Type::Set(one), Type::Set(other)) => may_be(one, other),
+        (Type::Dict(key, one), Type::Dict(other_key, other)) => {
+            may_be(key, other_key) && may_be(one, other)
+        }
+        _ => placed.to_string() == wanted.to_string(),
     }
 }
 
 /// The types of the things that a program puts right into something else. What a crate has is not one of them: a
 /// function takes that as Rust does.
-pub fn handed(program: &Program) -> BTreeSet<String> {
+pub fn handed(program: &Program) -> BTreeSet<Type> {
     let found = RefCell::new(BTreeSet::new());
     let look = |ty: &Type| {
         ty.has(&|one| {
             match one {
                 Type::Own(inner) if !matches!(**inner, Type::Rust(_)) => {
-                    found.borrow_mut().insert(inner.to_string());
+                    found.borrow_mut().insert((**inner).clone());
                 }
                 _ => {}
             }
@@ -186,10 +203,10 @@ pub fn handed(program: &Program) -> BTreeSet<String> {
 }
 
 /// The same, with those that it lends from there.
-pub fn placed(program: &Program) -> BTreeSet<String> {
+pub fn placed(program: &Program) -> BTreeSet<Type> {
     let vars = program.all_functions().flat_map(|(function, _)| &function.vars);
     let lent = vars.filter(|var| var.is_view && matches!(var.ty, Type::Class(..)));
-    let lent: Vec<_> = lent.map(|var| var.ty.to_string()).collect();
+    let lent: Vec<_> = lent.map(|var| var.ty.clone()).collect();
 
     let mut placed = handed(program);
     placed.extend(lent);
@@ -198,19 +215,23 @@ pub fn placed(program: &Program) -> BTreeSet<String> {
     placed
 }
 
-/// The types as which a function may get such a thing, too: those of the classes above, as a program writes them.
-fn above(program: &Program, placed: &str) -> Vec<String> {
-    let (name, tail) = match placed.strip_suffix(NONE) {
-        Some(name) => (name, NONE),
-        None => (placed, ""),
-    };
+/// The types as which a function may get such a thing, too: those of the classes above.
+fn above(program: &Program, placed: &Type) -> Vec<Type> {
+    let Type::Class(name, _) = placed.bare() else { return Vec::new() };
     let all = || program.classes.iter().chain(&program.others);
-    let parent = |of: &str| all().find(|one| one.name.path == of)?.parent.as_deref();
+    let Some(class) = all().find(|one| one.name.path == name.path) else { return Vec::new() };
 
-    let of_name = all().filter(|one| short(&one.name.path) == name);
-    let lines =
-        of_name.flat_map(|one| std::iter::successors(one.parent.as_deref(), |of| parent(of)));
-    lines.map(|of| format!("{}{tail}", short(of))).collect()
+    let find = |path: &str| all().find(|one| one.name.path == path);
+    let classes = program.above(class).filter_map(find);
+    let types = classes.map(|one| Type::Class(one.name.clone(), Vec::new()));
+    types
+        .map(|ty| if matches!(placed, Type::Maybe(_)) { Type::Maybe(Box::new(ty)) } else { ty })
+        .collect()
+}
+
+/// Whether a type is a class with this name.
+fn is_class(ty: &Type, class: &str) -> bool {
+    matches!(ty, Type::Class(name, _) if short(name) == class)
 }
 
 /// Adds to `reached` everything that the `edges` lead to from there.

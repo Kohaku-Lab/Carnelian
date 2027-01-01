@@ -1,4 +1,4 @@
-# An object cannot be written as text where a part of it would be kept by its own `__repr__`.
+# An object cannot be written or compared where a part of it would be kept by its own `__repr__` or `__eq__`.
 class Kept:
     size: int
 
@@ -13,6 +13,42 @@ class Box:
 
 class Row:
     boxes: list[Box]
+
+
+class Many:
+    all: list[own Kept]
+    spare: own Kept | None = None
+
+
+enum Shape:
+    One(kept: own Kept)
+
+
+class Equal:
+    size: int
+
+    def __eq__(self, other: Equal) -> bool:
+        both = [self, other]
+        return both[0].size == both[1].size
+
+
+class Pair:
+    left: own Equal
+
+
+class Base:
+    size: int
+
+    def __eq__(self, other: Base) -> bool:
+        return self.size == other.size
+
+
+class Child(Base):
+    name: str = "c"
+
+
+class Nest:
+    child: own Child
 
 
 class Told:
@@ -31,3 +67,11 @@ def main():
     text = f"{Row([])}"
     other = said(Box(Kept(1)))
     print(Told(Kept(1)), repr(Kept(2)), said(Kept(3)))
+
+    all: list[own Kept] = [Kept(4)]
+    named: dict[str, own Kept] = {}
+    print(all)
+    print(named, Many([]))
+    print(Shape.One(Kept(5)))
+    print(Pair(Equal(1)) == Pair(Equal(1)), Equal(2) == Equal(2))
+    print(Nest(Child(1)) == Nest(Child(1)), Nest(Child(1)).child == Child(1))

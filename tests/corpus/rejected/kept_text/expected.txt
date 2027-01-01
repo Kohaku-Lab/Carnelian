@@ -1,20 +1,53 @@
-main.crn:30:5: type: `kept` stands right in a `Box`, and `__repr__` of `Kept` would keep it elsewhere, too
+main.crn:66:5: type: a `Kept` stands right in a `Box`, and its `__repr__` would keep it elsewhere, too
    |
-30 |     print([Box(Kept(1))])
+66 |     print([Box(Kept(1))])
    |     ^^^^^^^^^^^^^^^^^^^^^
    = let it have a pointer: kept: Kept
-   = say it there:          def __repr__(self) -> str:  # in Box
+   = say it there:          def __repr__(...):  # in Box
 
-main.crn:31:12: type: `kept` stands right in a `Box`, and `__repr__` of `Kept` would keep it elsewhere, too
+main.crn:67:12: type: a `Kept` stands right in a `Box`, and its `__repr__` would keep it elsewhere, too
    |
-31 |     text = f"{Row([])}"
+67 |     text = f"{Row([])}"
    |            ^^^^^^^^^^^^
    = let it have a pointer: kept: Kept
-   = say it there:          def __repr__(self) -> str:  # in Box
+   = say it there:          def __repr__(...):  # in Box
 
-main.crn:32:13: type: `kept` stands right in a `Box`, and `__repr__` of `Kept` would keep it elsewhere, too
+main.crn:68:13: type: a `Kept` stands right in a `Box`, and its `__repr__` would keep it elsewhere, too
    |
-32 |     other = said(Box(Kept(1)))
+68 |     other = said(Box(Kept(1)))
    |             ^^^^^^^^^^^^^^^^^^
    = let it have a pointer: kept: Kept
-   = say it there:          def __repr__(self) -> str:  # in Box
+   = say it there:          def __repr__(...):  # in Box
+
+main.crn:73:5: type: a `Kept` stands right in a list or a dict, and its `__repr__` would keep it elsewhere, too
+   |
+73 |     print(all)
+   |     ^^^^^^^^^^
+   = let it have pointers: list[Kept]
+
+main.crn:74:5: type: a `Kept` stands right in a list or a dict, and its `__repr__` would keep it elsewhere, too
+   |
+74 |     print(named, Many([]))
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+   = let it have pointers: dict[str, Kept]
+
+main.crn:75:5: type: a `Kept` stands right in a `Shape`, and its `__repr__` would keep it elsewhere, too
+   |
+75 |     print(Shape.One(Kept(5)))
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = let it have a pointer: kept: Kept
+   = say it there:          def __repr__(...):  # in Shape
+
+main.crn:76:11: type: a `Equal` stands right in a `Pair`, and its `__eq__` would keep it elsewhere, too
+   |
+76 |     print(Pair(Equal(1)) == Pair(Equal(1)), Equal(2) == Equal(2))
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = let it have a pointer: left: Equal
+   = say it there:          def __eq__(...):  # in Pair
+
+main.crn:77:11: type: a `Child` stands right in a `Nest`, and its `__eq__` takes a `Base`, which has a pointer
+   |
+77 |     print(Nest(Child(1)) == Nest(Child(1)), Nest(Child(1)).child == Child(1))
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = let it have a pointer: child: Child
+   = say it there:          def __eq__(...):  # in Nest

@@ -118,6 +118,8 @@ pub struct Abilities {
     pub is_plain: bool,
     /// Whether the program says when two are equal.
     pub says_equal: bool,
+    /// Whether that takes two objects wherever they stand.
+    pub equals_in_place: bool,
     /// What tells two objects apart, for a pointer. The same one is equal to itself wherever it is kept.
     pub place: Option<&'static str>,
     /// Open types copied by the equality method.

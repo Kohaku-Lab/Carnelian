@@ -5,6 +5,7 @@ use crate::form::declarations::file::File;
 use crate::form::declarations::traits::abilities;
 use crate::form::rust;
 use crate::form::words;
+use crate::homes::keeps_when_equal;
 use crate::layout;
 use crate::program::{self, is_public};
 use crate::types::{short, Type};
@@ -29,18 +30,8 @@ impl File<'_> {
             .collect();
 
         let union = self.union(one);
-        let equal =
-            one.is_equal && !one.says.equal && !union.as_ref().is_some_and(|u| u.compare_numbers);
-        let mut can = derives(&one.derives, equal, abilities.is_plain);
-
-        one.variants.iter().for_each(|case| without_debug(&mut can, &case.parts));
-        if one.ty.is_key() && !one.says.hash && equal {
-            for name in ["Eq", "Hash"] {
-                if !can.iter().any(|item| item == name) {
-                    can.push(name.to_owned());
-                }
-            }
-        }
+        let is_other = union.as_ref().is_some_and(|u| u.compare_numbers);
+        let can = derived(self.program, one, abilities.is_plain, is_other);
 
         rust::Enum {
             name,
@@ -88,4 +79,26 @@ impl File<'_> {
             }
         }
     }
+}
+
+/// What Rust writes for an enum by itself. `is_other` is for one that compares its numbers in a way of its own.
+fn derived(
+    program: &program::Program,
+    one: &program::Enum,
+    is_plain: bool,
+    is_other: bool,
+) -> Vec<String> {
+    let is_said = one.says.equal || is_other || keeps_when_equal(program, &one.ty);
+    let equal = one.is_equal && !is_said;
+    let mut can = derives(&one.derives, equal, is_plain);
+    one.variants.iter().for_each(|case| without_debug(&mut can, &case.parts));
+
+    if one.ty.is_key() && !one.says.hash && equal {
+        for name in ["Eq", "Hash"] {
+            if !can.iter().any(|item| item == name) {
+                can.push(name.to_owned());
+            }
+        }
+    }
+    can
 }

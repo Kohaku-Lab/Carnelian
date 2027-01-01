@@ -112,8 +112,7 @@ pub struct Program {
 impl Program {
     /// Whether a function takes an argument wherever that stands. It only uses it, and one has such a place.
     pub fn takes_anywhere(&self, function: &str, at: usize, ty: &Type) -> bool {
-        self.needs.placed.contains(&ty.to_string())
-            && self.lends.get(function).is_some_and(|all| all.contains(&at))
+        self.needs.has_place(ty) && self.lends.get(function).is_some_and(|all| all.contains(&at))
     }
 
     /// Every function and method, to change it.

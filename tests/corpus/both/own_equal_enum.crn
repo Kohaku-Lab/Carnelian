@@ -1,0 +1,34 @@
+"""An enum has an object right inside, which says when it is equal. Nobody compares the other one, and it is there, too."""
+
+
+class Kept:
+    n: int
+
+    def __eq__(self, other: Kept) -> bool:
+        both = [self, other]
+        return both[0].n == both[1].n
+
+
+class Row:
+    n: int
+    note: str = ""
+
+    def __eq__(self, other: Row) -> bool:
+        return self.n == other.n
+
+
+enum Shape:
+    One(kept: own Kept)
+
+
+enum Fine:
+    One(row: own Row)
+
+
+class Box:
+    kept: own Kept
+
+
+def main():
+    print(Shape.One(Kept(1)), Box(Kept(2)))
+    print(Fine.One(Row(1, "a")) == Fine.One(Row(1, "b")), Fine.One(Row(1)) == Fine.One(Row(2)))

@@ -46,7 +46,7 @@ use crate::source::{SourceFile, Span};
 use crate::steps::{cancellable, for_views, Body};
 
 pub use calls::{above, Summary};
-pub use lent::{doubles, Lends};
+pub use lent::{doubles, keeps_when_equal, Lends};
 pub use moves::may_move;
 pub use reach::{is_behind, is_object, Reach};
 pub use refused::unknown as more;

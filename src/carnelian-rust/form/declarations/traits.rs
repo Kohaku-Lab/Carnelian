@@ -164,6 +164,7 @@ pub(super) fn abilities(
         is_plain: false,
         is_error: false,
         says_equal: says.equal,
+        equals_in_place: false,
         place: None,
         says_hash: says.hash,
         says_less: says.less,

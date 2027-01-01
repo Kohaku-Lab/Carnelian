@@ -6,7 +6,7 @@
 //! - `parts`: names for what stands right inside of something else
 //! - `saying`: what a program writes for something inside of something else
 //! - `views`: what the first line says is only lent, and has to stay with its owner
-//! - `showing`: what cannot be written as text where it stands
+//! - `showing`: what cannot be written as text or compared where it stands
 //! - `staying`: which other parameters stay with the caller, too
 //! - `twice`: one thing that a call gets twice
 //! - `waiting`: what is lent to a function that waits
@@ -26,6 +26,7 @@ pub use cells::cells;
 pub use guests::guests;
 pub use holding::doubles;
 pub use parts::fixed::Fixed;
+pub use showing::keeps_when_equal;
 pub use staying::{lends, Lends};
 
 use crate::diagnostics::Diagnostic;
