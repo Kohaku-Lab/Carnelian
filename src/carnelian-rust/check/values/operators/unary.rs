@@ -67,7 +67,7 @@ impl Checker {
             }
         }
 
-        let inner = self.number(inner, "-");
+        let inner = self.number(widened(inner), "-");
         let ty = inner.ty.clone();
         (ExprKind::Negate(Box::new(inner)), ty)
     }

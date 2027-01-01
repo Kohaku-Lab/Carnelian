@@ -222,7 +222,7 @@ impl Words<'_> {
                 let float = Expr::call("carnelian_std::bigint::float", value);
                 self.help(Helper::BigResult, vec![float, self.line.clone()])
             }
-            Type::Float => value,
+            Type::Float | Type::Sized(Size::F64) => value,
             _ => value.cast("f64"),
         };
 

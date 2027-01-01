@@ -68,6 +68,24 @@ def test_display_keeps_unsigned_bits(tmp_path: Path):
     assert run(tmp_path, program) == (0, "\n".join(expected) + "\n", "")
 
 
+def test_mixed_unsigned_spellings(tmp_path: Path):
+    """A method result, an existing name and a constructor all retain the same width."""
+    program = """def main():
+    bits = f64(-0.0).to_bits()
+    xs = [bits, u64(1)]
+    ys = [u64(1), bits]
+    print(xs, ys, [f64(-0.0).to_bits(), u64(1)])
+    print(sorted([bits, u64(1)]))
+    i = usize(3)
+    print([i, usize(1)], [usize(2), i], [usize(3).wrapping_add(1), usize(0)])
+    print(-i64(5), -i32(8), -u8(255), f"{f64(1.25):.2f}")
+"""
+    high = 2**63
+    expected = f"{[high, 1]} {[1, high]} {[high, 1]}\n{[1, high]}\n"
+    expected += "[3, 1] [2, 3] [4, 0]\n-5 -8 -255 1.25\n"
+    assert run(tmp_path, program) == (0, expected, "")
+
+
 def test_width_and_arithmetic(tmp_path: Path):
     """Methods retain storage widths; the usual arithmetic still widens."""
     program = """def ordinary(n: int, x: float):

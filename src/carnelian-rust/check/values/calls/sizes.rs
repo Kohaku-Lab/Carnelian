@@ -169,8 +169,11 @@ pub fn stored_numbers(value: Expr) -> Expr {
 
 /// A width that would lose its high bit on the way to storage.
 pub fn unsigned_word(value: &Expr) -> Option<Size> {
-    let ExprKind::Widened(inner) = &value.kind else { return None };
-    match inner.ty {
+    let original = match &value.kind {
+        ExprKind::Widened(inner) => inner.as_ref(),
+        _ => value,
+    };
+    match original.ty {
         Type::Sized(size @ (Size::U64 | Size::Usize)) => Some(size),
         _ => None,
     }
