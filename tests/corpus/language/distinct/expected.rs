@@ -207,7 +207,7 @@ pub fn main() {
         carnelian_std::Set::from([number]).contains(&item),
         "main.crn:54: assert EventNo(5) in {{number}}",
     );
-    let left: f64 = Level(1.5_f64 as f32).0 as f64;
+    let left: f64 = Level(crn::fit_float(1.5, 55)).0 as f64;
     let right: f64 = 1.5;
     assert!(
         left == right,
@@ -215,7 +215,7 @@ pub fn main() {
         crn::repr(&left),
         crn::repr(&right),
     );
-    println!("{} {} {}", Reading(3.0_f64), Level(1.25_f64 as f32), crn::float_text(Reading(3.0_f64).0));
+    println!("{} {} {}", Reading(3.0_f64), Level(crn::fit_float(1.25, 56)), crn::float_text(Reading(3.0_f64).0));
     let mut items: Vec<EventNo> = vec![EventNo(crn::fit::<u64>(7, 57)), number].to_vec();
     items.sort();
     println!("{}", crn::repr(&items));
@@ -297,6 +297,15 @@ mod crn {
             Ok(number) => number,
             Err(_) => panic!("main.crn:{line}: {number} does not fit here"),
         }
+    }
+
+    /// A finite number must stay finite when stored in thirty-two bits.
+    pub fn fit_float(number: f64, line: u32) -> f32 {
+        let stored = number as f32;
+        if number.is_finite() && !stored.is_finite() {
+            panic!("main.crn:{line}: {number} does not fit into f32");
+        }
+        stored
     }
 
     /// What has a number that is the same for all that is equal to it.

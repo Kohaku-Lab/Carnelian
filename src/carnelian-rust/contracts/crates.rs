@@ -124,7 +124,7 @@ fn piece(lends: &[usize]) -> Gives {
 pub enum Conversion<'a> {
     /// A template on the prepared argument or successful result, named `{0}`.
     Rust(&'static str),
-    /// `crn::fit::<T>({0}, {line})` for the exact integer type required by Rust.
+    /// A checked conversion to the exact numeric width required by Rust.
     Fit(&'a str),
     /// The one character of a checked text literal.
     Character,
@@ -165,7 +165,7 @@ fn conversions(shape: &Shape) -> (Conversion<'_>, Conversion<'_>) {
     let both = |one| (one, one);
     match shape {
         Shape::Nothing | Shape::Bool | Shape::Float | Shape::Text | Shape::Bytes => both(same),
-        Shape::SmallFloat => (Rust("{0} as f32"), Rust("f64::from({0})")),
+        Shape::SmallFloat => (Conversion::Fit("f32"), Rust("f64::from({0})")),
         Shape::Int(size) => integers(size),
         Shape::Char => (Conversion::Character, Rust("String::from({0})")),
         Shape::Array { len, borrowed } => {

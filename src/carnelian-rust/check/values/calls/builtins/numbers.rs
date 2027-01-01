@@ -3,6 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::values::as_it_is;
 use crate::check::values::calls::widened;
+use crate::check::values::operators::{at_width, pair_width};
 use crate::diagnostics::Kind;
 use crate::program::{Comprehension, Expr, ExprKind, Op, Piece, Spec};
 use crate::source::Span;
@@ -143,7 +144,13 @@ impl Checker {
     }
 
     /// The quotient and remainder with each operand evaluated exactly once.
-    pub(super) fn divmod(&mut self, a: Expr, b: Expr, span: Span) -> (ExprKind, Type) {
+    pub(super) fn divmod(
+        &mut self,
+        a: Expr,
+        b: Expr,
+        span: Span,
+        wanted: Option<&Type>,
+    ) -> (ExprKind, Type) {
         for arg in [&a, &b] {
             if !arg.ty.is_number() {
                 self.wrong(
@@ -155,12 +162,18 @@ impl Checker {
             }
         }
 
+        let width = pair_width(&a, &b, wanted);
         self.once("dividend", a, |checker, a| {
             let (kind, ty) = checker.once("divisor", b, |checker, b| {
                 let parts = [Op::FloorDivide, Op::Remainder].map(|op| {
                     let (kind, ty) = checker.calculated(op, a.clone(), b.clone(), span);
-                    Expr { kind, ty, span }
+                    let value = Expr { kind, ty, span };
+                    match width {
+                        Some(size) => at_width(value, size),
+                        None => value,
+                    }
                 });
+
                 let ty = Type::Tuple(parts.iter().map(|one| one.ty.clone()).collect());
                 Expr { kind: ExprKind::Tuple(parts.into()), ty, span }
             });

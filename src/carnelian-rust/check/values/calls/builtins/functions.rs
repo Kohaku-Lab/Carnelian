@@ -48,7 +48,7 @@ impl Checker {
             Function::Base(code) => self.base_text(code, &args[0].value),
             Function::List => self.new_list(&args[0].value, call.span),
             Function::Dict => self.new_dict(&args[0].value, wanted, call.span),
-            _ => self.call_values(function, args, call),
+            _ => self.call_values(function, args, call, wanted),
         }
     }
 
@@ -58,6 +58,7 @@ impl Checker {
         function: Function,
         args: &[tree::Arg],
         call: &tree::Expr,
+        wanted: Option<&Type>,
     ) -> (ExprKind, Type) {
         if function == Function::Sum && args.len() == 2 {
             return self.seeded_sum(&args[0].value, &args[1].value);
@@ -69,7 +70,7 @@ impl Checker {
             Function::Pow => {
                 self.calculated(tree::Op::Power, args[0].clone(), args[1].clone(), call.span)
             }
-            Function::Divmod => self.divmod(args[0].clone(), args[1].clone(), call.span),
+            Function::Divmod => self.divmod(args[0].clone(), args[1].clone(), call.span, wanted),
             Function::Min | Function::Max => self.best(function, args, call),
             _ => self.of_values(function, args, call),
         }

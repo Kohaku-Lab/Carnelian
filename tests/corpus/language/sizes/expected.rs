@@ -75,7 +75,7 @@ impl State {
         let step: i8 = crn::fit::<i8>(3, 29);
         let mut limit: Option<u64> = None;
         let bits: u64 = crn::fit::<u64>(value, 35);
-        let ratio: f32 = 1.5_f64 as f32;
+        let ratio: f32 = crn::fit_float(1.5, 36);
         let port_: u16 = port;
         let parts: Vec<u8> = vec![crn::fit::<u8>(1, 38), crn::fit::<u8>(2, 38)];
         if value > 3 {
@@ -92,7 +92,7 @@ impl StateRef {
 }
 
 pub fn tenth() -> f32 {
-    let here: f32 = -0.1_f64 as f32;
+    let here: f32 = crn::fit_float(-0.1, 44);
     -here
 }
 
@@ -203,6 +203,15 @@ mod crn {
             Ok(number) => number,
             Err(_) => panic!("main.crn:{line}: {number} does not fit here"),
         }
+    }
+
+    /// A finite number must stay finite when stored in thirty-two bits.
+    pub fn fit_float(number: f64, line: u32) -> f32 {
+        let stored = number as f32;
+        if number.is_finite() && !stored.is_finite() {
+            panic!("main.crn:{line}: {number} does not fit into f32");
+        }
+        stored
     }
 
     /// The shortest text that is read as the same float again.

@@ -129,12 +129,6 @@ main.crn:47:12: type: `u8` takes an int, and this is str
 47 |     h = u8("a")
    |            ^^^
 
-main.crn:48:14: type: `append` takes u8 here, and this is int
-   |
-48 |     d.append(a + 1)
-   |              ^^^^^
-   = make it one: u8(...)
-
 main.crn:49:26: type: 300 does not fit into u8
    |
 49 |     i: list[u8] = [1, 2, 300]

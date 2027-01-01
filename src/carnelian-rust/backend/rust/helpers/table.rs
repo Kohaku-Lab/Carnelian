@@ -66,6 +66,7 @@ const TABLE: &[Row] = &[
     (Helper::HashOwn, include_str!("sources/numbers/hashes/hash_own.rs")),
     (Helper::ByteArray, include_str!("sources/bytes/byte_array.rs")),
     (Helper::Fit, include_str!("sources/numbers/ints/sizes/fit.rs")),
+    (Helper::FitFloat, include_str!("sources/numbers/ints/sizes/fit_float.rs")),
     (Helper::Fixed, include_str!("sources/texts/writing/fixed.rs")),
     (Helper::FormatSize, include_str!("sources/texts/writing/fields/size.rs")),
     (Helper::Radix, include_str!("sources/texts/writing/fields/radix.rs")),

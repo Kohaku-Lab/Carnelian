@@ -62,6 +62,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::HashOwn, "hash_own"),
     (Helper::ByteArray, "byte_array"),
     (Helper::Fit, "fit"),
+    (Helper::FitFloat, "fit_float"),
     (Helper::Fixed, "fixed"),
     (Helper::FormatSize, "format_size"),
     (Helper::Radix, "radix"),
