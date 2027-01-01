@@ -5,9 +5,9 @@ python tests/speed/places.py [PLACES]
 
 import platform
 import random
+import statistics
 import sys
 import time
-from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -17,12 +17,11 @@ sys.path.insert(0, str(ROOT / "tests" / "python"))
 from as_python import as_python  # noqa: E402
 from crates import build_extension, to_rust  # noqa: E402
 
-# Each way runs so often, and the best time counts.
-TIMES = 5
+ROUNDS = 7
 
 
 def places(module: ModuleType | SimpleNamespace, count: int) -> list[object]:
-    """So many places, which are the same every time."""
+    """The same coordinates and names for both implementations."""
     made = random.Random(1)
     return [
         module.Place(f"shop {at}", made.uniform(0, 1000), made.uniform(0, 1000))
@@ -30,29 +29,33 @@ def places(module: ModuleType | SimpleNamespace, count: int) -> list[object]:
     ]
 
 
-def best(call: Callable[[], object]) -> float:
-    """The shortest time that a call takes, in seconds."""
-    times = []
-    for _ in range(TIMES):
-        begin = time.perf_counter()
-        call()
-        times.append(time.perf_counter() - begin)
-    return min(times)
-
-
 def main():
+    """Time one call per round and compare both names before reporting the medians."""
     count = int(sys.argv[1]) if len(sys.argv) > 1 else 3_000
     file = Path(__file__).with_name("places.crn")
     ours = build_extension("places", to_rust(file), is_fast=True)
     python = as_python(file.read_text(encoding="utf-8"))
 
-    mine, theirs = places(ours, count), places(python, count)
-    assert ours.closest(mine) == python.closest(theirs)
-    slow = best(lambda: python.closest(theirs))
-    fast = best(lambda: ours.closest(mine))
+    compiled: list[float] = []
+    interpreted: list[float] = []
+    inputs = [(ours, places(ours, count), compiled), (python, places(python, count), interpreted)]
+    expected = ("shop 191", "shop 1465") if count == 3_000 else None
+    for _ in range(ROUNDS):
+        for module, points, samples in inputs:
+            start = time.perf_counter_ns()
+            pair = module.closest(points)
+            samples.append((time.perf_counter_ns() - start) / 1_000_000)
+            if expected is None:
+                expected = pair
+            if pair != expected:
+                raise ValueError(f"closest returned {pair}, expected {expected}")
+        inputs.reverse()
+
     print(f"{count:,} places, Python {platform.python_version()}, {platform.system()}")
-    print(f"Python    {slow * 1000:8.1f} ms\nCarnelian {fast * 1000:8.1f} ms")
-    print(f"{slow / fast:.0f} times as fast")
+    print(f"Closest: {expected}; median of {ROUNDS} calls")
+    for label, times in [("Python", interpreted), ("Carnelian", compiled)]:
+        samples = ", ".join(f"{ms:.3f}" for ms in times)
+        print(f"{label:9} {statistics.median(times):9.3f} ms  [{samples}]")
 
 
 if __name__ == "__main__":
