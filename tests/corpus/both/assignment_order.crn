@@ -1,0 +1,58 @@
+"""All the values are ready before the first target changes."""
+
+FIRST = 0
+
+
+class Row:
+    n: int
+
+
+class Team:
+    rows: list[own Row]
+
+
+def at(i: int) -> int:
+    print(i)
+    return i
+
+
+def exchange(mutable rows: view list[own Row]):
+    rows[at(0)], rows[at(1)] = rows[at(1)], rows[at(0)]
+
+
+def main():
+    a = 7
+    b = 2
+    try:
+        a, b = 1, int("bad")
+    except ParseError:
+        print(a, b)
+
+    def look() -> int:
+        return a
+
+    a, b = 10, look()
+    print(a, b)
+    a, *middle, b = 20, look(), look(), look()
+    print(a, middle, b)
+
+    xs = [3, 4]
+    i = 0
+    i, xs[i] = 1, 5
+    print(i, xs)
+    xs[i], i = 6, 0
+    print(i, xs)
+
+    rows: list[own Row] = [Row(1), Row(2)]
+    rows[at(0)], rows[at(1)] = rows[at(1)], rows[at(0)]
+    print(rows[0].n, rows[1].n)
+    exchange(rows)
+    print(rows[0].n, rows[1].n)
+    first = rows[FIRST]
+    rows.pop(FIRST)
+    first.n += 1
+    print(first.n, rows[0].n)
+
+    team = Team([Row(10), Row(20)])
+    team.rows[FIRST], team.rows[1] = team.rows[1], team.rows[FIRST]
+    print(team.rows[0].n, team.rows[1].n)

@@ -170,7 +170,7 @@ impl Checker {
     }
 
     /// Resolves a written name or field chain to its canonical `KnownPlace`.
-    fn written_place(&self, expr: &Expr) -> Option<KnownPlace> {
+    pub(crate) fn written_place(&self, expr: &Expr) -> Option<KnownPlace> {
         match &expr.kind {
             ExprKind::Name(name) => canonical_place(&self.meaning(name)?.place),
             ExprKind::Attribute { of, name } => {

@@ -25,17 +25,39 @@ impl Checker {
         if let Some(rest) = rest {
             return self.starred(target, rest, value);
         }
-        if let Some(line) = self.swapped(target, value) {
-            return vec![line];
+        if let Some(lines) = self.swapped(target, value) {
+            return lines;
         }
-        if let Some(pairs) = one_by_one(target, value) {
-            let lines = pairs.into_iter().map(|(name, value)| self.assign(&name, None, value));
-            return lines.collect();
+        if let Some(pairs) = named_parts(target, value) {
+            return self.give_names(pairs);
         }
 
         self.check_lengths(target, value);
         let value = self.value(value);
         self.parts_into(target, value)
+    }
+
+    /// Separate inputs keep their own expected types and may name borrowed parts directly.
+    /// Only a suffix that cannot act, fail or see earlier writes may follow a publication.
+    fn give_names(&mut self, pairs: Vec<(tree::Name, &tree::Expr)>) -> Vec<StmtKind> {
+        let mut writes: Vec<_> =
+            pairs.into_iter().map(|(name, v)| self.assign(&name, None, v)).collect();
+        let last = writes.iter().rposition(|line| match line {
+            StmtKind::Set { value, .. } => value.may_act_or_stop(),
+            _ => true,
+        });
+        let Some(last) = last.filter(|i| *i > 0) else { return writes };
+
+        let mut reads = Vec::new();
+        for line in &mut writes[..=last] {
+            if let StmtKind::Set { value, .. } = line {
+                *value = self.item_input("part", value.clone(), &mut reads);
+            } else if matches!(line, StmtKind::Value(_)) {
+                reads.push(std::mem::replace(line, StmtKind::Pass));
+            }
+        }
+        reads.extend(writes);
+        reads
     }
 
     /// Diagnose literal lists with a different number of items before checking the elements.
@@ -105,7 +127,7 @@ impl Checker {
             let name = tree::Name { text: text.clone(), span: target.span };
             self.is_not_const(&name);
 
-            if !self.names.contains_key(text) {
+            if waiting.is_empty() && !self.names.contains_key(text) {
                 self.hides(&name, (name.span.start, name.span.end), "other, more = ...");
                 let var = self.variable(text, ty.clone(), Role::Local, name.span);
                 self.name_var(&name, var);
@@ -159,45 +181,10 @@ impl Checker {
         }
         self.put_into(target, part, place)
     }
-
-    /// `xs[i], xs[j] = xs[j], xs[i]`, where two items of a list change places.
-    fn swapped(&mut self, target: &tree::Expr, value: &tree::Expr) -> Option<StmtKind> {
-        let (Written::Tuple(targets), Written::Tuple(values)) = (&target.kind, &value.kind) else {
-            return None;
-        };
-        let ([first, second], [right, left]) = (targets.as_slice(), values.as_slice()) else {
-            return None;
-        };
-        let is_same = |one: &tree::Expr, other: &tree::Expr| write_value(one) == write_value(other);
-        if !is_same(first, left) || !is_same(second, right) {
-            return None;
-        }
-
-        let (Written::Index { of, at }, Written::Index { of: other, at: to }) =
-            (&first.kind, &second.kind)
-        else {
-            return None;
-        };
-        if !is_same(of, other) {
-            return None;
-        }
-
-        // Only a list has places that can be told by a number.
-        let found = self.found.len();
-        let list = self.value(of);
-        if !matches!(list.ty, Type::List(_)) || !list.is_place() {
-            self.found.truncate(found);
-            return None;
-        }
-
-        let (at, to) = (self.place(at), self.place(to));
-        self.change(&list, of.span);
-        Some(StmtKind::Swap { of: list, first: at, second: to })
-    }
 }
 
-/// Each name with its value, when all of them can get theirs one after the other.
-fn one_by_one<'a>(
+/// Independent type contexts for names that no input refers to directly.
+fn named_parts<'a>(
     target: &tree::Expr,
     value: &'a tree::Expr,
 ) -> Option<Vec<(tree::Name, &'a tree::Expr)>> {
@@ -214,12 +201,11 @@ fn one_by_one<'a>(
     });
     let names: Vec<tree::Name> = names.collect::<Option<_>>()?;
 
-    // No value looks at a name that has its new one by then.
-    let mut is_seen = false;
+    let mut seen = false;
     value.walk(&mut |one| {
         if let Written::Name(text) = &one.kind {
-            is_seen |= names.iter().any(|name| name.text == *text);
+            seen |= names.iter().any(|name| name.text == *text);
         }
     });
-    (!is_seen).then(|| names.into_iter().zip(values).collect())
+    (!seen).then(|| names.into_iter().zip(values).collect())
 }

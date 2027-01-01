@@ -1,0 +1,11 @@
+class Card:
+    score: int
+
+
+def pick(mutable keys: list[int]) -> int:
+    return keys.pop()
+
+
+def change(mutable cards: list[own Card]):
+    keys = [0, 1, 0, 1]
+    cards[pick(keys)], cards[pick(keys)] = cards[pick(keys)], cards[pick(keys)]
