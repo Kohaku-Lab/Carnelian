@@ -121,7 +121,7 @@ fn of_dict(
         Method::Pop => (vec![key, value.clone()], value, "d.pop(key, default)"),
 
         Method::PopItem => (vec![], Type::Tuple(vec![key, value]), "d.popitem()"),
-        Method::SetDefault if count == 1 && matches!(value, Type::Maybe(_)) => {
+        Method::SetDefault if count == 1 && matches!(value, Type::Maybe(_) | Type::None) => {
             (vec![key], value, "d.setdefault(key)")
         }
         Method::SetDefault => (vec![key, value.clone()], value, "d.setdefault(key, default)"),

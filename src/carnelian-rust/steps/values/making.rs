@@ -32,6 +32,10 @@ impl Writer {
             ExprKind::Builtin { function: Function::Sum, args } if args.len() == 2 => {
                 self.sum_from(&args[0], &args[1], &value.ty)
             }
+            ExprKind::Builtin { function: Function::FromKeys, args } => {
+                self.filled_dict(&args[0], &args[1], &value.ty)
+            }
+
             ExprKind::Feed { of, items, method } => self.feed(of, items, *method),
             ExprKind::Spread(parts) => self.expanded(parts, &value.ty),
             ExprKind::Options { parts, reserved } => self.options(parts, reserved, &value.ty),

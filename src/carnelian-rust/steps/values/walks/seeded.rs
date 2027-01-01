@@ -2,10 +2,28 @@
 
 use crate::program::{Expr, ExprKind, Op};
 use crate::steps::writer::Writer;
-use crate::steps::{Does, Make, Slot};
+use crate::steps::{Does, Link, Make, Place, Slot, Step};
 use crate::types::Type;
 
 impl Writer {
+    /// A single value is assigned to every key, even when it is a mutable object.
+    pub fn filled_dict(&mut self, input: &Expr, initial: &Expr, result: &Type) -> Slot {
+        let ExprKind::Comprehension(made) = &input.kind else {
+            return self.misses("the keys of a dictionary");
+        };
+        let walk = self.start(&made.each.source);
+        let value = self.value(initial);
+        let from = self.still(value);
+        let into = self.make(Make::Dict(Vec::new()), result.clone());
+
+        self.go_through(&made.each, walk, &mut |writer, _| {
+            let key = writer.value(&made.element);
+            let place = Place { root: into, path: vec![Link::Key(key)] };
+            writer.push(Step::Put { place, from });
+        });
+        into
+    }
+
     /// A running total, including a compensation term for floating-point additions.
     pub fn sum_from(&mut self, input: &Expr, start: &Expr, result: &Type) -> Slot {
         let ExprKind::Comprehension(made) = &input.kind else {

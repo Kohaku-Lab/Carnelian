@@ -52,6 +52,9 @@ def positions(words: list[str]) -> dict[str, list[int]]:
 - `dict(pairs)` takes anything that gives a key and a value at each step, such as `d.items()`, `enumerate(names)`
   or `zip(names, counts)`. `dict((n, n * n) for n in xs)` maps numbers to their squares.
   The last value for a key wins without moving it.
+- `dict.fromkeys(keys, value)` uses one value for all the keys, in first-seen order. Without `value`,
+  each key gets `None`. `dict.fromkeys(keys, [])` shares a single list. For a separate list per key,
+  write `{key: [] for key in keys}` with the item type on the dictionary.
 - `dict(d)` and `d.copy()` copy the outer dict. `{**d, "tea": 3}` and `d | other` also make new dicts.
 - Iterate over keys, `d.items()` or `d.values()`. In `for key, n in d.items():`, `d[key] = n + 1` updates
   the current entry. To remove a key and keep iterating, loop over `list(d)` instead.

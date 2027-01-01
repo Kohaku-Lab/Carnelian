@@ -17,7 +17,7 @@ fn optional_pop<'a>(method: Method, ty: &Type, args: &'a [tree::Arg]) -> (Method
     if let (Method::Pop, Type::Dict(_, item), [_, last]) = (method, ty, args) {
         if last.name.is_none()
             && matches!(last.value.kind, tree::ExprKind::None)
-            && !matches!(item.as_ref(), Type::Maybe(_))
+            && !matches!(item.as_ref(), Type::Maybe(_) | Type::None)
         {
             return (Method::PopOptional, &args[..1]);
         }
@@ -170,9 +170,18 @@ impl Checker {
             return (kind, form.gives);
         }
 
-        let Some(args) = self.method_args(method, &of.ty, &form, name, args) else {
+        let Some(mut args) = self.method_args(method, &of.ty, &form, name, args) else {
             return (ExprKind::Broken, form.gives);
         };
+
+        if matches!(&of.ty, Type::Dict(_, v) if **v == Type::None)
+            && matches!(method, Method::Get | Method::SetDefault)
+            && args.len() == 1
+        {
+            args.push(Expr { kind: ExprKind::Nothing, ty: Type::None, span });
+            form.gives = Type::None;
+        }
+
         if matches!(method, Method::StartsWith | Method::EndsWith) {
             if let Type::Tuple(items) = &args[0].ty {
                 return self.affixes(method, of, args[0].clone(), items.len());
