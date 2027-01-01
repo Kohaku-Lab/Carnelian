@@ -9,13 +9,21 @@ impl Parser {
     /// Reads the `:` at the end of a line and the deeper lines below it, which belong to `what`. One
     /// line may stand right behind the `:` instead.
     pub fn block(&mut self, what: &str) -> Parsed<Vec<Stmt>> {
-        if self.is_mark(":") && self.tokens[self.at + 1].kind != Kind::Newline {
-            self.step();
-            return Ok(vec![self.line()?]);
+        if let Some(body) = self.inline_body()? {
+            return Ok(body);
         }
 
         self.begin_block(what)?;
         Ok(self.lines(Self::statement))
+    }
+
+    /// A single simple statement instead of an indented body.
+    pub fn inline_body(&mut self) -> Parsed<Option<Vec<Stmt>>> {
+        if !self.is_mark(":") || self.tokens[self.at + 1].kind == Kind::Newline {
+            return Ok(None);
+        }
+        self.step();
+        Ok(Some(vec![self.line()?]))
     }
 
     /// Reads the `:` at the end of a line, and goes to the first of the deeper lines below it.
