@@ -19,6 +19,10 @@ For `int` and `bigint`, use `b` for binary, `o` for octal and `x` or `X` for hex
 the base prefix. `+` shows the sign of a number even when it is positive. For example, `f"{42:+#08x}"`
 gives `+0x0002a` and `f"{-42:08X}"` gives `-000002A`.
 
+`f"{0.125:.2e}"` gives `1.25e-01`. `g` uses significant digits (six by default) and chooses ordinary
+or exponential notation after rounding. `f"{999999.5:g}"` gives `1e+06`. `#` keeps the decimal point
+and trailing zeros. `E` and `G` use uppercase letters.
+
 - Use either quote, triple quotes for multiple lines and raw strings such as `r"C:\tea"` for literal backslashes.
 - Adjacent literals join: `"tea " "shop"` gives `"tea shop"`. You can also join f-strings or adjacent byte literals.
 - `len("café")` is `4`. Indexes and slices count characters: `"café"[-1]` is `"é"`. `ord("é")` is `233` and

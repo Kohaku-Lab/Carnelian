@@ -99,6 +99,7 @@ pub enum Helper {
     FormatSize,
     Radix,
     Numeral,
+    Scientific,
     /// Writes a float as text.
     FloatText,
     /// Divides two floats and rounds down.

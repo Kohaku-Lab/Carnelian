@@ -19,6 +19,10 @@ pub(super) fn read(written: &str) -> Option<Spec> {
 
     match (rest, spec.digits) {
         ("x" | "X" | "o" | "b", None) if !spec.is_grouped => spec.radix = rest.chars().next(),
+        ("e" | "E" | "g" | "G", _) => {
+            spec.exponent = rest.chars().next();
+            spec.digits = spec.digits.or(Some(6));
+        }
         ("f" | "%", _) if !spec.alternate => {
             spec.is_percent = rest == "%";
             spec.digits = spec.digits.or(Some(6));

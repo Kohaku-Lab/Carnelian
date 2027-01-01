@@ -21,6 +21,7 @@ fn already_text(value: &Expr) -> bool {
                     | Helper::Zeros
                     | Helper::Grouped
                     | Helper::Radix
+                    | Helper::Scientific
                     | Helper::Numeral
             )
         }
@@ -123,7 +124,7 @@ impl Words<'_> {
         let mut part = match spec.digits {
             Some(n) => {
                 let count = digits.unwrap_or(Expr::Int(n as i64));
-                self.fixed(ty, value, count, spec.is_percent)
+                self.decimal(ty, value, count, spec)
             }
             None if spec.radix.is_some() => self.radix(ty, value, spec.radix),
             None if spec.repr => self.repr(ty, value),
@@ -133,7 +134,7 @@ impl Words<'_> {
         let number = spec.digits.is_some() || matches!(ty, Type::Int | Type::BigInt);
         let marked = spec.sign.is_some() || spec.alternate || spec.radix.is_some();
         let needs_text = marked || spec.is_grouped || spec.has_zeros && !spec.is_percent;
-        if number && spec.radix.is_none() && needs_text {
+        if number && spec.radix.is_none() && spec.exponent.is_none() && needs_text {
             part = part.method("to_string", vec![]);
         }
         if spec.is_grouped {
@@ -207,8 +208,8 @@ impl Words<'_> {
         self.help(Helper::Numeral, vec![part.borrow(), Expr::Text(sign), Expr::Text(prefix), count])
     }
 
-    /// A number with a fixed number of decimal places, optionally in hundredths.
-    fn fixed(&mut self, ty: &Type, value: Expr, digits: Expr, percent: bool) -> Expr {
+    /// A number with a fixed precision, in ordinary or exponential notation.
+    fn decimal(&mut self, ty: &Type, value: Expr, digits: Expr, spec: &Spec) -> Expr {
         let mut number = match ty {
             Type::BigInt => {
                 let float = Expr::call("carnelian_std::bigint::float", value);
@@ -218,7 +219,12 @@ impl Words<'_> {
             _ => value.cast("f64"),
         };
 
-        if percent {
+        if let Some(code) = spec.exponent {
+            let kind = Expr::Text(code.to_string());
+            let args = vec![number, digits, kind, Expr::Bool(spec.alternate)];
+            return self.help(Helper::Scientific, args);
+        }
+        if spec.is_percent {
             number = Expr::binary(number, Sign::Op(Op::Multiply), Expr::Float(100.0));
         }
         self.help(Helper::Fixed, vec![number, digits])

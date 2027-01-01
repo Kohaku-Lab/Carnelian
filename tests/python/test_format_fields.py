@@ -41,6 +41,22 @@ def test_bases_and_signs(tmp_path: Path):
     assert run(tmp_path, program) == (0, expected, "")
 
 
+def test_significant_digits(tmp_path: Path):
+    """Notation is chosen after rounding, including a carry into a new exponent."""
+    program = """from std.math import inf, nan
+
+
+def main():
+    p = 2
+    for x in [-0.0, 1.25, 2.675, 1e-4, 1e-5, 999999.5, 1e100, -inf, inf, nan]:
+        print(f"{x:g} {x:.0g} {x:#{12}.{p}G} {x:.2e} {x:+.0E} {x:.{p}e}")
+"""
+    expected = subprocess.check_output(
+        [sys.executable, "-c", program.replace("std.math", "math") + "\nmain()"], encoding="utf-8"
+    )
+    assert run(tmp_path, program) == (0, expected, "")
+
+
 def test_computed_sizes_and_their_order(tmp_path: Path):
     """The sizes are evaluated once and before the next field."""
     expected = subprocess.check_output(
