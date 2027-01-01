@@ -110,6 +110,9 @@ fn a_number_ends_where_a_name_or_a_dot_begins() {
     assert_eq!(value_again("1.5e3 + 1_000 * 2E-1"), "1.5e3 + 1000 * 2E-1");
     assert_eq!(value_again("xs[1].e2"), "xs[1].e2");
     assert_eq!(value_again("1 .x"), "1.x");
+    assert_eq!(value_again("5.is_even()"), "5.is_even()");
+    assert_eq!(value_again("5.e2"), "5.0e2");
+    assert_eq!(value_again("5. if ok else .5"), "5.0 if ok else 0.5");
 }
 
 #[test]
@@ -129,7 +132,10 @@ fn a_text_and_its_escapes_are_whole() {
     let first = |text: &str| mistakes(&format!("def f():\n    x = {text}\n")).0.remove(0).1;
 
     assert_eq!(first("\"abc"), "the text does not end; `\"` is missing");
-    assert_eq!(first(r#""\q""#), r"`\q` means nothing; a backslash is `\\`");
+    assert_eq!(
+        first(r#""\q""#),
+        r"`\q` means nothing here; use a raw literal or write `\\` for a backslash"
+    );
 }
 
 #[test]

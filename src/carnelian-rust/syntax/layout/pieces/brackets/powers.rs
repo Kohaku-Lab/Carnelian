@@ -6,7 +6,8 @@ use crate::syntax::layout::pieces::{Kind, Leaf};
 pub fn with_brackets(leaves: &mut Vec<Leaf>) {
     let mut at = 0;
     while at < leaves.len() {
-        let is_sign = leaves[at].is("-") && !(at > 0 && leaves[at - 1].ends_value());
+        let is_sign = matches!(leaves[at].text.as_str(), "-" | "+" | "~")
+            && !(at > 0 && leaves[at - 1].ends_value());
         if let Some(end) = power(leaves, at + 1).filter(|_| is_sign) {
             let next = leaves.iter().map(|leaf| leaf.id).max().unwrap_or(0) + 1;
             leaves.insert(end, Leaf::new(next + 1, Kind::Close, ")"));
@@ -30,7 +31,10 @@ fn power(leaves: &[Leaf], start: usize) -> Option<usize> {
 
 /// The place behind what stands on the right of a `**`.
 fn exponent(leaves: &[Leaf], start: usize) -> Option<usize> {
-    let signs = leaves[start..].iter().take_while(|leaf| leaf.is("-")).count();
+    let signs = leaves[start..]
+        .iter()
+        .take_while(|leaf| matches!(leaf.text.as_str(), "-" | "+" | "~"))
+        .count();
     let end = part(leaves, start + signs)?;
     match leaves.get(end).is_some_and(|leaf| leaf.is("**")) {
         true => exponent(leaves, end + 1),

@@ -41,7 +41,9 @@ async def main():
     without_heading(table)
     reader = table.from_path("items.csv") or stop
     for row in reader.records() or stop:
-        print(row.get(0) or stop)
+        item = row.get(0)
+        assert item is not None
+        print(item)
 
     command = Command("cargo")
     asked(command, "--version")

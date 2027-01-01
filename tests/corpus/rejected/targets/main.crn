@@ -1,0 +1,64 @@
+class Box:
+    x: int
+
+
+class Ctx:
+    n: int
+
+    def __enter__(self) -> int:
+        return self.n
+
+    def __exit__(mutable self):
+        pass
+
+
+def chain():
+    b = "text"
+    a = b = 1
+
+
+def sequence():
+    [a, b] = [2, 3, 4]
+
+
+def each():
+    for [a, b] in [1, 2]:
+        print(a, b)
+
+
+def rest():
+    for a, *others in [1, 2]:
+        pass
+
+
+def field(p: Box):
+    for p.x in [1, 2]:
+        pass
+
+
+def grouped():
+    with (Ctx(1) as a, 2 as b):
+        print(a, b)
+
+
+def pair():
+    with Ctx(1) as (a, b):
+        pass
+
+
+def entered(p: Box):
+    with Ctx(1) as p.x:
+        pass
+
+
+def one(xs: list[int]):
+    del xs[0]
+
+
+def several(mutable xs: list[int], ys: list[int]):
+    del xs[0], ys[0]
+
+
+def indirect(mutable p: Box, mutable xs: list[int]):
+    print([p.x for p.x in [1, 2]])
+    print([xs[0] for xs[0] in [1, 2]])

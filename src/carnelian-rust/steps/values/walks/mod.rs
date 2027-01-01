@@ -131,10 +131,9 @@ impl Writer {
         self.walk_scope(&each.source, Step::Loop { way, body }, cleanup);
     }
 
-    /// Gives the names to the next item that the conditions let through. Behind the last it goes `end`.
+    /// Gives the next item to its targets before testing the filters.
     fn comes_to(&mut self, each: &Each, walk: &Walk<'_>, way: usize, end: Way) {
-        let got = self.next(walk, end);
-        match (each.slots.as_slice(), got) {
+        match (each.slots.as_slice(), self.next(walk, end)) {
             ([one], got) => self.bind(one, got),
             // There is a name for each thing that is gone through, however they are put together.
             (several, got) if got.count() == several.len() => {
@@ -144,6 +143,7 @@ impl Writer {
             (several, got) => self.bind_parts(several, got),
         }
 
+        self.lines(&each.bindings);
         for condition in &each.conditions {
             let on = self.value(condition);
             self.unless(on, Way::Again(way));

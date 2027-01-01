@@ -92,13 +92,22 @@ impl Checker {
 
     /// `del place`.
     pub fn delete(&mut self, place: &tree::Expr) -> Vec<StmtKind> {
+        if let tree::ExprKind::Tuple(parts) = &place.kind {
+            return parts.iter().flat_map(|p| self.delete(p)).collect();
+        }
         let target = self.value(place);
 
         if let ExprKind::Slice { of, .. } = &target.kind {
             return self.delete_slice(of, target.clone(), place);
         }
 
-        let ExprKind::Entry { of, .. } = &target.kind else {
+        let owner = match &target.kind {
+            ExprKind::Entry { of, .. } => Some(of),
+            ExprKind::Index { of, .. } if matches!(of.ty, Type::List(_)) => Some(of),
+            _ => None,
+        };
+
+        let Some(of) = owner else {
             if target.ty != Type::Broken {
                 self.cannot_delete(&target, place);
             }
@@ -128,7 +137,6 @@ impl Checker {
             ExprKind::Index { of, .. } if of.ty == Type::Str => {
                 (only, "make a new text instead", "text[:at] + text[at + 1:]".to_owned())
             }
-            ExprKind::Index { .. } => (only, "take it out of the list", "xs.pop(at)".to_owned()),
             _ => (only, "how it is written", "del d[key]".to_owned()),
         };
 

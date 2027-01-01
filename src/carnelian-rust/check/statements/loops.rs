@@ -91,8 +91,8 @@ impl Checker {
         let source = checked;
 
         let (items, body) = self.repeated(part.places(), span, |checker| {
-            let items = checker.items(target, &part);
-            let mut lines = checker.own_items(&items.vars);
+            let (items, mut lines) = checker.target_items(target, &part, false);
+            lines.extend(checker.own_items(&items.vars));
             lines.extend(checker.block(body));
             (items, lines)
         });
@@ -105,8 +105,16 @@ impl Checker {
         let Items { vars: items, slots } = items;
         self.source_stays(&items, &body, LOOP);
         self.producer_walk(&source, &body);
+
         StmtKind::For {
-            each: Box::new(Each { items, slots, source, conditions: Vec::new(), next: None }),
+            each: Box::new(Each {
+                items,
+                slots,
+                source,
+                bindings: Vec::new(),
+                conditions: Vec::new(),
+                next: None,
+            }),
             body,
         }
     }

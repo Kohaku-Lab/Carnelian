@@ -1,0 +1,80 @@
+"""The same destinations in assignments, loops, with and del."""
+
+
+class Box:
+    x: int
+
+
+class Ctx:
+    n: int
+
+    def __enter__(self) -> int:
+        print("open", self.n)
+        return self.n
+
+    def __exit__(mutable self):
+        print("close", self.n)
+
+
+class PairCtx:
+    def __enter__(self) -> tuple[int, int]:
+        return 3, 4
+
+    def __exit__(mutable self):
+        print("done")
+
+
+def build() -> Box:
+    print("build")
+    return Box(1)
+
+
+def index(n: int) -> int:
+    print("index", n)
+    return n
+
+
+def main():
+    a = b = 1
+    print(a, b)
+    p = q = build()
+    p.x = 9
+    print(q.x)
+    [a, b] = [2, 3]
+    print(a, b)
+    for [left, right] in [(1, 2), (3, 4)]:
+        print(left, right)
+    for head, *rest in [[1, 2], [3, 4, 5]]:
+        print(head, rest)
+    for p.x in [1, 2]:
+        print(p.x)
+    with (Ctx(1) as one, Ctx(2) as two):
+        print(one, two)
+    with PairCtx() as (first, second):
+        print(first, second)
+    with Ctx(7) as p.x:
+        print(p.x)
+    xs = [1, 2, 3, 4, 5]
+    del xs[0]
+    print(xs)
+    del xs[0], xs[0]
+    print(xs)
+
+    rows = [[1, 2], [3, 4]]
+    print([n for [n, m] in rows])
+    print([rest for n, *rest in rows if n > 1])
+    print([rest for group in [rows, rows] for n, *rest in group])
+    print([(n, tail, m) for ([n, *tail], m) in [([1, 2, 3], 4)]])
+    [x, (y, *z)] = 1, [2, 3, 4]
+    print(x, y, z)
+
+    i = 0
+    i = xs[index(i)] = index(1)
+    print(i, xs)
+    for xs[index(0)] in [6, 7]:
+        print(xs)
+    for p.x, *others in rows:
+        print(p.x, others)
+    print([rest for n, *rest in zip(xs, xs)])
+    del xs[index(0)], rows[index(1)]
+    print(xs, rows)

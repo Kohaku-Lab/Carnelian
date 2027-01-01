@@ -64,9 +64,20 @@ impl Parser {
 
     /// Reads the rest of `with value as name:`.
     pub fn with(&mut self) -> Parsed<StmtKind> {
+        let grouped = self.grouped_contexts();
+        if grouped {
+            self.step();
+        }
+
         let mut items = vec![self.with_item()?];
         while self.eat_mark(",") {
+            if grouped && self.is_mark(")") {
+                break;
+            }
             items.push(self.with_item()?);
+        }
+        if grouped {
+            self.need(")", "after the context managers")?;
         }
         Ok(StmtKind::With { items, body: self.block("`with`")? })
     }
@@ -78,17 +89,18 @@ impl Parser {
         let value = self.value()?;
         let end = self.at;
         if !self.eat_word("as") {
-            return Ok(WithItem { value, name: None });
+            return Ok(WithItem { value, target: None });
         }
-        let name = self.name("what is used")?;
+        let target = self.single_target()?;
 
         if !self.is_one_piece(start, end) {
-            let write = format!("({}) as {}", write_value(&value), name.text);
-            let message = format!("this reads as if `as {}` belonged to the last word", name.text);
-            let wrong = Diagnostic::new(Wrong::Syntax, value.span.to(name.span), message);
+            let name = write_value(&target.clone().place());
+            let write = format!("({}) as {name}", write_value(&value));
+            let message = format!("this reads as if `as {name}` belonged to the last word");
+            let wrong = Diagnostic::new(Wrong::Syntax, value.span.to(target.span()), message);
             self.found.push(wrong.or("say what belongs together", &write));
         }
-        Ok(WithItem { value, name: Some(name) })
+        Ok(WithItem { value, target: Some(target) })
     }
 
     /// Whether the tokens from `start` to `end` are a name, a call or something else without an operator

@@ -90,6 +90,10 @@ def read_maze(drawing: str) -> Maze raise Unclear:
                     return x, y
         return None
 
-    start = place_of("S") or raise Unclear("S")
-    goal = place_of("G") or raise Unclear("G")
+    start = place_of("S")
+    if start is None:
+        raise Unclear("S")
+    goal = place_of("G")
+    if goal is None:
+        raise Unclear("G")
     return Maze(rows, start, goal)

@@ -24,25 +24,26 @@ impl Parser {
                     let mut sizes = Vec::new();
                     while self.eat(&Kind::FormatOpen) {
                         sizes.push(self.value()?);
-                        let close = Kind::FormatClose { debug: None, repr: false, spec: None };
+                        let close = Kind::FormatClose { debug: None, conversion: None, spec: None };
                         if !self.eat(&close) {
                             return self.fail_here("write just an integer inside this field");
                         }
                     }
 
-                    let Kind::FormatClose { debug, repr, spec } = self.here().kind.clone() else {
+                    let Kind::FormatClose { debug, conversion, spec } = self.here().kind.clone()
+                    else {
                         let said = self.here().kind.say();
                         return self
                             .fail_here(format!("the value should end here; here is {said}"));
                     };
 
-                    if template && (debug.is_some() || repr || spec.is_some()) {
+                    if template && (debug.is_some() || conversion.is_some() || spec.is_some()) {
                         return self.fail_here(
                             "a template passes values as they are; write just `{value}`",
                         );
                     }
                     self.step();
-                    parts.push(FormatPart::Value { value, debug, repr, spec, sizes });
+                    parts.push(FormatPart::Value { value, debug, conversion, spec, sizes });
                 }
 
                 _ => break,

@@ -302,8 +302,12 @@ def main():
     assert column < header.len()
     total = 0
     for row in reader.records() or stop:
-        total += int(row.get(column) or stop) or stop
-    print(header.get(column) or stop, total)
+        cell = row.get(column)
+        assert cell is not None
+        total += int(cell) or stop
+    name = header.get(column)
+    assert name is not None
+    print(name, total)
 """
     for data in ["name,qty\ntea,3\nmilk,2\n", "qty,name\n3,tea\n2,milk\n"]:
         assert run(folder, program, data) == (0, "qty 5\n", "")
@@ -501,7 +505,9 @@ def test_blanket_traits_use_the_actual_type(folder: Path):
 def main():
     name = Arg("name").long("name").required(True)
     values = Command("greet").arg(name).get_matches_from(["greet", "--name", "tea"])
-    print(values.get_one[str]("name") or stop)
+    found = values.get_one[str]("name")
+    assert found is not None
+    print(found)
 """
     assert run(folder, program) == (0, "tea\n", "")
 
@@ -583,12 +589,15 @@ from rust.url import Url
 
 def main():
     url = Url.parse("https://example.test/") or stop
-    print((url.host() or stop).to_string())
+    domain = url.host()
+    assert domain is not None
+    print(domain.to_string())
     word = Regex("ab") or stop
     print(word.find(" abc ".strip()) is not None)
 """
     assert run(folder, program) == (0, "example.test\nTrue\n", "")
-    borrowed = """    host = url.host() or stop
+    borrowed = """    host = url.host()
+    assert host is not None
     url.set_host("other.test") or stop
     print(host.to_string())
 """
@@ -609,7 +618,11 @@ from rust.std.io import stdin
 def main():
     reader = Reader.from_reader(stdin())
     for row in reader.records() or stop:
-        print(row.get(0) or stop, row.get(1) or stop)
+        name = row.get(0)
+        assert name is not None
+        age = row.get(1)
+        assert age is not None
+        print(name, age)
 """
     data = "name,age\nRay,2\n"
     assert run(folder, program, data + "Sue,5\n") == (0, "Ray 2\nSue 5\n", "")
@@ -789,8 +802,10 @@ def order(mutable values: list[DateTime[Utc]]):
 
 
 def main():
-    later = DateTime.from_timestamp(9, 0) or stop
-    first = DateTime.from_timestamp(3, 0) or stop
+    later = DateTime.from_timestamp(9, 0)
+    assert later is not None
+    first = DateTime.from_timestamp(3, 0)
+    assert first is not None
     times = [later, first]
     order(times)
     print(times[0].timestamp(), times[1].timestamp(), later.timestamp())
@@ -882,7 +897,8 @@ from rust.chrono import DateTime
 
 def main():
     reader = Reader.from_path("people.csv") or stop
-    epoch = DateTime.from_timestamp(0, 0) or stop
+    epoch = DateTime.from_timestamp(0, 0)
+    assert epoch is not None
     print(reader.has_headers(), epoch.timestamp())
 """
     assert run(folder, program) == (0, "True 0\n", "")
@@ -991,8 +1007,12 @@ def make(help: str) -> Arg:
 
 def main():
     arg = make("write a report")
-    print(arg.get_long() or stop)
-    print(str(arg.get_help() or stop))
+    name = arg.get_long()
+    assert name is not None
+    print(name)
+    help = arg.get_help()
+    assert help is not None
+    print(str(help))
 """
     assert run(folder, program) == (0, "report\nwrite a report\n", "")
     code, _, error = run(folder, program.replace('long("report")', "long(help)"))

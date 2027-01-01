@@ -3,7 +3,7 @@
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
-use crate::syntax::tree::{Expr, ExprKind, Op, NEGATE_BINDS};
+use crate::syntax::tree::{Expr, ExprKind, Op, Unary, UNARY_BINDS};
 
 impl Parser {
     /// Reads what a comparison compares.
@@ -13,7 +13,7 @@ impl Parser {
 
     /// Reads a value and the operators behind it that bind at least as tightly as `least`.
     fn binary(&mut self, least: u8) -> Parsed<Expr> {
-        let mut left = self.negated()?;
+        let mut left = self.factor()?;
 
         while let Some(op) = self.operator().filter(|op| op.binds() >= least) {
             self.step();
@@ -40,17 +40,17 @@ impl Parser {
         Op::ALL.into_iter().find(|op| *op != Op::Power && self.is_mark(op.mark()))
     }
 
-    /// Reads a value that may have a `-` before it.
-    fn negated(&mut self) -> Parsed<Expr> {
-        if !self.is_mark("-") {
+    /// A signed or inverted value, including any power on its right.
+    fn factor(&mut self) -> Parsed<Expr> {
+        let Some(op) = Unary::ALL.into_iter().find(|op| self.is_mark(op.mark())) else {
             return self.power();
-        }
+        };
 
         let start = self.step();
-        let inner = self.binary(NEGATE_BINDS)?;
+        let inner = self.binary(UNARY_BINDS)?;
 
         let span = start.to(inner.span);
-        Ok(Expr { kind: ExprKind::Negate(Box::new(inner)), span })
+        Ok(Expr { kind: ExprKind::Unary(op, Box::new(inner)), span })
     }
 
     /// Reads a value that may have a power behind it. `a ** b ** c` is `a ** (b ** c)`.
@@ -68,7 +68,7 @@ impl Parser {
             return Ok(base);
         }
 
-        let exponent = self.negated()?;
+        let exponent = self.factor()?;
         let span = base.span.to(exponent.span);
         let (left, right) = (Box::new(base), Box::new(exponent));
         Ok(Expr { kind: ExprKind::Binary { op: Op::Power, left, right }, span })
