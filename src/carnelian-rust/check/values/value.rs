@@ -150,6 +150,18 @@ impl Checker {
             _ => self.made_of_others(value, inside),
         };
 
+        self.checked_value(written, (kind, ty), inside, is_source)
+    }
+
+    /// A checked expression in its context, including the use of a call as a source.
+    pub(in crate::check) fn checked_value(
+        &mut self,
+        written: &tree::Expr,
+        (kind, ty): (ExprKind, Type),
+        inside: Option<&Type>,
+        is_source: bool,
+    ) -> Expr {
+        let span = written.span;
         // A number that has only so much room is an int or a float, unless the program says it is not.
         let ty = ty.held().clone();
         let made = self.in_its_place(Expr { kind, ty, span }, written, is_source);

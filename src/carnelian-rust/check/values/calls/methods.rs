@@ -30,6 +30,17 @@ impl Checker {
     pub fn method(&mut self, of: &tree::Expr, name: &tree::Name, how: Written) -> (ExprKind, Type) {
         let written = write_value(of);
         let Some(of) = self.checked_receiver_value(of, name, how) else { return self.broken() };
+        self.method_on(of, written, name, how)
+    }
+
+    /// The method on the checked receiver, including its narrowed type.
+    pub(in crate::check::values) fn method_on(
+        &mut self,
+        of: Expr,
+        written: String,
+        name: &tree::Name,
+        how: Written,
+    ) -> (ExprKind, Type) {
         if matches!(&of.ty, Type::Iterator(_)) {
             return self.iterator_method(of, name, how);
         }
@@ -69,7 +80,7 @@ impl Checker {
     }
 
     /// The checked receiver, including an iterator consumed by `count`.
-    fn checked_receiver_value(
+    pub(in crate::check::values) fn checked_receiver_value(
         &mut self,
         of: &tree::Expr,
         name: &tree::Name,
