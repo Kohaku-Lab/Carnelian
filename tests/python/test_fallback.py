@@ -168,6 +168,30 @@ def main():
     assert run(tmp_path, program) == "7\nclosed\nhttps\n"
 
 
+def test_cleanup_before_an_ignored_error(tmp_path: Path):
+    """A context manager sees the Rust error even if the final handler ignores it."""
+    program = """from rust.url import Url
+
+
+class Watch:
+    def __enter__(self) -> Watch:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None):
+        if error is not None:
+            print(error)
+
+
+def main():
+    try:
+        with Watch():
+            _ = Url.parse("bad")
+    except Exception:
+        print("caught")
+"""
+    assert run(tmp_path, program) == "relative URL without a base\ncaught\n"
+
+
 def test_await(tmp_path: Path):
     """Only a failed await should start the other operation."""
     program = """async def number(t: str) -> int raise Missing:

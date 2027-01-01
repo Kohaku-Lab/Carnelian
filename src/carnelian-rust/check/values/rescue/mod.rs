@@ -38,7 +38,9 @@ impl Checker {
         }
         self.catching_site(name).is_some_and(|at| {
             let handler = &self.tries[at];
-            handler.ignores_error && !handler.catches.iter().any(|caught| caught == name)
+            handler.ignores_error
+                && !handler.catches.iter().any(|caught| caught == name)
+                && !self.tries[at + 1..].iter().any(|inner| inner.has_finally)
         })
     }
 
