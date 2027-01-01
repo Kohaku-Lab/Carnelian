@@ -14,6 +14,8 @@ pub struct Catching {
     pub catches: Vec<String>,
     /// Whether one of them is for every error.
     pub catches_all: bool,
+    /// An unbound catch-all that does not pass the error on, even as a cause.
+    pub ignores_error: bool,
     /// Whether an error at hand comes to it. One in an `except` or the `else` does not.
     pub is_open: bool,
     pub has_finally: bool,

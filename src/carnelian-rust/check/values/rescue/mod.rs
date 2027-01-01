@@ -31,6 +31,17 @@ impl Checker {
         self.rescues.last().is_some_and(|frame| matches!(frame.how, Rescue::Stop))
     }
 
+    /// Whether the nearest handler consumes the failure without asking for its payload.
+    pub fn ignores_error(&self, name: &str) -> bool {
+        if let Some(frame) = self.rescues.last() {
+            return matches!((&frame.how, frame.exit), (Rescue::Pass, Exit::Try(_)));
+        }
+        self.catching_site(name).is_some_and(|at| {
+            let handler = &self.tries[at];
+            handler.ignores_error && !handler.catches.iter().any(|caught| caught == name)
+        })
+    }
+
     /// Marks the innermost `or raise` / `or stop` frame as used after reporting a failing callable.
     pub fn mark_rescue_used(&mut self) {
         if let Some(frame) = self.rescues.last_mut() {

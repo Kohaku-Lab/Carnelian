@@ -1,11 +1,26 @@
 //! Concrete types for imported generic errors caught by a local handler.
 
 use crate::check::checker::Checker;
-use crate::imports::{Shape, Signature};
+use crate::imports::{Shape, Signature, IGNORED_ERROR};
 use crate::source::Span;
 use crate::types::{Chosen, Type};
 
 impl Checker {
+    /// Only failures that reach a reader need a Rust error type.
+    pub fn call_errors(&self, sig: &Signature, known: &Chosen) -> Result<Vec<String>, String> {
+        let Some(path) = &sig.raises else { return Ok(Vec::new()) };
+        let name = self.name_of(path);
+        if self.ignores_error(&name) {
+            return Ok(vec![IGNORED_ERROR.to_owned()]);
+        }
+        if path == IGNORED_ERROR {
+            return Err("it fails with an error that is no type of a crate".to_owned());
+        }
+
+        self.is_an_error(path, sig, known)?;
+        Ok(vec![name])
+    }
+
     /// Whether this import names an error family with a concrete type supplied by a call.
     pub fn generic_error(&self, name: &str) -> bool {
         let Some(path) = self.taken_type(name) else { return false };
@@ -39,6 +54,9 @@ impl Checker {
         }
         let Some(path) = &sig.raises else { return };
         let name = self.name_of(path);
+        if self.ignores_error(&name) {
+            return;
+        }
         let shape = Shape::Type(path.clone(), sig.error_args.clone());
         let Some(ty) = self.type_of_shape(&shape, known) else { return };
 

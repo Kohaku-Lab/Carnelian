@@ -141,6 +141,33 @@ def test_value_positions(tmp_path: Path):
     assert run(tmp_path, program) == "[0, None, 1] ['1']\n-1 9\n2\n3\n5 0\n"
 
 
+def test_discarded_rust_errors(tmp_path: Path):
+    """A recovery path need not name the Rust error or unify its type arguments."""
+    program = """from rust.tokio.sync.broadcast import channel
+from rust.url import Url
+
+
+def main():
+    words, _ = channel[str](1)
+    numbers, _ = channel[int](1)
+    words.send("one") fallback pass
+    print(words.send("two") fallback 7)
+    try:
+        words.send("three")
+        numbers.send(4)
+    except Exception:
+        print("closed")
+
+    url = Url.parse("https://example.org/") or stop
+    url.set_scheme("bad scheme") fallback pass
+    try:
+        url.set_scheme("another bad scheme")
+    except Exception:
+        print(url.scheme())
+"""
+    assert run(tmp_path, program) == "7\nclosed\nhttps\n"
+
+
 def test_await(tmp_path: Path):
     """Only a failed await should start the other operation."""
     program = """async def number(t: str) -> int raise Missing:
