@@ -20,6 +20,12 @@ impl Parcel {
 }
 pub fn unpack(value: Parcel) -> i64 { value.0 }
 pub fn optional(value: Option<Parcel>) -> i64 { value.map_or(0, |p| p.0) }
+pub fn inspect(value: Option<&Parcel>) -> i64 { value.map_or(-1, |p| p.0) }
+pub fn inspect_any<T>(value: Option<&T>) -> bool { value.is_some() }
+pub fn sum_opt(xs: Option<&[i64]>) -> i64 { xs.map_or(-1, |items| items.iter().sum()) }
+pub fn bump(value: Option<&mut Parcel>) {
+    if let Some(p) = value { p.0 += 1; }
+}
 
 #[derive(Clone, Copy)]
 pub struct Stamp(i64);
@@ -115,6 +121,68 @@ def main():
     result = execute(package, code)
     assert result.returncode == 0 and not result.stderr, result.stderr
     assert result.stdout.splitlines() == ["8 8 8", "0 0 2"]
+
+
+def test_borrow_optional_object(package: Path):
+    """Rust borrows the same object in an owned option or through a shared handle."""
+    code = HEADER + """from rust.parcels import inspect, inspect_any, bump, sum_opt
+
+
+def direct(value: own Parcel | None):
+    print(inspect(value), inspect_any(value))
+    bump(value)
+    print(inspect(value))
+
+
+def shared(value: Parcel | None):
+    print(inspect(value))
+
+
+def total(values: own list[int] | None):
+    print(sum_opt(values))
+
+
+def main():
+    direct(Parcel(7))
+    direct(None)
+    item = Parcel(4)
+    shared(item)
+    item.reset()
+    shared(item)
+    shared(None)
+    total([2, 3])
+    total(None)
+    alias: Parcel | None = item
+    bump(alias)
+    print(item.amount())
+"""
+    result = execute(package, code)
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    assert result.stdout.splitlines() == [
+        "7 True",
+        "8",
+        "-1 False",
+        "-1",
+        "4",
+        "0",
+        "-1",
+        "5",
+        "-1",
+        "1",
+    ]
+
+
+def test_read_only_option(package: Path):
+    """An optional Rust write also needs permission from the caller."""
+    source = HEADER + """from rust.parcels import bump
+
+
+def update(value: Parcel | None):
+    bump(value)
+"""
+    (package / "src/main.crn").write_text(source, encoding="utf8")
+    error = check(package, "src/main.crn")
+    assert error.returncode == 1 and "mutable" in error.stderr, error.stderr
 
 
 def test_invalid_transfers(package: Path):

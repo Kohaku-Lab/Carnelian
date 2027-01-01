@@ -41,6 +41,11 @@ impl Plain<'_> {
             return value;
         }
 
+        if let Shape::Maybe(item) = shape {
+            let owned = self.homes.kinds[slot] == Home::Own;
+            return self.optional_input(item, ty, value, owned);
+        }
+
         if matches!(shape, Shape::Type(..)) && self.copy_from_handle(slot) {
             return self.inside(slot).deref();
         }
@@ -109,7 +114,7 @@ impl Plain<'_> {
 
             Conversion::Vector(item) => self.vector(item, ty, value),
 
-            Conversion::Optional(item) => self.optional_input(item, ty, value),
+            Conversion::Optional(item) => self.optional_input(item, ty, value, false),
 
             Conversion::Tuple(parts) => {
                 let lent = !ty.is_plain() && matches!(crate_use(shape), Use::Look | Use::Change);
@@ -124,21 +129,24 @@ impl Plain<'_> {
     }
 
     /// An option passed by value, by shared reference or by exclusive reference.
-    fn optional_input(&mut self, item: &Shape, ty: &Type, value: Expr) -> Expr {
+    fn optional_input(&mut self, item: &Shape, ty: &Type, value: Expr, owned: bool) -> Expr {
         let Type::Maybe(element) = ty else { return self.no_rust("a Rust optional argument") };
         let usage = crate_use(item);
+        let shared = !owned && has_handle(element);
+        let slice = matches!(**element, Type::Str | Type::Bytes)
+            || owned && matches!(item, Shape::Items(_));
+
         let source = match usage {
             Use::Take | Use::Keep | Use::Reuse => value,
+            Use::Change if shared => value.receiver().method("as_ref", vec![]),
             Use::Change => value.receiver().method("as_mut", vec![]),
             Use::Look if ty.is_plain() => value,
-            Use::Look if matches!(**element, Type::Str | Type::Bytes) => {
-                value.receiver().method("as_deref", vec![])
-            }
+            Use::Look if slice => value.receiver().method("as_deref", vec![]),
             Use::Look => value.receiver().method("as_ref", vec![]),
         };
 
         let one = Expr::name("one");
-        if has_handle(element) {
+        if shared {
             match usage {
                 Use::Change => {
                     return mapped(source, one.method("borrow_mut", vec![]))
