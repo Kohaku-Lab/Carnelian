@@ -166,6 +166,9 @@ impl Plain<'_> {
             !causes.local.contains_key(which) && (own || causes.portable.contains(which));
         if own && which != "ParseError" && (local || portable) {
             let history = format!("{before}.__history()");
+            if crate::types::builtins::family(which).is_some() {
+                return format!("{history}.into_iter().map(|e| match e {{ Ok(e) => crn::LocalPrior::Local(e), Err(e) => crn::LocalPrior::Portable(e) }}).collect::<Vec<_>>()");
+            }
             return if local && portable {
                 format!("{history}.into_iter().map(crn::LocalPrior::Portable).collect::<Vec<_>>()")
             } else {
@@ -201,6 +204,10 @@ pub(in crate::form::plain) fn attach(
 ) -> String {
     match name {
         "IoError" => format!("crn::io_failed({error}, {earlier}, {append})"),
+        _ if crate::types::builtins::family(name).is_some() => {
+            let convert = "|e| match e { crn::LocalPrior::Local(e) => Ok(e), crn::LocalPrior::Portable(e) => Err(e) }";
+            format!("{error}.__during(({earlier}).into_iter().map({convert}).collect(), {append})")
+        }
         _ => format!("{error}.__during({earlier}, {append})"),
     }
 }

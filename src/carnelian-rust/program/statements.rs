@@ -43,7 +43,7 @@ pub enum StmtKind {
     },
     /// The error that came to an `except` goes on.
     Again {
-        error: String,
+        errors: Vec<String>,
         exit: Exit,
     },
     /// A variable that gets its first value in every branch of the next line.

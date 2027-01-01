@@ -6,7 +6,7 @@ use crate::diagnostics::Diagnostic;
 use crate::form::declarations::Errors;
 use crate::form::loops::Sources;
 use crate::form::plain::copies::Told;
-use crate::form::plain::flow::{Frame, Raises};
+use crate::form::plain::flow::{Frame, Payloads, Raises};
 use crate::form::plain::variables::is_value;
 use crate::form::plain::variables::{anywhere, changing, unread, Begins, How, Names};
 use crate::form::plain::Places;
@@ -62,8 +62,8 @@ pub struct Plain<'a> {
     pub(super) raised_by: HashMap<Slot, String>,
     /// The errors that come to each `try`, by its number.
     pub(super) caught: HashMap<usize, Vec<String>>,
-    /// For each slot with one of several errors, the one that it is in the lines at hand.
-    pub(super) exact: HashMap<Slot, String>,
+    /// The type known for each error in its `except` body.
+    pub(super) payloads: Payloads,
 
     /// The loops that ask for what they go through.
     pub sources: Sources,
@@ -132,7 +132,7 @@ impl<'a> Plain<'a> {
             raises: Raises::of(function, class),
             raised_by: HashMap::new(),
             caught: HashMap::new(),
-            exact: HashMap::new(),
+            payloads: Payloads::default(),
             open: Vec::new(),
             comes: From::New,
 

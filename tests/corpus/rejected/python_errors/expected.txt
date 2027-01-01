@@ -16,42 +16,21 @@ main.crn:18:12: type: `StopIteration` cannot stand above an error of your own: o
    |            ^^^^^^^^^^^^^
    = make it an error by itself: (Exception)
 
-main.crn:24:15: error: `ValueError` is one of Python, and an error of your own can be a kind of it
+main.crn:24:15: error: `ValueError` goes to the caller, and the function does not say so
    |
 24 |         raise ValueError("empty")
    |               ^^^^^^^^^^^^^^^^^^^
-   = make one:     class BadValue(ValueError):
-   = and use that: raise BadValue("empty")
+   = say so in its first line: raise ValueError
 
-main.crn:32:12: error: `ValueError` is one of Python, and an `except` names each error that comes
-   |
-32 |     except ValueError as e:
-   |            ^^^^^^^^^^
-   = name what comes here: except (ParseError, BadCount):
-
-main.crn:40:12: error: `ValueError` is one of Python, and an `except` names each error that comes
-   |
-40 |     except ValueError:
-   |            ^^^^^^^^^^
-   = name what comes here: except ParseError:
-
-main.crn:44:24: error: `ValueError` is one of Python, and an error of your own can be a kind of it
-   |
-44 | def said(n: int) raise ValueError:
-   |                        ^^^^^^^^^^
-   = make one:     class BadValue(ValueError):
-   = and use that: raise BadValue
-
-main.crn:51:12: error: no kind of `IndexError` comes here; what stops the program is not caught
+main.crn:51:12: error: nothing in this `try` raises `IndexError`
    |
 51 |     except IndexError:
    |            ^^^^^^^^^^
 
-main.crn:58:13: error: `TypeError` is one of Python, and an `except` names each error that comes
+main.crn:58:13: error: nothing in this `try` raises `TypeError`
    |
 58 |     except (TypeError, ValueError):
    |             ^^^^^^^^^
-   = name what comes here: except ParseError:
 
 main.crn:71:12: error: an `except` above is for `ValueError` already
    |

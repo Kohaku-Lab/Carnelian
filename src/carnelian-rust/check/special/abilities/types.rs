@@ -244,10 +244,10 @@ impl Checker {
     /// Checks that the class above is a Carnelian class, not a Rust struct from a project module.
     fn is_of_near(&mut self, one: &Class) {
         let above = one.bases.iter().filter(|base| self.is_a_class(base));
-
         let far = above.map(|base| base.name.clone()).find(|name| {
             let full = self.full(&name.text);
-            full.contains("::") && !self.blueprints.contains_key(&full)
+            let foreign = full.contains("::") && !self.blueprints.contains_key(&full);
+            foreign && crate::types::builtins::family(&full).is_none()
         });
 
         if let Some(far) = far {

@@ -208,7 +208,10 @@ impl Checker {
             self.raises.push(error.to_owned());
             return;
         }
-        if error.contains("::") && !in_file(error) {
+        if error.contains("::")
+            && !in_file(error)
+            && crate::types::builtins::family(error).is_none()
+        {
             return self.error_without_name(error, span);
         }
 
@@ -266,21 +269,12 @@ impl Checker {
         Some(ErrorValue { value, name: name? })
     }
 
-    /// The destination of a checked error, including a concrete Rust instantiation.
-    pub fn raised_exit(&mut self, error: &ErrorValue) -> Exit {
-        let span = error.value.span;
-        if matches!(&error.value.ty, Type::Rust(one) if !one.args.is_empty()) {
-            self.reaching_error(error.name.clone(), error.value.ty.clone(), span);
-        }
-        self.exit_for(std::slice::from_ref(&error.name), span)
-    }
-
     /// The replacement expression runs only on the failure edge.
     fn other_error(&mut self, error: &tree::Expr) -> (Rescue, Exit) {
-        let Some(value) = self.error_value(error, "raise") else {
+        let Some(mut value) = self.error_value(error, "raise") else {
             return (Rescue::Stop, Exit::Caller);
         };
-        let exit = self.raised_exit(&value);
+        let exit = self.sent_error(&mut value, false);
         (Rescue::Other(Box::new(value)), exit)
     }
 }

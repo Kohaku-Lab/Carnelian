@@ -133,9 +133,7 @@ impl Checker {
                 self.broken()
             }
             None => {
-                if !self.called_error_base(name, callee.span, call.span) {
-                    self.no_function(name, callee.span);
-                }
+                self.no_function(name, callee.span);
                 self.not_called(args)
             }
         }

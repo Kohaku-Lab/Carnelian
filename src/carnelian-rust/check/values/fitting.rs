@@ -74,6 +74,11 @@ impl Checker {
 impl Checker {
     /// Whether an object is of a class below another one.
     pub fn is_below(&self, given: &Type, of: &Type) -> bool {
+        if of.error_family().is_some() {
+            let name = of.key().unwrap();
+            return given != of
+                && self.exception_name(given).is_some_and(|one| self.covers(name, &one));
+        }
         let (Type::Class(given, _), Type::Class(of, _)) = (given, of) else { return false };
         given != of && self.is_kind_of(given, of)
     }

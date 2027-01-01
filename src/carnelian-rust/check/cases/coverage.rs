@@ -123,9 +123,10 @@ fn ways(rows: &[Row], want: &Row, ty: &Type, variants: &Variants) -> Vec<Way> {
         Type::Class(..) => {
             let mut ways = Vec::new();
             each_side(want[0], &mut |part| {
-                if let Some(object) = Object::of(variants.checker, ty, part) {
-                    ways.push(Way::Object(object));
-                }
+                let choices = ty.alternatives().unwrap_or_else(|| std::slice::from_ref(ty));
+                let objects =
+                    choices.iter().filter_map(|one| Object::of(variants.checker, one, part));
+                ways.extend(objects.map(Way::Object));
             });
             return ways;
         }

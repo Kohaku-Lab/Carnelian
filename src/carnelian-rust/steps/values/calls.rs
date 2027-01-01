@@ -179,6 +179,8 @@ impl Writer {
     /// Questions about a type, and values as another one.
     fn of_types(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
         Some(match &value.kind {
+            ExprKind::AsAny(of) if value.ty.error_family().is_some() => self.as_error(of),
+
             ExprKind::ToFloat(of)
             | ExprKind::Distinct(of)
             | ExprKind::Widened(of)

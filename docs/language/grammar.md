@@ -57,7 +57,7 @@ promised  = [ "async" ] "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," p
 
 function  = { decorator } [ "async" ] "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
 decorator = "@" NAME NEWLINE ;
-head      = [ "->" result ] [ "raise" NAME { "," NAME } ] ;
+head      = [ "->" result ] [ "raise" [ NAME { "," NAME } ] ] ;
 result    = [ "view" | "own" ] type | NAME "[" "view" type "]" | "yield" [ "own" ] type ;
 parameters = parameter { "," parameter } [ "," starred-parameters ] | starred-parameters ;
 parameter = [ "mutable" ] NAME ":" [ "view" | "own" ] type [ "=" value ] ;
@@ -67,8 +67,8 @@ generics  = "[" generic { "," generic } "]" ;
 generic   = NAME [ ":" type { "and" type } ] ;
 type      = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] { "|" named-type } [ "|" "None" ]
           | callback | "(" callback ")" | iterator | "(" iterator ")" ;
-iterator  = "Iterator" "[" [ "own" ] type "]" [ "raise" NAME { "," NAME } ] ;
-callback  = "(" [ type { "," type } ] ")" [ "->" result ] [ "raise" NAME { "," NAME } ] ;
+iterator  = "Iterator" "[" [ "own" ] type "]" [ "raise" [ NAME { "," NAME } ] ] ;
+callback  = "(" [ type { "," type } ] ")" [ "->" result ] [ "raise" [ NAME { "," NAME } ] ] ;
 named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
 body      = ":" ( NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT
@@ -171,6 +171,9 @@ operand of a comparison. In `while` the assignment runs at every test, including
 
 `or raise` and `or stop` are two-word keywords. They handle errors, not `None`. Ordinary `or` tests truth.
 A `raise` statement stands on its own; `or (raise Error())` is not an expression.
+
+In a function header or a function type, `raise` without a name means `raise Exception`.
+A `raise` statement without a value passes on the error being handled.
 
 In `-> yield T raise E`, advancing or closing may raise `E`. In `-> Iterator[T] raise E`, the call
 may raise `E`. Write `-> (Iterator[T] raise E)` to return an iterator whose steps can fail.

@@ -17,6 +17,6 @@ mod handling;
 mod trying;
 
 pub use callbacks::{Accepts, CallbackIssue};
-pub use exits::Catching;
+pub use exits::{original_error, Catching};
 pub use handling::Caught;
 pub use trying::Written;

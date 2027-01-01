@@ -93,10 +93,7 @@ impl Plain<'_> {
         let root = place.root;
         match place.path.as_slice() {
             [] => self.name(root),
-            [Link::Field(field)] => {
-                let of = Box::new(self.inside_changed(root));
-                Expr::Field { of, name: self.field(root, field) }
-            }
+            [Link::Field(field)] => self.changed_field(root, field),
 
             [link @ (Link::Item(key) | Link::Key(key))] => {
                 let table = self.names.fresh("table");

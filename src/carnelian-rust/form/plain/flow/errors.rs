@@ -1,5 +1,7 @@
 //! One of several errors, as another function or a `try` has them.
 
+use std::collections::{HashMap, HashSet};
+
 use crate::check::INIT;
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, StmtKind};
@@ -12,6 +14,15 @@ use crate::types::{Signature, Type};
 /// The error of the language that each file has a type of its own for.
 pub const PARSE: &str = "ParseError";
 
+/// The types and accesses of errors held by a handler.
+#[derive(Default)]
+pub struct Payloads {
+    pub shared: HashMap<usize, HashMap<String, String>>,
+    pub projected: HashSet<Slot>,
+    pub exact: HashMap<Slot, String>,
+    pub carriers: HashMap<Slot, Type>,
+}
+
 /// What a function or a closure gives where it fails.
 #[derive(Clone, Debug, Default)]
 pub struct Raises {
@@ -20,7 +31,7 @@ pub struct Raises {
     /// The function, if it raises several errors, which have a type together then.
     pub(super) several: Option<String>,
     /// The error, if there is only one.
-    only: Option<String>,
+    pub(super) only: Option<String>,
     /// The module whose callback receives a parsed error.
     parse_in: Option<String>,
 }
@@ -87,6 +98,12 @@ impl Plain<'_> {
 
     /// Goes away with an error to the caller or to a `try`.
     pub fn fails(&mut self, error: Slot, value: Expr, exit: Exit) -> StmtKind {
+        if let Some(types) = self.body.slots[error].ty.alternatives() {
+            return self.relay_family(types, value, exit);
+        }
+        if let Some(ty) = self.payloads.carriers.get(&error).cloned() {
+            return self.relay_family(&[ty], value, exit);
+        }
         let errors = self.errors_in(error);
         if let [one] = errors.as_slice() {
             return self.sends(one, value, exit);
@@ -124,7 +141,7 @@ impl Plain<'_> {
 
     /// The errors that a slot may have.
     pub fn errors_in(&self, slot: Slot) -> Vec<String> {
-        if let Some(one) = self.exact.get(&slot) {
+        if let Some(one) = self.payloads.exact.get(&slot) {
             return vec![one.clone()];
         }
         let kept = &self.body.slots[slot];
@@ -142,7 +159,7 @@ impl Plain<'_> {
         exit: Exit,
     ) -> StmtKind {
         match exit {
-            Exit::Try(number) => self.sends_to_try(number, error, value),
+            Exit::Try(number) => self.sends_carrier(number, error, error, value),
 
             Exit::Caller => {
                 let value = match &self.raises.parse_in {
@@ -183,7 +200,13 @@ impl Plain<'_> {
     }
 
     /// Goes to a `try`, to the first of its errors that this one is. One that may be of a class below is asked.
-    fn sends_to_try(&mut self, number: usize, error: &str, value: Expr) -> StmtKind {
+    pub(super) fn sends_carrier(
+        &mut self,
+        number: usize,
+        error: &str,
+        source: &str,
+        value: Expr,
+    ) -> StmtKind {
         let all = self.caught.get(&number).cloned().unwrap_or_default();
         let covers = |name: &String| self.program.is_below(error, name);
         let mut names: Vec<String> = Vec::new();
@@ -205,14 +228,17 @@ impl Plain<'_> {
 
         let is_asked = !names.is_empty();
         let end = if is_asked { Expr::name("error") } else { value.clone() };
-        let end = self.as_above(error, &last, end);
+        let end = if self.borrowed_payload(number, &last).is_some() {
+            self.as_above(source, crate::types::builtins::ROOT_ERROR, end)
+        } else {
+            self.as_above(source, &last, end)
+        };
         let mut goes = leaves(self, &last, end);
 
         // From the last one to the first, each in what is left by those before it.
         for (at, name) in names.iter().enumerate().rev() {
             let subject = if at == 0 { value.clone() } else { Expr::name("error") };
-            let ty = self.errors.type_of(self.program, name);
-            let subject = Expr::call(&format!("{ty}::try_from"), subject);
+            let subject = self.matches_handler(number, source, name, subject);
 
             let found = leaves(self, name, Expr::name("error"));
             let arm = |pattern: &str, kind: StmtKind| Arm {
@@ -224,15 +250,6 @@ impl Plain<'_> {
             goes = StmtKind::Match { takes: None, subject, arms, at: None };
         }
         goes
-    }
-
-    /// An error as the one above it that somebody names.
-    pub fn as_above(&self, error: &str, above: &str, value: Expr) -> Expr {
-        if error == above {
-            return value;
-        }
-        let ty = self.errors.type_of(self.program, above);
-        Expr::call(&format!("{ty}::from"), value)
     }
 
     /// The cases of the error type of this function, if it raises several.
@@ -273,10 +290,8 @@ impl Plain<'_> {
 
 /// The error of a function that raises no other.
 fn only(raises: &[String]) -> Option<String> {
-    match raises {
-        [one] => Some(one.clone()),
-        _ => None,
-    }
+    let [one] = raises else { return None };
+    Some(one.clone())
 }
 
 /// The name of the type for the errors that come to a `try`.

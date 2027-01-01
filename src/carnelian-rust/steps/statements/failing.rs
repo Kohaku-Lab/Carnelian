@@ -76,6 +76,16 @@ impl Writer {
         let made = self.error_slot(error);
         let ty = &error.value.ty;
 
+        let source = match &error.value.kind {
+            ExprKind::Known(of) | ExprKind::AsAny(of) => Some(of),
+            _ => None,
+        };
+        if let (Cause::Caught, Some(of), Some(slot)) = (cause, source, caught) {
+            if matches!(of.kind, ExprKind::Local(var) if self.same_error(var, slot)) {
+                return made;
+            }
+        }
+
         let args = match cause {
             Cause::Caught if !matches!(ty, Type::Rust(_)) => {
                 let Some(one) = caught.filter(|one| !self.same_error(made, *one)) else {
@@ -91,14 +101,30 @@ impl Writer {
         self.call(Does::Because, args, ty.clone())
     }
 
+    /// An error carrier takes ownership of a Rust payload, including one that cannot be cloned.
+    pub fn as_error(&mut self, of: &Expr) -> (Does, Vec<Slot>) {
+        let slot = self.value(of);
+        let slot = if matches!(of.ty, Type::Rust(_)) { self.hands_over(slot) } else { slot };
+        (Does::As, vec![slot])
+    }
+
     /// An owned error, with the local name for a Rust value whose type has no class name.
     fn error_slot(&mut self, error: &ErrorValue) -> Slot {
-        let made = self.value(&error.value);
-        if !matches!(error.value.ty, Type::Rust(_)) {
-            return made;
+        let ty = &error.value.ty;
+        if !matches!(ty, Type::Rust(_)) {
+            return self.value(&error.value);
         }
 
-        let slot = self.hands_over(made);
+        let slot = match &error.value.kind {
+            ExprKind::Known(source) if source.ty.error_family().is_some() => {
+                let root = self.value(source);
+                self.call(Does::As, vec![root], ty.clone())
+            }
+            _ => {
+                let made = self.value(&error.value);
+                self.hands_over(made)
+            }
+        };
         self.slots[slot].kind = Kind::Error(vec![error.name.clone()]);
         slot
     }
@@ -165,9 +191,9 @@ impl Writer {
             let current = match handler.var {
                 Some((var, true)) => {
                     let ty = writer.slots[var].ty.clone();
-                    let said = writer.call(Does::Says, vec![into], ty);
-                    writer.name(var, said);
-                    into
+                    let error = writer.call(Does::As, vec![into], ty);
+                    writer.name(var, error);
+                    var
                 }
 
                 Some((var, false)) if matches!(writer.slots[var].ty, Type::Rust(_)) => {

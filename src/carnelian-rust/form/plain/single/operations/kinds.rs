@@ -19,6 +19,9 @@ impl Plain<'_> {
     /// A conversion to the type named at the destination.
     pub(super) fn converted_slot(&mut self, value: Expr, source: &Type, target: &Type) -> Expr {
         let line = self.places.line(self.span);
+        if let Some(one) = self.error_conversion(value.clone(), source, target) {
+            return one;
+        }
         match (source, target) {
             (Type::BigInt, Type::Int) => Expr::call("carnelian_std::bigint::bound", value.borrow()),
             (Type::BigInt, Type::Float) => {
@@ -87,6 +90,15 @@ impl Plain<'_> {
         let of = &self.body.slots[slot].ty;
         if self.settled.contains(&slot) {
             return Expr::Bool(false);
+        }
+        if matches!(of.bare(), Type::Class(name, _) if name.is_error) {
+            let value = self.looked_at(slot);
+            if !matches!(of, Type::Maybe(_)) {
+                return self.tests_failure(value, of, target);
+            }
+            let test = self.tests_failure(Expr::name("one"), of.bare(), target);
+            let asks = Expr::Closure { params: vec!["one".into()], value: Box::new(test) };
+            return value.method("as_ref", vec![]).method("is_some_and", vec![asks]);
         }
         if matches!(of.bare(), Type::Class(..)) {
             let is_maybe = matches!(of, Type::Maybe(_));

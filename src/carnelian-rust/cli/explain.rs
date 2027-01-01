@@ -1,5 +1,6 @@
 //! `carnelian explain`: what a program copies, where, and why.
 
+use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
 
@@ -9,20 +10,70 @@ use crate::cli::nearby::note_nearby;
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic, Kind};
 use crate::form::rust::{Copy, Module, Scan, Why};
+use crate::program::{Exit, ExprKind, Rescue, Stmt, StmtKind};
 use crate::source::SourceFile;
+use crate::types::builtins::ROOT_ERROR;
+use crate::types::said;
 
 /// The longest value that a message repeats.
 const LONGEST: usize = 40;
 
 /// A file as `build` turns it into Rust, among the files around it.
-fn lowered(file: &SourceFile, mut crates: Crates) -> Result<Module, Vec<Diagnostic>> {
+fn lowered(
+    file: &SourceFile,
+    mut crates: Crates,
+) -> Result<(Module, Vec<String>), Vec<Diagnostic>> {
     let mut shared = Shared::default();
     let mut one = Checked::read(Path::new(&file.name), file, &mut crates)?;
     let wrong = note_nearby(&mut one, &mut crates, &mut shared);
     if !wrong.is_empty() {
         return Err(wrong);
     }
-    shared.lower_module(&mut one.program, file, false)
+
+    let module = shared.lower_module(&mut one.program, file, false)?;
+    let mut errors = Vec::new();
+    for (f, owner) in one.program.all_functions().filter(|(f, _)| f.raises == [ROOT_ERROR]) {
+        let mut types = BTreeSet::new();
+        outgoing(&f.body, &mut types);
+        if !types.is_empty() {
+            let name = owner.map_or_else(|| f.name.clone(), |class| format!("{class}.{}", f.name));
+            let names: Vec<_> = types.iter().map(|name| said(name)).collect();
+            errors.push(format!("{}: {name} may raise {}", file.name, names.join(", ")));
+        }
+    }
+
+    Ok((module, errors))
+}
+
+/// Errors that leave this function, not ones handled inside it.
+fn outgoing(lines: &[Stmt], types: &mut BTreeSet<String>) {
+    for line in lines {
+        match &line.kind {
+            StmtKind::Raise { error, exit: Exit::Caller, .. } => {
+                types.insert(error.name.clone());
+            }
+            StmtKind::Again { errors, exit: Exit::Caller } => {
+                types.extend(errors.iter().cloned());
+            }
+            _ => {}
+        }
+
+        for value in line.values() {
+            value.walk(&mut |part| {
+                if let ExprKind::Handled { raises, how, exit: Exit::Caller, .. } = &part.kind {
+                    match how {
+                        Rescue::Pass => types.extend(raises.iter().cloned()),
+                        Rescue::Other(e) => types.extend([e.name.clone()]),
+                        Rescue::Stop => {}
+                    }
+                }
+            });
+        }
+
+        for block in line.blocks() {
+            outgoing(block, types);
+        }
+    }
 }
 
 /// Tells of every copy and linear text scan in the files, and how many there are.
@@ -35,7 +86,7 @@ pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
             continue;
         };
 
-        let module = match lowered(&file, to.project(&file.name)?) {
+        let (module, errors) = match lowered(&file, to.project(&file.name)?) {
             Ok(module) => module,
             Err(found) => {
                 say(&found, &file, to)?;
@@ -43,6 +94,10 @@ pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
                 continue;
             }
         };
+
+        for error in errors {
+            writeln!(to.out, "{error}")?;
+        }
 
         let mut notes: Vec<(usize, &SourceFile, Diagnostic)> = module
             .copies

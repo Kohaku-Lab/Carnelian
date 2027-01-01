@@ -73,6 +73,18 @@ impl Plain<'_> {
         self.is_behind(slot) && self.body.slots[slot].ty.bare().has_own_parts()
     }
 
+    /// The writable field, on a concrete object or the actual failure held by a carrier.
+    pub(in crate::form) fn changed_field(&mut self, root: Slot, name: &str) -> Expr {
+        if self.payloads.projected.contains(&root) {
+            return self.projected_field(root, name, true).deref();
+        }
+        let of = match self.is_own_field(root, name) {
+            true => self.moving(root, "field", vec![Expr::Text(name.to_owned())]),
+            false => self.inside_changed(root),
+        };
+        Expr::Field { of: Box::new(of), name: self.field(root, name) }
+    }
+
     /// Whether a field has its thing itself, so that names may lead there.
     pub(super) fn is_own_field(&self, of: Slot, name: &str) -> bool {
         let Type::Class(class, _) = self.body.slots[of].ty.bare() else { return false };

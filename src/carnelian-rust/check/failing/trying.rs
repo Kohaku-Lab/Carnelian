@@ -43,6 +43,7 @@ impl Checker {
             has_finally,
 
             came: Vec::new(),
+            forwarded: Vec::new(),
             concrete: Vec::new(),
             exits: Vec::new(),
             leaving: Vec::new(),
@@ -169,18 +170,14 @@ impl Checker {
         let wanted: Vec<String> =
             handler.errors.iter().map(|name| self.handler_name(&name.text)).collect();
         let errors = self.arriving(&wanted, came, before);
-        let left = self.left_over(came, before);
-        self.check_handler(handler, &errors, came, &left);
+        self.check_handler(handler, &errors, came);
 
+        let borrowed = self.shared_payloads(came, &errors);
         let mut var = None;
         let (body, end) = self.way(start, |checker| {
-            var = checker.error_var(handler);
-
-            let is_one = handler.errors.len() == 1 && handler.errors[0].text != EVERY;
-            checker.caught.push(Caught {
-                error: errors.first().filter(|_| is_one).cloned(),
-                tries: checker.tries.len(),
-            });
+            var = checker.error_var(handler, &errors, &borrowed);
+            let open = !borrowed.is_empty();
+            checker.caught.push(Caught { errors: errors.clone(), open });
 
             let body = checker.block(&handler.body);
             checker.caught.pop();
@@ -199,11 +196,9 @@ impl Checker {
         }
 
         let is_one = handler.errors.len() == 1 && handler.errors[0].text != EVERY;
-        let concrete = self
-            .tries
-            .last()
-            .map(|t| t.concrete.iter().filter(|(name, _)| errors.contains(name)).cloned().collect())
-            .unwrap_or_default();
+        let mut concrete = self.handler_payloads(&errors);
+        concrete.retain(|(name, _)| !borrowed.iter().any(|(key, _)| key == name));
+        concrete.extend(borrowed);
         (Handler { errors, concrete, is_one, var, body }, end)
     }
 

@@ -85,7 +85,9 @@ fn with_message(
     // That of another file has the name of an error of Python only where it means that.
     let is_far = |top: &Class| {
         let mut names = top.bases.iter().map(|base| &*base.name.text);
-        top.name.text.contains("::") && names.any(|name| PYTHON_ERRORS.contains(&name))
+        let family = |name| crate::types::builtins::family(name).is_some();
+        top.name.text.contains("::")
+            && names.any(|name| family(name) || PYTHON_ERRORS.contains(&name))
     };
 
     let is_python = |top: &Class| checker.above_errors.contains_key(&top.name.text) || is_far(top);
