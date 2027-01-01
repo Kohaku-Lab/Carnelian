@@ -1,0 +1,34 @@
+# A generic function borrows the tuple even when a particular pair would be passed by value.
+
+
+def second[T](pair: tuple[T, int]) -> int:
+    return pair[1]
+
+
+def name[T](pair: tuple[T, int]) -> T:
+    return pair[0]
+
+
+def deep[T](pair: tuple[int, tuple[T, int]]) -> int:
+    return second(pair[1]) + pair[0]
+
+
+def maybe[T](pair: tuple[T, int] | None) -> int:
+    return pair[1] if pair is not None else 0
+
+
+class Box[T]:
+    pair: tuple[T, int]
+
+    def total(self, other: tuple[T, int]) -> int:
+        return second(self.pair) + second(other)
+
+
+def main():
+    pair = (1, 2)
+    print(second(pair), second((3, 4)), second(("a", 5)), name(pair), name(("q", 6)))
+    print(deep((3, pair)), deep((4, ("a", 2))))
+    other: tuple[int, int] | None = pair
+    print(maybe(other), maybe((1, 3)))
+    b = Box(pair)
+    print(b.total(pair), b.total((1, 4)))
