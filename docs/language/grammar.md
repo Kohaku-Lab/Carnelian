@@ -115,7 +115,7 @@ lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
 either    = both { "or" both } ;
 both      = inverse { "and" inverse } ;
 inverse   = compared | "not" inverse ;
-compared  = bits ( { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) bits } | "is" [ "not" ] "None" ) ;
+compared  = bits { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" | "is" [ "not" ] ) bits } ;
 
 bits      = differ { "|" differ } ;
 differ    = shared { "^" shared } ;

@@ -29,8 +29,7 @@ impl Expr {
             ExprKind::Await(inner) | ExprKind::Unary(_, inner) | ExprKind::Not(inner) => {
                 vec![inner]
             }
-            ExprKind::Attribute { of, .. } | ExprKind::IsNone { of, .. } => vec![of],
-
+            ExprKind::Attribute { of, .. } => vec![of],
             ExprKind::Binary { left, right, .. } | ExprKind::Logic { left, right, .. } => {
                 vec![left, right]
             }

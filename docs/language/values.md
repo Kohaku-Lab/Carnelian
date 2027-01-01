@@ -1,5 +1,12 @@
 # Names, types and numbers
 
+## Identity
+
+`a is b` asks whether two names refer to the same object. It only makes sense when an object can have several names.
+
+- Use `is` and `is not` with shared class instances, lists, dicts, sets and iterators, including shared items in a `view`.
+- Neither `own` nor `view` gives you a shared object. Use `==` for contents. `is None` still tests for absence.
+
 ## Names and types
 
 A name keeps its type. `cups = 3` infers `int`; `price: float = 3` converts the integer to `3.0`.

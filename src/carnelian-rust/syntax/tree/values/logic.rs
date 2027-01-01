@@ -20,6 +20,8 @@ pub enum Comparison {
     GreaterOrEqual,
     In,
     NotIn,
+    Is,
+    IsNot,
 }
 
 impl Comparison {
@@ -44,6 +46,8 @@ impl Comparison {
             Comparison::GreaterOrEqual => ">=",
             Comparison::In => "in",
             Comparison::NotIn => "not in",
+            Comparison::Is => "is",
+            Comparison::IsNot => "is not",
         }
     }
 }
