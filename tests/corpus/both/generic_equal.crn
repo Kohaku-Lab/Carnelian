@@ -50,6 +50,37 @@ class Room[T]:
     next: Room[T] | None = None
 
 
+class Twice[A, B]:
+    first: Alone[A]
+    second: Alone[B]
+    one: Stack[A]
+    more: list[Copies[A, B]]
+    other: Copies[B, A]
+
+
+class Alone[T]:
+    item: T
+
+
+class Swapped[A, B]:
+    low: Copies[A, B]
+    tag: B
+    next: Swapped[B, A] | None = None
+
+
+class Left[A, B]:
+    all: list[Right[A, B]]
+
+
+class Right[A, B]:
+    low: Copies[A, B]
+    all: list[Left[B, A]]
+
+
+def paired[A, B](a: Left[A, B], b: Left[A, B]) -> bool:
+    return a == b
+
+
 def same[T](a: Room[T], b: Room[T]) -> bool:
     return a == b
 
@@ -79,3 +110,14 @@ def main():
     one = Room(Turned(Copies([1], ["a"])))
     other = Room(Turned(Copies([2, 3], ["b"])))
     print(one == other, same(one, other), size(one.shelf.low), size(other.shelf.low))
+
+    turned = Swapped(Copies([1], ["a"]), "x", Swapped(Copies(["a"], [1]), 1))
+    print(turned == Swapped(Copies([2], ["b"]), "x", Swapped(Copies(["b"], [2]), 1)))
+    print(turned == clone(turned), turned == Swapped(Copies([2], ["b"]), "x"))
+    ends: list[Left[str, int]] = []
+    first = Left([Right(Copies([1], ["x"]), ends)])
+    print(first == Left([Right(Copies([2], ["y"]), ends)]), paired(first, Left([])))
+
+    twice = Twice(Alone(1), Alone("a"), Stack([1]), [Copies([1], ["a"])], Copies(["a"], [1]))
+    again = Twice(Alone(1), Alone("a"), Stack([2]), [Copies([2], ["b"])], Copies(["b"], [3]))
+    print(twice == again, twice == Twice(Alone(1), Alone("b"), Stack([2]), [], Copies(["b"], [3])))

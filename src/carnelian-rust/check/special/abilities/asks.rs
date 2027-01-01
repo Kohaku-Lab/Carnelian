@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use crate::check::checker::Checker;
+use crate::check::special::abilities::told_apart;
 use crate::program::{is_public, Ask, Lacking, Param, Program};
 use crate::source::Span;
 use crate::stdlib::Direction;
@@ -41,7 +42,7 @@ impl Checker {
                 parts.iter().for_each(|part| self.copies_when_compared(part, span, seen));
             }
 
-            Type::Class(name, args) if !args.is_empty() && seen.insert(ty.to_string()) => {
+            Type::Class(name, args) if !args.is_empty() && seen.insert(told_apart(ty)) => {
                 if self.says(name).equal {
                     let key = (Some(name.path.clone()), "__eq__".to_owned());
                     return self.copies_receiver(&key, args, span);

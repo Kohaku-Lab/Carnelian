@@ -12,7 +12,7 @@ use crate::layout;
 use crate::program::{self, is_public, Param};
 use crate::source::Span;
 use crate::types::rust::{choose, RustKind};
-use crate::types::{in_file, short, Type};
+use crate::types::{in_file, short, Type, TypeParam};
 
 impl File<'_> {
     /// An object and its methods. Error classes are values without a handle.
@@ -243,13 +243,21 @@ pub(super) fn derives(explicit: &[String], equal: bool, copy: bool) -> Vec<Strin
     can
 }
 
-/// Optional links to another instance of this class, rather than another member of a cycle.
+/// Optional links to another instance of this class, rather than another member of a cycle. One with other types in
+/// place of the open ones is another type in Rust.
 pub(super) fn recursive_fields(one: &program::Class) -> Vec<String> {
+    let is_open =
+        |(ty, param): (&Type, &TypeParam)| matches!(ty, Type::Param(one) if one.name == param.name);
+    let is_same = |ty: &Type| match ty {
+        Type::Class(name, args) => {
+            name.path == one.name.path && args.iter().zip(&one.generics).all(is_open)
+        }
+        _ => false,
+    };
+
     one.fields
         .iter()
-        .filter(|f| {
-            !f.boxed && matches!(&f.ty, Type::Maybe(inner) if inner.key() == Some(&one.name.path))
-        })
+        .filter(|f| !f.boxed && matches!(&f.ty, Type::Maybe(inner) if is_same(inner)))
         .map(|f| layout::field_name(&f.name))
         .collect()
 }

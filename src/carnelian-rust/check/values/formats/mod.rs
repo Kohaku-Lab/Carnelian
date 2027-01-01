@@ -9,6 +9,7 @@ mod templates;
 use std::collections::HashSet;
 
 use crate::check::checker::Checker;
+use crate::check::special::told_apart;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{is_public, Ask, Expr, ExprKind, Piece, Spec};
 use crate::source::Span;
@@ -107,9 +108,9 @@ impl Checker {
                 self.shows(key, errors, seen) && self.shows(value, errors, seen)
             }
             Type::Class(name, _) if name.path == Type::TEMPLATE => false,
-            Type::Class(name, _) if self.says(name).repr || seen.contains(&name.path) => true,
+            Type::Class(name, _) if self.says(name).repr || seen.contains(&told_apart(ty)) => true,
             Type::Class(name, _) => {
-                seen.push(name.path.clone());
+                seen.push(told_apart(ty));
 
                 let head = self.heads.get(&name.path);
                 let generic_near =

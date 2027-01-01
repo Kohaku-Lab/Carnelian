@@ -65,3 +65,15 @@ main.crn:60:12: type: `<` cannot compare T and T
 60 |     return a < b
    |            ^^^^^
    = say that it can: [T: Ordered]
+
+main.crn:69:12: type: `==` cannot compare Node[A, B] and Node[A, B]
+   |
+69 |     return a == b
+   |            ^^^^^^
+   = say that it can: [B: Equal]
+
+main.crn:73:15: type: Node[A, B] is not written as text
+   |
+73 |     return f"{a}"
+   |               ^
+   = say how in its class: def __repr__(self) -> str:

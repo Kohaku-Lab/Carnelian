@@ -56,6 +56,7 @@ impl Checker {
         self.projections_of_inputs = module.items.iter().filter_map(projected_input).collect();
         self.mark_boxed_fields(module, &mut heads);
         self.refuse_endless(module);
+        self.refuse_growing(module);
         self.what_types_have(module);
         for (item, head) in module.items.iter().zip(&heads) {
             self.for_python(item, head.as_ref());

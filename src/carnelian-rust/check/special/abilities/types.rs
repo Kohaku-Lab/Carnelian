@@ -1,7 +1,7 @@
 //! What a type can do because of its methods and of what it holds.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::check::checker::Checker;
 use crate::check::crates::Taken;
@@ -71,14 +71,15 @@ impl Checker {
 
             Type::Class(..) | Type::Enum(_) => {
                 let name = ty.key().unwrap_or_default().to_owned();
-                if seen.contains(&name) || self.says(&name).equal {
+                let apart = told_apart(ty);
+                if seen.contains(&apart) || self.says(&name).equal {
                     return true;
                 }
 
                 if self.errors.contains(&name) {
                     return false;
                 }
-                seen.push(name.clone());
+                seen.push(apart);
 
                 let fields = self.heads.get(&name).into_iter().flat_map(|head| &head.params);
                 let heads = self.variants.get(&name).into_iter().flatten();
@@ -277,4 +278,23 @@ impl Checker {
             self.wrong_type(method.name.span, message, "add what it does below", write);
         }
     }
+}
+
+/// The name of a class or an enum, with what decides what each of its type arguments can do: the open types in it, the
+/// functions and the types of crates. There are only so many of these, however often a class leads back to itself.
+pub fn told_apart(ty: &Type) -> String {
+    let name = ty.key().unwrap_or_default();
+    let Type::Class(_, args) = ty else { return name.to_owned() };
+
+    let parts = args.iter().map(|ty| {
+        let names = RefCell::new(BTreeSet::new());
+        ty.has(&|part| {
+            if matches!(part, Type::Param(_) | Type::Function(_) | Type::Rust(_)) {
+                names.borrow_mut().insert(part.to_string());
+            }
+            false
+        });
+        names.into_inner().into_iter().collect::<Vec<_>>().join(" ")
+    });
+    format!("{name}[{}]", parts.collect::<Vec<_>>().join(", "))
 }
