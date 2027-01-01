@@ -6,7 +6,7 @@ use crate::imports::Apis;
 use crate::program::Program;
 use crate::source::SourceFile;
 use crate::syntax::parse;
-use crate::types::Type;
+use crate::types::{Foreign, Type};
 
 /// Two kinds of an animal, and a class with a field for each way to have one.
 const FAMILY: &str = concat!(
@@ -120,6 +120,29 @@ fn nobody_knows_what_a_class_of_another_file_adds() {
     let alone = family(&[]);
     let reach = Reach::new(&alone);
     assert!(!reach.hides(&stone) && !reach.has_methods(&stone) && !reach.runs_at_its_end(&stone));
+}
+
+#[test]
+fn a_copy_from_a_crate_cannot_run_code_when_replaced() {
+    let reach = Reach::new(&Program::default());
+    let guard = Type::Rust(Box::new(Foreign {
+        path: "shop::Guard".into(),
+        is_clone: true,
+        ..Foreign::default()
+    }));
+    assert!(reach.runs_at_its_end(&guard));
+
+    let id = Type::Rust(Box::new(Foreign {
+        path: "shop::Id".into(),
+        args: vec![guard.clone()],
+        is_copy: true,
+        is_clone: true,
+        ..Foreign::default()
+    }));
+
+    assert!(!reach.runs_at_its_end(&id));
+    assert!(!reach.runs_at_its_end(&Type::List(Box::new(id.clone()))));
+    assert!(reach.runs_at_its_end(&Type::Tuple(vec![id, guard])));
 }
 
 #[test]

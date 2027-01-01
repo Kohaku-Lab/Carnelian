@@ -236,8 +236,13 @@ impl Reach {
             let ty = object(&ty).clone();
             if !seen.contains(&ty) {
                 if let (true, Type::Rust(one)) = (dropping, &ty) {
+                    // A Copy value runs no destructor, including through its type arguments.
+                    if one.is_copy {
+                        continue;
+                    }
                     open.extend(one.args.iter().cloned());
                 }
+
                 open.extend(self.inside(&ty));
                 seen.push(ty);
             }
