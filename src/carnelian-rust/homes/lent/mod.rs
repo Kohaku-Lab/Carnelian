@@ -58,10 +58,13 @@ pub fn wrong(
     let twice = bodies.iter().flat_map(|(_, body)| twice::twice(body, reach, summaries));
     let mixed = places::mixed(program, bodies, reach, lends);
     let shown = bodies.iter().flat_map(|(_, body)| showing::kept(program, body, lends));
+    let originals = views::originals::wrong(program, bodies, reach, summaries);
+
     views
         .chain(twice)
         .chain(mixed)
         .chain(shown)
+        .chain(originals)
         .chain(waiting::waits(bodies, reach, summaries))
         .collect()
 }

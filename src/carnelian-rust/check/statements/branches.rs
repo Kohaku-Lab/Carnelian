@@ -72,8 +72,25 @@ impl Checker {
         let start = self.state.clone();
         let (body, first) = self.way(&start, |checker| {
             checker.assume(asked, true);
-            checker.block(body)
+            let Some(here) = body.last() else { return checker.block(body) };
+            let returning = matches!(here.kind, tree::StmtKind::Return(_));
+            let end = otherwise.last().or_else(|| others.last()?.1.last());
+
+            // A return skips the rest of the function, but never a pending cleanup.
+            let until = match end {
+                _ if returning && checker.tries.is_empty() && checker.sealed.is_none() => {
+                    usize::MAX
+                }
+                Some(last) => last.span.end,
+                None => return checker.block(body),
+            };
+
+            checker.other_arms.push(here.span.end..until);
+            let lines = checker.block(body);
+            checker.other_arms.pop();
+            lines
         });
+
         let (otherwise, second) = self.way(&start, |checker| {
             checker.assume(asked, false);
 

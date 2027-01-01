@@ -41,6 +41,7 @@ pub fn check(
     let module = &tree::Module { items, ..module.clone() };
     let mut program = checker.settle_bodies(module);
 
+    checker.note_originals(&mut program);
     checker.check_initializers(&program);
     checker.async_functions(&program);
     checker.python_threads(&mut program);
@@ -72,8 +73,10 @@ impl Checker {
             self.found.truncate(found);
             self.given_none.truncate(given);
 
+            self.needed_whole.clear();
             let mut program = self.bodies(module, &heads);
-            let refined = self.handler_heads(module, &mut heads);
+            let refined =
+                self.handler_heads(module, &mut heads) || self.transfer_heads(module, &mut heads);
             if !refined && !self.closing_errors(&mut program) && self.known() == known {
                 return program;
             }

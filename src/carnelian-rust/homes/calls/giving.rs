@@ -48,7 +48,8 @@ impl Summary {
 
     /// Notes that these are in a parameter afterwards.
     pub fn keeps(&mut self, into: Slot, owned: &Owned) {
-        if owned.is_nobodys() {
+        // A local endpoint may also leave as the result. Its new owner matters then.
+        if owned.is_nobodys() && owned.endpoints.is_empty() {
             return;
         }
         self.keeps.entry(into).or_default().takes_in(owned);
@@ -100,10 +101,10 @@ impl Flow<'_> {
     pub fn call(&mut self, into: Option<Slot>, does: &Does, args: &[Slot]) {
         self.moves_by(does, args, into);
         let mut gives = match does.itself() {
-            Does::Function { name, changes, .. } => self.of_program(name, changes, args),
+            Does::Function { name, changes, .. } => self.of_program(into, name, changes, args),
             Does::Method { class, name, changes, .. }
             | Does::Static { class, name, changes, .. } => {
-                self.of_program(&format!("{class}.{name}"), changes, args)
+                self.of_program(into, &format!("{class}.{name}"), changes, args)
             }
 
             Does::Crate(call) => self.of_crate(into, call, args),

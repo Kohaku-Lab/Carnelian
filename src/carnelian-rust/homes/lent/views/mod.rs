@@ -1,6 +1,7 @@
 //! What a function only borrows stays with whoever lent it.
 
 pub mod identity;
+pub mod originals;
 mod sequences;
 
 use crate::diagnostics::{Diagnostic, Kind};

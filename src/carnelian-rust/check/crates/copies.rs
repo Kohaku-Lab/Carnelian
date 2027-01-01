@@ -1,7 +1,11 @@
-//! Values of crates that nobody can copy.
+//! Passing the original to a crate, directly or through another function.
 
-use crate::check::checker::Checker;
-use crate::program::{Expr, ExprKind, RustCall};
+use std::collections::BTreeMap;
+
+use crate::check::checker::{Checker, Head};
+use crate::diagnostics::Kind;
+use crate::program::{Expr, ExprKind, Mode, Program, Role, RustCall};
+use crate::syntax::tree::{Item, Module};
 use crate::types::Type;
 
 impl Checker {
@@ -15,17 +19,91 @@ impl Checker {
     /// Checks the concrete arguments and receiver whose data leave their handles.
     pub(super) fn check_transfers(&mut self, call: &RustCall, end: usize) {
         for (at, input) in call.of.iter().chain(&call.args).enumerate() {
-            if !call.consumes_object(at, input) {
+            let object = call.consumes_object(at, input);
+            let taken = matches!(input.kind, ExprKind::Own(_) | ExprKind::Give(_));
+            if !(object || taken && self.never_copied(&input.ty).is_some()) {
                 continue;
             }
-            let mut value = input;
-            while let ExprKind::Give(inner) | ExprKind::Own(inner) | ExprKind::Some(inner) =
-                &value.kind
-            {
-                value = inner;
-            }
-            if value.is_place() {
+            let value = original(input);
+            if object && value.is_place() {
                 self.require_transfer(value, end, &value.ty.to_string());
+            }
+            self.needs_original(value, call.written());
+        }
+    }
+
+    /// Only a whole, ordinary parameter can also ask its caller for the original.
+    fn needs_original(&mut self, value: &Expr, cause: &str) {
+        let value = match &value.kind {
+            ExprKind::Known(inner) => inner.as_ref(),
+            _ => value,
+        };
+        let ExprKind::Local(root) = value.kind else { return };
+        let var = &self.vars[root];
+        let eligible = var.role == Role::Param(Mode::Read) && !var.is_view;
+        if eligible && matches!(var.ty.bare(), Type::Rust(one) if !one.is_copy) {
+            self.needed_whole.entry(var.site).or_insert_with(|| cause.to_owned());
+        }
+    }
+
+    /// A call elsewhere needs the same value as the final crate call, even for a type with `Clone`.
+    pub fn forwarded_original(&mut self, input: &Expr, before: usize, cause: &str) {
+        let value = original(input);
+        self.needs_original(value, cause);
+        if self.never_copied(&value.ty).is_none() {
+            self.require_transfer(value, input.span.end, &value.ty.to_string());
+        }
+        for wrong in &mut self.found[before..] {
+            if wrong.span == value.span && wrong.kind == Kind::Type {
+                wrong.message.push_str(&format!("; `{cause}` needs the original"));
+            }
+        }
+    }
+
+    /// Refine the same signatures used to check callers, export names and generate Rust.
+    pub fn transfer_heads(&mut self, module: &Module, heads: &mut [Option<Head>]) -> bool {
+        if self.needed_whole.is_empty() {
+            return false;
+        }
+        let mut changed = false;
+
+        for (item, head) in module.items.iter().zip(heads) {
+            let (Item::Function(one), Some(head)) = (item, head) else { continue };
+            if one.exported.is_some() || !one.decorators.is_empty() {
+                continue;
+            }
+            if refine(head, &self.needed_whole) {
+                self.heads.insert(one.name.text.clone(), head.clone());
+                changed = true;
+            }
+        }
+
+        for ((owner, name), head) in &mut self.methods {
+            if self.declared.contains(owner)
+                && !self.parents.contains_key(owner)
+                && !self.parents.values().any(|parent| parent == owner)
+                && !self.kept.contains_key(owner)
+                && name != "__init__"
+                && head.rust_contract.is_none()
+            {
+                changed |= refine(head, &self.needed_whole);
+            }
+        }
+        changed
+    }
+
+    /// Record the contract of local and imported calls, with the receiver counted as input zero.
+    pub fn note_originals(&self, program: &mut Program) {
+        for (name, head) in &self.heads {
+            if !head.taken_by.is_empty() {
+                program.originals.insert(name.clone(), head.taken_by.clone());
+            }
+        }
+        for ((owner, name), head) in &self.methods {
+            if !head.taken_by.is_empty() {
+                let first = usize::from(head.receiver.is_some());
+                let args = head.taken_by.iter().map(|(at, why)| (at + first, why.clone()));
+                program.originals.insert(format!("{owner}.{name}"), args.collect());
             }
         }
     }
@@ -38,4 +116,26 @@ impl Checker {
             _ => None,
         }
     }
+}
+
+/// The place supplied by the caller before adapting it to the parameter type.
+fn original(mut value: &Expr) -> &Expr {
+    while let ExprKind::Give(inner) | ExprKind::Own(inner) | ExprKind::Some(inner) = &value.kind {
+        value = inner;
+    }
+    value
+}
+
+/// A parameter changes direction at most once, including in a recursive group.
+fn refine(head: &mut Head, needed: &BTreeMap<usize, String>) -> bool {
+    let mut changed = false;
+    for (at, param) in head.params.iter_mut().enumerate() {
+        let Some(cause) = param.span.and_then(|span| needed.get(&span.start)) else { continue };
+        if param.mode == Mode::Read && !param.is_view && param.default.is_none() {
+            param.mode = Mode::Take;
+            head.taken_by.insert(at, cause.clone());
+            changed = true;
+        }
+    }
+    changed
 }

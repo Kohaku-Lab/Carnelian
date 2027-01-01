@@ -64,7 +64,11 @@ impl Checker {
             };
 
             let param = &head.params[at];
+            let before = self.found.len();
             let value = self.argument(key, param, &mut choice, &arg.value);
+            if let Some(cause) = head.taken_by.get(&at) {
+                self.forwarded_original(&value, before, cause);
+            }
             self.callback_argument(key, param, &value);
             order.push((written, at));
             if given[at].replace(value).is_some() {
@@ -250,20 +254,15 @@ impl Checker {
     }
 
     /// Saves the argument's value in source order, leaving the loan or transfer at the call.
-    pub(super) fn save_argument(
-        &mut self,
-        name: &str,
-        arg: &mut Expr,
-        reads: bool,
-    ) -> (VarId, Expr) {
+    pub(super) fn save_argument(&mut self, id: &str, arg: &mut Expr, read: bool) -> (VarId, Expr) {
         let value = match &mut arg.kind {
             ExprKind::Lend(inner) if matches!(arg.ty, Type::Iterator(_)) => inner.as_mut(),
             ExprKind::Give(inner) | ExprKind::Own(inner) | ExprKind::View(inner) => inner.as_mut(),
             _ => arg,
         };
-        let var = self.variable(name, value.ty.clone(), Role::Waiting, value.span);
+        let var = self.variable(id, value.ty.clone(), Role::Waiting, value.span);
         let value = std::mem::replace(value, self.local(var, value.span));
-        let value = if reads { snapshot(value) } else { value };
+        let value = if read { snapshot(value) } else { value };
         (var, value)
     }
 

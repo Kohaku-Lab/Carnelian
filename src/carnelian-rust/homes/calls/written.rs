@@ -8,7 +8,13 @@ use crate::types::Type;
 
 impl Flow<'_> {
     /// A call of a function of the program.
-    pub(super) fn of_program(&mut self, name: &str, changes: &[usize], args: &[Slot]) -> Owned {
+    pub(super) fn of_program(
+        &mut self,
+        result: Option<Slot>,
+        name: &str,
+        changes: &[usize],
+        args: &[Slot],
+    ) -> Owned {
         let Some(summary) = self.summaries.get(name).cloned() else {
             changes.iter().for_each(|at| self.changes(args[*at]));
             return Owned::default();
@@ -19,15 +25,26 @@ impl Flow<'_> {
         }
         self.changes_by_values(&summary, args);
 
-        let kept =
-            summary.keeps.iter().map(|(into, owned)| (*into, self.here(&summary, owned, args)));
-        let kept: Vec<(usize, Owned)> = kept.collect();
-        let gives = self.here(&summary, &summary.gives, args);
+        let mut gives = self.here(&summary, &summary.gives, args);
+        let mut kept = Vec::new();
+        for (&into, owned) in &summary.keeps {
+            let Some(&arg) = args.get(into) else { continue };
+            let mut value = self.here(&summary, owned, args);
 
-        for (into, owned) in kept {
-            if let Some(arg) = args.get(into) {
-                self.takes_in(*arg, &owned);
+            // The callee's local slot number is meaningless here. The result is our name for it.
+            let returns =
+                |i: &Slot| *i >= summary.takes.len() && summary.gives.endpoints.contains(i);
+            if let Some(slot) = result.filter(|_| owned.endpoints.iter().any(returns)) {
+                value.endpoints.push(slot);
+                if !gives.endpoints.contains(&slot) {
+                    gives.endpoints.push(slot);
+                }
             }
+            kept.push((arg, value));
+        }
+
+        for (arg, owned) in kept {
+            self.takes_in(arg, &owned);
         }
         gives
     }
@@ -47,7 +64,8 @@ impl Flow<'_> {
     /// What a function says about its parameters, for what it is given here.
     fn here(&self, summary: &Summary, owned: &Owned, args: &[Slot]) -> Owned {
         let mut here = Owned::default();
-        for &arg in owned.endpoints.iter().filter_map(|&i| args.get(i)) {
+        let params = &args[..args.len().min(summary.takes.len())];
+        for &arg in owned.endpoints.iter().filter_map(|&i| params.get(i)) {
             here.also(&self.of(arg));
         }
 

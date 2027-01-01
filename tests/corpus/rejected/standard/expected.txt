@@ -32,11 +32,13 @@ main.crn:26:17: error: this may raise `IoError`, and nothing says what happens t
    = use another value instead:  File.open(path) fallback ...
    = end the program there:      File.open(path) or stop
 
-main.crn:32:27: type: this uses up the `File`, which belongs to somebody else
+main.crn:32:17: error: this may raise `IoError`, and nothing says what happens then
    |
 32 |     for byte in BufReader(file).bytes():
-   |                           ^^^^
-   = ask the caller for the thing itself: it: own File
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^
+   = pass it on to the caller:   BufReader(file).bytes() or raise
+   = raise an error of your own: BufReader(file).bytes() or raise SomeError(...)
+   = end the program there:      BufReader(file).bytes() or stop
 
 main.crn:38:12: type: nothing here says what `K` of `HashMap` is
    |
