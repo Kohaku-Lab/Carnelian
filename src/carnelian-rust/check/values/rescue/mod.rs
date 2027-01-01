@@ -294,9 +294,3 @@ fn is_word(value: &tree::Expr, word: &str) -> bool {
         _ => false,
     }
 }
-
-/// Names in words.
-fn list(names: &[String]) -> String {
-    let names: Vec<String> = names.iter().map(|name| format!("`{}`", said(name))).collect();
-    names.join(" or ")
-}
