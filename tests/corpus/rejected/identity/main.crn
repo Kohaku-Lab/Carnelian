@@ -1,0 +1,28 @@
+"""What is a value and what has only borrowed contents cannot be asked for an identity."""
+
+
+class Row:
+    n: int
+
+
+class Other:
+    n: int
+
+
+def unknown[T](a: T, b: T) -> bool:
+    return a is b
+
+
+def borrowed(a: view Row, b: Row) -> bool:
+    return a is b
+
+
+def through(rows: view list[own Row]) -> bool:
+    first = rows[0]
+    return first is rows[1]
+
+
+def main():
+    ready = True
+    print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
+    print((1, 2) is (1, 2), Row(1) is Other(1))

@@ -125,7 +125,6 @@ impl Checker {
                 .and_then(|wanted| self.callable_as_closure(value, wanted))
                 .unwrap_or_else(|| self.name(name, span)),
             tree::ExprKind::None => self.nothing(wanted),
-            tree::ExprKind::IsNone { of, is_not } => self.is_none(of, *is_not),
 
             tree::ExprKind::Negate(inner) => self.negated(inner, span, inside),
             tree::ExprKind::Binary { op, left, right } => {

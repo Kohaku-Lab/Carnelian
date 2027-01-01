@@ -133,7 +133,6 @@ pub fn binding(condition: &mut Expr) -> Option<Stmt> {
         ExprKind::Bind { name, value } => (name.clone(), (**value).clone()),
         ExprKind::Not(one) | ExprKind::Negate(one) => return binding(one),
         ExprKind::Compare { first, rest: _ } => return binding(first),
-        ExprKind::IsNone { of, is_not: _ } => return binding(of),
         ExprKind::Logic { left, right: _, op: _ } | ExprKind::Binary { left, right: _, op: _ } => {
             return binding(left)
         }

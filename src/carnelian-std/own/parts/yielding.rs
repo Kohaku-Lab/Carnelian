@@ -107,12 +107,6 @@ impl Trail<'_> {
         (self.names.map_or(0, |names| std::ptr::from_ref(names).addr()), self.here)
     }
 
-    /// Whether both stand for the same part of the same thing.
-    pub(in crate::own) fn is_at(self, other: Self) -> bool {
-        let is_same = |names: &super::Names| names.all.borrow().is_same(self.here, other.here);
-        self.spot().0 == other.spot().0 && self.names().is_some_and(is_same)
-    }
-
     /// Notes an object of Python that stands for this part. The thing knows all of them, whoever found it.
     pub(in crate::own) fn note(self, cell: Weak<dyn Ends>) {
         let Some(names) = self.names() else { return };

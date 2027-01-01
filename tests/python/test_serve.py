@@ -255,9 +255,9 @@ def g() raise A:
             True,
         ),
         (
-            "compare the values",
+            "test the bool",
             "def f(ok: bool) -> bool:\n    return ok is not True\n",
-            "def f(ok: bool) -> bool:\n    return ok != True\n",
+            "def f(ok: bool) -> bool:\n    return not (ok)\n",
             True,
         ),
         (
@@ -319,8 +319,8 @@ def g() raise A:
         ),
         (
             "compare the values",
-            "def f(a: list[int], b: list[int]) -> bool:\n    return a is b\n",
-            "def f(a: list[int], b: list[int]) -> bool:\n    return a == b\n",
+            "def f(a: str, b: str) -> bool:\n    return a is b\n",
+            "def f(a: str, b: str) -> bool:\n    return a == b\n",
             False,
         ),
         (

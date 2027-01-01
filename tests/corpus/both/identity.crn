@@ -1,0 +1,65 @@
+# Two names for the same object, not two equal values.
+
+
+class Row:
+    n: int
+
+    def __eq__(self, other: Row) -> bool:
+        return False
+
+
+class Detail(Row):
+    title: str
+
+
+class Empty:
+    pass
+
+
+def seen(x: Row) -> Row | None:
+    print(x.n)
+    return x
+
+
+def pair(x: Row | None, y: Row | None) -> bool:
+    return x is y
+
+
+def same_items(rows: view list[Row]) -> bool:
+    return rows[0] is rows[1]
+
+
+def same_empty(a: Empty, b: Empty) -> bool:
+    return a is b
+
+
+def main():
+    x = Row(2)
+    y = x
+    print(x is y, x == y, x is not Row(2), x is clone(x))
+    print(pair(x, x), pair(None, None), pair(x, None), pair(None, x))
+    print(x is seen(y) is not None, x is Row(3) is seen(y))
+    child = Detail(1, "tea")
+    parent: Row = child
+    print(child is parent, parent is child, parent is not Row(1))
+
+    rows = [x, y]
+    copy = clone(rows)
+    print(rows is rows, rows is copy, same_items(rows), copy[0] is x)
+    by_key = {"a": x}
+    print(by_key is clone(by_key), x is by_key.get("a"), by_key.get("z") is by_key.get("q"))
+    numbers = {1, 2}
+    print(numbers is numbers, numbers is not clone(numbers))
+
+    items: list[own Empty] = [Empty(), Empty()]
+    first = items[0]
+    print(first is items[0], first is not items[1], items[1] is items[1])
+    print(same_empty(first, items[0]), same_empty(first, items[1]))
+    other = Empty()
+    print(same_empty(other, other), same_empty(other, Empty()))
+    f = lambda: 1
+    g = f
+    print(f is g, f is clone(f))
+    iterator = (n for n in range(2))
+    alias = iterator
+    print(iterator is alias, next(alias, -1), next(iterator, -1))

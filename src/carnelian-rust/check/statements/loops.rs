@@ -192,6 +192,7 @@ impl Checker {
         let (ty, value) = (self.vars[var].ty.clone(), self.local(var, name.span));
 
         let var = self.variable(&name.text, ty, Role::Local, name.span);
+        self.vars[var].content_only = self.only_content(&value);
         self.name_var(name, var);
         StmtKind::Set { var, value, is_first: true }
     }

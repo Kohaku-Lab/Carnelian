@@ -147,6 +147,7 @@ fn negate(first: &Type) -> Contract {
 fn compared(sign: Comparison) -> Contract {
     let comparison = Contract::of("{compare}");
     match sign {
+        Comparison::Is | Comparison::IsNot => comparison,
         Comparison::Equal | Comparison::Differs => comparison.runs(&[Runs::Equals]),
         Comparison::In | Comparison::NotIn => comparison.runs(&[Runs::Equals, Runs::Hashes]),
         _ => comparison.runs(&[Runs::Equals, Runs::Orders]),

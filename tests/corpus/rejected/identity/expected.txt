@@ -1,0 +1,51 @@
+main.crn:13:12: type: T could be a number or text, which have no identity
+   |
+13 |     return a is b
+   |            ^^^^^^
+
+main.crn:17:12: type: a `view` borrows the contents, not the identity
+   |
+17 |     return a is b
+   |            ^
+   = take the object: leave out `view`
+
+main.crn:22:12: type: a `view` borrows the contents, not the identity
+   |
+22 |     return first is rows[1]
+   |            ^^^^^
+   = take the object: leave out `view`
+
+main.crn:27:11: type: bool has no identity
+   |
+27 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
+   |           ^^^^^^^^^^^^^
+   = test the bool: ready
+
+main.crn:27:26: type: int has no identity
+   |
+27 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
+   |                          ^^^^^^
+   = compare the values: ==
+
+main.crn:27:34: type: str has no identity
+   |
+27 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
+   |                                  ^^^^^^^^^^^^^^
+   = compare the values: !=
+
+main.crn:27:50: type: bytes has no identity
+   |
+27 |     print(ready is True, 1 is 1, "a" is not "b", b"a" is b"a")
+   |                                                  ^^^^^^^^^^^^
+   = compare the values: ==
+
+main.crn:28:11: type: tuple[int, int] has no identity
+   |
+28 |     print((1, 2) is (1, 2), Row(1) is Other(1))
+   |           ^^^^^^^^^^^^^^^^
+   = compare the values: ==
+
+main.crn:28:29: type: Row and Other cannot be the same object
+   |
+28 |     print((1, 2) is (1, 2), Row(1) is Other(1))
+   |                             ^^^^^^^^^^^^^^^^^^

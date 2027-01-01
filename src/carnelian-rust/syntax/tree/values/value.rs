@@ -65,11 +65,6 @@ pub enum ExprKind {
         first: Box<Expr>,
         rest: Vec<(Comparison, Expr)>,
     },
-    /// `of is None`, or `of is not None`
-    IsNone {
-        of: Box<Expr>,
-        is_not: bool,
-    },
     /// `yes if condition else no`
     Choice {
         condition: Box<Expr>,

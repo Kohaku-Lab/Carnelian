@@ -1,5 +1,25 @@
 # Names, types and numbers
 
+## Identity
+
+`a is b` asks whether both refer to the same object. It never calls `__eq__`. `is not` gives the opposite answer.
+Classes, lists, dicts, sets, iterators and stored functions have identity. A subclass and its parent can name the same object.
+
+```python
+a = [1]
+b = a
+print(a is b, a is [1], a is clone(a))  # True False False
+```
+
+`clone` gives a new list but keeps the same function. An iterator cannot be cloned.
+In `a is b is not None`, the middle expression runs once and the second comparison runs only if the first holds.
+Two absent values compare identical; an absent and a present value never do. `x is None` works for any optional type.
+
+Numbers, bools, text, bytes, tuples, enums and errors are values. Compare their contents instead. An open type `T` or a
+crate type does not guarantee identity. A `view` parameter borrows contents only, but a shared object in a borrowed list
+has its own identity. For an item stored as `own`, a name still denotes its [place](sharing.md); moving that item can stop
+an operation before the comparison.
+
 ## Names and types
 
 A name keeps its type. `cups = 3` infers `int`; `price: float = 3` converts the integer to `3.0`.

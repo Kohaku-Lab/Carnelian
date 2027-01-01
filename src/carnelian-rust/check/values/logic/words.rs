@@ -11,13 +11,16 @@ use crate::types::Type;
 
 impl Checker {
     /// `of is None`, or `of is not None`.
-    pub fn is_none(&mut self, of: &tree::Expr, is_not: bool) -> (ExprKind, Type) {
-        let of = match self.value(of) {
+    pub fn is_none(&mut self, of: Expr, is_not: bool) -> (ExprKind, Type) {
+        let of = match of {
             Expr { kind: ExprKind::Known(inner), .. } => *inner,
             of => of,
         };
 
         match &of.ty {
+            Type::None if matches!(of.kind, ExprKind::Nothing) => {
+                (ExprKind::Bool(!is_not), Type::Bool)
+            }
             Type::Maybe(_) => (ExprKind::IsNone { of: Box::new(of), is_not }, Type::Bool),
             Type::None if matches!(of.kind, ExprKind::Local(_) | ExprKind::Part { .. }) => self
                 .once("part", of, |_, part| Expr {

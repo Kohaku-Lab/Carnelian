@@ -102,6 +102,10 @@ impl Checker {
             self.callback_issues.insert(name.span.start, errors);
         }
         let line = self.bind_value(name, before, ty, value);
+        if let StmtKind::Set { var, value, .. } = &line {
+            self.vars[*var].content_only |= self.only_content(value);
+        }
+
         self.gets(&name.text, has_value);
         if let Some(tag) = tag {
             if let Some(place) = self.place_of(&name.text, true) {

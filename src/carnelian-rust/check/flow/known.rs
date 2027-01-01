@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::flow::KnownPlace;
-use crate::program::{self, ExprKind as Checked, Logic, VarId};
+use crate::program::{self, Comparison, ExprKind as Checked, Logic, VarId};
 use crate::syntax::tree::{Expr, ExprKind};
 use crate::types::Type;
 
@@ -24,7 +24,10 @@ impl Checker {
     /// Notes what is known where `condition` holds, or where it does not.
     pub fn assume(&mut self, condition: &Expr, holds: bool) {
         match &condition.kind {
-            ExprKind::IsNone { of, is_not } if *is_not == holds => self.has_value(of),
+            ExprKind::Compare { first, rest } if holds || rest.len() == 1 => {
+                self.presence(first, rest, holds);
+            }
+
             ExprKind::Call { callee, args } if self.checks_type(callee) => {
                 if let [value, _] = args.as_slice() {
                     if let Some(place) = self.written_place(&value.value) {
@@ -60,6 +63,24 @@ impl Checker {
                 self.assume(right, holds);
             }
             _ => {}
+        }
+    }
+
+    /// A successful chain proves every step; a failed chain does not say which step failed.
+    fn presence(&mut self, first: &Expr, rest: &[(Comparison, Expr)], holds: bool) {
+        let mut left = first;
+        for (op, right) in rest {
+            if matches!(op, Comparison::Is | Comparison::IsNot)
+                && (*op == Comparison::IsNot) == holds
+            {
+                match (&left.kind, &right.kind) {
+                    (ExprKind::None, _) => self.has_value(right),
+                    (_, ExprKind::None) => self.has_value(left),
+                    _ => {}
+                }
+            }
+
+            left = right;
         }
     }
 

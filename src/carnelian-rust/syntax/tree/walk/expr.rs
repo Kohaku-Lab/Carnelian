@@ -21,10 +21,7 @@ pub fn visit_expr(expr: &mut Expr, visit: &mut impl VisitMut) {
         }
         ExprKind::Unpacked { dict: _, value } => visit_expr(value, visit),
 
-        ExprKind::Await(one)
-        | ExprKind::Negate(one)
-        | ExprKind::Not(one)
-        | ExprKind::IsNone { of: one, is_not: _ } => {
+        ExprKind::Await(one) | ExprKind::Negate(one) | ExprKind::Not(one) => {
             visit_expr(one, visit);
         }
 

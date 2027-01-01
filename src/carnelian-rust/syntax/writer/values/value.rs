@@ -38,7 +38,6 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::Not(_)
         | ExprKind::Logic { .. }
         | ExprKind::Compare { .. }
-        | ExprKind::IsNone { .. }
         | ExprKind::Choice { .. }
         | ExprKind::Rescue { .. } => logic(one, around),
 
