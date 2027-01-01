@@ -133,37 +133,26 @@ impl Plain<'_> {
         let Type::Maybe(element) = ty else { return self.no_rust("a Rust optional argument") };
         let usage = crate_use(item);
         let shared = !owned && has_handle(element);
-        let slice = matches!(**element, Type::Str | Type::Bytes)
-            || owned && matches!(item, Shape::Items(_));
+        let one = Expr::name("one");
 
         let source = match usage {
+            Use::Take if shared => {
+                let line = self.places.line(self.span);
+                return mapped(value, self.help(Helper::TakeShared, vec![one, line]));
+            }
             Use::Take | Use::Keep | Use::Reuse => value,
-            Use::Change if shared => value.receiver().method("as_ref", vec![]),
-            Use::Change => value.receiver().method("as_mut", vec![]),
-            Use::Look if ty.is_plain() => value,
-            Use::Look if slice => value.receiver().method("as_deref", vec![]),
-            Use::Look => value.receiver().method("as_ref", vec![]),
+            Use::Look if ty.is_plain() && !item.is_reference() => value,
+            _ => optional_borrow(value, shared, usage == Use::Change),
         };
 
-        let one = Expr::name("one");
-        if shared {
-            match usage {
-                Use::Change => {
-                    return mapped(source, one.method("borrow_mut", vec![]))
-                        .method("as_deref_mut", vec![])
-                }
-                Use::Look => {
-                    return mapped(source, one.method("borrow", vec![])).method("as_deref", vec![])
-                }
-
-                Use::Take => {
-                    let line = self.places.line(self.span);
-                    return mapped(source, self.help(Helper::TakeShared, vec![one, line]));
-                }
-                Use::Keep | Use::Reuse => {}
+        match item {
+            Shape::Seen(_) | Shape::OpenRef(_) => source,
+            Shape::Items(_) | Shape::Bytes => {
+                source.method("map", vec![Expr::name("Vec::as_slice")])
             }
+            Shape::Text => source.method("map", vec![Expr::name("String::as_str")]),
+            _ => mapped(source, self.outgoing(item, element, one)),
         }
-        mapped(source, self.outgoing(item, element, one))
     }
 
     /// A checked integer or fixed-size byte array at this call site.
@@ -206,6 +195,19 @@ impl Plain<'_> {
         let iter = value.receiver().method("iter", vec![]);
         mapped(iter, body).method("collect::<Vec<_>>", vec![])
     }
+}
+
+/// The reference to an optional value, whether stored directly or behind a handle.
+fn optional_borrow(value: Expr, shared: bool, changes: bool) -> Expr {
+    let method = if changes && !shared { "as_mut" } else { "as_ref" };
+    let source = value.receiver().method(method, vec![]);
+    if !shared {
+        return source;
+    }
+
+    let (borrow, view) =
+        if changes { ("borrow_mut", "as_deref_mut") } else { ("borrow", "as_deref") };
+    mapped(source, Expr::name("one").method(borrow, vec![])).method(view, vec![])
 }
 
 /// A stored function passed to a Rust callback parameter.

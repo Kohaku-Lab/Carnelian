@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::imports::rustdoc::aliases::types_of;
+use crate::imports::rustdoc::aliases::{resolved, types_of};
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::open::{converted, traits, view_bound, Scope, BYTE_LIKE};
 use crate::imports::rustdoc::shapes::shape;
@@ -145,7 +145,7 @@ pub fn input(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
 
     let bounds = ty.get("impl_trait").items();
     if bounds.is_empty() {
-        return shape(doc, ty, scope);
+        return concrete_input(doc, ty, scope);
     }
 
     let into = if let [one] = bounds {
@@ -172,6 +172,27 @@ pub fn input(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
     let name = format!("#{}", scope.open.len());
     scope.open.push(Open { name: name.clone(), traits, equalities });
     Ok(Shape::Open(name))
+}
+
+/// The input shape, including the exact referent inside an optional borrow.
+fn concrete_input(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
+    let input = shape(doc, ty, scope)?;
+    let Shape::Maybe(inner) = &input else { return Ok(input) };
+    if !matches!(**inner, Shape::Text | Shape::Bytes) {
+        return Ok(input);
+    }
+
+    let ty = resolved(doc, ty);
+    let parts = types_of(ty.get("resolved_path"));
+    let Some(part) = parts.first() else { return Ok(input) };
+    let part = resolved(doc, part);
+    let data = part.get("borrowed_ref").get("type");
+    match shape(doc, data, scope) {
+        Ok(one @ (Shape::OwnText | Shape::OwnBytes)) => {
+            Ok(Shape::Maybe(Box::new(Shape::Seen(Box::new(one)))))
+        }
+        _ => Ok(input),
+    }
 }
 
 /// The public BufMut trait and its definition in the bytes crate.
