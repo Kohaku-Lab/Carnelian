@@ -57,7 +57,8 @@ impl Session {
         if sql.contains('?') && has_parameter(&sql) {
             return Err(misplaced());
         }
-        let mut stmt = db.prepare_cached(&sql)?;
+        self.clear_denial();
+        let mut stmt = db.prepare_cached(&sql).map_err(|e| self.failure(e))?;
         if stmt.parameter_count() != query.values().len() {
             return Err(misplaced());
         }
@@ -85,7 +86,7 @@ impl Session {
         let mut stmt = self.prepare(query, false)?;
         let db = self.connection()?;
         let before = db.total_changes();
-        stmt.raw_execute()?;
+        stmt.raw_execute().map_err(|e| self.failure(e))?;
         Ok(if db.total_changes() == before { 0 } else { db.changes() as i64 })
     }
 }

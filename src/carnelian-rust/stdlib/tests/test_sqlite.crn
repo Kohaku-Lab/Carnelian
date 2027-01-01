@@ -28,6 +28,16 @@ def _bad(db: Database, sql: Template[any SqlValue | None]):
         assert error.message != ""
 
 
+def _denied(db: Database, sql: Template[any SqlValue | None], why: str):
+    """A refusal explains what to do without losing the SQLite error code."""
+    try:
+        db.execute(sql)
+        assert False, "expected an authorization failure"
+    except SqliteError as error:
+        assert error.code == 23
+        assert why in error.message
+
+
 def _bad_row(db: Database, sql: Template[any SqlValue | None]):
     """These queries do not give one integer per row."""
     try:
@@ -101,7 +111,9 @@ def _invalid(db: Database) raise SqliteError:
     _bad_row(db, t"select {nan}")
     _bad_row(db, t"select 1.5")
     _bad_row(db, t"select NULL")
-    _bad(db, t"begin")
+    _denied(db, t"begin", "with (db.transaction() or raise):")
+    _denied(db, t"COMMIT", "commit on success")
+    _denied(db, t"ROLLBACK", "roll back on error")
     _bad(db, t"end")
     _bad(db, t"rollback")
     _bad(db, t"pragma count_changes=on")
@@ -109,6 +121,13 @@ def _invalid(db: Database) raise SqliteError:
     db.execute(t"pragma user_version = 2") or raise
     assert (db.rows[int](t"pragma user_version") or raise) == [2]
     _bad(db, t"savepoint x")
+    assert (db.execute(t"PRAGMA foreign_keys = ON") or raise) == 0
+    db.execute(t"pragma main.FOREIGN_KEYS(TrUe)") or raise
+    db.execute(t"pragma foreign_keys=yes") or raise
+    db.execute(t"pragma foreign_keys=1") or raise
+    _denied(db, t"pragma foreign_keys=off", "always enforced")
+    _denied(db, t"pragma busy_timeout=4500", "timeout=")
+    _denied(db, t"pragma count_changes=on", "change count")
     _bad(db, t"PRAGMA foreign_keys=OFF; SELECT 1")
     assert (db.rows[int](t"PRAGMA foreign_keys") or raise) == [1]
     assert (db.rows[int](t"select count(*) from t") or raise) == [2]
