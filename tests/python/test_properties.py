@@ -1,15 +1,13 @@
 """Properties are fresh read-only method calls on either side of the Python boundary."""
 
 import ast
-import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 from crates import build_extension
 
-CLI = Path(sys.executable).with_name("carnelian.exe" if os.name == "nt" else "carnelian")
+CLI = [sys.executable, "-m", "carnelian"]
 
 
 SOURCE = """class Rect:
@@ -29,7 +27,7 @@ SOURCE = """class Rect:
 def command(tmp_path, code, mode="check"):
     path = tmp_path / "geometry.crn"
     path.write_text(code, encoding="utf-8")
-    return subprocess.run([CLI, mode, path], text=True, capture_output=True, encoding="utf-8")
+    return subprocess.run([*CLI, mode, path], text=True, capture_output=True, encoding="utf-8")
 
 
 def test_exported_getter_and_stub(tmp_path):
