@@ -101,7 +101,8 @@ def biggest(rows: list[list[int]]) -> list[int]:
 ```
 
 Read each `for` and `if` from left to right. Use braces for a set (`{len(w) for w in words}`) or a dict
-(`{w: len(w) for w in words}`). `sum`, `min`, `max`, `any` and `all` also accept a generator expression:
+(`{w: len(w) for w in words}`). `sum(xs, start=10)` adds the numbers in `xs` to 10. A starting value is
+evaluated after the source and before its first item. `sum`, `min`, `max`, `any` and `all` also accept a generator expression:
 `any(price < 100 for price in prices)`. `max(prices, default=0)` evaluates the default even for a nonempty list.
 
 A generator expression is an `Iterator[T]`. Save it, pass it to a function or return it:

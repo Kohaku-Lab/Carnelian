@@ -1,6 +1,7 @@
 //! Going through something: what is kept (`start`), the way to the next item, and the end (`release`).
 
 mod release;
+mod seeded;
 mod start;
 
 use crate::program::{Comparison, Each, Expr, Failing, Op};
@@ -84,7 +85,10 @@ impl Got {
 impl Writer {
     /// Does `inner` for each item that the conditions let through. It gets the number of the loop.
     pub fn each(&mut self, each: &Each, inner: &mut dyn FnMut(&mut Writer, usize)) {
-        let mut body = self.block(|writer| writer.go_through(each, inner));
+        let mut body = self.block(|writer| {
+            let walk = writer.start(&each.source);
+            writer.go_through(each, walk, inner);
+        });
         let loan = |l: &Line| matches!(&l.step, Step::Call { does: Does::Looks(_), .. });
         let has_loan = release::borrowed_iterator(&each.source) || body.iter().any(loan);
 
@@ -104,8 +108,7 @@ impl Writer {
     }
 
     /// The iterator and the loop that asks it for each item.
-    fn go_through(&mut self, each: &Each, inner: &mut dyn FnMut(&mut Writer, usize)) {
-        let walk = self.start(&each.source);
+    fn go_through(&mut self, each: &Each, walk: Walk, inner: &mut dyn FnMut(&mut Writer, usize)) {
         let cleanup = self.releases(&walk);
         self.closing += cleanup.len();
         let way = self.way();
@@ -233,13 +236,6 @@ impl Writer {
                 Got::One(into)
             }
         }
-    }
-
-    /// Adds one to a number, or takes one away.
-    fn moves(&mut self, number: Slot, op: Op) {
-        let one = self.int(1);
-        let next = self.call(Does::Compute(op), vec![number, one], Type::Int);
-        self.put(number, next);
     }
 
     /// The next item of a list, as long as the list has it.

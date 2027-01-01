@@ -17,11 +17,49 @@ pub fn says_no_type(value: &tree::Expr) -> bool {
     }
 }
 
-/// Optional trailing parameters of ordinary builtins, after the positional arguments.
-pub(super) fn optional(function: Function) -> Option<(&'static str, Type)> {
+/// How a function of the language is written.
+pub(super) fn written(function: Function) -> &'static str {
     match function {
-        Function::Round => Some(("ndigits", Type::Int)),
-        Function::Int => Some(("base", Type::Int)),
+        Function::Abs => "abs(x)",
+        Function::All => "all(x > 0 for x in xs)",
+        Function::Any => "any(x > 0 for x in xs)",
+        Function::Base('x') => "hex(integer)",
+        Function::Base('o') => "oct(integer)",
+        Function::Base(_) => "bin(integer)",
+        Function::Bool => "bool(x)",
+        Function::Dict => "dict(pairs)",
+        Function::Divmod => "divmod(a, b)",
+        Function::Pow => "pow(a, b)",
+
+        Function::Bytes => "bytes(xs)",
+        Function::Clone => "clone(x)",
+        Function::Float => "float(x)",
+        Function::Hash => "hash(x)",
+        Function::BigInt => "bigint(x)",
+        Function::Int => "int(x)",
+        Function::Len => "len(xs)",
+        Function::List => "list(xs)",
+
+        Function::Max => "max(xs)",
+        Function::Min => "min(xs)",
+        Function::ReadBytes => "read_bytes(path)",
+        Function::ReadText => "read_text(path)",
+        Function::Repr => "repr(x)",
+        Function::Round => "round(x)",
+        Function::Str => "str(x)",
+        Function::Sum => "sum(xs)",
+        Function::WriteBytes => "write_bytes(path, data)",
+        Function::WriteText => "write_text(path, text)",
+        _ => "print(x)",
+    }
+}
+
+/// Optional trailing parameters of ordinary builtins, after the positional arguments.
+pub(super) fn optional(function: Function) -> Option<(&'static str, Option<Type>)> {
+    match function {
+        Function::Round => Some(("ndigits", Some(Type::Int))),
+        Function::Int => Some(("base", Some(Type::Int))),
+        Function::Sum => Some(("start", None)),
         _ => None,
     }
 }

@@ -1,12 +1,19 @@
 //! What is kept to go through something.
 
-use crate::program::{Expr, ExprKind, Source};
+use crate::program::{Expr, ExprKind, Op, Source};
 use crate::steps::values::walks::Walk;
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Kind, Seen, Slot, Step};
 use crate::types::Type;
 
 impl Writer {
+    /// Adds one to a number, or takes one away.
+    pub(super) fn moves(&mut self, number: Slot, op: Op) {
+        let one = self.int(1);
+        let next = self.call(Does::Compute(op), vec![number, one], Type::Int);
+        self.put(number, next);
+    }
+
     /// Everything that is worked out before the first item.
     pub fn start<'a>(&mut self, source: &'a Source) -> Walk<'a> {
         match source {

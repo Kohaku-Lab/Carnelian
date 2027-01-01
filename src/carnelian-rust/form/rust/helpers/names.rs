@@ -160,6 +160,8 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::SubtractSet, "subtract_set"),
     (Helper::Sum, "sum"),
     (Helper::SumFloats, "sum_floats"),
+    (Helper::AddFloat, "add_float"),
+    (Helper::TotalFloat, "total_float"),
     (Helper::MoveAll, "move_all"),
     (Helper::Swap, "swap"),
     (Helper::TextCount, "text_count"),

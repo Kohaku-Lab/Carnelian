@@ -3,7 +3,7 @@
 use crate::program::{Comprehension, Expr, ExprKind, Test};
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Link, Make, Place, Slot, Step, Way};
-use crate::types::builtins::Method;
+use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
 impl Writer {
@@ -29,6 +29,9 @@ impl Writer {
                 into
             }
 
+            ExprKind::Builtin { function: Function::Sum, args } if args.len() == 2 => {
+                self.sum_from(&args[0], &args[1], &value.ty)
+            }
             ExprKind::Feed { of, items, method } => self.feed(of, items, *method),
             ExprKind::Spread(parts) => self.expanded(parts, &value.ty),
             ExprKind::Options { parts, reserved } => self.options(parts, reserved, &value.ty),

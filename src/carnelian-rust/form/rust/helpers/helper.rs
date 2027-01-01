@@ -240,6 +240,8 @@ pub enum Helper {
     Sum,
     /// Adds up floats.
     SumFloats,
+    AddFloat,
+    TotalFloat,
     /// Substring search and counting by character index.
     TextCount,
     TextFind,
