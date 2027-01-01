@@ -3,13 +3,13 @@
 use crate::backend::python::classes::class;
 use crate::backend::python::conversions;
 use crate::backend::python::enums::{class_of, enumeration};
-use crate::backend::python::errors::errors;
+use crate::backend::python::errors::{errors, filler};
 use crate::backend::python::functions::{function, needed};
 use crate::backend::python::handed;
 use crate::backend::python::pickling::Known;
 use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
-use crate::form::rust::{Binding, PyNear};
+use crate::form::rust::{Binding, PyEnum, PyNear};
 
 /// The table and the paths to each potentially repeated container.
 const OBJECTS: [&str; 3] = [
@@ -26,6 +26,8 @@ const NEAR_DATA: &str = include_str!("sources/near/data.rs");
 const DISTINCT: &str = include_str!("sources/distinct.rs");
 /// What every binding needs.
 const SUPPORT: &str = include_str!("sources/support.rs");
+/// How Python makes an exception.
+const MAKING: &str = include_str!("sources/making.rs");
 /// What says that a value is a copy, or given twice.
 const COPIES: &str = include_str!("sources/copies.rs");
 
@@ -90,6 +92,10 @@ fn support(out: &mut Rust, one: &Binding) {
     out.line(2, body(COPIES), None);
     out.line(2, body(include_str!("sources/containers/python.rs")), None);
 
+    if !one.errors.is_empty() {
+        out.line(0, "", None);
+        out.line(2, body(MAKING), None);
+    }
     conversions::support(out, one);
 
     if handed::needed(one) {
@@ -102,6 +108,27 @@ fn support(out: &mut Rust, one: &Binding) {
         }
     }
     out.line(1, "}", None);
+}
+
+/// Writes how an enum and its cases are added.
+fn add_enum(out: &mut Rust, one: &PyEnum) {
+    let base = format!("module.py().get_type::<{}>()", one.name);
+    let line = format!("crn::add_type(module, {base}, {:?})?;", one.python);
+    out.line(2, &line, Some(one.span));
+
+    for variant in &one.variants {
+        let value = match variant.fields.is_empty() {
+            true => format!(
+                "Some(super::{}::{}.to_python(module.py(), crn::Owns::All)?)",
+                one.name, variant.name
+            ),
+            false => "None".to_owned(),
+        };
+
+        let class = format!("module.py().get_type::<{}>()", class_of(one, variant));
+        let line = format!("crn::add_variant(&{base}, {class}, {:?}, {value})?;", variant.python);
+        out.line(2, &line, Some(variant.span));
+    }
 }
 
 /// Writes the function that puts everything into an extension module.
@@ -123,26 +150,13 @@ fn add_to(out: &mut Rust, one: &Binding) {
         out.line(2, &line, Some(class.span));
     }
 
-    for one in &one.enums {
-        let base = format!("module.py().get_type::<{}>()", one.name);
-        let line = format!("crn::add_type(module, {base}, {:?})?;", one.python);
-        out.line(2, &line, Some(one.span));
-
-        for variant in &one.variants {
-            let value = match variant.fields.is_empty() {
-                true => format!(
-                    "Some(super::{}::{}.to_python(module.py(), crn::Owns::All)?)",
-                    one.name, variant.name
-                ),
-                false => "None".to_owned(),
-            };
-
-            let class = format!("module.py().get_type::<{}>()", class_of(one, variant));
-            let line =
-                format!("crn::add_variant(&{base}, {class}, {:?}, {value})?;", variant.python);
-            out.line(2, &line, Some(variant.span));
-        }
+    for (at, error) in one.errors.iter().enumerate() {
+        let class = format!("module.py().get_type::<{}>()", error.name);
+        let make = format!("pyo3::wrap_pyfunction!({}, module)?.into_any()", filler(at));
+        out.line(2, &format!("crn::makes(&{class}, {make})?;"), Some(error.span));
     }
+
+    one.enums.iter().for_each(|one| add_enum(out, one));
 
     for function in &one.functions {
         let line = format!(

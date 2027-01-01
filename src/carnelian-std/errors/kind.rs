@@ -188,8 +188,8 @@ macro_rules! error_kind {
         /// The exception for it, where Python has one.
         #[cfg(feature = "python")]
         #[allow(unused_variables)]
-        fn __raised(&self, py: pyo3::Python<'_>) -> Option<pyo3::PyErr> {
-            $crate::error_kind! { @inside $slot self one { return one.__raised(py) } }
+        fn __raised(&self, py: pyo3::Python<'_>, history: bool) -> Option<pyo3::PyErr> {
+            $crate::error_kind! { @inside $slot self one { return one.__raised(py, history) } }
             None
         }
     };
@@ -197,8 +197,8 @@ macro_rules! error_kind {
         $crate::error_kind! { @named $slot $written }
         /// The exception for it, where Python has one.
         #[cfg(feature = "python")]
-        fn __raised(&self, py: pyo3::Python<'_>) -> Option<pyo3::PyErr> {
-            Some(python::raised(py, self))
+        fn __raised(&self, py: pyo3::Python<'_>, history: bool) -> Option<pyo3::PyErr> {
+            Some(python::raised(py, self, history))
         }
     };
     (@named $slot:tt $written:literal) => {

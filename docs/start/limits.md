@@ -42,7 +42,6 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | pass an array to a method | export a function that takes it |
 | see a change of a list, a dict or a set that may be `None`, as in `mutable xs: list[int] \| None` | return the changed one |
 | call the methods of an error, except for its `__str__` | give the error fields |
-| read the fields of an error that Python itself made, or its own text: `e.code` is an `AttributeError` | raise it in Carnelian |
 | change what `str(error)` gives: it is made when the error is raised | raise another one |
 | get the class of a `__cause__` from a file that is built alone by `carnelian build`, or from a folder that your `lib.rs` includes by itself: it may be an `Exception` with the same text | define both errors in one file |
 
@@ -57,8 +56,8 @@ Carnelian itself has no such limit, and neither has an enum that holds its own k
 value takes stack for each level, as in Rust. Past about 14,000 levels on Windows, and 85,000 on Linux, the program can crash.
 For something that deep, keep the parts in one list, and let them name each other by their index.
 
-Errors can be deep, too, when each one is raised `from` the one before. With 1,500 of them or more, giving the last one to Python
-can end the whole Python process, and no `except` catches that. Raise a new error without `from` in a loop that goes on that long.
+Errors can be deep, too, when each one is raised `from` the one before. To free them takes stack for each one: past about 24,000
+of them on Windows the program can crash. Raise a new error without `from` in a loop that goes on that long.
 
 ## Rust crates
 

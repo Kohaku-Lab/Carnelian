@@ -108,9 +108,9 @@ macro_rules! error_family {
     (@asks python $kind:ident) => {
         /// What the program calls it.
         fn __name(&self) -> &'static str;
-        /// The exception for it, where Python has one.
+        /// The exception for it, where Python has one, with the errors before it or without.
         #[cfg(feature = "python")]
-        fn __raised(&self, py: pyo3::Python<'_>) -> Option<pyo3::PyErr>;
+        fn __raised(&self, py: pyo3::Python<'_>, history: bool) -> Option<pyo3::PyErr>;
     };
     (@before $kind:ident $prior:ident) => {
         /// The errors before this one.

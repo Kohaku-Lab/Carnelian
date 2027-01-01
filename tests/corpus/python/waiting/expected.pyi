@@ -2,6 +2,7 @@
 
 class Late(Exception):
     seconds: float
+    def __init__(self, seconds: float) -> None: ...
 
 class Clock:
     """Waits, and nobody else does anything meanwhile."""

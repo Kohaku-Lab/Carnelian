@@ -48,21 +48,14 @@ fn header(text: &Option<String>) -> String {
     }
 }
 
-/// `head:` and the lines below it, or `head: ...` when there are none.
-fn block(head: &str, lines: &str) -> String {
-    match lines.is_empty() {
-        true => format!("{head}: ...\n"),
-        false => format!("{head}:\n{lines}"),
-    }
-}
-
-/// An exception with its fields.
+/// An exception with its fields, and how one is made.
 fn error(one: &PyClass) -> String {
     let fields = one.fields.iter().filter(|field| field.is_public);
     let fields: String =
         fields.map(|field| format!("    {}: {}\n", field.python(), read(&field.ty))).collect();
     let base = one.base.as_ref().map_or("Exception", |(_, name)| name);
-    block(&format!("class {}({base})", one.python), &(header(&one.doc) + &fields))
+    let make = signature(1, "__init__", params(&one.fields, Some("self")), "None", "");
+    format!("class {}({base}):\n{}{fields}{make}", one.python, header(&one.doc))
 }
 
 /// A class with its constants, fields and methods.

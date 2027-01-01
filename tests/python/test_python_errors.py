@@ -515,6 +515,127 @@ def test_a_field_that_stops_when_it_is_shown_is_a_runtime_error(tmp_path: Path):
     assert printed(tmp_path, USE_FIELD) == "RuntimeError True\n"
 
 
+MADE = """export Coded, Count, Loud, Plain, Secret, fail to python
+
+
+class Coded(Exception):
+    code: int
+    text: str = "none"
+
+    def __str__(self) -> str:
+        return f"{self.code}: {self.text}"
+
+
+class Plain(Exception):
+    pass
+
+
+class Count(ValueError):
+    self_: int
+
+
+class Secret(Exception):
+    _key: str
+    at: int
+
+
+class Loud(Exception):
+    xs: list[int]
+
+    def __str__(self) -> str:
+        return f"first {self.xs[0]}"
+
+
+def fail(code: int, text: str) raise Coded:
+    raise Coded(code, text)
+"""
+
+USE_MADE = """import copy
+import pickle
+
+import carnelian
+
+carnelian.allow_imports()
+import made
+from made import Coded
+
+
+def told(make):
+    try:
+        e = make()
+    except Exception as why:
+        return f"{type(why).__name__}: {str(why).rpartition('crn:')[2]}"
+    return f"{e!r} {e.args} {e.__dict__}"
+
+
+try:
+    made.fail(3, "a")
+except Coded as error:
+    thrown = error
+
+
+class Below(Coded):
+    def __init__(self, extra):
+        super().__init__(9, "below")
+        self.extra = extra
+
+
+same = [
+    lambda: thrown,
+    lambda: Coded(3, "a"),
+    lambda: Coded(code=3, text="a"),
+    lambda: copy.copy(Coded(3, "a")),
+    lambda: copy.deepcopy(thrown),
+    lambda: pickle.loads(pickle.dumps(thrown)),
+    lambda: pickle.loads(pickle.dumps(Coded(3, "a"))),
+]
+print({told(make) for make in same})
+for make in [
+    lambda: Coded(3),
+    lambda: Coded(),
+    lambda: Coded("x"),
+    lambda: Coded(1, "a", 2),
+    lambda: Coded(1, other=2),
+    lambda: made.Plain("m"),
+    lambda: made.Plain(),
+    lambda: made.Count(self_=4),
+    lambda: made.Secret("k", 2),
+    lambda: made.Loud([7]),
+    lambda: made.Loud([]),
+    lambda: Below("x"),
+    lambda: pickle.loads(pickle.dumps(Below("x"))),
+]:
+    print(told(make))
+try:
+    raise Coded(5) from thrown
+except Coded as error:
+    print(error, error.__cause__ is thrown)
+"""
+
+
+def test_python_makes_an_exception_from_its_fields(tmp_path: Path):
+    """It is the same as one that the program raised. Wrong arguments are a `TypeError`."""
+    write(tmp_path, {"made": MADE})
+    below = "Below('9: below') ('9: below',) {'code': 9, 'text': 'below', 'extra': 'x'}"
+    assert printed(tmp_path, USE_MADE).splitlines() == [
+        """{"Coded('3: a') ('3: a',) {'code': 3, 'text': 'a'}"}""",
+        "Coded('3: none') ('3: none',) {'code': 3, 'text': 'none'}",
+        "TypeError: Coded() missing 1 required positional argument: 'code'",
+        "TypeError: 'str' object cannot be interpreted as an integer",
+        "TypeError: Coded() takes from 2 to 3 positional arguments but 4 were given",
+        "TypeError: Coded() got an unexpected keyword argument 'other'",
+        "Plain('m') ('m',) {'message': 'm'}",
+        "Plain('') ('',) {'message': ''}",
+        "Count('Count(self_=4)') ('Count(self_=4)',) {'self_': 4}",
+        """Secret("Secret(_key='k', at=2)") ("Secret(_key='k', at=2)",) {'at': 2}""",
+        "Loud('first 7') ('first 7',) {'xs': [7]}",
+        "RuntimeError: 29: there is no item 0 in a list of 0",
+        below,
+        below,
+        "5: none True",
+    ]
+
+
 def test_a_file_of_errors_alone_compiles_without_a_warning(tmp_path: Path):
     """Nothing in it raises one. Another file beside it has a text of its own."""
     alone = "export Missing to python\n\n\nclass Missing(ValueError):\n    name: str\n"

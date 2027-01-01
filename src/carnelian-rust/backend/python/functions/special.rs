@@ -53,7 +53,7 @@ pub fn exit(one: &PyFunction) -> Vec<String> {
         lines[0] = lines[0].replace(", py: pyo3::Python<'_>", "");
         lines.push(format!("    {call}"));
     } else {
-        lines.push(format!("    {call}?.map_err(|e| raised(py, &e))"));
+        lines.push(format!("    {call}?.map_err(|e| __raised(py, &e, true))"));
     }
     lines.push("}".into());
     lines

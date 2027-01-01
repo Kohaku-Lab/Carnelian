@@ -54,7 +54,9 @@ impl Found {
         if one.generics.iter().any(|arg| !arg.traits.is_empty()) {
             found.keep("takes any type with a trait", one.span);
         }
+
         if let Some(error) = one.raises.iter().find(|e| !KNOWN_ERRORS.contains(&e.as_str())) {
+            let error = error.trim_start_matches("crn::");
             found.keep(&format!("may raise `{error}`, which holds its cause"), one.span);
         }
 

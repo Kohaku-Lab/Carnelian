@@ -5,6 +5,7 @@ class Lost(Exception):
     """Nothing is there."""
 
     message: str
+    def __init__(self, message: str = "") -> None: ...
 
 class Shape:
     """A figure, or none."""

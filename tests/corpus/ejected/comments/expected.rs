@@ -506,17 +506,48 @@ pub mod python {
         }
 
         /// Gives an exception one of the fields of its error.
-        pub fn holds(py: Python<'_>, error: &PyErr, name: &str, value: PyResult<Py<PyAny>>) {
-            let set = value.and_then(|value| error.value(py).setattr(name, value));
-            set.unwrap_or_else(|why| why.write_unraisable(py, None));
+        pub fn holds(exception: &Bound<'_, PyAny>, name: &str, value: PyResult<Py<PyAny>>) {
+            let set = value.and_then(|value| exception.setattr(name, value));
+            set.unwrap_or_else(|why| why.write_unraisable(exception.py(), None));
+        }
+
+        /// The exception for one error. Where lines of the program stop in its text, that is the exception.
+        pub fn made(make: impl FnOnce() -> PyErr) -> PyErr {
+            run(make).unwrap_or_else(|stop| stop)
+        }
+
+        /// The first of these, where each is caused by the one after it.
+        pub fn caused(py: Python<'_>, all: Vec<PyErr>) -> PyErr {
+            let mut cause = None;
+            for one in all.into_iter().rev() {
+                one.set_cause(py, cause);
+                cause = Some(one);
+            }
+            cause.expect("an error gives at least its own")
+        }
+
+        /// Puts the exceptions of earlier errors behind this one, each as the `__context__` of the one before.
+        pub fn after<'a>(
+            py: Python<'_>,
+            made: &PyErr,
+            earlier: Vec<&'a (dyn std::error::Error + 'static)>,
+            make: impl Fn(&'a (dyn std::error::Error + 'static)) -> PyErr,
+        ) {
+            let mut link = made.value(py).clone();
+            for item in earlier {
+                while let Ok(next) = link.getattr("__context__").and_then(|next| Ok(next.cast_into()?)) {
+                    link = next;
+                }
+                let next = make(item);
+                if link.setattr("__context__", next.value(py)).is_err() {
+                    break;
+                }
+            }
         }
 
         /// The exception for an error that Python has no class for.
         pub fn other(error: &(dyn std::error::Error + 'static)) -> PyErr {
-            match error.downcast_ref::<std::io::Error>() {
-                Some(error) => std::io::Error::new(error.kind(), error.to_string()).into(),
-                None => pyo3::exceptions::PyException::new_err(error.to_string()),
-            }
+            carnelian_std::shared::python::exception(error)
         }
 
         /// `Name(field=value)`.

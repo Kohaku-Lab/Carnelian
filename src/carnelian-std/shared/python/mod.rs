@@ -25,6 +25,7 @@ mod refused;
 mod tests;
 mod values;
 
+pub use crate::errors::carried::{earlier, exception, held};
 #[cfg(feature = "own")]
 pub(crate) use attachment::{is_attached, require};
 pub use attachment::{own, Attached};
