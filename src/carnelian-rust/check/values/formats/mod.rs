@@ -2,6 +2,7 @@
 
 mod converting;
 mod errors;
+mod sizes;
 mod templates;
 
 use std::collections::HashSet;
@@ -20,7 +21,7 @@ impl Checker {
         for part in parts {
             match part {
                 FormatPart::Text(text) => pieces.push(Piece::Text(text.clone())),
-                FormatPart::Value { value, debug, repr, spec } => {
+                FormatPart::Value { value, debug, repr, spec, sizes } => {
                     if let Some(prefix) = debug {
                         pieces.push(Piece::Text(prefix.clone()));
                     }
@@ -35,7 +36,8 @@ impl Checker {
                     }
 
                     let spec = self.spec(spec.as_deref().unwrap_or(""), &value, repr);
-                    pieces.push(Piece::Value { value, spec: Box::new(spec) });
+                    let sizes = self.sizes(sizes, &spec);
+                    pieces.push(Piece::Value { value, spec: Box::new(spec), sizes });
                 }
             }
         }
@@ -238,8 +240,8 @@ fn read(written: &str) -> Option<Spec> {
     // The digits behind the point, and what kind of number it is.
     let mut kind = rest;
     if let Some(after) = rest.strip_prefix('.') {
-        let (digits, end) = after.split_at(count_digits(after));
-        spec.digits = Some(digits.parse().ok().filter(|digits| *digits < 100)?);
+        let (digits, end) = sizes::size(after, 100, &mut spec.takes_digits)?;
+        spec.digits = Some(digits);
         kind = end;
     }
 
@@ -274,16 +276,10 @@ fn read_width<'a>(written: &'a str, spec: &mut Spec) -> Option<&'a str> {
         spec.has_zeros = true;
         rest = after;
     }
-    let (width, rest) = rest.split_at(count_digits(rest));
-    if !width.is_empty() {
-        spec.width = width.parse().ok().filter(|width| *width < 1000)?;
+    if rest.starts_with('{') || rest.starts_with(|one: char| one.is_ascii_digit()) {
+        (spec.width, rest) = sizes::size(rest, 1000, &mut spec.takes_width)?;
     }
     Some(rest)
-}
-
-/// How many digits a text begins with.
-fn count_digits(text: &str) -> usize {
-    text.len() - text.trim_start_matches(|one: char| one.is_ascii_digit()).len()
 }
 
 /// Whether `ty` mentions a private class, enum, or distinct type.

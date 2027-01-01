@@ -21,6 +21,15 @@ impl Parser {
                 Kind::FormatOpen => {
                     self.step();
                     let value = self.value()?;
+                    let mut sizes = Vec::new();
+                    while self.eat(&Kind::FormatOpen) {
+                        sizes.push(self.value()?);
+                        let close = Kind::FormatClose { debug: None, repr: false, spec: None };
+                        if !self.eat(&close) {
+                            return self.fail_here("write just an integer inside this field");
+                        }
+                    }
+
                     let Kind::FormatClose { debug, repr, spec } = self.here().kind.clone() else {
                         let said = self.here().kind.say();
                         return self
@@ -33,7 +42,7 @@ impl Parser {
                         );
                     }
                     self.step();
-                    parts.push(FormatPart::Value { value, debug, repr, spec });
+                    parts.push(FormatPart::Value { value, debug, repr, spec, sizes });
                 }
 
                 _ => break,

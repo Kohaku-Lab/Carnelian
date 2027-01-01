@@ -87,7 +87,7 @@ impl Expr {
             }
 
             ExprKind::Format(parts) | ExprKind::Template(parts) => {
-                parts.iter().filter_map(FormatPart::value).collect()
+                parts.iter().flat_map(FormatPart::values).collect()
             }
             _ => unreachable!("non-collection handled in children"),
         }
@@ -120,12 +120,13 @@ impl Each {
 }
 
 impl FormatPart {
-    /// The value in it, if it is no text.
-    fn value(&self) -> Option<&Expr> {
-        match self {
-            FormatPart::Text(_) => None,
-            FormatPart::Value { value, .. } => Some(value),
-        }
+    /// A hole and its width and precision, in evaluation order.
+    fn values(&self) -> impl Iterator<Item = &Expr> {
+        let (one, sizes) = match self {
+            FormatPart::Text(_) => (None, &[][..]),
+            FormatPart::Value { value, sizes, .. } => (Some(value), sizes.as_slice()),
+        };
+        one.into_iter().chain(sizes)
     }
 }
 

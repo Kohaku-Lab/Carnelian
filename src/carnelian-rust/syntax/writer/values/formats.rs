@@ -9,9 +9,19 @@ pub fn formatted(prefix: char, parts: &[FormatPart]) -> String {
         .iter()
         .map(|part| match part {
             FormatPart::Text(text) => escaped(text).replace('{', "{{").replace('}', "}}"),
-            FormatPart::Value { value: one, debug, repr, spec } => {
+            FormatPart::Value { value: one, debug, repr, spec, sizes } => {
                 let mark = if *repr { "!r" } else { "" };
-                let spec = spec.as_ref().map_or(String::new(), |s| format!(":{s}"));
+                let mut spec = spec.as_ref().map_or(String::new(), |s| format!(":{s}"));
+
+                if !sizes.is_empty() {
+                    let mut pieces = spec.split("{}");
+                    let mut text = pieces.next().unwrap_or_default().to_owned();
+                    for (size, after) in sizes.iter().zip(pieces) {
+                        text += &format!("{{{}}}{after}", value(size, 1));
+                    }
+                    spec = text;
+                }
+
                 let one = debug.clone().unwrap_or_else(|| value(one, 1));
 
                 // Two braces side by side would be one that stands for itself.

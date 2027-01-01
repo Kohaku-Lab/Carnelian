@@ -96,6 +96,7 @@ pub enum Helper {
     HashOwn,
     /// Writes a float with a number of digits behind the point.
     Fixed,
+    FormatSize,
     /// Writes a float as text.
     FloatText,
     /// Divides two floats and rounds down.

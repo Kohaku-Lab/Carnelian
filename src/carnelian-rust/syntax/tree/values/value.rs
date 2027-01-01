@@ -182,6 +182,8 @@ pub enum FormatPart {
         debug: Option<String>,
         repr: bool,
         spec: Option<String>,
+        /// Width and precision expressions, in order of appearance.
+        sizes: Vec<Expr>,
     },
 }
 
