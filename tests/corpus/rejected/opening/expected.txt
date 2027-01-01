@@ -2,15 +2,15 @@ main.crn:12:12: type: a file is opened by `with`, which closes it again
    |
 12 |     file = open(path) or raise
    |            ^^^^
-   = how it is written: with open(path) as file:
+   = how it is written: with (open(path) or raise) as file:
 
 main.crn:16:10: error: this may raise `IoError`, and nothing says what happens then
    |
 16 |     with open(path, "w") as file:
    |          ^^^^^^^^^^^^^^^
-   = pass it on to the caller:   open(path, "w") or raise
-   = raise an error of your own: open(path, "w") or raise SomeError(...)
-   = end the program there:      open(path, "w") or stop
+   = pass it on to the caller:   with (open(path, "w") or raise) as file:
+   = raise an error of your own: with (open(path, "w") or raise SomeError(...)) as file:
+   = end the program there:      with (open(path, "w") or stop) as file:
 
 main.crn:23:5: type: `file` was closed at the end of its `with`
    |
@@ -40,9 +40,9 @@ main.crn:45:14: error: this may raise `IoError`, and nothing says what happens t
    |
 45 |         with file as one:
    |              ^^^^
-   = pass it on to the caller:   (file or raise)
-   = raise an error of your own: (file or raise SomeError(...))
-   = end the program there:      (file or stop)
+   = pass it on to the caller:   with (file or raise) as one:
+   = raise an error of your own: with (file or raise SomeError(...)) as one:
+   = end the program there:      with (file or stop) as one:
 
 main.crn:50:10: error: this may raise `IoError`, and nothing says what happens then
    |
@@ -109,9 +109,9 @@ main.crn:90:10: error: this may raise `IoError`, and nothing says what happens t
    |
 90 |     with BufWriter(File.create(path) or raise) as out:
    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = pass it on to the caller:   (BufWriter(File.create(path) or raise) or raise)
-   = raise an error of your own: (BufWriter(File.create(path) or raise) or raise SomeError(...))
-   = end the program there:      (BufWriter(File.create(path) or raise) or stop)
+   = pass it on to the caller:   with (BufWriter(File.create(path) or raise) or raise) as out:
+   = raise an error of your own: with (BufWriter(File.create(path) or raise) or raise SomeError(...)) as out:
+   = end the program there:      with (BufWriter(File.create(path) or raise) or stop) as out:
 
 main.crn:96:20: type: a file gives its lines to a loop
    |
@@ -123,7 +123,7 @@ main.crn:97:14: type: a `with` closes its file
    |
 97 |         file.close()
    |              ^^^^^
-   = end its lines before: with open(path) as file:
+   = end its lines before: with (open(path) or raise) as file:
 
 main.crn:102:20: type: this file is open to be written
     |

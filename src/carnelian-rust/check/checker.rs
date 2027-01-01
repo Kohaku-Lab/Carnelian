@@ -201,8 +201,6 @@ pub struct Checker {
     pub entered: Vec<Entered>,
     /// Whether the function is a test.
     pub is_in_test: bool,
-    /// The value behind the `with` at hand.
-    pub with_value: Span,
     /// How many blocks are around this line.
     pub depth: usize,
     /// The loops around this line, from the outside in.

@@ -263,7 +263,7 @@ impl Checker {
 
         if name == "open" {
             let message = "a file is opened by `with`, which closes it again".to_owned();
-            let write = "with open(path) as file:".to_owned();
+            let write = "with (open(path) or raise) as file:".to_owned();
             return self.wrong_type(span, message, "how it is written", write);
         }
 

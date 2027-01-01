@@ -18,21 +18,20 @@ impl Checker {
         let message =
             format!("this may raise {}, and nothing says what happens then", list(raises));
 
-        // Before the `as` of a `with` it stands in brackets.
-        let is_held = call.span == self.with_value;
-        let write = |how: &str| match is_held {
-            true => format!("({written} or {how})"),
-            false => format!("{written} or {how}"),
-        };
+        let (tokens, _) = lex(&self.own_source.text);
+        let before = &tokens[..tokens.partition_point(|one| one.span.end <= call.span.start)];
+        let after = &tokens[tokens.partition_point(|one| one.span.start < call.span.end)..];
+        let alone = stands_alone(before, after.first().map(|one| &one.kind));
+        let write = |how: &str| suggestion(before, after, written, how);
 
         // The first line has to say what goes on.
         let is_said = |error: &&String| self.raises.iter().any(|one| self.covers(one, error));
         let missing: Vec<String> = raises.iter().filter(|error| !is_said(error)).cloned().collect();
         let goes_on = self.also_raises(&missing).map(|mut changes| {
-            changes.extend(self.with_or(call.span, "raise"));
+            changes.extend(with_or(call.span, "raise", alone));
             Edit { changes, keeps: true }
         });
-        let stops = Edit { changes: self.with_or(call.span, "stop"), keeps: false };
+        let stops = Edit { changes: with_or(call.span, "stop", alone), keeps: false };
 
         let wrong = Diagnostic::new(Kind::Error, call.span, message)
             .or("pass it on to the caller", write("raise"))
@@ -71,24 +70,36 @@ impl Checker {
         };
         Some(vec![(Span::new(first.span.start, line.end.end), all.join(", "))])
     }
+}
 
-    /// `or raise` behind a call, with brackets around both where other words stand beside them.
-    fn with_or(&self, span: Span, how: &str) -> Changes {
-        let behind = Span::new(span.end, span.end);
-        if stands_alone(&self.own_source.text, span) {
-            return vec![(behind, format!(" or {how}"))];
+/// Show a complete `with` line for one named resource, and just the expression for one of several.
+fn suggestion(before: &[Piece], after: &[Piece], written: &str, how: &str) -> String {
+    let with = matches!(before.last().map(|one| &one.kind), Some(Token::Word(w)) if w == "with");
+    let named = matches!(after.first().map(|one| &one.kind), Some(Token::Word(w)) if w == "as");
+    let value = format!("{written} or {how}");
+    if with && named && after.get(2).is_some_and(|one| one.kind == Token::Mark(":")) {
+        if let Token::Word(name) = &after[1].kind {
+            return format!("with ({value}) as {name}:");
         }
-        let before = Span::new(span.start, span.start);
-        vec![(before, "(".to_owned()), (behind, format!(" or {how})"))]
     }
+    if with || named {
+        return format!("({value})");
+    }
+    value
+}
+
+/// `or raise` behind a call, with brackets around both where other words stand beside them.
+fn with_or(span: Span, how: &str, alone: bool) -> Changes {
+    let behind = Span::new(span.end, span.end);
+    if alone {
+        return vec![(behind, format!(" or {how}"))];
+    }
+    let before = Span::new(span.start, span.start);
+    vec![(before, "(".to_owned()), (behind, format!(" or {how})"))]
 }
 
 /// Whether nothing beside a value would be taken together with the `or` behind it.
-fn stands_alone(text: &str, span: Span) -> bool {
-    let (tokens, _) = lex(text);
-    let before = &tokens[..tokens.partition_point(|one| one.span.end <= span.start)];
-    let after = tokens.iter().find(|one| one.span.start >= span.end).map(|one| &one.kind);
-
+fn stands_alone(before: &[Piece], after: Option<&Token>) -> bool {
     let is_end = match after {
         Some(Token::Mark(mark)) => [")", ",", "]", "}", ":", ";"].contains(mark),
         Some(Token::FormatClose { .. }) | None => true,

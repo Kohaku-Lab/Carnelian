@@ -120,6 +120,12 @@ impl Parser {
 
     /// The result of a function or the item of a producer.
     fn given_type(&mut self) -> Parsed<TypeName> {
+        if self.is_word("None") && self.tokens[self.at + 1].kind != Kind::Mark("|") {
+            let span = self.tokens[self.at - 1].span.to(self.here().span);
+            let message = "remove `-> None` when a function returns nothing";
+            return self.fail(Diagnostic::new(Wrong::Syntax, span, message));
+        }
+
         if !self.eat_word("yield") {
             return self.read_type(false);
         }

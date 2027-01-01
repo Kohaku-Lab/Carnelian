@@ -48,13 +48,7 @@ pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Exten
         return Err(format!("{name} has nothing for Python; a line such as {write} says what"));
     }
 
-    let failed = |why: io::Error| match why.kind() {
-        io::ErrorKind::NotFound => {
-            "importing a .crn file needs cargo, which comes with Rust: https://rustup.rs".to_owned()
-        }
-        _ => format!("cannot build {name}: {why}"),
-    };
-    build(made, &crates, python).map_err(failed)?
+    build(made, &crates, python).map_err(|why| format!("cannot build {name}: {why}"))?
 }
 
 /// The Rust of all files that belong together. One that this file does not need may be wrong, and is left out.
