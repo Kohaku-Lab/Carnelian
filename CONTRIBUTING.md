@@ -31,6 +31,9 @@ source .venv/bin/activate      # on Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 ```
 
+You need Rust, Python and Git, as [Install](docs/start/install.md#what-you-need) says. On Linux, the tests also need a C
+compiler and the development files of OpenSSL: `sudo apt install build-essential pkg-config libssl-dev` on Debian and Ubuntu.
+
 The install builds the compiler for Python. Run it again after a change of the Rust source.
 
 Before you open a pull request:
