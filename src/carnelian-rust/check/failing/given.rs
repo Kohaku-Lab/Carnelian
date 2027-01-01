@@ -80,7 +80,7 @@ fn fails(line: &Stmt, number: usize) -> bool {
     for value in line.values() {
         value.walk(&mut |one| {
             found |= match &one.kind {
-                ExprKind::Handled { exit, .. } | ExprKind::Leave(_, exit) => is_it(exit),
+                ExprKind::Handled { exit, .. } => is_it(exit),
                 ExprKind::Comprehension(one) | ExprKind::SetComprehension(one) => {
                     ends_there(&one.each, number)
                 }

@@ -10,7 +10,9 @@ class NoNumber(Exception):
 def first_number(text: str) -> int raise NoNumber:
     """The first number in a text."""
     digits = Regex("[0-9]+") or stop
-    found = digits.find(text) or raise NoNumber(text)
+    found = digits.find(text)
+    if found is None:
+        raise NoNumber(text)
     return int(found.as_str()) or raise NoNumber(text)
 
 

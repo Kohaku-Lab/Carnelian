@@ -30,7 +30,8 @@ def check_round_trip():
     assert Json.Float(2.0).as_int() == 2
     assert Json.Float(2.5).as_int() is None
     assert Json.Text("word").as_str() == "word"
-    item = Json.List([Json.Int(1)]).at(0) or stop
+    item = Json.List([Json.Int(1)]).at(0)
+    assert item is not None
     assert item.as_int() == 1
     assert Json.List([]).at(0) is None
     assert Json.Text("word").get("missing") is None

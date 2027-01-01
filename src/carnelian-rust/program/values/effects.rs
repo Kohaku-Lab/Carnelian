@@ -48,7 +48,7 @@ impl Expr {
                 ExprKind::Const(ref one) => one.lazy,
                 ExprKind::ClassConst { lazy, .. } => lazy,
 
-                ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Sort(_) => true,
+                ExprKind::Handled { .. } | ExprKind::Sort(_) => true,
                 ExprKind::Builtin { function, .. } => {
                     matches!(function, Function::Print | Function::PrintWith(_) | Function::Input)
                 }

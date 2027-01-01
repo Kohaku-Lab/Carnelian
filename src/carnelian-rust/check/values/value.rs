@@ -90,7 +90,7 @@ impl Checker {
 
         if matches!(value.kind, ExprKind::Handled { .. }) {
             if let Some(text) = self.own_source.text.get(value.span.start..value.span.end) {
-                let write = format!("({text}) or raise Missing(\"missing value\")");
+                let write = format!("found = {text}\nassert found is not None");
                 wrong = wrong.or("handle None separately", write);
             }
         }

@@ -138,6 +138,9 @@ clause    = "for" names "in" either { rescue } { "if" either { rescue } } ;
 `:=` may bind the first value tested by `if`, `elif` or `while`, including the leftmost
 operand of a comparison. In `while` the assignment runs at every test, including after `continue`.
 
+`or raise` and `or stop` are two-word keywords. They handle errors, not `None`. Ordinary `or` tests truth.
+A `raise` statement stands on its own; `or (raise Error())` is not an expression.
+
 In `-> yield T raise E`, advancing or closing may raise `E`. In `-> Iterator[T] raise E`, the call
 may raise `E`. Write `-> (Iterator[T] raise E)` to return an iterator whose steps can fail.
 

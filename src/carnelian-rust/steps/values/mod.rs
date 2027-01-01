@@ -56,7 +56,7 @@ impl Writer {
             }
 
             ExprKind::Logic { .. } | ExprKind::Choice { .. } => self.either(value),
-            ExprKind::Handled { .. } | ExprKind::Leave(..) => self.rescued(value),
+            ExprKind::Handled { .. } => self.rescued(value),
             _ => self.made_or_called(value),
         };
 

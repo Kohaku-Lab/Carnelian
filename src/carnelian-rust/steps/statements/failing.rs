@@ -7,34 +7,27 @@ use crate::steps::{Caught, Does, Kind, Make, Slot, Step, Way};
 use crate::types::Type;
 
 impl Writer {
-    /// `call or raise`, `call or stop`, and what stands where a value would.
+    /// A call and its error handler.
     pub fn rescued(&mut self, value: &Expr) -> Slot {
-        match &value.kind {
-            ExprKind::Handled { call, raises, how, exit } => {
-                let (own, lent) = (gives_own(call), lent_by(call));
+        let ExprKind::Handled { call, raises, how, exit } = &value.kind else {
+            unreachable!("only a call has an error handler")
+        };
+        let (own, lent) = (gives_own(call), lent_by(call));
 
-                let Some(call) = self.does(call) else {
-                    return self.misses("this call that may fail");
-                };
-                let into = self.slot(value.ty.clone());
-                self.slots[into].lent_by = lent;
-                let Some(own) = own else {
-                    self.tries(Some(into), call, raises, how, *exit);
-                    return into;
-                };
+        let Some(call) = self.does(call) else {
+            return self.misses("this call that may fail");
+        };
+        let into = self.slot(value.ty.clone());
+        self.slots[into].lent_by = lent;
+        let Some(own) = own else {
+            self.tries(Some(into), call, raises, how, *exit);
+            return into;
+        };
 
-                let own = self.own_slot(own);
-                self.tries(Some(own), call, raises, how, *exit);
-                self.holds(own, into);
-                into
-            }
-
-            ExprKind::Leave(how, exit) => {
-                self.goes(how, None, *exit);
-                self.slot(value.ty.clone())
-            }
-            _ => unreachable!("only these go away"),
-        }
+        let own = self.own_slot(own);
+        self.tries(Some(own), call, raises, how, *exit);
+        self.holds(own, into);
+        into
     }
 
     /// A call that may give one of `raises` instead, and what happens then.
@@ -48,20 +41,15 @@ impl Writer {
         exit: Exit,
     ) {
         let error = self.slot_of(Type::None, Kind::Error(raises.to_vec()), false);
-        let failed = self.block(|writer| writer.goes(how, Some(error), exit));
-        self.push(Step::Try { into, does, args, error, failed });
-    }
-
-    /// Goes away where a value cannot be had.
-    fn goes(&mut self, how: &Rescue, error: Option<Slot>, exit: Exit) {
-        match how {
-            Rescue::Pass => self.leave(Way::Failed(exit), error),
-            Rescue::Stop => self.leave(Way::Stop, error),
+        let failed = self.block(|writer| match how {
+            Rescue::Pass => writer.leave(Way::Failed(exit), Some(error)),
+            Rescue::Stop => writer.leave(Way::Stop, Some(error)),
             Rescue::Other(other) => {
-                let other = self.error(other, error);
-                self.leave(Way::Failed(exit), Some(other));
+                let other = writer.error(other, Some(error));
+                writer.leave(Way::Failed(exit), Some(other));
             }
-        }
+        });
+        self.push(Step::Try { into, does, args, error, failed });
     }
 
     /// An error of the program, with the one that led to it.
