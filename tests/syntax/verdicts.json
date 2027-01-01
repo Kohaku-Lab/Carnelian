@@ -1116,10 +1116,8 @@
       "field": "value",
       "shape": "declaration without value (x: int; x = 1)",
       "code": "def main():\n    x: int\n    x = 1\n    print(x)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "type declaration without immediate initializer is planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "AnnAssign.nonsimple_attr",

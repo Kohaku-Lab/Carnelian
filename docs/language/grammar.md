@@ -68,7 +68,7 @@ taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;
 line      = "pass" | "break" | "continue" | "return" [ values ] | "yield" values | "raise" [ value [ "from" value ] ]
           | "del" value | "assert" value [ "," value ]
-          | NAME [ ":" type ] "=" values | target "=" values | targets "=" values
+          | NAME ":" type | NAME [ ":" type ] "=" values | target "=" values | targets "=" values
           | ( starred | "(" starred ")" ) "=" values
           | target update value | value ;
 values    = value | list-part "," [ list-part { "," list-part } [ "," ] ] ;

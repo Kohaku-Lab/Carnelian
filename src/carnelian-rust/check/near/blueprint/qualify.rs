@@ -122,6 +122,10 @@ impl Qualify<'_> {
                 self.values([place, value])
             }
 
+            StmtKind::Declare { name, ty } => {
+                visit_type(ty, self);
+                self.new_name(name);
+            }
             StmtKind::Assign { name, ty, value } => {
                 ty.iter_mut().for_each(|ty| visit_type(ty, self));
                 self.values([value]);

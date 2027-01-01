@@ -199,9 +199,14 @@ impl Parser {
 
     /// Reads the rest of `name: type = value`.
     fn named(&mut self, name: Name) -> Parsed<StmtKind> {
-        let ty = match self.eat_mark(":") {
-            true => Some(self.whole_type()?),
-            false => None,
+        let ty = if self.eat_mark(":") {
+            let ty = self.whole_type()?;
+            if self.here().kind == Kind::Newline {
+                return Ok(StmtKind::Declare { name, ty });
+            }
+            Some(ty)
+        } else {
+            None
         };
 
         self.need("=", "before the value")?;

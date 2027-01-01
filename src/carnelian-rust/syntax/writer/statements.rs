@@ -121,6 +121,7 @@ fn simple(line: &Stmt) -> String {
         StmtKind::Delete(place) => format!("del {}", value(place, 0)),
         StmtKind::Value(alone) => value(alone, 0),
 
+        StmtKind::Declare { name, ty } => format!("{}: {}", name.text, type_name(ty)),
         StmtKind::Assign { name, ty, value: given } => {
             let ty = ty.as_ref().map_or(String::new(), |ty| format!(": {}", type_name(ty)));
             format!("{}{ty} = {}", name.text, bare(given))
@@ -128,6 +129,7 @@ fn simple(line: &Stmt) -> String {
         StmtKind::Unpack { target, rest, value } => {
             format!("{} = {}", targets(target, *rest), bare(value))
         }
+
         StmtKind::Assert { condition, message } => {
             let message =
                 message.as_ref().map_or(String::new(), |one| format!(", {}", value(one, 0)));

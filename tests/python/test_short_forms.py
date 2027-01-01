@@ -137,6 +137,26 @@ def main():
         assert code == 1 and why in error, (new, error)
 
 
+def test_local_annotation(tmp_path: Path):
+    """A local must have a compatible value on every path before the first read."""
+    program = """def choose(flag: bool) -> int:
+    x: int
+    if flag:
+        x = 1
+    else:
+        x = 4
+    return x
+
+
+def main():
+    print(choose(True), choose(False))
+"""
+    matches_python(tmp_path, program)
+    for bad in ["pass", 'x = "four"']:
+        code, _, error = run(tmp_path, program.replace("x = 4", bad))
+        assert code == 1 and "x" in error, error
+
+
 def test_fresh_defaults(tmp_path: Path):
     """Independent defaults run after supplied arguments on each omission."""
     program = """def stamp(n: int) -> int:

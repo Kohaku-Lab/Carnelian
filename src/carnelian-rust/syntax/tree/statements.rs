@@ -23,6 +23,11 @@ pub enum StmtKind {
         error: Expr,
         cause: Option<Expr>,
     },
+    /// A local name whose value will be assigned later.
+    Declare {
+        name: Name,
+        ty: TypeName,
+    },
     /// `name: ty = value`
     Assign {
         name: Name,

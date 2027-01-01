@@ -134,6 +134,7 @@ impl Stmt {
     /// The values right in this line, without those in its blocks.
     pub fn values(&self) -> Vec<&Expr> {
         match &self.kind {
+            StmtKind::Declare { .. } => vec![],
             StmtKind::Pass | StmtKind::Break | StmtKind::Continue | StmtKind::Rust(_) => vec![],
             StmtKind::Return(value) => value.iter().collect(),
             StmtKind::Yield(value) => vec![value],
@@ -192,6 +193,8 @@ impl Stmt {
             | StmtKind::Continue
             | StmtKind::Return(_)
             | StmtKind::Yield(_) => vec![],
+            StmtKind::Declare { .. } => vec![],
+
             StmtKind::Raise { .. } | StmtKind::Assign { .. } | StmtKind::Put { .. } => vec![],
             StmtKind::Unpack { .. } | StmtKind::Update { .. } | StmtKind::Delete(_) => vec![],
             StmtKind::Assert { .. }
@@ -224,6 +227,8 @@ impl Stmt {
             | StmtKind::Continue
             | StmtKind::Return(_)
             | StmtKind::Yield(_) => vec![],
+            StmtKind::Declare { .. } => vec![],
+
             StmtKind::Raise { .. } | StmtKind::Assign { .. } | StmtKind::Put { .. } => vec![],
             StmtKind::Unpack { .. } | StmtKind::Update { .. } | StmtKind::Delete(_) => vec![],
             StmtKind::Assert { .. }
