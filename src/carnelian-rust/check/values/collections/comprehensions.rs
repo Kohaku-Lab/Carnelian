@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::collections::lists::item_of;
-use crate::check::values::collections::sources::{Items, Part};
+use crate::check::values::collections::sources::{Input, Items, Part};
 use crate::diagnostics::{Kind, Repair};
 use crate::program::{Comprehension, DictComprehension, Each, Expr, ExprKind, Slot, Source, Test};
 use crate::source::Span;
@@ -149,13 +149,14 @@ impl Checker {
             _ => None,
         };
 
-        match self.source_value(written, hint.as_ref(), Some(PAIRS)) {
-            (Source::Keys(of), _) => {
+        let (source, part) = match self.iteration_input(written, hint.as_ref()) {
+            Input::Value(of, _) if matches!(of.ty, Type::Dict(..)) => {
                 let ty = of.ty.clone();
-                (ExprKind::Builtin { function: Function::Dict, args: vec![of] }, ty)
+                return (ExprKind::Builtin { function: Function::Dict, args: vec![of] }, ty);
             }
-            (source, part) => self.dict_from_pairs(source, part, span, written.span),
-        }
+            input => input.items(self, written, Some(PAIRS)),
+        };
+        self.dict_from_pairs(source, part, span, written.span)
     }
 
     /// Unpacks each key-value pair as in `for key, value in source:`.

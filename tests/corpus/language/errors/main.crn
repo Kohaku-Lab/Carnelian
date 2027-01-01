@@ -40,7 +40,9 @@ def by_number(texts: view list[str]) -> own list[str] raise ParseError:
 
 
 def named(name: str) -> str raise NotFound:
-    return name or raise NotFound(name, tried=2)
+    if not name:
+        raise NotFound(name, tried=2)
+    return name
 
 
 def everything(path: str, more: str) -> float raise NotFound, ParseError, ConfigError:

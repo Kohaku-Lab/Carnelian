@@ -227,7 +227,7 @@ impl Source {
         match self {
             Source::Rust { fails, .. } | Source::Iter { fails, .. } => fails.is_some(),
             Source::Enumerate { of, .. } | Source::Reversed(of) => of.may_fail(),
-            Source::Zip(parts) => parts.iter().any(Source::may_fail),
+            Source::Zip(parts, _) => parts.iter().any(Source::may_fail),
             _ => false,
         }
     }
@@ -254,7 +254,10 @@ impl Source {
             Source::Reversed(of) => of.values(),
             Source::Backward { list, count } => vec![list, count],
             Source::Enumerate { of, from } => of.values().into_iter().chain(from).collect(),
-            Source::Zip(parts) => parts.iter().flat_map(Source::values).collect(),
+
+            Source::Zip(parts, strict) => {
+                parts.iter().flat_map(Source::values).chain(strict.as_deref()).collect()
+            }
         }
     }
 }

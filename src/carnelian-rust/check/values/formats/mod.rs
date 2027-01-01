@@ -60,9 +60,7 @@ impl Checker {
             return;
         }
 
-        if value.ty == Type::None
-            && matches!(value.kind, ExprKind::Local(_) | ExprKind::Part { .. })
-        {
+        if value.stored_none() {
             return;
         }
         let is_error = matches!(&value.ty, Type::Class(name, _) if name.is_error);
@@ -86,7 +84,7 @@ impl Checker {
 
     /// Whether a value of this type can be written as text. An error is raised, and not written.
     pub fn can_show(&self, ty: &Type) -> bool {
-        self.shows(ty, false, &mut Vec::new())
+        *ty != Type::None && self.shows(ty, false, &mut Vec::new())
     }
 
     /// The same, where the enums in `seen` are looked into already, and `errors` have one.
@@ -94,10 +92,8 @@ impl Checker {
         match ty {
             Type::Maybe(inner) | Type::Own(inner) => self.shows(inner, errors, seen),
             Type::List(item) | Type::Set(item) => self.shows(item, errors, seen),
-            Type::Tuple(parts) => {
-                parts.iter().all(|part| *part == Type::None || self.shows(part, errors, seen))
-            }
-            Type::Sized(_) | Type::Distinct(..) | Type::Bytes => true,
+            Type::Tuple(parts) => parts.iter().all(|part| self.shows(part, errors, seen)),
+            Type::Sized(_) | Type::Distinct(..) | Type::Bytes | Type::None => true,
 
             Type::Enum(one) if self.says(&one.name).repr || seen.contains(&one.name) => true,
             Type::Enum(one) => {

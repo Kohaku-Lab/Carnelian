@@ -149,6 +149,9 @@ impl Parser {
 
     /// Reads the lines of a function behind its `head`.
     pub fn function_body(&mut self, head: Function) -> Parsed<Function> {
+        if let Some(body) = self.inline_body()? {
+            return Ok(Function { body, ..head });
+        }
         self.begin_block("the function")?;
         let doc = self.doc()?;
 

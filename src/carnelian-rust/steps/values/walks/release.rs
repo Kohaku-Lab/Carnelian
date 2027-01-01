@@ -93,7 +93,7 @@ impl Writer {
             }
 
             Walk::Numbered { of, .. } | Walk::Applied { of, .. } => self.releases(of),
-            Walk::Beside(parts) => parts.iter().flat_map(|part| self.releases(part)).collect(),
+            Walk::Beside(parts, _) => parts.iter().flat_map(|part| self.releases(part)).collect(),
             _ => Vec::new(),
         }
     }

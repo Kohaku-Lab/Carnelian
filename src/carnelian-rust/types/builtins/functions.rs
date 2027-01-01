@@ -21,6 +21,8 @@ pub enum Function {
     Clone,
     /// `dict(pairs)`
     Dict,
+    /// `dict.fromkeys(keys, value)`
+    FromKeys,
     /// `divmod(a, b)`
     Divmod,
     /// `enumerate(xs)`

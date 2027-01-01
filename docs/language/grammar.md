@@ -56,7 +56,8 @@ iterator  = "Iterator" "[" [ "own" ] type "]" [ "raise" NAME { "," NAME } ] ;
 callback  = "(" [ type { "," type } ] ")" [ "->" result ] [ "raise" NAME { "," NAME } ] ;
 named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
-body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
+body      = ":" ( NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT
+                | line NEWLINE ) ;
 block     = ":" ( NEWLINE INDENT statement { statement } DEDENT | line NEWLINE ) ;
 statement = line NEWLINE | flow | inner | taker "match" value ":" NEWLINE INDENT found { found } DEDENT ;
 inner     = [ "async" ] "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
@@ -95,9 +96,12 @@ part-case = "None" | "True" | "False" | TEXT { TEXT } | bytes | [ "-" ] ( INT | 
           | "[" [ piece { "," piece } [ "," ] ] "]" | "(" case ")" | "(" case "," [ piece { "," piece } ] ")" ;
 parts     = "(" [ case { "," case } { "," NAME "=" case } | NAME "=" case { "," NAME "=" case } ] ")" ;
 
-value     = either [ "if" either "else" value ] | lambda ;
+value     = handled ;
+handled   = choice { rescue } ;
+rescue    = "or" "raise" [ part ] | "or" "stop" ;
+choice    = either [ "if" either "else" choice ] | lambda ;
 lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
-either    = both { "or" ( both | "raise" [ part ] | "stop" ) } ;
+either    = both { "or" both } ;
 both      = inverse { "and" inverse } ;
 inverse   = compared | "not" inverse ;
 compared  = bits ( { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) bits } | "is" [ "not" ] "None" ) ;
@@ -130,7 +134,7 @@ dict-part = "**" value | entry ;
 set       = "{" value { "," value } [ "," ] "}" | "{" value each "}" ;
 entry     = value ":" value ;
 each      = clause { clause } ;
-clause    = "for" targets "in" either { "if" either } ;
+clause    = "for" targets "in" either { rescue } { "if" either { rescue } } ;
 ```
 
 Assignments, `for` and `with ... as` take the same destinations. A pair of brackets

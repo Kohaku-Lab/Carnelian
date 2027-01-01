@@ -33,7 +33,10 @@ def parse(text: str) -> dict[str, str] raise SettingsError:
 
 def required(values: dict[str, str], name: str) -> str raise MissingSetting:
     """The value of a name. An empty one counts as missing."""
-    return values.get(name, "") or raise MissingSetting(name)
+    value = values.get(name, "")
+    if not value:
+        raise MissingSetting(name)
+    return value
 
 
 def server(values: dict[str, str]) -> own Server raise MissingSetting, SettingsError:

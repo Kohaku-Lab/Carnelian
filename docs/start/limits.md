@@ -41,8 +41,9 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | call an `async def` | export an ordinary function |
 | pass an array to a method | export a function that takes it |
 | see a change of a list, a dict or a set that may be `None`, as in `mutable xs: list[int] \| None` | return the changed one |
-| get an error class that has a `__str__` of its own | give the error fields, or a message where it is raised |
-| read the fields of an error that Python itself made: `e.code` is an `AttributeError` | raise it in Carnelian |
+| call the methods of an error, except for its `__str__` | give the error fields |
+| read the fields of an error that Python itself made, or its own text: `e.code` is an `AttributeError` | raise it in Carnelian |
+| change what `str(error)` gives: it is made when the error is raised | raise another one |
 | get the class of a `__cause__` that the file of the outer error does not know: it is an `Exception` with the same text | define both errors in one file |
 
 [For Python](../python/README.md) says what works.

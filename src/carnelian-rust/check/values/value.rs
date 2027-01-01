@@ -88,6 +88,13 @@ impl Checker {
     pub fn may_be_none(&mut self, value: &Expr, why: &str) {
         let mut wrong = Diagnostic::new(Kind::Type, value.span, format!("this may be None, {why}"));
 
+        if matches!(value.kind, ExprKind::Handled { .. }) {
+            if let Some(text) = self.own_source.text.get(value.span.start..value.span.end) {
+                let write = format!("({text}) or raise Missing(\"missing value\")");
+                wrong = wrong.or("handle None separately", write);
+            }
+        }
+
         if let Some(place) = canonical_place(value) {
             let mut written = self.vars[place.var].name.clone();
             for field in &place.fields {
@@ -150,6 +157,18 @@ impl Checker {
             _ => self.made_of_others(value, inside),
         };
 
+        self.checked_value(written, (kind, ty), inside, is_source)
+    }
+
+    /// A checked expression in its context, including the use of a call as a source.
+    pub(in crate::check) fn checked_value(
+        &mut self,
+        written: &tree::Expr,
+        (kind, ty): (ExprKind, Type),
+        inside: Option<&Type>,
+        is_source: bool,
+    ) -> Expr {
+        let span = written.span;
         // A number that has only so much room is an int or a float, unless the program says it is not.
         let ty = ty.held().clone();
         let made = self.in_its_place(Expr { kind, ty, span }, written, is_source);

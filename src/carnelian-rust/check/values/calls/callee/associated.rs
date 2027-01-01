@@ -3,6 +3,7 @@
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::Written;
 use crate::check::declarations::Choice;
+use crate::check::values::calls::forms::replaced_method;
 use crate::check::values::calls::Given;
 use crate::program::{Expr, ExprKind, MethodKind, StaticCall};
 use crate::source::Span;
@@ -202,6 +203,29 @@ impl Checker {
             Some(at) => self.written_choice(&name.text, combined, at),
             None => Choice::new(combined, how.wanted),
         }
+    }
+
+    /// Reports an omitted Python static method called on a built-in type name (`str.maketrans`, etc.).
+    pub(super) fn builtin_replaced(
+        &mut self,
+        of: &tree::Expr,
+        name: &tree::Name,
+        args: &[tree::Arg],
+    ) -> Option<(ExprKind, Type)> {
+        let tree::ExprKind::Name(word) = &of.kind else { return None };
+        if self.meaning(word).is_some() {
+            return None;
+        }
+        let ty = match word.as_str() {
+            "str" => Type::Str,
+            "bytes" => Type::Bytes,
+            "int" => Type::Int,
+            _ => return None,
+        };
+
+        let (label, write) = replaced_method(&ty, &name.text)?;
+        self.wrong_type(name.span, format!("{ty} has no `{}`", name.text), label, write.to_owned());
+        Some(self.not_called(args))
     }
 }
 

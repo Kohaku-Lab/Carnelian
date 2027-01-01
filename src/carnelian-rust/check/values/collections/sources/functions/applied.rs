@@ -8,9 +8,14 @@ use crate::types::Type;
 
 impl Checker {
     /// Checks the single-item function and the source that supplies it.
-    pub(super) fn applied(&mut self, call: &Expr, args: &[Arg], filter: bool) -> (Source, Part) {
+    pub(in crate::check::values::collections::sources) fn applied(
+        &mut self,
+        call: &Expr,
+        args: &[Arg],
+        filter: bool,
+    ) -> (Source, Part) {
         let form = if filter { "filter(test, xs)" } else { "map(f, xs)" };
-        let wrong = || (Source::Zip(Vec::new()), Part::new(Type::Broken));
+        let wrong = || (Source::Zip(Vec::new(), None), Part::new(Type::Broken));
         let [function, source] = args else {
             let message = "a function and a source are needed".to_owned();
             self.wrong_type(call.span, message, "how it is written", form.to_owned());

@@ -1,7 +1,7 @@
 //! Whether evaluating a value may have an effect or stop the program.
 
 use crate::program::{Const, ConstRef, Expr, ExprKind};
-use crate::types::builtins::Function;
+use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
 impl Const {
@@ -12,6 +12,21 @@ impl Const {
 }
 
 impl Expr {
+    /// A stored `None` is a value, unlike a call that returns nothing.
+    pub fn stored_none(&self) -> bool {
+        if self.ty != Type::None {
+            return false;
+        }
+        match self.kind {
+            ExprKind::Local(_) | ExprKind::Part { .. } => true,
+            ExprKind::Entry { .. } | ExprKind::Index { .. } => true,
+            ExprKind::Method { method, .. } => {
+                matches!(method, Method::Get | Method::SetDefault | Method::Pop)
+            }
+            _ => false,
+        }
+    }
+
     /// Whether this folded value can stand directly in a Rust `const`.
     pub fn is_static_value(&self) -> bool {
         if !self.ty.is_plain() && !matches!(self.ty, Type::Str | Type::Bytes) {

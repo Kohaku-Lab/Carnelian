@@ -4,7 +4,6 @@ use crate::check::checker::Checker;
 use crate::check::crates::Written;
 use crate::check::declarations::{Choice, NEW};
 use crate::check::near::BUILTIN;
-use crate::check::values::calls::forms::replaced_method;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -32,7 +31,9 @@ impl Checker {
 
             tree::ExprKind::Name(name) => name,
             tree::ExprKind::Attribute { of, name } => {
-                return self.call_of_part(of, name, written);
+                return self
+                    .associated_part(of, name, written)
+                    .unwrap_or_else(|| self.method(of, name, written));
             }
 
             _ => {
@@ -188,28 +189,34 @@ impl Checker {
         }
     }
 
-    /// `of.name(args)`: `cls.name`, a static/class method, a variant, a crate call, or a method.
-    fn call_of_part(
+    /// A call on a type, or `None` for a method of a value.
+    pub(in crate::check::values) fn associated_part(
         &mut self,
         of: &tree::Expr,
         name: &tree::Name,
         written: Written,
-    ) -> (ExprKind, Type) {
+    ) -> Option<(ExprKind, Type)> {
         if matches!(&of.kind, tree::ExprKind::Name(word) if word == "cls") {
             if let Some(owner) = self.cls_owner.clone() {
-                return self.call_on_owner(&owner, None, name, written);
+                return Some(self.call_on_owner(&owner, None, name, written));
+            }
+        }
+
+        if let tree::ExprKind::Name(word) = &of.kind {
+            if name.text == "fromkeys" && self.builtin_named(word) == Some(Function::Dict) {
+                return Some(self.dict_from_keys(written));
             }
         }
 
         if let Some(result) = self.builtin_replaced(of, name, written.args) {
-            return result;
+            return Some(result);
         }
 
         if let Some(one) = self.enum_named(of) {
             if self.methods.contains_key(&(one.clone(), name.text.clone())) {
-                return self.call_on_owner(&one, None, name, written);
+                return Some(self.call_on_owner(&one, None, name, written));
             }
-            return self.variant(&one, name, Some(written.args), written.call);
+            return Some(self.variant(&one, name, Some(written.args), written.call));
         }
 
         // `Stack[int].empty()` or `HashMap[str, int].new()` says what the type is made for.
@@ -218,7 +225,7 @@ impl Checker {
             _ => (of, None),
         };
         if let Some(class) = self.class_named(of_type) {
-            return self.call_on_owner(&class, class_brackets.map(|v| &**v), name, written);
+            return Some(self.call_on_owner(&class, class_brackets.map(|v| &**v), name, written));
         }
 
         let path = match &of_type.kind {
@@ -228,33 +235,10 @@ impl Checker {
 
         match path.map(str::to_owned) {
             Some(path) if !self.unit_receiver(&path, &name.text) => {
-                self.call_of_type(&path, name, written)
+                Some(self.call_of_type(&path, name, written))
             }
-            _ => self.method(of, name, written),
+            _ => None,
         }
-    }
-
-    /// Reports an omitted Python static method called on a built-in type name (`str.maketrans`, etc.).
-    fn builtin_replaced(
-        &mut self,
-        of: &tree::Expr,
-        name: &tree::Name,
-        args: &[tree::Arg],
-    ) -> Option<(ExprKind, Type)> {
-        let tree::ExprKind::Name(word) = &of.kind else { return None };
-        if self.meaning(word).is_some() {
-            return None;
-        }
-        let ty = match word.as_str() {
-            "str" => Type::Str,
-            "bytes" => Type::Bytes,
-            "int" => Type::Int,
-            _ => return None,
-        };
-
-        let (label, write) = replaced_method(&ty, &name.text)?;
-        self.wrong_type(name.span, format!("{ty} has no `{}`", name.text), label, write.to_owned());
-        Some(self.not_called(args))
     }
 
     /// Says that there is no function with this name.

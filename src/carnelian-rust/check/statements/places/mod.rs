@@ -17,15 +17,35 @@ use crate::types::Type;
 impl Checker {
     /// `place = value`. The value is worked out first, as in Python.
     pub fn put(&mut self, place: &tree::Expr, value: &tree::Expr) -> Vec<StmtKind> {
-        if let Some(lines) = self.put_item(place, value) {
-            return lines;
-        }
         if let tree::ExprKind::Slice { of, from, to, step } = &place.kind {
             return self.put_slice(of, from, to, step, value, place.span);
         }
 
         let before = self.found.len();
-        let target = match self.value_to_change(place) {
+        let target = if let tree::ExprKind::Index { of, at } = &place.kind {
+            let receiver = self.index_receiver(of);
+            if let Some(lines) = self.put_item(&receiver, at, value, place.span) {
+                return lines;
+            }
+
+            let indexed = self.index_on(receiver, at, of.span.to(at.span));
+            let target = self.checked_value(place, indexed, None, false);
+            self.change_target(target, place)
+        } else {
+            self.value_to_change(place)
+        };
+        self.put_checked(target, place, value, before)
+    }
+
+    /// Assigns a value to the checked target.
+    fn put_checked(
+        &mut self,
+        target: Expr,
+        place: &tree::Expr,
+        value: &tree::Expr,
+        before: usize,
+    ) -> Vec<StmtKind> {
+        let target = match target {
             Expr { kind: ExprKind::Known(inner), .. } => *inner,
             target => target,
         };

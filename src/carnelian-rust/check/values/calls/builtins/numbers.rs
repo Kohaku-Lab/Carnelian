@@ -2,20 +2,13 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::as_it_is;
+use crate::check::values::calls::widened;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, Op, Piece, Spec};
+use crate::program::{Comprehension, Expr, ExprKind, Op, Piece, Spec};
 use crate::source::Span;
+use crate::syntax::tree;
 use crate::types::builtins::Function;
 use crate::types::Type;
-
-/// The spelling of an integer-to-text call in a given base.
-pub(super) fn base_call(code: char) -> &'static str {
-    match code {
-        'x' => "hex(integer)",
-        'o' => "oct(integer)",
-        _ => "bin(integer)",
-    }
-}
 
 /// The value to hash, retaining integer widths even inside a tuple.
 pub(super) fn hash_value(value: Expr) -> Expr {
@@ -83,10 +76,69 @@ impl Checker {
         })
     }
 
+    /// The clauses of a generator or a walk over an evaluated source.
+    pub fn input_items(&mut self, input: &tree::Expr) -> Option<(crate::program::Each, Expr)> {
+        if let tree::ExprKind::Generator(one) = &input.kind {
+            let (kind, _) = self.comprehension(one, None, input.span);
+            let ExprKind::Comprehension(made) = kind else { return None };
+            return Some((made.each, made.element));
+        }
+        let (source, part) = self.source(input);
+        Some(self.every_item(source, &part, input.span))
+    }
+
+    /// A sum with a starting value uses the common numeric type of that value and each item.
+    pub(super) fn seeded_sum(
+        &mut self,
+        input: &tree::Expr,
+        start: &tree::Expr,
+    ) -> (ExprKind, Type) {
+        let empty = matches!(&input.kind, tree::ExprKind::List(items) if items.is_empty());
+        let items = (!empty).then(|| self.input_items(input));
+        let start = widened(self.value(start));
+        if !start.ty.is_number() {
+            self.wrong(Kind::Type, start.span, "the starting value of `sum` must be a number");
+            return self.broken();
+        }
+        let Some(Some((each, item))) = items else { return (start.kind, start.ty) };
+        let item = widened(item);
+
+        if !item.ty.is_number() {
+            self.wrong(Kind::Type, item.span, "`sum` adds numbers");
+            return self.broken();
+        }
+        let (kind, ty) = self.calculated(Op::Add, start, item, input.span);
+        let ExprKind::Arithmetic { left, right, .. } = kind else { return self.broken() };
+        let made = Comprehension { together: false, each, element: *right };
+        let list = Type::List(Box::new(ty.clone()));
+        let kind = ExprKind::Comprehension(Box::new(made));
+        let args = vec![Expr { kind, ty: list, span: input.span }, *left];
+        (ExprKind::Builtin { function: Function::Sum, args }, ty)
+    }
+
     /// The numeric items given to `sum`, widened before addition.
     pub(super) fn sum_items(&mut self, value: &crate::syntax::tree::Expr) -> Expr {
         let list = self.as_list(value);
         self.all_widened(list)
+    }
+
+    /// An integer power with a modulus. Any arbitrary-size operand widens all three.
+    pub(super) fn modular_power(&mut self, args: Vec<Expr>) -> (ExprKind, Type) {
+        let mut ty = Type::Int;
+        for arg in &args {
+            match arg.ty {
+                Type::Int => {}
+                Type::BigInt => ty = Type::BigInt,
+                Type::Broken => return self.broken(),
+                _ => {
+                    self.wrong(Kind::Type, arg.span, "`pow` with a modulus takes only integers");
+                    return self.broken();
+                }
+            }
+        }
+
+        let args = args.into_iter().map(|arg| self.fit(arg, &ty)).collect();
+        (ExprKind::Builtin { function: Function::Pow, args }, ty)
     }
 
     /// The quotient and remainder with each operand evaluated exactly once.
