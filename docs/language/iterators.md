@@ -21,8 +21,8 @@ A bare `return` or the end of the function finishes the iterator. `yield None` g
   over, call `songs` again. You cannot `clone` an iterator.
 - `title in queue` searches from the current position and stops at the first match. It consumes
   that song too. `title not in queue` consumes the same songs and reverses the answer.
-- `break` leaves the remaining items for another request if somebody still holds the iterator.
-  `queue.close()` ends it for everyone. `with queue as it:` closes it when the block ends, even
+- `break` leaves the remaining items for another request if a name still holds the iterator.
+  `queue.close()` ends it under every name. `with queue as it:` closes it when the block ends, even
   on `return` or error. Closing before the first request never enters the body.
 - Closing a paused iterator runs its `finally` and `with` cleanups, not the rest of its ordinary
   lines. Do not yield in a cleanup. Calling `next` on a running iterator stops the program.

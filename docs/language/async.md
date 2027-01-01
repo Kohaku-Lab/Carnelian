@@ -14,7 +14,7 @@ To reuse its work, move it to another `async def` and await that function instea
 
 An `async def` can also stand inside a function. A direct `await` borrows the names it reads
 from outside until it returns. You can call it again. Passing its call to `tokio.spawn` instead
-hands the task those names and the function itself. Neither can be used after that handoff.
+moves those names and the function itself into the task, so you cannot use them afterwards.
 See [Async calls in Rust](../rust/async.md) for the difference between starting and waiting.
 
 An async function cannot call itself, even indirectly. It cannot be stored as a callback,
@@ -43,8 +43,8 @@ runs on the caller's thread. All finish before the first error in source order i
 Changes already made are not undone.
 
 A shared list cannot cross threads. `view list[int]` lets `subtotal` read the numbers without
-sending the list's handle or copying it. The caller keeps the guard until both calls finish.
-`view` and `own` describe one layer: items must also be safe to send. A line cannot change
+sharing or copying the list, which stays borrowed until both calls finish. `view` and `own` say this of the list
+alone: its items must be safe to send to a thread, too. A line cannot change
 or take what another uses, even through a different name.
 
 For network or file waits, put `await` on **every** call instead. All waits share one task.

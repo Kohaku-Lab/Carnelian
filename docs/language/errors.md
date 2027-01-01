@@ -56,7 +56,7 @@ handles all errors. A bare `raise` passes on the current error. `raise Other() f
 `from None` drops it. An error class without fields takes a message; one with fields takes their values.
 `str(error)` is that message, or the class with its fields, as in `Low(level=-3)`, unless the class has a `__str__`.
 
-An error can be a kind of another one. It has the fields of that one before its own:
+An error class can inherit from another one. The fields of the parent come first:
 
 ```python
 class AppError(Exception):
@@ -82,15 +82,17 @@ def found(path: str) -> str:
         return f"error {error.code}"
 ```
 
-`raise AppError` in a head stands for that error and every kind of it, so name only the one above. The first `except`
-that fits gets the error: put `PathError` before `AppError`. A call that can raise `AppError` needs an `except` for that,
-or none, as there may be other kinds. In `except AppError as error`, `error` has the fields of `AppError`. A bare `raise`
-there passes on the same `PathError`, with what you changed.
+`raise AppError` after the arrow covers `AppError` and every error that inherits from it, so name only the parent. The first
+`except` that fits gets the error: put `PathError` before `AppError`. If you handle only `PathError` from such a call, the
+program does not compile, as there may be other kinds: add an `except AppError`, too.
+
+In `except AppError as error`, `error` has the fields of `AppError`. A bare `raise` there passes on the same `PathError`, with
+what you changed.
 
 A `PathError` can stand wherever an `AppError` is asked for, as in `show(error)` for `def show(error: AppError)`.
 
-An error is a value. Change one (`error.code += 1`) before a list, a field, a `lambda` or another name has it:
-each has one of its own, so a change after that is an error.
+Change an error (`error.code += 1`) before you store it in a list or a field, use it in a `lambda` or give it a second name.
+Each of these has a copy of its own, so a later change would be lost, and does not compile.
 
 `finally` runs on normal exits, returns and errors. `or stop`, a missing list item or a failed assertion stops
 the program directly; `except` does not catch a stop.

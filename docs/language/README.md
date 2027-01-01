@@ -6,8 +6,8 @@ or look up the words that change how you read a line.
 | Carnelian's own words | How to read them |
 |---|---|
 | [`mutable`](sharing.md#what-a-function-changes) | The caller sees changes to this argument. |
-| [`own`](sharing.md#to-hand-over) | The thing itself is handed over, to the function or to its caller. |
-| [`view`](sharing.md#only-lent) | Only lent, to look at. |
+| [`own`](sharing.md#hand-over-with-own) | The object moves to the function, or to its caller. |
+| [`view`](sharing.md#lend-with-view) | Borrowed to read. The function cannot keep it. |
 | [`any`](abstractions.md#traits) | Accept any type with this trait. |
 | [`or raise`](errors.md) | Pass an error on to the caller. |
 | [`or stop`](errors.md) | Stop the program and report the error. |

@@ -63,25 +63,28 @@ The call to `self.cost()` in `line` selects the override. `super().cost()` calls
 Use `super().__init__(...)` to run the parent's initializer.
 
 `Ticket` accepts a `Ticket` or a subclass, including one from another file. `any Ticket` means the same. The object
-stays what it is: its methods, `ticket.KIND`, `print`, `==`, `clone` and `to_json` are those of its own class, while
+keeps its own class: its methods, `ticket.KIND`, `print`, `==`, `clone` and `to_json` come from there, while
 `Ticket.KIND` is always the one of `Ticket`. A class can have one parent class and several [traits](abstractions.md#traits).
 
-After `if isinstance(ticket, Reduced):`, `ticket` is a `Reduced` and has its fields. Another name may put a different
-object into a field meanwhile. So each read of such a place asks again, and stops with its line if the class is
-another one by then.
+After `if isinstance(ticket, Reduced):`, `ticket` is a `Reduced` and has its fields. If you check a field
+instead of a name, another part of the program could put a different object there afterwards. So the program checks the class
+again at each read, and stops at that line if it is no longer a `Reduced`.
 
-Some places are for one class alone:
+Some places take exactly one class:
 
-- `own Ticket` has just the size of a `Ticket`. Write `Ticket` there to have a pointer, which leads to any ticket.
-- A `list[Reduced]` is no `list[Ticket]`, because others could put a `Ticket` into it. Say it where the list is made:
-  `tickets: list[Ticket] = [Reduced("Ann", 500)]`. `[Reduced("Ann", 500), Ticket("Bo", 500)]` is one by itself.
-- A method with open types, such as `def pick[T](self, one: T) -> T:`, cannot be done in another way by a subclass.
+- `own Ticket` has room for a `Ticket` and nothing more. Write `Ticket` instead for a pointer, which can lead to any kind of
+  ticket.
+- A `list[Reduced]` is no `list[Ticket]`, because a function could put a plain `Ticket` into it. Write the type where you
+  make the list: `tickets: list[Ticket] = [Reduced("Ann", 500)]`. A list with both, such as
+  `[Reduced("Ann", 500), Ticket("Bo", 500)]`, is a `list[Ticket]` already.
+- A subclass cannot override a method with a type parameter, such as `def pick[T](self, one: T) -> T:`.
 
-A subclass may have a field that is not shown or compared, such as a function. That is a mistake only where the program
-shows or compares any `Ticket`, and the message names that line. Give the subclass a `__repr__` or an `__eq__` then.
+A subclass may have a field that cannot be printed or compared, such as a function. That is an error only if the program
+prints or compares a `Ticket` somewhere, and the message names that line. Give the subclass a `__repr__` or an `__eq__` then.
 
-A method of a subclass can keep what it gets. It can also give something of the object where the parent gives something
-new, as long as nobody changes that through a `Ticket`. If the parent's method says `mutable self`, everybody may.
+An override may keep an argument, even if the parent's method only reads it. It may also return a part of its object where
+the parent returns something new, as long as nothing changes that result through a `Ticket`. If the parent's method says
+`mutable self`, an override may change the object as well.
 
 ## Special methods
 
