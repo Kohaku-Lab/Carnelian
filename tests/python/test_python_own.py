@@ -1,11 +1,10 @@
 """Python uses what an object owns where it stands, and puts its own objects there."""
 
 import contextlib
-import importlib.util
+import importlib
 import io
 import re
 import runpy
-import shutil
 import sys
 import threading
 from collections.abc import Callable
@@ -16,7 +15,7 @@ from types import ModuleType
 
 import pytest
 from as_python import as_python
-from crates import TARGET, build_extension, cargo_build, to_rust
+from crates import build_extension, load_extension, to_rust
 
 HERE = Path(__file__).parent / "owned"
 PROJECT = Path(__file__).parents[1] / "projects" / "own_python"
@@ -105,19 +104,7 @@ def test_two_threads_give_the_same_object_and_one_of_them_does():
 @pytest.fixture(scope="module")
 def files() -> ModuleType:
     """A project whose class is in one file, and what has it as its own in another one."""
-    target = cargo_build(PROJECT, "--features", "python")
-    names = {"nt": ("own_python.dll", ".pyd")}
-    library, suffix = names.get(
-        sys.platform.replace("win32", "nt"), ("libown_python.so", ".abi3.so")
-    )
-    place = TARGET / "own_python_module" / f"own_python{suffix}"
-    place.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy(target / library, place)
-
-    spec = importlib.util.spec_from_file_location("own_python", place)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return load_extension(PROJECT, "own_python")
 
 
 def test_files_share_what_stands_somewhere(files: ModuleType):
