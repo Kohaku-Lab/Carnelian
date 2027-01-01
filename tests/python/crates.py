@@ -118,8 +118,12 @@ def build_group(name: str, programs: dict[str, str]) -> Path:
 
 def environment() -> dict[str, str]:
     """What cargo is told in every test. With other flags it would build the same crates again."""
+    flags = "-Dwarnings"
+    if sys.platform == "darwin":
+        # An extension module finds Python when Python loads it. `maturin` says the same.
+        flags += " -Clink-arg=-undefined -Clink-arg=dynamic_lookup"
     return os.environ | {
-        "RUSTFLAGS": "-Dwarnings",
+        "RUSTFLAGS": flags,
         "CARGO_TARGET_DIR": str(TARGET / "target"),
         "PYO3_PYTHON": sys.executable,
         "CARGO_TERM_COLOR": "never",
@@ -154,14 +158,6 @@ features = ["extension-module", "abi3-py311"]
 optional = true
 """
 
-# macOS wants to hear that Python is there only when it loads the module. `maturin` says the same.
-LINKED = """
-fn main() {
-    println!("cargo:rustc-cdylib-link-arg=-undefined");
-    println!("cargo:rustc-cdylib-link-arg=dynamic_lookup");
-}
-"""
-
 ENTRY = """
 #[cfg(feature = "python")]
 #[pyo3::pymodule]
@@ -188,8 +184,6 @@ def build_extension(name: str, rust: str, is_fast: bool = False, **others: str) 
     entry = ENTRY.format(name=name, others=calls)
     source = f"pub mod made {{\n{rust}}}\n{beside}{entry}"
     renew(folder / "src" / "lib.rs", source)
-    if sys.platform == "darwin":
-        renew(folder / "build.rs", LINKED)
 
     return load_extension(folder, name, *(["--release"] if is_fast else []))
 
