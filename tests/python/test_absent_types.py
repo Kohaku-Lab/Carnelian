@@ -1,4 +1,4 @@
-"""What may be None as the `T` of something in another file that says None where there is nothing."""
+"""What may be None as the `T` of something in another file that says None where nothing is."""
 
 from pathlib import Path
 
