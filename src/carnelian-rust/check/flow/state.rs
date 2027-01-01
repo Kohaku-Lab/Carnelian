@@ -34,6 +34,8 @@ pub struct Facts {
 pub struct State {
     /// The variables that have no value yet.
     pub unset: HashSet<VarId>,
+    /// Captures and async declarations handed to tasks on at least one incoming path.
+    pub sent: BTreeMap<VarId, Span>,
     /// The types ruled out for variables and field chains.
     pub known: BTreeMap<KnownPlace, Facts>,
 }
@@ -61,6 +63,7 @@ impl State {
     /// what is sure is so on both.
     pub fn meet(&mut self, other: &State) {
         self.unset.extend(&other.unset);
+        self.sent.extend(&other.sent);
         self.known.retain(|place, facts| {
             let Some(also) = other.known.get(place) else { return false };
             facts.present &= also.present;
@@ -75,6 +78,7 @@ impl State {
     /// Forgets the variables from `count` on.
     pub fn cut(&mut self, count: usize) {
         self.unset.retain(|var| *var < count);
+        self.sent.retain(|var, _| *var < count);
         self.known.retain(|place, _| place.var < count);
     }
 }

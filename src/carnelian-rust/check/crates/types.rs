@@ -129,9 +129,16 @@ impl Checker {
         }
     }
 
-    /// A concrete instantiation of a generic error that `or stop` can report.
-    pub(super) fn can_stop_with(&self, path: &str, args: &[Shape], known: &Chosen) -> bool {
-        if args.is_empty() || !self.stops_here() {
+    /// A concrete error whose type can be retained in a local handler or reported directly.
+    pub(super) fn local_error(&self, path: &str, args: &[Shape], known: &Chosen) -> bool {
+        if args.is_empty() {
+            return false;
+        }
+        let name = self.name_of(path);
+        let local = self.rescues.is_empty()
+            && self.generic_error(&name)
+            && self.catching_site(&name).is_some();
+        if !local && !self.stops_here() {
             return false;
         }
         let shape = Shape::Type(path.to_owned(), args.to_vec());

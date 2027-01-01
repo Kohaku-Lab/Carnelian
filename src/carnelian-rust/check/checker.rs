@@ -68,6 +68,8 @@ pub struct Checker {
     pub heads: HashMap<String, Head>,
     /// Registered handlers whose request or response is handed over whole.
     pub handoffs: HashSet<String>,
+    /// Async functions whose suspended states may move between workers.
+    pub tasks: HashSet<String>,
     pub lists: crate::check::crates::ListOrigins,
     pub defaults: HashMap<usize, String>,
     pub declared: HashSet<String>,

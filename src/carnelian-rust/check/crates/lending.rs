@@ -194,7 +194,9 @@ impl Checker {
             return;
         };
 
-        let again = self.name_used(|var| var == root, end);
+        // Control flow decides whether a named future is consumed twice.
+        let waiting = self.awaiting == Some(value.span);
+        let again = if waiting { None } else { self.name_used(|var| var == root, end) };
         let looker = self.still_lent(root, &self.vars[root].name, end);
         self.handed_on.insert(value.span.start);
 

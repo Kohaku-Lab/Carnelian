@@ -33,6 +33,7 @@ impl Checker {
             has_finally: !one.finally.is_empty(),
 
             came: Vec::new(),
+            concrete: Vec::new(),
             exits: Vec::new(),
             leaving: Vec::new(),
             vars: self.vars.len(),
@@ -145,25 +146,10 @@ impl Checker {
         before: &[Handler],
         start: &State,
     ) -> (Handler, Option<State>) {
-        let wanted: Vec<String> = handler.errors.iter().map(|name| self.full(&name.text)).collect();
+        let wanted: Vec<String> =
+            handler.errors.iter().map(|name| self.handler_name(&name.text)).collect();
         let errors = self.arriving(&wanted, came, before);
-
-        // One that is never needed hides that something else is meant.
-        for name in &handler.errors {
-            let is_missing = match name.text.as_str() {
-                EVERY => errors.is_empty(),
-                text => {
-                    let full = self.full(text);
-                    !came.iter().any(|error| self.may_meet(&full, error))
-                }
-            };
-
-            let is_known = name.text == EVERY || self.is_error_name(&name.text);
-            if is_missing && is_known {
-                let message = format!("nothing in this `try` raises `{}`", name.text);
-                self.wrong(Kind::Error, name.span, message);
-            }
-        }
+        self.check_handler(handler, &errors, came);
 
         let mut var = None;
         let (body, end) = self.way(start, |checker| {
@@ -193,7 +179,12 @@ impl Checker {
         }
 
         let is_one = handler.errors.len() == 1 && handler.errors[0].text != EVERY;
-        (Handler { errors, is_one, var, body }, end)
+        let concrete = self
+            .tries
+            .last()
+            .map(|t| t.concrete.iter().filter(|(name, _)| errors.contains(name)).cloned().collect())
+            .unwrap_or_default();
+        (Handler { errors, concrete, is_one, var, body }, end)
     }
 
     /// The lines behind `finally`, which come after every one of these ways, and after those that
@@ -211,7 +202,7 @@ impl Checker {
         }
 
         // What has no value where a way comes to the end of the `try`.
-        let through = met(ends.iter().flatten().cloned().collect()).map(|state| state.unset);
+        let through = met(ends.iter().flatten().cloned().collect());
         let count = self.vars.len();
         let is_left = !leaving.is_empty();
         self.meet(ends.into_iter().chain(leaving.into_iter().map(Some)));
@@ -244,7 +235,10 @@ impl Checker {
             }
         }
         if let Some(through) = through {
-            self.state.unset.retain(|var| through.contains(var));
+            self.state.unset.retain(|var| through.unset.contains(var));
+            self.state
+                .sent
+                .retain(|var, _| !start.sent.contains_key(var) || through.sent.contains_key(var));
         }
         lines
     }

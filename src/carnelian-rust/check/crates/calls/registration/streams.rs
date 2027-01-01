@@ -22,7 +22,7 @@ fn adapter(path: &str, args: Vec<Type>, borrows: bool) -> Type {
 }
 
 /// A concrete Rust stream call, including any previously borrowed captures.
-fn operation(name: RustName, of: Option<Expr>, gives: &Type) -> RustCall {
+pub(super) fn operation(name: RustName, of: Option<Expr>, gives: &Type) -> RustCall {
     RustCall {
         name,
         receiver: of.as_ref().map(|_| Receiver::UsesUp),

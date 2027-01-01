@@ -37,7 +37,6 @@ fn mutable_fields(made: &Foreign, sig: &Signature) -> bool {
 impl Checker {
     /// The type of a crate with this path and these types in its brackets.
     pub fn rust_type(&self, path: &str, args: Vec<Type>) -> Option<Type> {
-        // Data of the project itself is known like that of another file.
         if let Some(name) = self.class_names.get(path) {
             return Some(Type::Class(name.clone(), args));
         }
@@ -78,7 +77,8 @@ impl Checker {
 
         let fields_change = one.tuple.as_deref().is_some_and(|sig| mutable_fields(&made, sig));
 
-        let can_change = !is_iterator && (fields_change || own || by_trait());
+        let mutable = fields_change || own || self.is_split_half(&made) || by_trait();
+        let can_change = !is_iterator && mutable;
         let is_found = ["std::cmp::Eq", "std::hash::Hash", CLONE];
         Some(Type::Rust(Box::new(Foreign {
             is_key: !can_change && is_found.iter().all(|of| self.has_rust_trait(&ty, of)),
@@ -246,7 +246,7 @@ impl Checker {
 
     /// Checks that a function can fail with the type at this path.
     fn is_an_error(&self, path: &str, sig: &Signature, known: &Chosen) -> Result<(), String> {
-        let concrete = self.can_stop_with(path, &sig.error_args, known);
+        let concrete = self.local_error(path, &sig.error_args, known);
         if matches!(path, IO_ERROR | UNIT_ERROR | crate::imports::PANIC_ERROR) || concrete {
             return Ok(());
         }

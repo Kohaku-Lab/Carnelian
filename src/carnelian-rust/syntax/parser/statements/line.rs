@@ -14,10 +14,7 @@ impl Parser {
             return Ok(Stmt { kind: StmtKind::Pass, span: start });
         }
 
-        if self.is_word("async") {
-            return self.fail_here("put `async def` at the top level or in a class");
-        }
-        if self.is_word("def") {
+        if self.starts_def() {
             let kind = StmtKind::Function(Box::new(self.inner_function()?));
             return Ok(Stmt { kind, span: start.to(self.behind()) });
         }

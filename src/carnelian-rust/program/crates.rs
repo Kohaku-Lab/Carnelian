@@ -195,6 +195,7 @@ impl RustCall {
             RustName::Method(name) | RustName::OfTrait(_, name) | RustName::Field(name) => name,
             RustName::OfFile(_) => "",
             RustName::Range => "range",
+            RustName::Future => "await",
         }
     }
 }
@@ -202,6 +203,8 @@ impl RustCall {
 /// How Rust names what is called.
 #[derive(Clone, Debug)]
 pub enum RustName {
+    /// A named Future awaited directly rather than produced by a call.
+    Future,
     /// A half-open range supplied to a Rust parameter.
     Range,
     /// The path of a function.

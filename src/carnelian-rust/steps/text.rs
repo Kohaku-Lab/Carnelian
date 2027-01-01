@@ -181,7 +181,7 @@ impl Text<'_> {
     fn call(&self, into: Option<Slot>, does: &Does, args: &[Slot]) -> String {
         let does = match does {
             Does::Await(one) => return self.call(into, one, args).replacen("call ", "await ", 1),
-            Does::Deferred(one) => {
+            Does::Deferred(one, _) => {
                 return self.call(into, one, args).replacen("call ", "defer ", 1)
             }
             Does::Function { name, .. } => name.clone(),

@@ -202,11 +202,26 @@ impl Writer {
         for (at, (one, ty)) in names.iter().zip(types).enumerate() {
             let take = received && endpoints(&ty);
             let part = self.part(from, Link::Part(at), ty);
-            if take {
-                self.slots[part].is_own = true;
+            if take && self.endpoint(one, part) {
+                continue;
             }
             self.bind(one, Got::One(part));
         }
+    }
+
+    /// A discarded endpoint is released now; a noncopyable owner keeps the part itself.
+    fn endpoint(&mut self, name: &Names, part: Slot) -> bool {
+        self.slots[part].is_own = true;
+        let Names::One(into) = name else { return false };
+        if self.slots[*into].name.as_deref() == Some("_") {
+            self.push(Step::Call { into: None, does: Does::HandsOver, args: vec![part] });
+            return true;
+        }
+
+        if self.slots[part].ty.foreign().is_some_and(|ty| !ty.is_clone) {
+            self.slots[*into].is_own = true;
+        }
+        false
     }
 
     /// A result of a crate, through any plain local names leading to the tuple.

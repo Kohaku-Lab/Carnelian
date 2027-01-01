@@ -96,9 +96,7 @@ impl Checker {
         match &line.kind {
             tree::StmtKind::Together(body) => vec![self.together(body, line.span)],
             tree::StmtKind::If { branches, otherwise } => self.branches(branches, otherwise),
-            tree::StmtKind::While { condition, body } => {
-                vec![self.while_loop(condition, body, line.span)]
-            }
+            tree::StmtKind::While { condition, body } => self.test_loop(condition, body, line.span),
             tree::StmtKind::For { target, source, body } => {
                 vec![self.for_loop(target, source, body, line.span)]
             }

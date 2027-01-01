@@ -63,7 +63,7 @@ fn row(
             _ => return None,
         },
         Function { .. } | Method { .. } | Static { .. } | New { .. } | Crate(_) => return None,
-        Await(inner) | Deferred(inner) => return row(inner, first, second, gives, arity),
+        Await(inner) | Deferred(inner, _) => return row(inner, first, second, gives, arity),
         Builtin(function) => of_function(*function, first, arity),
         Part(method) => of_method(*method, first.bare(), arity.checked_sub(1)?)?,
 

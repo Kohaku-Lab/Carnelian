@@ -38,7 +38,7 @@ impl Plain<'_> {
         let made = self.call(line, does, args, into);
         match does {
             Does::Await(_) => made.awaited(),
-            Does::Deferred(_) => self.deferred(made, args),
+            Does::Deferred(_, held) => self.deferred(made, args, held),
             _ => made,
         }
     }

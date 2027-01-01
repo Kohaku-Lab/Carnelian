@@ -7,12 +7,17 @@ use crate::types::Type;
 
 impl Plain<'_> {
     /// A future owning temporary arguments and holding references to longer-lived inputs.
-    pub(super) fn deferred(&mut self, mut call: Expr, slots: &[Slot]) -> Expr {
+    pub(super) fn deferred(
+        &mut self,
+        mut call: Expr,
+        slots: &[Slot],
+        held: &[(usize, bool)],
+    ) -> Expr {
         let Expr::Call { args, .. } = &mut call else {
             return self.no_rust("a deferred call without a function");
         };
         let mut before = Vec::new();
-        for (arg, &slot) in args.iter_mut().zip(slots) {
+        for (at, (arg, &slot)) in args.iter_mut().zip(slots).enumerate() {
             let name = self.names.fresh("input");
             let mut value = std::mem::replace(arg, Expr::Name(name.clone()));
             if matches!(self.body.slots[slot].ty, Type::Str | Type::Bytes) {
@@ -20,7 +25,13 @@ impl Plain<'_> {
                 *arg = Expr::name(&name).borrow();
             }
 
-            let kind = StmtKind::Let { mutable: false, name, ty: None, value: Some(value) };
+            let mutable = held.contains(&(at, true));
+            if mutable {
+                *arg = Expr::BorrowMut(Box::new(Expr::name(&name)));
+            } else if held.contains(&(at, false)) {
+                *arg = Expr::name(&name).borrow();
+            }
+            let kind = StmtKind::Let { mutable, name, ty: None, value: Some(value) };
             before.push(self.at_hand(kind));
         }
         let body =

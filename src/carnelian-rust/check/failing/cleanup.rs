@@ -44,6 +44,11 @@ impl Checker {
         changed
     }
 
+    /// The closing actions of a local function whose environment is lifted into parameters.
+    pub fn local_cleanup(&self, body: &[Stmt], head: &mut Head) {
+        self.collect_cleanup(body, &mut head.cleanup, &mut head.closes_on_cancel);
+    }
+
     /// The waiting calls and the cleanups that enclose waits in this block.
     fn collect_cleanup(&self, lines: &[Stmt], errors: &mut Cleanup, closes: &mut bool) -> bool {
         let mut waits = false;

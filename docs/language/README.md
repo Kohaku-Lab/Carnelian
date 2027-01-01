@@ -57,8 +57,13 @@ and reports an error that escapes `main` with a nonzero exit code. In a Cargo pr
 `cargo add tokio --features rt,time,net`. The Rust entry point still calls `shop::main()`.
 To reuse its work, move it to another `async def` and await that function instead of `main`.
 
-An async function cannot call itself, even indirectly. It cannot be a callback, be decorated,
-or be exported to Python.
+An `async def` can also stand inside a function. A direct `await` borrows the names it reads
+from outside until it returns. You can call it again. Passing its call to `tokio.spawn` instead
+hands the task those names and the function itself. Neither can be used after that handoff.
+See [Async calls in Rust](rust.md#async-calls) for the difference between starting and waiting.
+
+An async function cannot call itself, even indirectly. It cannot be stored as a callback,
+be decorated or be exported to Python.
 
 ### Independent calls
 
@@ -286,7 +291,12 @@ Zero, empty collections, empty text and `None` are false. `bool(x)` asks the sam
 `and` and `or` stop as soon as the result is known and return one of their operands. `not` returns a bool.
 
 `if (n := len(prices)) > 3:` computes the length once. Both branches and the code below can use `n`.
-A name introduced by `elif` gets its value when that test runs.
+A name introduced by `elif` gets its value when that test runs. In `if`, `elif` and `while`, `:=` must be
+the first value tested, not an operand that `and` or `or` can skip.
+
+`while (line := next_line()) is not None:` reads once per test, including after `continue`.
+Inside that loop `line` is not `None` unless reassigned. After the loop it has its full declared or
+inferred type: the final test may have assigned `None`, or `break` may have kept an earlier value.
 
 A `for` loop can walk a collection, text, bytes or an object with `__iter__`. Use `range(3)` for `0, 1, 2`,
 `reversed(items)` to start at the end and `enumerate(items, start=1)` to number items. Combine them:

@@ -58,7 +58,7 @@ named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
 block     = ":" ( NEWLINE INDENT statement { statement } DEDENT | line NEWLINE ) ;
 statement = line NEWLINE | flow | inner | taker "match" value ":" NEWLINE INDENT found { found } DEDENT ;
-inner     = "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
+inner     = [ "async" ] "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
 open      = NAME | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;
@@ -130,6 +130,9 @@ entry     = value ":" value ;
 each      = clause { clause } ;
 clause    = "for" names "in" either { "if" either } ;
 ```
+
+`:=` may bind the first value tested by `if`, `elif` or `while`, including the leftmost
+operand of a comparison. In `while` the assignment runs at every test, including after `continue`.
 
 In `-> yield T raise E`, advancing or closing may raise `E`. In `-> Iterator[T] raise E`, the call
 may raise `E`. Write `-> (Iterator[T] raise E)` to return an iterator whose steps can fail.

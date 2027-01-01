@@ -126,10 +126,9 @@ impl<'a> Plain<'a> {
     ) -> Vec<StmtKind> {
         let errors: Vec<String> = handlers.iter().flat_map(|one| one.errors.clone()).collect();
         self.caught.insert(number, errors.clone());
-        let cases = errors.iter().map(|error| {
-            let ty = self.errors.type_of(self.program, error);
-            (self.case_in(number, error), ty)
-        });
+        let cases = errors
+            .iter()
+            .map(|error| (self.case_in(number, error), self.caught_type(handlers, error)));
         let cases = cases.collect();
         let is_read = handlers.iter().all(|one| !self.names.of(one.into).starts_with('_'));
         let types = StmtKind::OneOf { name: tried(number), cases, is_read };

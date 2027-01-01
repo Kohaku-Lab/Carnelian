@@ -53,7 +53,16 @@ impl Writer {
 
         match waits(value) {
             true if value.ty.work_output().is_some() => {
-                Some((Does::Deferred(Box::new(does)), slots))
+                let borrowed = handed(value).iter().enumerate().filter_map(|(at, arg)| {
+                    let ExprKind::Own(inner) = &arg.kind else { return None };
+                    match inner.kind {
+                        ExprKind::View(_) => Some((at, false)),
+                        ExprKind::Lend(_) => Some((at, true)),
+                        _ => None,
+                    }
+                });
+
+                Some((Does::Deferred(Box::new(does), borrowed.collect()), slots))
             }
             true => Some((Does::Await(Box::new(does)), slots)),
             false => Some((does, slots)),

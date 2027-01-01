@@ -641,6 +641,24 @@ Use `await` for an `async fn`, a function returning `impl Future<Output = T>`, o
 future such as the one returned by `tokio::time::sleep`. The value of `await` is the result of
 the call. If that result is a `Result`, handle the error as usual.
 
+If a Rust value implements `Future`, you can also wait on its name. For example,
+`print(await job or stop)` waits for a Tokio `JoinHandle` and prints the task's return value.
+A cancelled or panicked task raises `JoinError` at the wait. Waiting consumes the handle:
+wait once and keep the result if you need it again. This does not make a call to a Carnelian
+`async def` a value you can store for later.
+
+For a Rust parameter that expects a future, pass the async call directly. For example, with
+`from rust.tokio import spawn`, `first = spawn(slow("tea", 60))` starts a task and returns
+its handle. You can start `second = spawn(slow("milk", 20))` before `await first or stop`.
+The arguments are evaluated before handing the work to Tokio. A task must handle its own
+errors so that the wait has only `JoinError` to report. Do not put a `finally` that must run
+on cancellation around a wait in a spawned function: Tokio can drop the work when aborted.
+
+A `futures_util` stream mapper can return an async call directly if the stream goes to
+`buffered(n)`. This starts at most `n` jobs at once and yields results in input order. Use a
+positive limit. A typed list such as `rows: list[Row] = await jobs.buffered(2).try_collect() or stop`
+collects a stream of fallible calls. The first error in that order stops the collection.
+
 The [inventory client](../../tests/projects/fetched/src/fetched.crn) sets request headers,
 awaits `send()`, checks the HTTP status, then reads
 `await checked.json[Stock]() or raise`. It uses `reqwest` with `json`, `serde` with `derive`

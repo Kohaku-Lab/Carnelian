@@ -20,6 +20,8 @@ pub struct Catching {
 
     /// The errors that came, each once.
     pub came: Vec<String>,
+    /// The concrete instantiation of each generic crate error reaching this block.
+    pub concrete: Vec<(String, crate::types::Type)>,
     /// What is known where one of them is raised.
     pub exits: Vec<State>,
     /// What is known where the program leaves the `try` without its end.

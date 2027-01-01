@@ -173,7 +173,8 @@ impl Checker {
             }
 
             tree::ExprKind::Bind { name, value } => {
-                let message = "`:=` must be the first value tested by `if` or `elif`".to_owned();
+                let message =
+                    "`:=` must be the first value tested by `if`, `elif` or `while`".to_owned();
                 let line = format!("{} = {}", name.text, write_value(value));
                 self.wrong_type(span, message, "give it a line of its own", line);
                 self.broken()

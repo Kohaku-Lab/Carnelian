@@ -157,7 +157,10 @@ impl Checker {
             let ty = &param.ty;
             let upgrade =
                 ty.foreign().is_some_and(|one| one.path == UPGRADE && one.args.is_empty());
-            if (!upgrade && param.mode != Mode::Read)
+            let state_owned = ty.foreign().is_some_and(|f| f.path == STATE && f.stored.is_empty())
+                && head.params.iter().any(|p| p.ty.foreign().is_some_and(|f| f.path == UPGRADE));
+
+            if (!upgrade && !state_owned && param.mode != Mode::Read)
                 || param.mode == Mode::Mutable
                 || param.is_view
                 || !self.has_rust_trait(ty, "'static")
@@ -210,11 +213,16 @@ impl Checker {
             }
             let Some(head) = head else { continue };
 
+            let upgrade =
+                head.params.iter().any(|p| p.ty.foreign().is_some_and(|f| f.path == UPGRADE));
             for p in &mut head.params {
-                if p.ty.foreign().is_some_and(|f| f.path == UPGRADE) {
+                if p.ty.foreign().is_some_and(|f| {
+                    f.path == UPGRADE || upgrade && f.path == STATE && f.stored.is_empty()
+                }) {
                     p.mode = Mode::Take;
                 }
             }
+
             if complete(&head.gives) {
                 head.gives_own = Some(Box::new(head.gives.clone()));
             }

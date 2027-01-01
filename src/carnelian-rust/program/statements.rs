@@ -131,6 +131,8 @@ impl Made {
 pub struct Handler {
     /// The errors that come here.
     pub errors: Vec<String>,
+    /// Instantiated Rust error types, by the names caught here.
+    pub concrete: Vec<(String, crate::types::Type)>,
     /// Whether the program names one error, so that no other can come.
     pub is_one: bool,
     /// The variable for the error, and whether that has only what the error says.

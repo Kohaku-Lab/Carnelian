@@ -57,7 +57,10 @@ impl Checker {
         }
 
         let mut lift = Lift { scope, name: name.clone(), inputs };
-        let head = self.local_head(&helper, &args, sig);
+        let mut head = self.local_head(&helper, &args, sig);
+        if one.is_async {
+            self.local_cleanup(&body.body, &mut head);
+        }
         tree::visit_function(&mut helper, &mut lift);
 
         for (input, param) in args.iter_mut().zip(&head.params).skip(body.params.len()) {
@@ -108,12 +111,18 @@ impl Checker {
 
     /// The parameters and the open types used by the body.
     fn local_head(&mut self, helper: &tree::Function, args: &[Expr], sig: &Signature) -> Head {
-        let mut head =
-            Head { gives: sig.gives.clone(), raises: sig.raises.clone(), ..Head::default() };
+        let mut head = Head {
+            is_async: helper.is_async,
+            gives: sig.gives.clone(),
+            raises: sig.raises.clone(),
+            ..Head::default()
+        };
+
         for (p, arg) in helper.params.iter().zip(args) {
             let name = &p.name;
             head.written.push(name.text.clone());
-            let is_view = arg.root().is_some_and(|id| self.vars[id].is_view);
+            let is_view = arg.root().is_some_and(|id| self.vars[id].is_view)
+                || (helper.is_async && matches!(arg.ty, Type::Rust(_)) && arg.ty.can_change());
             if is_view && helper.gives.as_ref().is_some_and(tree::TypeName::yields) {
                 let why = "this borrow would cross a yield; keep a handle or clone the input";
                 self.wrong_type(arg.span, why.to_owned(), "keep a copy", "clone(x)".to_owned());
@@ -159,7 +168,18 @@ impl Checker {
         }
         let (helper, _, extra) = self.recursive.helpers.get(&var.site)?;
         let args = args.iter().chain(extra).cloned().collect();
-        Some(named_call(helper.name.text.clone(), args))
+        let mut call = named_call(helper.name.text.clone(), args);
+        if let ExprKind::Call { is_async, .. } = &mut call {
+            *is_async = helper.is_async;
+        }
+        Some(call)
+    }
+
+    /// The signature of a direct call to an async local function, including its environment.
+    pub(in crate::check::values::functions) fn async_local(&self, of: &Expr) -> Option<Head> {
+        let id = of.root()?;
+        let (_, head, _) = self.recursive.helpers.get(&self.vars[id].site)?;
+        head.is_async.then(|| head.clone())
     }
 
     /// The private function that a variable calls directly.

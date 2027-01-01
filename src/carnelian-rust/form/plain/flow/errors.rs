@@ -243,6 +243,15 @@ impl Plain<'_> {
         cases.chain(from).collect()
     }
 
+    /// The concrete payload of an error arriving at a handler.
+    pub(super) fn caught_type(&self, handlers: &[crate::steps::Caught], error: &str) -> String {
+        let concrete = handlers.iter().flat_map(|h| &h.concrete).find(|(name, _)| name == error);
+        concrete.map_or_else(
+            || self.errors.type_of(self.program, error),
+            |(_, ty)| crate::layout::rust(ty, crate::homes::Home::Own),
+        )
+    }
+
     /// The errors of a function that raises several, each with the path to its case.
     pub(super) fn cases_of(&self, function: &str) -> Vec<(String, String)> {
         let ty = self.errors.lookup(function).unwrap_or_default();
