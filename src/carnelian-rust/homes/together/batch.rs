@@ -62,7 +62,7 @@ pub(super) fn blocked(
                 let text = "this job changes a possibly shared value; use a loop instead";
                 return Some(Diagnostic::new(Kind::Type, job.span, text));
             }
-            let called = matches!(job.step, Step::Call { does: Does::Value, .. }) && at == 0;
+            let called = matches!(job.step, Step::Call { does: Does::Value(_), .. }) && at == 0;
             if *waits || called || matches!(slot.ty, Type::Function(_)) && params.contains(&i) {
                 continue;
             }

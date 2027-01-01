@@ -154,6 +154,7 @@ fn factory(name: Name, param: &Param, value: &Expr, open: &[Generic]) -> Functio
         name,
         body: vec![Stmt { kind, span: value.span }],
         gives: Some(TypeName { is_view: false, ..param.ty.clone() }),
+        says_none: false,
         params: Vec::new(),
         generics,
         raises: Vec::new(),

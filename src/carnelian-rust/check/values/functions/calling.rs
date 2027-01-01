@@ -1,5 +1,6 @@
 //! Calls of a function that is a value, and functions that become one.
 
+use super::opened;
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::Written;
 use crate::check::values::calls::many;
@@ -43,7 +44,11 @@ impl Checker {
             let value = self.expected(&arg.value, &taken.ty, |given| {
                 format!("`{name}` takes {} here, and this is {given}", taken.ty)
             });
-            opened(value, taken.is_open, false)
+            if !taken.mutable {
+                return opened(value, taken.is_open, false);
+            }
+            let param = crate::program::Param::new(name, taken.ty.clone(), Mode::Mutable);
+            self.passed(&(None, name.to_owned()), &param, value, &arg.value)
         });
 
         let args: Vec<Expr> = args.collect();
@@ -108,6 +113,7 @@ impl Checker {
 
         let takes = head.params.iter().map(|param| Taken {
             ty: param.ty.clone(),
+            mutable: param.mode == Mode::Mutable,
             is_open: false,
             is_own: false,
         });
@@ -146,7 +152,7 @@ impl Checker {
             return false;
         }
 
-        let changes = head.params.iter().any(|param| param.mode != Mode::Read);
+        let changes = head.params.iter().any(|param| param.mode == Mode::Take);
         let special = head.params.iter().any(|param| param.passing != Passing::Either);
         let what = match () {
             () if special => "requires starred or keyword arguments",
@@ -204,6 +210,11 @@ impl Checker {
         let is_open =
             |one: &Signature| one.takes.iter().map(|one| one.is_open).collect::<Vec<bool>>();
         let is_own = |one: &Signature| one.takes.iter().any(|one| one.is_own && !one.ty.is_plain());
+        if given.needs_adapter(wanted) {
+            let given = given.clone();
+            return self.forwarded(value, &given, wanted);
+        }
+
         if wanted.failure == given.failure
             && is_own(wanted) == is_own(given)
             && is_open(wanted) == is_open(given)
@@ -230,6 +241,7 @@ impl Checker {
     fn forwarded(&mut self, value: Expr, given: &Signature, wanted: &Signature) -> Expr {
         let span = value.span;
         let var = self.variable("callback", value.ty.clone(), Role::Waiting, span);
+        self.vars[var].adapter = given.needs_adapter(wanted);
         let (mut kind, _) = self.passed_by(wanted, span, |checker, args| {
             let args = args.into_iter().zip(&given.takes);
             let args = args.map(|(arg, taken)| opened(arg, taken.is_open, false)).collect();
@@ -280,13 +292,4 @@ pub(super) fn forward(kind: ExprKind, signature: &Signature, span: Span) -> Expr
         how: Rescue::Pass,
         exit: Exit::Caller,
     }
-}
-
-/// The value where a type is open, so that even a small one is lent.
-pub fn opened(value: Expr, is_open: bool, optional: bool) -> Expr {
-    if !is_open || value.ty == Type::Broken {
-        return value;
-    }
-    let (ty, span) = (value.ty.clone(), value.span);
-    Expr { kind: ExprKind::Open { value: Box::new(value), optional }, ty, span }
 }

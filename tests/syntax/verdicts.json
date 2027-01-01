@@ -114,6 +114,15 @@
       "output": "same"
     },
     {
+      "id": "FunctionDef.explicit_none",
+      "node": "FunctionDef",
+      "field": "returns",
+      "shape": "explicit None is the same as omitting the return annotation",
+      "code": "def show(n: int) -> None:\n    print(n)\n\ndef main() -> None:\n    show(7)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
       "id": "FunctionDef.no_return_ann",
       "node": "FunctionDef",
       "field": "returns",
@@ -2475,6 +2484,16 @@
       "field": "args/body",
       "shape": "lambda stored in local variable",
       "code": "def main():\n    f = lambda x: x + 1\n    print(f(4))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Lambda.mutable_input",
+      "node": "Lambda",
+      "field": "args",
+      "shape": "a stored function can change its annotated input",
+      "code": "def main():\n    push: (mutable list[int]) -> None = lambda mutable xs: xs.append(4)\n    data = [3]\n    push(data)\n    print(data)\n",
+      "py_code": "def main():\n    push = lambda xs: xs.append(4)\n    data = [3]\n    push(data)\n    print(data)\n",
       "verdict": "accept",
       "output": "same"
     },

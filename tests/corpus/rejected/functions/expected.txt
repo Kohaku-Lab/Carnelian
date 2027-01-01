@@ -13,11 +13,10 @@ main.crn:37:24: type: `change` is (int) -> int, and this is int
 37 |     print(changed([1], 3))
    |                        ^
 
-main.crn:38:19: type: `grows` changes or keeps what it is given, and such a function cannot
+main.crn:38:19: type: `act` is (list[int]) -> int, and this is (mutable list[int]) -> int
    |
 38 |     print(by_list(grows))
    |                   ^^^^^
-   = say what to do instead: lambda x: grows(...)
 
 main.crn:39:9: type: nothing says what this `lambda` takes
    |

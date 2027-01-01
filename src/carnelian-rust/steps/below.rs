@@ -150,10 +150,18 @@ impl Does {
         }
     }
 
+    /// Callback argument zero follows the function itself in an invocation.
+    pub fn invoking(ty: &crate::types::Type) -> Self {
+        let crate::types::Type::Function(sig) = ty else { return Self::Value(Vec::new()) };
+        let changed = sig.takes.iter().enumerate().filter_map(|(i, p)| p.mutable.then_some(i + 1));
+        Self::Value(changed.collect())
+    }
+
     /// The places of the arguments that such a function says it changes.
     pub fn changes(&self) -> &[usize] {
         match self.itself() {
-            Does::Function { changes, .. }
+            Does::Value(changes)
+            | Does::Function { changes, .. }
             | Does::Method { changes, .. }
             | Does::Static { changes, .. } => changes,
             _ => &[],

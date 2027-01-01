@@ -87,6 +87,13 @@ impl Same {
     /// Notes that a slot has it from a line on.
     fn begin(&mut self, step: &Step, (slot, at): (Slot, usize), from: &From) {
         match (from, step) {
+            // Declaring a callback parameter does not store a copy of its future argument.
+            (_, Step::Make { what: crate::steps::Make::Closure { params, .. }, .. })
+                if params.contains(&slot) =>
+            {
+                self.begins.push(at)
+            }
+
             (From::Same(_), _) => self.named.push((slot, at)),
             _ if as_above(step).is_some() => self.named.push((slot, at)),
             (From::New, Step::Catch { .. } | Step::Try { .. }) => self.begins.push(at),

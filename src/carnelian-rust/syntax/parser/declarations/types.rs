@@ -140,14 +140,22 @@ impl Parser {
         Ok(ty)
     }
 
+    /// Keep an explicit `-> None` only as spelling, not as an extra type.
+    pub(super) fn result_arrow(&mut self) -> (bool, bool) {
+        if !self.eat_mark("->") {
+            return (false, false);
+        }
+        if self.is_word("None")
+            && self.tokens[self.at + 1].kind != Kind::Mark("|")
+            && self.eat_word("None")
+        {
+            return (false, true);
+        }
+        (true, false)
+    }
+
     /// The result of a function or the item of a producer.
     fn given_type(&mut self) -> Parsed<TypeName> {
-        if self.is_word("None") && self.tokens[self.at + 1].kind != Kind::Mark("|") {
-            let span = self.tokens[self.at - 1].span.to(self.here().span);
-            let message = "remove `-> None` when a function returns nothing";
-            return self.fail(Diagnostic::new(Wrong::Syntax, span, message));
-        }
-
         if !self.eat_word("yield") {
             return self.read_type(false);
         }
@@ -182,10 +190,14 @@ impl Parser {
     /// Reads `(int, str) -> bool`. Without `->` such a function gives nothing.
     fn function_type(&mut self) -> Parsed<TypeName> {
         let start = self.step();
-        let mut args = self.list(")", Self::type_name)?;
+        let mut mutable = Vec::new();
+        let mut args = self.list(")", |parser| {
+            mutable.push(parser.eat_word("mutable"));
+            parser.type_name()
+        })?;
         self.need(")", "after what the function takes")?;
 
-        if !self.is_mark("->") && !args.is_empty() {
+        if !self.is_mark("->") && !args.is_empty() && !mutable.contains(&true) {
             let mut one = args.remove(0);
 
             if let TypeForm::Function { raises, grouped, .. }
@@ -203,13 +215,21 @@ impl Parser {
             args.insert(0, one);
         }
 
-        let gives = match self.eat_mark("->") {
+        let (has_type, says_none) = self.result_arrow();
+        let gives = match has_type {
             true => Some(Box::new(self.given_type()?)),
             false => None,
         };
         let raises = self.error_clause(false)?;
+
         let name = Name { text: "def".to_owned(), span: start.to(self.behind()) };
-        let form = TypeForm::Function { gives, raises, grouped: false };
+        let form = TypeForm::Function {
+            gives,
+            raises,
+            grouped: false,
+            mutable: mutable.into(),
+            says_none,
+        };
         Ok(TypeName { form, name, args, or_none: false, is_view: false, is_own: false })
     }
 

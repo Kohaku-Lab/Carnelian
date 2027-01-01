@@ -79,7 +79,7 @@ impl Plain<'_> {
     pub fn raised(&self, line: &Line, does: &Does) -> Option<String> {
         match does.itself() {
             Does::New { class, .. } => Some(format!("{class}.{}", INIT)),
-            Does::Iterate(_) | Does::Next { .. } | Does::Value => {
+            Does::Iterate(_) | Does::Next { .. } | Does::Value(_) => {
                 match &self.body.slots[line.step.arg(0)?].ty {
                     Type::Iterator(sig) | Type::Function(sig) => sig.failure.clone(),
                     _ => None,

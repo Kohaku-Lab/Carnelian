@@ -28,6 +28,7 @@ SCALARS = [
 MAPPINGS = ["Dict", "HashMap"]
 TUPLES = range(1, 9)
 CALLBACKS = range(5)
+ARGUMENTS = ("i64", "&i64", "&mut i64", "Option<&i64>")
 
 
 def test_apart_inventory():
@@ -98,11 +99,17 @@ def test_all_apart_layouts(tmp_path: Path):
     ]
     examples.extend(f"{name}::<String, i64>::new()" for name in MAPPINGS)
     examples.extend("(" + "7i64," * n + ")" for n in TUPLES)
+    # Rotate argument forms so each position sees every kind of borrow at every arity.
     for n in CALLBACKS:
-        args = ",".join(["i64"] * n)
-        params = ",".join(["_: i64"] * n)
-        examples.append(f"std::rc::Rc::new(|{params}| 1i64) as std::rc::Rc<dyn Fn({args}) -> i64>")
-    assert len(examples) == len(SCALARS) + 5 + len(MAPPINGS) + len(TUPLES) + len(CALLBACKS)
+        for start in range(len(ARGUMENTS) if n else 1):
+            parts = (ARGUMENTS * 2)[start : start + n]
+            args = ",".join(parts)
+            params = ",".join(f"_: {part}" for part in parts)
+            examples.append(
+                f"std::rc::Rc::new(|{params}| 1i64) as std::rc::Rc<dyn Fn({args}) -> i64>"
+            )
+    callbacks = 1 + (len(CALLBACKS) - 1) * len(ARGUMENTS)
+    assert len(examples) == len(SCALARS) + 5 + len(MAPPINGS) + len(TUPLES) + callbacks
     driver = "use carnelian_std::Dict; use std::collections::HashMap; fn main() {\n"
     for expr in examples:
         driver += f"let x = {expr}; copy_all(&x, &Some(x.clone()));\n"

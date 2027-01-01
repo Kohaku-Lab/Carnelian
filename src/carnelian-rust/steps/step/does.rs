@@ -57,8 +57,8 @@ pub enum Does {
         class: String,
         left_out: Vec<usize>,
     },
-    /// A function that is a value, which comes first.
-    Value,
+    /// Argument positions the callback can change. The function itself comes first.
+    Value(Vec<usize>),
     /// Something of a crate. The object comes first, if there is one.
     Crate(Box<RustCall>),
     Iterate(Iteration),

@@ -25,7 +25,7 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | a generic class with a parent or a trait | a generic class of its own, or a trait on ordinary classes |
 | a generic class that holds itself with a larger type, such as a `Node[list[T]]` in `Node[T]` | `Node[T]` |
 | `==` on a class with an `own` field of a subclass that takes its `__eq__` from the parent | a field without `own`, or an `__eq__` in the outer class |
-| an inner function with its own `[T]`, or that changes what it is given | put the function beside the outer one |
+| an inner function with its own `[T]` or an `own` parameter | put the function beside the outer one |
 | an `async def` that calls itself, is stored, or has a decorator | a loop, or a list of the work that is left |
 | tuples of more than eight values | a class |
 | time zones by name | a fixed offset in [`std.datetime`](../library/time.md#stddatetime), or a crate |

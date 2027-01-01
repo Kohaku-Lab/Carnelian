@@ -146,7 +146,7 @@ impl Checker {
         let source = of.ty.foreign().and_then(|s| s.args.first());
         let item = source.and_then(Type::foreign).and_then(|i| i.args.first());
         let item = item.ok_or("a stream with an unknown item type")?;
-        let param = Taken { ty: item.clone(), is_open: false, is_own: true };
+        let param = Taken { ty: item.clone(), is_open: false, is_own: true, mutable: false };
 
         let guide = Type::Function(Box::new(Signature {
             takes: vec![param],

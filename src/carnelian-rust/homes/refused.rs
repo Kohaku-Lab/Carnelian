@@ -36,6 +36,13 @@ pub fn unknown(span: Span) -> Diagnostic {
 
 /// Adds how the first line says that a parameter changes, with the edit for that.
 fn said_first(wrong: Diagnostic, body: &Body, given: &Kept, name: &str) -> Diagnostic {
+    if given.lambda {
+        let site = Span::new(given.site, given.site);
+        return wrong
+            .or("say so in the lambda", format!("lambda mutable {name}: ..."))
+            .same(site, "mutable ");
+    }
+
     // Of these only one that is there can be changed for the caller.
     if given.ty.hides_changes() {
         let says = format!("mutable {name}: {}", given.ty.bare());

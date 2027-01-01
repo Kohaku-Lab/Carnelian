@@ -46,7 +46,9 @@ impl Signature {
     pub fn fits(&self, expected: &Self) -> bool {
         let mut inputs = self.takes.iter().zip(&expected.takes);
         self.takes.len() == expected.takes.len()
-            && inputs.all(|(given, wanted)| given.ty.takes(&wanted.ty))
+            && inputs.all(|(given, wanted)| {
+                (!given.mutable || wanted.mutable) && given.ty.takes(&wanted.ty)
+            })
             && expected.gives.takes(&self.gives)
     }
 
@@ -55,6 +57,11 @@ impl Signature {
     pub fn is_copied(&self) -> bool {
         let is_bound = |ty: &Type| matches!(ty, Type::Rust(one) if one.lifetimes > 0);
         self.takes.len() <= 4 && !self.takes.iter().any(|one| one.ty.has(&is_bound))
+    }
+
+    /// Only arguments passed by exclusive reference have to be reborrowed by an adapter.
+    pub fn needs_adapter(&self, expected: &Self) -> bool {
+        self.takes.iter().zip(&expected.takes).any(|(a, b)| a.exclusive() != b.exclusive())
     }
 
     /// Whether each callback permits exactly the other's errors, regardless of their order.
@@ -66,7 +73,11 @@ impl Signature {
 
 impl fmt::Display for Signature {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let takes: Vec<_> = self.takes.iter().map(|one| one.ty.to_string()).collect();
+        let takes: Vec<_> = self
+            .takes
+            .iter()
+            .map(|one| if one.mutable { format!("mutable {}", one.ty) } else { one.ty.to_string() })
+            .collect();
         write!(out, "({})", takes.join(", "))?;
         if self.gives != Type::None {
             write!(out, " -> {}", self.gives)?;
@@ -79,10 +90,19 @@ impl fmt::Display for Signature {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Taken {
     pub ty: Type,
+    /// Whether the caller grants permission to change this argument.
+    pub mutable: bool,
     /// Whether whoever calls the function left the type open, so that even a small value is lent.
     pub is_open: bool,
     /// Whether the value comes along for good, as only a function for a crate gets it.
     pub is_own: bool,
+}
+
+impl Taken {
+    /// An error is not behind a shared handle, so changing it takes a mutable borrow.
+    pub fn exclusive(&self) -> bool {
+        self.mutable && matches!(&self.ty, Type::Class(name, _) if name.is_error)
+    }
 }
 
 /// The types that stand for open ones, by their names.
@@ -112,6 +132,12 @@ impl Can {
 }
 
 impl Type {
+    /// A shared container may acquire another callback through either of its names.
+    pub(super) fn stores(&self, given: &Type) -> bool {
+        let mutable = |ty: &Type| matches!(ty, Type::Function(sig) if sig.takes.iter().any(|arg| arg.mutable));
+        self.takes(given) && (!(self.has(&mutable) || given.has(&mutable)) || given.takes(self))
+    }
+
     /// The same type, with `change` done to every type that it is written with, and to it at last.
     pub fn mapped(&self, change: &mut dyn FnMut(Type) -> Type) -> Type {
         let mut one = |ty: &Type| Box::new(ty.mapped(change));

@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use crate::{ApartRc, Copies};
 
-/// Goes through the parameters, each by value, by reference, and as a reference that may be missing.
+/// Each argument can be a value, a shared or mutable reference, or an optional shared reference.
 macro_rules! functions {
     ([$($done:tt)*]) => {
         functions!(@write [$($done)*]);
@@ -15,6 +15,7 @@ macro_rules! functions {
     ([$($done:tt)*] $name:ident $($rest:ident)*) => {
         functions!([$($done)* ($name: 'static: $name)] $($rest)*);
         functions!([$($done)* ($name: ?Sized: &$name)] $($rest)*);
+        functions!([$($done)* ($name: ?Sized: &mut $name)] $($rest)*);
         functions!([$($done)* ($name: ?Sized: Option<&$name>)] $($rest)*);
     };
 

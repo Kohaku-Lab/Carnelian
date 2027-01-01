@@ -151,7 +151,7 @@ impl Checker {
                 let takes = closure.takes.iter().map(|one| {
                     let ty = self.type_of_shape(one, chosen)?;
                     let is_open = matches!(one, Shape::OpenRef(_) | Shape::Seen(_));
-                    Some(Taken { ty, is_open, is_own: one.is_kept() })
+                    Some(Taken { ty, is_open, is_own: one.is_kept(), mutable: false })
                 });
 
                 Type::Function(Box::new(crate::types::Signature {

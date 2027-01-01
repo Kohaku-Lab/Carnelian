@@ -79,8 +79,12 @@ fn wrapper_example(head: &Head, factory: &Head) -> String {
 
 /// The type of the function that a decorator receives and returns.
 fn signature(head: &Head) -> Type {
-    let takes =
-        head.params.iter().map(|one| Taken { ty: one.ty.clone(), is_open: false, is_own: false });
+    let takes = head.params.iter().map(|one| Taken {
+        ty: one.ty.clone(),
+        is_open: false,
+        is_own: false,
+        mutable: one.mode == crate::program::Mode::Mutable,
+    });
     Type::Function(Box::new(Signature {
         takes: takes.collect(),
         gives: head.gives.clone(),

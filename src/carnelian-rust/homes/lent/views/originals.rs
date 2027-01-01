@@ -143,7 +143,7 @@ pub(super) fn unshared(
 fn escapes(step: &Step, related: &BTreeSet<Slot>, summaries: &Summaries) -> bool {
     let Some((does, args)) = call(step) else { return false };
     // A function value has no fixed summary. Its inputs follow the callable itself.
-    if matches!(does.itself(), Does::Value) {
+    if matches!(does.itself(), Does::Value(_)) {
         return args.iter().skip(1).any(|slot| related.contains(slot));
     }
 

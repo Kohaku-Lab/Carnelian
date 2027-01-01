@@ -1,6 +1,7 @@
 //! A local function used where a fixed callback supplies only its leading parameters.
 
 use crate::check::checker::Checker;
+use crate::check::values::functions::new::lambda_params;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Passing, Role, Stmt, StmtKind};
 use crate::source::Span;
@@ -27,9 +28,8 @@ impl Checker {
         }
 
         let (params, before) = self.local_parameters(&lambda.params);
-        let given = lambda.params.iter().map(|p| p.name.clone()).zip(wanted.takes.iter().cloned());
-        let given: Vec<_> = given.collect();
-        let (mut kind, ty) = self.closure(&given, &wanted.raises, span, |checker| {
+        let given = lambda_params(lambda, wanted);
+        let (mut kind, ty) = self.lambda_closure(&given, &wanted.raises, span, |checker| {
             let mut lines = Vec::new();
             for (p, param) in lambda.params.iter().zip(params).skip(n) {
                 let Some(default) = param.default else { continue };

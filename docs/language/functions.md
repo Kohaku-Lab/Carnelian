@@ -1,7 +1,7 @@
 # Functions
 
-Read `count: int` as “count is an integer” and `-> int` as “returns an integer”. Omit the arrow when the
-function returns nothing. `cost(3)` uses the default price; `cost(3, price=200)` returns `600`.
+Read `count: int` as “count is an integer” and `-> int` as “returns an integer”. When a function returns
+nothing, omit the arrow or write `-> None`. Both mean the same thing. `cost(3)` uses the default price; `cost(3, price=200)` returns `600`.
 
 The first string in a file, class or function is its documentation. `#` starts a comment.
 

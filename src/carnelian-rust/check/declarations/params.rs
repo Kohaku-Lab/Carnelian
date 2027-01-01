@@ -191,8 +191,28 @@ impl Checker {
         }
     }
 
+    /// The same restrictions on an input without a named parameter declaration.
+    pub fn mutable_input(&mut self, ty: &Type, span: Span) {
+        if ty.hides_changes() {
+            self.wrong(
+                Kind::Type,
+                span,
+                format!("`{ty}` may be None and cannot be `mutable` here"),
+            );
+            return;
+        }
+
+        if !ty.can_observe_changes() && *ty != Type::Broken {
+            self.wrong(
+                Kind::Type,
+                span,
+                format!("a value of type {ty} never changes; leave out `mutable`"),
+            );
+        }
+    }
+
     /// Checks that a `mutable` parameter can be one.
-    fn mutable(&mut self, param: &tree::Param, ty: &Type) {
+    pub fn mutable(&mut self, param: &tree::Param, ty: &Type) {
         let (name, span) = (&param.name.text, param.name.span);
 
         if matches!(ty.bare(), Type::Function(_)) {

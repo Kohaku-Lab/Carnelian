@@ -31,7 +31,8 @@ impl Checker {
         let ExprKind::Comprehension(made) = kind else { return wrong() };
         let ty = made.element.ty.clone();
 
-        let mut unsafe_body = made.each.source.may_fail();
+        let changes = matches!(&function.value.kind, Written::Lambda(one) if one.params.iter().any(|p| p.mode == crate::program::Mode::Mutable));
+        let mut unsafe_body = changes || made.each.source.may_fail();
         for value in made.each.conditions.iter().chain([&made.element]) {
             if value.waits() {
                 let message = "an iterator adapter cannot wait for a result".to_owned();

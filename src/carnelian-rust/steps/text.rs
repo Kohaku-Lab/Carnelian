@@ -11,8 +11,7 @@ pub fn text(body: &Body) -> String {
 
 /// The same, with something said behind each line, by its number.
 pub fn text_with(body: &Body, says: &dyn Fn(usize) -> String) -> String {
-    let margin = None;
-    let mut out = Text { body, text: String::new(), depth: 0, says, note: String::new(), margin };
+    let mut out = Text { body, text: "".into(), depth: 0, says, note: "".into(), margin: None };
     out.lines(&body.lines);
     out.text
 }
@@ -221,9 +220,11 @@ impl Text<'_> {
             Does::Method { class, name, .. } | Does::Static { class, name, .. } => {
                 format!("{class}.{name}")
             }
+
             Does::New { class, .. } => format!("new {class}"),
             Does::Crate(one) => format!("crate {}", crate_name(one)),
             Does::Next { .. } => "Next".to_owned(),
+            Does::Value(changes) if changes.is_empty() => "Value".to_owned(),
 
             Does::Format(pieces) => {
                 let pieces = pieces.iter().map(|piece| match piece {
@@ -235,8 +236,8 @@ impl Text<'_> {
             other => format!("{other:?}"),
         };
 
-        let into = into.map(|into| format!("{} = ", self.slot(into)));
-        format!("call {}{does}({})", into.unwrap_or_default(), self.slots(args))
+        let into = into.map(|i| format!("{} = ", self.slot(i))).unwrap_or_default();
+        format!("call {into}{does}({})", self.slots(args))
     }
 
     /// Several slots.

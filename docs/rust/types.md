@@ -173,6 +173,7 @@ pub fn top<T: Clone>(
 | `T \| None` | `Option<T>` | `&Option<T>`, or by value for a number or `bool` |
 | `any Shape` | `Rc<dyn Shape>` | `&Rc<dyn Shape>` |
 | `(int) -> int` | `Rc<dyn Fn(i64) -> i64>` | a reference to that |
+| `(mutable Player)` | `Rc<dyn Fn(&PlayerRef)>` | a reference to that |
 
 `T` in this table is the type in the second column: `list[Player]` is an `Rc<RefCell<Vec<PlayerRef>>>`, and
 `list[int] | None` an `Option<Rc<RefCell<Vec<i64>>>>`.

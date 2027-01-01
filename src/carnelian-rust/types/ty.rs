@@ -155,21 +155,22 @@ impl Type {
     pub fn takes(&self, given: &Type) -> bool {
         match (self, given) {
             (Type::Broken, _) | (_, Type::Broken) => true,
-            (Type::List(wanted), Type::List(given)) => wanted.takes(given),
-            (Type::Set(wanted), Type::Set(given)) => wanted.takes(given),
+            (Type::List(wanted), Type::List(given)) | (Type::Set(wanted), Type::Set(given)) => {
+                wanted.stores(given)
+            }
             (Type::Tuple(wanted), Type::Tuple(given)) => {
                 let mut parts = wanted.iter().zip(given);
                 wanted.len() == given.len() && parts.all(|(wanted, given)| wanted.takes(given))
             }
 
             (Type::Dict(key, value), Type::Dict(given_key, given)) => {
-                key.takes(given_key) && value.takes(given)
+                key.stores(given_key) && value.stores(given)
             }
             (Type::Maybe(wanted), Type::Maybe(given)) | (Type::Own(wanted), Type::Own(given)) => {
                 wanted.takes(given)
             }
             (Type::Class(name, wanted), Type::Class(other, given)) => {
-                name == other && wanted.iter().zip(given).all(|(one, given)| one.takes(given))
+                name == other && wanted.iter().zip(given).all(|(one, given)| one.stores(given))
             }
 
             (Type::Rust(wanted), Type::Rust(given)) => {
@@ -180,7 +181,11 @@ impl Type {
             }
 
             (Type::Function(wanted), Type::Function(given)) => {
-                wanted.failure == given.failure && wanted.same_errors(given) && given.fits(wanted)
+                // Only fit() can insert a callback adapter. Stored parts must already agree.
+                wanted.failure == given.failure
+                    && wanted.same_errors(given)
+                    && !given.needs_adapter(wanted)
+                    && given.fits(wanted)
             }
             _ => self == given,
         }

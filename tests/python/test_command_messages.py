@@ -122,15 +122,13 @@ def test_more_than_one_resource(tmp_path: Path):
 
 
 def test_no_return_type(tmp_path: Path):
-    """The arrow and None go away together, leaving the colon and any errors in place."""
+    """Both spellings of a function returning nothing reject a value in return."""
     file = tmp_path / "empty.crn"
     program = "def main() -> None:\n    pass\n"
-    file.write_text(program, encoding="utf-8")
-    wrong = carnelian("check", file.name, folder=tmp_path)
-    assert wrong.returncode == 1
-    assert "remove `-> None`" in wrong.stderr
-    assert "int | None" not in wrong.stderr
-
-    file.write_text(program.replace(" -> None", ""), encoding="utf-8")
-    fixed = carnelian("check", file.name, folder=tmp_path)
-    assert fixed.returncode == 0, fixed.stderr
+    for text in (program, program.replace(" -> None", "")):
+        file.write_text(text, encoding="utf-8")
+        fixed = carnelian("check", file.name, folder=tmp_path)
+        assert fixed.returncode == 0, fixed.stderr
+        file.write_text(text.replace("pass", "return 3"), encoding="utf-8")
+        wrong = carnelian("check", file.name, folder=tmp_path)
+        assert wrong.returncode == 1 and "return 3" in wrong.stderr

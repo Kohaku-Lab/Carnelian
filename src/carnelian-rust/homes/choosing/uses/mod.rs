@@ -222,7 +222,7 @@ impl Uses {
                 From::New
             }
 
-            Does::Value => self.callback(body, args),
+            Does::Value(changes) => self.callback(body, args, changes),
 
             Does::Crate(call) => {
                 if matches!(call.gives, Shape::TypeMut(..)) {
@@ -254,12 +254,20 @@ impl Uses {
     }
 
     /// A function value, followed by the arguments it receives.
-    fn callback(&mut self, body: &Body, args: &[Slot]) -> From {
+    fn callback(&mut self, body: &Body, args: &[Slot], changes: &[usize]) -> From {
         if let Type::Function(signature) = &body.slots[args[0]].ty {
             self.runs.extend(Contract::callback(signature).runs);
         }
         self.look(args[0]);
-        self.wants.extend(args[1..].iter().map(|arg| (*arg, Want::Pointer)));
+
+        for (i, &arg) in args.iter().enumerate().skip(1) {
+            let want = if changes.contains(&i) {
+                given(body, arg, false, true, false)
+            } else {
+                Want::Pointer
+            };
+            self.wants.push((arg, want));
+        }
         From::Anyone
     }
 

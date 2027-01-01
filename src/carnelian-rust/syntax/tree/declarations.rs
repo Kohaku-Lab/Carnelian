@@ -213,6 +213,8 @@ pub struct Function {
     pub params: Vec<Param>,
     /// The type after `->`; without one the function gives nothing.
     pub gives: Option<TypeName>,
+    /// Spelling for the formatter only; an explicit `-> None` has no result type.
+    pub says_none: bool,
     /// The errors after `raises`.
     pub raises: Vec<Name>,
     /// The place behind the last of this, before the `:`.

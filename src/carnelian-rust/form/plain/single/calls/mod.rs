@@ -66,7 +66,7 @@ impl Plain<'_> {
                 self.new_object(class, args, into)
             }
 
-            Does::Value => {
+            Does::Value(_) => {
                 let function = Box::new(self.name(args[0]));
                 let args = (1..args.len()).map(|at| self.given(line, at)).collect();
                 Expr::Invoke { function, args }

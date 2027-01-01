@@ -35,6 +35,10 @@ pub struct Variable {
     pub readers: Vec<(usize, Option<usize>, Vec<String>)>,
     /// A worker can call methods on the data even with no concurrent readers.
     pub crosses: bool,
+    /// The parameter is written without a type in a lambda.
+    pub lambda: bool,
+    /// A callback conversion with a different Rust argument convention.
+    pub adapter: bool,
 }
 
 /// What a variable is there for.
@@ -70,6 +74,9 @@ impl Variable {
             from: None,
             readers: Vec::new(),
             crosses: false,
+
+            lambda: false,
+            adapter: false,
         }
     }
 }

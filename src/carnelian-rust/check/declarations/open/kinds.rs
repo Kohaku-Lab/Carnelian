@@ -185,7 +185,10 @@ impl Checker {
 
         let of = match wanted.bare() {
             Type::Any(of) => of.as_str(),
-            Type::Class(of, _) if !of.is_error => of.path.as_str(),
+            // Two instantiations of one class are not a subtype conversion.
+            Type::Class(of, _) if !of.is_error && value.ty.bare().key() != Some(&of.path) => {
+                of.path.as_str()
+            }
             _ => return value,
         };
         if value.ty.bare() == wanted.bare() || matches!(value.ty, Type::Maybe(_)) {

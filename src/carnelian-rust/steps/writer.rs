@@ -88,6 +88,7 @@ impl Writer {
                 _ => None,
             },
 
+            lambda: var.lambda,
             changes: var.changes,
             is_view: var.is_view,
             is_own: var.role == Role::Param(Mode::Take) && var.ty.can_be_own(),
@@ -155,6 +156,7 @@ impl Writer {
             ty,
             kind,
             site: 0,
+            lambda: false,
             given,
 
             changes,

@@ -166,7 +166,7 @@ fn inside(lines: &[Line], sent: bool, visit: &mut impl FnMut(&Line, Slot)) {
             Step::Call { does, args, .. } | Step::Try { does, args, .. } => (does, args),
             _ => continue,
         };
-        if sent && matches!(does, Does::Value) {
+        if sent && matches!(does, Does::Value(_)) {
             visit(line, args[0]);
         }
 

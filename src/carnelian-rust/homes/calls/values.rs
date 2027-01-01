@@ -20,7 +20,21 @@ impl Flow<'_> {
     }
 
     /// A call of a function that is a value: one of its arguments, something with them in it, or what it found.
-    pub(super) fn of_value(&mut self, args: &[Slot]) -> Owned {
+    pub(super) fn of_value(&mut self, args: &[Slot], changes: &[usize]) -> Owned {
+        for &at in changes {
+            self.changes(args[at]);
+        }
+        // An unknown callback may put any compatible input or capture in a writable argument.
+        for &at in changes {
+            let mut held = self.of(args[0]).part();
+            for (other, &slot) in args.iter().enumerate().skip(1) {
+                if at != other {
+                    held.joins(&self.of(slot));
+                }
+            }
+            self.takes_in(args[at], &held);
+        }
+
         self.forget_last(None);
         let mut gives = self.any_of(args);
         let held = gives.clone();

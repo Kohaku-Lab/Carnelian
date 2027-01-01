@@ -60,7 +60,8 @@ impl Parser {
         let params = self.parameters(")", param)?;
         self.need(")", "after the parameters")?;
 
-        let gives = match self.eat_mark("->") {
+        let (has_type, says_none) = self.result_arrow();
+        let gives = match has_type {
             true => Some(self.result_type()?),
             false => None,
         };
@@ -79,6 +80,7 @@ impl Parser {
             receiver,
             params,
             gives,
+            says_none,
             raises,
             end: self.behind(),
             doc: None,
@@ -191,8 +193,9 @@ impl Parser {
 
     /// An inner parameter whose type comes from its default or use.
     pub fn inferred_param(&mut self) -> Parsed<Param> {
+        let mode = if self.eat_word("mutable") { Mode::Mutable } else { Mode::Read };
         let name = self.name("the parameter")?;
-        self.untyped_param(Mode::Read, name)
+        self.untyped_param(mode, name)
     }
 
     /// A parameter without a type may still supply a default.

@@ -22,6 +22,11 @@ impl Checker {
     ) -> (Option<Key>, Option<(VarId, Expr)>) {
         self.tell(value, std::slice::from_ref(item));
         if let tree::ExprKind::Lambda(lambda) = &value.kind {
+            if lambda.params.iter().any(|p| p.mode == Mode::Mutable) {
+                self.wrong(Kind::Type, value.span, "a `key` cannot change its item");
+                return (None, None);
+            }
+
             let Some(name) = lambda.item_name() else {
                 let message = if super::inner::special(&lambda.params) {
                     "a key lambda with defaults or starred parameters is not supported yet"
@@ -92,6 +97,11 @@ impl Checker {
             self.wrong(Kind::Type, value.span, message);
             return (None, None);
         };
+
+        if taken.mutable {
+            self.wrong(Kind::Type, value.span, "a `key` cannot change its item");
+            return (None, None);
+        }
         if taken.ty != Type::Broken && *item != Type::Broken && !taken.ty.takes(item) {
             let message = format!("this `key` takes {}, and the items are {item}", taken.ty);
             self.wrong(Kind::Type, value.span, message);

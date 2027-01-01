@@ -13,7 +13,13 @@ pub enum TypeForm {
     Union,
     /// `(int, str) -> bool`, whose parameters are the types in the brackets. It is `grouped` in
     /// brackets of its own.
-    Function { gives: Option<Box<TypeName>>, raises: Vec<Name>, grouped: bool },
+    Function {
+        gives: Option<Box<TypeName>>,
+        raises: Vec<Name>,
+        grouped: bool,
+        mutable: Box<[bool]>,
+        says_none: bool,
+    },
     /// `Iterator[int]`, or with `yields` what stands behind `-> yield`. It is `grouped` as above.
     Iteration { yields: bool, raises: Vec<Name>, grouped: bool },
     /// Nothing at all, where it can be found out.

@@ -184,7 +184,7 @@ impl Checker {
     }
 
     /// A value in the way that a parameter takes it.
-    fn passed(
+    pub(in crate::check::values) fn passed(
         &mut self,
         _key: &(Option<String>, String),
         param: &Param,

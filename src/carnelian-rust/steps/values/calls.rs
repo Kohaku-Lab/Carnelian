@@ -107,7 +107,7 @@ impl Writer {
                 (does, self.values(args))
             }
             ExprKind::Iterate(action, args) => (Does::Iterate(*action), self.values(args)),
-            ExprKind::CallValue { of, args } => (Does::Value, self.invoke(of, args)),
+            ExprKind::CallValue { of, args } => (Does::invoking(&of.ty), self.invoke(of, args)),
             ExprKind::Rust(one) => (Does::Crate(one.clone()), self.crate_inputs(one, &value.ty)),
 
             ExprKind::Builtin { function: Function::Hash, args } if matches!(&args[0].kind, ExprKind::CallMethod { name, .. } if name == "__hash__") => {

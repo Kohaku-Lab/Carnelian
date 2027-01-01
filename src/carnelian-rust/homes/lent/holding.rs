@@ -42,7 +42,7 @@ fn keeps<'a>(
     move |at| match (does, &row) {
         (Does::Static { by_object: true, .. }, _) if at + 1 == args.len() => false,
         (Does::Function { .. } | Does::Method { .. } | Does::Static { .. }, _) => !stays(does, at),
-        (Does::New { .. }, _) | (Does::Value, None) => true,
+        (Does::New { .. }, _) | (Does::Value(_), None) => true,
         (Does::Iterate(action), _) if at == 0 => *action == Iteration::Widen,
         (_, Some(row)) => matches!(row.use_of(at), Use::Keep | Use::Take),
         // What a crate does with it stands in the call.
@@ -61,7 +61,7 @@ pub fn doubles(
     // A function of the program that may keep it needs a pointer.
     let calls = matches!(
         does,
-        Does::Function { .. } | Does::Method { .. } | Does::Static { .. } | Does::Value
+        Does::Function { .. } | Does::Method { .. } | Does::Static { .. } | Does::Value(_)
     );
 
     let is_place = |slot: &Slot| {

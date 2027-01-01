@@ -111,7 +111,7 @@ fn inputs(
 
     for (at, &i) in args.iter().enumerate() {
         let slot = &body.slots[i];
-        if matches!(does, Does::Value) && at == 0 {
+        if matches!(does, Does::Value(_)) && at == 0 {
             continue;
         }
 

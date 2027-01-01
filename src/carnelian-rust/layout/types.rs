@@ -214,7 +214,9 @@ fn foreign(one: &Foreign) -> String {
 
 /// What a callable object receives at one position.
 pub fn argument(arg: &Taken) -> String {
-    let home = if arg.is_own {
+    let home = if arg.exclusive() {
+        Home::Change(Layer::Data)
+    } else if arg.is_own {
         Home::Own
     } else if arg.is_open {
         Home::View(Layer::Pointer)

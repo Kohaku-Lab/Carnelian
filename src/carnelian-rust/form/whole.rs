@@ -90,6 +90,14 @@ pub fn module_with_defaults(
     whole.readers.install(&mut module);
     module.missing = whole.missing.take();
     module.jobs.clone_from(&program.jobs);
+    let adapters = program.all_functions().flat_map(|(f, _)| &f.vars).filter(|v| v.adapter);
+    for var in adapters {
+        let span = crate::source::Span::new(var.site, var.site);
+        module
+            .jobs
+            .push((span, "one callback wrapper to borrow a mutable argument for reading".into()));
+    }
+
     module.parses = whole.parses.take().into_iter().collect();
     whole.errors.conversions(&mut module.error_sets);
     (module.copies, module.scans) = (whole.copies.take(), whole.scans.take());

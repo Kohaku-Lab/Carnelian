@@ -28,6 +28,8 @@ pub struct Kept {
     pub site: usize,
     /// Whether the caller gave it, and what the first line says about that.
     pub given: Option<Mode>,
+    /// A lambda parameter has no type annotation in its declaration.
+    pub lambda: bool,
     pub changes: bool,
     /// Whether it is only what is in an object that somebody lent for now, and not the object.
     pub is_view: bool,

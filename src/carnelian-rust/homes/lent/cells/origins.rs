@@ -143,7 +143,7 @@ pub fn retained(
                     }
                 }
 
-                if matches!(does, Does::Await(_) | Does::Value | Does::Crate(_)) {
+                if matches!(does, Does::Await(_) | Does::Value(_) | Does::Crate(_)) {
                     item = args
                         .iter()
                         .find(|one| view.items.contains(one) || view.collections.contains(one))

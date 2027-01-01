@@ -113,6 +113,38 @@ the selected function even if the list changes later. Write `Reader` without `ow
 A stored function needs concrete types and must be callable again. It cannot keep a borrowed object or
 hand off a captured value. Export a regular function that calls it to Python, not the `Reader` itself.
 
+## Actions that change an argument
+
+A rule can store both a condition and an action. The condition reads the score. The action changes the
+same result the caller has, so both the function type and the parameter of `add` say `mutable`.
+
+```python
+class EventResult:
+    score: int = 0
+
+
+class Rule:
+    matches: (EventResult) -> bool
+    action: (mutable EventResult) -> None
+
+
+def add_points(n: int) -> (mutable EventResult):
+    def add(mutable result: EventResult):
+        result.score += n
+    return add
+
+
+def apply_rules(mutable result: EventResult):
+    rule = Rule(lambda r: r.score < 10, add_points(3))
+    if rule.matches(result):
+        rule.action(result)
+```
+
+After `result = EventResult()` and `apply_rules(result)`, the score is `3`. For a lambda that calls
+`apply_rules`, write `lambda mutable r: apply_rules(r)`. The expected type does not give an unmarked
+parameter permission to change its argument. A read-only function can stand in for an action that
+allows a change, but not the other way round. A sorting key must only read its item.
+
 ## Decorators
 
 ```python

@@ -95,10 +95,14 @@ impl Checker {
         gives: Option<&TypeName>,
         raises: Vec<String>,
     ) -> Type {
-        let takes = written.args.iter().map(|one| {
+        let tree::TypeForm::Function { mutable, .. } = &written.form else { unreachable!() };
+        let takes = written.args.iter().zip(mutable).map(|(one, &mutable)| {
             let ty = self.type_of(one);
+            if mutable {
+                self.mutable_input(&ty, one.name.span);
+            }
             let is_open = borrowed_when_plain(&ty);
-            Taken { ty, is_open, is_own: false }
+            Taken { ty, is_open, is_own: false, mutable }
         });
         let takes: Vec<Taken> = takes.collect();
 

@@ -71,7 +71,7 @@ impl Writer {
 
         for &slot in inputs {
             let ty = self.slots[slot].ty.clone();
-            signature.takes.push(Taken { ty, is_open: false, is_own: false });
+            signature.takes.push(Taken { ty, is_open: false, is_own: false, mutable: false });
             one.params.push(slot);
         }
         self.slots[var].ty = lifted.ty.clone();

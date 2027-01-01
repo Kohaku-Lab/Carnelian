@@ -26,6 +26,19 @@ struct Around {
     first_line: Option<FirstLine>,
 }
 
+/// The context supplies types but cannot grant permission to write on its own.
+pub(super) fn lambda_params(lambda: &tree::Lambda, wanted: &Signature) -> Vec<(tree::Name, Taken)> {
+    lambda
+        .params
+        .iter()
+        .zip(&wanted.takes)
+        .map(|(p, taken)| {
+            let mutable = p.mode == Mode::Mutable;
+            (p.name.clone(), Taken { mutable, ..taken.clone() })
+        })
+        .collect()
+}
+
 impl Checker {
     /// `lambda params: value`, where `wanted` says what it takes and gives.
     pub fn lambda(
@@ -64,10 +77,9 @@ impl Checker {
             return self.broken();
         }
 
-        let names = lambda.params.iter().map(|p| p.name.clone());
-        let params: Vec<_> = names.zip(wanted.takes.iter().cloned()).collect();
+        let params = lambda_params(lambda, wanted);
 
-        self.closure(&params, &wanted.raises, span, |checker| {
+        self.lambda_closure(&params, &wanted.raises, span, |checker| {
             // What it gives may tell what an open type is.
             let is_open = wanted
                 .gives
@@ -83,6 +95,23 @@ impl Checker {
             let gives = value.ty.clone();
             (Vec::new(), Some(value), gives)
         })
+    }
+
+    /// Preserve the spelling of lambda parameter declarations in diagnostics.
+    pub(super) fn lambda_closure(
+        &mut self,
+        params: &[(tree::Name, Taken)],
+        raises: &[String],
+        span: Span,
+        body: impl FnOnce(&mut Self) -> (Vec<Stmt>, Option<Expr>, Type),
+    ) -> (ExprKind, Type) {
+        let result = self.closure(params, raises, span, body);
+        if let ExprKind::Closure(one) = &result.0 {
+            for &id in &one.params {
+                self.vars[id].lambda = true;
+            }
+        }
+        result
     }
 
     /// A function with these parameters. `body` reads its lines and the value behind them, and says what it
@@ -160,7 +189,14 @@ impl Checker {
 
     /// The variable for a parameter of such a function.
     fn param_in(&mut self, name: &tree::Name, taken: &Taken) -> VarId {
-        let mode = if taken.is_own { Mode::Take } else { Mode::Read };
+        let mode = if taken.mutable {
+            self.mutable_input(&taken.ty, name.span);
+            Mode::Mutable
+        } else if taken.is_own {
+            Mode::Take
+        } else {
+            Mode::Read
+        };
         let var = self.variable(&name.text, taken.ty.clone(), Role::Param(mode), name.span);
         self.name_var(name, var);
         var

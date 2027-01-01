@@ -114,7 +114,7 @@ impl Flow<'_> {
             Does::Crate(call) => self.of_crate(into, call, args),
 
             Does::Next { .. } => self.steps_on(args),
-            Does::Value => self.of_value(args),
+            Does::Value(changes) => self.of_value(args, changes),
 
             Does::Part(method) => self.of_method(*method, args),
             Does::Builtin(one) if one.is_clone() => self.cloned(args[0]),

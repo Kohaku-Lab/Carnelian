@@ -13,7 +13,8 @@ pub(super) fn taken(written: &[tree::Param], params: &[Param]) -> Vec<(tree::Nam
         .iter()
         .zip(params)
         .map(|(p, param)| {
-            let taken = Taken { ty: param.ty.clone(), is_open: false, is_own: false };
+            let mutable = param.mode == Mode::Mutable;
+            let taken = Taken { ty: param.ty.clone(), mutable, is_open: false, is_own: false };
             (p.name.clone(), taken)
         })
         .collect()
@@ -26,7 +27,8 @@ fn positional(signature: &Signature) -> Vec<Param> {
         .iter()
         .enumerate()
         .map(|(i, taken)| {
-            let mut p = Param::new(&format!("argument {}", i + 1), taken.ty.clone(), Mode::Read);
+            let mode = if taken.mutable { Mode::Mutable } else { Mode::Read };
+            let mut p = Param::new(&format!("argument {}", i + 1), taken.ty.clone(), mode);
             p.is_open = taken.is_open;
             p
         })
@@ -79,7 +81,7 @@ impl Checker {
         let (declared, mut lines) = self.local_parameters(&one.params);
         let params = taken(&one.params, &declared);
         let ready = params.iter().all(|(_, taken)| taken.ty != Type::Broken);
-        let (kind, ty) = self.closure(&params, &[], span, |checker| {
+        let (kind, ty) = self.lambda_closure(&params, &[], span, |checker| {
             if !ready {
                 return (vec![], None, Type::Broken);
             }
@@ -136,7 +138,10 @@ impl Checker {
                     Default { value, written: write_value(v) }
                 });
 
-                let mut param = Param::new(&name.text, ty, Mode::Read);
+                if p.mode == Mode::Mutable && p.default.is_some() {
+                    self.mutable(p, &ty);
+                }
+                let mut param = Param::new(&name.text, ty, p.mode);
                 param.default = default;
                 param.span = Some(name.span);
                 param.passing = p.passing;

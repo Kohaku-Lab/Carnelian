@@ -58,7 +58,7 @@ promised  = [ "async" ] "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," p
 function  = { decorator } [ "async" ] "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
 decorator = "@" NAME NEWLINE ;
 head      = [ "->" result ] [ "raise" [ NAME { "," NAME } ] ] ;
-result    = [ "view" | "own" ] type | NAME "[" "view" type "]" | "yield" [ "own" ] type ;
+result    = "None" | [ "view" | "own" ] type | NAME "[" "view" type "]" | "yield" [ "own" ] type ;
 parameters = parameter { "," parameter } [ "," starred-parameters ] | starred-parameters ;
 parameter = [ "mutable" ] NAME ":" [ "view" | "own" ] type [ "=" value ] ;
 starred-parameters = "**" NAME ":" type | "*" ( NAME ":" type | "," parameter ) { "," parameter } [ "," "**" NAME ":" type ] ;
@@ -68,7 +68,8 @@ generic   = NAME [ ":" type { "and" type } ] ;
 type      = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] { "|" named-type } [ "|" "None" ]
           | callback | "(" callback ")" | iterator | "(" iterator ")" ;
 iterator  = "Iterator" "[" [ "own" ] type "]" [ "raise" [ NAME { "," NAME } ] ] ;
-callback  = "(" [ type { "," type } ] ")" [ "->" result ] [ "raise" [ NAME { "," NAME } ] ] ;
+callback-input = [ "mutable" ] type ;
+callback  = "(" [ callback-input { "," callback-input } ] ")" [ "->" result ] [ "raise" [ NAME { "," NAME } ] ] ;
 named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
 body      = ":" ( NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT
@@ -78,7 +79,7 @@ statement = line NEWLINE | flow | inner | taker "match" value ":" NEWLINE INDENT
 inner     = [ "async" ] "def" NAME [ generics ] "(" [ inner-params [ "," ] ] ")" head body ;
 inner-params = open { "," open } [ "," inner-star ] | inner-star ;
 inner-star = "**" NAME [ ":" type ] | "*" ( NAME [ ":" type ] | "," open ) { "," open } [ "," "**" NAME [ ":" type ] ] ;
-open      = NAME [ "=" value ] | parameter ;
+open      = [ "mutable" ] NAME [ "=" value ] | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;
 empty     = "pass" | "..." ;
@@ -122,7 +123,7 @@ choice    = either [ "if" either "else" choice ] | lambda ;
 lambda    = "lambda" [ lambda-params [ "," ] ] ":" value ;
 lambda-params = untyped { "," untyped } [ "," lambda-star ] | lambda-star ;
 lambda-star = "**" NAME | "*" ( NAME | "," untyped ) { "," untyped } [ "," "**" NAME ] ;
-untyped   = NAME [ "=" value ] ;
+untyped   = [ "mutable" ] NAME [ "=" value ] ;
 either    = both { "or" both } ;
 both      = inverse { "and" inverse } ;
 inverse   = compared | "not" inverse ;
@@ -177,6 +178,9 @@ A `raise` statement without a value passes on the error being handled.
 
 In `-> yield T raise E`, advancing or closing may raise `E`. In `-> Iterator[T] raise E`, the call
 may raise `E`. Write `-> (Iterator[T] raise E)` to return an iterator whose steps can fail.
+
+Writing `-> None` and omitting the return type both mean the function returns nothing. In a function
+type, `mutable` before an input type permits changing that argument, as it does before a parameter name.
 
 A callback result with an error clause needs parentheses: `def make() -> (() -> str raise IoError):`.
 In a comma-separated list, group a callback with more than one error, as in

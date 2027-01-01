@@ -410,6 +410,9 @@ ABSTRACTIONS = """
 def main():
     assert qualifying([User("Ann", 4.5)], 2.0) == ["Ann"]
     assert increment(41) == 42 and advance(5) == 7
+    event = EventResult()
+    apply_rules(event)
+    assert event.score == 3
     assert Seat("3-A").row == 3
     assert Ticket.standard("Ann").line() == "Ann: 500"
     assert receipt(Reduced("Ann", 500)) == "Ann: 250"

@@ -21,6 +21,7 @@ impl Checker {
         let params = super::parameters::taken(&one.params, &declarations);
 
         let said = one.gives.as_ref().map(|written| self.type_of(written));
+        let said = said.or_else(|| one.says_none.then_some(Type::None));
         let given = given_in(&one.body);
         let names = self.names.clone();
         given.iter().for_each(|name| drop(self.names.remove(name)));
@@ -101,12 +102,13 @@ impl Checker {
             .iter()
             .map(|param| {
                 let ty = self.told.get(&param.name.span.start).cloned().unwrap_or(Type::Broken);
-                (param.name.clone(), Taken { ty, is_open: false, is_own: false })
+                let mutable = param.mode == tree::Mode::Mutable;
+                (param.name.clone(), Taken { ty, mutable, is_open: false, is_own: false })
             })
             .collect();
 
         let ready = params.iter().all(|(_, taken)| taken.ty != Type::Broken);
-        let (kind, ty) = self.closure(&params, &[], value.span, |checker| {
+        let (kind, ty) = self.lambda_closure(&params, &[], value.span, |checker| {
             if !ready {
                 return (Vec::new(), None, Type::Broken);
             }
@@ -155,8 +157,8 @@ impl Checker {
         if !one.generics.is_empty() {
             wrong("leaves no type open");
         }
-        if one.params.iter().any(|param| param.mode != tree::Mode::Read) {
-            wrong("only looks at what it is given");
+        if one.params.iter().any(|param| param.mode == tree::Mode::Take) {
+            wrong("cannot take an `own` parameter");
         }
 
         if let Some(receiver) = &one.receiver {

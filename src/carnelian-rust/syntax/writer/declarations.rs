@@ -219,10 +219,7 @@ pub fn head(one: &Function) -> String {
         params.push(param(one));
     }
 
-    let gives = match &one.gives {
-        Some(ty) => format!(" -> {}", type_name(ty)),
-        None => String::new(),
-    };
+    let gives = super::result(one.gives.as_ref(), one.says_none);
 
     let errors: Vec<&str> = one.raises.iter().map(|error| error.text.as_str()).collect();
     let raises = match errors.is_empty() {
@@ -257,7 +254,7 @@ pub fn param(one: &Param) -> String {
 /// A type with the types in its brackets.
 pub fn type_name(one: &TypeName) -> String {
     let sep = if matches!(one.form, TypeForm::Union) { " | " } else { ", " };
-    let args = one.args.iter().map(type_name).collect::<Vec<_>>().join(sep);
+    let args = super::type_arguments(one, sep);
     let or_none = if one.or_none { " | None" } else { "" };
     let held = match (one.is_view, one.is_own) {
         (true, _) => "view ",
@@ -270,9 +267,8 @@ pub fn type_name(one: &TypeName) -> String {
         TypeForm::Function { raises, grouped, .. }
         | TypeForm::Iteration { raises, grouped, .. } => {
             let mut text = match &one.form {
-                TypeForm::Function { gives, .. } => {
-                    let result =
-                        gives.as_ref().map_or(String::new(), |r| format!(" -> {}", type_name(r)));
+                TypeForm::Function { gives, says_none, .. } => {
+                    let result = super::result(gives.as_deref(), *says_none);
                     format!("({args}){result}")
                 }
                 _ => format!("{held}Iterator[{args}]"),

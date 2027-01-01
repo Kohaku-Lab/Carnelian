@@ -103,7 +103,7 @@ impl Checker {
             return Err(why);
         }
         let socket = self.rust_type("axum::extract::ws::WebSocket", vec![]).ok_or(why)?;
-        let param = Taken { ty: socket.clone(), is_open: false, is_own: true };
+        let param = Taken { ty: socket.clone(), is_open: false, is_own: true, mutable: false };
 
         let guide = Type::Function(Box::new(Signature {
             takes: vec![param],
