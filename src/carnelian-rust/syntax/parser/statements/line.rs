@@ -40,7 +40,7 @@ impl Parser {
 
     /// Reads what a line without a block does, up to its end.
     fn simple(&mut self) -> Parsed<StmtKind> {
-        if self.eat_word("pass") {
+        if self.eat_word("pass") || self.eat_mark("...") {
             return Ok(StmtKind::Pass);
         }
         if self.eat_word("break") {
@@ -93,10 +93,16 @@ impl Parser {
 
     /// The item a producer gives at a pause.
     fn yielded(&mut self) -> Parsed<StmtKind> {
-        if self.is_word("from") {
-            return self.fail_here("use `for x in xs: yield x` instead of `yield from xs`");
+        if !self.eat_word("from") {
+            return self.values().map(StmtKind::Yield);
         }
-        self.values().map(StmtKind::Yield)
+        let source = self.value()?;
+        let span = source.span;
+        let text = format!("yield.{}.item", span.start);
+        let target = crate::syntax::tree::Pattern::Name(Name { text: text.clone(), span });
+        let kind = StmtKind::Yield(Expr { kind: ExprKind::Name(text), span });
+        let body = vec![Stmt { kind, span }];
+        Ok(StmtKind::For { target, source, body })
     }
 
     /// Reads a value, or a place that gets one.

@@ -32,6 +32,11 @@ fn statement(line: &Stmt, deep: usize) -> String {
         StmtKind::While { condition, body } => {
             format!("{space}while {}:\n{}", value(condition, 0), block(body, deep + 1))
         }
+        StmtKind::For { target: crate::syntax::tree::Pattern::Name(name), source, .. }
+            if name.text.starts_with("yield.") =>
+        {
+            format!("{space}yield from {}\n", value(source, 0))
+        }
         StmtKind::For { target, source, body } => {
             let (target, source) = (pattern(target), value(source, 0));
             format!("{space}for {target} in {source}:\n{}", block(body, deep + 1))

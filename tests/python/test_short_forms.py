@@ -179,6 +179,70 @@ def main():
         assert code == 1 and "syntax:" in error, (new, error)
 
 
+def test_delegation_and_cleanup(tmp_path: Path):
+    """Breaking the outer loop closes the inner iterator before the outer finally."""
+    code = """def rows() -> yield int:
+    try:
+        yield 1
+        yield 2
+    finally:
+        print("inner")
+
+
+def outer() -> yield int:
+    try:
+        yield from rows()
+    finally:
+        print("outer")
+
+
+def main():
+    for x in outer():
+        print(x)
+        break
+    print(list(outer()))
+"""
+    python = code.replace(" -> yield int", "") + "\nmain()\n"
+    expected = subprocess.check_output([sys.executable, "-c", python], text=True)
+    assert run(tmp_path, code) == (0, expected, "")
+    result, _, error = run(tmp_path, code.replace("yield from rows()", "yield from 1"))
+    assert result == 1 and "int" in error, error
+
+
+def test_delegated_failure(tmp_path: Path):
+    """Delegation requires the same failure handler as a loop over the source."""
+    program = """class Bad(Exception):
+    pass
+
+
+def source() -> yield int raise Bad:
+    yield 1
+    raise Bad()
+
+
+def outer() -> yield int raise Bad:
+    yield from source() or raise
+
+
+def main():
+    try:
+        print(list(outer()))
+    except Bad:
+        print("caught")
+"""
+    assert run(tmp_path, program) == (0, "caught\n", "")
+    code, _, error = run(tmp_path, program.replace("source() or raise", "source()"))
+    assert code == 1 and "Bad" in error, error
+
+
+def test_ellipsis_statement(tmp_path: Path):
+    """An ellipsis stands for an empty statement, not a value."""
+    program = "def main():\n    ...\n    print(1)\n"
+    matches_python(tmp_path, program)
+    code, _, error = run(tmp_path, program.replace("...", "x = ..."))
+    assert code == 1 and "main.crn:2:" in error, error
+
+
 def test_fresh_defaults(tmp_path: Path):
     """Independent defaults run after supplied arguments on each omission."""
     program = """def stamp(n: int) -> int:

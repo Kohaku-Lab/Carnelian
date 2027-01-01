@@ -2531,10 +2531,8 @@
       "shape": "yield from iterable",
       "code": "def g() -> yield int:\n    yield from [1, 2]\n\ndef main():\n    print(list(g()))\n",
       "py_code": "def g():\n    yield from [1, 2]\n\ndef main():\n    print(list(g()))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "yield from delegation is planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Compare.Eq",
@@ -2984,10 +2982,8 @@
       "field": "value=Ellipsis",
       "shape": "Ellipsis literal (...)",
       "code": "def main():\n    def f():\n        ...\n    f()\n    print(1)\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "standalone ellipsis `...` as pass is planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Attribute.method_on_literal",
