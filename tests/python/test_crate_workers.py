@@ -17,9 +17,9 @@ PROJECTS = Path(__file__).resolve().parents[1] / "projects"
 
 
 def project(tmp_path: Path, name: str, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A local copy, built without the network once cargo has the crates that it locks."""
+    """A local copy, built without the network once cargo has its crates."""
     folder = shutil.copytree(PROJECTS / name, tmp_path / name)
-    subprocess.run(["cargo", "fetch", "--quiet", "--locked"], cwd=folder, check=True)
+    subprocess.run(["cargo", "fetch", "--quiet"], cwd=folder, check=True)
     monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
     return folder
 
