@@ -24,11 +24,20 @@ class Box[T]:
         return second(self.pair) + second(other)
 
 
+def apply[T](f: (tuple[T, int]) -> int, pair: tuple[T, int]) -> int:
+    return f(pair)
+
+
+def first(pair: tuple[int, int]) -> int:
+    return pair[0]
+
+
 def main():
     pair = (1, 2)
     print(second(pair), second((3, 4)), second(("a", 5)), name(pair), name(("q", 6)))
     print(deep((3, pair)), deep((4, ("a", 2))))
     other: tuple[int, int] | None = pair
     print(maybe(other), maybe((1, 3)))
+    print(apply(first, pair), apply(lambda p: p[1], (3, 4)))
     b = Box(pair)
     print(b.total(pair), b.total((1, 4)))

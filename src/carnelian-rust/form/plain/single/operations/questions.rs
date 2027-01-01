@@ -64,13 +64,14 @@ impl Plain<'_> {
         }
 
         // The class of each alternative, with the pattern for it.
+        let asks = |ty: &Type| self.program.has_kinds(ty) || self.has_equals(ty);
         let cases: Vec<(String, &Type)> = match (ty, ty.union()) {
-            (Type::Maybe(inner), None) if self.has_equals(inner) => {
+            (Type::Maybe(inner), None) if asks(inner) => {
                 vec![("Some".to_owned(), inner)]
             }
 
             (Type::Enum(_), Some(one)) => {
-                let own = one.members.iter().filter(|member| self.has_equals(member));
+                let own = one.members.iter().filter(|member| asks(member));
                 let name = layout::type_name(&one.name);
                 let case = |of: &Type| layout::variant_name(&of.tag());
                 own.map(|member| (format!("{name}::{}", case(member)), member)).collect()

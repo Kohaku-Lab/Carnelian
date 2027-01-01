@@ -109,27 +109,22 @@ impl Deciding<'_> {
     fn compares_handles(&self, line: usize, slot: Slot) -> bool {
         let uses = &self.uses[line];
         let ty = &self.body.slots[slot].ty;
-        let is_maybe = matches!(ty, Type::Maybe(_)) && is_object(ty);
-        if !uses.runs.contains(&Runs::Equals) || !(is_maybe || matches!(ty, Type::Class(..))) {
+        if !uses.runs.contains(&Runs::Equals) {
             return false;
         }
+        if matches!(ty, Type::Maybe(_)) {
+            return is_object(ty);
+        }
 
-        uses.wants.iter().any(|(other, _)| {
-            let other_ty = &self.body.slots[*other].ty;
-            if *other == slot {
-                return false;
-            }
-
-            // What is in something else is behind a pointer there.
-            if other_ty != ty {
-                return is_maybe && self.reach.inside(other_ty.bare()).contains(ty);
-            }
-            match self.kinds[*other] {
-                Kind::Shared | Kind::View(Layer::Pointer) | Kind::Change(Layer::Pointer) => true,
-                Kind::Own => false,
-                _ => is_maybe,
-            }
-        })
+        matches!(ty, Type::Class(..))
+            && uses.wants.iter().any(|(other, _)| {
+                *other != slot
+                    && self.body.slots[*other].ty == *ty
+                    && matches!(
+                        self.kinds[*other],
+                        Kind::Shared | Kind::View(Layer::Pointer) | Kind::Change(Layer::Pointer)
+                    )
+            })
     }
 
     /// Whether a line names what stands right in something for somebody who changes it.

@@ -11,7 +11,7 @@ use crate::syntax::write_value;
 use crate::types::Type;
 
 /// An open parameter or a tuple with an open part is borrowed even when a call fills it with small values.
-fn borrowed_when_plain(ty: &Type) -> bool {
+pub(super) fn borrowed_when_plain(ty: &Type) -> bool {
     match ty.bare() {
         Type::Param(_) => true,
         Type::Tuple(parts) => parts.iter().any(borrowed_when_plain),
