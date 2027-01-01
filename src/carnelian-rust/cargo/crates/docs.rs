@@ -10,6 +10,7 @@ use crate::cargo::command::output;
 use crate::cargo::crates::metadata::{cargo, package_of, Package};
 use crate::cargo::crates::platform::Platform;
 use crate::cargo::crates::{cache, failed};
+use crate::cargo::files::publish;
 use crate::imports::{Api, Missing};
 
 /// What a crate offers. The project in `project` uses it, and calls it `known_as`.
@@ -55,10 +56,10 @@ fn written(package: &Package, project: &Path, platform: &Platform) -> Result<Str
     // A version that was looked into stays as it is, unless it is in a folder of its own.
     let mut command = cargo();
     command.args(["rustdoc", "--quiet", "--lib", "-p", &package.id]);
-    let path = platform.docs(&mut command, &folder).join(format!("{name}.json"));
-    let read = || fs::read_to_string(&path).ok().filter(|text| text.trim_end().ends_with('}'));
+    let made = platform.docs(&mut command, &folder).join(format!("{name}.json"));
+    let kept = folder.join(format!("{name}.json"));
     if package.id.starts_with("registry+") {
-        if let Some(text) = read() {
+        if let Ok(text) = fs::read_to_string(&kept) {
             return Ok(text);
         }
     }
@@ -79,5 +80,9 @@ fn written(package: &Package, project: &Path, platform: &Platform) -> Result<Str
     if !asked.status.success() {
         return Err(failed(name, &String::from_utf8_lossy(&asked.stderr)));
     }
-    read().ok_or_else(|| failed(name, "rustdoc wrote nothing about it"))
+
+    let text =
+        fs::read_to_string(made).map_err(|_| failed(name, "rustdoc wrote nothing about it"))?;
+    publish(&kept, &text).map_err(|why| failed(name, &why.to_string()))?;
+    Ok(text)
 }

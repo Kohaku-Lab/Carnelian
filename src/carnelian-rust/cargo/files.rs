@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::{fs, io};
+use std::{fs, io, process};
 
 /// Writes a file, unless it says that already. Cargo builds again what is newer than before.
 pub fn renew(path: &Path, text: &str) -> io::Result<()> {
@@ -14,6 +14,14 @@ pub fn renew(path: &Path, text: &str) -> io::Result<()> {
             fs::write(path, text)
         }
     }
+}
+
+/// Writes a file that other processes read at the same time: they find all of the text, or none.
+pub fn publish(path: &Path, text: &str) -> io::Result<()> {
+    path.parent().map_or(Ok(()), fs::create_dir_all)?;
+    let draft = path.with_extension(format!("{}.draft", process::id()));
+    fs::write(&draft, text)?;
+    fs::rename(&draft, path).inspect_err(|_| drop(fs::remove_file(&draft)))
 }
 
 /// Rust as rustfmt writes it for a project that has the folder `near`, or as it is where there is no rustfmt.
