@@ -59,7 +59,7 @@ impl Checker {
         let changes = head.params.iter().any(|p| p.mode != Mode::Read);
 
         let reason = if head.closes_on_cancel || !head.cleanup.is_empty() {
-            Some("Rust may drop the future without running its cleanup")
+            Some("a cancelled job can stop without running its cleanup")
         } else if !direct || changes || head.raises.len() > 1 {
             Some("pass a named async function with read-only inputs and at most one error")
         } else if !self.stable_inputs(kind) {

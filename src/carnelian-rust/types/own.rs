@@ -17,6 +17,11 @@ impl Type {
         }
     }
 
+    /// A mutable collection whose outer storage can be handed over as a unit.
+    pub fn is_container(&self) -> bool {
+        matches!(self, Type::List(_) | Type::Dict(..) | Type::Set(_))
+    }
+
     /// Whether something stands right inside of it, without a pointer.
     pub fn has_own_parts(&self) -> bool {
         match self {

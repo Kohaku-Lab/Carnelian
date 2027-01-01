@@ -231,7 +231,10 @@ impl<'a> Stored<'a> {
     fn moved_inputs(&mut self, arg: &Expr) {
         let ExprKind::Closure(closure) = &arg.kind else { return };
         for capture in &closure.looks {
-            if let Some(i) = capture.root().filter(|_| matches!(capture.ty, Type::Rust(_))) {
+            if let Some(i) = capture
+                .root()
+                .filter(|_| matches!(capture.ty, Type::Rust(_)) || capture.ty.is_container())
+            {
                 self.moved.insert((arg.span.start, i));
             }
         }

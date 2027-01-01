@@ -139,6 +139,23 @@ def refused(folder: Path, program: str, why: str):
     assert checked.returncode == 1 and why in checked.stderr, checked.stderr
 
 
+def test_thread_collection(tmp_path: Path):
+    """A one-shot thread can take a unique list but not a list held elsewhere."""
+    program = """from rust.std.thread import spawn
+
+
+def main():
+    words = ["tea", "milk"]
+    job = spawn(lambda: len(words))
+    print(job.join() or stop)
+"""
+    status, out, err = run(tmp_path, program)
+    assert status == 0 and out.strip() == "2", err
+    alias = program.replace("    job =", "    keep = [words]\n    job =")
+    refused(tmp_path, alias + "    print(keep)\n", "`keep` still holds it")
+    refused(tmp_path, program + "    print(words)\n", "given to a task on line 6")
+
+
 def test_handler_requirements(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """The request body comes last and a suspended handler cannot retain local handles."""
     folder = project(tmp_path, "tickets", monkeypatch)

@@ -164,7 +164,10 @@ impl Checker {
             if !waits.iter().any(|&p| var.site < p && p < end) {
                 continue;
             }
+            let owns = matches!(var.role, crate::program::Role::Param(crate::program::Mode::Take));
+
             let safe = match &var.ty {
+                t if t.is_container() && (var.is_view || owns) => self.task_data(t),
                 Type::Rust(_) => self.has_rust_trait(&var.ty, "std::marker::Send"),
                 Type::Function(_) | Type::Iterator(_) | Type::Any(..) => false,
                 ty => !ty.can_change(),

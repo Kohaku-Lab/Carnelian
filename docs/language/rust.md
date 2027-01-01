@@ -654,6 +654,12 @@ The arguments are evaluated before handing the work to Tokio. A task must handle
 errors so that the wait has only `JoinError` to report. Do not put a `finally` that must run
 on cancellation around a wait in a spawned function: Tokio can drop the work when aborted.
 
+A task can take a list, dictionary or set of plain data. For `spawn(count(words))`, write
+`async def count(words: own list[str]) -> int:`. A local async function or a `thread.spawn`
+lambda that uses `words` takes it when you start the job. If another name still holds the list,
+give the job a separate list with `words.copy()` first. For records, `list[own Player]` keeps
+the data in the list instead of sharing the players with the calling thread.
+
 A `futures_util` stream mapper can return an async call directly if the stream goes to
 `buffered(n)`. This starts at most `n` jobs at once and yields results in input order. Use a
 positive limit. A typed list such as `rows: list[Row] = await jobs.buffered(2).try_collect() or stop`

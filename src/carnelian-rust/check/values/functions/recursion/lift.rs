@@ -122,7 +122,9 @@ impl Checker {
             let name = &p.name;
             head.written.push(name.text.clone());
             let is_view = arg.root().is_some_and(|id| self.vars[id].is_view)
-                || (helper.is_async && matches!(arg.ty, Type::Rust(_)) && arg.ty.can_change());
+                || (helper.is_async
+                    && ((matches!(arg.ty, Type::Rust(_)) && arg.ty.can_change())
+                        || (arg.ty.is_container() && head.params.len() >= sig.takes.len())));
             if is_view && helper.gives.as_ref().is_some_and(tree::TypeName::yields) {
                 let why = "this borrow would cross a yield; keep a handle or clone the input";
                 self.wrong_type(arg.span, why.to_owned(), "keep a copy", "clone(x)".to_owned());

@@ -166,6 +166,11 @@ impl Checker {
         for captured in &one.looks {
             let Some(var) = captured.root() else { continue };
 
+            if bounds.kind == crate::imports::CallKind::FnOnce && captured.ty.is_container() {
+                self.send_container(captured, arg.span);
+                continue;
+            }
+
             if bounds.kind == crate::imports::CallKind::FnOnce
                 && matches!(captured.ty, Type::Rust(_))
             {

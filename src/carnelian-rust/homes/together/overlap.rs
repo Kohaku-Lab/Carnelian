@@ -4,8 +4,10 @@ use std::collections::BTreeSet;
 
 use crate::contracts::Use;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::homes::{Uses, Want};
-use crate::steps::{Body, Does, Line, Slot, Step};
+use crate::homes::{Graph, Uses, Want};
+use crate::steps::{Body, Does, Line, Make, Slot, Step};
+use crate::types::builtins::Method;
+use crate::types::Type;
 
 /// Which names can refer to parts of one another, including through call results and closures.
 struct Links(Vec<BTreeSet<Slot>>);
@@ -54,6 +56,148 @@ impl Links {
             }
         }
         more
+    }
+}
+
+/// A shallow copy only breaks links when the elements have no handles of their own.
+fn separate(body: &Body, step: &Step) -> bool {
+    let Step::Call { does, into: Some(slot), .. } = step else { return false };
+    if !matches!(does.itself(), Does::Part(Method::Copy) | Does::Slice { .. }) {
+        return false;
+    }
+    let item = match &body.slots[*slot].ty {
+        Type::List(t) | Type::Dict(_, t) | Type::Set(t) => t,
+        _ => return false,
+    };
+    !item.has(&|t| t.can_change() || matches!(t, Type::Function(_)))
+}
+
+/// Collection owners handed to tasks and once-only thread callbacks.
+fn transfers(lines: &[Line], into: &mut BTreeSet<Slot>) {
+    for line in lines {
+        match &line.step {
+            Step::Make { what: Make::Closure { captures, once: true, .. }, .. } => {
+                into.extend(captures)
+            }
+            Step::Call { does: Does::Deferred(..), args, .. } => into.extend(args),
+            _ => (),
+        }
+        for below in line.step.below() {
+            transfers(below, into);
+        }
+    }
+}
+
+/// The other live handles that would prevent moving a whole collection to a worker.
+pub(super) fn transfers_to_tasks(body: &Body, out: &mut Vec<Diagnostic>) {
+    let mut moved = BTreeSet::new();
+    transfers(&body.lines, &mut moved);
+    moved.retain(|&i| body.slots[i].is_own && body.slots[i].ty.is_container());
+    if moved.is_empty() {
+        return;
+    }
+    let graph = Graph::new(body);
+    let uses: Vec<_> = graph.lines.iter().map(|line| Uses::of(body, &line.step)).collect();
+    let before = graph.before();
+    let paths = Paths { body, graph: &graph, before, uses };
+
+    for line in &graph.lines {
+        let Step::Call { does: Does::HandsOver, into: Some(into), args } = &line.step else {
+            continue;
+        };
+        if !moved.contains(into) {
+            continue;
+        }
+        let [from] = args.as_slice() else { continue };
+        let sources = paths.origins(*from, line.number);
+        let other = body.slots.iter().enumerate().find(|(i, slot)| {
+            *i != *into
+                && *i != *from
+                && holds(&slot.ty)
+                && paths.read_later(*i, line.number)
+                && !paths.origins(*i, line.number).is_disjoint(&sources)
+        });
+
+        if let Some((_, slot)) = other {
+            let name = body.slots[*from].name.as_deref().unwrap_or("this collection");
+            let held = slot.name.as_deref().unwrap_or("another value");
+            let why = format!("`{name}` must go with the task but `{held}` still holds it; make a separate copy with `{name}.copy()` before starting the task");
+            out.push(Diagnostic::new(Kind::Type, line.span, why));
+        }
+    }
+}
+
+/// Statements immediately before and after a collection transfer.
+struct Paths<'a> {
+    body: &'a Body,
+    graph: &'a Graph<'a>,
+    before: Vec<Vec<usize>>,
+    uses: Vec<Uses>,
+}
+
+/// A value that may itself hold a reference to a mutable collection.
+fn holds(ty: &Type) -> bool {
+    ty.has(&|t| t.can_change() || matches!(t, Type::Function(_)))
+}
+
+impl Paths<'_> {
+    /// Whether this version of a binding is read before it is overwritten.
+    fn read_later(&self, slot: Slot, at: usize) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut todo = self.graph.next[at].clone();
+        while let Some(line) = todo.pop() {
+            if !seen.insert(line) {
+                continue;
+            }
+
+            let uses = &self.uses[line];
+            if uses.wants.iter().any(|(i, _)| *i == slot) {
+                return true;
+            }
+            if !uses.fills.iter().any(|(i, _)| *i == slot) {
+                todo.extend(&self.graph.next[line]);
+            }
+        }
+        false
+    }
+
+    /// Reaching definitions of a value and anything stored in it up to this point.
+    fn origins(&self, slot: Slot, at: usize) -> BTreeSet<(usize, Slot)> {
+        let mut seen = BTreeSet::new();
+        let mut origins = BTreeSet::new();
+        let mut todo = vec![(at, slot)];
+        while let Some((at, slot)) = todo.pop() {
+            if !seen.insert((at, slot)) {
+                continue;
+            }
+            if self.before[at].is_empty() {
+                origins.insert((usize::MAX, slot));
+            }
+
+            for &line in &self.before[at] {
+                let uses = &self.uses[line];
+                let filled = uses.fills.iter().any(|(i, _)| *i == slot);
+                let changed = uses.wants.contains(&(slot, Want::Use(Use::Change)));
+                if !filled {
+                    todo.push((line, slot));
+                }
+                if !filled && !changed {
+                    continue;
+                }
+
+                origins.insert((line, slot));
+                if separate(self.body, &self.graph.lines[line].step) {
+                    continue;
+                }
+
+                for &(i, _) in &uses.wants {
+                    if holds(&self.body.slots[i].ty) {
+                        todo.push((line, i));
+                    }
+                }
+            }
+        }
+        origins
     }
 }
 
