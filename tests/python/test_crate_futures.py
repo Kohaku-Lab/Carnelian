@@ -86,6 +86,75 @@ def test_named_futures(folder: Path):
     assert result.stdout.splitlines() == ["milk", "tea", "True", "closed"]
 
 
+TASKS = """from rust.std.string import String
+from rust.tokio import spawn
+
+
+async def main():
+    word = String()
+    async def read() -> str:
+        word.push_str("a")
+        return str(word)
+"""
+
+
+def test_local_async_handoff(folder: Path):
+    """Direct waits share the original destination before its final handoff."""
+    source = folder / "main.crn"
+    source.write_text(
+        TASKS + """    print(await read())
+    print(await read())
+    job = spawn(read())
+    print(await job or stop)
+""",
+        encoding="utf-8",
+    )
+    (folder / "made.rs").write_text(to_rust(source), encoding="utf-8")
+    target = cargo_build(folder, "--offline", "--bins")
+    name = "future-name.exe" if os.name == "nt" else "future-name"
+    result = subprocess.run([target / name], text=True, capture_output=True, timeout=10, check=True)
+    assert not result.stderr and result.stdout.splitlines() == ["a", "aa", "aaa"]
+
+
+def test_local_async_rejections(folder: Path):
+    """A task consumes the declaration and captured values at spawn, not at definition."""
+    start = TASKS + "    job = spawn(read())\n"
+    for action in ("print(str(word))", "print(await read())", "other = spawn(read())"):
+        refused(folder, start + f"    {action}\n", "given to a task on line 10")
+    refused(folder, TASKS + "    copy = read\n", "cannot be stored")
+    refused(folder, TASKS + "    pending = read()\n", "needs `await`")
+    branch = TASKS + "    if word.is_empty():\n        job = spawn(read())\n    print(str(word))\n"
+    refused(folder, branch, "given to a task on line 11")
+    raises = TASKS.replace("-> str:", "-> str raise IoError:").replace(
+        "return str(word)", "return read_text(str(word)) or raise"
+    )
+    refused(folder, raises + "    job = spawn(read())\n", "two results")
+
+
+def test_spawn_cannot_skip_cleanup_or_send_local_handles(folder: Path):
+    """The future body matters even when it takes and returns only numbers."""
+    source = """from rust.tokio import spawn
+from rust.tokio.time import sleep
+from rust.std.time import Duration
+
+
+async def main():
+    async def worker() -> int:
+        values = [42]
+        await sleep(Duration.from_millis(1))
+        return values[0]
+    job = spawn(worker())
+    print(await job or stop)
+"""
+    refused(folder, source, "cannot cross threads while this task waits")
+    cleanup = source.replace(
+        "        await sleep(Duration.from_millis(1))",
+        "        try:\n            await sleep(Duration.from_millis(1))\n"
+        '        finally:\n            print("closed")',
+    )
+    refused(folder, cleanup, "an aborted task cannot run this cleanup")
+
+
 def test_consumption(folder: Path):
     """A second use on any reachable path would wait for a handle that is gone."""
     wait = "print(await job or stop)"

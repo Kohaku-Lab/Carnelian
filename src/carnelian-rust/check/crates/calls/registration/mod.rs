@@ -2,9 +2,9 @@
 
 mod errors;
 mod handlers;
-mod jobs;
 mod sockets;
 mod streams;
+mod tasks;
 mod variants;
 mod work;
 
@@ -24,6 +24,9 @@ impl Checker {
         signature: &Callable,
         written: Written,
     ) -> (ExprKind, Type) {
+        if let Some(checked) = self.task_call(&called, written) {
+            return checked;
+        }
         if let Some(checked) = self.stream_source(&called, written) {
             return checked;
         }

@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::check::checker::{Checker, Head};
-use crate::program::{Closure, Expr, ExprKind, Role, VarId};
+use crate::program::{Closure, Expr, ExprKind, Role, StmtKind, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::{Signature, Taken, Type};
@@ -30,6 +30,30 @@ pub(super) struct Definition {
 }
 
 impl Checker {
+    /// The binding of a local function and any callback diagnostics attached to it.
+    pub(in crate::check::values::functions) fn finish_local(
+        &mut self,
+        one: &tree::Function,
+        value: Expr,
+        var: VarId,
+    ) -> Vec<StmtKind> {
+        let span = one.name.span;
+        if let Some(missing) = self.callback_issues.get_mut(&span.start) {
+            for issue in missing {
+                issue.inner = Some(one.name.text.clone());
+            }
+        }
+
+        self.hides(&one.name, (span.start, span.end), "def other_NAME(...):");
+        self.name_var(&one.name, var);
+        self.unknown_parameters(one, var);
+        if one.is_async {
+            vec![]
+        } else {
+            vec![StmtKind::Set { var, value, is_first: true }]
+        }
+    }
+
     /// Publishes helpers only for a finished reading of the surrounding function.
     pub fn with_local_functions<T>(&mut self, body: impl FnOnce(&mut Self) -> T) -> T {
         let mut earlier = std::mem::take(&mut self.recursive.helpers);
@@ -50,7 +74,9 @@ impl Checker {
         raises: &[String],
     ) -> Option<VarId> {
         let name = &one.name;
-        if params.iter().any(|(p, _)| p.text == name.text) || !mentions(&one.body, &name.text) {
+        if !one.is_async
+            && (params.iter().any(|(p, _)| p.text == name.text) || !mentions(&one.body, &name.text))
+        {
             return None;
         }
 
@@ -90,6 +116,19 @@ impl Checker {
     /// Keeps the original binding of each read and refuses a cycle through a stored callback.
     pub fn local_read(&mut self, place: &Expr, name: &str) -> bool {
         let Some(var) = place.root() else { return true };
+        if self.was_sent(var, place.span) {
+            return false;
+        }
+
+        if self.recursive.helpers.get(&self.vars[var].site).is_some_and(|(f, _, _)| f.is_async) {
+            self.wrong_type(
+                place.span,
+                format!("`{name}` is async and cannot be stored"),
+                "call it directly",
+                format!("await {name}()"),
+            );
+            return false;
+        }
         self.vars[var].direct = false;
 
         for scope in &mut self.recursive.active {
@@ -143,7 +182,15 @@ impl Checker {
         let Some(scope) = self.recursive.active.pop() else { return var };
         self.vars[var].ty = value.ty.clone();
         self.vars[var].is_lent = false;
-        if scope.calls.is_empty() || scope.found != self.found.len() {
+        if one.is_async && !scope.calls.is_empty() {
+            self.wrong(
+                crate::diagnostics::Kind::Type,
+                name.span,
+                "an async function cannot call itself",
+            );
+            return var;
+        }
+        if !one.is_async && scope.calls.is_empty() || scope.found != self.found.len() {
             return var;
         }
 

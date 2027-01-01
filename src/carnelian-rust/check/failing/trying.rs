@@ -202,7 +202,7 @@ impl Checker {
         }
 
         // What has no value where a way comes to the end of the `try`.
-        let through = met(ends.iter().flatten().cloned().collect()).map(|state| state.unset);
+        let through = met(ends.iter().flatten().cloned().collect());
         let count = self.vars.len();
         let is_left = !leaving.is_empty();
         self.meet(ends.into_iter().chain(leaving.into_iter().map(Some)));
@@ -235,7 +235,10 @@ impl Checker {
             }
         }
         if let Some(through) = through {
-            self.state.unset.retain(|var| through.contains(var));
+            self.state.unset.retain(|var| through.unset.contains(var));
+            self.state
+                .sent
+                .retain(|var, _| !start.sent.contains_key(var) || through.sent.contains_key(var));
         }
         lines
     }

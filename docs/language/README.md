@@ -57,8 +57,13 @@ and reports an error that escapes `main` with a nonzero exit code. In a Cargo pr
 `cargo add tokio --features rt,time,net`. The Rust entry point still calls `shop::main()`.
 To reuse its work, move it to another `async def` and await that function instead of `main`.
 
-An async function cannot call itself, even indirectly. It cannot be a callback, be decorated,
-or be exported to Python.
+An `async def` can also stand inside a function. A direct `await` borrows the names it reads
+from outside until it returns. You can call it again. Passing its call to `tokio.spawn` instead
+hands the task those names and the function itself. Neither can be used after that handoff.
+See [Async calls in Rust](rust.md#async-calls) for the difference between starting and waiting.
+
+An async function cannot call itself, even indirectly. It cannot be stored as a callback,
+be decorated or be exported to Python.
 
 ### Independent calls
 

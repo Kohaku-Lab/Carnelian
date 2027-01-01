@@ -49,6 +49,12 @@ impl Checker {
             self.tell(callee, &takes);
         }
 
+        if let Some(head) = self.async_local(&of) {
+            if let Some(mut kind) = self.local_call(&of, &args) {
+                self.local_handoff(&of, &mut kind, args.len(), call.span);
+                return self.called(kind, &head, vec![], call);
+            }
+        }
         let (kind, ty) = self.called_value(of, args, signature.gives);
         if signature.raises.is_empty() {
             return (kind, ty);

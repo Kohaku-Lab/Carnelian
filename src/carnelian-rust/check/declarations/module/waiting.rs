@@ -30,7 +30,7 @@ impl Checker {
             return self.broken();
         }
 
-        if !self.in_async || self.sealed.is_some() {
+        if !self.may_wait() {
             let message = "`await` belongs in an async function".to_owned();
             self.wrong_type(span, message, "use", "async def".to_owned());
             return self.broken();
@@ -73,13 +73,17 @@ impl Checker {
 
         let write = format!("await {}", write_value(call));
         let message = "this async call needs `await`".to_owned();
-        let hint = if self.in_async && self.sealed.is_none() {
-            "wait for it"
-        } else {
-            "in an async def, use"
-        };
+        let hint = if self.may_wait() { "wait for it" } else { "in an async def, use" };
         self.wrong_type(call.span, message, hint, write);
         false
+    }
+
+    /// Only the innermost function can give a wait its async context.
+    fn may_wait(&self) -> bool {
+        match self.callback_site {
+            Some(site) => self.work.inner == Some(site),
+            None => self.in_async && self.sealed.is_none(),
+        }
     }
 
     /// Rejects async cycles and signatures that require a synchronous call.
@@ -105,11 +109,74 @@ impl Checker {
             graph.insert(key, (one.span, calls(one)));
         }
 
+        self.suspended_tasks(program, &graph);
         let mut done = HashSet::new();
         for start in graph.keys() {
             if let Some(key) = cycle(&graph, start, &mut done, &mut HashSet::new()) {
                 let message = format!("async function `{}` calls itself", key.1);
                 self.wrong(Kind::Type, graph[key].0, message);
+            }
+        }
+    }
+}
+
+impl Checker {
+    /// Values held across a wait in a task or an async function called from it.
+    fn suspended_tasks(&mut self, program: &Program, graph: &BTreeMap<Key, (Span, Vec<Key>)>) {
+        if self.tasks.is_empty() {
+            return;
+        }
+        let mut seen = HashSet::new();
+        let mut todo: Vec<_> = self.tasks.iter().map(|name| (None, name.clone())).collect();
+        while let Some(key) = todo.pop() {
+            if seen.insert(key.clone()) {
+                if let Some((_, next)) = graph.get(&key) {
+                    todo.extend(next.iter().cloned());
+                }
+            }
+        }
+
+        for (one, owner) in program.all_functions() {
+            if !seen.contains(&(owner.map(str::to_owned), one.name.clone())) {
+                continue;
+            }
+            self.task_locals(one);
+        }
+    }
+
+    /// A thread-local binding used on both sides of a suspension.
+    fn task_locals(&mut self, one: &Function) {
+        let mut last = vec![0; one.vars.len()];
+        let mut waits = Vec::new();
+
+        for value in every_value(&one.body) {
+            if value.waits() {
+                waits.push(value.span.start);
+            }
+            value.walk(&mut |part| {
+                if let ExprKind::Local(id) = part.kind {
+                    last[id] = last[id].max(part.span.end);
+                }
+            });
+        }
+
+        for (var, end) in one.vars.iter().zip(last) {
+            if !waits.iter().any(|&p| var.site < p && p < end) {
+                continue;
+            }
+            let safe = match &var.ty {
+                Type::Rust(_) => self.has_rust_trait(&var.ty, "std::marker::Send"),
+                Type::Function(_) | Type::Iterator(_) | Type::Any(..) => false,
+                ty => !ty.can_change(),
+            };
+
+            if !safe {
+                let why = format!(
+                    "`{}` cannot cross threads while this task waits; pass its data instead",
+                    var.name
+                );
+                self.wrong(Kind::Type, one.span, why);
+                break;
             }
         }
     }

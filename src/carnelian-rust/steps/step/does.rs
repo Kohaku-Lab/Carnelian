@@ -51,7 +51,7 @@ pub enum Does {
     /// The same for one that has to be waited for. Others may run meanwhile, so nothing is held.
     Await(Box<Does>),
     /// A prepared async call handed to a Rust consumer before polling it.
-    Deferred(Box<Does>),
+    Deferred(Box<Does>, Vec<(usize, bool)>),
     /// Makes an object the way its class says. It says itself what the fields at `left_out` are.
     New {
         class: String,

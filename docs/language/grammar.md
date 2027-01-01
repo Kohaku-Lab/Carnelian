@@ -58,7 +58,7 @@ named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
 block     = ":" ( NEWLINE INDENT statement { statement } DEDENT | line NEWLINE ) ;
 statement = line NEWLINE | flow | inner | taker "match" value ":" NEWLINE INDENT found { found } DEDENT ;
-inner     = "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
+inner     = [ "async" ] "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
 open      = NAME | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;

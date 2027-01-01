@@ -29,6 +29,8 @@ impl Checker {
         let (result, raises) = self.factory_result(one, given, &[]);
         let pending = self.begin_local(one, &params, &result, &raises);
         let outer = self.yields.take();
+        let around = self.work.inner;
+        self.work.inner = one.is_async.then_some(span.start);
 
         let (mut kind, ty) = self.closure(&params, &raises, span, |checker| {
             checker.prepare_producer(one, &result);
@@ -42,12 +44,7 @@ impl Checker {
             (lines, None, checker.gives.clone())
         });
 
-        if let Some(missing) = self.callback_issues.get_mut(&span.start) {
-            for issue in missing {
-                issue.inner = Some(one.name.text.clone());
-            }
-        }
-
+        self.work.inner = around;
         self.inside.pop();
         if let ExprKind::Closure(inner) = &mut kind {
             inner.yields = self.yields.is_some();
@@ -58,10 +55,7 @@ impl Checker {
 
         let mut value = Expr { kind, ty, span };
         let var = self.end_local(one, pending, &mut value);
-        self.hides(&one.name, (span.start, span.end), "def other_NAME(...):");
-        self.name_var(&one.name, var);
-        self.unknown_parameters(one, var);
-        vec![StmtKind::Set { var, value, is_first: true }]
+        self.finish_local(one, value, var)
     }
 
     /// A nested definition can hide an enclosing function without replacing its binding.
@@ -73,7 +67,7 @@ impl Checker {
     }
 
     /// Only a use outside the definition can supply missing parameter types.
-    fn unknown_parameters(&mut self, one: &tree::Function, var: crate::program::VarId) {
+    pub(super) fn unknown_parameters(&mut self, one: &tree::Function, var: crate::program::VarId) {
         if one.params.iter().any(|param| matches!(param.ty.form, TypeForm::LeftOut)) {
             let params = one.params.iter().map(|param| param.name.clone());
             self.left_out.insert(var, (params.collect(), None));

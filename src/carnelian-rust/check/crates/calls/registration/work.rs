@@ -11,6 +11,9 @@ use crate::types::{Foreign, Signature, Type};
 /// The exact call being passed to Rust and the stream adapters still needing a future consumer.
 #[derive(Default)]
 pub struct Work {
+    pub inner: Option<usize>,
+    pub(super) spawned: Option<Span>,
+    pub(super) upgraded: Option<Span>,
     pub(super) expected: Option<Span>,
     pub(super) pending: BTreeMap<usize, Span>,
     names: HashMap<VarId, usize>,
@@ -20,7 +23,7 @@ pub struct Work {
 impl Work {
     /// Only the immediate argument or immediate body of a mapping lambda qualifies.
     pub fn accepts(&self, span: Span) -> bool {
-        self.expected == Some(span)
+        [self.expected, self.spawned, self.upgraded].contains(&Some(span))
     }
 
     /// The pending adapter, either in place or held by a name.
@@ -49,6 +52,9 @@ impl Work {
 impl Checker {
     /// The success and failure of an async call belong to its future, not to its construction.
     pub fn work_output(&mut self, head: &Head, kind: &ExprKind, span: Span) -> Type {
+        if self.work.spawned == Some(span) || self.work.upgraded == Some(span) {
+            return self.retained_work(head, kind, span);
+        }
         let direct = matches!(kind, ExprKind::Call { .. });
         let changes = head.params.iter().any(|p| p.mode != Mode::Read);
 
@@ -69,6 +75,11 @@ impl Checker {
             return Type::Broken;
         }
 
+        Self::unpolled(head)
+    }
+
+    /// The Rust future with the call's output left inside it.
+    pub(super) fn unpolled(head: &Head) -> Type {
         let output = Signature {
             takes: vec![],
             gives: head.gives.clone(),
