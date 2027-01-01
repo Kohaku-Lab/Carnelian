@@ -30,6 +30,8 @@ pub struct Known {
     pub typed: HashSet<String>,
     /// The names that stay when their value is used, because it is copied.
     pub copied: HashSet<String>,
+    /// The names of what nobody changes as long as they are there.
+    pub fixed: HashSet<String>,
 }
 
 impl Known {
@@ -43,6 +45,7 @@ impl Known {
 
         known.has_plain_signs =
             !plain.body.lines.iter().any(|line| has_own_signs(plain.body, line));
+
         for (slot, kept) in plain.body.slots.iter().enumerate() {
             let name = plain.names.of(slot).to_owned();
             let home = plain.homes.kinds[slot];
@@ -76,8 +79,23 @@ impl Known {
                 known.quiet.insert(name);
             }
         }
+        known.fixed = fixed(plain);
         known
     }
+}
+
+/// The names of what nobody changes, where no other slot has the same one.
+fn fixed(plain: &Plain<'_>) -> HashSet<String> {
+    let slots = 0..plain.body.slots.len();
+    let changes = |slot: &usize| {
+        let is_lent = matches!(plain.homes.kinds[*slot], Home::Change(_));
+        is_lent || plain.body.slots[*slot].changes || plain.changes(*slot)
+    };
+
+    let (changed, others): (Vec<Slot>, Vec<Slot>) = slots.partition(changes);
+    let changed: HashSet<&str> = changed.iter().map(|slot| plain.names.of(*slot)).collect();
+    let names = others.iter().map(|slot| plain.names.of(*slot));
+    names.filter(|name| !changed.contains(name)).map(str::to_owned).collect()
 }
 
 /// Whether a line, or one below it, uses a sign on a type of a crate, which says itself what signs it has.

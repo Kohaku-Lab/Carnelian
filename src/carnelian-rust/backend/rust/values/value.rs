@@ -5,8 +5,9 @@ use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::heads::head;
 use crate::backend::rust::values::holding::of_items;
+use crate::backend::rust::values::texts::{assertion, said};
 use crate::backend::rust::values::written::written;
-use crate::form::rust::{Expr, LineAt, Sign, Stmt, StmtKind};
+use crate::form::rust::{printed, Expr, LineAt, Sign, Stmt, StmtKind};
 use crate::source::Span;
 
 /// How tightly `as` binds, on the scale of `Op::binds`.
@@ -61,7 +62,10 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Call { function, args } => format!("{function}({})", list(args)),
         Expr::Help { helper, args } => format!("{}({})", path(*helper), list(args)),
         Expr::Written(parts) => written(parts, around),
-        Expr::Method { on, name, args } => format!("{}.{name}({})", receiver(on), list(args)),
+
+        Expr::Method { on, name, args } => {
+            format!("{}.{}({})", receiver(on), printed(name), list(args))
+        }
         Expr::Field { of, name } => format!("{}.{name}", value(of, DOT)),
         _ => longer(one, around),
     }
@@ -116,10 +120,7 @@ fn longer(one: &Expr, around: u8) -> String {
             let to = to.as_ref().map_or(String::new(), |to| value(to, 1));
             bracketed(format!("{}..{to}", value(from, 1)), 0, around)
         }
-        Expr::Format { prints, template, args } => {
-            let name = if *prints { "println" } else { "format" };
-            format!("{name}!({template:?}{})", more(args))
-        }
+        Expr::Format { prints, template, args } => said(*prints, template, args, around),
 
         Expr::Function { params, gives, body } => {
             let inside = indented(body).marked();
@@ -152,22 +153,6 @@ fn branch(one: &Expr) -> String {
     }
 }
 
-/// An assertion or an unconditional stop, with the same message in either case.
-fn assertion(condition: &Expr, template: &str, args: &[Expr]) -> String {
-    if let Expr::Bool(false) = condition {
-        return format!("panic!({template:?}{})", more(args));
-    }
-    let asked = value(condition, 0);
-    let text = format!("assert!({asked}, {template:?}{})", more(args));
-
-    // Nobody else breaks a line that has a long text in it.
-    if text.len() < 90 {
-        return text;
-    }
-    let args = args.iter().map(|arg| format!("    {},\n", value(arg, 0)));
-    format!("assert!(\n    {asked},\n    {template:?},\n{})", args.collect::<String>())
-}
-
 /// Lines one step further in.
 fn indented(body: &[Stmt]) -> Rust {
     let mut inside = Rust::default();
@@ -197,7 +182,7 @@ fn cast(inner: &Expr, ty: &str, around: u8) -> String {
 }
 
 /// Values behind another one.
-fn more(args: &[Expr]) -> String {
+pub fn more(args: &[Expr]) -> String {
     args.iter().map(|arg| format!(", {}", value(arg, 0))).collect()
 }
 

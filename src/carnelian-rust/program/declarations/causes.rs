@@ -15,8 +15,8 @@ pub struct Causes {
     pub local: BTreeMap<String, String>,
     pub edges: BTreeMap<String, BTreeSet<String>>,
     pub portable: BTreeSet<String>,
-    /// The errors that a program gives to others as their cause.
-    pub given: BTreeSet<String>,
+    /// The errors that get another one as their cause somewhere.
+    pub caused: BTreeSet<String>,
     /// Earlier failures that an IO error may have to carry across threads.
     pub before_io: BTreeSet<String>,
 }

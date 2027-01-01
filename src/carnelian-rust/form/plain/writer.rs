@@ -239,6 +239,11 @@ impl<'a> Plain<'a> {
         }
     }
 
+    /// Whether the name of a slot gets another value, or lets somebody change what it has.
+    pub fn changes(&self, slot: Slot) -> bool {
+        self.changing[slot]
+    }
+
     /// The name of a slot.
     pub fn name(&self, slot: Slot) -> Expr {
         Expr::name(self.names.of(slot))

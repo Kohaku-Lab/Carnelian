@@ -108,8 +108,8 @@ impl Abilities {
 pub struct ErrorFamily {
     /// Whether an error of a class below stands in its place somewhere.
     pub is_open: bool,
-    /// Whether some cause in the project comes by its pointer.
-    pub is_cause: bool,
+    /// Whether it gets a cause anywhere in the project.
+    pub is_caused: bool,
     /// Whether Python has it, in a project of which Python has something.
     pub in_python: Option<bool>,
     /// Its name in the program.

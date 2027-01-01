@@ -27,4 +27,4 @@ pub use python::{
 };
 pub use signs::Sign;
 pub use statements::{Arm, Stmt, StmtKind};
-pub use values::{Expr, LineAt};
+pub use values::{printed, Expr, LineAt};

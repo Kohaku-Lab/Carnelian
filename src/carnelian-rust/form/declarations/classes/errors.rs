@@ -16,7 +16,7 @@ impl File<'_> {
         let is_open = self.program.open_errors.contains(&one.name.path);
         rust::ErrorFamily {
             is_open,
-            is_cause: self.program.needs.gives_kinds,
+            is_caused: self.program.causes.caused.contains(&one.name.path),
             in_python: self.program.needs.goes_to_python.then_some(one.is_python),
             written: short(&one.name).to_owned(),
             kind: layout::kind_name(&one.name),

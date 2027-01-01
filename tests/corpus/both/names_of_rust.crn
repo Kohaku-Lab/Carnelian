@@ -1,0 +1,62 @@
+# Methods of the program with the names of those that look at a text in Rust.
+class AppError(Exception):
+    code: int
+
+    def as_str(self) -> str:
+        return f"code {self.code}"
+
+    def to_string(self) -> str:
+        return f"text {self.code}"
+
+
+class Box:
+    word: str
+
+    def as_str(self) -> str:
+        return "<" + self.word + ">"
+
+    def to_string(self) -> str:
+        return "[" + self.word + "]"
+
+    def to_owned(self) -> str:
+        return "{" + self.word + "}"
+
+    def clone(self) -> str:
+        return "(" + self.word + ")"
+
+
+def load() raise AppError:
+    raise AppError(3)
+
+
+def main():
+    print(orders())
+    box = Box("w")
+    print(f"{box.as_str()} {box.to_string()} {box.to_owned()} {box.clone()}")
+    print(box.as_str(), box.to_string(), box.to_owned(), box.clone())
+    print(f"{box.to_string()}", str(box.as_str()))
+    try:
+        load()
+    except AppError as e:
+        print(f"{e.as_str()} {e.to_string()}", e.as_str(), e.to_string())
+
+
+class Count:
+    n: int
+
+    def len(mutable self) -> int:
+        self.n += 1
+        return self.n
+
+    def clone(mutable self) -> str:
+        self.n += 10
+        return f"c{self.n}"
+
+
+def orders() -> str:
+    c = Count(0)
+    a = c.len()
+    b = c.n
+    d = c.clone()
+    e = c.n
+    return f"{a} {b} {d} {e} {c.n} {c.len()} {c.n}"

@@ -11,7 +11,6 @@ use crate::layout::{has_upper, is_lower_type};
 pub fn error(out: &mut Rust, one: &Struct, contexts: bool) {
     let origin = Some(one.span);
     let (public, name) = (public(one.public), &one.name);
-
     let list =
         |form: fn(&Field) -> String| -> Vec<String> { one.fields.iter().map(form).collect() };
     let params = list(|field| format!("{}: {}", field.local, field.ty)).join(", ");
@@ -20,6 +19,7 @@ pub fn error(out: &mut Rust, one: &Struct, contexts: bool) {
     // What it holds.
     let upper = one.fields.iter().any(|field| has_upper(&field.name));
     let upper_local = one.fields.iter().any(|field| has_upper(&field.local));
+
     let mut allow = String::new();
     if upper {
         allow.push_str("#[allow(non_snake_case)]\n");
@@ -33,10 +33,12 @@ pub fn error(out: &mut Rust, one: &Struct, contexts: bool) {
         out.line(1, &format!("pub {}: {},", field.name, field.ty), Some(field.span));
     }
 
-    let field = &one.error.cause;
-    let (pointer, bounds) = cause(one);
-    let ty = format!("{pointer}<dyn std::error::Error{bounds}>");
-    out.line(1, &format!("{field}: Option<{ty}>,"), origin);
+    // What nobody of the program sees.
+    if one.error.is_caused {
+        let field = &one.error.cause;
+        out.line(1, &format!("{field}: Option<{}>,", pointer(one)), origin);
+        names += &format!("{field}: None, ");
+    }
 
     if contexts {
         names += &history::field(out, one);
@@ -47,56 +49,40 @@ pub fn error(out: &mut Rust, one: &Struct, contexts: bool) {
         names += &format!("{slot}: None, ");
     }
 
-    out.line(0, &error_impls(one, &params, &names, upper_local, field), origin);
+    out.line(0, &error_impls(one, &params, &names, upper_local), origin);
     if contexts {
         history::methods(out, one);
     }
     kinds::kinds(out, one, contexts);
 }
 
-/// The pointer and the requirements of every concrete cause.
-fn cause(one: &Struct) -> (&'static str, &'static str) {
+/// The type of what caused an error.
+fn pointer(one: &Struct) -> &'static str {
     if one.local_cause {
-        ("std::rc::Rc", "")
+        "std::rc::Rc<dyn std::error::Error>"
     } else {
-        ("std::sync::Arc", " + std::marker::Send + std::marker::Sync")
+        "std::sync::Arc<dyn std::error::Error + Send + Sync>"
     }
 }
 
 /// The `new`, `because`, `Display`, and `Error` implementations for an error struct.
-fn error_impls(one: &Struct, params: &str, names: &str, upper: bool, field: &str) -> String {
+fn error_impls(one: &Struct, params: &str, names: &str, upper: bool) -> String {
     let name = &one.name;
-    let (pointer, bounds) = cause(one);
-    let by_pointer = match one.error.is_cause {
-        true => format!("\n\n    /// The same, for a cause that is known by its pointer.\n    #[doc(hidden)]\n    #[allow(dead_code)]\n    pub fn __because(mut self, cause: {pointer}<dyn std::error::Error{bounds}>) -> Self {{\n        self.{field} = Some(cause);\n        self\n    }}"),
-        false => String::new(),
-    };
-
-    // The one in its place says both.
-    let (inside, source) = match one.error.is_open {
-        true => (
-            "if let Some(one) = self.__whole() {\n            return write!(out, \"{one}\");\n        }\n        ",
-            format!("if let Some(one) = &self.{} {{\n            return one.source();\n        }}\n        ", one.error.slot),
-        ),
-        false => ("", String::new()),
-    };
-
     let allow = if upper { "    #[allow(non_snake_case)]\n" } else { "" };
+    let inside = match one.error.is_open {
+        true => "if let Some(one) = self.__whole() {\n            return write!(out, \"{one}\");\n        }\n        ",
+        false => "",
+    };
+
+    let names = names.trim_end_matches(", ");
     format!(
         "\
 }}
 
 impl {name} {{
 {allow}    pub fn new({params}) -> Self {{
-        Self {{ {names}{field}: None }}
-    }}
-
-    /// The same error with what caused it.
-    #[allow(dead_code)]
-    pub fn because(mut self, cause: impl std::error::Error{bounds} + 'static) -> Self {{
-        self.{field} = Some({pointer}::new(cause));
-        self
-    }}{by_pointer}
+        Self {{ {names} }}
+    }}{}
 }}
 
 impl std::fmt::Display for {name} {{
@@ -105,13 +91,45 @@ impl std::fmt::Display for {name} {{
     }}
 }}
 
-impl std::error::Error for {name} {{
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {{
-        {source}self.{field}.as_ref().map(|cause| cause.as_ref() as _)
-    }}
-}}",
-        shown(one)
+impl std::error::Error for {name} {{{}}}",
+        because(one),
+        shown(one),
+        source(one)
     )
+}
+
+/// How an error gets its cause, where a program ever gives it one.
+fn because(one: &Struct) -> String {
+    if !one.error.is_caused {
+        return String::new();
+    }
+
+    let (field, pointer) = (&one.error.cause, pointer(one));
+    format!(
+        "
+
+    /// The same error with what caused it.
+    pub fn because(mut self, cause: {pointer}) -> Self {{
+        self.{field} = Some(cause);
+        self
+    }}"
+    )
+}
+
+/// What caused an error, or the one in its place.
+fn source(one: &Struct) -> String {
+    let (slot, field) = (&one.error.slot, &one.error.cause);
+
+    let own = format!("self.{field}.as_ref().map(|cause| cause.as_ref() as _)");
+    let below = format!("self.{slot}.as_ref().and_then(|one| one.source())");
+
+    let value = match (one.error.is_open, one.error.is_caused) {
+        (false, false) => return String::new(),
+        (false, true) => own,
+        (true, false) => below,
+        (true, true) => format!("if let Some(one) = &self.{slot} {{\n            return one.source();\n        }}\n        {own}"),
+    };
+    format!("\n    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {{\n        {value}\n    }}\n")
 }
 
 /// The line that shows an error: what it says itself, its message, or its name and what it holds.

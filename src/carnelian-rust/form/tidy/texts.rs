@@ -6,19 +6,9 @@ use crate::form::inline::{does, Does};
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::form::tidy::going::{each_block, each_value, times};
 
-/// Writes the templates of these lines with the texts that are known, and what stops as an `assert!`.
-pub fn texts(lines: &mut Vec<Stmt>) {
-    let mut owned = HashSet::new();
-    each_block(lines, &mut |lines| {
-        for line in lines.iter() {
-            if let StmtKind::Let { name, ty: Some(ty), .. } = &line.kind {
-                if ty == "String" {
-                    owned.insert(name.clone());
-                }
-            }
-        }
-    });
-
+/// Writes the templates of these lines with the texts that are known, and what stops as an `assert!`. Nobody changes what
+/// has one of the `fixed` names.
+pub fn texts(lines: &mut Vec<Stmt>, fixed: &HashSet<String>) {
     each_block(lines, &mut |lines| {
         (1..lines.len()).rev().for_each(|at| said_there(lines, at));
         lines.iter_mut().for_each(|line| asserts(&mut line.kind));
@@ -29,8 +19,9 @@ pub fn texts(lines: &mut Vec<Stmt>) {
             *value = short;
         }
         if let Expr::Format { template, args, .. } | Expr::Assert { template, args, .. } = value {
-            args.iter_mut().for_each(|arg| as_it_is(arg, &owned));
-            fills(template, args);
+            args.iter_mut().for_each(as_it_is);
+            fills(template, args, fixed);
+            args.iter_mut().for_each(as_it_is);
         }
     });
 }
@@ -56,9 +47,7 @@ fn asked<'a>(value: &'a Expr, method: &str) -> Option<&'a Expr> {
 fn scalar(value: &Expr) -> Option<Expr> {
     let part = asked(asked(value, "as_str")?, "to_string")?;
     match part {
-        Expr::Int(_) | Expr::Help { helper: Helper::BoolText | Helper::Count, .. } => {
-            Some(part.clone())
-        }
+        Expr::Help { helper: Helper::BoolText, .. } => Some(part.clone()),
         _ => None,
     }
 }
@@ -101,8 +90,8 @@ fn asserts(line: &mut StmtKind) {
     *line = StmtKind::Value(Expr::Assert { condition, template, args });
 }
 
-/// A text of its own can say itself.
-fn as_it_is(arg: &mut Expr, owned: &HashSet<String>) {
+/// A text of its own can say itself. A constant that is made when somebody asks for it cannot.
+fn as_it_is(arg: &mut Expr) {
     let inner = match &*arg {
         Expr::Method { on, name, args } if name == "as_str" && args.is_empty() => on,
         Expr::Borrow(on) if matches!(**on, Expr::Format { .. }) => on,
@@ -110,8 +99,10 @@ fn as_it_is(arg: &mut Expr, owned: &HashSet<String>) {
     };
 
     let is_own = match &**inner {
-        Expr::Name(name) => owned.contains(name),
+        Expr::Name(name) => !name.contains(|one: char| one.is_ascii_uppercase()),
         Expr::Format { prints, .. } => !prints,
+        Expr::Text(_) | Expr::Field { .. } | Expr::Method { .. } | Expr::Call { .. } => true,
+        Expr::Help { .. } => true,
         _ => false,
     };
     if is_own {
@@ -120,7 +111,7 @@ fn as_it_is(arg: &mut Expr, owned: &HashSet<String>) {
 }
 
 /// Puts texts that stand in the program, and templates of their own, where a template has a hole for them.
-fn fills(template: &mut String, args: &mut Vec<Expr>) {
+fn fills(template: &mut String, args: &mut Vec<Expr>, fixed: &HashSet<String>) {
     let mut parts = holes(template);
     if parts.len() != args.len() * 2 + 1 {
         return;
@@ -128,7 +119,7 @@ fn fills(template: &mut String, args: &mut Vec<Expr>) {
 
     let mut at = 0;
     while at < args.len() {
-        let found = said_by(&args[at], &args[at + 1..]);
+        let found = said_by(&args[at], &args[at + 1..], fixed);
         let is_whole = parts[at * 2 + 1] == "{}";
         if is_whole {
             if let Some(value) = scalar(&args[at]) {
@@ -150,15 +141,42 @@ fn fills(template: &mut String, args: &mut Vec<Expr>) {
 }
 
 /// The template and the values of something that can stand in another template, before the ones `behind` it.
-fn said_by(arg: &Expr, behind: &[Expr]) -> Option<(String, Vec<Expr>)> {
+fn said_by(arg: &Expr, behind: &[Expr], fixed: &HashSet<String>) -> Option<(String, Vec<Expr>)> {
     match arg {
         Expr::Text(text) => Some((text.replace('{', "{{").replace('}', "}}"), Vec::new())),
         // It says something before the others are worked out, which must not change that.
         Expr::Format { prints: false, template, args } => {
             let is_quiet = behind.iter().all(|arg| does(arg) <= Does::Looks);
-            (is_quiet || args.is_empty()).then(|| (template.clone(), args.clone()))
+            let stays = |arg: &Expr| is_new(arg) || stays(arg, behind, fixed);
+            (is_quiet || args.iter().all(stays)).then(|| (template.clone(), args.clone()))
         }
         _ => None,
+    }
+}
+
+/// Whether a value is a number that was worked out here.
+fn is_new(value: &Expr) -> bool {
+    matches!(value, Expr::Int(_) | Expr::Cast { .. } | Expr::Help { helper: Helper::Count, .. })
+}
+
+/// Whether a value is a part of something that the ones `behind` it neither change nor take.
+fn stays(value: &Expr, behind: &[Expr], fixed: &HashSet<String>) -> bool {
+    match value {
+        Expr::Name(name) => fixed.contains(name) && !behind.iter().any(|other| takes(other, name)),
+        Expr::Field { of: on, .. } | Expr::Borrow(on) => stays(on, behind, fixed),
+        Expr::Method { on, name, .. } if name == "as_str" => stays(on, behind, fixed),
+        _ => false,
+    }
+}
+
+/// Whether a value may take what has this name, and not only look at it.
+fn takes(value: &Expr, name: &str) -> bool {
+    let is_it = |one: &Expr| matches!(one, Expr::Name(one) if one == name);
+    match value {
+        value if is_it(value) => true,
+        Expr::Borrow(on) | Expr::Field { of: on, .. } if is_it(on) => false,
+        Expr::Method { on, args, .. } if is_it(on) => args.iter().any(|arg| takes(arg, name)),
+        value => value.parts().is_none_or(|parts| parts.into_iter().any(|part| takes(part, name))),
     }
 }
 

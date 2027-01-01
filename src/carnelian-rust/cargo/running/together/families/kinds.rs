@@ -1,7 +1,7 @@
 //! Which classes of a project are a kind of others, and what that asks of them.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use crate::cargo::running::together::owners::ClassRequests;
@@ -17,8 +17,8 @@ pub struct Families {
     parents: ClassRequests,
     /// The same for errors, which are values and have no pointer.
     errors: ClassRequests,
-    /// The errors that a file gives to others as their cause, by the name that it has for each.
-    causes: BTreeSet<(PathBuf, String)>,
+    /// The errors that get a cause in some file.
+    caused: ClassRequests,
     /// The classes in whose place some file has an object of one below.
     used: ClassRequests,
     /// The names of what some file asks an object for that belongs to its class.
@@ -44,7 +44,7 @@ impl Families {
         let all = || program.classes.iter().chain(&program.others);
         let above = all().filter(|one| one.is_error).filter_map(|one| one.parent.as_ref());
         above.for_each(|parent| self.errors.note_named(here, parent));
-        self.causes.extend(program.causes.given.iter().map(|name| (here.to_owned(), name.clone())));
+        program.causes.caused.iter().for_each(|name| self.caused.note_named(here, name));
 
         for class in all().filter(|one| !one.is_error) {
             if let Some(parent) = &class.parent {
@@ -68,13 +68,6 @@ impl Families {
     /// Whether any object stands in the place of one of a class above.
     pub fn is_there(&self) -> bool {
         self.parents.meets(&self.used)
-    }
-
-    /// Whether an error in the place of another one is the cause of some error.
-    pub fn has_causes(&self) -> bool {
-        let is_open =
-            |here: &Path, name: &str| self.errors.has(here, name) && self.used.has(here, name);
-        self.causes.iter().any(|(here, name)| is_open(here, name))
     }
 
     /// Whether an object of a class below one stands in its place somewhere, by the name that a file has for it.
@@ -138,7 +131,15 @@ impl Families {
             }
         }
 
+        let caused = named(program, |name| self.caused.has(here, name));
+        program.causes.caused.extend(caused);
+
         for (key, entry) in &mut program.library {
+            let caused = named(&entry.0, |name| self.caused.has_std(key, name));
+            if !caused.is_subset(&entry.0.causes.caused) {
+                Arc::make_mut(entry).0.causes.caused.extend(caused);
+            }
+
             let is_open =
                 |name: &str| self.parents.has_std(key, name) && self.used.has_std(key, name);
             let found = named(&entry.0, is_open);

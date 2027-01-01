@@ -148,7 +148,7 @@ impl Plain<'_> {
             let args = std::iter::once(of.borrow()).chain(args).collect();
             return Expr::Call { function: "crn::kin::equal".to_owned(), args };
         }
-        of.method(&(name + &in_brackets(types)), args)
+        of.own_method(&(name + &in_brackets(types)), args)
     }
 
     /// Uses a method on data where the receiver is already open and both objects are borrowed.

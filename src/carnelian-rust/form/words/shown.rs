@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::form::nicer::Nicer;
 use crate::form::rust::{Expr, Helper};
 use crate::program::Program;
 use crate::types::{in_file, is_of_project, Size, Type};
@@ -46,12 +47,17 @@ impl<'a> Words<'a> {
             Type::Float => self.help(Helper::FloatText, vec![value]),
             Type::Sized(Size::F32) => self.help(Helper::FloatText, vec![value.cast("f64")]),
             Type::Bool => self.help(Helper::BoolText, vec![value]).to_text(),
-            Type::Int
-            | Type::BigInt
-            | Type::Sized(_)
-            | Type::Distinct(..)
-            | Type::Str
-            | Type::Rust(_) => value.method("to_string", vec![]),
+            Type::Int | Type::BigInt | Type::Sized(_) | Type::Distinct(..) | Type::Str
+                if Nicer::chosen().texts =>
+            {
+                value.said()
+            }
+            Type::Int | Type::BigInt | Type::Sized(_) | Type::Distinct(..) | Type::Str => {
+                value.method("to_string", vec![])
+            }
+
+            // What these say may be a function of a program, which runs before anything is written.
+            Type::Rust(_) => value.method("to_string", vec![]),
             Type::Class(id, _) if id.is_error => value.method("to_string", vec![]),
 
             Type::Maybe(inner) if **inner == Type::Str => or_none(value).to_text(),

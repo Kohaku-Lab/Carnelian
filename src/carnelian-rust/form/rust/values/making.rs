@@ -3,6 +3,28 @@
 use crate::form::rust::{Expr, Sign, Stmt};
 use crate::program::Comparison;
 
+/// Before the name of a method that is not the one of Rust with that name. It is not printed.
+const OWN: &str = "own ";
+
+/// The methods of Rust that say nothing about what a program does.
+const SAME_NAMES: [&str; 10] = [
+    "as_ref",
+    "as_slice",
+    "as_str",
+    "borrow",
+    "clone",
+    "len",
+    "read_cell",
+    "to_owned",
+    "to_string",
+    "to_vec",
+];
+
+/// The name of a method as it stands in Rust.
+pub fn printed(name: &str) -> &str {
+    name.strip_prefix(OWN).unwrap_or(name)
+}
+
 impl Expr {
     /// Lines, and the value that they are for.
     pub fn block(body: Vec<Stmt>, value: Expr) -> Expr {
@@ -28,6 +50,15 @@ impl Expr {
                 name == same && one.is_the_place(other)
             }
             _ => false,
+        }
+    }
+
+    /// A method of the program, which may have the name of one that only looks at a value.
+    pub fn own_method(self, name: &str, args: Vec<Expr>) -> Expr {
+        if SAME_NAMES.contains(&name) {
+            self.method(&format!("{OWN}{name}"), args)
+        } else {
+            self.method(name, args)
         }
     }
 
@@ -63,6 +94,11 @@ impl Expr {
             }
             text => text.method("to_owned", vec![]),
         }
+    }
+
+    /// The text of a value that shows itself without a function of the program.
+    pub fn said(self) -> Expr {
+        Expr::Format { prints: false, template: "{}".to_owned(), args: vec![self] }
     }
 
     /// `left sign right`.

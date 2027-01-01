@@ -79,7 +79,7 @@ fn edges(causes: &mut Causes, body: &Body, lines: &[Line]) {
             _ => cause.ty.key().map(str::to_owned).into_iter().collect(),
         };
 
-        causes.given.extend(names.iter().cloned());
+        causes.caused.insert(name.path.clone());
         causes.edges.entry(name.path.clone()).or_default().extend(names);
     }
 }

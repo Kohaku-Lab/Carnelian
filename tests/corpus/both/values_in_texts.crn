@@ -1,0 +1,103 @@
+# What a text says is what was there when its part was worked out, and a function that says it runs before the line.
+class AppError(Exception):
+    code: int
+
+    def as_str(self) -> str:
+        return f"code {self.code}"
+
+    def add(mutable self) -> int:
+        self.code += 1
+        return self.code
+
+
+class LoudError(Exception):
+    word: str
+
+    def __str__(self) -> str:
+        print("asked for", self.word)
+        return "loud " + self.word
+
+
+class Count:
+    n: int
+    word: str
+
+    def as_str(self) -> str:
+        return "<" + self.word + ">"
+
+    def len(mutable self) -> int:
+        self.n += 1
+        self.word += "+"
+        return self.n
+
+    def told(mutable self) -> str:
+        return f"{self.n} {self.word} {self.len()} {self.n} {self.word}"
+
+
+def load(n: int) raise AppError:
+    raise AppError(n)
+
+
+def loud() raise LoudError:
+    raise LoudError("x")
+
+
+def grow(mutable xs: list[int]) -> int:
+    xs.append(9)
+    return len(xs)
+
+
+def twice(text: str) -> str:
+    return text + text
+
+
+def handled() -> str:
+    try:
+        loud()
+    except LoudError as e:
+        print(f"said {e} and {e.word}")
+        return f"{e} {twice(str(e))}"
+    return "none"
+
+
+def two_ways(n: int) -> str:
+    found = 0
+    try:
+        load(n)
+    except AppError as e:
+        found = e.code
+        for step in range(3):
+            if step == e.code:
+                break
+            found += 10
+    return f"{found} {n} {twice(str(n))}"
+
+
+def deep(n: int) -> str:
+    for step in range(4):
+        try:
+            load(step + n)
+        except AppError as e:
+            if e.code < 2:
+                continue
+            return f"{step} {e.code} {twice(e.as_str())}"
+    return "end"
+
+
+def main():
+    c = Count(1, "w")
+    print(f"{c.as_str()} {c.n} {c.len()} {c.word} {c.as_str()}", c.as_str())
+    print(c.told(), c.n, c.len(), c.n)
+
+    xs = [1]
+    print(f"{len(xs)} {xs[0]} {grow(xs)} {len(xs)}")
+    n = 5
+    rate = 2.0
+    on = True
+    print(f"{n} {rate} {on} {n:>4} {twice(str(n))} {str(rate)} {str(on)} {c.word:>6}|{c.word:<6}|")
+
+    try:
+        load(7)
+    except AppError as e:
+        print(f"{e.code} {e.add()} {e.code} {e}", e.as_str(), str(e.code) + e.as_str())
+    print(handled(), two_ways(1), deep(0), deep(3))

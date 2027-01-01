@@ -1,6 +1,5 @@
-//! Calls that may fail, and the lines of a `try` with those of each `except`.
+//! What a call that may fail becomes, and a `try` with its `except`s.
 
-use crate::form::inline::holds;
 use crate::form::plain::flow::errors::{tried, PARSE};
 use crate::form::plain::flow::lines::labelled;
 use crate::form::plain::flow::Frame;
@@ -8,7 +7,6 @@ use crate::form::plain::variables::How;
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, Helper, Stmt, StmtKind};
 use crate::imports::UNIT_ERROR;
-use crate::program::Exit;
 use crate::steps::{ends, Caught, Does, Line, Slot, Step, Way};
 use crate::types::Type;
 
@@ -168,61 +166,8 @@ impl<'a> Plain<'a> {
         vec![labelled(done, all)]
     }
 
-    /// The two arms of a single fallible call carry the continuation and the handler.
-    fn direct(
-        &mut self,
-        number: usize,
-        body: &[Line],
-        handlers: &'a [Caught],
-        lines: &[Stmt],
-    ) -> Option<Vec<StmtKind>> {
-        let [handler] = handlers else { return None };
-        let [error] = handler.errors.as_slice() else { return None };
-        let at = body.iter().position(|one| matches!(one.step, Step::Try { .. }))?;
-        if body[..at].iter().any(|l| !matches!(l.step, Step::Make { .. })) {
-            return None;
-        }
-        let Step::Try { error: slot, failed, .. } = &body[at].step else { return None };
-
-        let [Line { step: Step::Leave { to: Way::Failed(Exit::Try(id)), with }, .. }] =
-            failed.as_slice()
-        else {
-            return None;
-        };
-
-        if *id != number
-            || *with != Some(*slot)
-            || self.errors_in(*slot) != std::slice::from_ref(error)
-        {
-            return None;
-        }
-
-        if body[at + 1..].iter().any(|line| !straight(line)) {
-            return None;
-        }
-        let at = lines.iter().position(|line| matches!(line.kind, StmtKind::Match { .. }))?;
-        let StmtKind::Match { takes, subject, arms, .. } = &lines[at].kind else { return None };
-        let [ok, _] = arms.as_slice() else { return None };
-        let pattern = success(takes.as_deref(), ok)?;
-        let good = Arm { pattern, guard: None, body: lines[at + 1..].to_vec() };
-
-        let mut bad = self.handler(number, handler).pop()?;
-        bad.pattern = format!("Err({})", self.names.of(handler.into));
-        let mut before = lines[..at].to_vec();
-        let subject = result(&mut before, subject);
-
-        let arms = vec![good, bad];
-        let at = Some(lines[at].span);
-        let kind = StmtKind::Match { takes: None, subject, arms, at };
-        if before.is_empty() {
-            return Some(vec![kind]);
-        }
-        before.push(self.at_hand(kind));
-        Some(vec![StmtKind::Value(Expr::block(before, Expr::Unit))])
-    }
-
     /// The lines of an `except`, once for each error that it is for: there it is known which one it is.
-    fn handler(&mut self, number: usize, one: &'a Caught) -> Vec<Arm> {
+    pub(super) fn handler(&mut self, number: usize, one: &'a Caught) -> Vec<Arm> {
         let names: Vec<Slot> = one.body.iter().filter_map(|line| same(line, one.into)).collect();
         let around = self.exact.clone();
 
@@ -238,48 +183,6 @@ impl<'a> Plain<'a> {
         self.exact = around;
         arms
     }
-}
-
-/// A step with no other route to the handler.
-fn straight(line: &Line) -> bool {
-    matches!(
-        line.step,
-        Step::Make { .. }
-            | Step::Name { .. }
-            | Step::Put { .. }
-            | Step::Call { .. }
-            | Step::Leave { to: Way::Caller, .. }
-    )
-}
-
-/// A plain binding that can be moved from the left of the match to its success pattern.
-fn success(takes: Option<&str>, ok: &Arm) -> Option<String> {
-    match (takes, ok.body.as_slice()) {
-        (None, []) => Some("Ok(_)".into()),
-        (Some(takes), [Stmt { kind: StmtKind::Last(Expr::Name(value)), .. }])
-            if value == "value" =>
-        {
-            let binding = takes.strip_prefix("let ")?.strip_suffix(" = ")?;
-            Some(format!("Ok({binding})"))
-        }
-        _ => None,
-    }
-}
-
-/// A call that borrows a cell gives back its loan before the first line of either arm.
-fn result(before: &mut Vec<Stmt>, subject: &Expr) -> Expr {
-    if let (
-        Some(Stmt { kind: StmtKind::Let { name, value: Some(call), .. }, .. }),
-        Expr::Name(result),
-    ) = (before.last(), subject)
-    {
-        if name == result && !holds(call) {
-            let value = call.clone();
-            before.pop();
-            return value;
-        }
-    }
-    subject.clone()
 }
 
 /// Whether these lines only stop the program with the error.

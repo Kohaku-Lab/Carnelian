@@ -2,6 +2,7 @@
 
 mod heads;
 mod holding;
+mod texts;
 mod value;
 mod written;
 

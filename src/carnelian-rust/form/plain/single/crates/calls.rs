@@ -165,7 +165,7 @@ impl Plain<'_> {
                 }
 
                 let method = format!("{}{types}", layout::name(name));
-                return args.remove(0).receiver().method(&method, args);
+                return foreign(args.remove(0).receiver(), &method, args);
             }
             RustName::Field(name) => {
                 let Some(of) = args.pop() else { return self.no_rust("a missing Rust field") };
@@ -219,4 +219,13 @@ fn generic_args(types: &[Option<Type>]) -> String {
         ty.as_ref().map_or_else(|| "_".to_owned(), |ty| layout::rust(ty, Home::Own))
     };
     format!("::<{}>", types.iter().map(one).collect::<Vec<_>>().join(", "))
+}
+
+/// A method of a crate. What has an `as_str` need not be a text that shows itself.
+fn foreign(on: Expr, method: &str, args: Vec<Expr>) -> Expr {
+    if method == "as_str" {
+        on.own_method(method, args)
+    } else {
+        on.method(method, args)
+    }
 }

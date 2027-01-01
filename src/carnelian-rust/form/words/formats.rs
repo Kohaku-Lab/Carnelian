@@ -62,10 +62,11 @@ impl Words<'_> {
         }
         if template == "{}" && args.len() == 1 {
             let value = args.remove(0);
-            if already_text(&value) && crate::form::nicer::Nicer::chosen().texts {
-                return Some(value);
-            }
-            return Some(value.method("to_string", vec![]));
+            return Some(match crate::form::nicer::Nicer::chosen().texts {
+                true if already_text(&value) => value,
+                true => value.said(),
+                false => value.method("to_string", vec![]),
+            });
         }
         Some(Expr::Format { prints: false, template, args })
     }

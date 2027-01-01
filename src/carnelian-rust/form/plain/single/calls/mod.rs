@@ -73,7 +73,7 @@ impl Plain<'_> {
                 self.handed(line, does.itself(), args[0], into)
             }
 
-            Does::Because if self.is_open_error(args[1]) => self.caused_by_open(line, args[0]),
+            Does::Because => self.caused(line, args),
             Does::Builtin(Function::CloneKind) if self.settled.contains(&args[0]) => {
                 self.clone_inside(args[0])
             }
@@ -91,14 +91,20 @@ impl Plain<'_> {
         }
     }
 
-    /// An error with the cause that stands in the place of the one that came.
-    fn caused_by_open(&mut self, line: &Line, error: Slot) -> Expr {
-        let ty = self.body.slots[error].ty.key().unwrap_or_default();
-        let is_local = self.program.causes.local.contains_key(ty);
-        let kept = if is_local { "__local_cause" } else { "__cause" };
+    /// An error with its cause, which is the one in the place of the error that came, if there is one.
+    fn caused(&mut self, line: &Line, args: &[Slot]) -> Expr {
+        let ty = self.body.slots[args[0]].ty.key().unwrap_or_default();
+        let (pointer, kept) = match self.program.causes.local.contains_key(ty) {
+            true => ("std::rc::Rc::new", "__local_cause"),
+            false => ("std::sync::Arc::new", "__cause"),
+        };
 
-        let cause = self.given(line, 1).method(kept, vec![]);
-        self.given(line, 0).method("__because", vec![cause])
+        let cause = self.given(line, 1);
+        let cause = match self.is_open_error(args[1]) {
+            true => cause.method(kept, vec![]),
+            false => Expr::call(pointer, cause),
+        };
+        self.given(line, 0).method("because", vec![cause])
     }
 
     /// Whether a slot has an error that may be one of a class below.

@@ -71,7 +71,7 @@ while the scope is closed. None of this has a name in `CARNELIAN_PLAIN`.
 ### Errors that meet
 
 An error of the closing lines wins, and keeps the one that was under way. That is no cause. A cause is what the program says
-(`because`, `source()` in Rust), while the earlier errors stand in a field of their own, `__prior`, and `contexts()` goes
+(`because`, `source()` in Rust; only an error that gets one somewhere has a field for it), while the earlier errors stand in a field of their own, `__prior`, and `contexts()` goes
 through them from the latest to the first.
 
 - `crn::closed(left, close)` calls `close(failed, error)`. If that is well, `left` stays as it is.
@@ -135,7 +135,7 @@ commas between several.
 | `called` | a name that says what a value is, where the program gives it none | the Rust, and names of the program |
 | `borrows` | one borrow for lines that read the same object | the Rust |
 | `values` | no copy, block or conversion that says nothing | the Rust, and the types of names |
-| `texts` | texts inside of the template that says them | the Rust |
+| `texts` | texts, numbers and what else says itself without a function of the program, inside of the template that says them | the Rust |
 | `questions` | `?`, and no `drop` right before a `return` | the Rust |
 | `cases` | `if` with `else`, `match` | the Rust |
 | `sorts` | a sort in place | the operation |

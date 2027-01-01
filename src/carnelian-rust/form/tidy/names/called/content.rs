@@ -1,7 +1,7 @@
 //! What a value is, by how it is made.
 
 use crate::form::inline::wrapped;
-use crate::form::rust::{Expr, Sign, Stmt, StmtKind};
+use crate::form::rust::{printed, Expr, Sign, Stmt, StmtKind};
 use crate::form::tidy::names::called::known::{gives, Gives};
 use crate::form::tidy::names::called::nouns::{says_much, several, single, small, word};
 use crate::layout::method_name;
@@ -155,6 +155,7 @@ fn method(on: &Expr, name: &str, args: &[Expr], near: Near) -> Option<String> {
         return helped(name, Some(on), near);
     }
 
+    let name = printed(name);
     let mut own = near.program.classes.iter().flat_map(|one| &one.methods);
     let is_own = own.any(|one| method_name(&one.name) == name);
     called(name).filter(|_| is_own)
