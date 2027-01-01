@@ -110,7 +110,8 @@ pub struct Checker {
     /// Classes needing record conversions, cross-file `Repr`, type tests, or Serde collections.
     pub records: BTreeSet<(String, Direction)>,
     pub repr_classes: BTreeSet<String>,
-    pub shown_args: BTreeSet<Type>,
+    pub shown_args: BTreeSet<(String, Type)>,
+    pub compared_args: BTreeSet<(String, Type)>,
     pub tests_types: bool,
     pub serde_collections: bool,
     /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.

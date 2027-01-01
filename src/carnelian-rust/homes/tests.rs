@@ -147,7 +147,7 @@ fn a_copy_from_a_crate_cannot_run_code_when_replaced() {
 
 #[test]
 fn what_stands_in_a_place_may_be_lent_as_a_class_above() {
-    let placed = family(&[]).needs.placed;
-    assert!(placed.contains("Dog") && placed.contains("Animal"));
-    assert!(!placed.contains("Cat") && !placed.contains("Stone"));
+    let needs = family(&[]).needs;
+    assert!(needs.places("Dog") && needs.places("Animal"));
+    assert!(!needs.places("Cat") && !needs.places("Stone"));
 }

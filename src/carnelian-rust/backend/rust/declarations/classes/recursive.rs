@@ -1,17 +1,42 @@
-//! Destruction and equality along links to another object of the same class.
+//! Destruction along links to another object of the same class, and every equality that Rust does not derive.
 
 use crate::backend::rust::text::Rust;
 use crate::form::rust::Struct;
 
 /// Writes the operations on recursive data that need an explicit work list.
 pub fn impls(out: &mut Rust, one: &Struct) {
-    if one.links.is_empty() {
-        return;
+    if !one.links.is_empty() {
+        drop_data(out, one);
     }
-    drop_data(out, one);
-    if one.auto_eq {
-        compare(out, one);
+    match compares(one) {
+        true if one.links.is_empty() => by_fields(out, one),
+        true => compare(out, one),
+        false => (),
     }
+}
+
+/// Whether the comparison of two objects is written here.
+pub fn compares(one: &Struct) -> bool {
+    one.auto_eq && (!one.links.is_empty() || one.abilities.equal_bounds.is_some())
+}
+
+/// The first lines of a comparison.
+fn head(out: &mut Rust, one: &Struct) {
+    let derived = || one.abilities.generics.replace(": Clone", ": PartialEq");
+    let generics = one.abilities.equal_bounds.clone().unwrap_or_else(derived);
+    let args = &one.abilities.args;
+
+    out.line(0, &format!("\nimpl{generics} PartialEq for {}{args} {{", one.data), Some(one.span));
+    out.line(1, "fn eq(&self, other: &Self) -> bool {", Some(one.span));
+}
+
+/// Compares one field after the other.
+fn by_fields(out: &mut Rust, one: &Struct) {
+    head(out, one);
+    let fields = one.fields.iter().map(|field| format!("self.{0} == other.{0}", field.path));
+    let all = fields.collect::<Vec<_>>().join(" && ");
+    out.line(2, &all, Some(one.span));
+    out.line(0, "    }\n}", Some(one.span));
 }
 
 /// Releases a chain or a tree, stopping at each child that still has another owner.
@@ -53,8 +78,7 @@ fn drop_data(out: &mut Rust, one: &Struct) {
 
 /// Compares corresponding nodes, visiting each pair once even in a graph with a cycle.
 fn compare(out: &mut Rust, one: &Struct) {
-    let generics = one.abilities.generics.replace(": Clone", ": PartialEq");
-    let args = &one.abilities.args;
+    head(out, one);
     let place = match (one.is_open, one.owns_parts) {
         (true, _) => "crn::kin::place",
         (_, true) => "crn::own::place",
@@ -62,8 +86,6 @@ fn compare(out: &mut Rust, one: &Struct) {
     };
 
     let mut line = |deep, text: &str| out.line(deep, text, Some(one.span));
-    line(0, &format!("\nimpl{generics} PartialEq for {}{args} {{", one.data));
-    line(1, "fn eq(&self, other: &Self) -> bool {");
     line(2, "let mut work = Vec::new();");
     line(2, "let mut seen = std::collections::HashSet::new();");
     line(2, "let mut compare = |x: &Self, y: &Self, work: &mut Vec<_>| {");

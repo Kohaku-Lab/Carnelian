@@ -1,0 +1,11 @@
+main.crn:4:5: type: `Node` leads back to itself by Node[list[T]], with a larger type each time and without end
+  |
+4 |     next: Node[list[T]] | None = None
+  |     ^^^^
+  = leave the open type as it is: Node[T]
+
+main.crn:14:5: type: `Right` leads back to itself by Left[dict[str, A], B], with a larger type each time and without end
+   |
+14 |     back: Left[dict[str, A], B] | None = None
+   |     ^^^^
+   = leave the open type as it is: Left[A, B]

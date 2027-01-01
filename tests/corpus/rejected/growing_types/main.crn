@@ -1,0 +1,32 @@
+# A generic class cannot lead back to itself with a larger type each time. Other types, or the same in turn, are fine.
+class Node[T]:
+    tag: T
+    next: Node[list[T]] | None = None
+
+
+class Left[A, B]:
+    a: A
+    all: list[Right[B, A]]
+
+
+class Right[A, B]:
+    b: B
+    back: Left[dict[str, A], B] | None = None
+
+
+class Turned[A, B]:
+    a: A
+    next: Turned[B, A] | None = None
+
+
+class Fixed[T]:
+    tag: T
+    next: Fixed[list[int]] | None = None
+
+
+class Around[T]:
+    nodes: list[Fixed[list[T]]]
+
+
+def main():
+    print(Node(1).tag)

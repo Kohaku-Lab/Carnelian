@@ -21,7 +21,8 @@ impl Plain<'_> {
         let y = self.examined(b);
         if matches!(op, Comparison::Equal | Comparison::Differs) {
             let handles = !self.stands(a) && !self.stands(b);
-            if let Some(asked) = self.asks_itself(left, handles, [&x, &y]) {
+            let asked = self.compared_if_there([a, b], [&x, &y]);
+            if let Some(asked) = asked.or_else(|| self.asks_itself(left, handles, [&x, &y])) {
                 return if op == Comparison::Differs { Expr::Not(Box::new(asked)) } else { asked };
             }
         }

@@ -1,15 +1,18 @@
 //! Data records and their shared handles.
 
+use crate::form::declarations::classes::equal;
+use crate::form::declarations::classes::families::compares_anywhere;
 use crate::form::declarations::file::File;
 use crate::form::declarations::traits::abilities;
 use crate::form::nicer::Nicer;
 use crate::form::rust::{self, Expr};
 use crate::form::words::{self, Words};
+use crate::homes::{keeps_when_equal, name_of};
 use crate::layout;
 use crate::program::{self, is_public, Param};
 use crate::source::Span;
 use crate::types::rust::{choose, RustKind};
-use crate::types::{in_file, short, Type};
+use crate::types::{in_file, short, Type, TypeParam};
 
 impl File<'_> {
     /// An object and its methods. Error classes are values without a handle.
@@ -49,10 +52,10 @@ impl File<'_> {
             ordered_fields: one.ordered_fields(),
             defaults,
 
-            can: derived(one),
             links: recursive_fields(one),
             rounds: self.rounds(one),
-            auto_eq: one.is_equal && !one.says.equal,
+            can: derived(self.program, one),
+            auto_eq: is_compared(self.program, one),
             abilities,
             is_error: one.is_error,
             local_cause: self.program.causes.local.contains_key(&one.name.path),
@@ -64,6 +67,12 @@ impl File<'_> {
             methods: self.asks_below(one, methods),
             span: one.span,
         }
+    }
+
+    /// Whether `__repr__` takes an object of this class wherever that stands.
+    fn takes_any(&self, one: &program::Class) -> bool {
+        let ty = Type::Class(one.name.clone(), Vec::new());
+        self.program.takes_anywhere(&name_of("__repr__", Some(&one.name.path)), 0, &ty)
     }
 
     /// The methods that compare it with an object of a class above, each with the handle for that.
@@ -137,6 +146,11 @@ impl File<'_> {
     /// A class's display wrappers, after all the functions have said what they show.
     pub fn show_class(&mut self, class: &program::Class, made: &mut rust::Struct) {
         made.is_shown = self.shown.contains(&class.name.path);
+        made.abilities.says_in_place = class.says.repr && self.takes_any(class);
+        made.abilities.equals_in_place =
+            class.says.equal && !class.is_error && compares_anywhere(self.program, class);
+        made.abilities.equal_bounds = equal::bounds(self.program, class);
+
         if made.is_shown || class.is_error {
             let foreign = in_file(&class.name);
             self.show_fields(&class.fields, &mut made.fields, "self.", foreign);
@@ -199,10 +213,16 @@ impl File<'_> {
 }
 
 /// The traits that Rust derives for the data of a class.
-fn derived(one: &program::Class) -> Vec<String> {
-    let mut can = derives(&one.derives, one.is_equal && !one.says.equal, false);
+fn derived(program: &program::Program, one: &program::Class) -> Vec<String> {
+    let mut can = derives(&one.derives, is_compared(program, one), false);
     without_debug(&mut can, &one.fields);
     can
+}
+
+/// Whether Rust compares two objects by their fields.
+fn is_compared(program: &program::Program, one: &program::Class) -> bool {
+    let ty = Type::Class(one.name.clone(), Vec::new());
+    one.is_equal && !one.says.equal && !keeps_when_equal(program, &ty)
 }
 
 /// Rust does not derive `Debug` for what has a function in it.
@@ -223,13 +243,21 @@ pub(super) fn derives(explicit: &[String], equal: bool, copy: bool) -> Vec<Strin
     can
 }
 
-/// Optional links to another instance of this class, rather than another member of a cycle.
+/// Optional links to another instance of this class, rather than another member of a cycle. One with other types in
+/// place of the open ones is another type in Rust.
 pub(super) fn recursive_fields(one: &program::Class) -> Vec<String> {
+    let is_open =
+        |(ty, param): (&Type, &TypeParam)| matches!(ty, Type::Param(one) if one.name == param.name);
+    let is_same = |ty: &Type| match ty {
+        Type::Class(name, args) => {
+            name.path == one.name.path && args.iter().zip(&one.generics).all(is_open)
+        }
+        _ => false,
+    };
+
     one.fields
         .iter()
-        .filter(|f| {
-            !f.boxed && matches!(&f.ty, Type::Maybe(inner) if inner.key() == Some(&one.name.path))
-        })
+        .filter(|f| !f.boxed && matches!(&f.ty, Type::Maybe(inner) if is_same(inner)))
         .map(|f| layout::field_name(&f.name))
         .collect()
 }

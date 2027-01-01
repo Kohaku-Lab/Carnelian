@@ -1,0 +1,35 @@
+"""What a class says in `__eq__` holds wherever an object of it stands, as far inside as it is."""
+
+
+class Row:
+    n: int
+    note: str = ""
+
+    def __eq__(self, other: Row) -> bool:
+        return self.n == other.n
+
+
+class Box:
+    row: own Row
+    more: list[own Row] = []
+    spare: own Row | None = None
+
+
+class Outer:
+    box: Box
+
+
+def same(a: view Row, b: view Row) -> bool:
+    return a == b
+
+
+def main():
+    a = Box(Row(1, "a"), [Row(2, "b")], Row(3))
+    b = Box(Row(1, "x"), [Row(2, "y")], Row(3, "z"))
+    print(a == b, a != b, a.row == b.row, a.more == b.more)
+    b.row.n = 5
+    print(a == b, a.row == b.row, same(a.row, b.row))
+    print(Outer(a) == Outer(a), Outer(a) == Outer(b), a in [b], a in [a])
+    rows: list[own Row] = [Row(1), Row(2)]
+    others: list[own Row] = [Row(1, "q"), Row(2)]
+    print(rows == others, rows[0] == rows[1], rows[1] == others[1])

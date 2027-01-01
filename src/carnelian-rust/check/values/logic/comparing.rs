@@ -138,13 +138,10 @@ impl Checker {
                 self.wrong_type(span, message, "compare the values inside", write);
             }
 
-            (Type::Param(one), Type::Param(other)) if one.name == other.name => {
-                let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
-                let bound = if is_equality { "Equal" } else { "Ordered" };
-                let write = format!("[{}: {bound}]", one.name);
-                self.wrong_type(span, message, "say that it can", write);
-            }
-            _ => self.wrong(Kind::Type, span, message),
+            _ => match self.bound_for(op, left).filter(|_| left == right) {
+                Some(bound) => self.wrong_type(span, message, "say that it can", bound),
+                None => self.wrong(Kind::Type, span, message),
+            },
         }
     }
 

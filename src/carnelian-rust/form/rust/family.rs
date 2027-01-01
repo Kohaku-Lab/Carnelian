@@ -93,11 +93,15 @@ impl Abilities {
         Self {
             name: handle.to_owned(),
             says_equal: false,
+            equals_in_place: false,
+            equal_bounds: None,
+
             says_hash: false,
             says_less: false,
             says_at_most: false,
             says_text: false,
             says_repr: false,
+            says_in_place: false,
             ..self.clone()
         }
     }

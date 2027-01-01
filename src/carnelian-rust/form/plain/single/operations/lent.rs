@@ -4,7 +4,7 @@
 use crate::contracts::Moves;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, Sign, StmtKind};
-use crate::homes::name_of;
+use crate::homes::{name_of, Home, Layer};
 use crate::layout;
 use crate::program::Comparison;
 use crate::steps::{Does, Slot};
@@ -28,6 +28,56 @@ impl Plain<'_> {
         let args = vec![self.at_hand_or_lent(a), self.at_hand_or_lent(b)];
         let same = Expr::Call { function: format!("crn::kin::same_at::<{handle}>"), args };
         Some(if op == Comparison::Differs { Expr::Not(Box::new(same)) } else { same })
+    }
+
+    /// Whether two objects that may be missing are equal, where one of them has no pointer.
+    pub(super) fn compared_if_there(
+        &mut self,
+        slots: [Slot; 2],
+        [x, y]: [&Expr; 2],
+    ) -> Option<Expr> {
+        let Type::Maybe(ty) = &self.body.slots[slots[0]].ty else { return None };
+        let pointers = slots.map(|slot| !self.is_data(slot));
+        let is_asked = self.has_equals(ty) || self.program.has_kinds(ty);
+        if !matches!(**ty, Type::Class(..)) || pointers == [true, true] {
+            return None;
+        }
+
+        let names = [("a", pointers[0]), ("b", pointers[1])];
+        let same = if is_asked {
+            let args = names.map(|(name, is_pointer)| match is_pointer {
+                true => Expr::name(name),
+                false => Expr::call("carnelian_std::own::Lent::new", Expr::name(name)).borrow(),
+            });
+            match self.equality(slots[0]) {
+                Expr::Name(function) => vec![Err(Expr::Call { function, args: args.into() })],
+                refused => vec![Err(refused)],
+            }
+        } else {
+            let [one, other] = names.map(|(name, is_pointer)| match is_pointer {
+                true => Expr::name(name).method("borrow", vec![]).deref(),
+                false => Expr::name(name).deref(),
+            });
+            vec![Err(one), Ok(" == ".to_owned()), Err(other)]
+        };
+
+        let mut text = vec![
+            Ok("match (".to_owned()),
+            Err(x.clone()),
+            Ok(", ".to_owned()),
+            Err(y.clone()),
+            Ok(") { (Some(a), Some(b)) => ".to_owned()),
+        ];
+        text.extend(same);
+        text.push(Ok(", (a, b) => a.is_none() && b.is_none() }".to_owned()));
+        Some(Expr::Written(text))
+    }
+
+    /// Whether an object that may be missing is here itself, and not a pointer to it.
+    fn is_data(&self, slot: Slot) -> bool {
+        let kind = self.homes.kinds[slot];
+        let is_own = matches!(kind, Home::Item | Home::Own);
+        is_own || self.homes.guests[slot] || matches!(kind, Home::View(Layer::Data))
     }
 
     /// A method of a list that looks for such an object.
@@ -94,14 +144,14 @@ impl Plain<'_> {
 
     /// The `__eq__` of a class, or a comparison of the fields.
     fn equality(&mut self, slot: Slot) -> Expr {
-        let ty = &self.body.slots[slot].ty;
+        let ty = self.body.slots[slot].ty.bare();
         if self.program.has_kinds(ty) {
-            return Expr::Name(format!("crn::kin::same_at::<{}>", layout::stored(ty.bare())));
+            return Expr::Name(format!("crn::kin::same_at::<{}>", layout::stored(ty)));
         }
-        if !self.has_equals(&self.body.slots[slot].ty) {
+        if !self.has_equals(ty) {
             return Expr::name("|one, other| *one.borrow() == *other.borrow()");
         }
-        let own = self.taking_data(&self.body.slots[slot].ty, "__eq__", 2).map(Expr::Name);
+        let own = self.taking_data(ty, "__eq__", 2).map(Expr::Name);
         own.unwrap_or_else(|| self.no_rust("this comparison, whose `__eq__` keeps an object"))
     }
 
