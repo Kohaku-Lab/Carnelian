@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shop receipt</title>
+<pre id="receipt"></pre>
+<script type="module">
+    import init, { receipt } from './web/shop.js';
+    await init();
+    const output = document.querySelector('#receipt');
+    output.textContent = receipt('Tea 2 150\nCafé 1 95');
+    try {
+        receipt('Tea 2 150\nBad');
+    } catch (error) {
+        output.textContent += '\n' + error.message;
+    }
+</script>

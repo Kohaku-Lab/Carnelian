@@ -1,0 +1,17 @@
+[package]
+name = "shop-node"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+shop = { path = "../shop" }
+napi = "3"
+napi-derive = "3"
+
+[build-dependencies]
+napi-build = "2"
