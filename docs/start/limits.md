@@ -44,6 +44,7 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | get an error class that has a `__str__` of its own | give the error fields, or a message where it is raised |
 | tell the class of a `__cause__` if the file that defines the error does not import the class of its cause: it is a plain `Exception` with the same text | define both in one file |
 | read the fields of an error that Python itself made: `e.code` is an `AttributeError` | raise it in Carnelian |
+| get the class of a `__cause__` that the file of the outer error does not know: it is an `Exception` with the same text | define both errors in one file |
 
 [For Python](../python/README.md) says what works.
 
