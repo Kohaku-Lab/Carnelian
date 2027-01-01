@@ -2,6 +2,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::cargo::running::together::exceptions::in_folders;
+use crate::cargo::running::together::owners::Places;
+use crate::cargo::running::together::paths::norm_path;
 use crate::cargo::{Crates, Shared};
 use crate::program::Program;
 use crate::source::SourceFile;
@@ -108,6 +110,32 @@ fn with(files: &[&str], one: &str) -> Vec<String> {
 
     let names = near.iter().map(|file| file.file_stem().unwrap().to_string_lossy().into_owned());
     names.collect()
+}
+
+/// Where the file `here` finds what these `users` share, by its name.
+fn owner(places: &Places, here: &str, users: &[&str]) -> String {
+    let users = users.iter().map(|one| norm_path(Path::new(one))).collect();
+    let found = places.owner(&norm_path(Path::new(here)), &users).expect("the files are known");
+    found.file_stem().unwrap().to_string_lossy().into_owned()
+}
+
+#[test]
+fn what_files_share_stands_where_each_of_them_finds_it() {
+    let files = ["p/a/one.crn", "p/a/two.crn", "p/b/far.crn", "p/c/user.crn"];
+    let uses = files.iter().map(|one| {
+        let used = (*one == "p/c/user.crn").then(|| norm_path(Path::new("p/a/two.crn")));
+        (norm_path(Path::new(one)), used.into_iter().collect())
+    });
+    let places = Places::of(uses.collect(), &in_folders(files.iter().map(Path::new)));
+
+    // Folders that have nothing to do with each other each keep their own.
+    assert_eq!(owner(&places, "p/b/far.crn", &["p/a/one.crn", "p/b/far.crn"]), "far");
+    assert_eq!(owner(&places, "p/a/one.crn", &["p/a/one.crn", "p/b/far.crn"]), "one");
+    assert_eq!(owner(&places, "p/a/two.crn", &["p/a/one.crn", "p/a/two.crn"]), "one");
+
+    // Who uses a file finds what is there, and not the other way.
+    assert_eq!(owner(&places, "p/c/user.crn", &["p/a/two.crn", "p/c/user.crn"]), "two");
+    assert_eq!(owner(&places, "p/a/two.crn", &["p/a/two.crn", "p/c/user.crn"]), "two");
 }
 
 #[test]

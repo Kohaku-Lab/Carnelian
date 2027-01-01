@@ -90,9 +90,13 @@ fn beside(file: &Path) -> io::Result<Vec<PathBuf>> {
 fn read(path: &Path) -> io::Result<Read> {
     let name = path.to_string_lossy().replace('\\', "/");
     let file = SourceFile::new(name, &fs::read_to_string(path)?);
-    let (module, _) = syntax::parse(&file);
-
-    let imports = module.imports.iter().filter(|one| matches!(one.origin, Origin::Near(_)));
-    let uses = imports.filter_map(|one| path_of(&file, one).ok()).collect();
+    let uses = uses(&file);
     Ok((file, uses))
+}
+
+/// The files that one takes names from.
+pub fn uses(file: &SourceFile) -> BTreeSet<PathBuf> {
+    let (module, _) = syntax::parse(file);
+    let imports = module.imports.iter().filter(|one| matches!(one.origin, Origin::Near(_)));
+    imports.filter_map(|one| path_of(file, one).ok()).collect()
 }

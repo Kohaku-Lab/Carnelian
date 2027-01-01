@@ -69,8 +69,7 @@ fn folders(folder: &Path, out: &Path, shared: &mut Shared) -> io::Result<usize> 
         return Ok(wrong);
     }
 
-    let files = checked.iter().flat_map(|(_, ready)| ready).map(|one| one.path.as_path());
-    shared.compile_in_folders(files);
+    shared.compile_in_folders(checked.iter().flat_map(|(_, ready)| ready));
 
     let out_name = out.file_name().and_then(|one| one.to_str()).unwrap_or("out");
     let root_made = out.join(MADE);

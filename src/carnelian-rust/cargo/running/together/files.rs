@@ -9,26 +9,28 @@ use crate::backend::rust::{with_comments, Rust};
 use crate::cargo::files::module_name;
 use crate::cargo::library::Library;
 use crate::cargo::messages::Map;
+use crate::cargo::running::linked::uses;
 use crate::cargo::running::together::causes;
 use crate::cargo::running::together::exceptions::{in_folders, in_one, Exceptions};
 use crate::cargo::running::together::families::{Asks, Families, Records};
-use crate::cargo::running::together::owners::{ClassRequests, Owners};
-use crate::cargo::running::together::paths::{norm_path, parts, relative};
+use crate::cargo::running::together::owners::{ClassRequests, Modules, Places, Unions};
+use crate::cargo::running::together::paths::{norm_path, parts};
+use crate::cargo::running::together::settling::Checked;
 use crate::cargo::Crates;
 use crate::diagnostics::Diagnostic;
-use crate::form::rust::{Module, Standard};
+use crate::form::rust::Module;
 use crate::homes;
 use crate::layout::module_name as rust_module;
 use crate::program::{Causes, Needs, Program};
 use crate::source::SourceFile;
-use crate::stdlib::ROOT;
 
 /// The shared definitions and requests of a project's files.
 #[derive(Default)]
 pub struct Shared {
-    owners: BTreeMap<String, PathBuf>,
-    context_owner: Option<PathBuf>,
-    unions: Owners,
+    /// Where the files of several folders find what they share.
+    places: Places,
+    modules: Modules,
+    unions: Unions,
     families: Families,
     asks: Asks,
     records: Records,
@@ -63,6 +65,7 @@ impl Shared {
         self.families.note(program, here);
         causes::note(&mut self.causes, program, here);
         self.exceptions.note(program, here);
+        self.modules.note(program, here);
 
         self.asks.note(program, here);
         self.records.note(program, here);
@@ -74,9 +77,17 @@ impl Shared {
         self.exceptions.compile(in_one(files));
     }
 
-    /// Lets these files ask each other for exceptions, as far as the folder of one brings along that of another.
-    pub fn compile_in_folders<'a>(&mut self, files: impl IntoIterator<Item = &'a Path>) {
-        self.exceptions.compile(in_folders(files));
+    /// Lets these files share what they have and ask each other for exceptions, as far as one of them or its folder
+    /// brings the other one along.
+    pub fn compile_in_folders<'a>(&mut self, files: impl Iterator<Item = &'a Checked> + Clone) {
+        let together = in_folders(files.clone().map(|one| one.path.as_path()));
+        let uses = files.map(|one| {
+            let uses = uses(&one.file).iter().map(|path| norm_path(path)).collect();
+            (norm_path(&one.path), uses)
+        });
+
+        self.places = Places::of(uses.collect(), &together);
+        self.exceptions.compile(together);
     }
 
     /// Lowers a checked program, referring to shared standard modules by their Rust paths.
@@ -104,34 +115,22 @@ impl Shared {
         self.asks.share(program, here);
         self.shown.share(&mut program.shown, here);
 
-        let mut shared = BTreeMap::new();
         for (key, entry) in &mut program.library {
             if program.needs != Needs::default() {
                 Arc::make_mut(entry).0.needs = program.needs.clone();
             }
             self.shown.share_std(key, entry, |p| &mut p.shown);
         }
-
-        program.library.retain(|key, _| {
-            if let Some(owner) = self.owners.get(key) {
-                let path = format!("{}::{ROOT}::{}", relative(here, owner), key.replace('/', "::"));
-                shared.insert(key.clone(), Standard::Shared(path));
-                return false;
-            }
-
-            true
-        });
-
+        let shared = self.modules.share(program, here, &self.places);
         self.records.share(program, here);
+
         let mut module = crate::backend::python::module(program, file, stands_alone);
-        if module.needs.contexts {
-            let owner = self.context_owner.get_or_insert_with(|| here.to_owned());
-            module.context_owner = (owner != here).then(|| relative(here, owner));
-        }
-        self.unions.share(program, &mut module, here);
+        self.modules.share_contexts(&mut module, here, &self.places);
+        self.unions.share(program, &mut module, here, &self.places);
         module.library.extend(shared);
+
         let module = module.complete()?;
-        self.owners.extend(program.library.keys().map(|key| (key.clone(), here.to_owned())));
+        self.modules.wrote(program, here);
         Ok(module)
     }
 

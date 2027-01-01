@@ -11,7 +11,8 @@ use crate::program::{is_public, ExprKind, Program, Stmt};
 use crate::source::SourceFile;
 use crate::types::Size;
 
-/// A standard module defines a public union only if it is not shared with the outer file.
+/// A standard module defines a public union only if it is not shared with the outer file. What errors keep of
+/// those before them is always that of the outer file.
 pub(super) fn library(
     program: &Program,
     mut build: impl FnMut(&Program, &SourceFile) -> Module,
@@ -20,13 +21,16 @@ pub(super) fn library(
     for (path, unit) in &program.library {
         let (standard, source) = unit.as_ref();
         let mut module = build(standard, source);
+        let outer = vec!["super"; path.split('/').count() + 1].join("::");
+
         for (item, rust) in standard.enums.iter().zip(&mut module.enums) {
             let Some(union) = &mut rust.union else { continue };
             if program.enums.iter().any(|one| one.ty == item.ty) {
-                union.from = Some(vec!["super"; path.split('/').count() + 1].join("::"));
+                union.from = Some(outer.clone());
             }
         }
 
+        module.context_owner = module.needs.contexts.then_some(outer);
         let definition = Standard::Defined(Box::new((module, source.clone())));
         result.insert(path.clone(), definition);
     }
