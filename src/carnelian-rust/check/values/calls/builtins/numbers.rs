@@ -57,8 +57,8 @@ impl Checker {
         code: char,
         input: &crate::syntax::tree::Expr,
     ) -> (ExprKind, Type) {
-        let value = self.value(input);
-        if !matches!(value.ty, Type::Int | Type::BigInt | Type::Broken) {
+        let value = crate::check::values::stored_numbers(self.value(input));
+        if !matches!(value.ty.widened(), Type::Int | Type::BigInt | Type::Broken) {
             let name = Function::Base(code).name();
             let message = format!("`{name}` takes an integer, not {}", value.ty);
             self.wrong(Kind::Type, value.span, message);

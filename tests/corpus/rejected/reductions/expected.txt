@@ -19,6 +19,7 @@ main.crn:13:17: error: this may raise `ParseError`, and nothing says what happen
    |                 ^^^^^^
    = pass it on to the caller:   int(x) or raise
    = raise an error of your own: int(x) or raise SomeError(...)
+   = use another value instead:  int(x) fallback 0
    = end the program there:      int(x) or stop
 
 main.crn:17:12: type: a int is never in a list[str]

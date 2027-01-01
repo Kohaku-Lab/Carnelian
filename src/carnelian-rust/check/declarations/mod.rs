@@ -14,6 +14,6 @@ mod python;
 mod shaped;
 mod types;
 
-pub use module::check;
+pub use module::{check, check_target};
 pub use open::{is_far, methods_name, with_types, Choice, Contract, KindFacts, SELF};
 pub use shaped::{binding, is_entered, BEFORE, BEGIN, ENTERED, GIVEN, INIT, LEFT, NEW, OPEN};

@@ -7,7 +7,7 @@ use crate::check::declarations::module::said::plainly;
 use crate::check::declarations::shaped::{constants, held, joined, kinds, makers, shown};
 use crate::check::near::{Exports, Near};
 use crate::diagnostics::Diagnostic;
-use crate::imports::Apis;
+use crate::imports::{Apis, PointerBytes};
 use crate::program::{handed, placed, Ask, Needs, Program};
 use crate::source::SourceFile;
 use crate::syntax::tree::{self, Item, Origin};
@@ -22,8 +22,24 @@ pub fn check(
     apis: &Apis,
     near: &Near,
 ) -> (Program, Vec<Diagnostic>, Exports) {
-    let mut checker =
-        Checker { apis: apis.clone(), own_source: Arc::new(file.clone()), ..Checker::default() };
+    check_target(module, file, apis, near, PointerBytes::default())
+}
+
+/// Checks a file against the platform that its imports use.
+pub fn check_target(
+    module: &tree::Module,
+    file: &SourceFile,
+    apis: &Apis,
+    near: &Near,
+    pointer_bytes: PointerBytes,
+) -> (Program, Vec<Diagnostic>, Exports) {
+    let mut checker = Checker {
+        apis: apis.clone(),
+        own_source: Arc::new(file.clone()),
+        pointer_bytes,
+        ..Checker::default()
+    };
+
     let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
         module.imports.iter().partition(|one| one.origin != Origin::Rust || one.is_own());
 

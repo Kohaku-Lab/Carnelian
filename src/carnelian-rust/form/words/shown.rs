@@ -44,7 +44,7 @@ impl<'a> Words<'a> {
     /// `str`: the result is a String, including when the input was borrowed.
     pub fn shown(&mut self, ty: &Type, value: Expr) -> Expr {
         match ty.held() {
-            Type::Float => self.help(Helper::FloatText, vec![value]),
+            Type::Float | Type::Sized(Size::F64) => self.help(Helper::FloatText, vec![value]),
             Type::Sized(Size::F32) => self.help(Helper::FloatText, vec![value.cast("f64")]),
             Type::Bool => self.help(Helper::BoolText, vec![value]).to_text(),
             Type::Int | Type::BigInt | Type::Sized(_) | Type::Distinct(..) | Type::Str
@@ -115,9 +115,9 @@ impl<'a> Words<'a> {
     /// What the implementation of `Repr` for this type calls.
     pub fn describe(&mut self, ty: &Type) {
         match ty {
-            Type::Int => self.need(Helper::ReprInt),
+            Type::Int | Type::Sized(Size::I64) => self.need(Helper::ReprInt),
             Type::BigInt => self.need(Helper::ReprBigInt),
-            Type::Float => self.need(Helper::ReprFloat),
+            Type::Float | Type::Sized(Size::F64) => self.need(Helper::ReprFloat),
             Type::Sized(Size::F32) => self.need(Helper::ReprFloat32),
             Type::Sized(_) => self.need(Helper::ReprSized),
             Type::Bool => self.need(Helper::ReprBool),

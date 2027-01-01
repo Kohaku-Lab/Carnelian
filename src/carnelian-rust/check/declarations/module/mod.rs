@@ -8,4 +8,4 @@ mod unions;
 mod waiting;
 mod whole;
 
-pub use whole::check;
+pub use whole::{check, check_target};

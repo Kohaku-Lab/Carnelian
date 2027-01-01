@@ -194,6 +194,7 @@ def repaired(editor: Editor, program: str) -> dict[str, tuple[str, bool]]:
 
 
 PASSED, STOPPED = "pass it on to the caller", "end the program there"
+REPLACED, IGNORED = "use another value instead", "go on without it"
 OTHER, NEAREST = "say what happens in every other case", "the nearest name"
 DROPPED = "or drop it on purpose"
 KINDS = """class A(Exception):
@@ -206,6 +207,13 @@ class B(A):
 
 def g() raise A:
     raise A(1)
+
+
+"""
+
+
+WAITS = """async def g() -> int raise IoError:
+    return len(read_text("a") or raise)
 
 
 """
@@ -250,6 +258,50 @@ def g() raise A:
             STOPPED,
             "def load(p: str) -> str:\n    return read_text(p)\n",
             "def load(p: str) -> str:\n    return read_text(p) or stop\n",
+            False,
+        ),
+        (
+            REPLACED,
+            "def f(p: str) -> int:\n    return 1 + int(p)\n",
+            "def f(p: str) -> int:\n    return 1 + (int(p) fallback 0)\n",
+            False,
+        ),
+        (
+            REPLACED,
+            "def f(ps: list[str]) -> list[int]:\n    return [len(read_text(p)) for p in ps]\n",
+            "def f(ps: list[str]) -> list[int]:\n"
+            '    return [len(read_text(p) fallback "") for p in ps]\n',
+            False,
+        ),
+        (
+            # What is waited for is one value with its `await`.
+            REPLACED,
+            WAITS + "async def f() -> int:\n    return 1 + await g()\n",
+            WAITS + "async def f() -> int:\n    return 1 + (await g() fallback 0)\n",
+            False,
+        ),
+        (
+            PASSED,
+            WAITS + "async def f() -> int:\n    return 1 + await g()\n",
+            WAITS + "async def f() -> int raise IoError:\n    return 1 + (await g() or raise)\n",
+            True,
+        ),
+        (
+            STOPPED,
+            WAITS + "async def f() -> int:\n    return 1 + await g()\n",
+            WAITS + "async def f() -> int:\n    return 1 + (await g() or stop)\n",
+            False,
+        ),
+        (
+            IGNORED,
+            WAITS + "async def f():\n    await g()\n",
+            WAITS + "async def f():\n    await g() fallback pass\n",
+            False,
+        ),
+        (
+            IGNORED,
+            KINDS + "def f():\n    g()\n",
+            KINDS + "def f():\n    g() fallback pass\n",
             False,
         ),
         (
@@ -365,8 +417,68 @@ def test_an_edit_repairs_the_file(
     ],
 )
 def test_no_edit_where_the_first_line_cannot_say_it(editor: Editor, program: str):
-    """Ending the program is the only one that is offered."""
-    assert list(repaired(editor, program)) == [STOPPED]
+    """The program can go on with another value, or end."""
+    assert list(repaired(editor, program)) == [REPLACED, STOPPED]
+
+
+@pytest.mark.parametrize(
+    "line", ["print(g().n)", "for n in each():\n        print(n)", "with open('a'):\n        pass"]
+)
+def test_no_edit_where_no_value_is_known(editor: Editor, line: str):
+    """Somebody has to write the value, or none can stand there."""
+    program = "class P:\n    n: int\n\n\ndef g() -> P raise IoError:\n"
+    program += "    return P(len(read_text('a') or raise))\n\n\n"
+    program += (
+        "def each() -> yield int raise IoError:\n    yield len(read_text('a') or raise)\n\n\n"
+    )
+    program += f"def f():\n    {line}\n"
+    assert list(repaired(editor, program)) == [PASSED, STOPPED]
+
+
+READER = """class Reader:
+    text: str
+
+    async def read(self) -> str:
+        return self.text
+
+
+def get_reader(path: str) -> Reader raise IoError:
+    return Reader(read_text(path) or raise)
+
+
+async def path_name() -> str:
+    return "p"
+
+
+"""
+
+
+@pytest.mark.parametrize("path", ["path", "await path_name()"])
+def test_wait_is_for_the_method(editor: Editor, path: str):
+    """Only the receiver can fail, even if its argument and the method both suspend."""
+    head = "async def f(path: str) -> str"
+    call = f"get_reader({path})"
+    program = f"{READER}{head}:\n    return await {call}.read()\n"
+    edits = repaired(editor, program)
+    assert set(edits) == {PASSED, STOPPED}
+    for action, suffix, how in [(PASSED, " raise IoError", "raise"), (STOPPED, "", "stop")]:
+        expected = f"{READER}{head}{suffix}:\n    return await ({call} or {how}).read()\n"
+        assert edits[action] == (expected, action == PASSED)
+        editor.write("main.crn", expected)
+        assert editor.wrong("main.crn") == [[]]
+
+
+def test_wait_in_suggestions(editor: Editor):
+    """The suggestion mentions await only when the call itself is asynchronous."""
+    program = READER + "async def f(path: str) -> str:\n    return await get_reader(path).read()\n"
+    editor.open("main.crn", program)
+    [[error]] = editor.wrong("main.crn")
+    assert "await get_reader" not in error["message"]
+    assert "get_reader(path) fallback ..." in error["message"]
+    editor.write("main.crn", WAITS + "async def f() -> int:\n    return await g() or 5\n")
+    [[error]] = editor.wrong("main.crn")
+    assert "await g() fallback 5" in error["message"]
+    assert "fallback 0" not in error["message"]
 
 
 def test_no_edit_for_what_cannot_be_mutable(editor: Editor):

@@ -156,6 +156,12 @@ pub fn fitted(value: Expr, wanted: &Type) -> Expr {
     if let Type::Sized(size) = wanted {
         return written_in(value, *size);
     }
+    if matches!(value.ty, Type::Sized(crate::types::Size::I64 | crate::types::Size::F64))
+        && wanted == value.ty.widened()
+    {
+        return crate::check::values::widened(value);
+    }
+
     if *wanted == Type::BigInt && value.ty == Type::Int {
         let span = value.span;
         let kind = ExprKind::Builtin { function: Function::BigInt, args: vec![value] };

@@ -1,11 +1,25 @@
 //! Lists that are written out, and what a list holds.
 
 use crate::check::checker::Checker;
+use crate::check::values::{stored_numbers, unsigned_word};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
 use crate::types::Type;
+
+/// A common storage type need not convert a full unsigned word to a signed one.
+fn stored_together(items: Vec<Expr>) -> Vec<Expr> {
+    if let Some(width) = items.first().and_then(unsigned_word) {
+        if items.iter().all(|one| unsigned_word(one) == Some(width)) {
+            return items.into_iter().map(stored_numbers).collect();
+        }
+    }
+    if shared_union(&items) {
+        return items.into_iter().map(Expr::whole_union).collect();
+    }
+    items
+}
 
 impl Checker {
     /// `[a, b]`.
@@ -32,8 +46,8 @@ impl Checker {
         if self.missing_value(&made, "list") {
             return self.broken();
         }
-        if wanted.is_none() && shared_union(&made) {
-            made = made.into_iter().map(Expr::whole_union).collect();
+        if wanted.is_none() {
+            made = stored_together(made);
         }
 
         let Some(item) = wanted.cloned().or_else(|| self.common(&made)) else {

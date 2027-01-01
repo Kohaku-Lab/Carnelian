@@ -17,6 +17,12 @@ def elapsed_sum(numbers: view list[int]) -> tuple[int, float]:
 Rust's `Instant::now()` becomes `Instant.now()`. For the Carnelian standard library, use `from std.time import Instant`
 and `Instant()` instead. See [std.time](../library/time.md#stdtime).
 
+Rust atomics can change through an ordinary reference. If a function calls `fetch_add`, `swap`
+or `store` on a caller's counter, write `mutable counter: Arc[AtomicI64]`. Calling `load` only
+reads it. Cloning an `Arc` gives another handle to the same counter, not an independent counter.
+In `together`, one line cannot update a counter that another line reads or updates. See the
+[ticket server](../../tests/projects/tickets/main.crn) for a `mutable` request state.
+
 ## Use a crate
 
 ```python

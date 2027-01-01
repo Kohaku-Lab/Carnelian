@@ -168,11 +168,14 @@ impl Checker {
             let state_owned = ty.foreign().is_some_and(|f| f.path == STATE && f.stored.is_empty())
                 && head.params.iter().any(|p| p.ty.foreign().is_some_and(|f| f.path == UPGRADE));
 
-            if (!upgrade && !state_owned && param.mode != Mode::Read)
-                || param.mode == Mode::Mutable
-                || param.is_view
-                || !self.has_rust_trait(ty, "'static")
-            {
+            let allowed = match param.mode {
+                Mode::Read => true,
+                Mode::Take => upgrade || state_owned,
+                Mode::Mutable => {
+                    ty.foreign().is_some_and(|one| one.path == STATE) && ty.atomic_state()
+                }
+            };
+            if !allowed || param.is_view || !self.has_rust_trait(ty, "'static") {
                 return Err(format!("a request cannot lend `{}` to a handler", param.name));
             }
 

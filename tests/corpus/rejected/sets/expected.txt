@@ -100,18 +100,13 @@ main.crn:39:9: error: this may raise `ParseError`, and nothing says what happens
    |         ^^^^^^^^^^^^
    = pass it on to the caller:   raw.decode() or raise
    = raise an error of your own: raw.decode() or raise SomeError(...)
+   = use another value instead:  raw.decode() fallback ""
    = end the program there:      raw.decode() or stop
 
 main.crn:40:15: type: `bytes` takes ints from 0 to 255, and this is list[float]
    |
 40 |     d = bytes([1.5])
    |               ^^^^^
-
-main.crn:43:29: type: `i64` is called int here
-   |
-43 | def sizes(a: u8, b: int, c: i64, d: list[u8]):
-   |                             ^^^
-   = write that: int
 
 main.crn:44:13: type: `e` is u8, and this is int
    |

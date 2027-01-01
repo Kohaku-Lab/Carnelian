@@ -7,8 +7,7 @@ use crate::contracts::changes;
 use crate::diagnostics::Kind;
 use crate::program::{Ask, Expr, ExprKind, MethodKind};
 use crate::source::Span;
-use crate::syntax::tree;
-use crate::syntax::write_value;
+use crate::syntax::{tree, write_value};
 use crate::types::builtins::Method;
 use crate::types::Type;
 
@@ -41,6 +40,9 @@ impl Checker {
         name: &tree::Name,
         how: Written,
     ) -> (ExprKind, Type) {
+        if let Some(result) = self.numeric_method(&of, &written, name, how) {
+            return result;
+        }
         if matches!(&of.ty, Type::Iterator(_)) {
             return self.iterator_method(of, name, how);
         }
@@ -262,18 +264,15 @@ impl Checker {
         let (hint, write) = match (method, how.args) {
             ("unwrap_or", [arg]) if failed => {
                 let default = write_value(&arg.value);
-                (
-                    "handle the error",
-                    format!("try:\n    one = {text}\nexcept:\n    one = {default}"),
-                )
+                let example = format!("try:\n    one = {text}\nexcept:\n    one = {default}");
+                ("handle the error", example)
             }
 
             ("unwrap_or", [arg]) => {
                 let default = write_value(&arg.value);
-                (
-                    "check for None",
-                    format!("one = {text}\nvalue = one if one is not None else {default}"),
-                )
+                let example =
+                    format!("one = {text}\nvalue = one if one is not None else {default}");
+                ("check for None", example)
             }
             _ => ("stop there", format!("{text} or stop")),
         };

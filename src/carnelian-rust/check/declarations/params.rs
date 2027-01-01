@@ -208,7 +208,7 @@ impl Checker {
             let message = format!("`{name}` may be None, and cannot be `mutable` so far");
             let write = format!("mutable {name}: {inner}");
             self.wrong_type(span, message, "ask for it before the call", write);
-        } else if !ty.can_change() && *ty != Type::Broken {
+        } else if !ty.can_observe_changes() && *ty != Type::Broken {
             let message =
                 format!("a value of type {ty} never changes; a name only gets another one");
 

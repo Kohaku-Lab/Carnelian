@@ -140,8 +140,29 @@ invalid input raises `ParseError`. `data.hex()` writes hexadecimal digits. `ord`
 Write `.5` for `0.5` or `5.` for `5.0`. `+x` leaves a number unchanged.
 Use `&`, `|`, `^`, `<<` and `>>` on integers: `flags & 0b100` selects one bit.
 `~x` flips all bits, like `x ^ -1`. As in other arithmetic, a small integer widens first: `~u8(0)` is `-1`.
-A sized number specifies storage: `u8`, `u16`, `u32`, `u64`, `usize`, `i8`, `i16`, `i32` or `f32`.
+A sized number specifies storage: `u8`, `u16`, `u32`, `u64`, `usize`, `i8`, `i16`, `i32`, `i64`, `f32` or `f64`.
 Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before storing the result.
+
+Choose a width to call Rust's numeric methods. For an ordinary `int` or `float`, convert first:
+`u32(n).rotate_left(3)` rotates 32 bits and `f64(x).to_bits()` gives the full `u64` bit pattern.
+A name bound to a method result keeps its Rust width. Chained calls also use that width. In ordinary
+calculations the result widens like any other number. `u8(255).wrapping_add(1)` gives zero, unlike
+ordinary addition. Display uses the stored integer directly, so `print`, `str`, `repr` and formatted
+text keep every bit of a `u64`. Arithmetic still requires its value to fit into `int`.
+
+```python
+def main():
+    bits = f64(-0.0).to_bits()
+    print(bits.to_be_bytes())
+    print(f64.from_bits(bits))
+    print(u32.from_le_bytes(b"\\x00\\x01\\x00\\x00").leading_zeros())
+```
+
+`from_be_bytes` and `from_le_bytes` take exactly as many bytes as the type needs. For `usize` this
+is the target's pointer size, so use four bytes on wasm32. A wrong length in a literal is a source error.
+A wrong length at run time stops the program. The available functions are
+stable, safe Rust 1.97 numeric functions taking numbers, booleans or byte arrays and returning those
+types, pairs or optional values.
 
 ---
 

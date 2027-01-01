@@ -167,7 +167,7 @@ impl Checker {
 
     /// Says that there is no type of this name.
     fn no_type(&mut self, name: &tree::Name) {
-        let known = [("i64", "int"), ("f64", "float"), ("i128", "int"), ("isize", "int")];
+        let known = [("i128", "int"), ("isize", "int")];
         if let Some((_, own)) = known.iter().find(|(one, _)| *one == name.text) {
             let message = format!("`{}` is called {own} here", name.text);
             self.wrong_type(name.span, message, "write that", (*own).to_owned());

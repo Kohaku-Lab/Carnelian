@@ -30,7 +30,7 @@ impl Checker {
 
                     let repr = *conversion == Some('r')
                         || conversion.is_none() && debug.is_some() && spec.is_none();
-                    let value = self.value(value);
+                    let value = crate::check::values::stored_numbers(self.value(value));
                     let is_padded_text = *conversion == Some('s') && spec.is_some();
                     let (value, repr) = match is_padded_text {
                         true => (self.printed_text(value), false),
@@ -192,7 +192,7 @@ impl Checker {
 
     /// What stands behind the `:` of a value. When it does not fit the value, that is said.
     fn spec(&mut self, written: &str, value: &Expr, repr: bool) -> Spec {
-        let ty = if repr { &Type::Str } else { &value.ty };
+        let ty = if repr { &Type::Str } else { value.ty.widened() };
         let spec = spec::read(written);
         let is_right = match (&spec, ty) {
             (_, Type::Broken) => true,

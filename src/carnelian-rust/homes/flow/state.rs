@@ -135,7 +135,7 @@ impl Flow<'_> {
     /// Lets a slot have a value that these may have, too, as far as its type allows that.
     pub fn gets(&mut self, slot: Slot, owned: Owned) {
         let ty = &self.body.slots[slot].ty;
-        let mut owned = match ty.can_change() {
+        let mut owned = match ty.can_observe_changes() {
             true => owned.of_type(ty, self.reach),
             false if ty.is_plain() || matches!(ty, Type::Str | Type::Bytes) => Owned::default(),
             false => owned.held().of_type(ty, self.reach),

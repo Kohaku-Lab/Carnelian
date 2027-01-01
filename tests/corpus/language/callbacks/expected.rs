@@ -90,7 +90,7 @@ pub fn main() {
     fs.push(std::rc::Rc::new(move || -> i64 {
         7
     }));
-    println!("{} {} {} {} {}", crn::item(&fs, 0, 46)(), crn::item(&fs, 1, 46)(), crn::item(&fs, 2, 46)(), fixed()(), crn::count(sizes()(), 46));
+    println!("{} {} {} {} {}", crn::item(&fs, 0, 46)(), crn::item(&fs, 1, 46)(), crn::item(&fs, 2, 46)(), fixed()(), sizes()());
     let handler: HandlerRef = HandlerRef::new(std::rc::Rc::new(move |word: &str| -> i64 {
         word.chars().count() as i64
     }));
@@ -145,14 +145,6 @@ mod crn {
         /// Show the data behind the handle.
         fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
             std::fmt::Debug::fmt(&*self.0.borrow(), out)
-        }
-    }
-
-    /// The count as an int, or a stop that names the line when it does not fit into one.
-    pub fn count<T: TryInto<i64> + Copy + std::fmt::Display>(count: T, line: u32) -> i64 {
-        match count.try_into() {
-            Ok(number) => number,
-            Err(_) => panic!("main.crn:{line}: {count} does not fit into int"),
         }
     }
 

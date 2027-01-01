@@ -139,6 +139,87 @@ def refused(folder: Path, program: str, why: str):
     assert checked.returncode == 1 and why in checked.stderr, checked.stderr
 
 
+ATOMIC = """from rust.std.sync import Arc
+from rust.std.sync.atomic import AtomicI64, Ordering
+
+
+"""
+
+
+def test_atomic_effects(tmp_path: Path):
+    """A cloned Arc shares the atomic; reading needs no mutable parameter."""
+    program = ATOMIC + """def write(mutable x: AtomicI64):
+    x.store(3, Ordering.Relaxed)
+
+
+def bump(mutable counter: Arc[AtomicI64]) -> int:
+    other = clone(counter)
+    return other.fetch_add(1, Ordering.Relaxed)
+
+
+def update(mutable counters: list[Arc[AtomicI64]]):
+    _ = counters[0].swap(7, Ordering.Relaxed)
+
+
+def main():
+    x = AtomicI64(0)
+    write(x)
+    c = Arc(AtomicI64(6))
+    print(x.load(Ordering.Relaxed), bump(c))
+    counters = [c]
+    update(counters)
+    print(c.load(Ordering.Relaxed))
+"""
+    assert run(tmp_path, program) == (0, "3 6\n7\n", "")
+    for name in ("x", "counter", "counters"):
+        field = f"mutable {name}:"
+        refused(tmp_path, program.replace(field, f"{name}:"), field)
+
+
+def test_atomic_entries(tmp_path: Path):
+    """Indexing yields a pointer to the counter, including when a dictionary supplies it."""
+    code = ATOMIC + """def bump(mutable d: dict[str, Arc[AtomicI64]]) -> int:
+    _ = d["k"].fetch_add(2, Ordering.Relaxed)
+    return d["k"].load(Ordering.Relaxed)
+
+
+def use(mutable d: dict[str, Arc[AtomicI64]]) -> int:
+    return bump(d)
+
+
+def main():
+    d = {"k": Arc(AtomicI64(2))}
+    print(use(d))
+"""
+    assert run(tmp_path, code) == (0, "4\n", "")
+    plain = code.replace("use(mutable d:", "use(d:")
+    refused(tmp_path, plain, "mutable d:")
+    assert "clone(d)" not in run(tmp_path, plain)[2]
+    for sample in (
+        plain,
+        plain.replace("dict[str, ", "list[")
+        .replace('{"k": Arc(AtomicI64(2))}', "[Arc(AtomicI64(2))]")
+        .replace('["k"]', "[0]"),
+    ):
+        copied = sample.replace("return bump(d)", "return bump(clone(d))")
+        refused(tmp_path, copied, "cannot make independent atomic values")
+
+
+def test_shared_counter_is_not_independent(tmp_path: Path):
+    """A read is independent of another read, but not of a write through an alias."""
+    program = ATOMIC + """def main():
+    x = Arc(AtomicI64(4))
+    y = clone(x)
+    together:
+        a = x.load(Ordering.Relaxed)
+        b = y.load(Ordering.Relaxed)
+    print(a, b)
+"""
+    assert run(tmp_path, program) == (0, "4 4\n", "")
+    for op in ("fetch_add(1, ", "swap(3, "):
+        refused(tmp_path, program.replace("x.load(", f"x.{op}"), "one changes it")
+
+
 def test_thread_collection(tmp_path: Path):
     """A one-shot thread can take a unique list but not a list held elsewhere."""
     program = """from rust.std.thread import spawn
@@ -160,8 +241,9 @@ def test_handler_requirements(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """The request body comes last and a suspended handler cannot retain local handles."""
     folder = project(tmp_path, "tickets", monkeypatch)
     source = (folder / "main.crn").read_text(encoding="utf-8")
-    fields = "counter: State[Arc[AtomicI64]], body: Json[Customer]"
-    swapped = "body: Json[Customer], counter: State[Arc[AtomicI64]]"
+    fields = "mutable counter: State[Arc[AtomicI64]], body: Json[Customer]"
+    swapped = "body: Json[Customer], mutable counter: State[Arc[AtomicI64]]"
+    refused(folder, source.replace("mutable counter:", "counter:"), "mutable counter:")
     refused(folder, source.replace(fields, swapped), "put it last")
     refused(folder, source.replace("async def issue(", "def issue("), "async function")
     wait = """async def pause() -> int:

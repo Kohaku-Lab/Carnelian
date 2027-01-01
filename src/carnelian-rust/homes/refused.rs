@@ -94,7 +94,10 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
     let span = if held { Span::new(given.site, given.site + name.len()) } else { span };
     let wrong = Diagnostic::new(Kind::Type, span, message);
     let wrong = said_first(wrong, body, given, name);
-    if held || given.ty.has(&|one| matches!(one, Type::Iterator(_))) {
+    if held
+        || body.slots[slot].ty.has(&Type::atomic_state)
+        || given.ty.has(&|one| matches!(one, Type::Iterator(_)) || one.atomic_state())
+    {
         wrong
     } else {
         let (means, write) = own(changed.unwrap_or(name));

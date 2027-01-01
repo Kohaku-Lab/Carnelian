@@ -7,7 +7,6 @@ import concurrent.futures
 import contextlib
 import io
 import json
-import os
 import re
 import subprocess
 import sys
@@ -19,7 +18,7 @@ from crates import TARGET, build_group
 
 VERDICTS_FILE = Path(__file__).resolve().parents[1] / "syntax" / "verdicts.json"
 ALLOWED_REASONS = frozenset({"G", "N", "T", "M", "E", "C", "D", "R", "U", "L"})
-CARNELIAN = Path(sys.executable).with_name("carnelian.exe" if os.name == "nt" else "carnelian")
+CARNELIAN = [sys.executable, "-m", "carnelian"]
 
 
 def _safe_name(case_id: str) -> str:
@@ -75,7 +74,7 @@ def _write_case_dir(root: Path, case: dict[str, Any], code: str | None = None) -
 
 def _cli(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [str(CARNELIAN), *args],
+        [*CARNELIAN, *args],
         cwd=cwd,
         capture_output=True,
         text=True,

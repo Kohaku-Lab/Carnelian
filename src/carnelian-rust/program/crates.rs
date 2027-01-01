@@ -103,6 +103,22 @@ impl RustCall {
         Some((at, invalid))
     }
 
+    /// Standard atomic operations that may write through `&self`, including through an Arc.
+    pub fn writes_atomic(&self) -> bool {
+        self.atomic_method().is_some_and(|method| {
+            method.starts_with("fetch_")
+                || matches!(
+                    method,
+                    "swap"
+                        | "store"
+                        | "compare_exchange"
+                        | "compare_exchange_weak"
+                        | "update"
+                        | "try_update"
+                )
+        })
+    }
+
     /// The action on an atomic, directly or through a shared pointer.
     fn atomic_method(&self) -> Option<&str> {
         match &self.name {

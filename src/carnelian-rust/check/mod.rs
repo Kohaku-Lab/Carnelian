@@ -9,12 +9,13 @@ mod failing;
 mod flow;
 mod near;
 mod nearest;
+mod noting;
 mod special;
 mod statements;
 mod values;
 mod views;
 
-pub use declarations::check;
+pub use declarations::{check, check_target};
 pub use declarations::{methods_name, INIT};
 pub use near::{moved, moved_type, near_path, Exports, Near};
 pub(crate) use nearest::distance;

@@ -19,7 +19,7 @@ use crate::cargo::crates::platform::Platform;
 use crate::cargo::files::renew;
 use crate::cargo::near::Files;
 use crate::check::Exports;
-use crate::imports::{Apis, Missing};
+use crate::imports::{Apis, Missing, PointerBytes};
 use crate::source::SourceFile;
 use crate::syntax;
 use crate::syntax::tree::{Import, OWN};
@@ -31,6 +31,7 @@ pub struct Crates {
     /// The folder with the `Cargo.toml` that says which version of each crate is used.
     project: Option<PathBuf>,
     platform: OnceCell<Result<Platform, String>>,
+    pointer_bytes: OnceCell<PointerBytes>,
     requested: Option<String>,
     /// Whether a crate that this does not name is missing. Otherwise the newest one is taken.
     is_strict: bool,
@@ -69,6 +70,7 @@ impl Crates {
             own: None,
             files,
             platform: OnceCell::new(),
+            pointer_bytes: OnceCell::new(),
             requested: None,
         }
     }
@@ -121,7 +123,20 @@ impl Crates {
     /// An explicit target for this compilation, including standalone imports.
     pub(crate) fn for_target(mut self, target: Option<&str>) -> Self {
         self.requested = target.map(str::to_owned);
+        self.pointer_bytes.take();
+        self.platform.take();
         self
+    }
+
+    /// One lazy query for all the files that use a native word as bytes.
+    pub(crate) fn pointer_bytes(&self) -> PointerBytes {
+        self.pointer_bytes
+            .get_or_init(|| {
+                let folder = self.project.clone().unwrap_or_else(|| PathBuf::from("."));
+                let target = self.requested.clone();
+                PointerBytes::new(move || Platform::pointer_bytes(&folder, target.as_deref()))
+            })
+            .clone()
     }
 
     /// The platform of the project for this check.

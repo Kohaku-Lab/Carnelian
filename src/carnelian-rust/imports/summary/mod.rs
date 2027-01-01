@@ -4,9 +4,11 @@
 //! says how it is made.
 
 mod callbacks;
+mod primitives;
 mod reader;
 mod writer;
 
+pub use primitives::{primitive, PointerBytes, Primitive};
 pub use reader::read;
 pub use writer::write;
 

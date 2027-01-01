@@ -107,6 +107,15 @@ right for every later version too, and lacks what came since.
 
 `summary/writer.rs` and `summary/reader.rs` know its form, and a test reads back what was written.
 
+Rustdoc lists inherent methods on primitive types separately. Run
+`python src/carnelian-rust/imports/summary/primitives.py` to refresh `primitives.txt` from the
+[Rust 1.97.0 standard library](https://doc.rust-lang.org/1.97.0/std/) (MIT or Apache-2.0).
+Each row gives the width, name, receiver kind, result and argument shapes. The reader indexes the
+signatures once, then resolves just the requested shapes. Fixed-width calls use the regular Rust
+argument and result conversions, keeping scalar widths when the destination already matches.
+The `bytes:usize` shape asks for the target pointer width on first use. The shared table holds only
+the symbolic signature, so one process can check files for more than one target.
+
 ## Text destinations and map conversions
 
 `std::string::String` constructed with `new` or `with_capacity` is a Rust object. An argument of

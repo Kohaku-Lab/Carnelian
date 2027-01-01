@@ -32,7 +32,10 @@ Call `carnelian_tracebacks::install();` at the start of `main` so stops in `.crn
 
 `carnelian-std` supplies ordered dicts and sets. Its optional features provide services such as `random`.
 Programs that keep data in place with [`own`](types.md#shared-lent-or-handed-over) need `features = ["own"]`.
-For `bigint`, add `features = ["bigint"]` to that dependency. `carnelian_std::bigint::BigInt` is `num_bigint::BigInt`.
+For `bigint`, add `features = ["bigint"]` to that dependency. `carnelian_std::bigint::BigInt` holds small signed
+integers inline. Use `.into()` in either direction for an owned `num_bigint::BigInt`. For a function taking
+`&num_bigint::BigInt`, pass `&n.to_num()`; this borrows a large number and converts a small one to a temporary.
+Slices of the two types have different layouts: convert the elements into a new vector before borrowing its slice.
 Add `features = ["random"]` to that dependency when using `std.random`. The
 [standard library](../library/README.md) lists the features by module. `carnelian run` and Python imports
 select them automatically.

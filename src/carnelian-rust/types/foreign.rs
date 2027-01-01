@@ -28,6 +28,24 @@ pub struct Foreign {
 }
 
 impl Type {
+    /// Changing the contents of an atomic does not require a mutable Rust reference.
+    pub fn atomic_state(&self) -> bool {
+        match self.bare().held() {
+            Type::Rust(one) => {
+                one.path.starts_with("std::sync::atomic::Atomic")
+                    || matches!(one.path.as_str(), "std::sync::Arc" | "axum::extract::State")
+                        && one.args.first().is_some_and(Type::atomic_state)
+            }
+            Type::Tuple(items) => items.iter().any(Type::atomic_state),
+            _ => false,
+        }
+    }
+
+    /// The language tracks observable writes even through immutable Rust handles.
+    pub fn can_observe_changes(&self) -> bool {
+        self.can_change() || self.atomic_state()
+    }
+
     /// A concrete slice inside a Rust type, distinct from a language string or bytes value.
     pub fn slice_argument(&self) -> bool {
         matches!(self, Self::Rust(one) if matches!(one.path.as_str(), "&[u8]" | "&str"))

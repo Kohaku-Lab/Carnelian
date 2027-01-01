@@ -43,6 +43,7 @@ refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens
   |            ^^^^^^^^^^^^^^^
   = pass it on to the caller:   read_text(path) or raise
   = raise an error of your own: read_text(path) or raise SomeError(...)
+  = use another value instead:  read_text(path) fallback ""
   = end the program there:      read_text(path) or stop
 ```
 

@@ -1,4 +1,25 @@
-use super::{Api, Item, Json, Receiver, RustType, Shape, Signature};
+use super::{primitive, Api, Item, Json, PointerBytes, Receiver, RustType, Shape, Signature};
+
+#[test]
+fn byte_shapes_follow_the_target() {
+    for len in [4, 8] {
+        let target = PointerBytes::new(move || Ok(len));
+        let read = primitive("usize", "from_be_bytes", &target).unwrap().unwrap();
+        let write = primitive("usize", "to_ne_bytes", &target).unwrap().unwrap();
+        let bytes = Shape::Array { len, borrowed: false };
+        assert_eq!(write.gives, bytes);
+        assert_eq!(read.takes, [bytes]);
+    }
+}
+
+#[test]
+fn fixed_widths_need_no_target_query() {
+    let target = PointerBytes::new(|| Err("unknown target".to_owned()));
+    let read = primitive("u32", "from_le_bytes", &target).unwrap().unwrap();
+    assert_eq!(read.takes, [Shape::Array { len: 4, borrowed: false }]);
+    assert!(primitive("usize", "count_ones", &target).unwrap().is_ok());
+    assert!(primitive("usize", "to_le_bytes", &target).unwrap().is_err());
+}
 
 #[test]
 fn json_is_read_as_it_is() {

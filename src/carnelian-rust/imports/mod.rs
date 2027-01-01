@@ -16,6 +16,7 @@ pub use api::{
 pub use json::Json;
 pub use rustdoc::{BYTE_LIKE, PATH_LIKE, STAND_IN};
 pub use shapes::{Bounds, CallKind, Closure, Shape};
+pub use summary::{primitive, PointerBytes, Primitive};
 
 #[cfg(test)]
 mod tests;

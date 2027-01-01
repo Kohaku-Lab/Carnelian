@@ -208,7 +208,7 @@ impl Reach {
 
     /// Whether something that can change may be in values of both types.
     pub fn meet(&self, one: &Type, other: &Type) -> bool {
-        self.within(one).iter().any(|ty| ty.can_change() && self.holds(other, ty))
+        self.within(one).iter().any(|ty| ty.can_observe_changes() && self.holds(other, ty))
     }
 
     /// Whether something that can change may be in both a value of the type `one` and, one step or more, inside
@@ -256,6 +256,11 @@ impl Reach {
         // What a function or an iterator gives may be something that it found around it.
         if let Type::Function(one) | Type::Iterator(one) = ty.bare() {
             return vec![one.gives.held().clone()];
+        }
+        if let Type::Rust(one) = ty {
+            if ty.atomic_state() {
+                return one.args.clone();
+            }
         }
         self.written(ty).iter().map(|one| one.held().clone()).collect()
     }

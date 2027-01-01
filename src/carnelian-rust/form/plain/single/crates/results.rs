@@ -201,6 +201,9 @@ impl Plain<'_> {
 
     /// The outer value, before the slot or containing collection chooses its representation.
     fn incoming(&mut self, shape: &Shape, ty: &Type, value: Expr) -> Expr {
+        if matches!(ty, Type::Sized(_)) && matches!(shape, Shape::Int(_) | Shape::SmallFloat) {
+            return value;
+        }
         match from_rust(shape) {
             Conversion::Rust(rust) | Conversion::Slice { rust, .. } => self.converted(rust, value),
             Conversion::Reference(inner) if ty.is_plain() => {
