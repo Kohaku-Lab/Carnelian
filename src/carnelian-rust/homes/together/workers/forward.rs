@@ -1,6 +1,8 @@
 //! Worker entries for calls reached through other calls and for their receivers.
 
-use super::{Entries, Loans};
+use crate::homes::together::local;
+use crate::homes::together::workers::loans::Loans;
+use crate::homes::together::workers::Entries;
 use crate::homes::{name_of, Graph, Reach};
 use crate::program::{Expr, ExprKind, Function, Mode, Param, Passing, Program, Role};
 use crate::steps::{Body, Does, Kind, Step};
@@ -9,8 +11,7 @@ use crate::types::Type;
 /// Specialization is useful only if the underlying data can cross the thread boundary.
 fn candidate(f: &Function, reach: &Reach) -> bool {
     let usable = |ty: &Type| {
-        matches!(ty, Type::List(_) | Type::Class(..))
-            && super::super::local(reach, ty, true).is_none()
+        matches!(ty, Type::List(_) | Type::Class(..)) && local(reach, ty, true).is_none()
     };
 
     !f.is_local

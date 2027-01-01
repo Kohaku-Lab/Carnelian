@@ -154,30 +154,33 @@ impl Checker {
         }
     }
 
-    /// The value as any of several types, where that is `wanted` and it is one of them.
-    pub fn as_any(&mut self, value: Expr, wanted: &Type) -> Expr {
-        if wanted.bare().error_family().is_some() {
-            if let Some(error) = self.exception_name(&value.ty) {
-                let target = wanted.bare().key().unwrap();
-                if self.covers(target, &error) && value.ty != *wanted.bare() {
-                    self.error_by(&error, target);
-                    let span = value.span;
-                    let kind = ExprKind::AsAny(Box::new(value));
-                    return Expr { kind, ty: wanted.bare().clone(), span };
+    /// The names of a given error and of the one that is `wanted`, which covers it.
+    fn error_as(&self, given: &Type, wanted: &Type) -> Option<(String, String)> {
+        if wanted.error_family().is_some() && given != wanted {
+            if let (Some(error), Some(target)) = (self.exception_name(given), wanted.key()) {
+                if self.covers(target, &error) {
+                    return Some((error.to_string(), target.to_string()));
                 }
             }
         }
 
-        if let (Type::Class(given, _), Type::Class(of, _)) = (&value.ty, wanted.bare()) {
-            if of.is_error && given != of && self.covers(&of.path, &given.path) {
-                self.error_by(&given.path, &of.path);
-                let span = value.span;
-                return Expr {
-                    kind: ExprKind::AsAny(Box::new(value)),
-                    ty: wanted.bare().clone(),
-                    span,
-                };
+        match (given, wanted) {
+            (Type::Class(given, _), Type::Class(of, _))
+                if of.is_error && given != of && self.covers(&of.path, &given.path) =>
+            {
+                Some((given.path.to_string(), of.path.to_string()))
             }
+            _ => None,
+        }
+    }
+
+    /// The value as any of several types, where that is `wanted` and it is one of them.
+    pub fn as_any(&mut self, value: Expr, wanted: &Type) -> Expr {
+        if let Some((error, target)) = self.error_as(&value.ty, wanted.bare()) {
+            self.error_by(&error, &target);
+            let span = value.span;
+            let kind = ExprKind::AsAny(Box::new(value));
+            return Expr { kind, ty: wanted.bare().clone(), span };
         }
 
         let of = match wanted.bare() {
