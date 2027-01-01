@@ -225,7 +225,8 @@ One loop, as each stage sees it:
 </picture>
 </p>
 
-The steps are the IR of the compiler. Each line of a program is taken apart into steps, and these become Rust again:
+Inside of a function the steps are the IR of the compiler, for its own use. Each line is taken apart into steps, and these
+become Rust again:
 
 <p>
 <picture>
