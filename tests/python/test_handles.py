@@ -147,16 +147,23 @@ fn main() {
 def test_an_error_copy_keeps_the_same_cause(tmp_path: Path):
     """Cloning an error retains its original source, even when that source cannot be cloned."""
     source = tmp_path / "low.crn"
-    source.write_text("class Low(Exception):\n    level: int\n", encoding="utf-8")
+    source.write_text(
+        "class Low(Exception):\n    level: int\n\n\n"
+        "def read(path: str) -> str raise Low:\n    try:\n        return read_text(path)\n"
+        "    except IoError as error:\n        raise Low(3) from error\n",
+        encoding="utf-8",
+    )
     host = """
 use std::error::Error;
 fn main() {
-    let error = low::Low::new(3).because(std::io::Error::other("short read"));
+    let error = low::read("no such file").unwrap_err();
+    let said = error.source().unwrap().to_string();
     let copied = error.clone();
     assert!(std::ptr::eq(error.source().unwrap(), copied.source().unwrap()));
     drop(error);
     assert_eq!(copied.level, 3);
-    assert_eq!(copied.source().unwrap().to_string(), "short read");
+    assert!(!said.is_empty());
+    assert_eq!(copied.source().unwrap().to_string(), said);
 }
 """
     rust = f"pub mod low {{\n{to_rust(source)}\n}}\n{host}"
