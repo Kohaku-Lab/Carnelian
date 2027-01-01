@@ -1,0 +1,1108 @@
+f32 abs method f32
+f32 acos method f32
+f32 acosh method f32
+f32 asin method f32
+f32 asinh method f32
+f32 atan method f32
+f32 atan2 method f32 f32
+f32 atanh method f32
+f32 cbrt method f32
+f32 ceil method f32
+f32 clamp method f32 f32 f32
+f32 copysign method f32 f32
+f32 cos method f32
+f32 cosh method f32
+f32 div_euclid method f32 f32
+f32 exp method f32
+f32 exp2 method f32
+f32 exp_m1 method f32
+f32 floor method f32
+f32 fract method f32
+f32 from_be_bytes static f32 bytes:4
+f32 from_bits static f32 u32
+f32 from_le_bytes static f32 bytes:4
+f32 from_ne_bytes static f32 bytes:4
+f32 hypot method f32 f32
+f32 is_finite method bool
+f32 is_infinite method bool
+f32 is_nan method bool
+f32 is_normal method bool
+f32 is_sign_negative method bool
+f32 is_sign_positive method bool
+f32 is_subnormal method bool
+f32 ln method f32
+f32 ln_1p method f32
+f32 log method f32 f32
+f32 log10 method f32
+f32 log2 method f32
+f32 max method f32 f32
+f32 midpoint method f32 f32
+f32 min method f32 f32
+f32 mul_add method f32 f32 f32
+f32 next_down method f32
+f32 next_up method f32
+f32 powf method f32 f32
+f32 powi method f32 i32
+f32 recip method f32
+f32 rem_euclid method f32 f32
+f32 round method f32
+f32 round_ties_even method f32
+f32 signum method f32
+f32 sin method f32
+f32 sin_cos method f32,f32
+f32 sinh method f32
+f32 sqrt method f32
+f32 tan method f32
+f32 tanh method f32
+f32 to_be_bytes method bytes:4
+f32 to_bits method u32
+f32 to_degrees method f32
+f32 to_le_bytes method bytes:4
+f32 to_ne_bytes method bytes:4
+f32 to_radians method f32
+f32 trunc method f32
+f64 abs method f64
+f64 acos method f64
+f64 acosh method f64
+f64 asin method f64
+f64 asinh method f64
+f64 atan method f64
+f64 atan2 method f64 f64
+f64 atanh method f64
+f64 cbrt method f64
+f64 ceil method f64
+f64 clamp method f64 f64 f64
+f64 copysign method f64 f64
+f64 cos method f64
+f64 cosh method f64
+f64 div_euclid method f64 f64
+f64 exp method f64
+f64 exp2 method f64
+f64 exp_m1 method f64
+f64 floor method f64
+f64 fract method f64
+f64 from_be_bytes static f64 bytes:8
+f64 from_bits static f64 u64
+f64 from_le_bytes static f64 bytes:8
+f64 from_ne_bytes static f64 bytes:8
+f64 hypot method f64 f64
+f64 is_finite method bool
+f64 is_infinite method bool
+f64 is_nan method bool
+f64 is_normal method bool
+f64 is_sign_negative method bool
+f64 is_sign_positive method bool
+f64 is_subnormal method bool
+f64 ln method f64
+f64 ln_1p method f64
+f64 log method f64 f64
+f64 log10 method f64
+f64 log2 method f64
+f64 max method f64 f64
+f64 midpoint method f64 f64
+f64 min method f64 f64
+f64 mul_add method f64 f64 f64
+f64 next_down method f64
+f64 next_up method f64
+f64 powf method f64 f64
+f64 powi method f64 i32
+f64 recip method f64
+f64 rem_euclid method f64 f64
+f64 round method f64
+f64 round_ties_even method f64
+f64 signum method f64
+f64 sin method f64
+f64 sin_cos method f64,f64
+f64 sinh method f64
+f64 sqrt method f64
+f64 tan method f64
+f64 tanh method f64
+f64 to_be_bytes method bytes:8
+f64 to_bits method u64
+f64 to_degrees method f64
+f64 to_le_bytes method bytes:8
+f64 to_ne_bytes method bytes:8
+f64 to_radians method f64
+f64 trunc method f64
+i16 abs method i16
+i16 abs_diff method u16 i16
+i16 cast_unsigned method u16
+i16 checked_abs method ?i16
+i16 checked_add method ?i16 i16
+i16 checked_add_unsigned method ?i16 u16
+i16 checked_div method ?i16 i16
+i16 checked_div_euclid method ?i16 i16
+i16 checked_ilog method ?u32 i16
+i16 checked_ilog10 method ?u32
+i16 checked_ilog2 method ?u32
+i16 checked_isqrt method ?i16
+i16 checked_mul method ?i16 i16
+i16 checked_neg method ?i16
+i16 checked_pow method ?i16 u32
+i16 checked_rem method ?i16 i16
+i16 checked_rem_euclid method ?i16 i16
+i16 checked_shl method ?i16 u32
+i16 checked_shr method ?i16 u32
+i16 checked_sub method ?i16 i16
+i16 checked_sub_unsigned method ?i16 u16
+i16 count_ones method u32
+i16 count_zeros method u32
+i16 div_euclid method i16 i16
+i16 from_be static i16 i16
+i16 from_be_bytes static i16 bytes:2
+i16 from_le static i16 i16
+i16 from_le_bytes static i16 bytes:2
+i16 from_ne_bytes static i16 bytes:2
+i16 highest_one method ?u32
+i16 ilog method u32 i16
+i16 ilog10 method u32
+i16 ilog2 method u32
+i16 is_negative method bool
+i16 is_positive method bool
+i16 isolate_highest_one method i16
+i16 isolate_lowest_one method i16
+i16 isqrt method i16
+i16 leading_ones method u32
+i16 leading_zeros method u32
+i16 lowest_one method ?u32
+i16 midpoint method i16 i16
+i16 overflowing_abs method i16,bool
+i16 overflowing_add method i16,bool i16
+i16 overflowing_add_unsigned method i16,bool u16
+i16 overflowing_div method i16,bool i16
+i16 overflowing_div_euclid method i16,bool i16
+i16 overflowing_mul method i16,bool i16
+i16 overflowing_neg method i16,bool
+i16 overflowing_pow method i16,bool u32
+i16 overflowing_rem method i16,bool i16
+i16 overflowing_rem_euclid method i16,bool i16
+i16 overflowing_shl method i16,bool u32
+i16 overflowing_shr method i16,bool u32
+i16 overflowing_sub method i16,bool i16
+i16 overflowing_sub_unsigned method i16,bool u16
+i16 pow method i16 u32
+i16 rem_euclid method i16 i16
+i16 reverse_bits method i16
+i16 rotate_left method i16 u32
+i16 rotate_right method i16 u32
+i16 saturating_abs method i16
+i16 saturating_add method i16 i16
+i16 saturating_add_unsigned method i16 u16
+i16 saturating_div method i16 i16
+i16 saturating_mul method i16 i16
+i16 saturating_neg method i16
+i16 saturating_pow method i16 u32
+i16 saturating_sub method i16 i16
+i16 saturating_sub_unsigned method i16 u16
+i16 signum method i16
+i16 strict_abs method i16
+i16 strict_add method i16 i16
+i16 strict_add_unsigned method i16 u16
+i16 strict_div method i16 i16
+i16 strict_div_euclid method i16 i16
+i16 strict_mul method i16 i16
+i16 strict_neg method i16
+i16 strict_pow method i16 u32
+i16 strict_rem method i16 i16
+i16 strict_rem_euclid method i16 i16
+i16 strict_shl method i16 u32
+i16 strict_shr method i16 u32
+i16 strict_sub method i16 i16
+i16 strict_sub_unsigned method i16 u16
+i16 swap_bytes method i16
+i16 to_be method i16
+i16 to_be_bytes method bytes:2
+i16 to_le method i16
+i16 to_le_bytes method bytes:2
+i16 to_ne_bytes method bytes:2
+i16 trailing_ones method u32
+i16 trailing_zeros method u32
+i16 unbounded_shl method i16 u32
+i16 unbounded_shr method i16 u32
+i16 unsigned_abs method u16
+i16 wrapping_abs method i16
+i16 wrapping_add method i16 i16
+i16 wrapping_add_unsigned method i16 u16
+i16 wrapping_div method i16 i16
+i16 wrapping_div_euclid method i16 i16
+i16 wrapping_mul method i16 i16
+i16 wrapping_neg method i16
+i16 wrapping_pow method i16 u32
+i16 wrapping_rem method i16 i16
+i16 wrapping_rem_euclid method i16 i16
+i16 wrapping_shl method i16 u32
+i16 wrapping_shr method i16 u32
+i16 wrapping_sub method i16 i16
+i16 wrapping_sub_unsigned method i16 u16
+i32 abs method i32
+i32 abs_diff method u32 i32
+i32 cast_unsigned method u32
+i32 checked_abs method ?i32
+i32 checked_add method ?i32 i32
+i32 checked_add_unsigned method ?i32 u32
+i32 checked_div method ?i32 i32
+i32 checked_div_euclid method ?i32 i32
+i32 checked_ilog method ?u32 i32
+i32 checked_ilog10 method ?u32
+i32 checked_ilog2 method ?u32
+i32 checked_isqrt method ?i32
+i32 checked_mul method ?i32 i32
+i32 checked_neg method ?i32
+i32 checked_pow method ?i32 u32
+i32 checked_rem method ?i32 i32
+i32 checked_rem_euclid method ?i32 i32
+i32 checked_shl method ?i32 u32
+i32 checked_shr method ?i32 u32
+i32 checked_sub method ?i32 i32
+i32 checked_sub_unsigned method ?i32 u32
+i32 count_ones method u32
+i32 count_zeros method u32
+i32 div_euclid method i32 i32
+i32 from_be static i32 i32
+i32 from_be_bytes static i32 bytes:4
+i32 from_le static i32 i32
+i32 from_le_bytes static i32 bytes:4
+i32 from_ne_bytes static i32 bytes:4
+i32 highest_one method ?u32
+i32 ilog method u32 i32
+i32 ilog10 method u32
+i32 ilog2 method u32
+i32 is_negative method bool
+i32 is_positive method bool
+i32 isolate_highest_one method i32
+i32 isolate_lowest_one method i32
+i32 isqrt method i32
+i32 leading_ones method u32
+i32 leading_zeros method u32
+i32 lowest_one method ?u32
+i32 midpoint method i32 i32
+i32 overflowing_abs method i32,bool
+i32 overflowing_add method i32,bool i32
+i32 overflowing_add_unsigned method i32,bool u32
+i32 overflowing_div method i32,bool i32
+i32 overflowing_div_euclid method i32,bool i32
+i32 overflowing_mul method i32,bool i32
+i32 overflowing_neg method i32,bool
+i32 overflowing_pow method i32,bool u32
+i32 overflowing_rem method i32,bool i32
+i32 overflowing_rem_euclid method i32,bool i32
+i32 overflowing_shl method i32,bool u32
+i32 overflowing_shr method i32,bool u32
+i32 overflowing_sub method i32,bool i32
+i32 overflowing_sub_unsigned method i32,bool u32
+i32 pow method i32 u32
+i32 rem_euclid method i32 i32
+i32 reverse_bits method i32
+i32 rotate_left method i32 u32
+i32 rotate_right method i32 u32
+i32 saturating_abs method i32
+i32 saturating_add method i32 i32
+i32 saturating_add_unsigned method i32 u32
+i32 saturating_div method i32 i32
+i32 saturating_mul method i32 i32
+i32 saturating_neg method i32
+i32 saturating_pow method i32 u32
+i32 saturating_sub method i32 i32
+i32 saturating_sub_unsigned method i32 u32
+i32 signum method i32
+i32 strict_abs method i32
+i32 strict_add method i32 i32
+i32 strict_add_unsigned method i32 u32
+i32 strict_div method i32 i32
+i32 strict_div_euclid method i32 i32
+i32 strict_mul method i32 i32
+i32 strict_neg method i32
+i32 strict_pow method i32 u32
+i32 strict_rem method i32 i32
+i32 strict_rem_euclid method i32 i32
+i32 strict_shl method i32 u32
+i32 strict_shr method i32 u32
+i32 strict_sub method i32 i32
+i32 strict_sub_unsigned method i32 u32
+i32 swap_bytes method i32
+i32 to_be method i32
+i32 to_be_bytes method bytes:4
+i32 to_le method i32
+i32 to_le_bytes method bytes:4
+i32 to_ne_bytes method bytes:4
+i32 trailing_ones method u32
+i32 trailing_zeros method u32
+i32 unbounded_shl method i32 u32
+i32 unbounded_shr method i32 u32
+i32 unsigned_abs method u32
+i32 wrapping_abs method i32
+i32 wrapping_add method i32 i32
+i32 wrapping_add_unsigned method i32 u32
+i32 wrapping_div method i32 i32
+i32 wrapping_div_euclid method i32 i32
+i32 wrapping_mul method i32 i32
+i32 wrapping_neg method i32
+i32 wrapping_pow method i32 u32
+i32 wrapping_rem method i32 i32
+i32 wrapping_rem_euclid method i32 i32
+i32 wrapping_shl method i32 u32
+i32 wrapping_shr method i32 u32
+i32 wrapping_sub method i32 i32
+i32 wrapping_sub_unsigned method i32 u32
+i64 abs method i64
+i64 abs_diff method u64 i64
+i64 cast_unsigned method u64
+i64 checked_abs method ?i64
+i64 checked_add method ?i64 i64
+i64 checked_add_unsigned method ?i64 u64
+i64 checked_div method ?i64 i64
+i64 checked_div_euclid method ?i64 i64
+i64 checked_ilog method ?u32 i64
+i64 checked_ilog10 method ?u32
+i64 checked_ilog2 method ?u32
+i64 checked_isqrt method ?i64
+i64 checked_mul method ?i64 i64
+i64 checked_neg method ?i64
+i64 checked_pow method ?i64 u32
+i64 checked_rem method ?i64 i64
+i64 checked_rem_euclid method ?i64 i64
+i64 checked_shl method ?i64 u32
+i64 checked_shr method ?i64 u32
+i64 checked_sub method ?i64 i64
+i64 checked_sub_unsigned method ?i64 u64
+i64 count_ones method u32
+i64 count_zeros method u32
+i64 div_euclid method i64 i64
+i64 from_be static i64 i64
+i64 from_be_bytes static i64 bytes:8
+i64 from_le static i64 i64
+i64 from_le_bytes static i64 bytes:8
+i64 from_ne_bytes static i64 bytes:8
+i64 highest_one method ?u32
+i64 ilog method u32 i64
+i64 ilog10 method u32
+i64 ilog2 method u32
+i64 is_negative method bool
+i64 is_positive method bool
+i64 isolate_highest_one method i64
+i64 isolate_lowest_one method i64
+i64 isqrt method i64
+i64 leading_ones method u32
+i64 leading_zeros method u32
+i64 lowest_one method ?u32
+i64 midpoint method i64 i64
+i64 overflowing_abs method i64,bool
+i64 overflowing_add method i64,bool i64
+i64 overflowing_add_unsigned method i64,bool u64
+i64 overflowing_div method i64,bool i64
+i64 overflowing_div_euclid method i64,bool i64
+i64 overflowing_mul method i64,bool i64
+i64 overflowing_neg method i64,bool
+i64 overflowing_pow method i64,bool u32
+i64 overflowing_rem method i64,bool i64
+i64 overflowing_rem_euclid method i64,bool i64
+i64 overflowing_shl method i64,bool u32
+i64 overflowing_shr method i64,bool u32
+i64 overflowing_sub method i64,bool i64
+i64 overflowing_sub_unsigned method i64,bool u64
+i64 pow method i64 u32
+i64 rem_euclid method i64 i64
+i64 reverse_bits method i64
+i64 rotate_left method i64 u32
+i64 rotate_right method i64 u32
+i64 saturating_abs method i64
+i64 saturating_add method i64 i64
+i64 saturating_add_unsigned method i64 u64
+i64 saturating_div method i64 i64
+i64 saturating_mul method i64 i64
+i64 saturating_neg method i64
+i64 saturating_pow method i64 u32
+i64 saturating_sub method i64 i64
+i64 saturating_sub_unsigned method i64 u64
+i64 signum method i64
+i64 strict_abs method i64
+i64 strict_add method i64 i64
+i64 strict_add_unsigned method i64 u64
+i64 strict_div method i64 i64
+i64 strict_div_euclid method i64 i64
+i64 strict_mul method i64 i64
+i64 strict_neg method i64
+i64 strict_pow method i64 u32
+i64 strict_rem method i64 i64
+i64 strict_rem_euclid method i64 i64
+i64 strict_shl method i64 u32
+i64 strict_shr method i64 u32
+i64 strict_sub method i64 i64
+i64 strict_sub_unsigned method i64 u64
+i64 swap_bytes method i64
+i64 to_be method i64
+i64 to_be_bytes method bytes:8
+i64 to_le method i64
+i64 to_le_bytes method bytes:8
+i64 to_ne_bytes method bytes:8
+i64 trailing_ones method u32
+i64 trailing_zeros method u32
+i64 unbounded_shl method i64 u32
+i64 unbounded_shr method i64 u32
+i64 unsigned_abs method u64
+i64 wrapping_abs method i64
+i64 wrapping_add method i64 i64
+i64 wrapping_add_unsigned method i64 u64
+i64 wrapping_div method i64 i64
+i64 wrapping_div_euclid method i64 i64
+i64 wrapping_mul method i64 i64
+i64 wrapping_neg method i64
+i64 wrapping_pow method i64 u32
+i64 wrapping_rem method i64 i64
+i64 wrapping_rem_euclid method i64 i64
+i64 wrapping_shl method i64 u32
+i64 wrapping_shr method i64 u32
+i64 wrapping_sub method i64 i64
+i64 wrapping_sub_unsigned method i64 u64
+i8 abs method i8
+i8 abs_diff method u8 i8
+i8 cast_unsigned method u8
+i8 checked_abs method ?i8
+i8 checked_add method ?i8 i8
+i8 checked_add_unsigned method ?i8 u8
+i8 checked_div method ?i8 i8
+i8 checked_div_euclid method ?i8 i8
+i8 checked_ilog method ?u32 i8
+i8 checked_ilog10 method ?u32
+i8 checked_ilog2 method ?u32
+i8 checked_isqrt method ?i8
+i8 checked_mul method ?i8 i8
+i8 checked_neg method ?i8
+i8 checked_pow method ?i8 u32
+i8 checked_rem method ?i8 i8
+i8 checked_rem_euclid method ?i8 i8
+i8 checked_shl method ?i8 u32
+i8 checked_shr method ?i8 u32
+i8 checked_sub method ?i8 i8
+i8 checked_sub_unsigned method ?i8 u8
+i8 count_ones method u32
+i8 count_zeros method u32
+i8 div_euclid method i8 i8
+i8 from_be static i8 i8
+i8 from_be_bytes static i8 bytes:1
+i8 from_le static i8 i8
+i8 from_le_bytes static i8 bytes:1
+i8 from_ne_bytes static i8 bytes:1
+i8 highest_one method ?u32
+i8 ilog method u32 i8
+i8 ilog10 method u32
+i8 ilog2 method u32
+i8 is_negative method bool
+i8 is_positive method bool
+i8 isolate_highest_one method i8
+i8 isolate_lowest_one method i8
+i8 isqrt method i8
+i8 leading_ones method u32
+i8 leading_zeros method u32
+i8 lowest_one method ?u32
+i8 midpoint method i8 i8
+i8 overflowing_abs method i8,bool
+i8 overflowing_add method i8,bool i8
+i8 overflowing_add_unsigned method i8,bool u8
+i8 overflowing_div method i8,bool i8
+i8 overflowing_div_euclid method i8,bool i8
+i8 overflowing_mul method i8,bool i8
+i8 overflowing_neg method i8,bool
+i8 overflowing_pow method i8,bool u32
+i8 overflowing_rem method i8,bool i8
+i8 overflowing_rem_euclid method i8,bool i8
+i8 overflowing_shl method i8,bool u32
+i8 overflowing_shr method i8,bool u32
+i8 overflowing_sub method i8,bool i8
+i8 overflowing_sub_unsigned method i8,bool u8
+i8 pow method i8 u32
+i8 rem_euclid method i8 i8
+i8 reverse_bits method i8
+i8 rotate_left method i8 u32
+i8 rotate_right method i8 u32
+i8 saturating_abs method i8
+i8 saturating_add method i8 i8
+i8 saturating_add_unsigned method i8 u8
+i8 saturating_div method i8 i8
+i8 saturating_mul method i8 i8
+i8 saturating_neg method i8
+i8 saturating_pow method i8 u32
+i8 saturating_sub method i8 i8
+i8 saturating_sub_unsigned method i8 u8
+i8 signum method i8
+i8 strict_abs method i8
+i8 strict_add method i8 i8
+i8 strict_add_unsigned method i8 u8
+i8 strict_div method i8 i8
+i8 strict_div_euclid method i8 i8
+i8 strict_mul method i8 i8
+i8 strict_neg method i8
+i8 strict_pow method i8 u32
+i8 strict_rem method i8 i8
+i8 strict_rem_euclid method i8 i8
+i8 strict_shl method i8 u32
+i8 strict_shr method i8 u32
+i8 strict_sub method i8 i8
+i8 strict_sub_unsigned method i8 u8
+i8 swap_bytes method i8
+i8 to_be method i8
+i8 to_be_bytes method bytes:1
+i8 to_le method i8
+i8 to_le_bytes method bytes:1
+i8 to_ne_bytes method bytes:1
+i8 trailing_ones method u32
+i8 trailing_zeros method u32
+i8 unbounded_shl method i8 u32
+i8 unbounded_shr method i8 u32
+i8 unsigned_abs method u8
+i8 wrapping_abs method i8
+i8 wrapping_add method i8 i8
+i8 wrapping_add_unsigned method i8 u8
+i8 wrapping_div method i8 i8
+i8 wrapping_div_euclid method i8 i8
+i8 wrapping_mul method i8 i8
+i8 wrapping_neg method i8
+i8 wrapping_pow method i8 u32
+i8 wrapping_rem method i8 i8
+i8 wrapping_rem_euclid method i8 i8
+i8 wrapping_shl method i8 u32
+i8 wrapping_shr method i8 u32
+i8 wrapping_sub method i8 i8
+i8 wrapping_sub_unsigned method i8 u8
+u16 abs_diff method u16 u16
+u16 bit_width method u32
+u16 borrowing_sub method u16,bool u16 bool
+u16 carrying_add method u16,bool u16 bool
+u16 carrying_mul method u16,u16 u16 u16
+u16 carrying_mul_add method u16,u16 u16 u16 u16
+u16 cast_signed method i16
+u16 checked_add method ?u16 u16
+u16 checked_add_signed method ?u16 i16
+u16 checked_div method ?u16 u16
+u16 checked_div_euclid method ?u16 u16
+u16 checked_ilog method ?u32 u16
+u16 checked_ilog10 method ?u32
+u16 checked_ilog2 method ?u32
+u16 checked_mul method ?u16 u16
+u16 checked_neg method ?u16
+u16 checked_next_multiple_of method ?u16 u16
+u16 checked_next_power_of_two method ?u16
+u16 checked_pow method ?u16 u32
+u16 checked_rem method ?u16 u16
+u16 checked_rem_euclid method ?u16 u16
+u16 checked_shl method ?u16 u32
+u16 checked_shr method ?u16 u32
+u16 checked_signed_diff method ?i16 u16
+u16 checked_sub method ?u16 u16
+u16 checked_sub_signed method ?u16 i16
+u16 count_ones method u32
+u16 count_zeros method u32
+u16 div_ceil method u16 u16
+u16 div_euclid method u16 u16
+u16 from_be static u16 u16
+u16 from_be_bytes static u16 bytes:2
+u16 from_le static u16 u16
+u16 from_le_bytes static u16 bytes:2
+u16 from_ne_bytes static u16 bytes:2
+u16 highest_one method ?u32
+u16 ilog method u32 u16
+u16 ilog10 method u32
+u16 ilog2 method u32
+u16 is_multiple_of method bool u16
+u16 is_power_of_two method bool
+u16 isolate_highest_one method u16
+u16 isolate_lowest_one method u16
+u16 isqrt method u16
+u16 leading_ones method u32
+u16 leading_zeros method u32
+u16 lowest_one method ?u32
+u16 midpoint method u16 u16
+u16 next_multiple_of method u16 u16
+u16 next_power_of_two method u16
+u16 overflowing_add method u16,bool u16
+u16 overflowing_add_signed method u16,bool i16
+u16 overflowing_div method u16,bool u16
+u16 overflowing_div_euclid method u16,bool u16
+u16 overflowing_mul method u16,bool u16
+u16 overflowing_neg method u16,bool
+u16 overflowing_pow method u16,bool u32
+u16 overflowing_rem method u16,bool u16
+u16 overflowing_rem_euclid method u16,bool u16
+u16 overflowing_shl method u16,bool u32
+u16 overflowing_shr method u16,bool u32
+u16 overflowing_sub method u16,bool u16
+u16 overflowing_sub_signed method u16,bool i16
+u16 pow method u16 u32
+u16 rem_euclid method u16 u16
+u16 reverse_bits method u16
+u16 rotate_left method u16 u32
+u16 rotate_right method u16 u32
+u16 saturating_add method u16 u16
+u16 saturating_add_signed method u16 i16
+u16 saturating_div method u16 u16
+u16 saturating_mul method u16 u16
+u16 saturating_pow method u16 u32
+u16 saturating_sub method u16 u16
+u16 saturating_sub_signed method u16 i16
+u16 strict_add method u16 u16
+u16 strict_add_signed method u16 i16
+u16 strict_div method u16 u16
+u16 strict_div_euclid method u16 u16
+u16 strict_mul method u16 u16
+u16 strict_neg method u16
+u16 strict_pow method u16 u32
+u16 strict_rem method u16 u16
+u16 strict_rem_euclid method u16 u16
+u16 strict_shl method u16 u32
+u16 strict_shr method u16 u32
+u16 strict_sub method u16 u16
+u16 strict_sub_signed method u16 i16
+u16 swap_bytes method u16
+u16 to_be method u16
+u16 to_be_bytes method bytes:2
+u16 to_le method u16
+u16 to_le_bytes method bytes:2
+u16 to_ne_bytes method bytes:2
+u16 trailing_ones method u32
+u16 trailing_zeros method u32
+u16 unbounded_shl method u16 u32
+u16 unbounded_shr method u16 u32
+u16 wrapping_add method u16 u16
+u16 wrapping_add_signed method u16 i16
+u16 wrapping_div method u16 u16
+u16 wrapping_div_euclid method u16 u16
+u16 wrapping_mul method u16 u16
+u16 wrapping_neg method u16
+u16 wrapping_pow method u16 u32
+u16 wrapping_rem method u16 u16
+u16 wrapping_rem_euclid method u16 u16
+u16 wrapping_shl method u16 u32
+u16 wrapping_shr method u16 u32
+u16 wrapping_sub method u16 u16
+u16 wrapping_sub_signed method u16 i16
+u32 abs_diff method u32 u32
+u32 bit_width method u32
+u32 borrowing_sub method u32,bool u32 bool
+u32 carrying_add method u32,bool u32 bool
+u32 carrying_mul method u32,u32 u32 u32
+u32 carrying_mul_add method u32,u32 u32 u32 u32
+u32 cast_signed method i32
+u32 checked_add method ?u32 u32
+u32 checked_add_signed method ?u32 i32
+u32 checked_div method ?u32 u32
+u32 checked_div_euclid method ?u32 u32
+u32 checked_ilog method ?u32 u32
+u32 checked_ilog10 method ?u32
+u32 checked_ilog2 method ?u32
+u32 checked_mul method ?u32 u32
+u32 checked_neg method ?u32
+u32 checked_next_multiple_of method ?u32 u32
+u32 checked_next_power_of_two method ?u32
+u32 checked_pow method ?u32 u32
+u32 checked_rem method ?u32 u32
+u32 checked_rem_euclid method ?u32 u32
+u32 checked_shl method ?u32 u32
+u32 checked_shr method ?u32 u32
+u32 checked_signed_diff method ?i32 u32
+u32 checked_sub method ?u32 u32
+u32 checked_sub_signed method ?u32 i32
+u32 count_ones method u32
+u32 count_zeros method u32
+u32 div_ceil method u32 u32
+u32 div_euclid method u32 u32
+u32 from_be static u32 u32
+u32 from_be_bytes static u32 bytes:4
+u32 from_le static u32 u32
+u32 from_le_bytes static u32 bytes:4
+u32 from_ne_bytes static u32 bytes:4
+u32 highest_one method ?u32
+u32 ilog method u32 u32
+u32 ilog10 method u32
+u32 ilog2 method u32
+u32 is_multiple_of method bool u32
+u32 is_power_of_two method bool
+u32 isolate_highest_one method u32
+u32 isolate_lowest_one method u32
+u32 isqrt method u32
+u32 leading_ones method u32
+u32 leading_zeros method u32
+u32 lowest_one method ?u32
+u32 midpoint method u32 u32
+u32 next_multiple_of method u32 u32
+u32 next_power_of_two method u32
+u32 overflowing_add method u32,bool u32
+u32 overflowing_add_signed method u32,bool i32
+u32 overflowing_div method u32,bool u32
+u32 overflowing_div_euclid method u32,bool u32
+u32 overflowing_mul method u32,bool u32
+u32 overflowing_neg method u32,bool
+u32 overflowing_pow method u32,bool u32
+u32 overflowing_rem method u32,bool u32
+u32 overflowing_rem_euclid method u32,bool u32
+u32 overflowing_shl method u32,bool u32
+u32 overflowing_shr method u32,bool u32
+u32 overflowing_sub method u32,bool u32
+u32 overflowing_sub_signed method u32,bool i32
+u32 pow method u32 u32
+u32 rem_euclid method u32 u32
+u32 reverse_bits method u32
+u32 rotate_left method u32 u32
+u32 rotate_right method u32 u32
+u32 saturating_add method u32 u32
+u32 saturating_add_signed method u32 i32
+u32 saturating_div method u32 u32
+u32 saturating_mul method u32 u32
+u32 saturating_pow method u32 u32
+u32 saturating_sub method u32 u32
+u32 saturating_sub_signed method u32 i32
+u32 strict_add method u32 u32
+u32 strict_add_signed method u32 i32
+u32 strict_div method u32 u32
+u32 strict_div_euclid method u32 u32
+u32 strict_mul method u32 u32
+u32 strict_neg method u32
+u32 strict_pow method u32 u32
+u32 strict_rem method u32 u32
+u32 strict_rem_euclid method u32 u32
+u32 strict_shl method u32 u32
+u32 strict_shr method u32 u32
+u32 strict_sub method u32 u32
+u32 strict_sub_signed method u32 i32
+u32 swap_bytes method u32
+u32 to_be method u32
+u32 to_be_bytes method bytes:4
+u32 to_le method u32
+u32 to_le_bytes method bytes:4
+u32 to_ne_bytes method bytes:4
+u32 trailing_ones method u32
+u32 trailing_zeros method u32
+u32 unbounded_shl method u32 u32
+u32 unbounded_shr method u32 u32
+u32 wrapping_add method u32 u32
+u32 wrapping_add_signed method u32 i32
+u32 wrapping_div method u32 u32
+u32 wrapping_div_euclid method u32 u32
+u32 wrapping_mul method u32 u32
+u32 wrapping_neg method u32
+u32 wrapping_pow method u32 u32
+u32 wrapping_rem method u32 u32
+u32 wrapping_rem_euclid method u32 u32
+u32 wrapping_shl method u32 u32
+u32 wrapping_shr method u32 u32
+u32 wrapping_sub method u32 u32
+u32 wrapping_sub_signed method u32 i32
+u64 abs_diff method u64 u64
+u64 bit_width method u32
+u64 borrowing_sub method u64,bool u64 bool
+u64 carrying_add method u64,bool u64 bool
+u64 carrying_mul method u64,u64 u64 u64
+u64 carrying_mul_add method u64,u64 u64 u64 u64
+u64 cast_signed method i64
+u64 checked_add method ?u64 u64
+u64 checked_add_signed method ?u64 i64
+u64 checked_div method ?u64 u64
+u64 checked_div_euclid method ?u64 u64
+u64 checked_ilog method ?u32 u64
+u64 checked_ilog10 method ?u32
+u64 checked_ilog2 method ?u32
+u64 checked_mul method ?u64 u64
+u64 checked_neg method ?u64
+u64 checked_next_multiple_of method ?u64 u64
+u64 checked_next_power_of_two method ?u64
+u64 checked_pow method ?u64 u32
+u64 checked_rem method ?u64 u64
+u64 checked_rem_euclid method ?u64 u64
+u64 checked_shl method ?u64 u32
+u64 checked_shr method ?u64 u32
+u64 checked_signed_diff method ?i64 u64
+u64 checked_sub method ?u64 u64
+u64 checked_sub_signed method ?u64 i64
+u64 count_ones method u32
+u64 count_zeros method u32
+u64 div_ceil method u64 u64
+u64 div_euclid method u64 u64
+u64 from_be static u64 u64
+u64 from_be_bytes static u64 bytes:8
+u64 from_le static u64 u64
+u64 from_le_bytes static u64 bytes:8
+u64 from_ne_bytes static u64 bytes:8
+u64 highest_one method ?u32
+u64 ilog method u32 u64
+u64 ilog10 method u32
+u64 ilog2 method u32
+u64 is_multiple_of method bool u64
+u64 is_power_of_two method bool
+u64 isolate_highest_one method u64
+u64 isolate_lowest_one method u64
+u64 isqrt method u64
+u64 leading_ones method u32
+u64 leading_zeros method u32
+u64 lowest_one method ?u32
+u64 midpoint method u64 u64
+u64 next_multiple_of method u64 u64
+u64 next_power_of_two method u64
+u64 overflowing_add method u64,bool u64
+u64 overflowing_add_signed method u64,bool i64
+u64 overflowing_div method u64,bool u64
+u64 overflowing_div_euclid method u64,bool u64
+u64 overflowing_mul method u64,bool u64
+u64 overflowing_neg method u64,bool
+u64 overflowing_pow method u64,bool u32
+u64 overflowing_rem method u64,bool u64
+u64 overflowing_rem_euclid method u64,bool u64
+u64 overflowing_shl method u64,bool u32
+u64 overflowing_shr method u64,bool u32
+u64 overflowing_sub method u64,bool u64
+u64 overflowing_sub_signed method u64,bool i64
+u64 pow method u64 u32
+u64 rem_euclid method u64 u64
+u64 reverse_bits method u64
+u64 rotate_left method u64 u32
+u64 rotate_right method u64 u32
+u64 saturating_add method u64 u64
+u64 saturating_add_signed method u64 i64
+u64 saturating_div method u64 u64
+u64 saturating_mul method u64 u64
+u64 saturating_pow method u64 u32
+u64 saturating_sub method u64 u64
+u64 saturating_sub_signed method u64 i64
+u64 strict_add method u64 u64
+u64 strict_add_signed method u64 i64
+u64 strict_div method u64 u64
+u64 strict_div_euclid method u64 u64
+u64 strict_mul method u64 u64
+u64 strict_neg method u64
+u64 strict_pow method u64 u32
+u64 strict_rem method u64 u64
+u64 strict_rem_euclid method u64 u64
+u64 strict_shl method u64 u32
+u64 strict_shr method u64 u32
+u64 strict_sub method u64 u64
+u64 strict_sub_signed method u64 i64
+u64 swap_bytes method u64
+u64 to_be method u64
+u64 to_be_bytes method bytes:8
+u64 to_le method u64
+u64 to_le_bytes method bytes:8
+u64 to_ne_bytes method bytes:8
+u64 trailing_ones method u32
+u64 trailing_zeros method u32
+u64 unbounded_shl method u64 u32
+u64 unbounded_shr method u64 u32
+u64 wrapping_add method u64 u64
+u64 wrapping_add_signed method u64 i64
+u64 wrapping_div method u64 u64
+u64 wrapping_div_euclid method u64 u64
+u64 wrapping_mul method u64 u64
+u64 wrapping_neg method u64
+u64 wrapping_pow method u64 u32
+u64 wrapping_rem method u64 u64
+u64 wrapping_rem_euclid method u64 u64
+u64 wrapping_shl method u64 u32
+u64 wrapping_shr method u64 u32
+u64 wrapping_sub method u64 u64
+u64 wrapping_sub_signed method u64 i64
+u8 abs_diff method u8 u8
+u8 bit_width method u32
+u8 borrowing_sub method u8,bool u8 bool
+u8 carrying_add method u8,bool u8 bool
+u8 carrying_mul method u8,u8 u8 u8
+u8 carrying_mul_add method u8,u8 u8 u8 u8
+u8 cast_signed method i8
+u8 checked_add method ?u8 u8
+u8 checked_add_signed method ?u8 i8
+u8 checked_div method ?u8 u8
+u8 checked_div_euclid method ?u8 u8
+u8 checked_ilog method ?u32 u8
+u8 checked_ilog10 method ?u32
+u8 checked_ilog2 method ?u32
+u8 checked_mul method ?u8 u8
+u8 checked_neg method ?u8
+u8 checked_next_multiple_of method ?u8 u8
+u8 checked_next_power_of_two method ?u8
+u8 checked_pow method ?u8 u32
+u8 checked_rem method ?u8 u8
+u8 checked_rem_euclid method ?u8 u8
+u8 checked_shl method ?u8 u32
+u8 checked_shr method ?u8 u32
+u8 checked_signed_diff method ?i8 u8
+u8 checked_sub method ?u8 u8
+u8 checked_sub_signed method ?u8 i8
+u8 count_ones method u32
+u8 count_zeros method u32
+u8 div_ceil method u8 u8
+u8 div_euclid method u8 u8
+u8 from_be static u8 u8
+u8 from_be_bytes static u8 bytes:1
+u8 from_le static u8 u8
+u8 from_le_bytes static u8 bytes:1
+u8 from_ne_bytes static u8 bytes:1
+u8 highest_one method ?u32
+u8 ilog method u32 u8
+u8 ilog10 method u32
+u8 ilog2 method u32
+u8 is_multiple_of method bool u8
+u8 is_power_of_two method bool
+u8 isolate_highest_one method u8
+u8 isolate_lowest_one method u8
+u8 isqrt method u8
+u8 leading_ones method u32
+u8 leading_zeros method u32
+u8 lowest_one method ?u32
+u8 midpoint method u8 u8
+u8 next_multiple_of method u8 u8
+u8 next_power_of_two method u8
+u8 overflowing_add method u8,bool u8
+u8 overflowing_add_signed method u8,bool i8
+u8 overflowing_div method u8,bool u8
+u8 overflowing_div_euclid method u8,bool u8
+u8 overflowing_mul method u8,bool u8
+u8 overflowing_neg method u8,bool
+u8 overflowing_pow method u8,bool u32
+u8 overflowing_rem method u8,bool u8
+u8 overflowing_rem_euclid method u8,bool u8
+u8 overflowing_shl method u8,bool u32
+u8 overflowing_shr method u8,bool u32
+u8 overflowing_sub method u8,bool u8
+u8 overflowing_sub_signed method u8,bool i8
+u8 pow method u8 u32
+u8 rem_euclid method u8 u8
+u8 reverse_bits method u8
+u8 rotate_left method u8 u32
+u8 rotate_right method u8 u32
+u8 saturating_add method u8 u8
+u8 saturating_add_signed method u8 i8
+u8 saturating_div method u8 u8
+u8 saturating_mul method u8 u8
+u8 saturating_pow method u8 u32
+u8 saturating_sub method u8 u8
+u8 saturating_sub_signed method u8 i8
+u8 strict_add method u8 u8
+u8 strict_add_signed method u8 i8
+u8 strict_div method u8 u8
+u8 strict_div_euclid method u8 u8
+u8 strict_mul method u8 u8
+u8 strict_neg method u8
+u8 strict_pow method u8 u32
+u8 strict_rem method u8 u8
+u8 strict_rem_euclid method u8 u8
+u8 strict_shl method u8 u32
+u8 strict_shr method u8 u32
+u8 strict_sub method u8 u8
+u8 strict_sub_signed method u8 i8
+u8 swap_bytes method u8
+u8 to_be method u8
+u8 to_be_bytes method bytes:1
+u8 to_le method u8
+u8 to_le_bytes method bytes:1
+u8 to_ne_bytes method bytes:1
+u8 trailing_ones method u32
+u8 trailing_zeros method u32
+u8 unbounded_shl method u8 u32
+u8 unbounded_shr method u8 u32
+u8 wrapping_add method u8 u8
+u8 wrapping_add_signed method u8 i8
+u8 wrapping_div method u8 u8
+u8 wrapping_div_euclid method u8 u8
+u8 wrapping_mul method u8 u8
+u8 wrapping_neg method u8
+u8 wrapping_pow method u8 u32
+u8 wrapping_rem method u8 u8
+u8 wrapping_rem_euclid method u8 u8
+u8 wrapping_shl method u8 u32
+u8 wrapping_shr method u8 u32
+u8 wrapping_sub method u8 u8
+u8 wrapping_sub_signed method u8 i8
+usize abs_diff method usize usize
+usize bit_width method u32
+usize borrowing_sub method usize,bool usize bool
+usize carrying_add method usize,bool usize bool
+usize carrying_mul method usize,usize usize usize
+usize checked_add method ?usize usize
+usize checked_div method ?usize usize
+usize checked_div_euclid method ?usize usize
+usize checked_ilog method ?u32 usize
+usize checked_ilog10 method ?u32
+usize checked_ilog2 method ?u32
+usize checked_mul method ?usize usize
+usize checked_neg method ?usize
+usize checked_next_multiple_of method ?usize usize
+usize checked_next_power_of_two method ?usize
+usize checked_pow method ?usize u32
+usize checked_rem method ?usize usize
+usize checked_rem_euclid method ?usize usize
+usize checked_shl method ?usize u32
+usize checked_shr method ?usize u32
+usize checked_sub method ?usize usize
+usize count_ones method u32
+usize count_zeros method u32
+usize div_ceil method usize usize
+usize div_euclid method usize usize
+usize from_be static usize usize
+usize from_be_bytes static usize bytes:usize
+usize from_le static usize usize
+usize from_le_bytes static usize bytes:usize
+usize from_ne_bytes static usize bytes:usize
+usize highest_one method ?u32
+usize ilog method u32 usize
+usize ilog10 method u32
+usize ilog2 method u32
+usize is_multiple_of method bool usize
+usize is_power_of_two method bool
+usize isolate_highest_one method usize
+usize isolate_lowest_one method usize
+usize isqrt method usize
+usize leading_ones method u32
+usize leading_zeros method u32
+usize lowest_one method ?u32
+usize midpoint method usize usize
+usize next_multiple_of method usize usize
+usize next_power_of_two method usize
+usize overflowing_add method usize,bool usize
+usize overflowing_div method usize,bool usize
+usize overflowing_div_euclid method usize,bool usize
+usize overflowing_mul method usize,bool usize
+usize overflowing_neg method usize,bool
+usize overflowing_pow method usize,bool u32
+usize overflowing_rem method usize,bool usize
+usize overflowing_rem_euclid method usize,bool usize
+usize overflowing_shl method usize,bool u32
+usize overflowing_shr method usize,bool u32
+usize overflowing_sub method usize,bool usize
+usize pow method usize u32
+usize rem_euclid method usize usize
+usize reverse_bits method usize
+usize rotate_left method usize u32
+usize rotate_right method usize u32
+usize saturating_add method usize usize
+usize saturating_div method usize usize
+usize saturating_mul method usize usize
+usize saturating_pow method usize u32
+usize saturating_sub method usize usize
+usize strict_add method usize usize
+usize strict_div method usize usize
+usize strict_div_euclid method usize usize
+usize strict_mul method usize usize
+usize strict_neg method usize
+usize strict_pow method usize u32
+usize strict_rem method usize usize
+usize strict_rem_euclid method usize usize
+usize strict_shl method usize u32
+usize strict_shr method usize u32
+usize strict_sub method usize usize
+usize swap_bytes method usize
+usize to_be method usize
+usize to_be_bytes method bytes:usize
+usize to_le method usize
+usize to_le_bytes method bytes:usize
+usize to_ne_bytes method bytes:usize
+usize trailing_ones method u32
+usize trailing_zeros method u32
+usize unbounded_shl method usize u32
+usize unbounded_shr method usize u32
+usize wrapping_add method usize usize
+usize wrapping_div method usize usize
+usize wrapping_div_euclid method usize usize
+usize wrapping_mul method usize usize
+usize wrapping_neg method usize
+usize wrapping_pow method usize u32
+usize wrapping_rem method usize usize
+usize wrapping_rem_euclid method usize usize
+usize wrapping_shl method usize u32
+usize wrapping_shr method usize u32
+usize wrapping_sub method usize usize

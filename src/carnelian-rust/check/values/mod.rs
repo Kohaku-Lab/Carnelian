@@ -13,7 +13,7 @@ mod operators;
 mod rescue;
 mod value;
 
-pub use calls::{as_it_is, kept_in, widened, Given};
+pub use calls::{as_it_is, kept_in, stored_numbers, unsigned_word, widened, Given};
 pub use collections::Items;
 pub use fitting::fitted;
 pub use functions::{opened, Recursive};

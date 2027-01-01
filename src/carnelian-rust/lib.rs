@@ -232,7 +232,8 @@ fn analyze_imports(file: &SourceFile, module: &syntax::tree::Module, crates: &mu
     }
 
     let apis = sqlite.as_ref().unwrap_or_else(|| crates.apis());
-    let (mut program, found, exports) = check::check(module, file, apis, &near);
+    let (mut program, found, exports) =
+        check::check_target(module, file, apis, &near, crates.pointer_bytes());
     program.causes.include(&causes, str::to_owned);
     (program.raised, program.library) = (raised, library);
     (program.lends, program.views) = (lends, views);

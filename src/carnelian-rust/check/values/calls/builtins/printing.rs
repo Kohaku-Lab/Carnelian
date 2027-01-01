@@ -74,7 +74,7 @@ impl Checker {
 
     /// Applies the same text conversion as for one argument of print.
     pub(in crate::check) fn printed_text(&mut self, value: Expr) -> Expr {
-        let value = self.as_text(value);
+        let value = self.as_text(crate::check::values::stored_numbers(value));
         self.need_text(&value);
         if value.ty == Type::Str {
             return value;

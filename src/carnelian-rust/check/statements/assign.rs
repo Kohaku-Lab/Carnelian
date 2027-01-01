@@ -4,6 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::declarations::is_entered;
 use crate::check::failing::Accepts;
 use crate::check::flow::Binding;
+use crate::check::values::{stored_numbers, unsigned_word};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Role, StmtKind, VarId};
 use crate::syntax::tree;
@@ -259,7 +260,13 @@ impl Checker {
     /// The value a name gets. `wanted` is the type of the name, if it has one already.
     fn assigned(&mut self, name: &str, wanted: Option<&Type>, value: &tree::Expr) -> Expr {
         let Some(wanted) = wanted else {
-            return self.assigned_untyped(name, value);
+            let made = self.assigned_untyped(name, value);
+            // A new name keeps the returned width. Each read chooses its own conversion.
+            return match made.kind {
+                ExprKind::Widened(inner) if matches!(inner.kind, ExprKind::Rust(_)) => *inner,
+                _ if unsigned_word(&made).is_some() => stored_numbers(made),
+                _ => made,
+            };
         };
 
         let is_rebind = self.type_of_name(name).is_some();

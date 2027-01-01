@@ -2,6 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::atoms::number_of;
+use crate::check::values::{stored_numbers, unsigned_word};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Role, VarId};
 use crate::source::Span;
@@ -42,6 +43,9 @@ impl Checker {
 
         let parts = parts.iter().zip(wanted).map(|(part, wanted)| {
             let part = self.value_as(part, wanted);
+            if wanted.is_none() && unsigned_word(&part).is_some() {
+                return stored_numbers(part);
+            }
             let part = self.fit(part, wanted.unwrap_or(&Type::Broken));
             if part.ty.foreign().is_some() {
                 self.can_keep(&part.ty.clone(), part.span);

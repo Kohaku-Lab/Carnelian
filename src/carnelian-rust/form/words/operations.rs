@@ -80,7 +80,7 @@ impl Words<'_> {
         }
 
         let partial = item.has(&|ty| {
-            matches!(ty, Type::Float | Type::Sized(Size::F32))
+            matches!(ty, Type::Float | Type::Sized(Size::F32 | Size::F64))
                 || matches!(ty, Type::Distinct(_, base) if !base.is_key())
         });
 
@@ -118,7 +118,9 @@ fn truth(ty: &Type, value: Expr) -> Expr {
     match ty.held() {
         Type::Bool => value,
         Type::None => Expr::Bool(false),
-        Type::Float | Type::Sized(Size::F32) => Expr::binary(value, differs, Expr::Float(0.0)),
+        Type::Float | Type::Sized(Size::F32 | Size::F64) => {
+            Expr::binary(value, differs, Expr::Float(0.0))
+        }
         Type::Int | Type::Sized(_) => Expr::binary(value, differs, Expr::Int(0)),
         Type::BigInt => Expr::binary(value.method("bits", vec![]), differs, Expr::Int(0)),
 

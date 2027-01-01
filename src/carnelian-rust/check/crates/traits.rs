@@ -264,6 +264,7 @@ fn all_fit(rules: &[Shape], types: &[Type], chosen: &mut Chosen) -> bool {
 pub fn shape_of(ty: &Type) -> Shape {
     match ty {
         Type::Int => Shape::Int("i64".to_owned()),
+        Type::Sized(crate::types::Size::F64) => Shape::Float,
         Type::Sized(size) if size.is_float() => Shape::SmallFloat,
         Type::Sized(size) => Shape::Int(size.name().to_owned()),
         Type::Float => Shape::Float,

@@ -129,26 +129,30 @@ pub enum Size {
     I8,
     I16,
     I32,
+    I64,
     U8,
     U16,
     U32,
     U64,
     Usize,
     F32,
+    F64,
 }
 
 impl Size {
     /// All of them, as Rust and the language call them.
-    pub const ALL: [(&'static str, Size); 9] = [
+    pub const ALL: [(&'static str, Size); 11] = [
         ("i8", Size::I8),
         ("i16", Size::I16),
         ("i32", Size::I32),
+        ("i64", Size::I64),
         ("u8", Size::U8),
         ("u16", Size::U16),
         ("u32", Size::U32),
         ("u64", Size::U64),
         ("usize", Size::Usize),
         ("f32", Size::F32),
+        ("f64", Size::F64),
     ];
 
     /// The one with this name.
@@ -163,7 +167,7 @@ impl Size {
 
     /// Whether it is for numbers with a point.
     pub fn is_float(self) -> bool {
-        self == Size::F32
+        matches!(self, Size::F32 | Size::F64)
     }
 
     /// Whether an int of the language that is written out fits into it.
@@ -176,13 +180,14 @@ impl Size {
             Size::U16 => u16::try_from(number).is_ok(),
             Size::U32 => u32::try_from(number).is_ok(),
             Size::U64 | Size::Usize => number >= 0,
-            Size::F32 => true,
+            Size::I64 | Size::F32 | Size::F64 => true,
         }
     }
 
     /// Whether a float that is written out fits into it.
     pub fn holds_float(self, number: f64) -> bool {
-        self.is_float() && ((number as f32).is_finite() || !number.is_finite())
+        self == Size::F64
+            || self == Size::F32 && ((number as f32).is_finite() || !number.is_finite())
     }
 }
 

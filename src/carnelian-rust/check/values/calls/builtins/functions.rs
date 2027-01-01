@@ -95,6 +95,10 @@ impl Checker {
                 _ if takes_list => self.as_list(value),
                 Function::BigInt => self.value_as(value, Some(&Type::BigInt)),
                 Function::Hash => super::numbers::hash_value(self.value(value)),
+
+                Function::Str | Function::Repr => {
+                    crate::check::values::stored_numbers(self.value(value))
+                }
                 _ => self.value(value),
             });
         }
