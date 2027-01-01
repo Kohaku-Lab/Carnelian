@@ -14,12 +14,12 @@ Carnelian is not on PyPI or crates.io yet. You build it from source.
 ```sh
 git clone https://github.com/Kohaku-Lab/Carnelian
 cd Carnelian
-python -m venv .venv
+python -m venv .venv           # or python3
 source .venv/bin/activate      # on Windows: .venv\Scripts\activate
 pip install .
 ```
 
-On some systems the command is `python3`. With [uv](https://docs.astral.sh/uv/), `uv venv` and `uv pip install .` do the same.
+On many Linux systems the command is `python3`, until the environment is active. With [uv](https://docs.astral.sh/uv/), `uv venv` and `uv pip install .` do the same.
 
 Check that it works:
 

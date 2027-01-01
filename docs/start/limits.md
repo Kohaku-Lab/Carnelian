@@ -54,6 +54,10 @@ For something that deep, keep the parts in one list, and let them name each othe
 
 ## Rust crates
 
+**Expect to work around something when you use a crate for the first time.** We wrote three sets of five small programs, with crates
+that we had not tried before. At first none of the fifteen compiled: each had at least one line that had to change, or that
+Carnelian had to learn.
+
 - A macro such as `json!` cannot be called. `@derive(...)` works.
 - Some signatures cannot be written in Carnelian, such as those with unusual bounds. The message names the reason.
 - A value that borrows from another one, such as a `regex::Match`, cannot be stored or returned.

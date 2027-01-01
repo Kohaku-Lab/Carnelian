@@ -26,17 +26,26 @@ flowchart TD
     homes -.->|view, own or mutable<br/>does not hold| wrong
 ```
 
-Who may use whom. Each box may use all that stand below it, and never one above:
+The modules stand in four groups. What is further right uses what is further left:
 
 ```mermaid
-flowchart TD
-    outside["cli, serve, cargo"] --> backend["backend"]
-    backend --> form["form"] --> layout["layout"]
-    layout --> homes["homes"] --> steps["steps"]
-    steps --> check["check"] --> program["program"]
-    program --> facts["contracts, imports, types, stdlib"]
-    facts --> base["syntax, diagnostics, source"]
+flowchart LR
+    subgraph read["reads"]
+        r["source, diagnostics,<br/>syntax"]
+    end
+    subgraph know["knows"]
+        k["stdlib, types, imports,<br/>contracts, program"]
+    end
+    subgraph decide["decides"]
+        d["check, steps,<br/>homes"]
+    end
+    subgraph write["writes"]
+        w["layout, form,<br/>backend"]
+    end
+    read --> know --> decide --> write --> use(["cargo, serve, cli"])
 ```
+
+Inside a group, too, one may use only those before it. `lib.rs` lists all of them in that order, from the bottom to the top.
 
 | Module | Takes | Gives | It decides |
 |---|---|---|---|

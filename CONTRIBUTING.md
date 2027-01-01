@@ -26,7 +26,7 @@ The [principles](docs/internals/design.md) say how we decide.
 ```sh
 git clone https://github.com/Kohaku-Lab/Carnelian
 cd Carnelian
-python -m venv .venv
+python -m venv .venv           # or python3
 source .venv/bin/activate      # on Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 ```

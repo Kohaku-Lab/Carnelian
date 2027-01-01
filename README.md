@@ -75,10 +75,12 @@ Carnelian is not on PyPI or crates.io yet, so you build it from source. You need
 ```sh
 git clone https://github.com/Kohaku-Lab/Carnelian
 cd Carnelian
-python -m venv .venv
+python -m venv .venv           # or python3
 source .venv/bin/activate      # on Windows: .venv\Scripts\activate
 pip install .
 ```
+
+[Install](docs/start/install.md) has more, such as what Windows needs.
 
 Save the program above as `drinks.crn` and run it with `carnelian run drinks.crn`. The first run also compiles what the
 program needs, so it takes longer than the next ones. [Your first program](docs/start/first-program.md) goes on from here.
@@ -195,8 +197,8 @@ def is_empty(db: Connection) -> bool raise SqlError:
     return users == 0
 ```
 
-Most functions of common crates work, but not all of them. [When a crate does not fit](docs/rust/when-stuck.md) says what
-to do then. [Rust crates](docs/language/rust.md#rust-crates) has more examples.
+Most functions of common crates work, but not all of them: expect to work around something when you use a crate for the first
+time. [When a crate does not fit](docs/rust/when-stuck.md) says how. [Rust crates](docs/language/rust.md#rust-crates) has more examples.
 
 ## The Rust it becomes
 
