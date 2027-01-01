@@ -54,7 +54,6 @@ impl Expr {
             ExprKind::Handled { call, how, .. } => {
                 std::iter::once(&**call).chain(how.error()).collect()
             }
-            ExprKind::Leave(how, _) => how.error().into_iter().collect(),
             ExprKind::Rust(call) => call.values(),
 
             _ => self.children_of_lists(),
@@ -210,7 +209,13 @@ impl Each {
     /// The values in it, those of the source first.
     pub fn values(&self) -> Vec<&Expr> {
         self.levels()
-            .flat_map(|each| each.source.values().into_iter().chain(&each.conditions))
+            .flat_map(|each| {
+                each.source
+                    .values()
+                    .into_iter()
+                    .chain(each.bindings.iter().flat_map(|line| line.values()))
+                    .chain(&each.conditions)
+            })
             .collect()
     }
 }

@@ -1,6 +1,6 @@
 //! Blocks and the lines in them.
 
-use crate::syntax::tree::{Expr, ExprKind, Handler, Stmt, StmtKind};
+use crate::syntax::tree::{Expr, ExprKind, Handler, Stmt, StmtKind, Target};
 use crate::syntax::writer::cases::cases;
 use crate::syntax::writer::declarations::{function, type_name};
 use crate::syntax::writer::values::{bare, pattern, value, TIGHTEST};
@@ -32,7 +32,7 @@ fn statement(line: &Stmt, deep: usize) -> String {
         StmtKind::While { condition, body } => {
             format!("{space}while {}:\n{}", value(condition, 0), block(body, deep + 1))
         }
-        StmtKind::For { target: crate::syntax::tree::Pattern::Name(name), source, .. }
+        StmtKind::For { target: Target::Name(name), source, .. }
             if name.text.starts_with("yield.") =>
         {
             format!("{space}yield from {}\n", value(source, 0))
@@ -44,10 +44,7 @@ fn statement(line: &Stmt, deep: usize) -> String {
 
         StmtKind::Together(body) => format!("{space}together:\n{}", block(body, deep + 1)),
         StmtKind::With { items, body } => {
-            let items = items.iter().map(|item| match &item.name {
-                Some(name) => format!("{} as {}", value(&item.value, TIGHTEST), name.text),
-                None => value(&item.value, 0),
-            });
+            let items = items.iter().map(context);
             let items = items.collect::<Vec<String>>().join(", ");
             format!("{space}with {items}:\n{}", block(body, deep + 1))
         }
@@ -74,6 +71,16 @@ fn statement(line: &Stmt, deep: usize) -> String {
         }
         _ => format!("{space}{}\n", simple(line)),
     }
+}
+
+/// A single manager. Parentheses keep a sequence target separate from the next manager.
+fn context(item: &crate::syntax::tree::WithItem) -> String {
+    let Some(target) = &item.target else { return value(&item.value, 0) };
+    let mut text = pattern(target);
+    if matches!(target, Target::Several(_)) {
+        text = format!("({text})");
+    }
+    format!("{} as {text}", value(&item.value, TIGHTEST))
 }
 
 /// `if`, `elif` and `else` with their lines.
@@ -123,7 +130,11 @@ fn simple(line: &Stmt) -> String {
             format!("raise {}{cause}", value(error, 0))
         }
 
-        StmtKind::Delete(place) => format!("del {}", value(place, 0)),
+        StmtKind::Delete(place) => format!("del {}", bare(place)),
+        StmtKind::Chain { targets, value } => {
+            let parts = targets.iter().map(pattern).collect::<Vec<_>>();
+            format!("{} = {}", parts.join(" = "), bare(value))
+        }
         StmtKind::Value(alone) => value(alone, 0),
 
         StmtKind::Declare { name, ty } => format!("{}: {}", name.text, type_name(ty)),

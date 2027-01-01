@@ -41,7 +41,9 @@ def shortest[P: Key](
     queue = Queue([(guess(start), start)])
 
     while queue:
-        _, place = queue.next() or stop
+        item = queue.next()
+        assert item is not None
+        _, place = item
         if place in done:
             continue
         done.add(place)

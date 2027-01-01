@@ -220,7 +220,8 @@ def main():
     reader = Reader.from_path("items.csv") or stop
     prices = {"tea": 2, "milk": 0}
     for row in reader.records() or stop:
-        item = row.get(0) or stop
+        item = row.get(0)
+        assert item is not None
         print(seen.contains(item), prices.pop(item, None))
         seen.insert(item)
 """

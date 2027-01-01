@@ -37,12 +37,6 @@ main.crn:22:12: type: `d.keys` gives something to go through, and no list
    |            ^^^^^^^^
    = make a list of it: [x for x in d.keys()]
 
-main.crn:27:9: type: only an entry of a dict or a slice of a list can be deleted
-   |
-27 |     del own[0]
-   |         ^^^^^^
-   = take it out of the list: xs.pop(at)
-
 main.crn:72:9: type: `|` does not work with dict[str, int] and dict[str, str]
    |
 72 |     c = a | b

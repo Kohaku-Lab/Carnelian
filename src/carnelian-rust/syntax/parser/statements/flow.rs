@@ -2,7 +2,7 @@
 
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
-use crate::syntax::tree::{Pattern, StmtKind};
+use crate::syntax::tree::StmtKind;
 
 impl Parser {
     /// Reads such a line with its blocks, if one stands here.
@@ -59,34 +59,5 @@ impl Parser {
             false => Vec::new(),
         };
         Ok(StmtKind::If { branches, otherwise })
-    }
-
-    /// Reads the names behind `for`.
-    pub fn pattern(&mut self) -> Parsed<Pattern> {
-        let first = self.pattern_part()?;
-        if !self.is_mark(",") {
-            return Ok(first);
-        }
-
-        let mut parts = vec![first];
-        while self.eat_mark(",") {
-            // Between brackets a comma may stand behind the last one.
-            if self.is_mark(")") {
-                break;
-            }
-            parts.push(self.pattern_part()?);
-        }
-        Ok(Pattern::Several(parts))
-    }
-
-    /// Reads a name, or several in brackets.
-    fn pattern_part(&mut self) -> Parsed<Pattern> {
-        if !self.eat_mark("(") {
-            return Ok(Pattern::Name(self.name("each item")?));
-        }
-
-        let inner = self.pattern()?;
-        self.need(")", "after the names")?;
-        Ok(inner)
     }
 }

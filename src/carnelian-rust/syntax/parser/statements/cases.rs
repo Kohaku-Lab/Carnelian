@@ -206,8 +206,12 @@ impl Parser {
         if !is_negative {
             return Ok(value);
         }
+
         let span = start.to(self.behind());
-        Ok(Expr { kind: ExprKind::Negate(Box::new(value)), span })
+        Ok(Expr {
+            kind: ExprKind::Unary(crate::syntax::tree::Unary::Negative, Box::new(value)),
+            span,
+        })
     }
 
     /// Whether a text, `True`, `False` or `None` comes next.

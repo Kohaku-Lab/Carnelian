@@ -98,6 +98,16 @@ test("a value in a text is a value", () => {
   assert.equal(pieces(line)[0].at(-1).scopes.length, 1);
 });
 
+test("literal prefixes and numbers", () => {
+  assert.equal(scope('Rf"\\{count()!s}"', "count"), "entity.name.function.call");
+  assert.equal(scope('f"{n!s}"', "!s"), "constant.other.conversion");
+  assert.equal(scope('F"\\N{SNOWMAN}"', "\\N{SNOWMAN}"), "constant.character.escape");
+  assert.equal(scope("~5", "~"), "keyword.operator.arithmetic");
+  for (const number of [".5", "5.", "5.e1_0"]) {
+    assert.equal(scope(`x = ${number}`, number), "constant.numeric.float");
+  }
+});
+
 test("one item from an iterator", () => {
   assert.equal(scope("def songs() -> yield str:", "yield"), "keyword.control");
   assert.equal(scope("yield title", "yield"), "keyword.control");

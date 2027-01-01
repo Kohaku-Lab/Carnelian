@@ -7,7 +7,7 @@ use crate::check::near::blueprint::names::Qualify;
 use crate::check::near::blueprint::{Blueprint, OWN};
 use crate::syntax::tree::{
     visit_case, visit_expr, visit_pattern, visit_type, Arm, Class, Expr, Function, Handler,
-    MethodKind, Stmt, StmtKind, VisitMut, WithItem,
+    MethodKind, Name, Stmt, StmtKind, TypeName, VisitMut, WithItem,
 };
 
 /// The blueprint of a class of this file.
@@ -112,8 +112,9 @@ impl Qualify<'_> {
             StmtKind::Rust(_) => self.blocks("has a `rust:` body".to_owned()),
 
             StmtKind::Return(value) => self.values(value),
-            StmtKind::Delete(value) | StmtKind::Value(value) => self.values([value]),
-            StmtKind::Yield(value) => self.values([value]),
+            StmtKind::Delete(value) | StmtKind::Value(value) | StmtKind::Yield(value) => {
+                self.values([value])
+            }
             StmtKind::Raise { error: one, cause: other }
             | StmtKind::Assert { condition: one, message: other } => {
                 self.values([one].into_iter().chain(other));
@@ -122,16 +123,13 @@ impl Qualify<'_> {
                 self.values([place, value])
             }
 
-            StmtKind::Declare { name, ty } => {
-                visit_type(ty, self);
-                self.new_name(name);
-            }
-            StmtKind::Assign { name, ty, value } => {
-                ty.iter_mut().for_each(|ty| visit_type(ty, self));
-                self.values([value]);
-                self.new_name(name);
-            }
+            StmtKind::Declare { name, ty } => self.binding(name, Some(ty), None),
+            StmtKind::Assign { name, ty, value } => self.binding(name, ty.as_mut(), Some(value)),
             StmtKind::Unpack { target, value, .. } => self.unpacked(target, value),
+            StmtKind::Chain { targets, value } => {
+                self.values([value]);
+                targets.iter_mut().for_each(|t| visit_pattern(t, self));
+            }
 
             StmtKind::Function(inner) => {
                 self.new_name(&mut inner.name);
@@ -159,6 +157,15 @@ impl Qualify<'_> {
         }
     }
 
+    /// A local name begins after its annotation and any initial value.
+    fn binding(&mut self, name: &mut Name, ty: Option<&mut TypeName>, value: Option<&mut Expr>) {
+        if let Some(ty) = ty {
+            visit_type(ty, self);
+        }
+        self.values(value);
+        self.new_name(name);
+    }
+
     /// An assignment to several names: its value, and then the names.
     fn unpacked(&mut self, target: &mut Expr, value: &mut Expr) {
         self.values([value]);
@@ -170,7 +177,7 @@ impl Qualify<'_> {
     fn held(&mut self, items: &mut [WithItem], body: &mut [Stmt]) {
         for item in items {
             self.values([&mut item.value]);
-            item.name.iter_mut().for_each(|name| self.new_name(name));
+            item.target.iter_mut().for_each(|t| visit_pattern(t, self));
         }
         self.block(body);
     }

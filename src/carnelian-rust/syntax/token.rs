@@ -21,8 +21,8 @@ pub enum Kind {
     TemplateBegin,
     /// `{` in such a text
     FormatOpen,
-    /// The spelling shown by `=`, the `!r` conversion and the spec after `:`.
-    FormatClose { debug: Option<String>, repr: bool, spec: Option<String> },
+    /// The spelling shown by `=`, the `!s` or `!r` conversion and the spec after `:`.
+    FormatClose { debug: Option<String>, conversion: Option<char>, spec: Option<String> },
     /// The `"` at its end.
     FormatEnd,
     /// One of `MARKS`.
@@ -47,10 +47,10 @@ pub struct Token {
 }
 
 /// Every operator and bracket; a longer one stands before those it begins with.
-pub const MARKS: [&str; 45] = [
+pub const MARKS: [&str; 46] = [
     "**=", "//=", "<<=", ">>=", "...", "->", "**", "//", "==", "!=", "<=", ">=", "<<", ">>", ":=",
     "+=", "-=", "*=", "/=", "%=", "|=", "&=", "^=", "(", ")", "[", "]", "{", "}", ",", ":", ".",
-    "+", "-", "*", "/", "%", "<", ">", "=", "|", "@", "&", "^", ";",
+    "+", "-", "*", "/", "%", "<", ">", "=", "|", "@", "&", "^", "~", ";",
 ];
 
 /// Every word that cannot be a name.

@@ -92,13 +92,22 @@ impl Checker {
 
     /// `del place`.
     pub fn delete(&mut self, place: &tree::Expr) -> Vec<StmtKind> {
+        if let tree::ExprKind::Tuple(parts) = &place.kind {
+            return parts.iter().flat_map(|p| self.delete(p)).collect();
+        }
         let target = self.value(place);
 
         if let ExprKind::Slice { of, .. } = &target.kind {
             return self.delete_slice(of, target.clone(), place);
         }
 
-        let ExprKind::Entry { of, .. } = &target.kind else {
+        let owner = match &target.kind {
+            ExprKind::Entry { of, .. } => Some(of),
+            ExprKind::Index { of, .. } if matches!(of.ty, Type::List(_)) => Some(of),
+            _ => None,
+        };
+
+        let Some(of) = owner else {
             if target.ty != Type::Broken {
                 let message =
                     "only an entry of a dict or a slice of a list can be deleted".to_owned();

@@ -10,12 +10,15 @@ pub type Token = (&'static str, &'static [&'static str]);
 /// Those tokens. The first way is the simplest.
 pub const TOKENS: [Token; 7] = [
     ("NAME", &["a", "total", "_x1", "名字"]),
-    ("INT", &["7", "0x1f", "1_000"]),
-    ("FLOAT", &["1.5", "0.25", "2e3"]),
+    ("INT", &["7", "0x1f", "1_000", "0B_10", "0_0"]),
+    ("FLOAT", &["1.5", "0.25", "2e3", ".5", "5.", "01.e1_0"]),
     ("TEXT", &[r#""a""#, r#"'b "c"'"#, r#""\n\\\x41\u1234""#, "\"\"\"a\n\n  b\"\"\"", r#"r"\d""#]),
-    ("BYTES", &[r#"b"a\n""#, r#"b'\xff'"#]),
-    ("TEMPLATE", &[r#"t"{x}""#, r#"t'{{{n}}}'"#, "t\"\"\"a\n{b}\"\"\""]),
-    ("FORMAT", &[r#"f"""#, r#"f"a {b} {{c}}""#, r#"f'{a["b"]:.2f}{ {1: 2}[1] }'"#]),
+    ("BYTES", &[r#"b"a\n""#, r#"b'\xff'"#, r#"Br'\n'"#]),
+    ("TEMPLATE", &[r#"t"{x}""#, r#"RT"\n{x}""#, r#"t'{{{n}}}'"#, "t\"\"\"a\n{b}\"\"\""]),
+    (
+        "FORMAT",
+        &[r#"f"""#, r#"Rf"\n{a!s}""#, r#"f"a {b} {{c}}""#, r#"f'{a["b"]:.2f}{ {1: 2}[1] }'"#],
+    ),
 ];
 
 /// One way to go on at one place of the grammar.

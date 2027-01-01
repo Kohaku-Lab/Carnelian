@@ -46,7 +46,7 @@ impl Checker {
 
             unsafe_body |= !value.changed_vars().is_empty();
             value.walk(&mut |part| {
-                unsafe_body |= matches!(part.kind, ExprKind::Handled { .. } | ExprKind::Leave(..));
+                unsafe_body |= matches!(part.kind, ExprKind::Handled { .. });
             });
         }
 

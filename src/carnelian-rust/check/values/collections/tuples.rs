@@ -227,8 +227,8 @@ impl Checker {
     pub fn part_at(&mut self, of: Expr, parts: &[Type], at: &tree::Expr) -> (ExprKind, Type) {
         let (digits, is_behind) = match &at.kind {
             tree::ExprKind::Int(digits) => (digits, false),
-            tree::ExprKind::Negate(inner) => match &inner.kind {
-                tree::ExprKind::Int(digits) => (digits, true),
+            tree::ExprKind::Unary(op, inner) if *op != tree::Unary::Invert => match &inner.kind {
+                tree::ExprKind::Int(digits) => (digits, *op == tree::Unary::Negative),
                 _ => return self.no_part(at.span),
             },
             _ => return self.no_part(at.span),

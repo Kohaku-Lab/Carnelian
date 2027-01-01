@@ -41,7 +41,7 @@ run `cargo add reqwest --features blocking,json`.
 | `Shutdown::Both` | `Shutdown.Both` |
 | `value.method(x)` | `value.method(x)`; import extension traits for methods supplied by a blanket implementation |
 | `Result<T, E>` | a `T` or an error to handle with `or raise`, `or stop` or `try` |
-| `Option<T>` | `T \| None` |
+| `Option<T>` | `T \| None`; check for `None` explicitly |
 | iterator | `for`, a comprehension or `list(...)` |
 | `usize`, `u8`, `i32` and other integer widths | an `int`, checked when crossing the boundary |
 | `&str`, `String` | `str` |
@@ -119,8 +119,11 @@ def main():
     items = document.as_array()
     if items is not None:
         for item in items:
-            name = item.get("name") or stop
-            print(name.as_str() or stop)
+            name = item.get("name")
+            assert name is not None
+            text = name.as_str()
+            assert text is not None
+            print(text)
 ```
 
 #### Fetch JSON with reqwest
@@ -172,7 +175,8 @@ from rust.chrono import Duration, NaiveDate
 
 
 def main():
-    start = NaiveDate.from_ymd_opt(2026, 12, 28) or stop
+    start = NaiveDate.from_ymd_opt(2026, 12, 28)
+    assert start is not None
     due = start + Duration.days(7)
     print(due.format("%Y-%m-%d").to_string())  # 2027-01-04
 ```
@@ -197,7 +201,9 @@ def main():
     assert column < header.len()
     total = 0
     for row in reader.records() or stop:
-        total += int(row.get(column) or stop) or stop
+        cell = row.get(column)
+        assert cell is not None
+        total += int(cell) or stop
     print(total)  # 5
 ```
 

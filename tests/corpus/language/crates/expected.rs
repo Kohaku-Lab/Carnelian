@@ -35,20 +35,15 @@ impl std::error::Error for NoNumber {
 /// The first number in a text.
 pub fn first_number(text: &str) -> Result<i64, NoNumber> {
     let digits = crn::stop(regex::Regex::new("[0-9]+"), 12);
-    let value = &digits.find(text);
-    let holds: bool = value.is_some();
-    let found;
-    if holds {
-        let value = value.as_ref().unwrap_or_else(|| crn::nothing(13));
-        found = value;
-    } else {
+    let found = &digits.find(text);
+    let Some(found) = found.as_ref() else {
         return Err(NoNumber::new(text.to_owned()));
-    }
+    };
     crn::parse_int(&found.as_str().to_owned()).map_err(|error| NoNumber::new(text.to_owned()).because(std::sync::Arc::new(error)))
 }
 
 pub fn words(text: &str) -> Vec<String> {
-    let word = crn::stop(regex::Regex::new("[a-z]+"), 18);
+    let word = crn::stop(regex::Regex::new("[a-z]+"), 20);
     word.find_iter(text).map(|value| {
         let found = &value;
         found.as_str().to_owned()
@@ -57,24 +52,24 @@ pub fn words(text: &str) -> Vec<String> {
 
 /// The year of a date such as `2026-12-29`.
 pub fn year(text: &str) -> Option<String> {
-    let date = crn::stop(regex::Regex::new("(?P<year>[0-9]{4})-([0-9]{2})-([0-9]{2})"), 24);
+    let date = crn::stop(regex::Regex::new("(?P<year>[0-9]{4})-([0-9]{2})-([0-9]{2})"), 26);
     let parts = &date.captures(text);
     let Some(found) = parts.as_ref() else {
         return None;
     };
     let year: Option<regex::Match<'_>> = found.name("year");
-    let month: Option<regex::Match<'_>> = found.get(crn::fit::<usize>(2, 30));
+    let month: Option<regex::Match<'_>> = found.get(crn::fit::<usize>(2, 32));
     if year.is_none() || month.is_none() {
         return None;
     }
-    let other_year = year.as_ref().unwrap_or_else(|| crn::nothing(33));
+    let other_year = year.as_ref().unwrap_or_else(|| crn::nothing(35));
     let text: String = other_year.as_str().to_string();
-    let other_month = month.as_ref().unwrap_or_else(|| crn::nothing(33));
+    let other_month = month.as_ref().unwrap_or_else(|| crn::nothing(35));
     let other_text: String = other_month.as_str().to_string();
-    let year = year.as_ref().unwrap_or_else(|| crn::nothing(33));
-    let other_text_: String = crn::count(year.start(), 33).to_string();
-    let month = month.as_ref().unwrap_or_else(|| crn::nothing(33));
-    Some(format!("{}/{} at {} to {}", text, other_text, other_text_, crn::count(month.end(), 33)))
+    let year = year.as_ref().unwrap_or_else(|| crn::nothing(35));
+    let other_text_: String = crn::count(year.start(), 35).to_string();
+    let month = month.as_ref().unwrap_or_else(|| crn::nothing(35));
+    Some(format!("{}/{} at {} to {}", text, other_text, other_text_, crn::count(month.end(), 35)))
 }
 
 /// Matches any of these words.
@@ -88,7 +83,7 @@ pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
     'way2: {
         for value in pattern.find_iter(text) {
             let found = &value;
-            total = (crn::int(total) + crn::count(found.len(), 45)).at(45);
+            total = (crn::int(total) + crn::count(found.len(), 47)).at(47);
         }
         break 'way2;
     }
@@ -100,7 +95,7 @@ pub fn longest(pattern: &regex::Regex, text: &str) -> String {
     'way2: {
         for (at, value) in (0_i64..).zip(pattern.find_iter(text)) {
             let found = &value;
-            if crn::count(found.len(), 52) > (best.chars().count() as i64) {
+            if crn::count(found.len(), 54) > (best.chars().count() as i64) {
                 best = format!("{} ({})", found.as_str(), at);
             }
         }
@@ -116,13 +111,13 @@ pub fn shown(found: &Option<regex::Match<'_>>) -> String {
 /// What is found from the byte `at` on.
 pub fn later(pattern: &regex::Regex, text: &str, at: i64) -> String {
     let line: String = text.to_owned() + "?";
-    let found = &pattern.find_at(&line, crn::fit::<usize>(at, 64));
+    let found = &pattern.find_at(&line, crn::fit::<usize>(at, 66));
     let line: &str = "!";
     shown(found) + line
 }
 
 pub fn pieces(text: &str) -> Vec<String> {
-    let comma = crn::stop(regex::Regex::new(" *, *"), 70);
+    let comma = crn::stop(regex::Regex::new(" *, *"), 72);
     comma.split(text).map(|value| value.to_owned()).collect()
 }
 
@@ -164,7 +159,7 @@ pub fn first_line(word: &regex::Regex, lines: &[String]) -> String {
         'way3: {
             for value in word.find_iter(&looked) {
                 let found = &value;
-                if crn::count(found.start(), 110) > 0 {
+                if crn::count(found.start(), 112) > 0 {
                     return looked;
                 }
             }

@@ -31,15 +31,25 @@ flowchart TD
     up --> again["the same question there"]
 ```
 
-`or raise` and `or stop` each handle one thing:
+`or raise` and `or stop` handle errors only. In `int(a) + int(b) or raise`, either conversion can fail.
+`int(text) if ready else 1 or stop` covers the conversion. In `read_line() or raise`, a read error goes to
+the caller, but the end of the input is still `None`.
 
-- **Failure first.** In `int(a) + int(b) or raise`, either conversion can fail. In `read_line() or raise`, a read
-  error goes to the caller, but the end of the input is still `None`.
-- **Otherwise, absence.** `counts.get(key) or raise Missing(key)` raises only for `None`. It keeps `0`, just as
-  `names.get(key) or stop` keeps `""`. There is no error to pass on from `None`, so name one or use `or stop`.
+`counts.get(key)` cannot fail. It returns `None` if the key is missing. Test that result explicitly:
 
-Handlers apply to the whole expression, from left to right. `int(text) if ready else 1 or stop` covers the conversion.
-`lookup(n) or raise or raise Missing("lost")` passes on failures first, then raises `Missing` if the result is `None`.
+```python
+class Missing(Exception):
+    pass
+
+
+def count_of(counts: dict[str, int], key: str) -> int raise Missing:
+    found = counts.get(key)
+    if found is None:
+        raise Missing(key)
+    return found
+```
+
+To stop instead, write `assert found is not None`. Both tests keep a count of zero.
 
 The two-word keywords do not test truth. To reject an empty string, write `if not name:` and raise the error inside.
 Ordinary `or` tests truth as in Python. Write `(int(text) or stop) or 5` to replace a successful zero with `5`.

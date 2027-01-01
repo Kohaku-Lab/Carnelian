@@ -5,4 +5,5 @@ mod cases;
 mod flow;
 mod inline;
 mod line;
+mod targets;
 mod trying;
