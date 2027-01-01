@@ -41,6 +41,11 @@ impl Plain<'_> {
             return value;
         }
 
+        if let Shape::Maybe(item) = shape {
+            let owned = self.homes.kinds[slot] == Home::Own;
+            return self.optional_input(item, ty, value, owned);
+        }
+
         if matches!(shape, Shape::Type(..)) && self.copy_from_handle(slot) {
             return self.inside(slot).deref();
         }
@@ -109,7 +114,7 @@ impl Plain<'_> {
 
             Conversion::Vector(item) => self.vector(item, ty, value),
 
-            Conversion::Optional(item) => self.optional_input(item, ty, value),
+            Conversion::Optional(item) => self.optional_input(item, ty, value, false),
 
             Conversion::Tuple(parts) => {
                 let lent = !ty.is_plain() && matches!(crate_use(shape), Use::Look | Use::Change);
@@ -124,38 +129,30 @@ impl Plain<'_> {
     }
 
     /// An option passed by value, by shared reference or by exclusive reference.
-    fn optional_input(&mut self, item: &Shape, ty: &Type, value: Expr) -> Expr {
+    fn optional_input(&mut self, item: &Shape, ty: &Type, value: Expr, owned: bool) -> Expr {
         let Type::Maybe(element) = ty else { return self.no_rust("a Rust optional argument") };
         let usage = crate_use(item);
+        let shared = !owned && has_handle(element);
+        let one = Expr::name("one");
+
         let source = match usage {
-            Use::Take | Use::Keep | Use::Reuse => value,
-            Use::Change => value.receiver().method("as_mut", vec![]),
-            Use::Look if ty.is_plain() => value,
-            Use::Look if matches!(**element, Type::Str | Type::Bytes) => {
-                value.receiver().method("as_deref", vec![])
+            Use::Take if shared => {
+                let line = self.places.line(self.span);
+                return mapped(value, self.help(Helper::TakeShared, vec![one, line]));
             }
-            Use::Look => value.receiver().method("as_ref", vec![]),
+            Use::Take | Use::Keep | Use::Reuse => value,
+            Use::Look if ty.is_plain() && !item.is_reference() => value,
+            _ => optional_borrow(value, shared, usage == Use::Change),
         };
 
-        let one = Expr::name("one");
-        if has_handle(element) {
-            match usage {
-                Use::Change => {
-                    return mapped(source, one.method("borrow_mut", vec![]))
-                        .method("as_deref_mut", vec![])
-                }
-                Use::Look => {
-                    return mapped(source, one.method("borrow", vec![])).method("as_deref", vec![])
-                }
-
-                Use::Take => {
-                    let line = self.places.line(self.span);
-                    return mapped(source, self.help(Helper::TakeShared, vec![one, line]));
-                }
-                Use::Keep | Use::Reuse => {}
+        match item {
+            Shape::Seen(_) | Shape::OpenRef(_) => source,
+            Shape::Items(_) | Shape::Bytes => {
+                source.method("map", vec![Expr::name("Vec::as_slice")])
             }
+            Shape::Text => source.method("map", vec![Expr::name("String::as_str")]),
+            _ => mapped(source, self.outgoing(item, element, one)),
         }
-        mapped(source, self.outgoing(item, element, one))
     }
 
     /// A checked integer or fixed-size byte array at this call site.
@@ -198,6 +195,19 @@ impl Plain<'_> {
         let iter = value.receiver().method("iter", vec![]);
         mapped(iter, body).method("collect::<Vec<_>>", vec![])
     }
+}
+
+/// The reference to an optional value, whether stored directly or behind a handle.
+fn optional_borrow(value: Expr, shared: bool, changes: bool) -> Expr {
+    let method = if changes && !shared { "as_mut" } else { "as_ref" };
+    let source = value.receiver().method(method, vec![]);
+    if !shared {
+        return source;
+    }
+
+    let (borrow, view) =
+        if changes { ("borrow_mut", "as_deref_mut") } else { ("borrow", "as_deref") };
+    mapped(source, Expr::name("one").method(borrow, vec![])).method(view, vec![])
 }
 
 /// A stored function passed to a Rust callback parameter.

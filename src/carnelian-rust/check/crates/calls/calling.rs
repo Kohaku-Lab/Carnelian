@@ -269,9 +269,7 @@ fn is_new(value: &Expr) -> bool {
 
 /// How the program writes the value that a method is called on.
 fn object_of(call: &tree::Expr) -> String {
-    let tree::ExprKind::Call { callee, .. } = &call.kind else {
-        return String::new();
-    };
+    let tree::ExprKind::Call { callee, .. } = &call.kind else { return String::new() };
     match &callee.kind {
         tree::ExprKind::Attribute { of, .. } => write_value(of),
         _ => write_value(callee),
@@ -284,17 +282,19 @@ fn is_told(signature: &Signature, name: &str) -> bool {
     signature.params.iter().any(|(_, s)| !matches!(s, Shape::Function(_)) && s.has(&is_it))
 }
 
-/// What stands in the brackets of a function in Rust, when it gives a type that it leaves open.
+/// Explicit types for results and optional borrows whose payload Rust cannot infer.
 fn said_types(signature: &Signature, known: &Chosen) -> Vec<Option<Type>> {
     let is_given = |name: &String| {
         let is_it = |one: &Shape| matches!(one, Shape::Open(of) | Shape::OpenRef(of) if of == name);
         let inferred = |(_, shape): &(String, Shape)| matches!(shape, Shape::Function(one) if one.gives.has(&is_it));
-        signature.gives.has(&is_it) && !signature.params.iter().any(inferred)
+        let borrowed = |(_, arg): &(String, Shape)| matches!(arg, Shape::Maybe(inner) if matches!(&**inner, Shape::OpenRef(n) if n == name));
+        (signature.gives.has(&is_it) || signature.params.iter().any(borrowed))
+            && !signature.params.iter().any(inferred)
     };
+
     if !signature.generics.iter().any(is_given) {
         return Vec::new();
     }
-
     let said = signature.generics.iter().map(|name| known.get(name).filter(|_| is_given(name)));
     said.map(|ty| ty.cloned()).collect()
 }

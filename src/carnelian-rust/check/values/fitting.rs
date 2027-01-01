@@ -107,6 +107,21 @@ impl Checker {
     }
 }
 
+impl Expr {
+    /// The original optional argument when its present payload needs no conversion.
+    pub(in crate::check::values) fn whole_option(self) -> Self {
+        let ExprKind::Some(inner) = &self.kind else { return self };
+        let ExprKind::Known(source) = &inner.kind else { return self };
+        if source.ty != self.ty || &inner.ty != self.ty.bare() {
+            return self;
+        }
+
+        let ExprKind::Some(inner) = self.kind else { unreachable!() };
+        let ExprKind::Known(source) = inner.kind else { unreachable!() };
+        *source
+    }
+}
+
 /// The value as `wanted`, where an int stands for a float, and any value for one that may be `None`.
 pub fn fitted(value: Expr, wanted: &Type) -> Expr {
     if let Type::Own(inner) = wanted {

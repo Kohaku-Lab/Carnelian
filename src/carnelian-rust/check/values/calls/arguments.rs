@@ -184,7 +184,6 @@ impl Checker {
         _key: &(Option<String>, String),
         param: &Param,
         value: Expr,
-
         _arg: &tree::Expr,
     ) -> Expr {
         if param.mode != Mode::Mutable {
@@ -214,6 +213,7 @@ impl Checker {
         let (ty, span) = (value.ty.clone(), value.span);
         let kind = match param.mode {
             Mode::Take => {
+                let value = value.whole_option();
                 self.hands_on(&value, span.end);
                 match param.ty.can_be_own() {
                     true => ExprKind::Own(Box::new(value)),

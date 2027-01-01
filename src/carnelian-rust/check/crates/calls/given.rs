@@ -81,7 +81,23 @@ impl Checker {
             }
             shape => with_types(shape, chosen),
         });
-        shapes.collect()
+        let shapes: Vec<_> = shapes.collect();
+        for (arg, shape) in args.iter().zip(&shapes) {
+            self.check_slice_storage(shape, arg);
+        }
+        shapes
+    }
+
+    /// A Rust slice needs adjacent values, not handles that point to those values.
+    fn check_slice_storage(&mut self, shape: &Shape, arg: &Expr) {
+        let shape = if let Shape::Maybe(inner) = shape { inner } else { shape };
+        let (Shape::Items(target), Type::List(element)) = (shape, arg.ty.bare()) else { return };
+        let behind = matches!(&**element, Type::Rust(one) if one.can_change && !one.borrows);
+        if behind || target.converted() {
+            let why =
+                format!("a slice of {element} needs the values stored together, not {}", arg.ty);
+            self.wrong_type(arg.span, why, "convert the list in Rust", "rust:".into());
+        }
     }
 
     /// An open argument with an optional conversion to a named target.

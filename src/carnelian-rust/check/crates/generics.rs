@@ -2,6 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::traits::CLONE;
+use crate::contracts::{crate_use, Use};
 use crate::imports::{
     Closure, Receiver, RustType, Shape, Signature, BYTE_LIKE, PATH_LIKE, UNIT_ERROR,
 };
@@ -222,7 +223,7 @@ impl Checker {
         };
         let mode = match shape {
             Shape::Open(name) if is_looked_at(name) => Mode::Read,
-            Shape::TypeMut(..) | Shape::OpenMut(_) | Shape::MutBytes => Mode::Mutable,
+            _ if crate_use(shape) == Use::Change => Mode::Mutable,
             _ if shape.is_kept() => Mode::Take,
             _ => Mode::Read,
         };

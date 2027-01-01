@@ -20,6 +20,21 @@ impl Parcel {
 }
 pub fn unpack(value: Parcel) -> i64 { value.0 }
 pub fn optional(value: Option<Parcel>) -> i64 { value.map_or(0, |p| p.0) }
+pub fn inspect(value: Option<&Parcel>) -> i64 { value.map_or(-1, |p| p.0) }
+pub fn inspect_any<T>(value: Option<&T>) -> bool { value.is_some() }
+pub fn sum_opt(xs: Option<&[i64]>) -> i64 { xs.map_or(-1, |items| items.iter().sum()) }
+pub fn sum_vector(xs: Option<Vec<i64>>) -> i64 { xs.map_or(-1, |items| items.iter().sum()) }
+pub fn size(s: Option<&String>) -> i64 { s.map_or(-1, |v| v.len() as i64) }
+pub fn width(s: Option<&str>) -> i64 { s.map_or(-1, |v| v.len() as i64) }
+pub type Label<'a> = &'a String;
+pub fn label_length(s: Option<Label<'_>>) -> i64 { size(s) }
+pub fn parcel_count(xs: Option<&[Parcel]>) -> i64 { xs.map_or(0, |p| p.len() as i64) }
+pub fn numbers<T>(v: Option<&T>) -> bool {
+    v.is_some() && std::any::type_name::<T>() == std::any::type_name::<Vec<i64>>()
+}
+pub fn bump(value: Option<&mut Parcel>) {
+    if let Some(p) = value { p.0 += 1; }
+}
 
 #[derive(Clone, Copy)]
 pub struct Stamp(i64);
@@ -115,6 +130,130 @@ def main():
     result = execute(package, code)
     assert result.returncode == 0 and not result.stderr, result.stderr
     assert result.stdout.splitlines() == ["8 8 8", "0 0 2"]
+
+
+def test_borrow_optional_object(package: Path):
+    """Rust borrows the same object in an owned option or through a shared handle."""
+    code = HEADER + """from rust.parcels import inspect, inspect_any, bump, sum_opt
+
+
+def direct(value: own Parcel | None):
+    print(inspect(value), inspect_any(value))
+    bump(value)
+    print(inspect(value))
+
+
+def shared(value: Parcel | None):
+    print(inspect(value))
+
+
+def total(values: own list[int] | None):
+    print(sum_opt(values))
+
+
+def main():
+    direct(Parcel(7))
+    direct(None)
+    item = Parcel(4)
+    shared(item)
+    item.reset()
+    shared(item)
+    shared(None)
+    total([2, 3])
+    total(None)
+    alias: Parcel | None = item
+    bump(alias)
+    print(item.amount())
+"""
+    result = execute(package, code)
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    assert result.stdout.splitlines() == [
+        "7 True",
+        "8",
+        "-1 False",
+        "-1",
+        "4",
+        "0",
+        "-1",
+        "5",
+        "-1",
+        "1",
+    ]
+
+
+def test_optional_slice(package: Path):
+    """Borrowing a slice observes the current contents through every name for the list."""
+    code = HEADER + """from rust.parcels import sum_opt, sum_vector
+
+
+def total(values: list[int] | None):
+    print(sum_opt(values), sum_vector(values))
+
+
+def main():
+    items = [1, 2]
+    alias: list[int] | None = items
+    total(alias)
+    items.append(3)
+    print(sum_opt(alias))
+    total(alias)
+    total(None)
+"""
+    result = execute(package, code)
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    assert result.stdout.splitlines() == ["3 3", "6", "6 6", "-1 -1"]
+
+
+def test_optional_reference(package: Path):
+    """The Rust parameter determines whether the referent is a String, a str or a number."""
+    code = HEADER + """from rust.parcels import inspect_any, size, width, label_length, numbers
+
+
+def show(s: str | None, n: int | None):
+    print(size(s), width(s), inspect_any(s), inspect_any(n))
+
+
+def main():
+    show("tea", 4)
+    show(None, None)
+    print(size("milk"), inspect_any(7), label_length("tea"), numbers([2]))
+"""
+    result = execute(package, code)
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    assert result.stdout.splitlines() == ["3 3 True True", "-1 -1 False False", "4 True 3 True"]
+
+
+def test_transfer_known_present(package: Path):
+    """The sole owner of a present optional moves it once without retaining a second handle."""
+    code = HEADER + """def deliver(value: own Parcel | None):
+    print(optional(value))
+
+
+def main():
+    parcel: Parcel | None = Parcel(7)
+    deliver(parcel)
+"""
+    result = execute(package, code)
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    assert result.stdout.splitlines() == ["7"]
+
+
+def test_read_only_option(package: Path):
+    """An optional Rust write also needs permission from the caller."""
+    source = HEADER + """from rust.parcels import bump, parcel_count
+
+
+def inspect_items(values: list[Parcel] | None):
+    print(parcel_count(values))
+
+
+def update(value: Parcel | None):
+    bump(value)
+"""
+    (package / "src/main.crn").write_text(source, encoding="utf8")
+    error = check(package, "src/main.crn")
+    assert error.returncode == 1 and "mutable" in error.stderr, error.stderr
+    assert "a slice of Parcel needs the values stored together" in error.stderr
 
 
 def test_invalid_transfers(package: Path):
