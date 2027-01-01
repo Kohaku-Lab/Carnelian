@@ -9,6 +9,7 @@ use crate::check::failing::{CallbackIssue, Catching, Caught};
 use crate::check::flow::{Binding, Entered, Hiding, KnownPlace, Loop, Mention, State};
 use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
+use crate::check::special::Given;
 use crate::check::statements::Empty;
 use crate::check::values::{FirstLine, Frame, Recursive};
 use crate::check::views::View;
@@ -168,6 +169,8 @@ pub struct Checker {
     pub copied_types: HashMap<(Option<String>, String), BTreeSet<String>>,
     /// The open types of which each function or class asks whether there is one.
     pub asks_none: HashMap<(Option<String>, String), BTreeSet<String>>,
+    /// Where something that may be None was given for an open type.
+    pub given_none: Vec<Given>,
     /// The class and the name of the function that is being checked.
     pub at: (Option<String>, String),
 

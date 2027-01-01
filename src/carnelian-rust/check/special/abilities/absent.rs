@@ -12,6 +12,20 @@ use crate::types::{short, Type, TypeParam};
 /// A function or a class, or a method by its class and its name.
 type Key = (Option<String>, String);
 
+/// What may be None and was given for an open type.
+#[derive(Clone, Debug)]
+pub struct Given {
+    /// The function or the class.
+    of: Key,
+    name: String,
+    ty: Type,
+    /// Whether what the function takes and gives says already that it may be None there.
+    says_so: bool,
+    at: Span,
+    /// What to write instead.
+    write: String,
+}
+
 impl Checker {
     /// Notes the open types that may be None in this one, or that a class in it asks for.
     pub fn notes_absent(&mut self, ty: &Type) {
@@ -29,14 +43,22 @@ impl Checker {
         }
     }
 
-    /// The same for the fields of a class.
-    pub fn absent_fields(&mut self, class: &str, head: &Head) {
-        let key = (None, class.to_owned());
-        head.params.iter().for_each(|field| self.absent_in(&key, &field.ty));
+    /// The same for what a function takes and gives, or for the fields of a class.
+    pub fn absent_head(&mut self, at: &Key, head: &Head) {
+        let all = head.params.iter().map(|one| &one.ty).chain([&head.gives]);
+        all.for_each(|ty| self.absent_in(at, ty));
     }
 
     /// Notes those of a type for whoever has it.
     fn absent_in(&mut self, at: &Key, ty: &Type) {
+        let names = self.absent_names(ty);
+        if !names.is_empty() {
+            self.asks_none.entry(at.clone()).or_default().extend(names);
+        }
+    }
+
+    /// The open types that may be None in this one, or that a class in it asks for.
+    fn absent_names(&self, ty: &Type) -> BTreeSet<String> {
         let mut names = BTreeSet::new();
         for part in parts(ty) {
             match &part {
@@ -48,10 +70,7 @@ impl Checker {
                 _ => {}
             }
         }
-
-        if !names.is_empty() {
-            self.asks_none.entry(at.clone()).or_default().extend(names);
-        }
+        names
     }
 
     /// The types that a class is made for and asks for None, each with the name that it has there.
@@ -74,7 +93,7 @@ impl Checker {
         all.flat_map(|(_, names)| names.iter().cloned()).collect()
     }
 
-    /// Checks what an open type of a function stands for in one call.
+    /// Notes what an open type of a function stands for in one call.
     pub fn is_never_absent(
         &mut self,
         key: &Key,
@@ -83,63 +102,90 @@ impl Checker {
         ty: &Type,
         at: Span,
     ) {
-        if !self.absent_of(key).contains(&one.name) {
-            return;
-        }
+        let in_head = head.params.iter().map(|param| &param.ty).chain([&head.gives]);
+        let in_head = in_head.fold(BTreeSet::new(), |mut all, ty| {
+            all.extend(self.absent_names(ty));
+            all
+        });
+        let says_so = in_head.contains(&one.name);
 
         let mut names = BTreeSet::new();
         names_of(ty, &mut names);
-        if !names.is_empty() {
+        if !names.is_empty() && (says_so || self.absent_of(key).contains(&one.name)) {
             self.asks_none.entry(self.at.clone()).or_default().extend(names);
         }
 
         if matches!(ty, Type::Maybe(_)) {
-            let own = |ty: &Type| matches!(ty, Type::Param(other) if other.name == one.name);
-            let given = head.params.iter().map(|param| param.ty.bare());
-            let mut given = given.filter(|ty| ty.has(&own));
-
-            let write = match given.next() {
-                Some(Type::Dict(_, item)) if own(item) => {
-                    "{key: one for key, one in d.items() if one is not None}"
-                }
-                Some(Type::List(item)) if own(item) => "[one for one in xs if one is not None]",
-                _ => "if x is not None:",
-            };
-            self.says_absent(&key.1, &one.name, ty, (at, write));
+            let of = key.clone();
+            let write = without_none(head, one);
+            self.given_none.push(Given {
+                of,
+                name: one.name.clone(),
+                ty: ty.clone(),
+                says_so,
+                at,
+                write,
+            });
         }
     }
 
-    /// Checks each class in a type that a program writes or that a name has.
-    pub fn has_no_absent(&mut self, ty: &Type, at: Span) {
-        if self.asks_none.is_empty() {
+    /// Notes a class as it is written somewhere, where one of its types may be None.
+    pub fn notes_written(&mut self, ty: &Type, at: Span) {
+        let Type::Class(class, args) = ty else { return };
+        if !args.iter().any(|arg| matches!(arg, Type::Maybe(_))) {
             return;
         }
 
-        let mut found = Vec::new();
-        for part in parts(ty) {
-            if let Type::Class(class, args) = &part {
-                let asked = self.asked_of(&class.path, args).into_iter();
-                let wrong = asked.filter(|(_, arg)| matches!(arg, Type::Maybe(_)));
-                found.extend(wrong.map(|(name, arg)| (class.path.clone(), name, arg.clone())));
-            }
+        let open = self.open_classes.get(&class.path).cloned().unwrap_or_default();
+        for (one, arg) in open.iter().zip(args).filter(|(_, arg)| matches!(arg, Type::Maybe(_))) {
+            self.given_none.push(Given {
+                of: (None, class.path.clone()),
+                name: one.name.clone(),
+                ty: arg.clone(),
+                says_so: false,
+                at,
+                write: format!("{}[{}]", short(&class.path), arg.bare()),
+            });
         }
+    }
 
-        for (class, name, arg) in found {
-            let write = format!("{}[{}]", short(&class), arg.bare());
-            self.says_absent(&class, &name, &arg, (at, &write));
+    /// Says where something that may be None was given to what asks for it. That is known once all functions were
+    /// checked, and a value of the whole file is made before any of them.
+    pub fn none_is_told_apart(&mut self) {
+        for one in std::mem::take(&mut self.given_none) {
+            if one.says_so || self.absent_of(&one.of).contains(&one.name) {
+                self.says_absent(one);
+            }
         }
     }
 
     /// Says that a type may not be None, as the function or class could not tell that from nothing.
-    fn says_absent(&mut self, of: &str, name: &str, ty: &Type, (at, write): (Span, &str)) {
-        let of = short(of);
+    fn says_absent(&mut self, one: Given) {
+        let (of, name) = (short(&one.of.1), &one.name);
         let message = format!(
-            "`{name}` of `{of}` cannot be {ty}: None already says in `{of}` that there is no `{name}`, and nobody could tell the two apart"
+            "`{name}` of `{of}` cannot be {}: None already says in `{of}` that there is no `{name}`, and nobody could tell the two apart",
+            one.ty
         );
-        if !self.found.iter().any(|one| one.span == at && one.message == message) {
-            self.wrong_type(at, message, "give only what is there", write.to_owned());
+        if !self.found.iter().any(|said| said.span == one.at && said.message == message) {
+            self.wrong_type(one.at, message, "give only what is there", one.write);
         }
     }
+}
+
+/// How the values for an open type are written without the None ones.
+fn without_none(head: &Head, one: &TypeParam) -> String {
+    let own = |ty: &Type| matches!(ty, Type::Param(other) if other.name == one.name);
+    let given = head.params.iter().map(|param| param.ty.bare());
+    let mut given = given.filter(|ty| ty.has(&own));
+
+    let write = match given.next() {
+        Some(Type::Dict(_, item)) if own(item) => {
+            "{key: one for key, one in d.items() if one is not None}"
+        }
+        Some(Type::List(item)) if own(item) => "[one for one in xs if one is not None]",
+        _ => "if x is not None:",
+    };
+    write.to_owned()
 }
 
 /// The open type that this one is. Something that only has it inside is there in any case.

@@ -30,6 +30,7 @@ impl Checker {
             return Type::Broken;
         }
         let ty = self.bare_type(written);
+        self.notes_written(&ty, written.name.span);
         match written.or_none {
             true => ty.or_none(),
             false => ty,

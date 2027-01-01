@@ -208,10 +208,7 @@ impl Checker {
         let name = class.name.text.clone();
         self.check_self_cycle(&name, &head.params, head.is_error, class.name.span);
 
-        self.absent_fields(&name, &head);
-        for (field, written) in head.params.iter().zip(&class.fields) {
-            self.has_no_absent(&field.ty, written.name.span);
-        }
+        self.absent_head(&(None, name.clone()), &head);
 
         let (generics, makes) = (head.generics.clone(), head.makes.clone());
         let (methods, maker) = self.with_open(&generics, |checker| {

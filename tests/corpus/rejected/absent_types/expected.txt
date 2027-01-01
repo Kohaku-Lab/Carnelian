@@ -1,4 +1,83 @@
-main.crn:5:7: name: there is no kit.crn
+main.crn:6:12: type: `T` of `has` cannot be int | None: None already says in `has` that there is no `T`, and nobody could tell the two apart
   |
-5 | from .kit import Shelf, found, through
-  |       ^^^
+6 | IS_THERE = has(AGES, "b")
+  |            ^^^^^^^^^^^^^^
+  = give only what is there: {key: one for key, one in d.items() if one is not None}
+
+main.crn:7:12: type: `U` of `through` cannot be int | None: None already says in `through` that there is no `U`, and nobody could tell the two apart
+  |
+7 | ONE, TWO = through(AGES), 2
+  |            ^^^^^^^^^^^^^
+  = give only what is there: {key: one for key, one in d.items() if one is not None}
+
+main.crn:11:13: type: `T` of `has` cannot be int | None: None already says in `has` that there is no `T`, and nobody could tell the two apart
+   |
+11 |     KNOWN = has(AGES, "a")
+   |             ^^^^^^^^^^^^^^
+   = give only what is there: {key: one for key, one in d.items() if one is not None}
+
+main.crn:52:12: type: `T` of `has` cannot be U | None: None already says in `has` that there is no `T`, and nobody could tell the two apart
+   |
+52 |     return has(items, "b")
+   |            ^^^^^^^^^^^^^^^
+   = give only what is there: {key: one for key, one in d.items() if one is not None}
+
+main.crn:55:17: type: `T` of `Shelf` cannot be int | None: None already says in `Shelf` that there is no `T`, and nobody could tell the two apart
+   |
+55 | def size(shelf: Shelf[int | None]) -> int:
+   |                 ^^^^^
+   = give only what is there: Shelf[int]
+
+main.crn:60:12: type: `T` of `Shelf` cannot be int | None: None already says in `Shelf` that there is no `T`, and nobody could tell the two apart
+   |
+60 |     shelf: Shelf[int | None]
+   |            ^^^^^
+   = give only what is there: Shelf[int]
+
+main.crn:68:11: type: `T` of `has` cannot be int | None: None already says in `has` that there is no `T`, and nobody could tell the two apart
+   |
+68 |     print(has(ages, "b"), found(ages, "b"), through(ages))
+   |           ^^^^^^^^^^^^^^
+   = give only what is there: {key: one for key, one in d.items() if one is not None}
+
+main.crn:68:27: type: `T` of `found` cannot be int | None: None already says in `found` that there is no `T`, and nobody could tell the two apart
+   |
+68 |     print(has(ages, "b"), found(ages, "b"), through(ages))
+   |                           ^^^^^^^^^^^^^^^^
+   = give only what is there: {key: one for key, one in d.items() if one is not None}
+
+main.crn:68:45: type: `U` of `through` cannot be int | None: None already says in `through` that there is no `U`, and nobody could tell the two apart
+   |
+68 |     print(has(ages, "b"), found(ages, "b"), through(ages))
+   |                                             ^^^^^^^^^^^^^
+   = give only what is there: {key: one for key, one in d.items() if one is not None}
+
+main.crn:69:11: type: `T` of `ping` cannot be int | None: None already says in `ping` that there is no `T`, and nobody could tell the two apart
+   |
+69 |     print(ping(items, 3), wrapped(1))
+   |           ^^^^^^^^^^^^^^
+   = give only what is there: [one for one in xs if one is not None]
+
+main.crn:70:37: type: `T` of `each` cannot be int | None: None already says in `each` that there is no `T`, and nobody could tell the two apart
+   |
+70 |     print([item is None for item in each(items)])
+   |                                     ^^^^^^^^^^^
+   = give only what is there: [one for one in xs if one is not None]
+
+main.crn:71:13: type: `T` of `Shelf` cannot be int | None: None already says in `Shelf` that there is no `T`, and nobody could tell the two apart
+   |
+71 |     shelf = Shelf(items)
+   |             ^^^^^^^^^^^^
+   = give only what is there: [one for one in xs if one is not None]
+
+main.crn:72:26: type: `T` of `find` cannot be int | None: None already says in `find` that there is no `T`, and nobody could tell the two apart
+   |
+72 |     print(shelf.first(), find(items, lambda item: item is None))
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = give only what is there: [one for one in xs if one is not None]
+
+main.crn:73:11: type: `T` of `Shelf` cannot be int | None: None already says in `Shelf` that there is no `T`, and nobody could tell the two apart
+   |
+73 |     print(Shelf([one]).first())
+   |           ^^^^^^^^^^^^
+   = give only what is there: [one for one in xs if one is not None]

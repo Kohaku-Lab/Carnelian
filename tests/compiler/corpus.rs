@@ -214,8 +214,12 @@ fn comments_stay_where_they_say_something() {
 #[test]
 fn a_wrong_program_is_refused_with_its_repairs() {
     for case in cases("rejected") {
-        let said = mistakes(&program(&case));
+        // Only `main.crn` is checked, so it would be refused for not finding another one.
+        let all = fs::read_dir(&case).unwrap().map(|one| one.unwrap().path());
+        let programs = all.filter(|path| path.extension().is_some_and(|end| end == "crn")).count();
+        assert_eq!(programs, 1, "{} has another file, which nobody reads", case.display());
 
+        let said = mistakes(&program(&case));
         assert!(!said.is_empty(), "{} was not refused", case.display());
         expect(&case.join("expected.txt"), &said);
     }

@@ -10,4 +10,5 @@ mod asks;
 mod keys;
 mod types;
 
+pub use absent::Given;
 pub use keys::says_a_number;

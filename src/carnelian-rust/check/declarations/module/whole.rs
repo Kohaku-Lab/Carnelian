@@ -47,6 +47,7 @@ pub fn check(
     checker.python_threads(&mut program);
     checker.decorators(module);
     checker.synthetic_names_in_rust(module, &program);
+    checker.none_is_told_apart();
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
     let exports = checker.exports();
 
@@ -66,10 +67,11 @@ impl Checker {
     /// The checked bodies once callback handoffs and results have settled.
     fn settle_bodies(&mut self, module: &tree::Module) -> Program {
         let mut heads = self.all_heads(module);
-        let found = self.found.len();
+        let (found, given) = (self.found.len(), self.given_none.len());
         loop {
             let known = self.known();
             self.found.truncate(found);
+            self.given_none.truncate(given);
 
             let mut program = self.bodies(module, &heads);
             let refined = self.handler_heads(module, &mut heads);

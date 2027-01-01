@@ -2,7 +2,28 @@
 
 from std.seq import find
 
-from .kit import Shelf, found, through
+AGES: dict[str, int | None] = {"a": 1, "b": None}
+IS_THERE = has(AGES, "b")
+ONE, TWO = through(AGES), 2
+
+
+class Limits:
+    KNOWN = has(AGES, "a")
+
+
+def found[T](items: dict[str, T], key: str) -> T | None:
+    return items.get(key)
+
+
+def through[U](items: dict[str, U]) -> bool:
+    return found(items, "b") is not None
+
+
+class Shelf[T]:
+    items: list[T]
+
+    def first(self) -> T | None:
+        return self.items[0] if len(self.items) > 0 else None
 
 
 def has[T](items: dict[str, T], key: str) -> bool:
@@ -19,6 +40,11 @@ def pong[T](items: list[T], left: int) -> bool:
         return item is None
 
     return ping(items, left - 1) if left > 0 else is_none(0)
+
+
+def each[T](items: list[T]) -> yield T | None:
+    for item in items:
+        yield item
 
 
 def wrapped[U](item: U) -> bool:
@@ -41,6 +67,7 @@ def main():
 
     print(has(ages, "b"), found(ages, "b"), through(ages))
     print(ping(items, 3), wrapped(1))
+    print([item is None for item in each(items)])
     shelf = Shelf(items)
     print(shelf.first(), find(items, lambda item: item is None))
     print(Shelf([one]).first())

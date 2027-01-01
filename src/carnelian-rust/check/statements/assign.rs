@@ -20,9 +20,6 @@ impl Checker {
         self.is_not_const(name);
         self.replacing_function(name);
         let said = ty.map(|written| self.type_of(written));
-        if let Some(said) = &said {
-            self.has_no_absent(said, name.span);
-        }
 
         if self.discarded_name(&name.text) {
             let outer = if said.is_none() {

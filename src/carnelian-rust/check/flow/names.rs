@@ -21,9 +21,6 @@ impl Checker {
     /// Adds a variable to the function.
     pub fn variable(&mut self, name: &str, ty: Type, role: Role, span: Span) -> VarId {
         self.notes_absent(&ty);
-        if matches!(role, Role::Param(_)) {
-            self.has_no_absent(&ty, span);
-        }
         self.vars.push(Variable::new(name, ty, role, span.start));
         self.vars.len() - 1
     }

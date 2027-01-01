@@ -9,4 +9,4 @@ mod uses;
 
 pub use names::{rust_name, BOTH};
 
-pub use abilities::says_a_number;
+pub use abilities::{says_a_number, Given};
