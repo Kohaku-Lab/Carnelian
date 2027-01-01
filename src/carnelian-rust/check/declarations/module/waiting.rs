@@ -14,7 +14,7 @@ use crate::types::Type;
 type Key = (Option<String>, String);
 
 impl Checker {
-    /// Checks the single call following `await`, without passing it on to arguments.
+    /// Checks the call or named Rust future following `await`, not its arguments.
     pub fn wait_for(
         &mut self,
         inner: &tree::Expr,
@@ -36,6 +36,9 @@ impl Checker {
             return self.broken();
         }
 
+        if matches!(inner.kind, tree::ExprKind::Name(_)) {
+            return self.wait_on_name(inner, wanted);
+        }
         if !matches!(inner.kind, tree::ExprKind::Call { .. }) {
             self.wrong_type(
                 span,

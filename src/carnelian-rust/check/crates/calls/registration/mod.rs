@@ -2,6 +2,7 @@
 
 mod errors;
 mod handlers;
+mod jobs;
 mod sockets;
 mod streams;
 mod variants;

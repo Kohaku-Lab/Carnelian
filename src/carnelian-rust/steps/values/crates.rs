@@ -14,7 +14,7 @@ impl Writer {
         let shapes = call.of.iter().map(|_| None).chain(call.takes.iter().map(Some));
         let mut args: Vec<_> =
             values.iter().zip(shapes.clone()).map(|(v, s)| self.crate_value(v, s)).collect();
-        if call.drops_resource() {
+        if call.drops_resource() || matches!(call.name, RustName::Future) {
             return vec![self.hands_over(args[0])];
         }
         let inputs = args.iter().skip(usize::from(call.of.is_some()));

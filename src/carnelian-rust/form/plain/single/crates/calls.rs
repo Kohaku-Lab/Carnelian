@@ -152,6 +152,18 @@ impl Plain<'_> {
         Expr::call(path, Expr::name(&layout::name(name)))
     }
 
+    /// The path of a type with its default or explicit arguments.
+    fn named_type(path: &str, types: Option<&[Type]>) -> String {
+        match types {
+            None => path.to_owned(),
+            Some([]) => format!("<{path}>"),
+            Some(types) => {
+                let types = types.iter().map(|ty| layout::rust(ty, Home::Own));
+                format!("{path}::<{}>", types.collect::<Vec<_>>().join(", "))
+            }
+        }
+    }
+
     /// A function, method, associated item or field.
     fn rust_call(&mut self, call: &RustCall, mut args: Vec<Expr>) -> Expr {
         let types = generic_args(&call.types);
@@ -166,14 +178,7 @@ impl Plain<'_> {
             }
 
             RustName::OfType(path, types, name) => {
-                let ty = match types.as_deref() {
-                    None => path.clone(),
-                    Some([]) => format!("<{path}>"),
-                    Some(types) => {
-                        let types = types.iter().map(|ty| layout::rust(ty, Home::Own));
-                        format!("{path}::<{}>", types.collect::<Vec<_>>().join(", "))
-                    }
-                };
+                let ty = Self::named_type(path, types.as_deref());
                 format!("{ty}::{}", layout::name(name))
             }
 
@@ -195,6 +200,9 @@ impl Plain<'_> {
             }
 
             RustName::OfFile(what) => return self.file_call(*what, args),
+            RustName::Future => {
+                return args.pop().unwrap_or_else(|| self.no_rust("a missing future"))
+            }
             RustName::Range => {
                 let Ok([from, to]) = <[Expr; 2]>::try_from(args) else {
                     return self.no_rust("a Rust range");
