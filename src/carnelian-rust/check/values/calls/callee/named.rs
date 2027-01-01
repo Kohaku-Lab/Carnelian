@@ -41,7 +41,9 @@ impl Checker {
                     let name = write_value(callee);
                     return self.call_value(value, &name, args, call);
                 }
-                self.wrong(Kind::Type, callee.span, "only a function can be called");
+                if value.ty != Type::Broken {
+                    self.wrong(Kind::Type, callee.span, "only a function can be called");
+                }
                 return self.not_called(args);
             }
         };
@@ -152,8 +154,10 @@ impl Checker {
             return self.method(callee, &own, written);
         }
 
-        let message = format!("`{name}` is a value here, and only a function can be called");
-        self.wrong(Kind::Type, callee.span, message);
+        if ty != Type::Broken {
+            let message = format!("`{name}` is a value here, and only a function can be called");
+            self.wrong(Kind::Type, callee.span, message);
+        }
         self.not_called(args)
     }
 

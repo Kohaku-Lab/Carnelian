@@ -41,7 +41,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::diagnostics::{self, Diagnostic, Kind};
 use crate::homes::calls::{giving_more, stands_for, stands_in, unknown, Above};
 use crate::homes::flow::Flow;
-use crate::program::{Function, Program};
+use crate::program::{Expr, ExprKind, Function, Program, Stmt};
 use crate::source::{SourceFile, Span};
 use crate::steps::{cancellable, for_views, Body};
 
@@ -145,7 +145,7 @@ fn because(
 fn steps_of(program: &Program, wrong: &[Span]) -> (Vec<(String, Body)>, Vec<Diagnostic>) {
     let (mut bodies, mut unsupported) = (Vec::new(), Vec::new());
     for (one, class) in program.all_functions() {
-        if wrong.iter().any(|at| is_in(*at, one)) {
+        if !wrong.is_empty() && (wrong.iter().any(|at| is_in(*at, one)) || incomplete(&one.body)) {
             continue;
         }
 
@@ -209,6 +209,17 @@ fn settled(
         }
         summaries = next;
     }
+}
+
+/// A failed import can leave a broken value in a function with no local diagnostic.
+fn incomplete(lines: &[Stmt]) -> bool {
+    /// Whether a value or one of its inputs could not be checked.
+    fn broken(value: &Expr) -> bool {
+        matches!(value.kind, ExprKind::Broken) || value.children().into_iter().any(broken)
+    }
+    lines.iter().any(|line| {
+        line.values().into_iter().any(broken) || line.blocks().into_iter().any(incomplete)
+    })
 }
 
 /// Whether a place is in a function.

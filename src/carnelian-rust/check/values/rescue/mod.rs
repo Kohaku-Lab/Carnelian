@@ -228,6 +228,10 @@ impl Checker {
                     self.full(name)
                 }
 
+                tree::ExprKind::Name(name) if self.missing_import(name) => {
+                    return (self.value(error), Exit::Caller);
+                }
+
                 tree::ExprKind::Name(name) if self.python_error(name).is_some() => {
                     let given = self.own_source.text.get(callee.span.end..error.span.end);
                     let given = given.map(str::to_owned);

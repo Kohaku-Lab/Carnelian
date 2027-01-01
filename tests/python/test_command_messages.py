@@ -1,5 +1,6 @@
 """Messages and repairs for first programs and missing Rust tools."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,64 @@ def test_without_cargo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         assert "cannot find `cargo`" in result.stderr, result.stderr
         assert "https://rustup.rs" in result.stderr
         assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("rust.no_such_shop_crate", "could not check the crate `no_such_shop_crate`"),
+        ("rust.std.fs", "has no `Missing`"),
+        ("rust.regex", "cannot find `cargo`"),
+        (".absent", "there is no absent.crn"),
+    ],
+)
+def test_failed_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, message: str):
+    """One diagnostic at the import, even when the name appears in several expressions."""
+    monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
+    if source == "rust.regex":
+        monkeypatch.setenv("PATH", str(tmp_path))
+        monkeypatch.delenv("CARGO", raising=False)
+
+    path = tmp_path / "orders.crn"
+    program = f"""from {source} import Missing as Item
+
+
+def read(x: Item):
+    print((Item("x") or stop).matches("x"))
+    print(Item.new(1), x.name)
+    make = Item
+    print(make(1))
+    print([Item(1), Item(2)])
+"""
+    for extra in ["", "    print(unrelated)\n"]:
+        path.write_text(program + extra, encoding="utf-8")
+        result = carnelian("check", path.name, folder=tmp_path)
+        assert result.returncode == 1, result.stderr
+        diagnostics = re.findall(r"^orders\.crn:\d+:\d+: .*", result.stderr, re.M)
+        assert len(diagnostics) == (2 if extra else 1), result.stderr
+        assert message in diagnostics[0], result.stderr
+        if extra:
+            assert "there is no `unrelated`" in diagnostics[1], result.stderr
+
+
+def test_partial_import(tmp_path: Path):
+    """Other names on the same import line still have their declared signatures."""
+    tools = "def total(count: int) -> int:\n    return count * 10\n"
+    (tmp_path / "tools.crn").write_text(tools, encoding="utf-8")
+    program = """from .tools import Missing as Item, total
+
+
+def read():
+    print(Item())
+    print(total("bad"))
+"""
+    (tmp_path / "main.crn").write_text(program, encoding="utf-8")
+    result = carnelian("check", "main.crn", folder=tmp_path)
+    assert result.returncode == 1, result.stderr
+    errors = re.findall(r"^main\.crn:\d+:\d+: .*", result.stderr, re.M)
+    assert len(errors) == 2, result.stderr
+    assert "`tools` has no `Missing`" in errors[0]
+    assert "`count` is int, and this is str" in errors[1]
 
 
 def test_open_repair(tmp_path: Path):
