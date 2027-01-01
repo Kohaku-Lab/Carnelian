@@ -4,11 +4,13 @@
 
 mod binding;
 mod classes;
+mod conversions;
 mod enums;
 mod errors;
 mod exports;
 mod functions;
 mod handed;
+mod pickling;
 mod stubs;
 mod template;
 

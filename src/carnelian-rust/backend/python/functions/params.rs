@@ -2,14 +2,27 @@
 
 use crate::backend::python::functions::identity::{later, many};
 use crate::backend::rust::values::value;
-use crate::form::rust::{PyParam, Way};
+use crate::form::rust::{PyFunction, PyParam, Way};
 use crate::program::Passing;
 use crate::types::Type;
 
 /// `#[pyo3(signature = ..., text_signature = ...)]`, with `me` before the parameters that Python sees.
 pub fn signature(params: &[PyParam], me: Option<&str>) -> String {
+    marked(params, me, |_| false)
+}
+
+/// The default of a buffer parameter is already native when the caller omits it.
+pub fn callable(one: &PyFunction, me: Option<&str>) -> String {
+    marked(&one.params, me, |i| one.buffers.as_ref().is_some_and(|p| p.inputs.contains_key(&i)))
+}
+
+/// The Python signature, separating native defaults from explicitly supplied objects.
+fn marked(params: &[PyParam], me: Option<&str>, buffer: impl Fn(usize) -> bool) -> String {
     let delayed = many(params);
-    let taken = params.iter().map(|param| match &param.default {
+    let taken = params.iter().enumerate().map(|(i, param)| match &param.default {
+        Some(default) if buffer(i) => {
+            format!("{} = crn::arrays::Arg::Default({})", param.name, value(&default.value, 0))
+        }
         Some(default) if param.way.is_placed() => {
             format!("{} = {}({})", param.name, begun(param), value(&default.value, 0))
         }

@@ -86,5 +86,40 @@ def _load(file: Path, name: str):
     spec = importlib.util.spec_from_file_location(inner, library)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+
     for path, part in parts:
-        _loaded[Path(path)] = getattr(module, part)
+        made = getattr(module, part)
+        public = _public(Path(path), file, name)
+        if public is not None:
+            _name(made, public)
+        _loaded[Path(path)] = made
+
+
+def _public(path: Path, file: Path, name: str) -> str | None:
+    """The name that `path` is imported by, if `file` is imported as `name`."""
+    if path == file:
+        return name
+
+    # Below the first package of `name`, or beside the file.
+    levels = name.count(".") + (file.stem == "__init__")
+    home = file.parents[levels - 1] if levels else file.parent
+    if not path.is_relative_to(home):
+        return None
+    names = path.relative_to(home).with_suffix("").parts
+    names = names[:-1] if names[-1] == "__init__" else names
+    return ".".join([*name.split(".")[: min(levels, 1)], *names])
+
+
+def _name(made: ModuleType, name: str):
+    """Says for all that a file exports that it can be imported from the module `name`."""
+    made.__name__ = name
+    for one in vars(made).values():
+        if hasattr(one, "__module__"):
+            one.__module__ = name
+        # The classes of variants stand in their enum.
+        if isinstance(one, type):
+            below = (kind for kind in vars(one).values() if isinstance(kind, one | type))
+            for kind in below:
+                kind = kind if isinstance(kind, type) else type(kind)
+                if kind.__base__ is one:
+                    kind.__module__ = name

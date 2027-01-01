@@ -5,6 +5,17 @@ class Row:
     key: Id
 
 
+class Tag:
+    name: str
+
+
+class Shelf:
+    label: int | Tag
+
+    def says(self) -> str:
+        return f"{self.label}"
+
+
 def choose(number: bool) -> str | int:
     return 5 if number else "key"
 
@@ -46,6 +57,8 @@ def width(row: Row) -> int:
 
 
 def main():
+    print(Shelf(Tag("a")) == Shelf(Tag("a")), Shelf(1) == Shelf(Tag("a")), [Shelf(2)])
+    print(Shelf(3).says(), Shelf(Tag("b")).says())
     print(number_text(2), number_text(2.5), number_text(None))
     print(narrowed(1), narrowed("tea"), narrowed(3.0), narrowed(None))
     print(width(Row("yes")), width(Row(9)))

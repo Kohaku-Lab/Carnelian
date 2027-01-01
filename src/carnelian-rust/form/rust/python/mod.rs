@@ -151,6 +151,8 @@ pub struct PyFunction {
     pub releases: bool,
     /// A private entry for a detached call, and whether it returns container identities.
     pub detached: Option<bool>,
+    /// The fixed-length path for compatible Python buffers.
+    pub buffers: Option<crate::program::Buffers>,
     /// Whether what a method gives is its object.
     pub gives_itself: bool,
     pub params: Vec<PyParam>,
@@ -192,9 +194,17 @@ impl Binding {
         self.types().any(|ty| ty.has(is_it))
     }
 
-    /// All field, constant, parameter and result types crossing the boundary.
+    /// All field, constant, parameter and result types crossing the boundary, hidden fields too.
     pub fn types(&self) -> impl Iterator<Item = &Type> {
+        let fields = self.classes.iter().flat_map(|class| &class.fields);
+        let hidden = fields.filter(|field| field.is_hidden).map(|field| &field.ty);
+        self.seen().chain(hidden)
+    }
+
+    /// The same without what only `pickle` gets.
+    pub fn seen(&self) -> impl Iterator<Item = &Type> {
         let fields = self.classes.iter().chain(&self.errors).flat_map(|class| &class.fields);
+        let fields = fields.filter(|field| !field.is_hidden);
         let class_consts = self.classes.iter().flat_map(|class| &class.consts);
         let enum_consts = self.enums.iter().flat_map(|one| &one.consts);
         let consts = class_consts.chain(enum_consts).map(|one| &one.ty);

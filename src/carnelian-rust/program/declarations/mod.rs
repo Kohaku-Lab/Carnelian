@@ -43,6 +43,8 @@ pub struct Program {
     /// The types of crates that have a name here, with the path of each.
     pub imports: BTreeMap<String, String>,
     pub library: Library,
+    /// Native slice inputs by Python export.
+    pub buffers: BTreeMap<String, super::Buffers>,
     /// Classes and enums of other files, named with their module paths.
     pub others: Vec<Class>,
     pub other_enums: Vec<Enum>,
@@ -144,13 +146,8 @@ impl Program {
             .iter()
             .flat_map(|one| one.methods.iter().map(|method| (method, Some(one.name.as_str()))));
 
-        self.functions
-            .iter()
-            .map(|one| (one, None))
-            .chain(methods)
-            .chain(of_enums)
-            .chain(of_traits)
-            .chain(added)
+        let free = self.functions.iter().map(|one| (one, None));
+        free.chain(methods).chain(of_enums).chain(of_traits).chain(added)
     }
 }
 

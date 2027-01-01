@@ -64,6 +64,9 @@ impl<'a> Words<'a> {
             ty if matches!(ty.bare(), Type::Param(_)) => self.open_text(reference(ty, value)),
             ty if ty.bare().union().is_some() => {
                 self.describe(ty);
+                if ty.bare().union().is_some_and(|one| one.members.contains(&Type::BigInt)) {
+                    self.need(Helper::ShownBigInt);
+                }
                 self.open_text(reference(ty, value))
             }
             _ => self.repr(ty, value),

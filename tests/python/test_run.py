@@ -2068,3 +2068,24 @@ def main():
 """
     said = "[1, 2, 3]\n[Player(hp=4), Player(hp=2), Player(hp=1)]\n"
     assert run(folder, program) == (0, said, "")
+
+
+def test_a_field_with_a_union_of_bigint_is_shown(folder: Path):
+    program = """class Tag:
+    name: str
+
+
+class Shelf:
+    label: int | bigint | Tag
+
+    def says(self) -> str:
+        return f"{self.label}"
+
+
+def main():
+    big = Shelf(bigint(2) ** 70)
+    print(Shelf(3).says(), big.says(), Shelf(Tag("b")).says())
+    print(big == Shelf(bigint(2) ** 70), Shelf(Tag("a")) == Shelf(Tag("a")), big == Shelf(1))
+"""
+    said = "3 1180591620717411303424 Tag(name='b')\nTrue True False\n"
+    assert run(folder, program) == (0, said, "")

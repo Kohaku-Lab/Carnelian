@@ -266,6 +266,11 @@ fn own(ty: &Type) -> String {
     with_parts(ty, own)
 }
 
+/// A Python class or alias, subject to renaming at import time.
+fn standard(name: &str) -> Option<String> {
+    crate::stdlib::python_value(name).map(|(_, name)| format!("{IMPORTED}{name}"))
+}
+
 /// A type as Python writes it, where `part` says how those in it are written.
 fn with_parts(ty: &Type, part: fn(&Type) -> String) -> String {
     match ty {
@@ -278,6 +283,11 @@ fn with_parts(ty: &Type, part: fn(&Type) -> String) -> String {
         }
         Type::Maybe(inner) => format!("{} | None", part(inner)),
 
+        Type::Enum(one) if !one.members.is_empty() => {
+            one.members.iter().map(part).collect::<Vec<_>>().join(" | ")
+        }
+        Type::Class(name, _) => standard(name).unwrap_or_else(|| ty.to_string()),
+        Type::Enum(one) => standard(&one.name).unwrap_or_else(|| ty.to_string()),
         Type::Distinct(_, base) => own(base),
         Type::BigInt => "int".to_owned(),
         // Python has one int and one float.

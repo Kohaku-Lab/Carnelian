@@ -8,6 +8,7 @@ mod module;
 mod named;
 mod open;
 mod params;
+mod projections;
 mod python;
 mod shaped;
 mod types;

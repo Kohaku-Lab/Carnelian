@@ -1,5 +1,6 @@
 //! A program whose names and types are settled: what the check gives and everything after it reads.
 
+mod buffers;
 mod cases;
 mod crates;
 mod declarations;
@@ -17,6 +18,7 @@ use std::sync::Arc;
 use crate::source::{SourceFile, Span};
 
 pub use crate::syntax::tree::{Comparison, Logic, MethodKind, Mode, Op, Passing};
+pub use buffers::{Access as BufferAccess, Buffers};
 pub use cases::{Arm, Case};
 pub use crates::{FileCall, RustCall, RustName};
 pub use declarations::{

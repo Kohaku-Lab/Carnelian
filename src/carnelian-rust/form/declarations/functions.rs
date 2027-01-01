@@ -100,6 +100,7 @@ impl File<'_> {
 
         rust::Function {
             producer: None,
+            python_only: false,
             wrapped: (!one.decorators.is_empty()).then(|| callback(&params, gives.as_deref())),
             is_async: one.is_async,
             decorators: self.decorators(one, &params, error),

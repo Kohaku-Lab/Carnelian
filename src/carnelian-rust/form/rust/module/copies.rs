@@ -42,4 +42,6 @@ pub enum Why {
     Slice(Option<String>),
     /// Something else keeps it.
     Kept,
+    /// A Python array passed to a parameter which can outlive the call.
+    PythonArray { owned: bool },
 }

@@ -38,6 +38,10 @@ impl Interface<'_> {
             changes: one.receiver == Some(Mode::Mutable),
             releases: detached.is_some(),
             detached,
+            buffers: match owner {
+                Some(_) => crate::program::Buffers::method(one),
+                None => self.program.buffers.get(&full).cloned(),
+            },
             gives_itself: one.gives_itself,
 
             on_place: None,

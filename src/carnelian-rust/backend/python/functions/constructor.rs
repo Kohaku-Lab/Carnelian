@@ -1,9 +1,10 @@
 //! A class whose constructor is a user-written method.
 
+use crate::backend::python::conversions;
 use crate::backend::python::functions::arguments::{around, call};
 use crate::backend::python::functions::calling::free;
 use crate::backend::python::functions::identity::many;
-use crate::backend::python::functions::params::{signature, taken};
+use crate::backend::python::functions::params::callable;
 use crate::backend::python::handed;
 use crate::backend::rust::Rust;
 use crate::form::rust::PyFunction;
@@ -12,14 +13,14 @@ use crate::form::rust::PyFunction;
 pub fn made(out: &mut Rust, one: &PyFunction) {
     let origin = Some(one.span);
     let delayed = many(&one.params);
-    let params = one.params.iter().map(|p| taken(p, delayed));
+    let params = (0..one.params.len()).map(|i| conversions::parameter(one, i, delayed));
     let py = free(one, "py");
     let token = (delayed || !one.raises.is_empty() || handed::needs_py(one))
         .then(|| format!("{py}: pyo3::Python<'_>"));
     let params: Vec<String> = token.into_iter().chain(params).collect();
 
     out.line(2, "#[new]", origin);
-    out.line(2, &signature(&one.params, None), origin);
+    out.line(2, &callable(one, None), origin);
     out.line(2, &format!("fn new({}) -> pyo3::PyResult<Self> {{", params.join(", ")), origin);
 
     let (mut before, after) = around(one);

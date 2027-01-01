@@ -8,6 +8,8 @@ use crate::source::Span;
 #[derive(Clone, Debug, Default)]
 pub struct Function {
     pub producer: Option<Producer>,
+    /// A private fixed-length entry used only by the Python binding.
+    pub python_only: bool,
     pub is_async: bool,
     pub decorators: Vec<String>,
     /// The stored callback of a decorated function.

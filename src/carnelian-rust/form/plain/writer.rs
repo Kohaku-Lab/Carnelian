@@ -28,6 +28,7 @@ pub struct Told {
 /// The lines of one function, with all that is known about its slots.
 pub struct Plain<'a> {
     pub program: &'a Program,
+    pub slices: Option<&'a crate::program::Buffers>,
     pub body: &'a Body,
     pub(super) jobs: super::together::Jobs,
     pub homes: &'a Homes,
@@ -106,8 +107,10 @@ impl<'a> Plain<'a> {
         let begins = Begins::new(body);
         let (unread, replaced) = unread(body, homes);
         let (anywhere, cells, fresh) = anywhere(program, (function, class), body);
+
         Self {
             program,
+            slices: None,
             jobs: super::together::Jobs::new(program, &function.name, class),
             body,
             homes,
@@ -115,14 +118,13 @@ impl<'a> Plain<'a> {
             errors,
             places,
             helpers,
-
             names: Names::new(program, (function, &anywhere), body, &unread),
+
             changing: changing(body, homes, &begins, &cells),
             anywhere,
             settled: BTreeSet::new(),
             cells,
             fresh,
-
             parses: BTreeSet::new(),
             shown_types: BTreeSet::new(),
             temporary: HashSet::new(),
@@ -138,15 +140,14 @@ impl<'a> Plain<'a> {
             raised_by: HashMap::new(),
             caught: HashMap::new(),
             exact: HashMap::new(),
+            open: Vec::new(),
+            comes: From::New,
 
             sources: Sources::default(),
             updates: Updates::default(),
             sorts: false,
             cases: false,
             questions: false,
-            open: Vec::new(),
-            comes: From::New,
-
             span: function.span,
             number: 0,
             turns: 0,

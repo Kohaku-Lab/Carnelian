@@ -44,5 +44,5 @@ def ambiguous(x: int | str | None):
         print(x)
 
 
-def outside(x: int | str):
+def outside(x: int | bigint):
     pass

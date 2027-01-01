@@ -47,6 +47,9 @@ impl Plain<'_> {
     fn call(&mut self, line: &Line, does: &Does, args: &[Slot], into: Option<Slot>) -> Expr {
         match does.itself() {
             Does::Function { name, types, open, .. } => {
+                if self.slices.is_some_and(|plan| plan.helpers.contains(name)) {
+                    return self.slice_call(name, line, args);
+                }
                 let args = self.arguments(line, args, open, 0);
                 let function = self.function(name, types, into);
                 Expr::Call { function, args }
@@ -167,6 +170,20 @@ impl Plain<'_> {
             }
         };
         Expr::Tuple(parts.iter().enumerate().map(part).collect())
+    }
+
+    /// A helper receiving a slice directly from another slice entry.
+    fn slice_call(&mut self, name: &str, line: &Line, slots: &[Slot]) -> Expr {
+        let plan = &self.program.buffers[name];
+        let args = slots
+            .iter()
+            .enumerate()
+            .map(|(at, &slot)| match plan.inputs.get(&at) {
+                Some((_, crate::program::BufferAccess::Read)) => self.looked_at(slot),
+                _ => self.given(line, at),
+            })
+            .collect();
+        Expr::Call { function: plan.entry.clone(), args }
     }
 
     /// The arguments behind the first `from`. A type that is open gets even small values by reference.
