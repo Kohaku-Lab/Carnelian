@@ -19,7 +19,7 @@ impl From<String> for Id {
 }
 pub use self::Id as IntOrStr;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Eq, Clone, Debug, PartialEq)]
 pub enum OrderOrUser {
     Order(OrderRef),
     User(UserRef),

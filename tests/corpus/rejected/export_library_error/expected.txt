@@ -2,15 +2,3 @@ main.crn:5:8: name: Python catches `BadRow` as `ValueError`; remove it from `exp
   |
 5 | export BadRow, read, received to python
   |        ^^^^^^
-
-main.crn:12:19: type: `DateTime` of `std.datetime` cannot go to Python
-   |
-12 | def received(day: Stamp, records: list[Json]):
-   |                   ^^^^^
-   = use a type Python knows: str, int, list or a class of your own
-
-main.crn:12:35: type: `Json` of `std.json` cannot go to Python
-   |
-12 | def received(day: Stamp, records: list[Json]):
-   |                                   ^^^^
-   = use a type Python knows: str, int, list or a class of your own
