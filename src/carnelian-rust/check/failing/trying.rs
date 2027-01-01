@@ -149,7 +149,8 @@ impl Checker {
         let wanted: Vec<String> =
             handler.errors.iter().map(|name| self.handler_name(&name.text)).collect();
         let errors = self.arriving(&wanted, came, before);
-        self.check_handler(handler, &errors, came);
+        let left = self.left_over(came, before);
+        self.check_handler(handler, &errors, came, &left);
 
         let mut var = None;
         let (body, end) = self.way(start, |checker| {

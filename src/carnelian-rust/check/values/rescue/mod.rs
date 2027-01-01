@@ -227,6 +227,14 @@ impl Checker {
                 tree::ExprKind::Name(name) if self.errors.contains(&self.full(name)) => {
                     self.full(name)
                 }
+
+                tree::ExprKind::Name(name) if self.python_error(name).is_some() => {
+                    let given = self.own_source.text.get(callee.span.end..error.span.end);
+                    let given = given.map(str::to_owned);
+                    let above = name.clone();
+                    self.only_above(error.span, &above, given.as_deref());
+                    return (self.broken_at(error.span), Exit::Caller);
+                }
                 _ => return self.no_error(error.span),
             },
             _ => return self.no_error(error.span),

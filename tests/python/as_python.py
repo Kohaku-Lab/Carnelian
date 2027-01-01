@@ -1,5 +1,6 @@
 """Python runs a `.crn` file. It lacks a few words, and what the language gives every class."""
 
+import builtins
 import copy
 import re
 import sys
@@ -69,7 +70,8 @@ def as_class(one: type) -> type:
 
 def as_exception(one: type) -> type:
     """An error with its fields, or with only a message."""
-    line = [of for of in reversed(one.__mro__) if issubclass(of, Exception) and of is not Exception]
+    above = [of for of in reversed(one.__mro__) if issubclass(of, Exception)]
+    line = [of for of in above if getattr(builtins, of.__name__, None) is not of]
     names = [name for of in line for name in vars(of).get("__annotations__", {})]
     if names and not vars(line[0]).get("__annotations__"):
         names.insert(0, "message")

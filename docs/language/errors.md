@@ -91,6 +91,23 @@ what you changed.
 
 A `PathError` can stand wherever an `AppError` is asked for, as in `show(error)` for `def show(error: AppError)`.
 
+An error class can also be a kind of one that Python has: `ValueError`, `TypeError`, `IndexError` or `RuntimeError`.
+
+```python
+class BadCount(ValueError):
+    pass
+
+
+def count(text: str) -> int raise BadCount:
+    if text == "":
+        raise BadCount("no text")
+    return len(text)
+```
+
+That says what Python catches it as, once it is exported. In Carnelian it is an error like any other: raise and catch
+`BadCount`, and not `ValueError`, which does not compile there. `KeyError` and `OSError` write their text in another way,
+so they cannot stand there. A class of your own that is called `ValueError` is the one that counts.
+
 Change an error (`error.code += 1`) before you store it in a list or a field, use it in a `lambda` or give it a second name.
 Each of these has a copy of its own, so a later change would be lost, and does not compile.
 

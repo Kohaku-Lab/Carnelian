@@ -1,0 +1,59 @@
+main.crn:10:11: type: `KeyError` cannot stand above an error of your own: `str` of a `KeyError` has quotes around its text
+   |
+10 | class Key(KeyError):
+   |           ^^^^^^^^
+   = make it an error by itself: (Exception)
+
+main.crn:14:10: type: `OSError` cannot stand above an error of your own: an `OSError` takes two values for a number and its text
+   |
+14 | class Os(OSError):
+   |          ^^^^^^^
+   = make it an error by itself: (Exception)
+
+main.crn:18:12: type: `StopIteration` cannot stand above an error of your own: only `ValueError`, `TypeError`, `IndexError` and `RuntimeError` can stand above one so far
+   |
+18 | class Stop(StopIteration):
+   |            ^^^^^^^^^^^^^
+   = make it an error by itself: (Exception)
+
+main.crn:24:15: error: `ValueError` is one of Python, and an error of your own can be a kind of it
+   |
+24 |         raise ValueError("empty")
+   |               ^^^^^^^^^^^^^^^^^^^
+   = make one:     class BadValue(ValueError):
+   = and use that: raise BadValue("empty")
+
+main.crn:32:12: error: `ValueError` is one of Python, and an `except` names each error that comes
+   |
+32 |     except ValueError as e:
+   |            ^^^^^^^^^^
+   = name what comes here: except (ParseError, BadCount):
+
+main.crn:40:12: error: `ValueError` is one of Python, and an `except` names each error that comes
+   |
+40 |     except ValueError:
+   |            ^^^^^^^^^^
+   = name what comes here: except ParseError:
+
+main.crn:44:24: error: `ValueError` is one of Python, and an error of your own can be a kind of it
+   |
+44 | def said(n: int) raise ValueError:
+   |                        ^^^^^^^^^^
+   = make one:     class BadValue(ValueError):
+   = and use that: raise BadValue
+
+main.crn:51:12: error: no kind of `IndexError` comes here; what stops the program is not caught
+   |
+51 |     except IndexError:
+   |            ^^^^^^^^^^
+
+main.crn:58:13: error: `TypeError` is one of Python, and an `except` names each error that comes
+   |
+58 |     except (TypeError, ValueError):
+   |             ^^^^^^^^^
+   = name what comes here: except ParseError:
+
+main.crn:71:12: error: no kind of `ValueError` comes here; what stops the program is not caught
+   |
+71 |     except ValueError:
+   |            ^^^^^^^^^^

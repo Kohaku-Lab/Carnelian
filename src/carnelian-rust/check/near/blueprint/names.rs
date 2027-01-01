@@ -51,6 +51,11 @@ impl Qualify<'_> {
             return;
         }
 
+        // The class above says to Python what it is, and not this one.
+        if self.checker.python_error(name).is_some() {
+            return;
+        }
+
         let full = self.checker.full(name);
         if self.checker.taken.contains_key(name) {
             self.blocks(format!("uses `{name}` from a Rust crate"));

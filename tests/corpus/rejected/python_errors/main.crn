@@ -1,0 +1,72 @@
+# An error of Python only stands above one of the program.
+class BadCount(ValueError):
+    pass
+
+
+class BadLine(BadCount):
+    line: int
+
+
+class Key(KeyError):
+    pass
+
+
+class Os(OSError):
+    pass
+
+
+class Stop(StopIteration):
+    pass
+
+
+def raised(s: str) -> int raise BadCount:
+    if s == "":
+        raise ValueError("empty")
+    try:
+        n = int(s)
+        if n > 3:
+            raise BadCount("much")
+        if n > 2:
+            raise BadLine("line", n)
+        return n
+    except ValueError as e:
+        print(e)
+        return 0
+
+
+def one(s: str) -> int:
+    try:
+        return int(s)
+    except ValueError:
+        return 0
+
+
+def said(n: int) raise ValueError:
+    pass
+
+
+def stops(xs: list[int]) -> int:
+    try:
+        return xs[3]
+    except IndexError:
+        return 0
+
+
+def together(s: str) -> int:
+    try:
+        return int(s)
+    except (TypeError, ValueError):
+        return 0
+
+
+def caught(n: int) raise BadCount:
+    raise BadLine("x", n)
+
+
+def gone(n: int):
+    try:
+        caught(n)
+    except BadCount:
+        print("count")
+    except ValueError:
+        print("value")

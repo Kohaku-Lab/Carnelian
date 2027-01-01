@@ -178,6 +178,9 @@ impl Interface<'_> {
 
     /// The exception that the one for this error is a kind of, if that is one of the program.
     fn exception_above(&self, one: &Class) -> Option<(String, String)> {
+        if let Some(above) = one.above {
+            return Some((format!("pyo3::exceptions::Py{above}"), above.to_owned()));
+        }
         let parent = one.parent.as_ref().filter(|_| one.is_error)?;
         let mut all = self.program.classes.iter().chain(&self.program.others);
         let above = all.find(|class| class.name.path == *parent && class.is_python)?;

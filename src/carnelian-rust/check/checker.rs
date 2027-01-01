@@ -59,6 +59,8 @@ pub struct Head {
     pub is_test: bool,
     /// Whether it is a class that can be raised.
     pub is_error: bool,
+    /// The error of Python that it is a kind of by itself.
+    pub above: Option<&'static str>,
 }
 
 /// The names that are known, and what is wrong so far.
@@ -95,6 +97,10 @@ pub struct Checker {
     pub entering: HashMap<String, bool>,
     /// The class that each class is a kind of, if it is one.
     pub parents: HashMap<String, String>,
+    /// The errors of Python that no name of this file hides.
+    pub python_names: Vec<&'static str>,
+    /// The errors of this file that are a kind of one of Python, with that.
+    pub above_errors: HashMap<String, &'static str>,
     /// Inheritable class blueprints from other files, and pre-flattened classes of this file.
     pub blueprints: BTreeMap<String, Blueprint>,
     pub own_blueprints: Vec<tree::Class>,

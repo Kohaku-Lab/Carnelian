@@ -1,0 +1,23 @@
+# A class of the program that is called like an error of Python is the one that counts.
+
+
+class ValueError(Exception):
+    code: int
+
+
+class Mine(ValueError):
+    pass
+
+
+def f(n: int) raise ValueError:
+    if n == 0:
+        raise Mine(3)
+    raise ValueError(4)
+
+
+def main():
+    for n in range(2):
+        try:
+            f(n)
+        except ValueError as e:
+            print(e.code)

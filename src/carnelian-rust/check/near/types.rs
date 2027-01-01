@@ -20,6 +20,7 @@ impl Checker {
             derives: Vec::new(),
             kept: self.kept.get(name).cloned().unwrap_or_default(),
             parent: self.parents.get(name).cloned(),
+            above: head.above,
 
             consts: self.other_consts(name),
             fields: head.params.clone(),

@@ -6,6 +6,7 @@ use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::source::Span;
 use crate::syntax::tree::{self, Generic, TypeForm, TypeName};
+use crate::types::builtins::other_python_error;
 use crate::types::{Can, Signature, Taken, Type, TypeParam};
 
 impl Checker {
@@ -61,6 +62,13 @@ impl Checker {
             let message = format!("`{}` is a type, and here a trait is needed", name.text);
             let write = format!("trait {}:", name.text);
             self.wrong_type(name.span, message, "say what a type has to do", write);
+            return None;
+        }
+
+        if let Some(why) = other_python_error(&name.text) {
+            let message = format!("`{}` cannot stand above an error of your own: {why}", name.text);
+            let write = "(Exception)".to_owned();
+            self.wrong_type(name.span, message, "make it an error by itself", write);
             return None;
         }
 

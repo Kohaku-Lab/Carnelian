@@ -75,6 +75,7 @@ impl Checker {
             makes,
             is_class: true,
             is_error,
+            above: self.above_errors.get(&class.name.text).copied(),
             ..Head::default()
         }
     }
@@ -224,6 +225,7 @@ impl Checker {
         let parent = self.parents.get(&name).cloned();
         let (is_equal, says) = (self.has_equal_when_chosen(&name), self.says(&name));
         let consts = self.consts_of(&name, &class.consts);
+        let above = self.above_errors.get(&name).copied();
 
         Class {
             name: self.class_names[&name].clone(),
@@ -235,6 +237,7 @@ impl Checker {
             derives,
             kept,
             parent,
+            above,
 
             consts,
             fields: head.params,

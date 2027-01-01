@@ -1,10 +1,10 @@
 //! Which classes are errors, and which errors a function may raise.
 
 use crate::check::checker::Checker;
-use crate::diagnostics::Kind;
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::source::Span;
 use crate::syntax::tree::{Item, Name, TypeName};
-use crate::types::builtins::ERRORS;
+use crate::types::builtins::{ERRORS, PYTHON_ERRORS};
 use crate::types::rust::error_name;
 use crate::types::short;
 
@@ -17,8 +17,43 @@ impl Checker {
         bases.iter().any(|base| base.name.text == BASE)
     }
 
+    /// The error of Python with this name, unless the program has something of its own that is called so.
+    pub fn python_error(&self, name: &str) -> Option<&'static str> {
+        self.python_names.iter().copied().find(|one| *one == name)
+    }
+
+    /// Notes which errors of Python go by their names in this file, and the classes that are a kind of one.
+    pub fn errors_of_python(&mut self, items: &[Item]) {
+        let is_taken = |name: &str| {
+            let is_near = self.near.contains_key(name) || self.traits.contains_key(name);
+            is_near
+                || self.taken.contains_key(name)
+                || items.iter().any(|one| named(one) == Some(name))
+        };
+        self.python_names = PYTHON_ERRORS.into_iter().filter(|name| !is_taken(name)).collect();
+
+        for item in items {
+            let Item::Class(one) = item else { continue };
+            let above = one.bases.iter().find_map(|base| self.python_error(&base.name.text));
+            self.above_errors.extend(above.map(|above| (one.name.text.clone(), above)));
+        }
+    }
+
+    /// The error of Python that this one is a kind of, which one above it may say.
+    pub fn kind_in_python(&self, error: &str) -> Option<&'static str> {
+        if error == "ParseError" {
+            return Some("ValueError");
+        }
+        let mut line = std::iter::once(error).chain(self.classes_above(error).map(String::as_str));
+        line.find_map(|one| {
+            let far = || self.heads.get(one).and_then(|head| head.above);
+            self.above_errors.get(one).copied().or_else(far)
+        })
+    }
+
     /// Notes the classes that are errors because one above them is, in whatever order they stand.
     pub fn errors_below(&mut self, items: &[Item]) {
+        self.errors.extend(self.above_errors.keys().cloned());
         loop {
             let is_below = |base: &TypeName| self.errors.contains(&self.full(&base.name.text));
             let more = items.iter().filter_map(|item| match item {
@@ -144,6 +179,11 @@ impl Checker {
             return true;
         }
 
+        if let Some(above) = self.python_error(&name.text) {
+            self.only_above(name.span, above, None);
+            return false;
+        }
+
         if self.classes.contains(&full) {
             let message = format!("`{}` is no error, and only an error is raised", name.text);
             let write = format!("class {}({BASE}):", name.text);
@@ -156,4 +196,30 @@ impl Checker {
         }
         false
     }
+
+    /// Says that an error of Python only stands above one of the program, which `made` would make.
+    pub fn only_above(&mut self, span: Span, above: &str, made: Option<&str>) {
+        let own = above.replace("Error", "");
+        let message =
+            format!("`{above}` is one of Python, and an error of your own can be a kind of it");
+        let wrong = Diagnostic::new(Kind::Error, span, message);
+        let wrong = wrong.or("make one", format!("class Bad{own}({above}):"));
+
+        let raised = format!("raise Bad{own}{}", made.unwrap_or_default());
+        self.found.push(wrong.or("and use that", raised));
+    }
+}
+
+/// The name that a file gives something.
+fn named(item: &Item) -> Option<&str> {
+    let name = match item {
+        Item::Class(one) => &one.name,
+        Item::Enum(one) => &one.name,
+        Item::Function(one) => &one.name,
+        Item::Const(one) => &one.name,
+        Item::Alias(one) => &one.name,
+        Item::Trait(one) => &one.name,
+        Item::Implement(_) => return None,
+    };
+    Some(&name.text)
 }

@@ -175,7 +175,9 @@ impl Checker {
     /// Whether a type that a class is a kind of is a class, too.
     pub fn is_a_class(&self, base: &TypeName) -> bool {
         let is_known = base.name.text == "Exception" || ERRORS.contains(&base.name.text.as_str());
-        is_known || self.classes.contains(&self.full(&base.name.text))
+        is_known
+            || self.python_error(&base.name.text).is_some()
+            || self.classes.contains(&self.full(&base.name.text))
     }
 
     /// Checks that a type has every method of one trait as the trait says it.

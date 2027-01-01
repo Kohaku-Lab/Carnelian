@@ -1,0 +1,74 @@
+# Errors that are a kind of one that Python has.
+
+
+class BadCount(ValueError):
+    pass
+
+
+class BadLine(BadCount):
+    line: int
+
+
+class Wrong(TypeError):
+    code: int
+    path: str
+
+
+class Late(RuntimeError):
+    def __str__(self) -> str:
+        return "late"
+
+
+class Far(IndexError):
+    """Too far."""
+
+
+def count(n: int) raise BadCount:
+    if n == 0:
+        raise BadCount("zero")
+    if n == 1:
+        raise BadLine("one", 7)
+
+
+def wrong(n: int) raise Wrong, Late, Far:
+    if n == 0:
+        raise Wrong(3, "a")
+    if n == 1:
+        raise Late()
+    raise Far("far")
+
+
+def caused(n: int) raise Far:
+    try:
+        count(n)
+    except BadCount as e:
+        raise Far("no") from e
+
+
+def main():
+    for n in range(3):
+        try:
+            count(n)
+        except BadLine as e:
+            print("line", e.line, e.message)
+        except BadCount as e:
+            print(e, repr(e), str(e) == "zero", f"[{e}]")
+        else:
+            print("fine", n)
+
+    for n in range(3):
+        try:
+            wrong(n)
+        except Wrong as e:
+            print(e.code, e.path)
+        except (Late, Far) as e:
+            print(e)
+
+    try:
+        caused(0)
+    except Far as e:
+        print(e, repr(e))
+    try:
+        count(1)
+    except Exception:
+        print("any")

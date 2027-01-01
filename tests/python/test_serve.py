@@ -362,6 +362,14 @@ def test_no_edit_for_what_cannot_be_mutable(editor: Editor):
     assert repaired(editor, program + "        return 0\n    return next(it, None)\n") == {}
 
 
+def test_an_except_names_the_errors_that_come(editor: Editor):
+    """Somebody chooses, as the error is a text where several are named."""
+    program = "def f(s: str) -> int:\n    try:\n        return int(s)\n    except ValueError:\n"
+    found = repaired(editor, program + "        return 0\n")
+    fixed = program.replace("ValueError", "ParseError") + "        return 0\n"
+    assert found == {"name what comes here": (fixed, False)}
+
+
 def test_no_edit_where_the_name_gets_another_value(editor: Editor):
     """A `mutable` name cannot get one, so it needs another name first."""
     program = "def f(p: list[int] | None = None):\n    if p is None:\n        p = []\n"

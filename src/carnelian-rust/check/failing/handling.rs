@@ -24,7 +24,7 @@ impl Checker {
     /// The errors that these are for, and whether one is for all of them.
     pub(super) fn catches(&mut self, handlers: &[tree::Handler]) -> (Vec<String>, bool) {
         let mut catches: Vec<String> = Vec::new();
-        let mut is_all = false;
+        let (mut is_all, mut is_python) = (false, false);
 
         let names =
             handlers.iter().flat_map(|one| one.errors.iter().map(|name| (name, &one.errors)));
@@ -38,6 +38,9 @@ impl Checker {
                 self.wrong(Kind::Error, name.span, message);
             } else if name.text == EVERY {
                 is_all = true;
+            } else if self.python_error(&name.text).is_some() {
+                // Which errors it is for is said once they are known.
+                is_python = true;
             } else if self.generic_error(&name.text) || self.is_known_error(name) {
                 if let Some(first) = first {
                     self.catches_both(name, &first, together);
@@ -45,7 +48,7 @@ impl Checker {
                 catches.push(full);
             }
         }
-        (catches, is_all)
+        (catches, is_all || is_python)
     }
 
     /// Says that an `except` is for an error and for a kind of it, or that one above is for this kind already.
@@ -68,6 +71,14 @@ impl Checker {
         }
     }
 
+    /// Those of the errors that `came` for which there is no `except` `before`.
+    pub(super) fn left_over(&self, came: &[String], before: &[Handler]) -> Vec<String> {
+        let is_for =
+            |one: &Handler, error: &String| one.errors.iter().any(|name| self.covers(name, error));
+        let is_left = |error: &&String| !before.iter().any(|one| is_for(one, error));
+        came.iter().filter(is_left).cloned().collect()
+    }
+
     /// The errors that come to an `except`, as it has them: of those that `came` the ones for which there is none
     /// `before` it. One that is for a kind of such an error gets this kind.
     pub(super) fn arriving(
@@ -77,12 +88,7 @@ impl Checker {
         before: &[Handler],
     ) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
-        for error in came {
-            let is_gone = |one: &Handler| one.errors.iter().any(|name| self.covers(name, error));
-            if before.iter().any(is_gone) {
-                continue;
-            }
-
+        for error in &self.left_over(came, before) {
             let (all, named): (Vec<_>, Vec<_>) = wanted.iter().partition(|name| *name == EVERY);
             let named = named.into_iter().filter(|name| self.may_meet(name, error)).cloned();
             let mut goes: Vec<String> = named.collect();
@@ -103,9 +109,22 @@ impl Checker {
     }
 
     /// Each named error must occur on at least one path into this handler.
-    pub fn check_handler(&mut self, handler: &tree::Handler, errors: &[String], came: &[String]) {
+    /// `left` came and has no `except` before this one.
+    pub fn check_handler(
+        &mut self,
+        handler: &tree::Handler,
+        errors: &[String],
+        came: &[String],
+        left: &[String],
+    ) {
+        let is_python = |name: &&tree::Name| self.python_error(&name.text).is_some();
+        let python = handler.errors.iter().find(is_python).cloned();
         for name in &handler.errors {
             let text = &name.text;
+            if self.python_error(text).is_some() {
+                continue;
+            }
+
             let missing = if text == "Exception" {
                 errors.is_empty()
             } else {
@@ -119,6 +138,60 @@ impl Checker {
                 self.wrong(Kind::Error, name.span, message);
             }
         }
+
+        // One line names them all.
+        if let Some(name) = python {
+            self.names_kinds(handler, &name, left);
+        }
+    }
+
+    /// Says which errors come to an `except` that names one of Python, with the edit that names them.
+    fn names_kinds(&mut self, handler: &tree::Handler, at: &tree::Name, left: &[String]) {
+        let mut named: Vec<String> = Vec::new();
+        for name in &handler.errors {
+            match self.python_error(&name.text) {
+                Some(above) => {
+                    let kinds = left.iter().filter(|one| self.kind_in_python(one) == Some(above));
+                    named.extend(kinds.cloned());
+                }
+                None => named.push(self.handler_name(&name.text)),
+            }
+        }
+
+        // One that includes another stands for both.
+        let is_first = |at: usize| !named[..at].contains(&named[at]);
+        let is_inside = |one: &String| named.iter().any(|all| all != one && self.covers(all, one));
+        let all: Vec<&str> = (0..named.len())
+            .filter(|at| is_first(*at) && !is_inside(&named[*at]))
+            .map(|at| said(&named[at]))
+            .collect();
+
+        let above = &at.text;
+        let (Some(first), Some(last), false) =
+            (handler.errors.first(), handler.errors.last(), all.is_empty())
+        else {
+            let message =
+                format!("no kind of `{above}` comes here; what stops the program is not caught");
+            self.wrong(Kind::Error, at.span, message);
+            return;
+        };
+
+        // Brackets stand around several, and around nothing else.
+        let text = &self.own_source.text;
+        let (mut start, mut end) = (first.span.start, last.span.end);
+        let before = text[..start].trim_end();
+        if handler.errors.len() > 1 && before.ends_with('(') {
+            start = before.len() - 1;
+            end += text[end..].find(')').map_or(0, |at| at + 1);
+        }
+        let several = format!("({})", all.join(", "));
+        let all = if all.len() > 1 { several } else { all.join("") };
+
+        let message =
+            format!("`{above}` is one of Python, and an `except` names each error that comes");
+        let wrong = Diagnostic::new(Kind::Error, at.span, message);
+        let wrong = wrong.or("name what comes here", format!("except {all}:"));
+        self.found.push(wrong.other(Span::new(start, end), all));
     }
 
     /// The caught object for a single named class or crate error, or text for an untyped handler.

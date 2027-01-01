@@ -14,10 +14,12 @@ use crate::source::Span;
 use crate::syntax::tree::{
     Class, Expr, ExprKind, Function, Item, Mode, Name, Param, Passing, TypeForm, TypeName,
 };
+use crate::types::builtins::PYTHON_ERRORS;
 use crate::types::short;
 
 /// Adds to every class what it has from others. Notes which class is a kind of which.
 pub fn kinds(checker: &mut Checker, items: &mut [Item]) -> Option<()> {
+    checker.errors_of_python(items);
     let written = written_classes(checker, items);
     for item in items {
         let Item::Class(class) = item else {
@@ -80,7 +82,15 @@ fn with_message(
     line: &[&Class],
     mut fields: Vec<Param>,
 ) -> Vec<Param> {
-    let is_plain = |top: &&&Class| checker.is_error(&top.bases) && top.fields.is_empty();
+    // That of another file has the name of an error of Python only where it means that.
+    let is_far = |top: &Class| {
+        let mut names = top.bases.iter().map(|base| &*base.name.text);
+        top.name.text.contains("::") && names.any(|name| PYTHON_ERRORS.contains(&name))
+    };
+
+    let is_python = |top: &Class| checker.above_errors.contains_key(&top.name.text) || is_far(top);
+    let is_plain =
+        |top: &&&Class| (checker.is_error(&top.bases) || is_python(top)) && top.fields.is_empty();
     if line.last().filter(is_plain).is_none() || fields.is_empty() {
         return fields;
     }

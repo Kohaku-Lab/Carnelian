@@ -255,6 +255,8 @@ pub struct Class {
     pub kept: BTreeSet<String>,
     /// The class that it is a kind of.
     pub parent: Option<String>,
+    /// The error of Python that it is a kind of by itself.
+    pub above: Option<&'static str>,
     pub consts: Vec<Const>,
     pub fields: Vec<Param>,
     /// What makes one, if the class says that itself.

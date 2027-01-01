@@ -82,6 +82,8 @@ fetched first, as in `team.lead.hp`. Keep a loop over many objects in Carnelian,
 ## Errors
 
 An exported error becomes a Python exception with the same fields. The original error is its `__cause__`.
+After `class BadCount(ValueError):`, Python catches it with `except ValueError`, too. This also works for `TypeError`,
+`IndexError` and `RuntimeError`, and for errors below yours.
 For standard library errors, write `raise` on the function and leave the error out of `export`.
 Python catches bad input (`ParseError`, `CsvError`, `JsonError` and other format errors) as `ValueError`.
 File, network and process errors become `OSError`; a process timeout becomes `TimeoutError`.
