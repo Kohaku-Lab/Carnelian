@@ -17,6 +17,9 @@ pub const STANDARD: &str = "std";
 /// A Rust failure with no error object, as in `Result<T, ()>`.
 pub const UNIT_ERROR: &str = "()";
 
+/// A Rust failure whose payload the handler does not need to name or keep.
+pub const IGNORED_ERROR: &str = "_::Ignored";
+
 /// The unnamed `Box<dyn Any + Send + 'static>` in the result of a thread.
 pub const PANIC_ERROR: &str = "Box<dyn_Any+Send>";
 

@@ -17,12 +17,19 @@ pub struct Written<'a> {
     pub finally: &'a [tree::Stmt],
 }
 
+/// A raise can report the current error as its cause even without naming it.
+fn uses_error(line: &tree::Stmt) -> bool {
+    matches!(line.kind, tree::StmtKind::Raise { .. })
+        || line.blocks().into_iter().flatten().any(uses_error)
+}
+
 impl Checker {
     /// Start a protected region and record the state where its calls can fail.
     pub fn start_try(
         &mut self,
         catches: Vec<String>,
         catches_all: bool,
+        ignores_error: bool,
         has_finally: bool,
     ) -> usize {
         self.number_of_tries += 1;
@@ -31,6 +38,7 @@ impl Checker {
             number,
             catches,
             catches_all,
+            ignores_error,
             is_open: true,
             has_finally,
 
@@ -48,7 +56,12 @@ impl Checker {
     /// `try:` with all that belongs to it.
     pub fn trying(&mut self, one: &Written) -> StmtKind {
         let (catches, catches_all) = self.catches(one.handlers);
-        let number = self.start_try(catches, catches_all, !one.finally.is_empty());
+        let ignores = one.handlers.iter().any(|h| {
+            h.name.is_none()
+                && h.errors.iter().any(|e| e.text == EVERY)
+                && !h.body.iter().any(uses_error)
+        });
+        let number = self.start_try(catches, catches_all, ignores, !one.finally.is_empty());
         let start = self.state.clone();
 
         // The way without an error.
