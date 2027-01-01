@@ -19,6 +19,10 @@ pub fn of_operator(op: Op, left: &Type, gives: &Type) -> Option<Contract> {
         (Type::Bytes, _) if op == Op::Multiply => "{0}.repeat({1:times})",
         (Type::List(_), _) if op == Op::Multiply => return Some(joined("crn::repeat({0}, {1})")),
 
+        (Type::Sized(Size::I32), Type::Sized(Size::I32)) if op == Op::Add => {
+            "crn::fit::<i32>(i64::from({0}) + i64::from({1}), {line})"
+        }
+        (Type::Sized(Size::F32), Type::Sized(Size::F32)) if op == Op::Add => "{0} + {1}",
         (_, Type::Sized(Size::F32)) => single(op, left)?,
         (Type::Int, Type::Int) => of_ints(op)?,
         (Type::Int, _) if op == Op::Divide => "crn::divide_ints({0}, {1}, {line})",

@@ -77,8 +77,14 @@ impl Checker {
                 return self.fits(list, ty, &name.text);
             }
 
+            let numbers = self.numbers;
             self.expected(&arg.value, ty, |given| {
-                format!("`{}` takes {ty} here, and this is {given}", name.text)
+                format!(
+                    "`{}` takes {} here, and this is {}",
+                    name.text,
+                    numbers.shown(ty),
+                    numbers.shown(given)
+                )
             })
         });
         Some(checked.collect())

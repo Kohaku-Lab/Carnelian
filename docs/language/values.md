@@ -79,6 +79,8 @@ For example, `carnelian run --float f64 sample.crn` keeps the project's choice o
 Unqualified annotations, ordinary literals and local calculations use those widths. With `i32`, a result
 outside its range stops at that operation, even if a later subtraction would fit. With `f32`, each
 floating result rounds before the next operation: `(16777216.0 + 1.0) - 16777216.0` gives `0.0`.
+`sum` checks each integer addition and rounds each single-precision addition, including when given a
+starting value. A wider operand keeps its width through intermediate names, calls and containers.
 A literal assigned directly to a specified width uses that width. Explicit `i64` and `f64` always mean
 64 bits. Use explicit widths for an interface or data format that must not change with the project.
 The standard library keeps its own widths; changing the defaults can change the Rust signature and

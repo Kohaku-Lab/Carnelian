@@ -110,7 +110,6 @@ impl Checker {
         key: &(Option<String>, String),
         param: &Param,
         choice: &mut Choice,
-
         arg: &tree::Expr,
     ) -> Expr {
         if matches!(arg.kind, tree::ExprKind::Generator(_)) && matches!(param.ty, Type::List(_)) {
@@ -142,7 +141,9 @@ impl Checker {
             });
         }
 
+        let numbers = self.numbers;
         let checked = choice.input.as_ref().is_some_and(|e| e.span == arg.span);
+
         let value = match choice.knows(&wanted) && !checked {
             true => self.expected_argument(arg, &wanted, param.is_view, |given| {
                 if param.mode == Mode::Mutable && *given == Type::Str
@@ -150,7 +151,7 @@ impl Checker {
                     let name = arg.name().unwrap_or("body");
                     return format!("a str cannot change; use `from rust.std.string import String`, `{name} = String()`, then `str({name})` to read it");
                 }
-                format!("`{}` is {wanted}, and this is {given}", param.name)
+                numbers.mismatch(&param.name, &wanted, given)
             }),
             false => self.telling(param, wanted, choice, arg),
         };
@@ -176,7 +177,7 @@ impl Checker {
 
         let value = self.fit(value, &wanted);
         if !wanted.takes(&value.ty) {
-            let message = format!("`{}` is {wanted}, and this is {}", param.name, value.ty);
+            let message = self.numbers.mismatch(&param.name, &wanted, &value.ty);
             self.wrong(Kind::Type, value.span, message);
         }
         value

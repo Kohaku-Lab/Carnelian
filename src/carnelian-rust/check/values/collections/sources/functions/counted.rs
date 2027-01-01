@@ -7,6 +7,18 @@ use crate::program::{Expr, ExprKind, Source};
 use crate::syntax::{tree, write_value};
 use crate::types::Type;
 
+/// A literal zero stays zero through integer width and bigint conversions.
+fn zero(value: &Expr) -> bool {
+    match &value.kind {
+        ExprKind::Int(0) => true,
+        ExprKind::Narrowed(one) | ExprKind::Widened(one) => zero(one),
+        ExprKind::Builtin { function: crate::types::builtins::Function::BigInt, args } => {
+            matches!(args.as_slice(), [one] if zero(one))
+        }
+        _ => false,
+    }
+}
+
 impl Checker {
     /// `range(to)`, `range(from, to)` or `range(from, to, step)`.
     pub(in crate::check::values::collections::sources) fn range(
@@ -30,7 +42,7 @@ impl Checker {
         }
 
         let step = (numbers.len() == 3).then(|| numbers.remove(2));
-        if matches!(step, Some(Expr { kind: ExprKind::Int(0), .. })) {
+        if step.as_ref().is_some_and(zero) {
             self.wrong(Kind::Type, call.span, "with steps of 0 this never ends");
         }
         let from = (numbers.len() == 2)

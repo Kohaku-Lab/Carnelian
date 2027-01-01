@@ -109,8 +109,14 @@ impl Checker {
         let message = if value.ty == Type::None && *wanted != Type::Broken {
             "this gives nothing, and a list holds values".to_owned()
         } else if !wanted.takes(&value.ty) {
+            let numbers = self.numbers;
+
             self.differs(&value, wanted, |given| {
-                format!("the list holds {wanted}, and this is {given}")
+                format!(
+                    "the list holds {}, and this is {}",
+                    numbers.shown(wanted),
+                    numbers.shown(given)
+                )
             });
             return self.broken_at(value.span);
         } else {

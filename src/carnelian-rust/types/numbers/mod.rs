@@ -75,6 +75,38 @@ impl Numbers {
         }
     }
 
+    /// Whether an ordinary sum can require rounding or checking at each 32-bit step.
+    pub fn narrow(self) -> bool {
+        self.int == Some(Integers::I32) || self.float == Some(Floats::F32)
+    }
+
+    /// A calculation is at least as wide as the project and each operand of its kind.
+    /// Machine words are always 64 bits, even after a value has acquired a name.
+    pub fn working<'a>(self, result: &Type, inputs: impl IntoIterator<Item = &'a Type>) -> Type {
+        let mut work = match result {
+            Type::Int => self.integer(),
+            Type::Float => self.floating(),
+            _ => return result.clone(),
+        };
+        for operand in inputs {
+            let ty = match operand {
+                Type::List(item) => item.as_ref(),
+                ty => ty,
+            };
+
+            match (result, ty) {
+                (Type::Int, Type::BigInt) => return Type::BigInt,
+                (
+                    Type::Int,
+                    Type::Int | Type::Sized(Size::I64 | Size::U32 | Size::U64 | Size::Usize),
+                ) if work != Type::BigInt => work = Type::Int,
+                (Type::Float, Type::Float | Type::Sized(Size::F64)) => return Type::Float,
+                _ => {}
+            }
+        }
+        work
+    }
+
     /// The concrete type of a builtin spelling at its declaration site.
     pub fn named(self, name: &str) -> Option<Type> {
         match name {
@@ -82,6 +114,30 @@ impl Numbers {
             "float" => Some(self.floating()),
             _ => Type::named(name),
         }
+    }
+
+    /// Types in messages use the source spelling of the active defaults. Native words in
+    /// imported signatures stay explicit, also inside collections and callbacks.
+    pub fn shown(self, ty: &Type) -> String {
+        if !self.narrow() && self.int != Some(Integers::Big) {
+            return ty.to_string();
+        }
+        let int = self.integer();
+        let float = self.floating();
+
+        ty.mapped(&mut |part| match part {
+            Type::Int if int != Type::Int => Type::Sized(Size::I64),
+            Type::Float if float != Type::Float => Type::Sized(Size::F64),
+            other if other == int => Type::Int,
+            other if other == float => Type::Float,
+            other => other,
+        })
+        .to_string()
+    }
+
+    /// A number or container mismatch in the source project's vocabulary.
+    pub fn mismatch(self, name: &str, wanted: &Type, given: &Type) -> String {
+        format!("`{name}` is {}, and this is {}", self.shown(wanted), self.shown(given))
     }
 
     /// The two widths in a form suitable for diagnostics and generated files.

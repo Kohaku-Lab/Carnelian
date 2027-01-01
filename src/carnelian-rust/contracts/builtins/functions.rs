@@ -26,6 +26,9 @@ pub fn of_function(function: Function, first: &Type, arity: usize, gives: &Type)
         }
         Function::IsInstance => Contract::of("{0:is}"),
 
+        Function::Round if *first == Type::Float && *gives == Type::BigInt => Contract::of(
+            "crn::big_result(carnelian_std::bigint::number(f64::round_ties_even({0})), {line})",
+        ),
         Function::Abs | Function::Round | Function::Sum | Function::Divmod | Function::Pow => {
             of_numbers(function, first, arity)
         }

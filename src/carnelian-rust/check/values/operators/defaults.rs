@@ -4,6 +4,7 @@ use super::storage::at_width;
 use crate::check::checker::Checker;
 use crate::check::values::{as_it_is, fitted, widened};
 use crate::program::{Expr, ExprKind, Op};
+use crate::source::Span;
 use crate::types::builtins::{Function, Method};
 use crate::types::{Floats, Integers, Size, Type};
 
@@ -45,48 +46,111 @@ impl Checker {
     }
 
     /// An implicit zero for a range or an enumeration.
-    pub fn counting_start(&self, ty: &Type, span: crate::source::Span) -> Option<Expr> {
+    pub fn counting_start(&self, ty: &Type, span: Span) -> Option<Expr> {
         let zero = Expr { kind: ExprKind::Int(0), ty: Type::Int, span };
         (*ty != Type::Int).then(|| fitted(zero, ty))
     }
 
-    /// The source result before it goes into a field, argument or enclosing calculation.
-    pub(in crate::check) fn numeric_result(&mut self, value: Expr, wanted: Option<&Type>) -> Expr {
-        if !matches!(value.ty, Type::Int | Type::Float) {
-            return value;
+    /// The two types before a numeric operation introduces any temporary conversions.
+    pub fn input_types(&self, a: &Expr, b: &Expr) -> [Type; 2] {
+        [stored_type(a).clone(), stored_type(b).clone()]
+    }
+
+    /// A calculation with its precision fixed before a surrounding expression can read it.
+    pub fn arithmetic(&mut self, op: Op, a: Expr, b: Expr, span: Span) -> (ExprKind, Type) {
+        if !self.numbers.narrow() {
+            return self.calculated(op, a, b, span);
         }
-        let chosen = match value.ty {
-            Type::Int => self.numbers.integer(),
-            _ => self.numbers.floating(),
-        };
-        if chosen == value.ty || !produces_number(&value, wanted) {
-            return value;
+        let types = self.input_types(&a, &b);
+        let (kind, ty) = self.calculated(op, a, b, span);
+        if !matches!(kind, ExprKind::Arithmetic { .. }) {
+            return (kind, ty);
         }
 
+        let count = ty == Type::Int && matches!(op, Op::Left | Op::Right | Op::Power);
+        let inputs = if count { &types[..1] } else { &types[..] };
+        let made = self.worked(Expr { kind, ty, span }, inputs);
+        (made.kind, made.ty)
+    }
+
+    /// A checked integral step or a floating-point step rounded to its own precision.
+    pub fn worked(&self, value: Expr, inputs: &[Type]) -> Expr {
+        let ty = self.numbers.working(&value.ty, inputs.iter());
+        if ty == value.ty {
+            return value;
+        }
+        match ty {
+            Type::Sized(Size::F32) => Expr { ty, ..value },
+            Type::Sized(size) => at_width(value, size),
+            _ => value,
+        }
+    }
+
+    /// The concrete type given by a literal, scalar builtin or unary operator.
+    pub(in crate::check) fn numeric_result(&mut self, value: Expr, wanted: Option<&Type>) -> Expr {
+        if !matches!(value.ty, Type::Int | Type::Float) {
+            return self.native_width(value, wanted);
+        }
+        let chosen = match &value.kind {
+            ExprKind::Negate(one) => self.numbers.working(&value.ty, [stored_type(one)]),
+            ExprKind::Builtin { function, args } => self.builtin_width(*function, args, &value.ty),
+            _ if unqualified(&value, wanted) => self.numbers.working(&value.ty, []),
+            _ => value.ty.clone(),
+        };
+
+        if chosen == value.ty {
+            return self.native_width(value, wanted);
+        }
         match chosen {
+            Type::BigInt if rounded_float(&value) => Expr { ty: chosen, ..value },
             Type::BigInt => fitted(value, &Type::BigInt),
-            Type::Sized(Size::F32) if matches!(value.kind, ExprKind::Arithmetic { .. }) => {
-                Expr { ty: chosen, ..value }
+            Type::Sized(size) if self.has_room(&value, size) => at_width(value, size),
+            Type::Sized(_) => self.broken_at(value.span),
+            _ => value,
+        }
+    }
+
+    /// A native word produced by wider arithmetic fits an explicitly wide destination.
+    fn native_width(&self, value: Expr, wanted: Option<&Type>) -> Expr {
+        if wanted == Some(&value.ty) {
+            return value;
+        }
+        match (value.ty.widened(), wanted) {
+            (Type::Int, Some(Type::Sized(Size::I64)))
+                if self.numbers.int == Some(Integers::I32) =>
+            {
+                at_width(widened(value), Size::I64)
             }
-            Type::Sized(size) => {
-                if !self.has_room(&value, size) {
-                    return self.broken_at(value.span);
-                }
-                at_width(value, size)
+
+            (Type::Float, Some(Type::Sized(Size::F64)))
+                if self.numbers.float == Some(Floats::F32) =>
+            {
+                at_width(widened(value), Size::F64)
             }
             _ => value,
         }
     }
 
+    /// Precision depends on the values being combined, not on counts, digits or positions.
+    fn builtin_width(&self, function: Function, args: &[Expr], result: &Type) -> Type {
+        use Function::*;
+        let inputs = match function {
+            Len | Ord | Int | Float => &[][..],
+            Round if args.len() == 1 && args[0].ty == Type::Float => &[],
+            Abs | Round => &args[..1],
+            Max | Min | Pow => args,
+            _ => return result.clone(),
+        };
+        self.numbers.working(result, inputs.iter().map(stored_type))
+    }
+
     /// The type inferred for an unannotated name or element keeps its source precision.
     pub fn stored_default(&self, value: Expr) -> Expr {
-        if let ExprKind::Widened(inner) = &value.kind {
-            let typ = &inner.ty;
-            if (*typ == Type::Sized(Size::I32) && self.numbers.int == Some(Integers::I32))
-                || (*typ == Type::Sized(Size::F32) && self.numbers.float == Some(Floats::F32))
-            {
-                return as_it_is(value);
-            }
+        let ty = stored_type(&value);
+        if (*ty == Type::Sized(Size::I32) && self.numbers.int == Some(Integers::I32))
+            || (*ty == Type::Sized(Size::F32) && self.numbers.float == Some(Floats::F32))
+        {
+            return as_it_is(value);
         }
         value
     }
@@ -123,6 +187,14 @@ impl Checker {
     }
 }
 
+/// The source type before the implicit read into a machine register.
+fn stored_type(value: &Expr) -> &Type {
+    match &value.kind {
+        ExprKind::Widened(inner) => &inner.ty,
+        _ => &value.ty,
+    }
+}
+
 /// A numeric conversion with a single input evaluation.
 pub(in crate::check::values) fn converted(value: Expr, function: Function, ty: Type) -> Expr {
     let span = value.span;
@@ -131,39 +203,21 @@ pub(in crate::check::values) fn converted(value: Expr, function: Function, ty: T
 }
 
 /// A declaration from another package already chose its own numeric representation.
-fn produces_number(value: &Expr, wanted: Option<&Type>) -> bool {
+fn unqualified(value: &Expr, wanted: Option<&Type>) -> bool {
     match &value.kind {
         ExprKind::Int(_) | ExprKind::Float(_) => {
             !matches!(wanted, Some(Type::Sized(_) | Type::Int | Type::Float | Type::BigInt))
         }
-        ExprKind::Arithmetic { left, right, .. } => {
-            !wider(left, &value.ty) && !wider(right, &value.ty)
-        }
-        ExprKind::Negate(inner) => !wider(inner, &value.ty),
         ExprKind::Index { of, .. } => of.ty == Type::Bytes,
-
         ExprKind::Method { method, .. } => {
             matches!(method, Method::Count | Method::Find | Method::Index)
-        }
-        ExprKind::Builtin { function, .. } => {
-            use Function::*;
-            matches!(function, Len | Ord | Round | Pow | Sum | Abs | Int | Float | Max | Min)
         }
         _ => false,
     }
 }
 
-/// Explicitly wider operands select wider arithmetic.
-fn wider(value: &Expr, result: &Type) -> bool {
-    let ExprKind::Widened(inner) = &value.kind else {
-        return &value.ty == result
-            && matches!(value.kind, ExprKind::Arithmetic { .. } | ExprKind::Negate(_));
-    };
-    match result {
-        Type::Int => {
-            matches!(inner.ty, Type::Sized(Size::I64 | Size::U32 | Size::U64 | Size::Usize))
-        }
-        Type::Float => inner.ty == Type::Sized(Size::F64),
-        _ => false,
-    }
+/// A float rounded to an unbounded integer must never pass through a machine word.
+fn rounded_float(value: &Expr) -> bool {
+    matches!(&value.kind, ExprKind::Builtin { function: Function::Round, args }
+        if args.len() == 1 && args[0].ty == Type::Float)
 }

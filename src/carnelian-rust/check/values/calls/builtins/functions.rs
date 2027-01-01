@@ -60,8 +60,8 @@ impl Checker {
         call: &tree::Expr,
         wanted: Option<&Type>,
     ) -> (ExprKind, Type) {
-        if function == Function::Sum && args.len() == 2 {
-            return self.seeded_sum(&args[0].value, &args[1].value);
+        if function == Function::Sum && (args.len() == 2 || self.numbers.narrow()) {
+            return self.seeded_sum(&args[0].value, args.get(1).map(|a| &a.value));
         }
 
         let function = if function == Function::Int
@@ -77,7 +77,7 @@ impl Checker {
         match function {
             Function::Pow if args.len() == 3 => self.modular_power(args),
             Function::Pow => {
-                self.calculated(tree::Op::Power, args[0].clone(), args[1].clone(), call.span)
+                self.arithmetic(tree::Op::Power, args[0].clone(), args[1].clone(), call.span)
             }
             Function::Divmod => self.divmod(args[0].clone(), args[1].clone(), call.span, wanted),
             Function::Min | Function::Max => self.best(function, args, call),
@@ -87,8 +87,7 @@ impl Checker {
 
     /// The values that a function gets, of which one that is gone through is a list.
     fn given_to(&mut self, function: Function, args: &[tree::Arg]) -> Vec<Expr> {
-        let takes_list = function == Function::Bytes
-            || (matches!(function, Function::Min | Function::Max) && args.len() == 1);
+        let takes_list = matches!(function, Function::Min | Function::Max) && args.len() == 1;
 
         let mut given = Vec::new();
         for (i, arg) in args.iter().enumerate() {

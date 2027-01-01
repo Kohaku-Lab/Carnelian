@@ -89,15 +89,33 @@ impl Checker {
         Some(self.every_item(source, &part, input.span))
     }
 
-    /// A sum with a starting value uses the common numeric type of that value and each item.
+    /// The seed and each element of a running sum have the accumulator's width.
+    fn summand(value: Expr, result: &Type) -> Expr {
+        let Type::Sized(width) = result else { return value };
+        let value = as_it_is(value);
+        if value.ty == *result {
+            value
+        } else {
+            at_width(widened(value), *width)
+        }
+    }
+
+    /// A sum uses the common numeric type of its seed and each item.
     pub(super) fn seeded_sum(
         &mut self,
         input: &tree::Expr,
-        start: &tree::Expr,
+        start: Option<&tree::Expr>,
     ) -> (ExprKind, Type) {
         let empty = matches!(&input.kind, tree::ExprKind::List(items) if items.is_empty());
         let items = (!empty).then(|| self.input_items(input));
-        let start = widened(self.value(start));
+        let start = match start {
+            Some(value) => widened(self.value(value)),
+            None => {
+                let zero = Expr { kind: ExprKind::Int(0), ty: Type::Int, span: input.span };
+                widened(self.fit(zero, &self.numbers.integer()))
+            }
+        };
+
         if !start.ty.is_number() {
             self.wrong(Kind::Type, start.span, "the starting value of `sum` must be a number");
             return self.broken();
@@ -109,12 +127,17 @@ impl Checker {
             self.wrong(Kind::Type, item.span, "`sum` adds numbers");
             return self.broken();
         }
+        let inputs = self.input_types(&start, &item);
         let (kind, ty) = self.calculated(Op::Add, start, item, input.span);
         let ExprKind::Arithmetic { left, right, .. } = kind else { return self.broken() };
-        let made = Comprehension { together: false, each, element: *right };
+
+        let ty = self.numbers.working(&ty, &inputs);
+        let element = Self::summand(*right, &ty);
+        let seed = Self::summand(*left, &ty);
+        let made = Comprehension { together: false, each, element };
         let list = Type::List(Box::new(ty.clone()));
         let kind = ExprKind::Comprehension(Box::new(made));
-        let args = vec![Expr { kind, ty: list, span: input.span }, *left];
+        let args = vec![Expr { kind, ty: list, span: input.span }, seed];
         (ExprKind::Builtin { function: Function::Sum, args }, ty)
     }
 
@@ -162,6 +185,7 @@ impl Checker {
             }
         }
 
+        let inputs = self.input_types(&a, &b);
         let width = pair_width(&a, &b, wanted);
         self.once("dividend", a, |checker, a| {
             let (kind, ty) = checker.once("divisor", b, |checker, b| {
@@ -170,7 +194,7 @@ impl Checker {
                     let value = Expr { kind, ty, span };
                     match width {
                         Some(size) => at_width(value, size),
-                        None => checker.numeric_result(value, None),
+                        None => checker.worked(value, &inputs),
                     }
                 });
 

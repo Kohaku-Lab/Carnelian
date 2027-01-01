@@ -271,8 +271,8 @@ impl Checker {
 
         let is_rebind = self.type_of_name(name).is_some();
         let before = self.found.len();
-        let value = self
-            .expected(value, wanted, |given| format!("`{name}` is {wanted}, and this is {given}"));
+        let numbers = self.numbers;
+        let value = self.expected(value, wanted, |given| numbers.mismatch(name, wanted, given));
 
         if is_rebind && self.found.len() == before + 1 {
             if let Some(last) = self.found.last_mut() {

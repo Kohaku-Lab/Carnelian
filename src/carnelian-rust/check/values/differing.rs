@@ -76,7 +76,8 @@ impl Checker {
     fn other_number(&mut self, value: &Expr, wanted: &Type, message: String) {
         match (wanted, &value.ty) {
             (Type::Int, Type::BigInt) => {
-                self.wrong_type(value.span, message, "convert explicitly", "int(...)".to_owned());
+                let convert = format!("{}(...)", self.numbers.shown(wanted));
+                self.wrong_type(value.span, message, "convert explicitly", convert);
             }
 
             (Type::Sized(size), _) if value.ty.is_number() => {

@@ -43,7 +43,7 @@ impl Checker {
             self.wrong_type(span, msg, "use an f-string instead", "f\"...\"".to_owned());
             return self.broken();
         }
-        self.calculated(op, left, right, span)
+        self.arithmetic(op, left, right, span)
     }
 
     /// The result of an operator. An int beside a float becomes one.

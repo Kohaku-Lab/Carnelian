@@ -83,6 +83,7 @@ impl Checker {
             return self.broken();
         }
         let mask = Expr { kind: ExprKind::Int(-1), ty: Type::Int, span };
-        self.calculated(tree::Op::Differ, inner, mask, span)
+        let mask = crate::check::values::fitted(mask, &self.numbers.integer());
+        self.arithmetic(tree::Op::Differ, inner, mask, span)
     }
 }
