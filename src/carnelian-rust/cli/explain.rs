@@ -76,6 +76,16 @@ fn outgoing(lines: &[Stmt], types: &mut BTreeSet<String>) {
     }
 }
 
+/// The argument transport chosen for each worker, without guessing from Rust text.
+fn workers(module: &Module, file: &SourceFile, to: &mut Streams) -> io::Result<()> {
+    for (span, message) in &module.jobs {
+        let (origin, at) = module.resolve_span(*span, file);
+        let line = origin.place(at.start).line;
+        writeln!(to.out, "{}:{line}: {message}", origin.name)?;
+    }
+    Ok(())
+}
+
 /// Tells of every copy and linear text scan in the files, and how many there are.
 pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
     let (mut worst, mut all, mut repeated, mut asked, mut scans) = (DONE, 0, 0, 0, 0);
@@ -98,6 +108,7 @@ pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
         for error in errors {
             writeln!(to.out, "{error}")?;
         }
+        workers(&module, &file, to)?;
 
         let mut notes: Vec<(usize, &SourceFile, Diagnostic)> = module
             .copies

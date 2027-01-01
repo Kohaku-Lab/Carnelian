@@ -182,7 +182,7 @@ impl Writer {
 
         let from = if received && !unpack { self.hands_over(from) } else { from };
         for (at, (one, ty)) in names.iter().zip(types).enumerate() {
-            let take = received && endpoints(&ty);
+            let take = received && endpoints(&ty) || matches!(ty, Type::Own(_));
             let part = self.part(from, Link::Part(at), ty);
             if take && self.endpoint(one, part) {
                 continue;

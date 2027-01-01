@@ -130,6 +130,8 @@ pub struct Module {
     pub copies: Vec<Copy>,
     /// Text indices that walk UTF-8 characters from the start.
     pub scans: Vec<Scan>,
+    /// Decisions about the data crossing a thread boundary.
+    pub jobs: Vec<(Span, String)>,
     pub clones: usize,
     /// Shifted span ranges for code copied from ancestor classes in other files.
     pub copied: Vec<CopiedSpan>,

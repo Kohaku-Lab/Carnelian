@@ -17,6 +17,8 @@ pub struct Work {
     pub(super) expected: Option<Span>,
     pub(super) pending: BTreeMap<usize, Span>,
     names: HashMap<VarId, usize>,
+    /// The handle being awaited, by the launch expression that owns its inputs.
+    pub(super) handles: HashMap<usize, (VarId, bool)>,
     pub(super) windows: HashMap<usize, usize>,
 }
 
@@ -38,6 +40,17 @@ impl Work {
 
     /// Which adapter a binding holds, including a transfer to another name.
     pub fn remember(&mut self, var: VarId, value: &Expr) {
+        if let ExprKind::Rust(call) = &value.kind {
+            if let (crate::program::RustName::Path(path), [task]) = (&call.name, &call.args[..]) {
+                match path.as_str() {
+                    "std::thread::spawn" | "tokio::task::spawn" | "tokio::spawn" => {
+                        self.handles.insert(task.span.start, (var, path.starts_with("tokio::")));
+                    }
+                    _ => {}
+                }
+            }
+        }
+
         if let Some(id) = self.origin(value) {
             if let ExprKind::Local(source) = value.kind {
                 self.names.remove(&source);

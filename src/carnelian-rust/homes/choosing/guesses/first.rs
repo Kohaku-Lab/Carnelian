@@ -33,6 +33,9 @@ impl Deciding<'_> {
     fn guess(&self, slot: Slot, is_object: bool) -> Kind {
         let kept = &self.body.slots[slot];
         let plain = if is_object { Kind::Shared } else { Kind::Value };
+        if kept.kind == Holds::Reading {
+            return Kind::View(Layer::Data);
+        }
         if kept.kind != Holds::Value || kept.is_own {
             return Kind::Own;
         }

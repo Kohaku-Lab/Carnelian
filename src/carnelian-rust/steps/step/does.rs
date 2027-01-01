@@ -51,7 +51,7 @@ pub enum Does {
     /// The same for one that has to be waited for. Others may run meanwhile, so nothing is held.
     Await(Box<Does>),
     /// A prepared async call handed to a Rust consumer before polling it.
-    Deferred(Box<Does>, Vec<(usize, bool)>),
+    Deferred(Box<Does>, Vec<(usize, bool)>, Vec<usize>),
     /// Makes an object the way its class says. It says itself what the fields at `left_out` are.
     New {
         class: String,
@@ -63,6 +63,14 @@ pub enum Does {
     Crate(Box<RustCall>),
     Iterate(Iteration),
     Builtin(Function),
+    /// The first worker and caller start sharing an immutable owner.
+    SharedOwner,
+    /// A private pointer to the same immutable contents.
+    AnotherReader,
+    /// The data behind a reader's pointer, borrowed for its lifetime.
+    ReadShared,
+    /// The caller's data after every reader has exited.
+    AfterReaders,
     /// The number returned by `__hash__`, with the reserved value -1 replaced.
     HashOwn,
     /// A method of the language. What it belongs to comes first.

@@ -103,7 +103,7 @@ impl Plain<'_> {
 
     /// A call through a handle or on the object's data.
     pub(super) fn method(&mut self, line: &Line, does: &Does, args: &[Slot]) -> Expr {
-        let Does::Method { class, name, types, open, .. } = does else {
+        let Does::Method { class, name, types, open, changes, .. } = does else {
             return self.no_rust("this method");
         };
 
@@ -129,8 +129,14 @@ impl Plain<'_> {
             let values = self.arguments(line, args, open, 1);
             return self.projected_method(args[0], &(name + &in_brackets(types)), values);
         }
-        if self.is_in_enum(args[0]) || self.stands(args[0]) {
-            let me = self.place_of(args[0]);
+        let owned = self.body.slots[args[0]].kind == crate::steps::Kind::WorkerRecord;
+        if owned || self.is_in_enum(args[0]) || self.stands(args[0]) {
+            let me = if owned && changes.contains(&0) {
+                let data = Expr::BorrowMut(Box::new(self.name(args[0])));
+                Expr::call("carnelian_std::own::LentMut::new", data).borrow()
+            } else {
+                self.at_hand_or_lent(args[0])
+            };
             let args = self.arguments(line, args, open, 1);
             let function = format!("{}::{name}", layout::data_of(self.program, class));
             return Expr::Call { function, args: std::iter::once(me).chain(args).collect() };

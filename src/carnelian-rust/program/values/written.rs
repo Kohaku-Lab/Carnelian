@@ -17,6 +17,7 @@ impl Expr {
 
             ExprKind::Call { function, types, is_told, .. } => ExprKind::Call {
                 function: name(function),
+                returned: Vec::new(),
                 types: types.iter().map(ty).collect(),
                 is_told: *is_told,
                 is_async: false,

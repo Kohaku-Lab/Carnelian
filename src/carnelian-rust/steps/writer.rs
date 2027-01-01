@@ -28,6 +28,7 @@ pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
 /// The same. With `cells`, a view of a dict that may have its values right in it goes through its keys.
 pub fn for_views(function: &Function, cells: bool) -> Result<Body, Vec<Missing>> {
     let mut writer = Writer::new(&function.vars, function.span, cells);
+    writer.shared.calls.clone_from(&function.worker_calls);
     writer.late = super::closures::late(function);
     writer.rebound = super::closures::rebound(function);
     writer.gives_own = own_result(&function.gives_own);
@@ -47,6 +48,7 @@ pub fn for_views(function: &Function, cells: bool) -> Result<Body, Vec<Missing>>
 pub struct Writer {
     pub slots: Vec<Kept>,
     pub cells: bool,
+    pub(super) shared: super::statements::readers::Sharing,
     /// Extra arguments read when a local function is called.
     pub late: BTreeMap<Slot, Vec<Slot>>,
     pub direct: BTreeSet<Slot>,
@@ -97,6 +99,7 @@ impl Writer {
         Self {
             slots: slots.collect(),
             cells,
+            shared: super::statements::readers::Sharing::new(vars),
             late: BTreeMap::new(),
             direct: vars.iter().enumerate().filter_map(|(i, v)| v.direct.then_some(i)).collect(),
             same: BTreeMap::new(),
@@ -249,6 +252,7 @@ impl Writer {
         // Nobody gets to what stands behind a line that always leaves.
         let is_left = self.lines.last().is_some_and(|line| ends(std::slice::from_ref(line)));
         if !is_left {
+            self.shared.redirect(&mut step, self.span);
             self.lines.push(Line { number: 0, step, span: self.span });
         }
     }
@@ -290,11 +294,5 @@ impl Writer {
     /// Goes on somewhere else.
     pub fn leave(&mut self, to: Way, with: Option<Slot>) {
         self.push(Step::Leave { to, with });
-    }
-
-    /// Goes on somewhere else unless `on` holds.
-    pub fn unless(&mut self, on: Slot, to: Way) {
-        let no = self.block(|writer| writer.leave(to, None));
-        self.push(Step::Choose { on, yes: Vec::new(), no });
     }
 }

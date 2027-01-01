@@ -38,7 +38,7 @@ impl Plain<'_> {
         let made = self.call(line, does, args, into);
         match does {
             Does::Await(_) => made.awaited(),
-            Does::Deferred(_, held) => self.deferred(made, args, held),
+            Does::Deferred(_, held, returned) => self.deferred(made, args, held, returned),
             _ => made,
         }
     }
@@ -138,7 +138,9 @@ impl Plain<'_> {
     /// Whether a slot has a class's object that may stand right in something else.
     pub(super) fn stands(&self, slot: Slot) -> bool {
         let is_part = self.homes.kinds[slot] == Home::Item || self.homes.guests[slot];
-        (is_part || self.anywhere[slot]) && matches!(self.body.slots[slot].ty, Type::Class(..))
+        let reading = self.body.slots[slot].kind == crate::steps::Kind::Reading;
+        (reading || is_part || self.anywhere[slot])
+            && matches!(self.body.slots[slot].ty, Type::Class(..))
     }
 
     /// A thing that goes from one who has it to another, or that is lent.

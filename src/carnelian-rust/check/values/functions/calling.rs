@@ -126,6 +126,7 @@ impl Checker {
 
             let kind = ExprKind::Call {
                 is_async: false,
+                returned: Vec::new(),
                 function,
                 types,
                 is_told: true,

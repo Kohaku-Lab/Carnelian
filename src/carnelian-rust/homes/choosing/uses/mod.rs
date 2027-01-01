@@ -209,9 +209,9 @@ impl Uses {
 
                 for (at, &arg) in args.iter().enumerate() {
                     let generic = at.checked_sub(skip).is_some_and(|i| open.contains(&i));
-                    let want =
-                        given(body, arg, views.contains(&at), changes.contains(&at), generic);
-                    self.wants.push((arg, want));
+                    let data = body.slots[arg].kind == crate::steps::Kind::WorkerRecord;
+                    let view = views.contains(&at) || data && at < skip;
+                    self.wants.push((arg, given(body, arg, view, changes.contains(&at), generic)));
                 }
                 From::Anyone
             }

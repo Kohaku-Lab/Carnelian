@@ -17,11 +17,42 @@ The arguments are evaluated before handing the work to Tokio. A task must handle
 errors so that the wait has only `JoinError` to report. Do not put a `finally` that must run
 on cancellation around a wait in a spawned function: Tokio can drop the work when aborted.
 
-A task can take a list, dictionary or set of plain data. For `spawn(count(words))`, write
-`async def count(words: own list[str]) -> int:`. A local async function or a `thread.spawn`
-lambda that uses `words` takes it when you start the job. If another name still holds the list,
-give the job a separate list with `words.copy()` first. For records, `list[own Player]` keeps
-the data in the list instead of sharing the players with the calling thread.
+A worker can take a local list of plain data, or a record whose fields are plain data. A direct
+call such as `spawn(count(words))` can use `async def count(words: list[str]) -> int:`. A worker
+that changes a list still needs `mutable`. If another name or container holds the list, give the
+worker a separate list with `words.copy()` instead. Items must also be safe to send: `list[own Player]`
+keeps the data in the list instead of sharing the players with the calling thread.
+
+```python
+from rust.std.thread import spawn
+
+
+def record(mutable xs: list[int]) -> int:
+    xs.append(7)
+    return len(xs)
+
+
+def main():
+    xs = [2, 3]
+    job = spawn(lambda: record(xs))
+    n = job.join() or stop
+    print(n, xs)  # 3 [2, 3, 7]
+```
+
+The worker takes `xs` when it starts. The successful join brings the list back with the result,
+without copying its contents or locking it. With Tokio, use `n = await job or stop`. Keep the start
+and wait in the same block and assign the result directly. You cannot use `xs` while a worker
+can change it. A cancelled or panicking worker cannot return it. A function that takes an explicit `own`
+argument keeps it; the caller does not get it back.
+
+If everyone only reads the data, the caller and several tasks can use it at once. For example,
+`job = spawn(lambda: len(words))` can run alongside `print(words)`. This also works with a
+record's read-only methods. Wait for **all** readers before changing the data. A list stored
+inside a record or a record with opaque crate fields cannot use this path. `carnelian explain`
+names the readers and the `Arc` allocation they share. Only the handles are copied.
+
+If the work can raise, handle the error in the worker with `try` or `fallback`, or use a
+[`together` block](../language/async.md#independent-calls).
 
 A `futures_util` stream mapper can return an async call directly if the stream goes to
 `buffered(n)`. This starts at most `n` jobs at once and yields results in input order. Use a

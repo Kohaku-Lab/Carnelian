@@ -55,6 +55,10 @@ pub enum Kind {
     Walk,
     /// The temporary option that transfers a pointer out of a consuming cursor.
     Yielded,
+    /// A view borrowed from a handle shared between workers.
+    Reading,
+    /// A record that moved to a worker with its data rather than a local handle.
+    WorkerRecord,
 }
 
 /// A step, and the part of the program that it comes from.

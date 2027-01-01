@@ -191,9 +191,59 @@ def test_collections_travel_with_the_worker(folder: Path):
     assert not result.stderr and result.stdout.splitlines() == ["2", "2", "5"]
 
 
+def test_await_recovers_an_owner(folder: Path):
+    """A task may borrow its own inputs and give them back only on a successful wait."""
+    source = folder / "main.crn"
+    text = """from rust.tokio import spawn
+from rust.tokio.task import yield_now
+
+
+async def add(mutable xs: list[int]) -> int:
+    await yield_now()
+    xs.append(7)
+    return len(xs)
+
+
+async def total(xs: list[int]) -> int:
+    return sum(xs)
+
+
+async def main():
+    xs = [2, 3]
+    job = spawn(add(xs))
+    n = await job or stop
+    second = spawn(total(xs))
+    third = spawn(total(xs))
+    print(xs)
+    s = await second or stop
+    t = await third or stop
+    xs.append(8)
+    print(n, s, t, xs)
+"""
+    source.write_text(text, encoding="utf-8")
+    with (folder / "Cargo.toml").open("a", encoding="utf-8") as manifest:
+        manifest.write(f'\n[dependencies.carnelian-std]\npath = "{LIBRARY}"\n')
+    (folder / "made.rs").write_text(to_rust(source), encoding="utf-8")
+    target = cargo_build(folder, "--offline", "--bins")
+    name = "future-name.exe" if os.name == "nt" else "future-name"
+    result = subprocess.run([target / name], text=True, capture_output=True, timeout=10, check=True)
+    assert not result.stderr and result.stdout.splitlines() == ["[2, 3, 7]", "3 12 12 [2, 3, 7, 8]"]
+    refused(folder, text.replace("    t =", "    xs.append(0)\n    t ="), "wait for `third`")
+    refused(folder, text.replace("    n =", "    print(xs)\n    n ="), "await job")
+    cancelled = text.split("    n =")[0] + "    job.abort()\n    print(xs)\n"
+    refused(folder, cancelled, "given to a task")
+    worker = text.replace("async def add", "class Failed(Exception):\n    pass\n\n\nasync def add")
+    worker = worker.replace("-> int:", "-> int raise Failed:", 1)
+    worker = worker.replace("    return len(xs)", "    raise Failed()")
+    refused(folder, worker, "`try` or `fallback`, or use `together`")
+
+
 def test_other_collection_owners(folder: Path):
     """Aliases include stored callbacks and items held by other collections."""
-    refused(folder, WORDS.replace("own ", ""), "on line 4 write `words: own list[str]`")
+    borrowed = WORDS.replace("own ", "").replace(
+        "    print(await job or stop)", '    words.append("x")'
+    )
+    refused(folder, borrowed, "wait for `job`")
     refused(folder, WORDS + "    print(words)\n", "given to a task on line 10")
     for alias in ["words", "[words]", "[words].copy()", "lambda: len(words)"]:
         program = WORDS.replace("    job =", f"    other = {alias}\n    job =")

@@ -150,6 +150,8 @@ pub enum ExprKind {
     /// A call of a function of this module.
     Call {
         is_async: bool,
+        /// Borrowed inputs that travel back alongside a spawned call's successful result.
+        returned: Vec<usize>,
         function: String,
         /// What its open types are, and whether its arguments tell that.
         types: Vec<Type>,

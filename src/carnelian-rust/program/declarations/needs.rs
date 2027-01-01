@@ -205,7 +205,7 @@ pub fn handed(program: &Program) -> BTreeSet<Type> {
 /// The same, with those that it lends from there.
 pub fn placed(program: &Program) -> BTreeSet<Type> {
     let vars = program.all_functions().flat_map(|(function, _)| &function.vars);
-    let lent = vars.filter(|var| var.is_view && matches!(var.ty, Type::Class(..)));
+    let lent = vars.filter(|var| (var.is_view || var.crosses) && matches!(var.ty, Type::Class(..)));
     let lent: Vec<_> = lent.map(|var| var.ty.clone()).collect();
 
     // What may be missing is handed on as itself where it is there.

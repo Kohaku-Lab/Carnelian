@@ -39,6 +39,8 @@ pub struct Function {
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
     pub params: Vec<Param>,
+    /// Calls on borrowed data, by source range and original target, with the private entry and its borrowed inputs.
+    pub worker_calls: Vec<(Span, String, String, Vec<usize>)>,
     /// The fields of the classes here that have their things themselves, without a pointer.
     pub own_fields: Arc<BTreeSet<(String, String)>>,
     /// The classes of the program that others are a kind of, once all files are known.

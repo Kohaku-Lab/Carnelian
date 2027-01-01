@@ -234,7 +234,8 @@ def main():
     assert status == 0 and out.strip() == "2", err
     alias = program.replace("    job =", "    keep = [words]\n    job =")
     refused(tmp_path, alias + "    print(keep)\n", "`keep` still holds it")
-    refused(tmp_path, program + "    print(words)\n", "given to a task on line 6")
+    reading = program.replace("    print(job", "    print(words)\n    print(job")
+    assert run(tmp_path, reading) == (0, "['tea', 'milk']\n2\n", "")
 
 
 def test_handler_requirements(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

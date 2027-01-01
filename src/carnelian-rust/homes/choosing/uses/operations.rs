@@ -52,6 +52,20 @@ fn slice(first: &Type, stepped: bool) -> Contract {
     Contract::of("{slice}").gives(if borrowed { Gives::Piece(0) } else { Gives::Shared })
 }
 
+/// An immutable allocation lends its data until all readers drop their handles.
+fn reader(does: &Does) -> Contract {
+    let moved = |code| Contract::of(code).uses(&[Use::Take]).gives(Gives::New);
+    match does {
+        Does::SharedOwner => moved("std::sync::Arc::new({0})"),
+        Does::AnotherReader => Contract::of("std::sync::Arc::clone({0})").gives(Gives::New),
+        Does::ReadShared => Contract::of("{0}.as_ref()").gives(Gives::Part(0)),
+        Does::AfterReaders => {
+            moved("std::sync::Arc::into_inner({0}).expect(\"worker still holds data\")")
+        }
+        _ => unreachable!(),
+    }
+}
+
 /// An operation on the types at this call site.
 fn row(
     does: &Does,
@@ -67,7 +81,8 @@ fn row(
             _ => return None,
         },
         Function { .. } | Method { .. } | Static { .. } | New { .. } | Crate(_) => return None,
-        Await(inner) | Deferred(inner, _) => return row(inner, first, second, gives, arity),
+        Await(inner) | Deferred(inner, ..) => return row(inner, first, second, gives, arity),
+        SharedOwner | AnotherReader | ReadShared | AfterReaders => reader(does),
         Builtin(function) => of_function(*function, first, arity, gives),
         Part(method) => of_method(*method, first.bare(), arity.checked_sub(1)?)?,
 

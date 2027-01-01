@@ -172,7 +172,11 @@ impl Checker {
             }
             let owns = matches!(var.role, crate::program::Role::Param(crate::program::Mode::Take));
 
+            let travels = self.tasks.contains(&one.name)
+                && matches!(var.role, crate::program::Role::Param(_))
+                && matches!(var.ty, Type::List(_) | Type::Class(..));
             let safe = match &var.ty {
+                t if travels => self.send_data(t),
                 t if t.is_container() && (var.is_view || owns) => self.task_data(t),
                 Type::Rust(_) => self.has_rust_trait(&var.ty, "std::marker::Send"),
                 Type::Function(_) | Type::Iterator(_) | Type::Any(..) => false,

@@ -11,6 +11,17 @@ use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::{Signature, Taken, Type};
 
+/// An ordinary list argument moves into the future; its worker only borrows that owner.
+fn transfer_input(arg: &mut crate::program::Expr) {
+    if !matches!(arg.ty, Type::List(_) | Type::Class(..)) || matches!(arg.kind, ExprKind::Own(_)) {
+        return;
+    }
+    if !matches!(arg.kind, ExprKind::View(_) | ExprKind::Lend(_)) {
+        arg.kind = ExprKind::View(Box::new(arg.clone()));
+    }
+    arg.kind = ExprKind::Own(Box::new(arg.clone()));
+}
+
 /// The Rust handle to a running task.
 const HANDLE: &str = "tokio::task::JoinHandle";
 /// Axum's HTTP upgrade request.
@@ -62,9 +73,13 @@ impl Checker {
         {
             return Err(why);
         }
+
         let outer = self.work.spawned.replace(arg.value.span);
-        let task = self.value(&arg.value);
+        let mut task = self.value(&arg.value);
         self.work.spawned = outer;
+        if let ExprKind::Call { args, .. } = &mut task.kind {
+            args.iter_mut().for_each(transfer_input);
+        }
         let output = task.ty.work_output().ok_or(why)?;
 
         let ty =
@@ -172,7 +187,16 @@ impl Checker {
         let Some(sent) = self.state.sent.get(&id) else { return false };
         let line = self.own_source.place(sent.start).line;
         let name = &self.vars[id].name;
-        let why = format!("`{name}` was given to a task on line {line}");
+        let mut why = format!("`{name}` was given to a task on line {line}");
+
+        let job = self.work.handles.get(&sent.start);
+        if let Some((handle, waiting)) = job {
+            if let Some(var) = self.vars.get(*handle) {
+                let job = &var.name;
+                let wait = if *waiting { format!("await {job}") } else { format!("{job}.join()") };
+                why += &format!(" (`{job}`); use it only after `{wait}` succeeds and returns the input, or pass a separate value");
+            }
+        }
         self.wrong(Kind::Type, span, why);
         true
     }
@@ -188,7 +212,7 @@ impl Checker {
         let reason = if !matches!(kind, ExprKind::Call { .. }) {
             Some("use an async function of the program")
         } else if !head.raises.is_empty() && spawn {
-            Some("spawn would give two results: JoinError and the task's error; catch the task error inside the worker")
+            Some("spawn would give two results: JoinError and the task's error; catch the task error inside the worker with `try` or `fallback`, or use `together`")
         } else if !head.raises.is_empty() {
             Some("handle errors inside the upgrade callback")
         } else if spawn && (head.closes_on_cancel || !head.cleanup.is_empty()) {

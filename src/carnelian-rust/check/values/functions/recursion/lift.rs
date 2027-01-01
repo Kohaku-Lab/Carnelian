@@ -219,6 +219,7 @@ fn delegate(body: &mut Closure, name: String, args: Vec<Expr>, sig: &Signature, 
 /// A call with its hidden inputs already supplied.
 fn named_call(name: String, args: Vec<Expr>) -> ExprKind {
     ExprKind::Call {
+        returned: Vec::new(),
         function: name,
         is_async: false,
         types: Vec::new(),
