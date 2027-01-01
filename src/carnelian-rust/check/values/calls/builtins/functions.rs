@@ -217,7 +217,8 @@ impl Checker {
             }
 
             Function::Repr if matches!(arg.kind, ExprKind::Nothing) => return,
-            Function::Print | Function::Str | Function::Repr => return self.need_text(arg),
+            Function::Print | Function::Str => return self.need_text(arg),
+            Function::Repr => return self.need_repr(arg),
             Function::Abs | Function::Round => (ty.is_number(), "takes a number"),
             Function::Hash => {
                 (super::numbers::has_number(arg), "takes integers, text, bytes or their tuples")

@@ -1,0 +1,6 @@
+main.crn:41:13: type: this changes A, and `e` is B, which would not see that
+   |
+41 |             bump(e)
+   |             ^^^^^^^
+   = catch it as that:            except A as e:
+   = or let the function take it: mutable ...: B

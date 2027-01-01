@@ -512,3 +512,86 @@ def test_an_error_goes_to_a_file_that_knows_only_the_one_above(tmp_path: Path):
     write(tmp_path, {"errors": ERRORS, "configs": CONFIG, "shows": SHOWS})
     expected = "config y config y DeepError(code=3, path='y', line=7) 1\n"
     assert run(tmp_path, SHOWN) == (0, expected, "")
+
+
+ERRS = """class In(Exception):
+    tags: list[int]
+
+
+class In2(In):
+    k: int
+
+
+class Said(Exception):
+    a: int
+
+    def __str__(self) -> str:
+        return "text"
+
+
+class Plain(Exception):
+    pass
+"""
+
+OUTS = """from .errs import In, In2, Plain, Said
+
+
+class Out(Exception):
+    inner: In
+    said: Said | None
+    plain: list[Plain]
+
+
+def one() raise In:
+    raise In2([1], 2)
+
+
+def two() raise Said:
+    raise Said(5)
+
+
+def three() raise Plain:
+    raise Plain("p")
+
+
+def out() raise Out:
+    try:
+        one()
+    except In as e:
+        try:
+            two()
+        except Said as s:
+            try:
+                three()
+            except Plain as p:
+                raise Out(e, s, [p])
+"""
+
+SHOWS_ALL = """from .errs import Plain, Said
+from .outs import Out, out, three, two
+
+
+def main():
+    try:
+        out()
+    except Out as e:
+        print(e, repr(e), repr(e.inner))
+    try:
+        two()
+    except Said as e:
+        print(repr(e), f"{e!r}", e)
+    try:
+        three()
+    except Plain as e:
+        print(repr(e), f"{e!r}", e)
+"""
+
+
+def test_repr_of_errors_from_other_files(tmp_path: Path):
+    """Each says its own name and what it holds, where its text says something else."""
+    write(tmp_path, {"errs": ERRS, "outs": OUTS})
+    whole = "Out(inner=In2(tags=[1], k=2), said=Said(a=5), plain=[Plain('p')])"
+    expected = (
+        f"{whole} {whole} In2(tags=[1], k=2)\nSaid(a=5) Said(a=5) text\nPlain('p') Plain('p') p\n"
+    )
+    assert run(tmp_path, SHOWS_ALL) == (0, expected, "")

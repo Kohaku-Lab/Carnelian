@@ -162,6 +162,8 @@ pub struct Says {
     pub at_most: bool,
     pub text: bool,
     pub repr: bool,
+    /// Of an error, whether `repr` gives its name and what it holds where `str` gives something else.
+    pub named: bool,
 }
 
 /// What a type has to be able to do.

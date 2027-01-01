@@ -11,8 +11,8 @@
 /// ```
 ///
 /// `below` is the field with the error inside. The words say what somebody needs of them: `sends` to another thread,
-/// `history` or `local_history` for the errors before one, `says` or `shown` for what `repr` gives, by whether the error
-/// has a method for it, `copies` or `kept` for copies with everything in them, by whether the error can be copied, and
+/// `history` or `local_history` for the errors before one, `says`, `named` or `shown` for what `repr` gives: its own
+/// method, its name with what it holds, or the same as its text, `copies` or `kept` for copies with everything in them, by whether the error can be copied, and
 /// `python`.
 #[macro_export]
 macro_rules! error_family {
@@ -91,6 +91,7 @@ macro_rules! error_family {
         /// A copy that has nothing in common with it.
         fn __apart(&self, copies: &mut $crate::Copies) -> Box<dyn $kind>;
     };
+    (@asks named $kind:ident) => { $crate::error_family! { @asks shown $kind } };
     (@asks says $kind:ident) => { $crate::error_family! { @asks shown $kind } };
     (@asks shown $kind:ident) => {
         /// What `repr` gives.
@@ -127,6 +128,13 @@ macro_rules! error_family {
         #[doc(hidden)]
         pub fn __repr(&self) -> String {
             self.__whole().map_or_else(|| self.to_string(), |one| one.__repr())
+        }
+    };
+    (@has named) => {
+        /// What `repr` gives for the error that this is.
+        #[doc(hidden)]
+        pub fn __repr(&self) -> String {
+            self.__whole().map_or_else(|| self.__named(), |one| one.__repr())
         }
     };
     (@has $word:ident) => {};

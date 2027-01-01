@@ -54,7 +54,7 @@ fn words(one: &Struct, needs: &Needs, python: Option<&'static str>) -> String {
     let history = needs.contexts.then_some(history);
 
     // What `repr` gives, and how it is copied.
-    let says = one.error.says.map(|says| if says { "says" } else { "shown" });
+    let says = one.error.says;
     let copies = if one.is_copied { "copies" } else { "kept" };
     let copies = one.error.is_copied.then_some(copies);
 

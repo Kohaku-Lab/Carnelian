@@ -114,8 +114,12 @@ pub struct ErrorFamily {
     pub is_caused: bool,
     /// Whether Python has it, in a project of which Python has something.
     pub in_python: Option<bool>,
-    /// Whether it says itself what `repr` gives, in a project where some error does.
-    pub says: Option<bool>,
+    /// How one in the place of another gives its `repr`, in a project where somebody asks for that.
+    pub says: Option<&'static str>,
+    /// Whether it has a method that gives its name and what it holds.
+    pub is_named: bool,
+    /// The method that gives its `repr`.
+    pub repr: &'static str,
     /// Its name in the program.
     pub written: String,
     /// The trait of those below.

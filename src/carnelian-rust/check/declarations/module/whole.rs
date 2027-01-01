@@ -8,7 +8,7 @@ use crate::check::declarations::shaped::{constants, held, joined, kinds, makers,
 use crate::check::near::{Exports, Near};
 use crate::diagnostics::Diagnostic;
 use crate::imports::Apis;
-use crate::program::{handed, placed, Needs, Program};
+use crate::program::{handed, placed, Ask, Needs, Program};
 use crate::source::SourceFile;
 use crate::syntax::tree::{self, Item, Origin};
 use crate::types::Type;
@@ -81,9 +81,7 @@ impl Checker {
 
     /// The fields needed to display an error without a message of its own.
     fn shown_errors(&mut self, program: &mut Program) {
-        let mut errors = program.classes.iter().filter(|one| one.is_error);
-        program.needs.says_errors = errors.any(|one| one.says.repr);
-
+        self.named_errors(program);
         for class in program.classes.iter().filter(|c| c.is_error && !c.says.text) {
             let single_message = class.fields.len() == 1 && class.fields[0].name == "message";
             if !class.fields.is_empty()
@@ -92,6 +90,26 @@ impl Checker {
             {
                 class.fields.iter().for_each(|f| self.note_shown(&f.ty, class.span));
             }
+        }
+    }
+
+    /// Finds out whether somebody asks for the `repr` of an error, and which have another one than their text.
+    fn named_errors(&mut self, program: &mut Program) {
+        let is_error = |ty: &Type| ty.has(&|one| matches!(one, Type::Class(of, _) if of.is_error));
+        let fields = program.classes.iter().flat_map(|one| &one.fields);
+        let parts = program.enums.iter().flat_map(|one| &one.variants).flat_map(|one| &one.parts);
+        let is_inside = fields.chain(parts).any(|one| is_error(&one.ty));
+
+        let mut asked = self.kinds.asked.wanted.keys().filter(|(_, ask)| *ask == Ask::Shown);
+        let is_asked = asked.any(|(name, _)| self.errors.contains(name));
+        let mut errors = program.classes.iter().filter(|one| one.is_error);
+        program.needs.says_errors = is_inside || is_asked || errors.any(|one| one.says.repr);
+
+        let all = program.classes.iter_mut().chain(&mut program.others);
+        for class in all.filter(|one| one.is_error && !one.says.repr) {
+            let is_message = matches!(&class.fields[..], [one] if one.name == "message");
+            let is_other = class.says.text || is_message;
+            class.says.named = is_other && class.fields.iter().all(|one| self.has_repr(&one.ty));
         }
     }
 

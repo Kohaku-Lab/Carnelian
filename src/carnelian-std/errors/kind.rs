@@ -157,6 +157,13 @@ macro_rules! error_kind {
             $exact::repr(self)
         }
     };
+    (@does named $exact:ident $slot:tt $written:literal $kind:tt) => {
+        /// What `repr` gives, which is its name and what it holds.
+        fn __repr(&self) -> String {
+            $crate::error_kind! { @inside $slot self one { return one.__repr() } }
+            self.__named()
+        }
+    };
     (@does shown $exact:ident $slot:tt $written:literal $kind:tt) => {
         /// What `repr` gives, which is the text of the error.
         fn __repr(&self) -> String {

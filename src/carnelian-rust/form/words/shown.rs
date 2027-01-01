@@ -94,7 +94,9 @@ impl<'a> Words<'a> {
         }
 
         for error in program.classes.iter().filter(|one| one.is_error) {
-            if !error.says.text && !matches!(&error.fields[..], [f] if f.name == "message") {
+            let is_message = matches!(&error.fields[..], [one] if one.name == "message");
+            let is_named = program.needs.says_errors && error.says.named;
+            if is_named || !error.says.text && !is_message {
                 for field in &error.fields {
                     if !field.ty.widened().is_number() {
                         self.need(Helper::Repr);

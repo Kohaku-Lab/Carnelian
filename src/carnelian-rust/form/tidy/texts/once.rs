@@ -1,9 +1,7 @@
 //! Texts that are there once, and an `assert!` for what stops.
 
-use std::collections::HashSet;
-
-use crate::form::questions::Known;
-use crate::form::rust::{printed, Expr, Stmt, StmtKind};
+use crate::form::questions::{Known, Texts};
+use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::form::tidy::going::{each_block, each_value, times};
 use crate::form::tidy::texts::filling::{asked, fills};
 
@@ -42,18 +40,14 @@ fn unchanged(value: &Expr) -> Option<Expr> {
 }
 
 /// The text of a value that is a text of its own already. `makers` are the functions that give one.
-fn once(value: &Expr, makers: &HashSet<String>) -> Option<Expr> {
+fn once(value: &Expr, makers: &Texts) -> Option<Expr> {
     let Expr::Format { prints: false, template, args } = value else { return None };
     let [text] = args.as_slice() else { return None };
-    let is_made = |name: &str| makers.contains(name.rsplit("::").next().unwrap_or(name));
 
     let is_own = match text {
         Expr::Format { prints, .. } => !prints,
-        Expr::Method { name, .. } => {
-            name == "to_owned" || name == "to_string" || is_made(printed(name))
-        }
-        Expr::Call { function, .. } => is_made(function),
-        _ => false,
+        Expr::Method { name, .. } if name == "to_owned" || name == "to_string" => true,
+        text => makers.gives(text),
     };
     (is_own && template == "{}").then(|| text.clone())
 }

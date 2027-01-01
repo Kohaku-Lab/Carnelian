@@ -214,6 +214,7 @@ def receipt(name: str, price: float) -> str:
 `receipt("tea", 1250.0)` left-aligns the name in 12 characters and writes the price as `1,250.00`.
 Use `>` to align right, `^` to center, `f"{n:05}"` for leading zeros and `f"{part:.1%}"` for a percentage.
 `repr(name)` and `f"{name!r}"` include quotes and escapes: `repr("tea")` gives `"'tea'"`.
+Of an error it gives the name and what it holds, as in `PathError(path='a')`, also where `str` gives a text of its own.
 `f"{name=}"` adds the name as well.
 
 - Use either quote, triple quotes for multiple lines and raw strings such as `r"C:\tea"` for literal backslashes.

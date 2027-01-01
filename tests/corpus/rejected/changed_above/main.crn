@@ -1,0 +1,42 @@
+# A function that changes an error gets the one above, and whoever has the one below would not see it.
+class A(Exception):
+    code: int
+    tags: list[str]
+    def me(self) -> A:
+        return self
+    def who(self) -> str:
+        return "A" + str(self.code)
+class B(A):
+    p: str
+    def who(self) -> str:
+        return "B" + self.p + str(self.code)
+class C(B):
+    z: int
+    def who(self) -> str:
+        return "C" + super().who() + str(self.z)
+def mk(n: int) raise B:
+    if n == 0:
+        raise B(1, [], "p")
+    raise C(2, [], "q", 3)
+class Box:
+    e: A
+    m: A | None
+    def put(mutable self, x: A):
+        self.e = x
+        self.m = x
+def take(a: A) -> str:
+    return a.who() + str(a)
+def up(a: B) -> A:
+    return a
+def opt(a: A | None) -> str:
+    return a.who() if a is not None else "-"
+def bump(mutable a: A):
+    a.code += 5
+    a.tags.append("y")
+def main():
+    for n in range(2):
+        try:
+            mk(n)
+        except B as e:
+            bump(e)
+            print(e.code, e.who())

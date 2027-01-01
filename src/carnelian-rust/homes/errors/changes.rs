@@ -2,7 +2,7 @@
 
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::errors::lines::Lines;
-use crate::homes::errors::same::{errors, Same};
+use crate::homes::errors::same::{as_above, errors, Same};
 use crate::homes::reach::Reach;
 use crate::program::{Ask, Lacking, Program};
 use crate::source::SourceFile;
@@ -53,11 +53,34 @@ fn refused(
         return Some(Diagnostic::new(Kind::Type, span, message).or("give a copy", copy));
     }
 
+    if let Some(wrong) = other_class(body, lines, one, slot) {
+        return Some(Diagnostic { span, ..wrong });
+    }
+
     let kept = one.kept.iter().find(is_before).copied();
     let kept = lines.all[kept.or_else(|| other_name(body, lines, one, (slot, at)))?].span;
     let line = file.line(file.place(kept.start).line).trim().to_owned();
     let message = format!("something else has {name} already, and would not see the change");
     Some(Diagnostic::new(Kind::Type, span, message).or("change it before that", line))
+}
+
+/// What is said where a function changes the one above, which it gets, and nobody here has that.
+fn other_class(body: &Body, lines: &Lines, one: &Same, slot: Slot) -> Option<Diagnostic> {
+    let (_, line) = one
+        .named
+        .iter()
+        .find(|(named, line)| *named == slot && as_above(&lines.all[*line].step).is_some())?;
+    if body.slots[slot].name.is_some() {
+        return None;
+    }
+
+    let (ty, given) = (&body.slots[slot].ty, given(body, one, slot));
+    let name = name(body, one, slot);
+    let message = format!("this changes {ty}, and {name} is {given}, which would not see that");
+
+    let wrong = Diagnostic::new(Kind::Type, lines.all[*line].span, message);
+    let wrong = wrong.or("catch it as that", format!("except {ty} as e:"));
+    Some(wrong.or("or let the function take it", format!("mutable ...: {given}")))
 }
 
 /// The line that gives it another name, where one of the two is used after the other one changed.
@@ -95,6 +118,13 @@ fn note(program: &mut Program, file: &SourceFile, body: &Body, lines: &Lines, on
         let line = file.place(lines.all[*at].span.start).line;
         program.asks.wanted.entry((top, Ask::Changed)).or_insert(line);
     }
+}
+
+/// The class of the error that stands in the place of another one here.
+fn given(body: &Body, one: &Same, slot: Slot) -> String {
+    let ty = &body.slots[slot].ty;
+    let mut all = one.slots.iter().map(|other| &body.slots[*other].ty);
+    all.find(|other| *other != ty).unwrap_or(ty).to_string()
 }
 
 /// What the program calls an error.

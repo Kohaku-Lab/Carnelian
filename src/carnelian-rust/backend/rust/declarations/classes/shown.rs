@@ -43,6 +43,14 @@ fn write_repr(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, 
         return line(0, "}");
     }
 
+    // One in its place has its own fields, and only the file of an error knows those that are private.
+    let is_text = one.abilities.says_text || one.error.repr != "to_string";
+    if one.is_error && (is_foreign || is_text) {
+        line(2, &format!("*out += &self.{}();", one.error.repr));
+        line(1, "}");
+        return line(0, "}");
+    }
+
     if is_foreign && args.is_empty() {
         line(2, "self.__crn_repr(out);");
         line(1, "}");

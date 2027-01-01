@@ -3,6 +3,7 @@
 use crate::check::INIT;
 use crate::form::declarations::file::File;
 use crate::form::rust::{self, Expr, StmtKind};
+use crate::form::words::repr_of_error;
 use crate::layout;
 use crate::program::{self, Class};
 use crate::types::short;
@@ -20,7 +21,13 @@ impl File<'_> {
             is_copied: self.program.copied_errors.contains(&one.name.path),
             is_caused: self.program.causes.caused.contains(&one.name.path),
             in_python: self.program.needs.goes_to_python.then_some(one.is_python),
-            says: self.program.needs.says_errors.then_some(one.says.repr),
+            says: self.program.needs.says_errors.then_some(match one.says {
+                says if says.repr => "says",
+                says if says.named => "named",
+                _ => "shown",
+            }),
+            is_named: self.program.needs.says_errors && one.says.named,
+            repr: repr_of_error(self.program, &one.name.path),
             written: short(&one.name).to_owned(),
             kind: layout::kind_name(&one.name),
             cause: free(self, one, "cause"),

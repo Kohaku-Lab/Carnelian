@@ -92,7 +92,7 @@ impl Same {
 }
 
 /// The slots of an error and of the same one as one above it.
-fn as_above(step: &Step) -> Option<(Slot, Slot)> {
+pub fn as_above(step: &Step) -> Option<(Slot, Slot)> {
     match step {
         Step::Call { into: Some(into), does: Does::As, args } => Some((*args.first()?, *into)),
         _ => None,

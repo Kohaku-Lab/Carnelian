@@ -104,7 +104,7 @@ impl Checker {
         let has = |method: &str| self.methods.contains_key(&(name.to_owned(), method.to_owned()));
         let (equal, hash, less) = (has("__eq__"), has("__hash__"), has("__lt__"));
         let (text, repr) = (has("__str__"), has("__repr__"));
-        Says { equal, hash, less, at_most: has("__le__"), text, repr }
+        Says { equal, hash, less, at_most: has("__le__"), text, repr, named: false }
     }
 
     /// The paths in Rust of what stands in `@derive(...)`.

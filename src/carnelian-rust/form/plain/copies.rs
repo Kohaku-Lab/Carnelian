@@ -1,5 +1,7 @@
 //! What the lines of a function copy, for `carnelian explain`. One more pointer to a thing is no copy of it.
 
+use std::collections::HashMap;
+
 use crate::contracts::{Contract, Gives};
 use crate::form::plain::{Places, Plain};
 use crate::form::rust::{
@@ -10,6 +12,16 @@ use crate::source::Span;
 use crate::steps::{Does, Slot};
 use crate::types::builtins::Method;
 use crate::types::Type;
+
+/// What the lines of a function copy, how often they ask for that, and where they look for a character.
+#[derive(Default)]
+pub struct Told {
+    pub copies: Vec<Copy>,
+    pub clones: usize,
+    /// For each function of a crate and each method with a dot before it, whether it gives a text of its own.
+    pub texts: HashMap<String, bool>,
+    pub scans: Vec<Scan>,
+}
 
 /// What a copy looks like in the lines that a function has at the end.
 const SIGNS: [&str; 11] = [

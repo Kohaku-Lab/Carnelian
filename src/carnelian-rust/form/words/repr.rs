@@ -2,23 +2,13 @@
 
 use crate::form::rust::{Expr, Helper, Sign, Stmt, StmtKind};
 use crate::form::words::shown::{reference, Words};
-use crate::program::Comparison;
+use crate::program::{Comparison, Program};
 use crate::types::Type;
 
 impl Words<'_> {
     /// The same for an error, which may say it itself, as may one in its place.
     fn of_error(&self, name: &str, value: Expr) -> Expr {
-        let program = self.program;
-        let mut all = program.classes.iter().chain(&program.others);
-        let says = all.any(|one| one.name.path == name && one.says.repr);
-
-        let is_asked = program.needs.says_errors && program.open_errors.contains(name);
-        let method = match (says, is_asked) {
-            (true, _) => "repr",
-            (false, true) => "__repr",
-            (false, false) => "to_string",
-        };
-        value.method(method, vec![])
+        value.method(repr_of_error(self.program, name), vec![])
     }
 
     /// The text of `repr`, where strings are quoted even at the top level.
@@ -57,6 +47,21 @@ impl Words<'_> {
         self.need(Helper::ReprWritten);
         let value = inside(ty, value);
         Some(Expr::call("crn::Written", self.repr(ty, value)))
+    }
+}
+
+/// The method of an error that gives its `repr`.
+pub fn repr_of_error(program: &Program, name: &str) -> &'static str {
+    let mut all = program.classes.iter().chain(&program.others);
+    let class = all.find(|one| one.name.path == name);
+    let says = class.map(|one| one.says).unwrap_or_default();
+
+    let is_asked = program.needs.says_errors;
+    match (says.repr, is_asked && program.open_errors.contains(name), is_asked && says.named) {
+        (true, ..) => "repr",
+        (_, true, _) => "__repr",
+        (_, _, true) => "__named",
+        _ => "to_string",
     }
 }
 
