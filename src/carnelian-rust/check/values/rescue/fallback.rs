@@ -1,6 +1,7 @@
 //! An expression whose result on failure is given after `fallback`.
 
 use crate::check::checker::Checker;
+use crate::check::values::rescue::going_on::INSTEAD;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
 use crate::syntax::{tree, write_value};
@@ -58,6 +59,7 @@ impl Checker {
 
         let left = write_value(left);
         let right = write_value(right);
+        wrong.repairs.retain(|one| one.means != INSTEAD);
         *wrong = wrong
             .clone()
             .or("use a default on failure", format!("{left} fallback {right}"))

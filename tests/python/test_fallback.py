@@ -192,6 +192,30 @@ def main():
     assert run(tmp_path, program) == "relative URL without a base\ncaught\n"
 
 
+def test_nothing_is_a_result(tmp_path: Path):
+    """Two sides without a value can stand where a function gives one back."""
+    program = COMMON + """
+
+def save_late(text: str) raise Missing:
+    print(read(text) or raise)
+
+
+def both(text: str):
+    return save_late(text) fallback None
+
+
+def main():
+    late = lambda: save_late("") fallback save_late("") fallback None
+    late()
+    both("")
+    both("5")
+    save_late("") fallback None
+    save_late("") fallback pass
+"""
+    lost = "read ''\n"
+    assert run(tmp_path, program) == lost * 3 + "read '5'\n5\n" + lost * 2
+
+
 def test_await(tmp_path: Path):
     """Only a failed await should start the other operation."""
     program = """async def number(t: str) -> int raise Missing:

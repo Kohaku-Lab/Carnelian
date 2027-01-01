@@ -1,0 +1,44 @@
+"""A call that fails can be replaced or ignored, where a value can stand for it."""
+
+
+class Bad(Exception):
+    pass
+
+
+class Part:
+    n: int
+
+
+def count() -> int raise Bad:
+    raise Bad("count")
+
+
+def names() -> own list[str] raise Bad:
+    raise Bad("names")
+
+
+def part() -> Part raise Bad:
+    raise Bad("part")
+
+
+def each() -> yield int raise Bad:
+    yield 1
+
+
+def save() raise Bad:
+    raise Bad("save")
+
+
+def main():
+    print(count() + 1)
+    for name in names():
+        print(name)
+    print(part().n)
+
+    save()
+    count()
+
+    for n in each():
+        print(n)
+    with open("a") as file:
+        print(file.read() or stop)

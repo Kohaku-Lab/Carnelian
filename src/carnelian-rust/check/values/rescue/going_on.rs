@@ -1,13 +1,17 @@
 //! What to write where a call may fail and nothing says what happens then.
 
 use crate::check::checker::Checker;
+use crate::check::special::example;
 use crate::diagnostics::{Diagnostic, Edit, Kind};
-use crate::program::Expr;
+use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree::{self, Name};
 use crate::syntax::{lex, write_value, Kind as Token, Token as Piece};
 use crate::types::builtins::ERRORS;
 use crate::types::{said, Type};
+
+/// What the repair that goes on with another value says.
+pub(super) const INSTEAD: &str = "use another value instead";
 
 /// What is written at each place.
 type Changes = Vec<(Span, String)>;
@@ -21,25 +25,68 @@ impl Checker {
         let (tokens, _) = lex(&self.own_source.text);
         let before = &tokens[..tokens.partition_point(|one| one.span.end <= call.span.start)];
         let after = &tokens[tokens.partition_point(|one| one.span.start < call.span.end)..];
+
+        // The error of an async function comes from the whole `await` expression.
+        let (before, span, text) = match before.split_last() {
+            Some((wait, rest)) if is_word(wait, "await") && awaited_call(call) => {
+                (rest, Span::new(wait.span.start, call.span.end), format!("await {written}"))
+            }
+            _ => (before, call.span, written.to_owned()),
+        };
         let alone = stands_alone(before, after.first().map(|one| &one.kind));
-        let write = |how: &str| suggestion(before, after, written, how);
+        let write = |how: &str| suggestion(before, after, &text, how);
 
         // The first line has to say what goes on.
         let is_said = |error: &&String| self.raises.iter().any(|one| self.covers(one, error));
         let missing: Vec<String> = raises.iter().filter(|error| !is_said(error)).cloned().collect();
         let goes_on = self.also_raises(&missing).map(|mut changes| {
-            changes.extend(with_or(call.span, "raise", alone));
+            changes.extend(behind(span, "or raise", alone));
             Edit { changes, keeps: true }
         });
-        let stops = Edit { changes: with_or(call.span, "stop", alone), keeps: false };
+        let stops = Edit { changes: behind(span, "or stop", alone), keeps: false };
 
-        let wrong = Diagnostic::new(Kind::Error, call.span, message)
-            .or("pass it on to the caller", write("raise"))
+        let mut wrong = Diagnostic::new(Kind::Error, span, message)
+            .or("pass it on to the caller", write("or raise"))
             .edit(goes_on)
-            .or("raise an error of your own", write("raise SomeError(...)"))
-            .or("end the program there", write("stop"))
-            .edit(stops);
-        self.found.push(wrong);
+            .or("raise an error of your own", write("or raise SomeError(...)"));
+        if let Some((means, how, edit)) = self.instead(call, before, span, alone) {
+            wrong = wrong.or(means, write(&how)).edit(edit);
+        }
+        self.found.push(wrong.or("end the program there", write("or stop")).edit(stops));
+    }
+
+    /// How a program goes on with another value. `None` where no value can stand for what is missing: one of the items of
+    /// a walk, or what a `with` closes.
+    fn instead(
+        &self,
+        call: &Expr,
+        before: &[Piece],
+        span: Span,
+        alone: bool,
+    ) -> Option<(&'static str, String, Option<Edit>)> {
+        let line = before.rsplit(|one| is_line(&one.kind)).next().unwrap_or_default();
+        if call.ty == Type::Broken || line.iter().any(|one| is_word(one, "with")) {
+            return None;
+        }
+
+        let is_given = matches!(before.last().map(|one| &one.kind), Some(Token::Mark("=")));
+        if self.discarded == Some(call.span) && !is_given {
+            let how = "fallback pass".to_owned();
+            let changes = behind(span, &how, true);
+            return Some(("go on without it", how, Some(Edit { changes, keeps: false })));
+        }
+
+        let value = match call.ty.held() {
+            Type::None if is_given => return None,
+            Type::None => "None",
+            ty => example(ty),
+        };
+
+        // Somebody has to fill in the dots first.
+        let how = format!("fallback {value}");
+        let edit =
+            (value != "...").then(|| Edit { changes: behind(span, &how, alone), keeps: false });
+        Some((INSTEAD, how, edit))
     }
 
     /// A handler needs an error, not just a value that may be absent.
@@ -151,7 +198,7 @@ fn missing_value(value: &tree::Expr, left: &str, how: &tree::Rescue) -> String {
 fn suggestion(before: &[Piece], after: &[Piece], written: &str, how: &str) -> String {
     let with = matches!(before.last().map(|one| &one.kind), Some(Token::Word(w)) if w == "with");
     let named = matches!(after.first().map(|one| &one.kind), Some(Token::Word(w)) if w == "as");
-    let value = format!("{written} or {how}");
+    let value = format!("{written} {how}");
     if with && named && after.get(2).is_some_and(|one| one.kind == Token::Mark(":")) {
         if let Token::Word(name) = &after[1].kind {
             return format!("with ({value}) as {name}:");
@@ -163,14 +210,14 @@ fn suggestion(before: &[Piece], after: &[Piece], written: &str, how: &str) -> St
     value
 }
 
-/// `or raise` behind a call, with brackets around both where other words stand beside them.
-fn with_or(span: Span, how: &str, alone: bool) -> Changes {
-    let behind = Span::new(span.end, span.end);
+/// `or raise` and the like behind a call, with brackets around both where other words stand beside them.
+fn behind(span: Span, how: &str, alone: bool) -> Changes {
+    let end = Span::new(span.end, span.end);
     if alone {
-        return vec![(behind, format!(" or {how}"))];
+        return vec![(end, format!(" {how}"))];
     }
     let before = Span::new(span.start, span.start);
-    vec![(before, "(".to_owned()), (behind, format!(" or {how})"))]
+    vec![(before, "(".to_owned()), (end, format!(" {how})"))]
 }
 
 /// Whether nothing beside a value would be taken together with the `or` behind it.
@@ -198,10 +245,24 @@ fn begins_value(before: &[Piece]) -> bool {
 
 /// Whether the source of a `for` line comes behind these, and not that of a comprehension.
 fn walks(before: &[Piece]) -> bool {
-    let is_word = |one: &Piece, word: &str| matches!(&one.kind, Token::Word(own) if own == word);
     let line = before.rsplit(|one| is_line(&one.kind)).next().unwrap_or_default();
     let is_in = line.last().is_some_and(|one| is_word(one, "in"));
     is_in && is_word(&line[0], "for")
+}
+
+/// Whether this call itself is awaited, not its receiver, its arguments or a later call.
+fn awaited_call(call: &Expr) -> bool {
+    match &call.kind {
+        ExprKind::Call { is_async, .. } | ExprKind::CallMethod { is_async, .. } => *is_async,
+        ExprKind::CallStatic(one) => one.is_async,
+        ExprKind::Rust(one) => one.is_async,
+        _ => false,
+    }
+}
+
+/// Whether a piece is this word.
+fn is_word(one: &Piece, word: &str) -> bool {
+    matches!(&one.kind, Token::Word(own) if own == word)
 }
 
 /// Whether a piece stands between two lines.

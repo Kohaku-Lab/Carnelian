@@ -109,17 +109,14 @@ impl Writer {
         self.leave(Way::Failed(exit), Some(raised));
     }
 
-    /// The two sides of a fallback write the same result, as in a `try` with one `except`.
-    pub fn fallback(&mut self, value: &Expr, into: Slot) {
+    /// The two sides of a fallback write the same result, as in a `try` with one `except`. A line by itself has none.
+    pub fn fallback(&mut self, value: &Expr, into: Option<Slot>) {
         let ExprKind::Fallback { number, yes, no, errors, concrete } = &value.kind else {
             unreachable!("only a fallback has an alternative after failure")
         };
-        let arm = |writer: &mut Self, one: &Expr| {
-            if value.ty == Type::None {
-                writer.done(one);
-            } else {
-                writer.value_into(into, one);
-            }
+        let arm = |writer: &mut Self, one: &Expr| match into {
+            Some(into) => writer.value_into(into, one),
+            None => writer.done(one),
         };
 
         let body = self.block(|writer| arm(writer, yes));

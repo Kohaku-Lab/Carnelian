@@ -88,6 +88,7 @@ main.crn:70:12: error: this may raise `regex::Error`, and nothing says what happ
    |            ^^^^^^^^^^^
    = pass it on to the caller:   Regex(text) or raise
    = raise an error of your own: Regex(text) or raise SomeError(...)
+   = use another value instead:  Regex(text) fallback ...
    = end the program there:      Regex(text) or stop
 
 main.crn:74:12: type: `==` cannot compare Regex and Regex
