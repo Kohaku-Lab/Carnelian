@@ -32,20 +32,38 @@ pub(in crate::imports::rustdoc) fn subject(
             for (slot, arg) in slots[visible..].iter().zip(hidden) {
                 let ("generic", name) = arg.only() else { continue };
                 let default = slot.get("kind").get("type").get("default");
-                let value = marker(owner, default)?;
                 let name = name.text();
                 if before.iter().any(|ty| mentions(ty, name)) || scope.defines(name) {
                     return None;
                 }
 
-                if matches!(scope.meaning(name), Ok(Shape::Open(ref key)) if key == name) {
-                    accepts(doc, rules, name, &value)?;
-                    scope.name(name, value);
+                if !matches!(scope.meaning(name), Ok(Shape::Open(ref key)) if key == name) {
+                    marker(owner, default)?;
+                    continue;
                 }
+                let value = if let ("generic", prior) = default.only() {
+                    let index = slots.iter().position(|p| p.get("name") == prior)?;
+                    let key = before.get(index)?.get("generic").text();
+                    same_bounds(scope, name, key)?;
+                    scope.meaning(key).ok()?
+                } else {
+                    let value = marker(owner, default)?;
+                    accepts(doc, rules, name, &value)?;
+                    value
+                };
+                scope.name(name, value);
             }
         }
     }
     shape(doc, target, scope).ok()
+}
+
+/// A default equal to an earlier parameter must not add any unchecked requirements.
+fn same_bounds(scope: &Scope, name: &str, key: &str) -> Option<()> {
+    let earlier = scope.open.iter().find(|p| p.name == key)?;
+    let later = scope.open.iter().find(|p| p.name == name)?;
+    let implied = later.traits.iter().all(|path| earlier.traits.contains(path));
+    (implied && later.equalities.is_empty()).then_some(())
 }
 
 /// A parameter already in the exposed subject cannot independently take a default.

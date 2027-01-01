@@ -85,8 +85,8 @@ impl Writer {
     /// Does `inner` for each item that the conditions let through. It gets the number of the loop.
     pub fn each(&mut self, each: &Each, inner: &mut dyn FnMut(&mut Writer, usize)) {
         let mut body = self.block(|writer| writer.go_through(each, inner));
-        let has_loan =
-            body.iter().any(|line| matches!(&line.step, Step::Call { does: Does::Looks(_), .. }));
+        let loan = |l: &Line| matches!(&l.step, Step::Call { does: Does::Looks(_), .. });
+        let has_loan = release::borrowed_iterator(&each.source) || body.iter().any(loan);
 
         if !has_loan {
             for line in body {

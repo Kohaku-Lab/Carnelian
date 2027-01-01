@@ -65,6 +65,28 @@ impl Checker {
         self.api(name).and_then(|api| api.known_as.get(path)).map_or(path, String::as_str)
     }
 
+    /// A discarded borrow with no storable type can run for its effect alone.
+    pub(super) fn discard_borrowed_result(&self, sig: &mut crate::imports::Signature, at: Span) {
+        if self.discarded != Some(at) || sig.is_async || sig.raises.is_some() || !sig.lends_itself {
+            return;
+        }
+        if sig.must_use.is_some() || !sig.generics.is_empty() {
+            return;
+        }
+
+        let disposable = match &sig.gives {
+            Shape::Type(path, args) => {
+                args.iter().any(|a| matches!(a, Shape::OpenRef(_)))
+                    && self.type_at(path).is_some_and(|owner| owner.must_use.is_none())
+            }
+            Shape::Items(_) => true,
+            _ => false,
+        };
+        if disposable {
+            sig.gives = Shape::Nothing;
+        }
+    }
+
     /// A borrowed slice copied into a list needs independently storable elements.
     pub(super) fn check_snapshot(&mut self, shape: &Shape, ty: &Type, span: Span) {
         let (Shape::Items(_), Type::List(item)) = (shape, ty) else { return };
@@ -80,7 +102,7 @@ impl Checker {
     }
 
     /// The values that may be discarded explicitly and the orderings of atomic operations.
-    pub(super) fn check_effects(&mut self, call: &RustCall) {
+    pub(super) fn check_effects(&mut self, call: &RustCall, span: Span, result: &Type) {
         if matches!(&call.name, RustName::Path(p) if p == "std::mem::drop") {
             let Some(arg) = call.args.first() else { return };
             if !self.has_copy(&arg.ty) && !call.drops_resource() {
@@ -108,7 +130,15 @@ impl Checker {
             }
         }
 
-        if call.is_async && (!call.borrows.is_empty() || call.gives.has(&Shape::is_reference)) {
+        let ends_here = call.is_async
+            && call.receiver == Some(crate::imports::Receiver::Looks)
+            && call.borrows == [0]
+            && (self.discarded == Some(span)
+                || self.walked_call == Some(span) && self.item_shape(result).is_some());
+        if call.is_async
+            && !ends_here
+            && (!call.borrows.is_empty() || call.gives.has(&Shape::is_reference))
+        {
             let message = "the result of this wait may keep its inputs borrowed during cleanup";
             if let Some(input) = call.of.as_ref().or_else(|| call.args.first()) {
                 self.wrong_type(

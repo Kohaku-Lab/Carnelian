@@ -75,7 +75,13 @@ impl Checker {
     ) -> StmtKind {
         let from = source.span.end;
         let before = self.found.len();
+        let outer = self.walked_call;
+        if matches!(target, tree::Pattern::Name(name) if self.discarded_name(&name.text)) {
+            self.walked_call = Some(Self::direct_call(source));
+        }
         let (checked, part) = self.source(source);
+        self.walked_call = outer;
+
         if self.found.len() > before {
             let each = matches!(&checked, crate::program::Source::Rust { of, .. } if self.count_would_hide_errors(of));
             if each {

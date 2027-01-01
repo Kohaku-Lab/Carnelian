@@ -20,8 +20,15 @@ impl Checker {
         self.is_not_const(name);
         self.replacing_function(name);
         let said = ty.map(|written| self.type_of(written));
+
         if self.discarded_name(&name.text) {
+            let outer = if said.is_none() {
+                self.discarded.replace(Self::direct_call(value))
+            } else {
+                self.discarded
+            };
             let value = self.assigned("_", said.as_ref(), value);
+            self.discarded = outer;
             return self.discard(value);
         }
 

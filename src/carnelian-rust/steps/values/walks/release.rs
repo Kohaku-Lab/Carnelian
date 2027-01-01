@@ -1,10 +1,21 @@
 //! The release of a producer handle on every way out of a walk.
 
 use super::Walk;
-use crate::program::{Expr, Failing, Iteration, Source};
+use crate::program::{Expr, ExprKind, Failing, Iteration, Source};
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::Type;
+
+/// A temporary Rust iterator whose loans end at the loop's exit.
+pub(super) fn borrowed_iterator(source: &Source) -> bool {
+    let Source::Rust { of, .. } = source else { return false };
+    let mut value = of;
+    while let ExprKind::Handled { call, .. } | ExprKind::Hold { body: call, .. } = &value.kind {
+        value = call;
+    }
+    matches!(&value.kind, ExprKind::Rust(call) if !call.borrows.is_empty())
+        && value.ty.foreign().is_some_and(|ty| ty.borrows)
+}
 
 impl Writer {
     /// Holds one operand and protects it while evaluating the remaining operands.

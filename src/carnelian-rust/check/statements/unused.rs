@@ -9,6 +9,19 @@ use crate::syntax::write_value;
 use crate::types::Type;
 
 impl Checker {
+    /// The one expression whose success has no binding, including a handled await.
+    pub(super) fn direct_call(written: &tree::Expr) -> Span {
+        let source = match &written.kind {
+            Written::Rescue { value, how: tree::Rescue::Stop } => value.as_ref(),
+            _ => written,
+        };
+        let call = match &source.kind {
+            Written::Await(inner) => inner.as_ref(),
+            _ => source,
+        };
+        call.span
+    }
+
     /// A deliberate discard has no binding that could keep the result alive.
     pub(super) fn discard(&self, value: Expr) -> StmtKind {
         StmtKind::Value(value)
@@ -27,7 +40,7 @@ impl Checker {
         }
 
         let before = self.found.len();
-        let outer = self.discarded.replace(written.span);
+        let outer = self.discarded.replace(Self::direct_call(written));
         let checked = self.value(written);
         self.discarded = outer;
 

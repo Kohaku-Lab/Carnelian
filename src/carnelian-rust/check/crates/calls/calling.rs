@@ -69,7 +69,7 @@ impl Checker {
             must_use: signature.must_use.clone(),
         };
 
-        self.check_effects(&kind);
+        self.check_effects(&kind, span, &chosen.gives);
         self.tuple_inputs(&chosen.gives, &signature, &mut kind);
         self.called(ExprKind::Rust(Box::new(kind)), &chosen, waiting, written.call)
     }
@@ -95,6 +95,7 @@ impl Checker {
         let mut one = self.select_form(called, signature, written)?;
         self.project_inputs(&mut one, &mut called.known, written)?;
         self.resolve_bounds(&one.open, &mut called.known, DEEP)?;
+        self.discard_borrowed_result(&mut one, written.call.span);
         let head = self.head_of(&one, &called.known)?;
         self.note_failure(&one, &called.known, written.call.span);
         Ok((one, head))

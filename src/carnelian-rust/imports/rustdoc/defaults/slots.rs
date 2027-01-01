@@ -119,7 +119,9 @@ pub(in crate::imports::rustdoc) fn argument_count(
         }
 
         let open = matches!(actual, Some(Shape::Open(_)));
-        if !direct || open {
+        let dependent =
+            slots.get(at).ok_or(UNKNOWN)?.get("kind").get("type").get("default").get("generic");
+        if !direct || open && dependent.text().is_empty() {
             return Err("with non-default type arguments");
         }
         count = at + 1;
