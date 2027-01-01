@@ -179,6 +179,21 @@ def test_retained_and_owned_inputs_are_independent(arrays):
     assert saved == [2.0] and owned == [2**60 + 1]
 
 
+def test_explain_names_the_array_that_is_copied(tmp_path):
+    """One that stays is copied, and one that is only read is not."""
+    source = tmp_path / "stays.crn"
+    source.write_text(
+        "export keep, count to python\n\n\n"
+        "def keep(kept: list[int]) -> list[list[int]]:\n    return [kept]\n\n\n"
+        "def count(seen: list[int]) -> int:\n    return seen.count(4)\n",
+        encoding="utf-8",
+    )
+    command = [sys.executable, "-m", "carnelian", "explain", str(source)]
+    said = subprocess.run(command, capture_output=True, encoding="utf-8", check=True).stdout
+    assert "copy: `kept` is copied" in said and "Python array" in said
+    assert "`seen`" not in said
+
+
 def test_comprehension_retains_a_handle_not_a_slice(arrays):
     for source in ([2], array("q", [2])):
         for collect in (arrays.made, arrays.grouped):

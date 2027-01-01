@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 use carnelian::cli::run;
-use carnelian::form::rust::Module;
+use carnelian::form::rust::{Module, Why};
 use carnelian::source::{SourceFile, Span};
 use carnelian::{forms, rust, Crates};
 
@@ -224,7 +224,9 @@ fn differences(module: &Module, file: &SourceFile) -> Vec<String> {
         }
     }
 
-    for (one, at) in module.copies.iter().zip(&said) {
+    // What Python hands over is copied before the function starts, in no line of it.
+    let all = module.copies.iter().zip(&said);
+    for (one, at) in all.filter(|(one, _)| !matches!(one.why, Why::PythonArray { .. })) {
         if made.iter().all(|(_, line)| line.is_disjoint(at)) {
             wrong.push(format!("{name}:{at:?} no such copy: {one:?}"));
         }
