@@ -16,8 +16,8 @@ impl File<'_> {
     pub fn class(&mut self, one: &program::Class) -> rust::Struct {
         let name = layout::handle_name(&one.name);
         let mut abilities = abilities(name.clone(), one.says, &one.generics, one.span);
-        abilities.place = place(self.program, one);
-        (abilities.is_error, abilities.compared_as) = (one.is_error, self.compared_as(one));
+        (abilities.is_error, abilities.place) = (one.is_error, place(self.program, one));
+        abilities.compared_as = self.compared_as(one);
         let methods = self.methods(&one.name, &one.kept, &one.methods, &mut abilities);
 
         let mut fields = self.members(one);
@@ -26,7 +26,6 @@ impl File<'_> {
         words::fields(&mut record, self.path, one, &fields, |param| self.default_value(param));
 
         let direct = one.made_directly().filter(|_| Nicer::chosen().constructors);
-        let maker = self.maker(one, direct);
 
         rust::Struct {
             public: is_public(&one.name),
@@ -43,8 +42,9 @@ impl File<'_> {
             is_extended: self.program.extended.contains(&one.name.path),
             exact: self.exact(one),
             families: self.families(one),
+            error: self.error_family(one),
             record,
-            maker,
+            maker: self.maker(one, direct),
             makes_data: direct.is_some(),
             ordered_fields: one.ordered_fields(),
             defaults,
@@ -61,7 +61,7 @@ impl File<'_> {
 
             is_shown: false,
             is_cross_shown: self.program.shown.contains(&one.name.path),
-            methods,
+            methods: self.asks_below(one, methods),
             span: one.span,
         }
     }

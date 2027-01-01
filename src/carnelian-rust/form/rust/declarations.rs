@@ -1,6 +1,6 @@
 //! The types and functions of a file.
 
-use crate::form::rust::{Above, Expr, Family, Function, Rounds};
+use crate::form::rust::{Above, ErrorFamily, Expr, Family, Function, Rounds};
 use crate::source::Span;
 
 /// `struct name { fields }`, with a function `new` that takes a value for each field.
@@ -28,6 +28,8 @@ pub struct Struct {
     pub exact: String,
     /// What it is a kind of, the nearest first. An open class is one of itself.
     pub families: Vec<Family>,
+    /// The same for an error, which is a value and has no pointer.
+    pub error: ErrorFamily,
     pub record: Record,
     /// What makes one, if that does more than to take its fields.
     pub maker: Option<Function>,

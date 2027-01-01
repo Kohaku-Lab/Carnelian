@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::source::Span;
-use crate::syntax::tree::{Name, TypeName};
+use crate::syntax::tree::{Item, Name, TypeName};
 use crate::types::builtins::ERRORS;
 use crate::types::rust::error_name;
 use crate::types::short;
@@ -13,19 +13,71 @@ const BASE: &str = "Exception";
 
 impl Checker {
     /// Whether a class with these bases is an error.
-    pub fn is_error(&mut self, bases: &[TypeName]) -> bool {
+    pub fn is_error(&self, bases: &[TypeName]) -> bool {
         bases.iter().any(|base| base.name.text == BASE)
+    }
+
+    /// Notes the classes that are errors because one above them is, in whatever order they stand.
+    pub fn errors_below(&mut self, items: &[Item]) {
+        loop {
+            let is_below = |base: &TypeName| self.errors.contains(&self.full(&base.name.text));
+            let more = items.iter().filter_map(|item| match item {
+                Item::Class(one) if one.bases.iter().any(is_below) => Some(&one.name.text),
+                _ => None,
+            });
+
+            let more: Vec<String> =
+                more.filter(|name| !self.errors.contains(*name)).cloned().collect();
+            if more.is_empty() {
+                return;
+            }
+            self.errors.extend(more);
+        }
+    }
+
+    /// Whether `error` is one of those that `declared` stands for: this one, or a kind of it.
+    pub fn covers(&self, declared: &str, error: &str) -> bool {
+        self.is_kind_of(error, declared)
+    }
+
+    /// Whether what stands for one of these may be the other one as well.
+    pub fn may_meet(&self, one: &str, other: &str) -> bool {
+        self.covers(one, other) || self.covers(other, one)
+    }
+
+    /// Notes that an error goes by the name of one above it, or is told apart there.
+    pub fn error_by(&mut self, below: &str, above: &str) {
+        if below == above {
+            return;
+        }
+        let line = self.classes_above(below).take_while(|one| *one != above).cloned();
+        let line: Vec<String> = line.chain([above.to_owned()]).collect();
+        self.kinds.asked.used.extend(line);
+    }
+
+    /// Says that one of two errors in the head of a function stands for the other one, too.
+    fn raised_twice(&mut self, name: &Name, one: &str, other: &str) {
+        let (above, below) = if self.covers(one, other) { (one, other) } else { (other, one) };
+        let message = format!("`{}` already includes `{}`", short(above), short(below));
+        let write = format!("raise {}", short(above));
+        self.wrong_type(name.span, message, "say it once", write);
     }
 
     /// The errors a function says it may raise.
     pub fn raised(&mut self, written: &[Name]) -> Vec<String> {
-        let mut raises = Vec::new();
+        let mut raises: Vec<String> = Vec::new();
 
         for name in written {
             let full = self.full(&name.text);
             if raises.contains(&full) {
                 let message = format!("`{}` is there twice", name.text);
                 self.wrong(Kind::Name, name.span, message);
+                continue;
+            }
+
+            let other = raises.iter().find(|one| self.may_meet(one, &full));
+            if let Some(other) = other.cloned() {
+                self.raised_twice(name, &full, &other);
             } else if self.is_known_error(name) {
                 raises.push(full);
             }

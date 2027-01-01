@@ -153,6 +153,22 @@ impl Checker {
         true
     }
 
+    /// The errors of a function, each with the one that another type has for it, and those for which it has none.
+    fn named_above(
+        &self,
+        given: &Signature,
+        wanted: &Signature,
+    ) -> (Vec<(String, String)>, Vec<String>) {
+        let (mut by, mut others) = (Vec::new(), Vec::new());
+        for error in &given.raises {
+            match wanted.raises.iter().find(|one| self.covers(one, error)) {
+                Some(above) => by.push((error.clone(), above.clone())),
+                None => others.push(error.clone()),
+            }
+        }
+        (by, others)
+    }
+
     /// The value as a function of type `wanted`, where another one lends small values too.
     pub fn as_function(&mut self, value: Expr, wanted: &Type) -> Expr {
         let (Type::Function(wanted), Type::Function(given)) = (wanted, &value.ty) else {
@@ -162,7 +178,10 @@ impl Checker {
             return value;
         }
 
-        if let Some(error) = given.raises.iter().find(|e| !wanted.raises.contains(e)) {
+        let (by, others) = self.named_above(given, wanted);
+        by.iter().for_each(|(error, above)| self.error_by(error, above));
+
+        if let Some(error) = others.first() {
             self.named_callback_error(&value, given, wanted);
             let message = format!(
                 "this function may raise `{}`, which the expected function type does not allow",

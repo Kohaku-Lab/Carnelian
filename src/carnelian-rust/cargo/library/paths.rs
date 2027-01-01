@@ -7,6 +7,9 @@ use crate::syntax::Texts;
 /// The macros at the top of the crate that belong to its module `own`.
 const OWN: [&str; 3] = ["family", "handles", "kind"];
 
+/// The macros there that belong to no module.
+const ALWAYS: [&str; 2] = ["error_family", "error_kind"];
+
 /// The crate and its optional modules, for all files of one project.
 #[derive(Default)]
 pub struct Library {
@@ -66,6 +69,8 @@ fn feature(part: &str) -> Option<&str> {
     if OWN.contains(&part) {
         return Some("own");
     }
-    let is_module = part.starts_with(|c: char| c.is_ascii_lowercase()) && part != "shared";
+    let is_module = part.starts_with(|c: char| c.is_ascii_lowercase())
+        && part != "shared"
+        && !ALWAYS.contains(&part);
     is_module.then_some(part)
 }

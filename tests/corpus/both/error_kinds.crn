@@ -1,0 +1,183 @@
+# An error that is a kind of another one: it is raised, caught and shown as what it is.
+class AppError(Exception):
+    code: int
+
+    def label(self) -> str:
+        return f"app {self.code}"
+
+    def said(self) -> str:
+        return "<" + self.label() + ">"
+
+    def add(mutable self, more: int):
+        self.code += more
+
+
+class ConfigError(AppError):
+    path: str
+
+    def label(self) -> str:
+        return f"config {self.code} {self.path}"
+
+    def add(mutable self, more: int):
+        self.code += more * 10
+        self.path = self.path + "+"
+
+
+class DeepError(ConfigError):
+    line: int
+
+    def label(self) -> str:
+        return f"deep {self.code} {self.path}:{self.line}"
+
+
+class NetError(AppError):
+    pass
+
+
+class PlainError(Exception):
+    pass
+
+
+class NamedError(PlainError):
+    name: str
+
+
+class SaidError(AppError):
+    def __str__(self) -> str:
+        return f"said {self.code}"
+
+
+class OtherError(Exception):
+    why: str
+
+
+def load(n: int) -> str raise AppError:
+    if n == 1:
+        raise ConfigError(4, "x")
+    if n == 2:
+        raise AppError(7)
+    if n == 3:
+        raise NetError(8)
+    if n == 4:
+        raise DeepError(9, "y", 3)
+    if n == 5:
+        raise SaidError(6)
+    return "ok"
+
+
+def narrow() -> str raise ConfigError:
+    raise ConfigError(1, "narrow")
+
+
+def passes() -> str raise AppError:
+    return narrow() or raise
+
+
+def several(n: int) -> str raise AppError, OtherError:
+    if n == 0:
+        raise OtherError("no")
+    if n == 1:
+        return narrow() or raise
+    return load(n) or raise
+
+
+def in_order(n: int) -> str:
+    try:
+        return load(n)
+    except DeepError as e:
+        return f"deep {e.line} {e.path} {e.code}"
+    except ConfigError as e:
+        return f"config {e.path} {e.code}"
+    except AppError as e:
+        return f"app {e.code} {e.label()} {e.said()} {e}"
+
+
+def changed(n: int) -> str raise AppError:
+    try:
+        return load(n)
+    except AppError as e:
+        e.code += 5
+        raise
+
+
+def seen(n: int) -> str:
+    try:
+        return changed(n)
+    except DeepError as e:
+        return f"deep {e.code} {e.path} {e.line}"
+    except ConfigError as e:
+        return f"config {e.code} {e.path}"
+    except AppError as e:
+        return f"app {e.code}"
+
+
+def added(n: int) -> str:
+    try:
+        return load(n)
+    except AppError as e:
+        e.add(1)
+        e.code += 100
+        return f"{e.code} {e.label()} {e}"
+
+
+def nested(n: int) -> str:
+    try:
+        try:
+            return load(n)
+        except ConfigError as e:
+            raise OtherError(e.path) from e
+        except AppError:
+            raise
+    except AppError as e:
+        return f"outer {e.code}"
+    except OtherError as e:
+        return "other " + e.why
+
+
+def run(f: () -> str raise AppError) -> str:
+    try:
+        return f()
+    except ConfigError as e:
+        return "config " + e.path
+    except AppError as e:
+        return f"app {e.code}"
+
+
+def named(n: int) -> str raise PlainError:
+    if n == 0:
+        raise PlainError("plain")
+    raise NamedError("text", "n")
+
+
+def main():
+    for n in range(6):
+        print(in_order(n), "|", seen(n), "|", added(n), "|", nested(n))
+
+    for n in range(5):
+        try:
+            print(several(n))
+        except ConfigError as e:
+            print("config", e.path, e.code)
+        except AppError as e:
+            print("app", e.code, e)
+        except OtherError as e:
+            print("other", e.why)
+
+    try:
+        print(passes())
+    except AppError as e:
+        print(e, e.label())
+
+    try:
+        print(load(1))
+    except Exception as e:
+        print(e)
+
+    print(run(narrow), run(passes))
+    for n in range(2):
+        try:
+            named(n)
+        except NamedError as e:
+            print(e.name, e.message)
+        except PlainError as e:
+            print(e)

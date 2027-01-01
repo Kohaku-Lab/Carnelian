@@ -13,6 +13,13 @@ pub fn causes(program: &mut Program, reach: &Reach, bodies: &[(String, Body)]) {
     for class in program.classes.iter().chain(&program.others).filter(|one| one.is_error) {
         let name = &class.name.path;
         causes.edges.entry(name.clone()).or_default();
+
+        // One in whose place this may stand has it inside, and both keep a cause in the same way.
+        if let Some(above) = class.parent.as_ref().filter(|of| program.asks.used.contains(*of)) {
+            causes.edges.entry(above.clone()).or_default().insert(name.clone());
+            causes.edges.entry(name.clone()).or_default().insert(above.clone());
+        }
+
         for field in &class.fields {
             let path = format!("{name}.{}", field.name);
             if super::local(reach, &field.ty, false).is_some() {
@@ -71,6 +78,8 @@ fn edges(causes: &mut Causes, body: &Body, lines: &[Line]) {
             Kind::Error(names) => names.clone(),
             _ => cause.ty.key().map(str::to_owned).into_iter().collect(),
         };
+
+        causes.given.extend(names.iter().cloned());
         causes.edges.entry(name.path.clone()).or_default().extend(names);
     }
 }

@@ -1,7 +1,7 @@
 //! Which classes of a project are a kind of others, and what that asks of them.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::cargo::running::together::owners::ClassRequests;
@@ -10,11 +10,15 @@ use crate::layout::{exact_name, goes_between_threads, kind_name, type_name};
 use crate::program::{Class, Program};
 use crate::types::Type;
 
-/// What all files together know of the classes that others are a kind of. An error is a value of its own.
+/// What all files together know of the classes that others are a kind of.
 #[derive(Default)]
 pub struct Families {
     /// The classes that others are a kind of.
     parents: ClassRequests,
+    /// The same for errors, which are values and have no pointer.
+    errors: ClassRequests,
+    /// The errors that a file gives to others as their cause, by the name that it has for each.
+    causes: BTreeSet<(PathBuf, String)>,
     /// The classes in whose place some file has an object of one below.
     used: ClassRequests,
     /// The names of what some file asks an object for that belongs to its class.
@@ -37,7 +41,12 @@ impl Families {
             taken.for_each(|name| self.used.note_named(here, name));
         }
 
-        for class in program.classes.iter().chain(&program.others).filter(|one| !one.is_error) {
+        let all = || program.classes.iter().chain(&program.others);
+        let above = all().filter(|one| one.is_error).filter_map(|one| one.parent.as_ref());
+        above.for_each(|parent| self.errors.note_named(here, parent));
+        self.causes.extend(program.causes.given.iter().map(|name| (here.to_owned(), name.clone())));
+
+        for class in all().filter(|one| !one.is_error) {
             if let Some(parent) = &class.parent {
                 self.parents.note_named(here, parent);
             }
@@ -61,6 +70,13 @@ impl Families {
         self.parents.meets(&self.used)
     }
 
+    /// Whether an error in the place of another one is the cause of some error.
+    pub fn has_causes(&self) -> bool {
+        let is_open =
+            |here: &Path, name: &str| self.errors.has(here, name) && self.used.has(here, name);
+        self.causes.iter().any(|(here, name)| is_open(here, name))
+    }
+
     /// Whether an object of a class below one stands in its place somewhere, by the name that a file has for it.
     fn is_open(&self, here: &Path, name: &str) -> bool {
         self.parents.has(here, name) && self.used.has(here, name)
@@ -68,7 +84,7 @@ impl Families {
 
     /// Whether another file has a kind of a class at `path`.
     pub fn needs(&self, path: &Path) -> bool {
-        self.parents.needs(path)
+        self.parents.needs(path) || self.errors.needs(path)
     }
 
     /// The types of a file with a name that Rust uses for a class which others are a kind of, wherever these are.
@@ -94,7 +110,10 @@ impl Families {
     /// Tells a program what holds for the classes that it knows.
     pub fn share(&self, program: &mut Program, here: &Path) {
         program.asks.of_class.clone_from(&self.of_class);
-        program.extended = named(program, |name| self.parents.has(here, name));
+        let is_above = |name: &str| self.parents.has(here, name) || self.errors.has(here, name);
+        program.extended = named(program, is_above);
+        let is_open = |name: &str| self.errors.has(here, name) && self.used.has(here, name);
+        program.open_errors = named(program, is_open);
         program.parents = named(program, |name| self.is_open(here, name));
         if !program.parents.is_empty() {
             let parents = Arc::new(program.parents.clone());

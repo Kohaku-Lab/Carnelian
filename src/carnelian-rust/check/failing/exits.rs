@@ -36,17 +36,27 @@ impl Checker {
     pub fn exit_for(&mut self, errors: &[String], span: Span) -> Exit {
         for at in (0..self.tries.len()).rev().filter(|at| self.tries[*at].is_open) {
             let one = &self.tries[at];
-            let is_caught = |error: &&String| one.catches_all || one.catches.contains(*error);
-            let caught: Vec<&String> = errors.iter().filter(is_caught).collect();
-
+            let may_be = |error: &&String| {
+                one.catches_all || one.catches.iter().any(|name| self.may_meet(name, error))
+            };
+            let caught: Vec<&String> = errors.iter().filter(may_be).collect();
             if caught.is_empty() {
                 continue;
             }
+
+            // One that is only for some kinds of an error leaves the others.
+            let is_whole = |error: &&&String| {
+                one.catches_all || one.catches.iter().any(|name| self.covers(name, error))
+            };
+            let part = caught.iter().find(|error| !is_whole(error)).map(|error| (*error).clone());
+
             if let Some(other) = errors.iter().find(|error| !caught.contains(error)) {
                 let (first, other) = (said(caught[0]), said(other));
                 let message = format!("`{first}` is caught below, and `{other}` is not");
                 let wrong = Diagnostic::new(Kind::Error, span, message);
                 self.found.push(wrong.or("say what happens then", format!("except {other}:")));
+            } else if let Some(error) = part {
+                self.covers_a_part(at, &error, span);
             }
             return self.comes_to(at, errors);
         }
@@ -54,6 +64,15 @@ impl Checker {
         errors.iter().for_each(|error| self.goes_on(error, span));
         self.leaves(0);
         Exit::Caller
+    }
+
+    /// Says that the `except` lines of a `try` are only for some kinds of an error.
+    fn covers_a_part(&mut self, at: usize, error: &str, span: Span) {
+        let below = self.tries[at].catches.iter().find(|name| self.covers(error, name));
+        let (below, error) = (said(below.map_or(error, String::as_str)), said(error));
+        let message = format!("`{below}` does not cover every `{error}`");
+        let wrong = Diagnostic::new(Kind::Error, span, message);
+        self.found.push(wrong.or("say what happens to the others", format!("except {error}:")));
     }
 
     /// Notes that these errors come to the `try` at this place.

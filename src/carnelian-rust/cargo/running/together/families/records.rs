@@ -124,7 +124,8 @@ impl Records {
         }
 
         // What a class above asks of its kinds, wherever these are.
-        let below: Vec<_> = program.classes.iter().filter(|one| one.parent.is_some()).collect();
+        let below: Vec<_> =
+            program.classes.iter().filter(|one| one.parent.is_some() && !one.is_error).collect();
         let above: BTreeSet<&str> = below.iter().flat_map(|one| program.above(one)).collect();
         let is_asked = |name: &str, direction| {
             let kinds = |one: &Place| {

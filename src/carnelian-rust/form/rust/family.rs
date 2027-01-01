@@ -102,3 +102,35 @@ impl Abilities {
         }
     }
 }
+
+/// What an error has because it is a kind of another one, or because others are a kind of it.
+#[derive(Clone, Debug, Default)]
+pub struct ErrorFamily {
+    /// Whether an error of a class below stands in its place somewhere.
+    pub is_open: bool,
+    /// Whether some cause in the project comes by its pointer.
+    pub is_cause: bool,
+    /// Whether Python has it, in a project of which Python has something.
+    pub in_python: Option<bool>,
+    /// Its name in the program.
+    pub written: String,
+    /// The trait of those below.
+    pub kind: String,
+    /// The fields for the cause and for the error in the place of this one.
+    pub cause: String,
+    pub slot: String,
+    /// The methods for which the error in its place is asked.
+    pub asked: Vec<Function>,
+    pub above: Option<ErrorAbove>,
+}
+
+/// The nearest error above another one, if that ever stands in its place.
+#[derive(Clone, Debug)]
+pub struct ErrorAbove {
+    pub ty: String,
+    pub kind: String,
+    pub fields: Vec<String>,
+    pub asked: Vec<Function>,
+    /// The types of those further above, the nearest first.
+    pub others: Vec<String>,
+}

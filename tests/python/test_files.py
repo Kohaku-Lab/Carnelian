@@ -709,8 +709,9 @@ def main():
         ),
         (
             "class Boom(Exception):\n    msg: str\n",
-            "from .base import Boom\nclass Sub(Boom):\n    code: int\ndef main():\n    pass\n",
-            "an error is a kind of no other class so far",
+            "from .base import Boom\nclass Sub(Boom):\n    code: int\n"
+            "def f() raise Boom, Sub:\n    pass\ndef main():\n    pass\n",
+            "`Boom` already includes `Sub`",
         ),
         (
             "class Box[T]:\n    item: T\n",

@@ -84,6 +84,7 @@ impl Shared {
 
         program.needs = self.needs.clone();
         program.needs.goes_round |= self.families.is_there();
+        program.needs.gives_kinds |= self.families.has_causes();
         causes::share(&mut self.causes, program, here);
 
         self.families.share(program, here);

@@ -56,6 +56,10 @@ pub struct PyClass {
     pub data: String,
     /// The handle for an object of this very class, where others are a kind of it.
     pub exact: Option<String>,
+    /// The exception above an error, by its path in Rust and its name in Python.
+    pub base: Option<(String, String)>,
+    /// Whether an error below may stand in the place of this one.
+    pub is_open_error: bool,
     /// Its name in Python.
     pub python: String,
     /// The text that says what it is for.

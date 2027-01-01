@@ -64,6 +64,14 @@ impl<'a> Plain<'a> {
         }
         let Type::Iterator(one) = &self.body.slots[walk].ty else { return false };
         let Some(from) = &one.failure else { return false };
+
+        if let ([error], Some(to)) = (one.raises.as_slice(), &self.raises.several) {
+            // `?` only knows the errors that the function names.
+            if !self.errors.cases(to).iter().any(|(case, _)| case == error) {
+                return false;
+            }
+        }
+
         if one.raises.len() == 1 {
             return !from.contains("::")
                 || matches!(from.as_str(), "std::io::Error" | "crn::ParseError");

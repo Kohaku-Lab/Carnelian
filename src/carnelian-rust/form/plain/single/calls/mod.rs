@@ -73,6 +73,7 @@ impl Plain<'_> {
                 self.handed(line, does.itself(), args[0], into)
             }
 
+            Does::Because if self.is_open_error(args[1]) => self.caused_by_open(line, args[0]),
             Does::Builtin(Function::CloneKind) if self.settled.contains(&args[0]) => {
                 self.clone_inside(args[0])
             }
@@ -88,6 +89,22 @@ impl Plain<'_> {
                 _ => self.no_rust(&format!("{does:?}")),
             },
         }
+    }
+
+    /// An error with the cause that stands in the place of the one that came.
+    fn caused_by_open(&mut self, line: &Line, error: Slot) -> Expr {
+        let ty = self.body.slots[error].ty.key().unwrap_or_default();
+        let is_local = self.program.causes.local.contains_key(ty);
+        let kept = if is_local { "__local_cause" } else { "__cause" };
+
+        let cause = self.given(line, 1).method(kept, vec![]);
+        self.given(line, 0).method("__because", vec![cause])
+    }
+
+    /// Whether a slot has an error that may be one of a class below.
+    fn is_open_error(&self, slot: Slot) -> bool {
+        let errors = self.errors_in(slot);
+        matches!(errors.as_slice(), [one] if self.program.open_errors.contains(one))
     }
 
     /// Whether a slot has a class's object that may stand right in something else.

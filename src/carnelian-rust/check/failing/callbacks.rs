@@ -34,7 +34,8 @@ impl Checker {
         let space = if args.is_empty() { "" } else { " " };
         let call = format!("lambda{space}{args}: {name}({args})");
 
-        let errors = sig.raises.iter().filter(|e| !wanted.raises.contains(e)).cloned().collect();
+        let is_allowed = |error: &&String| wanted.raises.iter().any(|one| self.covers(one, error));
+        let errors = sig.raises.iter().filter(|error| !is_allowed(error)).cloned().collect();
         let issue =
             CallbackIssue { at: self.found.len(), span: value.span, errors, call, inner: None };
         self.callback_issues.entry(value.span.start).or_default().push(issue);

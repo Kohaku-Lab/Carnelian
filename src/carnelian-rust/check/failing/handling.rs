@@ -1,11 +1,14 @@
 //! What an `except` knows of the error that came, and what it can do with it.
 
 use crate::check::checker::Checker;
-use crate::diagnostics::Kind;
-use crate::program::{Role, StmtKind, VarId};
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::program::{Handler, Role, StmtKind, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::types::Type;
+use crate::types::{said, Type};
+
+/// The name that stands for every error.
+pub const EVERY: &str = "Exception";
 
 /// The error that the lines at hand are for.
 pub struct Caught {
@@ -18,6 +21,87 @@ pub struct Caught {
 }
 
 impl Checker {
+    /// The errors that these are for, and whether one is for all of them.
+    pub(super) fn catches(&mut self, handlers: &[tree::Handler]) -> (Vec<String>, bool) {
+        let mut catches: Vec<String> = Vec::new();
+        let mut is_all = false;
+
+        let names =
+            handlers.iter().flat_map(|one| one.errors.iter().map(|name| (name, &one.errors)));
+        for (name, together) in names {
+            let full = self.full(&name.text);
+            let first = catches.iter().find(|one| self.may_meet(one, &full) && **one != full);
+            let first = first.cloned();
+
+            if is_all || catches.contains(&full) {
+                let message = format!("an `except` above is for `{}` already", name.text);
+                self.wrong(Kind::Error, name.span, message);
+            } else if name.text == EVERY {
+                is_all = true;
+            } else if self.is_known_error(name) {
+                if let Some(first) = first {
+                    self.catches_both(name, &first, together);
+                }
+                catches.push(full);
+            }
+        }
+        (catches, is_all)
+    }
+
+    /// Says that an `except` is for an error and for a kind of it, or that one above is for this kind already.
+    fn catches_both(&mut self, name: &tree::Name, first: &str, together: &[tree::Name]) {
+        let full = self.full(&name.text);
+        let is_together = together.iter().any(|one| self.full(&one.text) == first);
+        let (above, below) = match self.covers(first, &full) {
+            true => (first, full.as_str()),
+            false => (full.as_str(), first),
+        };
+
+        let (above, below) = (said(above).to_owned(), said(below).to_owned());
+        if is_together {
+            let message = format!("`{above}` already includes `{below}`");
+            self.wrong_type(name.span, message, "name it alone", format!("except {above}:"));
+        } else if self.covers(first, &full) {
+            let message = format!("`{above}` above already catches `{below}`");
+            let wrong = Diagnostic::new(Kind::Error, name.span, message);
+            self.found.push(wrong.or("put this one first", format!("except {below}:")));
+        }
+    }
+
+    /// The errors that come to an `except`, as it has them: of those that `came` the ones for which there is none
+    /// `before` it. One that is for a kind of such an error gets this kind.
+    pub(super) fn arriving(
+        &mut self,
+        wanted: &[String],
+        came: &[String],
+        before: &[Handler],
+    ) -> Vec<String> {
+        let mut found: Vec<String> = Vec::new();
+        for error in came {
+            let is_gone = |one: &Handler| one.errors.iter().any(|name| self.covers(name, error));
+            if before.iter().any(is_gone) {
+                continue;
+            }
+
+            let (all, named): (Vec<_>, Vec<_>) = wanted.iter().partition(|name| *name == EVERY);
+            let named = named.into_iter().filter(|name| self.may_meet(name, error)).cloned();
+            let mut goes: Vec<String> = named.collect();
+            if !all.is_empty() {
+                goes.push(error.clone());
+            }
+
+            for name in goes {
+                let is_below = self.covers(&name, error);
+                let (below, above) = if is_below { (error, &name) } else { (&name, error) };
+                self.error_by(below, above);
+                if !found.contains(&name) {
+                    found.push(name);
+                }
+            }
+        }
+        found
+    }
+
     /// The caught object for a single named class or crate error, or text for an untyped handler.
     pub fn error_var(&mut self, handler: &tree::Handler) -> Option<(VarId, bool)> {
         let name = handler.name.as_ref()?;

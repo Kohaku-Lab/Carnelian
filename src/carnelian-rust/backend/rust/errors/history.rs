@@ -5,15 +5,16 @@ use crate::form::rust::{ErrorSet, Module, Struct};
 
 /// What every error can do with those before it. `NAME` is the error, `PRIOR` the type of one
 /// before it, `SHOWN` one of them to look at, and `KEPT` the error as one of them.
-const METHODS: [&str; 20] = [
+const METHODS: [&str; 22] = [
     "",
     "#[allow(dead_code)]",
     "impl NAME {",
     "    pub fn contexts(&self) -> impl Iterator<Item = &(dyn std::error::Error + 'static)> {",
-    "        self.__prior.iter().map(|value| SHOWN)",
+    "        EARLIER.iter().map(|value| SHOWN)",
     "    }",
     "    #[doc(hidden)]",
     "    pub fn __history(self) -> Vec<crn::PRIOR> {",
+    "WHOLE",
     "        let mut history = self.__prior.clone();",
     "        history.insert(0, KEPT);",
     "        history",
@@ -21,6 +22,7 @@ const METHODS: [&str; 20] = [
     "",
     "    #[doc(hidden)]",
     "    pub fn __during(mut self, mut earlier: Vec<crn::PRIOR>, append: bool) -> Self {",
+    "INSIDE",
     "        if append { self.__prior.append(&mut earlier); }",
     "        else { earlier.append(&mut self.__prior); self.__prior = earlier; }",
     "        self",
@@ -52,7 +54,27 @@ pub fn methods(out: &mut Rust, one: &Struct) {
         ("value.as_ref() as _", "std::sync::Arc::new(self)")
     };
 
-    let code = METHODS.join("\n").replace("SHOWN", shown).replace("KEPT", kept);
+    // One in the place of this error has those before it.
+    let slot = &one.error.slot;
+    let (earlier, whole, inside) = match one.error.is_open {
+        true => (
+            format!("self.{slot}.as_ref().map_or(&self.__prior[..], |one| one.__earlier())"),
+            "        if let Some(one) = self.__whole() { return one.__history(); }".to_owned(),
+            format!("        if let Some(one) = self.__whole() {{ self.{slot} = Some(one.__during(earlier, append)); return self; }}"),
+        ),
+        false => ("self.__prior".to_owned(), String::new(), String::new()),
+    };
+
+    let is_said = |line: &&&str| one.error.is_open || !["WHOLE", "INSIDE"].contains(*line);
+    let lines = METHODS.iter().filter(is_said).map(|line| match *line {
+        "WHOLE" => whole.as_str(),
+        "INSIDE" => inside.as_str(),
+        line => line,
+    });
+    let code: Vec<_> = lines.collect();
+
+    let code = code.join("\n").replace("EARLIER", &earlier);
+    let code = code.replace("SHOWN", shown).replace("KEPT", kept);
     let code = code.replace("PRIOR", prior(one)).replace("NAME", name);
     out.line(0, &code, Some(one.span));
     if one.local_cause {

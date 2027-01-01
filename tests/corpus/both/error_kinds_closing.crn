@@ -1,0 +1,72 @@
+# Errors with objects in them, that meet an error of closing. A field may have any name.
+class Pet:
+    name: str
+
+
+class AppError(Exception):
+    below: int
+    cause: str
+
+    def one(self, below: int) -> int:
+        return self.below + below
+
+
+class PetError(AppError):
+    pet: Pet
+    tags: list[str]
+
+    def one(self, below: int) -> int:
+        return self.below * below
+
+
+class TopError(PetError):
+    extra: str | None = None
+
+
+class Gate:
+    name: str
+
+    def __enter__(self) -> Gate:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None) raise AppError:
+        if self.name == "shut":
+            raise TopError(7, "gate", Pet("tom"), ["t"], "x")
+        if error is not None:
+            print("leaving with", str(error))
+
+
+def load(n: int, pet: Pet) -> int raise AppError:
+    if n == 1:
+        raise PetError(1, "c", pet, ["a"])
+    if n == 2:
+        raise TopError(2, "d", pet, ["b"])
+    if n == 3:
+        raise AppError(3, "e")
+    return n
+
+
+def through(n: int, name: str, pet: Pet) -> int raise AppError:
+    with Gate(name):
+        return load(n, pet) or raise
+
+
+def told(n: int, name: str, pet: Pet) -> str:
+    try:
+        return str(through(n, name, pet))
+    except TopError as e:
+        e.pet.name += "!"
+        e.tags.append("z")
+        return f"top {e.below} {e.cause} {e.pet.name} {e.tags} {e.extra} {e.one(3)}"
+    except PetError as e:
+        e.pet.name += "?"
+        return f"pet {e.below} {e.pet.name} {e.tags} {e.one(3)}"
+    except AppError as e:
+        return f"app {e.below} {e.cause} {e.one(3)} {e}"
+
+
+def main():
+    pet = Pet("rex")
+    for name in ["open", "shut"]:
+        for n in range(4):
+            print(told(n, name, pet), pet.name)

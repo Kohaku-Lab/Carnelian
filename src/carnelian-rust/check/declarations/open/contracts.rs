@@ -2,11 +2,13 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::shaped::rewritten;
+use crate::check::views::View;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Mode, Param, Trait};
 use crate::source::Span;
 use crate::syntax::tree::{self, Function, TypeName};
 use crate::syntax::write_head;
+use crate::types::builtins::ERRORS;
 use crate::types::{short, Type, TypeParam};
 
 /// What a trait asks for. The heads of its methods stand among those of all types, under its name.
@@ -133,9 +135,17 @@ impl Checker {
             for method in methods.iter().filter(|method| !method.is_copy) {
                 let of_type = |of: &str| (of.to_owned(), method.name.text.clone());
                 let above = self.methods.get(&of_type(&parent)).cloned();
-
                 let own = self.methods.get(&of_type(&of.text)).cloned();
+
                 if let (Some(above), Some(own)) = (above, own) {
+                    if self.errors.contains(&of.text) && !is_of_a_value(method, &above) {
+                        let message = format!(
+                            "`{}` of an error cannot be done in another way below",
+                            method.name.text
+                        );
+                        self.wrong(Kind::Type, method.name.span, message);
+                    }
+
                     if !is_the_same(&above, &own, &Type::Broken) {
                         let message =
                             format!("`{}` has another `{}`", short(&parent), method.name.text);
@@ -164,7 +174,8 @@ impl Checker {
 
     /// Whether a type that a class is a kind of is a class, too.
     pub fn is_a_class(&self, base: &TypeName) -> bool {
-        base.name.text == "Exception" || self.classes.contains(&self.full(&base.name.text))
+        let is_known = base.name.text == "Exception" || ERRORS.contains(&base.name.text.as_str());
+        is_known || self.classes.contains(&self.full(&base.name.text))
     }
 
     /// Checks that a type has every method of one trait as the trait says it.
@@ -226,6 +237,16 @@ impl Checker {
             }
         }
     }
+}
+
+/// Whether an error in the place of one above it can be asked for a method: that waits for nothing, gives nothing that
+/// it only looks at, and leaves no type open. Those of a trait or a sign belong to one class.
+fn is_of_a_value(method: &Function, above: &Head) -> bool {
+    let name = method.name.text.as_str();
+    let is_simple = !above.is_async && above.view == View::None && above.generics.is_empty();
+    let is_own = method.contract.is_none() && !matches!(above.gives, Type::Iterator(_));
+    let is_sign = name.starts_with("__") && !["__str__", "__repr__"].contains(&name);
+    is_simple && is_own && !is_sign
 }
 
 /// Whether two methods take and give the same, where one says `Self` for the type `me`.

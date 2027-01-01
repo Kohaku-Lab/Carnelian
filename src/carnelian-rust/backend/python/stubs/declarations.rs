@@ -61,7 +61,8 @@ fn error(one: &PyClass) -> String {
     let fields = one.fields.iter().filter(|field| field.is_public);
     let fields: String =
         fields.map(|field| format!("    {}: {}\n", field.python(), read(&field.ty))).collect();
-    block(&format!("class {}(Exception)", one.python), &(header(&one.doc) + &fields))
+    let base = one.base.as_ref().map_or("Exception", |(_, name)| name);
+    block(&format!("class {}({base})", one.python), &(header(&one.doc) + &fields))
 }
 
 /// A class with its constants, fields and methods.

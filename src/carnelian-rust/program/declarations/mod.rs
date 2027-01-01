@@ -4,6 +4,7 @@ mod asks;
 mod causes;
 mod fields;
 mod functions;
+mod kinds;
 mod needs;
 mod rounds;
 
@@ -75,6 +76,8 @@ pub struct Program {
     pub more: Vec<More>,
     /// The classes in whose place the project has objects of others. Nobody knows it before every file was checked.
     pub parents: BTreeSet<String>,
+    /// The errors in whose place the project has others, which are values and no objects.
+    pub open_errors: BTreeSet<String>,
     /// The classes that others have as the one above them, whether or not an object of these ever stands for one.
     pub extended: BTreeSet<String>,
     /// The classes, enums and traits of which some object cannot be copied, as it has an iterator in it.
@@ -107,37 +110,6 @@ impl Program {
     pub fn takes_anywhere(&self, function: &str, at: usize, ty: &Type) -> bool {
         self.needs.placed.contains(&ty.to_string())
             && self.lends.get(function).is_some_and(|all| all.contains(&at))
-    }
-
-    /// Whether an object of this type may be of a class below the one that the type names.
-    pub fn has_kinds(&self, ty: &Type) -> bool {
-        matches!(ty.bare(), Type::Class(name, _) if self.parents.contains(&name.path))
-    }
-
-    /// The classes above another one, the nearest first.
-    pub fn above<'a>(&'a self, class: &'a Class) -> impl Iterator<Item = &'a str> {
-        let all = || self.classes.iter().chain(&self.others);
-        let parent = move |of: &&str| all().find(|one| one.name.path == **of)?.parent.as_deref();
-        std::iter::successors(class.parent.as_deref(), parent)
-    }
-
-    /// Whether a class is another one or a kind of it.
-    pub fn is_below(&self, class: &str, of: &str) -> bool {
-        let mut all = self.classes.iter().chain(&self.others);
-        let one = all.find(|one| one.name.path == class);
-        class == of || one.is_some_and(|one| self.above(one).any(|above| above == of))
-    }
-
-    /// The class at the top above another one.
-    pub fn top_of(&self, class: &str) -> Option<&ClassName> {
-        let find =
-            |name: &str| self.classes.iter().chain(&self.others).find(|one| one.name.path == name);
-        Some(&find(self.above(find(class)?).last()?)?.name)
-    }
-
-    /// Whether the pointers to objects of a class know the names for their parts.
-    pub fn is_rooted(&self, class: &Class) -> bool {
-        class.owns_parts() || self.rooted.contains(&class.name.path)
     }
 
     /// Every function and method, to change it.

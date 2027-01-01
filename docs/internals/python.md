@@ -163,6 +163,9 @@ cause. A type for several errors is only a way to get to the one that it is. Wha
 exception. The errors that were under way before it are linked by `__context__`, each made once (`earlier` in
 `backend/python/errors.rs`).
 
+An exception has the one of the error above it as its base. An error in the place of that is asked for its own exception
+(`__raised`), as only its file knows that. One that Python does not have is a `TypeError`.
+
 A stop is a panic in Rust. `crn::run` catches it and gives a `RuntimeError` with its text. Rust writes a line
 to the terminal before that can happen, so a hook keeps quiet while a function of the binding runs. Other
 panics are written as before.

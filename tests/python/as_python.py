@@ -69,7 +69,10 @@ def as_class(one: type) -> type:
 
 def as_exception(one: type) -> type:
     """An error with its fields, or with only a message."""
-    names = list(vars(one).get("__annotations__", {}))
+    line = [of for of in reversed(one.__mro__) if issubclass(of, Exception) and of is not Exception]
+    names = [name for of in line for name in vars(of).get("__annotations__", {})]
+    if names and not vars(line[0]).get("__annotations__"):
+        names.insert(0, "message")
 
     def make(self: Exception, *values: object) -> None:
         Exception.__init__(self, *values)
@@ -80,7 +83,9 @@ def as_exception(one: type) -> type:
         details = ", ".join(f"{name}={getattr(self, name)!r}" for name in names)
         return f"{one.__name__}({details})"
 
-    if names and names != ["message"] and "__str__" not in vars(one):
+    says = any("__str__" in vars(of) and not hasattr(of.__str__, "is_made") for of in line)
+    shown.is_made = True
+    if names and names != ["message"] and not says:
         one.__str__ = shown
     one.__init__ = make
     return one

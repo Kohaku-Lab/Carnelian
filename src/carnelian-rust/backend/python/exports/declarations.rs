@@ -160,6 +160,8 @@ impl Interface<'_> {
             name,
             data: layout::data_name(&one.name),
             exact: is_open.then(|| layout::exact_name(&one.name)),
+            base: self.exception_above(one),
+            is_open_error: self.program.open_errors.contains(&one.name.path),
             python: one.name.path.clone(),
             doc: one.doc.clone(),
             consts,
@@ -172,6 +174,20 @@ impl Interface<'_> {
             methods,
             span: one.span,
         }
+    }
+
+    /// The exception that the one for this error is a kind of, if that is one of the program.
+    fn exception_above(&self, one: &Class) -> Option<(String, String)> {
+        let parent = one.parent.as_ref().filter(|_| one.is_error)?;
+        let mut all = self.program.classes.iter().chain(&self.program.others);
+        let above = all.find(|class| class.name.path == *parent && class.is_python)?;
+
+        let ty = layout::data_name(&above.name);
+        let path = match ty.rsplit_once("::") {
+            Some((file, name)) => format!("super::{file}::python::{name}"),
+            None => ty,
+        };
+        Some((path, short(&above.name).to_owned()))
     }
 
     /// An enum and the Python subclasses for its variants.

@@ -8,7 +8,8 @@ use crate::check::nearest::nearest;
 use crate::diagnostics::Kind;
 use crate::program::Says;
 use crate::syntax::tree::{Class, Name};
-use crate::types::Type;
+use crate::types::builtins::ERRORS;
+use crate::types::{short, Type};
 
 /// What Rust can derive by itself.
 const DERIVES: [&str; 7] = ["Copy", "Default", "Eq", "Hash", "Ord", "PartialOrd", "Clone"];
@@ -191,13 +192,29 @@ impl Checker {
             self.wrong(Kind::Type, span, message);
         }
 
-        let is_below = self.parents.get(name).is_some_and(|above| self.errors.contains(above));
-        if is_below || is_error && self.parents.contains_key(name) {
-            let message = "an error is a kind of no other class so far";
+        let known = one.bases.iter().find(|base| ERRORS.contains(&base.name.text.as_str()));
+        if let Some(base) = known {
+            let message =
+                format!("`{}` has no fields that another error could have", base.name.text);
+            let write = format!("class {name}(Exception):");
+            self.wrong_type(base.name.span, message, "raise yours in its place", write);
+        }
+
+        let above = self.parents.get(name);
+        if is_error && above.is_some_and(|above| !self.errors.contains(above)) {
+            let message = "an error takes its fields from one error class";
             self.wrong(Kind::Type, span, message);
         }
 
-        if self.parents.contains_key(name) && self.pythons.contains(name) {
+        let above = self.parents.get(name).filter(|above| self.errors.contains(*above));
+        let hidden = above.filter(|above| !self.pythons.contains(*above));
+        if let (true, Some(above)) = (self.pythons.contains(name), hidden) {
+            let above = short(above).to_owned();
+            let message = format!("Python needs `{above}`, too, which `{name}` is a kind of");
+            self.wrong_type(span, message, "let it have both", format!("export {above} to python"));
+        }
+
+        if !is_error && self.parents.contains_key(name) && self.pythons.contains(name) {
             let message =
                 format!("Python does not get `{name}` so far, which is a kind of another");
             self.wrong(Kind::Type, span, message);

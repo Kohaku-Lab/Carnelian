@@ -167,7 +167,8 @@ impl Checker {
         let exit = self.exit_for(raises, span);
 
         if let (Some(site), Exit::Caller) = (self.callback_site, exit) {
-            let missing = raises.iter().filter(|error| !self.raises.contains(error));
+            let is_said = |error: &&String| self.raises.iter().any(|one| self.covers(one, error));
+            let missing: Vec<_> = raises.iter().filter(|error| !is_said(error)).collect();
             for (at, error) in (first..self.found.len()).zip(missing) {
                 let call = written.to_owned();
                 let errors = vec![error.clone()];
@@ -183,10 +184,10 @@ impl Checker {
         if self.in_generator() {
             return true;
         }
-        self.tries
-            .iter()
-            .filter(|one| one.is_open)
-            .any(|one| one.catches_all || raises.iter().any(|error| one.catches.contains(error)))
+        self.tries.iter().filter(|one| one.is_open).any(|one| {
+            let meets = |error: &String| one.catches.iter().any(|name| self.may_meet(name, error));
+            one.catches_all || raises.iter().any(meets)
+        })
     }
 
     /// Says that nothing is said about a call that may fail.
@@ -203,7 +204,7 @@ impl Checker {
 
         let mut wrong = Diagnostic::new(Kind::Error, call.span, message)
             .or("pass it on to the caller", write("raise"));
-        if raises.iter().all(|error| self.raises.contains(error)) {
+        if raises.iter().all(|error| self.raises.iter().any(|one| self.covers(one, error))) {
             wrong = wrong.edit(call.span, format!("({written} or raise)"));
         }
         let wrong = wrong
@@ -215,8 +216,8 @@ impl Checker {
 
     /// Checks that the function says it may raise `error`.
     pub fn goes_on(&mut self, error: &str, span: Span) {
-        if self.raises.iter().any(|one| one == error) {
-            return;
+        if let Some(declared) = self.raises.iter().find(|one| self.covers(one, error)).cloned() {
+            return self.error_by(error, &declared);
         }
 
         if self.in_generator() {
@@ -227,7 +228,9 @@ impl Checker {
             return self.error_without_name(error, span);
         }
 
+        // One that is declared may be a kind of this one, which then says it all.
         let mut raises = self.raises.clone();
+        raises.retain(|one| !self.covers(error, one));
         raises.push(error.to_owned());
         let raises: Vec<&str> = raises.iter().map(|error| said(error)).collect();
         let message =

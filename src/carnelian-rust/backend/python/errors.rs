@@ -7,10 +7,9 @@ use crate::form::rust::{Binding, PyClass, PyFunction};
 pub fn errors(out: &mut Rust, one: &Binding) {
     for error in &one.errors {
         let doc = error.doc.as_ref().map_or(String::new(), |text| format!(", {text:?}"));
-        let made = format!(
-            "\npyo3::create_exception!(python, {}, pyo3::exceptions::PyException{doc});",
-            error.name
-        );
+        let base = error.base.as_ref();
+        let base = base.map_or("pyo3::exceptions::PyException", |(path, _)| path);
+        let made = format!("\npyo3::create_exception!(python, {}, {base}{doc});", error.name);
         out.line(1, &made, Some(error.span));
     }
 
@@ -32,6 +31,7 @@ pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'sta
         out.line(1, "}\nfn exception(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static), history: bool) -> pyo3::PyErr {", None);
     }
 
+    one.errors.iter().filter(|error| error.is_open_error).for_each(|error| below(out, error));
     imported(out, one);
 
     // One of several is looked at by itself.
@@ -62,6 +62,19 @@ made.set_cause(py, error.source().map(|cause| raised(py, cause)));
 made";
     out.line(2, end, None);
     out.line(1, "}", None);
+}
+
+/// Writes how an error in the place of one above it becomes its own exception, and never that of the one above.
+fn below(out: &mut Rust, error: &PyClass) {
+    let origin = Some(error.span);
+    let name = &error.name;
+    out.line(2, &format!("if let Some(own) = error.downcast_ref::<super::{name}>() {{"), origin);
+    out.line(3, "if let Some(one) = own.__whole() {", origin);
+    let wrong = format!("\"cannot export {{}} as {}: {{}}\", one.__name(), one", error.python);
+    let wrong = format!("pyo3::exceptions::PyTypeError::new_err(format!({wrong}))");
+    out.line(4, &format!("return one.__raised(py).unwrap_or_else(|| {wrong});"), origin);
+    out.line(3, "}", origin);
+    out.line(2, "}", origin);
 }
 
 /// Writes how the errors before one become its `__context__` in Python.

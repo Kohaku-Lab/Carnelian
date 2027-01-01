@@ -1,0 +1,90 @@
+# What an error that is a kind of another one cannot do, and handlers that no error reaches.
+class AppError(Exception):
+    code: int
+
+    async def wait(self) -> int:
+        return self.code
+
+
+class ConfigError(AppError):
+    path: str
+
+    async def wait(self) -> int:
+        return 0
+
+
+class NetError(AppError):
+    pass
+
+
+class Pet:
+    name: str
+
+
+class PetError(Pet, Exception):
+    pass
+
+
+class FileError(IoError):
+    path: str
+
+
+def twice() -> int raise AppError, ConfigError:
+    return 1
+
+
+def load(n: int) -> int raise AppError:
+    if n == 1:
+        raise ConfigError(4, "x")
+    return n
+
+
+def narrow(n: int) -> int raise ConfigError:
+    return load(n) or raise
+
+
+def behind(n: int) -> int:
+    try:
+        return load(n)
+    except AppError:
+        return 0
+    except ConfigError:
+        return 1
+
+
+def together(n: int) -> int:
+    try:
+        return load(n)
+    except (ConfigError, AppError):
+        return 0
+
+
+def a_part(n: int) -> int:
+    try:
+        return load(n)
+    except ConfigError:
+        return 0
+
+
+def asks(n: int) -> int:
+    try:
+        return load(n)
+    except AppError as e:
+        if isinstance(e, ConfigError):
+            return 1
+        return 0
+
+
+def run(f: () -> int raise ConfigError) -> int:
+    try:
+        return f()
+    except ConfigError:
+        return 0
+
+
+def fails() -> int raise AppError:
+    raise AppError(1)
+
+
+def main():
+    print(run(fails), ConfigError(4))

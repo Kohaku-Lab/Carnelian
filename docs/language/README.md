@@ -671,6 +671,37 @@ handles all errors. A bare `raise` passes on the current error. `raise Other() f
 `from None` drops it. An error class without fields takes a message; one with fields takes their values.
 `str(error)` is that message, or the class with its fields, as in `Low(level=-3)`, unless the class has a `__str__`.
 
+An error can be a kind of another one. It has the fields of that one before its own:
+
+```python
+class AppError(Exception):
+    code: int
+
+
+class PathError(AppError):
+    path: str
+
+
+def find(path: str) -> str raise AppError:
+    if path == "":
+        raise PathError(4, path)
+    return path
+
+
+def found(path: str) -> str:
+    try:
+        return find(path)
+    except PathError as error:
+        return "no path " + error.path
+    except AppError as error:
+        return f"error {error.code}"
+```
+
+`raise AppError` in a head stands for that error and every kind of it, so name only the one above. The first `except`
+that fits gets the error: put `PathError` before `AppError`. A call that can raise `AppError` needs an `except` for that,
+or none, as there may be other kinds. In `except AppError as error`, `error` has the fields of `AppError`. A bare `raise`
+there passes on the same `PathError`, with what you changed.
+
 `finally` runs on normal exits, returns and errors. `or stop`, a missing list item or a failed assertion stops
 the program directly; `except` does not catch a stop.
 

@@ -11,7 +11,10 @@ impl Plain<'_> {
     fn cleanup_exit(&self, name: &str) -> Exit {
         for frame in self.frames.iter().rev() {
             if let Frame::Catch(number) = frame {
-                if self.caught.get(number).is_some_and(|set| set.iter().any(|e| e == name)) {
+                let is_for = |one: &String| {
+                    self.program.is_below(name, one) || self.program.is_below(one, name)
+                };
+                if self.caught.get(number).is_some_and(|set| set.iter().any(is_for)) {
                     return Exit::Try(*number);
                 }
             }

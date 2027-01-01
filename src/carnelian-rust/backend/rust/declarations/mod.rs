@@ -11,4 +11,4 @@ mod open;
 mod unions;
 
 pub use file::print;
-pub use functions::public;
+pub use functions::{head, public};

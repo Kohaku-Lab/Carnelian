@@ -1,15 +1,13 @@
 //! A `try` with every way through it.
 
 use crate::check::checker::Checker;
+use crate::check::failing::handling::EVERY;
 use crate::check::failing::{Catching, Caught};
 use crate::check::flow::State;
 use crate::diagnostics::Kind;
 use crate::program::{Exit, ExprKind, Handler, Rescue, Source, Stmt, StmtKind, Try};
 use crate::source::Span;
 use crate::syntax::tree;
-
-/// The name that stands for every error.
-const EVERY: &str = "Exception";
 
 /// The parts of a `try` as they are written.
 pub struct Written<'a> {
@@ -139,25 +137,6 @@ impl Checker {
         }
     }
 
-    /// The errors that these are for, and whether one is for all of them.
-    fn catches(&mut self, handlers: &[tree::Handler]) -> (Vec<String>, bool) {
-        let mut catches = Vec::new();
-        let mut is_all = false;
-
-        for name in handlers.iter().flat_map(|handler| &handler.errors) {
-            let full = self.full(&name.text);
-            if is_all || catches.contains(&full) {
-                let message = format!("an `except` above is for `{}` already", name.text);
-                self.wrong(Kind::Error, name.span, message);
-            } else if name.text == EVERY {
-                is_all = true;
-            } else if self.is_known_error(name) {
-                catches.push(full);
-            }
-        }
-        (catches, is_all)
-    }
-
     /// An `except`, which gets those of the errors that `came` for which there is none `before` it.
     fn handler(
         &mut self,
@@ -167,17 +146,18 @@ impl Checker {
         start: &State,
     ) -> (Handler, Option<State>) {
         let wanted: Vec<String> = handler.errors.iter().map(|name| self.full(&name.text)).collect();
-        let is_for = |error: &String| wanted.iter().any(|name| name == error || name == EVERY);
-        let is_free = |error: &String| !before.iter().any(|one| one.errors.contains(error));
-        let errors: Vec<String> =
-            came.iter().filter(|error| is_for(error) && is_free(error)).cloned().collect();
+        let errors = self.arriving(&wanted, came, before);
 
         // One that is never needed hides that something else is meant.
         for name in &handler.errors {
             let is_missing = match name.text.as_str() {
                 EVERY => errors.is_empty(),
-                text => !came.contains(&self.full(text)),
+                text => {
+                    let full = self.full(text);
+                    !came.iter().any(|error| self.may_meet(&full, error))
+                }
             };
+
             let is_known = name.text == EVERY || self.is_error_name(&name.text);
             if is_missing && is_known {
                 let message = format!("nothing in this `try` raises `{}`", name.text);
@@ -188,6 +168,7 @@ impl Checker {
         let mut var = None;
         let (body, end) = self.way(start, |checker| {
             var = checker.error_var(handler);
+
             let is_one = handler.errors.len() == 1 && handler.errors[0].text != EVERY;
             checker.caught.push(Caught {
                 name: handler.name.as_ref().map(|name| name.text.clone()),
@@ -199,6 +180,7 @@ impl Checker {
             checker.caught.pop();
             body
         });
+
         if let Some(name) = &handler.name {
             let end = handler.body.last().map_or(name.span, |line| line.span);
             self.stays_hidden(name, (name.span.to(end), name.span.end), "as other:");

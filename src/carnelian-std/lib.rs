@@ -6,6 +6,7 @@
 mod apart;
 mod csv;
 mod dict;
+mod errors;
 pub mod iteration;
 
 mod once;

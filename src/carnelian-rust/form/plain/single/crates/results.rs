@@ -66,10 +66,15 @@ impl Plain<'_> {
 
         let arm = |error: &String| {
             let source = variant(first, error);
-            let dest = variant(target, error);
+            let above = to.raises.iter().find(|one| self.program.is_below(error, one));
+            let above = above.unwrap_or(error);
+            let dest = variant(target, above);
+
             let value = if error == "ParseError" {
                 let module = target.rsplit_once("::").map_or("crn", |(path, _)| path);
                 format!("{module}::ParseError::from(value)")
+            } else if above != error {
+                format!("{}::from(value)", self.errors.type_of(self.program, above))
             } else {
                 "value".to_owned()
             };

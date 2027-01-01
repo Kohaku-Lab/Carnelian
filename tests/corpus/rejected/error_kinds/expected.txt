@@ -1,0 +1,67 @@
+main.crn:12:15: type: `wait` of an error cannot be done in another way below
+   |
+12 |     async def wait(self) -> int:
+   |               ^^^^
+
+main.crn:24:7: type: an error takes its fields from one error class
+   |
+24 | class PetError(Pet, Exception):
+   |       ^^^^^^^^
+
+main.crn:28:17: type: `IoError` has no fields that another error could have
+   |
+28 | class FileError(IoError):
+   |                 ^^^^^^^
+   = raise yours in its place: class FileError(Exception):
+
+main.crn:32:36: type: `AppError` already includes `ConfigError`
+   |
+32 | def twice() -> int raise AppError, ConfigError:
+   |                                    ^^^^^^^^^^^
+   = say it once: raise AppError
+
+main.crn:43:12: error: `AppError` goes to the caller, and the function does not say so
+   |
+43 |     return load(n) or raise
+   |            ^^^^^^^
+   = say so in its first line: raise AppError
+
+main.crn:51:12: error: `AppError` above already catches `ConfigError`
+   |
+51 |     except ConfigError:
+   |            ^^^^^^^^^^^
+   = put this one first: except ConfigError:
+
+main.crn:58:26: type: `AppError` already includes `ConfigError`
+   |
+58 |     except (ConfigError, AppError):
+   |                          ^^^^^^^^
+   = name it alone: except AppError:
+
+main.crn:64:16: error: `ConfigError` does not cover every `AppError`
+   |
+64 |         return load(n)
+   |                ^^^^^^^
+   = say what happens to the others: except AppError:
+
+main.crn:73:12: type: an `except` finds out whether this is `ConfigError`
+   |
+73 |         if isinstance(e, ConfigError):
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = put one before this one: except ConfigError as e:
+
+main.crn:90:15: type: this function may raise `AppError`, which the expected function type does not allow
+   |
+90 |     print(run(fails), ConfigError(4))
+   |               ^^^^^
+
+main.crn:90:23: type: a `ConfigError` can only be made to be raised
+   |
+90 |     print(run(fails), ConfigError(4))
+   |                       ^^^^^^^^^^^^^^
+
+main.crn:90:23: type: `ConfigError` also needs `path`
+   |
+90 |     print(run(fails), ConfigError(4))
+   |                       ^^^^^^^^^^^^^^
+   = what it takes: ConfigError(code: int, path: str)

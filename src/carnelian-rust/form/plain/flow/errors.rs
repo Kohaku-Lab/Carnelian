@@ -19,6 +19,8 @@ pub struct Raises {
     is_any: bool,
     /// The function, if it raises several errors, which have a type together then.
     pub(super) several: Option<String>,
+    /// The error, if there is only one.
+    only: Option<String>,
     /// The module whose callback receives a parsed error.
     parse_in: Option<String>,
 }
@@ -31,7 +33,8 @@ impl Raises {
         }
         let name = name_of(&function.name, class);
         let is_any = !function.raises.is_empty();
-        Self { is_any, several: (function.raises.len() > 1).then_some(name), parse_in: None }
+        let several = (function.raises.len() > 1).then_some(name);
+        Self { is_any, several, only: only(&function.raises), parse_in: None }
     }
 
     /// The error set of a function value.
@@ -43,7 +46,8 @@ impl Raises {
             .and_then(|ty| ty.rsplit_once("::"))
             .filter(|(path, _)| *path != "crn" && signature.raises.iter().any(|s| s == PARSE))
             .map(|(path, _)| path.to_owned());
-        Self { is_any: !signature.raises.is_empty(), several, parse_in }
+        let is_any = !signature.raises.is_empty();
+        Self { is_any, several, only: only(&signature.raises), parse_in }
     }
 
     /// Whether it may fail.
@@ -138,11 +142,7 @@ impl Plain<'_> {
         exit: Exit,
     ) -> StmtKind {
         match exit {
-            Exit::Try(number) => {
-                let case = format!("{}::{}", tried(number), self.case_in(number, error));
-                let value = Some(Box::new(Expr::call(&case, value)));
-                StmtKind::Value(Expr::Leave { label: format!("tried{number}"), value })
-            }
+            Exit::Try(number) => self.sends_to_try(number, error, value),
 
             Exit::Caller => {
                 let value = match &self.raises.parse_in {
@@ -162,7 +162,16 @@ impl Plain<'_> {
                 let several = self.raises.several.clone();
                 let cases = several.map(|function| self.cases_of(&function)).unwrap_or_default();
 
-                let case = cases.into_iter().find(|(one, _)| one == error).map(|(_, case)| case);
+                // A function that says one above it gives it as that.
+                let by = |one: &str| one == error || self.program.is_below(error, one);
+                let case = cases.into_iter().find(|(one, _)| by(one));
+                let named =
+                    case.as_ref().map(|(one, _)| one.clone()).or_else(|| self.raises.only.clone());
+                let value = match named.filter(|one| by(one)) {
+                    Some(one) => self.as_above(error, &one, value),
+                    None => value,
+                };
+                let case = case.map(|(_, case)| case);
                 let value = match case {
                     Some(case) => Expr::call(&case, value),
                     None if self.raises.several.is_some() => self.no_rust("this error here"),
@@ -171,6 +180,59 @@ impl Plain<'_> {
                 self.returned(Some(Expr::call("Err", value)))
             }
         }
+    }
+
+    /// Goes to a `try`, to the first of its errors that this one is. One that may be of a class below is asked.
+    fn sends_to_try(&mut self, number: usize, error: &str, value: Expr) -> StmtKind {
+        let all = self.caught.get(&number).cloned().unwrap_or_default();
+        let covers = |name: &String| self.program.is_below(error, name);
+        let mut names: Vec<String> = Vec::new();
+        for name in all.iter().filter(|name| covers(name) || self.program.is_below(name, error)) {
+            names.push(name.clone());
+            if covers(name) {
+                break;
+            }
+        }
+
+        let Some(last) = names.pop().filter(|name| covers(name)) else {
+            return StmtKind::Value(self.no_rust("an error that comes to no `except`"));
+        };
+        let leaves = |plain: &Self, name: &str, value: Expr| {
+            let case = format!("{}::{}", tried(number), plain.case_in(number, name));
+            let value = Some(Box::new(Expr::call(&case, value)));
+            StmtKind::Value(Expr::Leave { label: format!("tried{number}"), value })
+        };
+
+        let is_asked = !names.is_empty();
+        let end = if is_asked { Expr::name("error") } else { value.clone() };
+        let end = self.as_above(error, &last, end);
+        let mut goes = leaves(self, &last, end);
+
+        // From the last one to the first, each in what is left by those before it.
+        for (at, name) in names.iter().enumerate().rev() {
+            let subject = if at == 0 { value.clone() } else { Expr::name("error") };
+            let ty = self.errors.type_of(self.program, name);
+            let subject = Expr::call(&format!("{ty}::try_from"), subject);
+
+            let found = leaves(self, name, Expr::name("error"));
+            let arm = |pattern: &str, kind: StmtKind| Arm {
+                pattern: pattern.to_owned(),
+                guard: None,
+                body: vec![self.at_hand(kind)],
+            };
+            let arms = vec![arm("Ok(error)", found), arm("Err(error)", goes)];
+            goes = StmtKind::Match { takes: None, subject, arms, at: None };
+        }
+        goes
+    }
+
+    /// An error as the one above it that somebody names.
+    pub(super) fn as_above(&self, error: &str, above: &str, value: Expr) -> Expr {
+        if error == above {
+            return value;
+        }
+        let ty = self.errors.type_of(self.program, above);
+        Expr::call(&format!("{ty}::from"), value)
     }
 
     /// The cases of the error type of this function, if it raises several.
@@ -197,6 +259,14 @@ impl Plain<'_> {
             None | Some(0) => name,
             Some(at) => format!("{name}{}", at + 1),
         }
+    }
+}
+
+/// The error of a function that raises no other.
+fn only(raises: &[String]) -> Option<String> {
+    match raises {
+        [one] => Some(one.clone()),
+        _ => None,
     }
 }
 

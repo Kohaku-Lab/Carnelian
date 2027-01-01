@@ -7,7 +7,7 @@ use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree::{Arg, Expr as Written, ExprKind as Form};
 use crate::types::builtins::Function;
-use crate::types::Type;
+use crate::types::{short, Type};
 
 impl Checker {
     /// Whether this call means the builtin rather than an ordinary function.
@@ -95,11 +95,15 @@ impl Checker {
             None => value,
         };
 
-        let subject = value.ty.bare();
+        let subject = &value.ty.bare().clone();
         let same =
             *subject == target || target.key().is_some_and(|name| self.is_one_of(subject, name));
         if same && matches!(value.ty, Type::Maybe(_)) {
             return (ExprKind::IsNone { of: Box::new(value), is_not: true }, Type::Bool);
+        }
+
+        if !same && self.is_error_below(subject, &target, span) {
+            return self.broken();
         }
 
         let of = match subject {
@@ -118,6 +122,19 @@ impl Checker {
             return self.dynamic_test(value, target, span);
         }
         self.fixed_test(same, span)
+    }
+
+    /// Whether this asks an error for a kind of it, which is said then.
+    fn is_error_below(&mut self, subject: &Type, target: &Type, span: Span) -> bool {
+        let (Type::Class(of, _), Type::Class(kind, _)) = (subject, target) else { return false };
+        if !of.is_error || !self.covers(&of.path, &kind.path) {
+            return false;
+        }
+
+        let kind = short(&kind.path);
+        let message = format!("an `except` finds out whether this is `{kind}`");
+        self.wrong_type(span, message, "put one before this one", format!("except {kind} as e:"));
+        true
     }
 
     /// A dynamic test against a concrete type.

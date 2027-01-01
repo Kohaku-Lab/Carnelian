@@ -82,6 +82,20 @@ through them from the latest to the first.
 fields and helpers are not written. The earlier errors stand behind an `Arc`. One that holds something of a single thread
 is behind an `Rc`, and only its name and text go into the history of an error that crosses threads (`crn::Recorded`).
 
+### Errors in the place of others
+
+An error is a value, and one below another has all fields itself. Where a program raises a `PathError` as an `AppError`
+(`Program.open_errors`), `AppError` has a field `below` with the whole `PathError`, behind the trait `AnyAppErrorKind`
+(`backend/rust/errors/kinds.rs`). A value always has the type that the function names.
+
+- `AppError::from(error)` copies the fields and keeps the error. A deeper one goes through each error between.
+- `__whole` gives the error inside with the fields as they are now. The text, the methods and `__history` ask it first.
+- `PathError::try_from(error)` finds it again. `sends_to_try` asks in the order of the `except`s, so the lines of each are
+  written once.
+- All errors of a family stay on one thread if one does (`homes/together/causes.rs`), so a cause has the same pointer in all.
+
+Without such a place none of this is written.
+
 ### Calls at the same time
 
 | File in `together/` | Writes |

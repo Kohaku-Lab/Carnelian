@@ -11,7 +11,9 @@ use crate::check::declarations::shaped::rewrite::{rewritten, uses_super};
 use crate::check::near::{check_blocked_fields, is_blocked_method, renumber_merged, shift_class};
 use crate::diagnostics::Kind;
 use crate::source::Span;
-use crate::syntax::tree::{Class, Expr, ExprKind, Function, Item, Name, TypeName};
+use crate::syntax::tree::{
+    Class, Expr, ExprKind, Function, Item, Mode, Name, Param, Passing, TypeForm, TypeName,
+};
 use crate::types::short;
 
 /// Adds to every class what it has from others. Notes which class is a kind of which.
@@ -46,7 +48,7 @@ pub fn kinds(checker: &mut Checker, items: &mut [Item]) -> Option<()> {
 fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
     let mut fields: Vec<_> = line.iter().rev().flat_map(|one| one.fields.clone()).collect();
     fields.append(&mut class.fields);
-    class.fields = fields;
+    class.fields = with_message(checker, class, line, fields);
     inherit_consts(class, line);
 
     // What a method calls `super()` is the nearest one above the class that has it.
@@ -69,6 +71,43 @@ fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
     found.sort_by_key(|method| method.is_copy);
     class.methods = found;
     add_traits(checker, class, line);
+}
+
+/// The fields of a class. An error below one without fields has the message of that one before its own.
+fn with_message(
+    checker: &Checker,
+    class: &Class,
+    line: &[&Class],
+    mut fields: Vec<Param>,
+) -> Vec<Param> {
+    let is_plain = |top: &&&Class| checker.is_error(&top.bases) && top.fields.is_empty();
+    if line.last().filter(is_plain).is_none() || fields.is_empty() {
+        return fields;
+    }
+
+    // A value without a default stands before those that have one.
+    let span = class.name.span;
+    let is_needed = fields.iter().any(|field| field.default.is_none());
+    let none = Expr { kind: ExprKind::Text(String::new()), span };
+    let ty = TypeName {
+        form: TypeForm::Named,
+        name: Name { text: "str".to_owned(), span },
+        args: Vec::new(),
+        or_none: false,
+        is_view: false,
+        is_own: false,
+    };
+
+    let message = Param {
+        mode: Mode::Read,
+        passing: Passing::Either,
+        name: Name { text: "message".to_owned(), span },
+        ty,
+        default: (!is_needed).then_some(none),
+    };
+
+    fields.insert(0, message);
+    fields
 }
 
 /// Says that a method with open types is done in one way only, as nobody can ask an object for it.

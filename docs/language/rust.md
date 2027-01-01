@@ -500,7 +500,8 @@ generated Rust, including `carnelian-std`, stay in place. Check failures leave t
 
 Public names become Rust items; names starting with `_` stay private. Rust supplies every argument, including
 ones with defaults. A function with `raise` returns a `Result`: one declared error is the error type, and
-several produce an enum such as `LoadPortError` for `load_port`.
+several produce an enum such as `LoadPortError` for `load_port`. A `PathError` that a function gives as the `AppError`
+above it is still there: `PathError::try_from(error)` gives it, or the `AppError` back if it is another one.
 
 ### Calling a class from Rust
 

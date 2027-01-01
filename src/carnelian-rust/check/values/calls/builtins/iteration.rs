@@ -55,11 +55,14 @@ impl Checker {
     }
 
     /// An iterator as one that may fail in more ways.
-    pub fn widen_iterator(&self, value: Expr, wanted: &Type) -> Expr {
+    pub fn widen_iterator(&mut self, value: Expr, wanted: &Type) -> Expr {
         let (Type::Iterator(from), Type::Iterator(to)) = (&value.ty, wanted) else { return value };
-        if from.gives != to.gives || !from.raises.iter().all(|e| to.raises.contains(e)) {
+        let above = |error: &String| to.raises.iter().find(|one| self.covers(one, error)).cloned();
+        let by: Vec<_> = from.raises.iter().map(|one| (one.clone(), above(one))).collect();
+        if from.gives != to.gives || by.iter().any(|(_, above)| above.is_none()) {
             return value;
         }
+        by.iter().for_each(|(error, above)| self.error_by(error, above.as_ref().unwrap_or(error)));
 
         let span = value.span;
         let kind = ExprKind::Iterate(Iteration::Widen, vec![value]);
