@@ -59,10 +59,9 @@ impl Checker {
             return None;
         }
 
+        let is_last = |n: &Expr| matches!(&n.kind, ExprKind::Int(i) if i == "1");
         let same = match args.as_slice() {
-            [] => {
-                matches!(&at.kind, ExprKind::Negate(n) if matches!(&n.kind, ExprKind::Int(i) if i == "1"))
-            }
+            [] => matches!(&at.kind, ExprKind::Negate(n) if is_last(n)),
             [Arg { name: None, value }] => match (&at.kind, &value.kind) {
                 (ExprKind::Name(a), ExprKind::Name(b)) => {
                     self.same_number(&self.index_binding(a)?, &self.index_binding(b)?)
@@ -72,6 +71,7 @@ impl Checker {
             },
             _ => false,
         };
+
         if !same {
             return None;
         }
