@@ -1,10 +1,9 @@
 //! A call of a function of a crate: its arguments, its types and its result.
 
 use crate::check::checker::{Checker, Head};
-use crate::check::crates::calls::Called;
+use crate::check::crates::calls::{Called, Written};
 use crate::check::crates::generics::{marked, unmarked};
 use crate::check::crates::traits::{with_types, DEEP};
-use crate::check::crates::Written;
 use crate::check::declarations::Choice;
 use crate::check::values::Given;
 use crate::diagnostics::{Diagnostic, Kind};
@@ -95,6 +94,7 @@ impl Checker {
         let mut one = self.select_form(called, signature, written)?;
         self.project_inputs(&mut one, &mut called.known, written)?;
         self.resolve_bounds(&one.open, &mut called.known, DEEP)?;
+        self.check_known_options(&one, &called.known, called.name, written.call.span);
         self.discard_borrowed_result(&mut one, written.call.span);
         let head = self.head_of(&one, &called.known)?;
         self.note_failure(&one, &called.known, written.call.span);
