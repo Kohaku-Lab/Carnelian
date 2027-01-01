@@ -4,6 +4,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use carnelian::source::SourceFile;
+
 /// Reads a file with Unix line endings.
 fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap().replace("\r\n", "\n")
@@ -173,4 +175,40 @@ fn stand_in_pass_compiles_ancestor_of_trait_bearing_subclass() {
 
     let ran = output(&folder, env!("CARGO"), &["run", "--offline", "--quiet"]);
     assert_eq!(ran, "Rex 7\nFido! Fido!\n");
+}
+
+#[test]
+fn a_workspace_uses_only_the_dependencies_of_its_configured_target() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("platform");
+    let config = folder.join(".cargo/config.toml");
+    fs::create_dir_all(folder.join(".cargo")).unwrap();
+    fs::create_dir_all(folder.join("tools/src")).unwrap();
+    fs::create_dir_all(folder.join("shop/src")).unwrap();
+    let members = "[workspace]\nmembers = [\"shop\", \"tools\"]\nresolver = \"2\"\n";
+    fs::write(folder.join("Cargo.toml"), members).unwrap();
+
+    let package = "[package]\nversion = \"0.0.0\"\nedition = \"2021\"\nname = ";
+    fs::write(folder.join("tools/Cargo.toml"), format!("{package}\"tools\"\n")).unwrap();
+    fs::write(folder.join("tools/src/lib.rs"), "pub fn size() -> i64 { 5 }").unwrap();
+    let dep = "[target.'cfg(any(unix, windows))'.dependencies]\ntools = { path = \"../tools\" }";
+    fs::write(folder.join("shop/Cargo.toml"), format!("{package}\"shop\"\n{dep}\n")).unwrap();
+    fs::write(folder.join("shop/src/lib.rs"), "pub fn count() -> i64 { 2 }").unwrap();
+
+    let name = folder.join("shop/src/app.crn").display().to_string();
+    let ask = |body: &str| carnelian::compile(&SourceFile::new(name.clone(), body));
+    let calls = "from rust.tools import size\n\ndef main():\n    print(size())\n";
+    let own = "from rust.crate import count\n\ndef main():\n    print(count())\n";
+    fs::write(&config, "[build]\ntarget = [\"host-tuple\"]\n").unwrap();
+    ask(calls).unwrap();
+    ask(own).unwrap();
+
+    fs::write(&config, "[build]\ntarget = \"wasm32-unknown-unknown\"\n").unwrap();
+    let problems = ask(calls).err().unwrap();
+    assert!(problems[0].message.contains("cargo did not enable it"), "{problems:?}");
+    fs::write(&config, "[build]\ntarget = [\"host-tuple\", \"wasm32-unknown-unknown\"]").unwrap();
+    let problems = ask(calls).err().unwrap();
+    assert!(problems[0].message.contains("choose one target"), "{problems:?}");
+    fs::write(&config, "").unwrap();
+    ask(calls).unwrap();
+    ask(own).unwrap();
 }

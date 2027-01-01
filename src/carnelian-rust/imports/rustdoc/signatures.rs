@@ -29,6 +29,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     let receiver = itself.map(|one| receiver(&one[1])).transpose()?;
 
     let inputs: Vec<&[Json]> = inputs.collect();
+    super::docs::map_input(doc, inner, &inputs, &mut scope);
     let params =
         inputs.iter().map(|one| Ok((one[0].text().to_owned(), taken(doc, &one[1], &mut scope)?)));
     let params = params.collect::<Result<Vec<(String, Shape)>, String>>()?;
@@ -43,7 +44,6 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     let around = [block.map(|one| one.generics), Some(inner.get("generics"))];
     let (lends, lends_itself) = lent(doc, &value, itself, &inputs, around);
 
-    // A type that stands nowhere else is one that the call does not say.
     let generics = own_types(inner);
     check_known(&generics, &scope, &gives, &params)?;
 

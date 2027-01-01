@@ -210,6 +210,7 @@ fn shape(one: &Shape) -> String {
         Shape::EitherBytes => "cow-bytes".to_owned(),
         Shape::Buffer => "buffer".to_owned(),
         Shape::MutBytes => "mutbytes".to_owned(),
+        Shape::TextMap => "textmap".to_owned(),
         Shape::Array { len, borrowed: true } => format!("&array {len}"),
         Shape::Array { len, borrowed: false } => format!("array {len}"),
         Shape::Path => "&path".to_owned(),

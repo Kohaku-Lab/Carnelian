@@ -22,8 +22,8 @@ pub fn check(
     apis: &Apis,
     near: &Near,
 ) -> (Program, Vec<Diagnostic>, Exports) {
-    let own_source = Arc::new(file.clone());
-    let mut checker = Checker { apis: apis.clone(), own_source, ..Checker::default() };
+    let mut checker =
+        Checker { apis: apis.clone(), own_source: Arc::new(file.clone()), ..Checker::default() };
     let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
         module.imports.iter().partition(|one| one.origin != Origin::Rust || one.is_own());
 
@@ -40,19 +40,7 @@ pub fn check(
         return (Program::default(), checker.found, Exports::default());
     };
     let module = &tree::Module { items, ..module.clone() };
-    let heads = checker.all_heads(module);
-
-    // Repeat until the result of every function is known.
-    let found = checker.found.len();
-    let mut program = loop {
-        let known = checker.known();
-        checker.found.truncate(found);
-
-        let mut program = checker.bodies(module, &heads);
-        if !checker.closing_errors(&mut program) && checker.known() == known {
-            break program;
-        }
-    };
+    let mut program = checker.settle_bodies(module);
 
     checker.check_initializers(&program);
     checker.async_functions(&program);
@@ -75,6 +63,22 @@ pub fn check(
 }
 
 impl Checker {
+    /// The checked bodies once callback handoffs and results have settled.
+    fn settle_bodies(&mut self, module: &tree::Module) -> Program {
+        let mut heads = self.all_heads(module);
+        let found = self.found.len();
+        loop {
+            let known = self.known();
+            self.found.truncate(found);
+
+            let mut program = self.bodies(module, &heads);
+            let refined = self.handler_heads(module, &mut heads);
+            if !refined && !self.closing_errors(&mut program) && self.known() == known {
+                return program;
+            }
+        }
+    }
+
     /// The fields needed to display an error without a message of its own.
     fn shown_errors(&mut self, program: &Program) {
         for class in program.classes.iter().filter(|c| c.is_error && !c.says.text) {

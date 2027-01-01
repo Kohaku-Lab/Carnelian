@@ -173,6 +173,10 @@ fn conversions(shape: &Shape) -> (Conversion<'_>, Conversion<'_>) {
         }
 
         Shape::OwnText => (Rust("{0}.to_owned()"), same),
+        Shape::TextMap => {
+            let map = "{0}.iter().map(|(k, v)| (k.clone(), v.clone())).collect::<std::collections::BTreeMap<_, _>>()";
+            (Rust(map), same)
+        }
         Shape::OwnBytes => (Rust("{0}.to_vec()"), same),
         Shape::EitherText | Shape::EitherBytes => {
             (Rust("std::borrow::Cow::Borrowed({0})"), Rust("{0}.into_owned()"))

@@ -52,12 +52,12 @@ pub fn start(path: &str, action: Action, makes: Makes, to: &mut Streams) -> io::
         return Ok(FAILED);
     };
 
-    let mut crates = Crates::near(path);
     let mut shared = Shared::default();
     let target = match action {
         Action::Run(_) => None,
         Action::Wasm { target, .. } => Some(target),
     };
+    let mut crates = Crates::near(path).for_target(target);
     let compiled = compile_with_used(&file, &mut crates, &mut shared, target, to)?;
     let Some((module, others)) = compiled else {
         return Ok(WRONG);

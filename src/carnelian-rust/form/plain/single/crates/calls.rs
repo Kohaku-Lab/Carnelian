@@ -1,7 +1,7 @@
 //! The Rust name of a callable and the call with its arguments in their original order.
 
 use crate::form::plain::{count, Plain};
-use crate::form::rust::{Expr, Helper};
+use crate::form::rust::{Expr, Helper, StmtKind};
 use crate::homes::{Home, Uses};
 use crate::imports::Receiver;
 use crate::layout;
@@ -119,6 +119,21 @@ impl Plain<'_> {
         {
             if let Some(value) = args.pop() {
                 return Expr::Written(vec![Ok("{ let _ = ".into()), Err(value), Ok("; }".into())]);
+            }
+        }
+
+        if let RustName::Path(path) = &call.name {
+            if path.ends_with('!') && args.len() == 1 {
+                let message = StmtKind::Let {
+                    mutable: false,
+                    name: "message".to_owned(),
+                    ty: None,
+                    value: args.pop(),
+                };
+
+                let args = vec![Expr::Text("{}".into()), Expr::name("message")];
+                let log = Expr::Call { function: path.clone(), args };
+                return Expr::block(vec![self.at_hand(message)], log);
             }
         }
         self.rust_call(call, args)

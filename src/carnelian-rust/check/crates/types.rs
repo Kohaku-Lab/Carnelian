@@ -155,6 +155,19 @@ impl Checker {
 
     /// The type of a crate as a program writes it, with the types in its brackets.
     pub fn written_rust(&mut self, path: &str, written: &tree::TypeName) -> Type {
+        let path = if path == "axum::response::Response" {
+            if written.args.is_empty() {
+                if let Some(body) = self.rust_type("axum::body::Body", Vec::new()) {
+                    return self
+                        .rust_type("axum::http::Response", vec![body])
+                        .unwrap_or(Type::Broken);
+                }
+            }
+            "axum::http::Response"
+        } else {
+            path
+        };
+
         let open = self.type_at(path).map(|one| one.open.clone()).unwrap_or_default();
         let (name, span) = (&written.name.text, written.name.span);
         let defaults = self.type_at(path).map_or(0, |ty| ty.unit_defaults);

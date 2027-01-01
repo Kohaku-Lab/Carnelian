@@ -18,6 +18,8 @@ pub enum Shape {
     Text,
     /// `String`
     OwnText,
+    /// A `BTreeMap<String, String>` passed to a conversion bound.
+    TextMap,
     /// `Cow<str>`
     EitherText,
     /// `&[u8]`

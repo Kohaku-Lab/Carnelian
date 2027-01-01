@@ -4,8 +4,10 @@ mod docs;
 mod metadata;
 mod modules;
 mod own;
+mod platform;
 mod queries;
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::{env, fs, io};
@@ -13,6 +15,7 @@ use std::{env, fs, io};
 pub(super) use metadata::{cargo, package};
 
 use crate::cargo::crates::metadata::Package;
+use crate::cargo::crates::platform::Platform;
 use crate::cargo::files::renew;
 use crate::cargo::near::Files;
 use crate::check::Exports;
@@ -27,6 +30,8 @@ pub use own::LOOKS;
 pub struct Crates {
     /// The folder with the `Cargo.toml` that says which version of each crate is used.
     project: Option<PathBuf>,
+    platform: OnceCell<Result<Platform, String>>,
+    requested: Option<String>,
     /// Whether a crate that this does not name is missing. Otherwise the newest one is taken.
     is_strict: bool,
     apis: Apis,
@@ -56,7 +61,16 @@ impl Crates {
     /// No crate so far.
     fn new(project: Option<PathBuf>, is_strict: bool, root: PathBuf) -> Self {
         let (apis, needs, files) = (Apis::new(), BTreeMap::new(), Files::below(root));
-        Self { project, is_strict, apis, needs, own: None, files }
+        Self {
+            project,
+            is_strict,
+            apis,
+            needs,
+            own: None,
+            files,
+            platform: OnceCell::new(),
+            requested: None,
+        }
     }
 
     /// What was found.
@@ -95,7 +109,7 @@ impl Crates {
         }
 
         let api = match &self.project {
-            Some(folder) => own::api(folder),
+            Some(folder) => self.platform(folder).and_then(|target| own::api(folder, &target)),
             None => Err("this file is in no project, so there is no `crate`".to_owned()),
         };
         let own = api.as_ref().map(Exports::of_rust).map_err(Clone::clone);
@@ -104,29 +118,42 @@ impl Crates {
         own
     }
 
+    /// An explicit target for this compilation, including standalone imports.
+    pub(crate) fn for_target(mut self, target: Option<&str>) -> Self {
+        self.requested = target.map(str::to_owned);
+        self
+    }
+
+    /// The platform of the project for this check.
+    fn platform(&self, folder: &Path) -> Result<Platform, String> {
+        self.platform.get_or_init(|| Platform::of(folder, self.requested.as_deref())).clone()
+    }
+
     /// Looks into a crate, unless that was done.
     pub fn look_into(&mut self, name: &str) {
         if self.apis.contains_key(name) || ["alloc", "core", "std"].contains(&name) {
             return;
         }
 
-        let found = self.find(name).and_then(|(package, project)| {
+        let found = self.find(name).and_then(|(package, project, target)| {
             self.needs.insert(name.to_owned(), package.need(name));
-            docs::api(package, &project, name)
+            docs::api(package, &project, name, &target)
         });
         self.apis.insert(name.to_owned(), found);
     }
 
     /// The crate that a project means by a name, and the folder of the project.
-    fn find(&self, name: &str) -> Result<(Package, PathBuf), Missing> {
+    fn find(&self, name: &str) -> Result<(Package, PathBuf, Platform), Missing> {
         if let Some(folder) = &self.project {
             let error = |why: String| failed(name, &why);
 
             match metadata::declared_as(folder, name) {
                 Ok(Some(key)) if key == name => {
-                    let package = package(folder, name).map_err(error)?;
+                    let target = self.platform(folder).map_err(error)?;
+                    let package =
+                        metadata::package_of(folder, None, name, &target).map_err(error)?;
                     let package = package.ok_or_else(|| failed(name, "cargo did not enable it"))?;
-                    return Ok((package, folder.clone()));
+                    return Ok((package, folder.clone(), target));
                 }
 
                 Ok(key) if self.is_strict => return Err(not_listed(name, key)),
@@ -137,8 +164,10 @@ impl Crates {
 
         // The newest one.
         let folder = loose(name).map_err(|why| failed(name, &why.to_string()))?;
-        match package(&folder, name) {
-            Ok(Some(package)) => Ok((package, folder)),
+        let target =
+            Platform::of(&folder, self.requested.as_deref()).map_err(|why| failed(name, &why))?;
+        match metadata::package_of(&folder, None, name, &target) {
+            Ok(Some(package)) => Ok((package, folder, target)),
             Ok(None) => Err(failed(name, "cargo does not know it")),
             Err(why) => Err(failed(name, &why)),
         }

@@ -28,6 +28,13 @@ pub enum Taken {
     Missing,
 }
 
+/// A message is evaluated before the log level is checked.
+fn log_call(path: &str) -> Taken {
+    let mut sig = crate::imports::Signature::direct(None, Shape::Nothing);
+    sig.params.push(("message".into(), Shape::Text));
+    Taken::Function(format!("{path}!"), Box::new(Ok(sig)))
+}
+
 impl Checker {
     /// Notes the names of one import.
     pub fn import(&mut self, import: &tree::Import) {
@@ -94,12 +101,15 @@ impl Checker {
 
             Some(Item::Type(one)) => Some(Taken::Type(one.path.clone())),
             Some(Item::Alias(Shape::Type(path, args))) if args.is_empty() => {
-                Some(Taken::Type(path.clone()))
+                let response = full == "axum::response::Response" && path == "axum::http::Response";
+                Some(Taken::Type(if response { full } else { path.clone() }))
             }
             Some(Item::Trait(_)) => Some(Taken::Trait(full)),
             Some(Item::Function(signature)) => {
                 Some(Taken::Function(full, Box::new(signature.clone())))
             }
+
+            Some(Item::Other(what)) if what == "a log message" => Some(log_call(&full)),
             Some(Item::Other(what)) if what == "a macro" || what == "of another crate" => {
                 Some(Taken::Derive(full))
             }

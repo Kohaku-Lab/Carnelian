@@ -1,5 +1,6 @@
 //! Slice extension methods and the parallel iterator operations that retain their input.
 
+use super::reductions::reduce;
 use crate::check::checker::Checker;
 use crate::check::crates::traits::{fits, shape_of, with_types, DEEP};
 use crate::check::crates::{Called, Written};
@@ -26,7 +27,7 @@ impl Checker {
         let method = name.text.as_str();
         let path = match (method, &of.ty) {
             ("par_iter", Type::List(_)) => REFS,
-            ("map" | "sum", Type::Rust(one))
+            ("map" | "sum" | "collect", Type::Rust(one))
                 if one.path == MAP || one.path == "rayon::slice::Iter" =>
             {
                 PAR
@@ -53,17 +54,11 @@ impl Checker {
         let sig = match method {
             "par_iter" => self.lent_iterator(&of.ty),
             "map" => self.parallel_item(&of.ty).map(|item| mapper(&of.ty, item)),
-            _ => self.parallel_item(&of.ty).and_then(|item| sum(item, how.wanted)),
+            _ => self.parallel_item(&of.ty).and_then(|item| reduce(method, item, how.wanted)),
         };
 
         let Some(sig) = sig else {
-            let (why, hint) = match method {
-                "sum" => ("the sum needs a numeric result type", "total: int = mapped.sum()"),
-                _ => (
-                    "these items cannot be shared between threads",
-                    "scores = [p.hp for p in players]",
-                ),
-            };
+            let (why, hint) = super::reductions::repair(method);
             self.wrong_type(name.span, why.into(), "write", hint.into());
             return Some(self.not_called(how.args));
         };
@@ -204,7 +199,7 @@ impl Checker {
     /// The source and callback captures retained by a returned adapter.
     fn adapter_loans(&mut self, result: &mut (ExprKind, Type), method: &str) {
         let (ExprKind::Rust(call), Type::Rust(ty)) = result else { return };
-        if method == "sum" {
+        if matches!(method, "sum" | "collect") {
             return;
         }
         ty.is_clone = false;
@@ -287,14 +282,4 @@ fn mapper(of: &Type, item: Shape) -> Signature {
     });
     sig.params.push(("map_op".into(), callback));
     sig
-}
-
-/// A parallel reduction to the requested numeric type.
-fn sum(item: Shape, wanted: Option<&Type>) -> Option<Signature> {
-    let ty = wanted?;
-    let expected = shape_of(ty);
-    if !matches!(ty, Type::Int | Type::Float) || item.clone().owned() != expected {
-        return None;
-    }
-    Some(Signature::direct(Some(Receiver::UsesUp), expected))
 }

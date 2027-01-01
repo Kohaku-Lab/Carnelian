@@ -17,7 +17,7 @@ struct Reply {
 }
 
 thread_local! {
-    static QUERIES: RefCell<BTreeMap<(PathBuf, bool), Reply>> = const { RefCell::new(BTreeMap::new()) };
+    static QUERIES: RefCell<BTreeMap<(PathBuf, Option<String>), Reply>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 /// When this file changed, or nothing if it is absent.
@@ -26,8 +26,8 @@ fn modified(path: &Path) -> Option<SystemTime> {
 }
 
 /// The declared dependencies alone or their resolved versions too.
-pub fn metadata(folder: &Path, resolve: bool) -> Result<Rc<Json>, String> {
-    let key = (folder.to_owned(), resolve);
+pub fn metadata(folder: &Path, target: Option<&str>) -> Result<Rc<Json>, String> {
+    let key = (folder.to_owned(), target.map(str::to_owned));
     QUERIES.with_borrow_mut(|queries| {
         if let Some(reply) = queries.get(&key) {
             if reply.files.iter().all(|(path, seen)| modified(path) == *seen) {
@@ -37,7 +37,9 @@ pub fn metadata(folder: &Path, resolve: bool) -> Result<Rc<Json>, String> {
 
         let mut command = cargo();
         command.args(["metadata", "--format-version", "1"]).current_dir(folder);
-        if !resolve {
+        if let Some(triple) = target {
+            command.args(["--filter-platform", triple]);
+        } else {
             command.arg("--no-deps");
         }
         let asked = command.output().map_err(|why| why.to_string())?;

@@ -116,7 +116,6 @@ impl Checker {
             return self.broken_at(arg.span);
         }
 
-        // What it is tells the open types that nothing before it told.
         let wanted = param.ty.with(&choice.chosen);
         if key.1.starts_with("__crn_std::itertools::") && matches!(param.ty, Type::Iterator(_)) {
             choice.input = Some(Box::new(self.iterator_input(&key.1, arg, &wanted, choice)));
@@ -142,10 +141,16 @@ impl Checker {
         let checked = choice.input.as_ref().is_some_and(|e| e.span == arg.span);
         let value = match choice.knows(&wanted) && !checked {
             true => self.expected_argument(arg, &wanted, param.is_view, |given| {
+                if param.mode == Mode::Mutable && *given == Type::Str
+                    && wanted.foreign().is_some_and(|one| one.path == "std::string::String") {
+                    let name = arg.name().unwrap_or("body");
+                    return format!("a str cannot change; use `from rust.std.string import String`, `{name} = String()`, then `str({name})` to read it");
+                }
                 format!("`{}` is {wanted}, and this is {given}", param.name)
             }),
             false => self.telling(param, wanted, choice, arg),
         };
+
         self.passed(key, param, value, arg)
     }
 

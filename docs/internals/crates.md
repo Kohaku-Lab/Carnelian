@@ -25,12 +25,20 @@ Async Rust signatures spell out lifetime arguments such as `ReadHalf<'_>`.
 
 ## Where the JSON comes from
 
-rustdoc writes JSON only on a nightly, or when `RUSTC_BOOTSTRAP` is set. It is set for this one command, which builds
-nothing that goes into a program. The form can change with each version of Rust. When it does, the import is refused
-with a message, and nothing else of the language depends on it.
+Cargo merges the local, ancestor and user settings for `build.target`. `cargo/crates/platform.rs`
+reads that setting once per project check unless the command specifies a target explicitly.
+An unset target uses the host of the project's Rust
+compiler. A single configured target also determines the subdirectory containing `doc/`.
+`cargo metadata --filter-platform` resolves only the dependencies for that target, so an offline
+check does not need downloads for unrelated platforms. A declaration query still uses `--no-deps`.
+A multi-target build or a custom target specification needs an explicit single built-in target here.
+
+Cargo's configuration and host queries and rustdoc's JSON use `RUSTC_BOOTSTRAP` for those commands only.
+The form can change with each version of Rust. When it does, the import is refused with a message,
+and nothing else of the language depends on it.
 
 The first look at a crate takes some seconds, because its dependencies are checked. What rustdoc wrote stays in the
-temporary folder, under the id of the crate, its features and the version of Carnelian. A crate that is a folder of the
+temporary folder, under the id of the crate, its features, the target and the version of Carnelian. A crate that is a folder of the
 user is looked at each time, and cargo does nothing when nothing changed.
 
 A `build.rs` runs inside of a cargo that has locked its own target folder. The inner cargo gets a folder of its own, and
@@ -84,6 +92,17 @@ signature or the reason why it cannot be called. Only what is stable is in it. R
 right for every later version too, and lacks what came since.
 
 `summary/writer.rs` and `summary/reader.rs` know its form, and a test reads back what was written.
+
+## Text destinations and map conversions
+
+`std::string::String` constructed with `new` or `with_capacity` is a Rust object. An argument of
+`&mut String` changes it directly, including any changes made before an error. `str(body)` takes
+an immutable snapshot. Other Rust functions returning `String` still return Carnelian text.
+
+A named `Into<T>` parameter used only once as a direct input can also accept `dict[str, str]`
+when rustdoc proves `From<String>` and `From<BTreeMap<String, V>>` for `T` and the bounds on
+`V` admit `String`. The call copies the keys and values into a Rust map. The original dictionary
+and all its aliases stay available.
 
 ## What is taken
 

@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 
+use crate::cargo::crates::platform::Platform;
 use crate::cargo::crates::queries::metadata;
 use crate::imports::Json;
 
@@ -60,7 +61,7 @@ pub fn cargo() -> Command {
 
 /// The crate that the project in `folder` calls `name`, if it uses one. Otherwise what cargo says.
 pub fn package(folder: &Path, name: &str) -> Result<Option<Package>, String> {
-    package_of(folder, None, name)
+    package_of(folder, None, name, &Platform::of(folder, None)?)
 }
 
 /// The same for a name that the crate with the id `user` uses, or the project where that is not given.
@@ -68,8 +69,9 @@ pub fn package_of(
     folder: &Path,
     user: Option<&str>,
     name: &str,
+    platform: &Platform,
 ) -> Result<Option<Package>, String> {
-    let said = metadata(folder, true)?;
+    let said = metadata(folder, Some(&platform.triple))?;
     Ok(find(&said, user, name))
 }
 
@@ -125,7 +127,7 @@ pub struct OwnPackage {
 
 /// The import name of a runtime dependency, preferring an exact match over a renamed package.
 pub fn declared_as(folder: &Path, name: &str) -> Result<Option<String>, String> {
-    let said = metadata(folder, false)?;
+    let said = metadata(folder, None)?;
     let package = member(&said, folder)?;
     let dependencies = package.get("dependencies").items();
     let mut renamed = None;
@@ -155,7 +157,7 @@ fn member<'a>(said: &'a Json, folder: &Path) -> Result<&'a Json, String> {
 
 /// The package whose `Cargo.toml` is in this folder. Otherwise what cargo says.
 pub fn own_package(folder: &Path) -> Result<OwnPackage, String> {
-    let said = metadata(folder, false)?;
+    let said = metadata(folder, None)?;
     let package = member(&said, folder)?;
 
     // A program that stands beside a library uses that, and its files are in the library.

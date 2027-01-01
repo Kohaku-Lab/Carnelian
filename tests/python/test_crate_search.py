@@ -86,6 +86,37 @@ def test_held_mapping(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     assert subprocess.check_output([made], timeout=10).strip() == b"18 5 7.5"
 
 
+def test_parallel_collection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Workers produce owned values in order, releasing their input once collected."""
+    folder = project(tmp_path, "parallel_search", monkeypatch)
+    main = folder / "main.crn"
+    mapped = PRELUDE + '    names = xs.par_iter().map(lambda x: f"item{x}")\n'
+    main.write_text(
+        mapped + """    results: list[str] = names.collect()
+    xs.append(4)
+    for item in results:
+        print(item)
+    print(len(xs))
+""",
+        encoding="utf-8",
+    )
+    _, made = binaries(folder, "parallel-search")
+    assert subprocess.check_output([made], timeout=10).splitlines() == [
+        b"item1",
+        b"item2",
+        b"item3",
+        b"4",
+    ]
+    for output in ["results", "results: list[int]"]:
+        refused(folder, mapped + f"    {output} = names.collect()\n", "collect needs a list")
+    refused(
+        folder,
+        mapped + "    xs.append(5)\n    results: list[str] = names.collect()\n",
+        "still borrows the items",
+    )
+    refused(folder, PRELUDE + "    items: list[int] = xs.par_iter().collect()\n", "collect needs")
+
+
 def test_refused_adapters(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """A list and all its aliases are read-only while workers can see it."""
     folder = project(tmp_path, "parallel_search", monkeypatch)

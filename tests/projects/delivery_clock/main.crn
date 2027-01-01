@@ -1,0 +1,50 @@
+"""Serve delivery estimates from a shop's TOML settings."""
+
+from rust.axum import Router, serve
+from rust.axum.extract import Query, State
+from rust.axum.routing import get
+from rust.chrono import DateTime, Duration, Utc, ParseError as DateError
+from rust.env_logger import init
+from rust.log import info
+from rust.serde import Deserialize
+from rust.tokio.net import TcpListener
+from rust.toml import from_str
+from std.env import args
+
+
+@derive(Deserialize)
+class Settings:
+    """Address, shop name and delivery time in minutes."""
+    address: str
+    name: str
+    minutes: int
+
+
+@derive(Deserialize)
+class Order:
+    """The order time with its UTC offset."""
+    at: str
+
+
+async def estimate(shop: State[Settings], order: Query[Order]) -> str:
+    """Show the delivery time in UTC."""
+    settings = shop[0]
+    try:
+        start = DateTime.parse_from_rfc3339(order[0].at)
+    except DateError:
+        return "invalid order time"
+    due = start.with_timezone(Utc) + Duration.minutes(settings.minutes)
+    text = due.format("%Y-%m-%d %H:%M UTC").to_string()
+    info(f"{settings.name} due {text}")
+    return text
+
+
+async def main():
+    """Load the configuration once, then answer requests."""
+    init()
+    text = read_text(args()[0]) or stop
+    settings: Settings = from_str(text) or stop
+    listener = await TcpListener.bind(settings.address) or stop
+    app = Router().route("/estimate", get(estimate)).with_state(settings)
+    print(listener.local_addr() or stop)
+    await serve(listener, app) or stop

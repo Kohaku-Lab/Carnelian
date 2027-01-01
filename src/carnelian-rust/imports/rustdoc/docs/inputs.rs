@@ -11,6 +11,9 @@ pub fn input(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
     let borrow = ty.get("borrowed_ref");
     if borrow.get("is_mutable").is_true() {
         let data = borrow.get("type");
+        if data.only().0 == "resolved_path" && shape(doc, data, scope) == Ok(Shape::OwnText) {
+            return Ok(Shape::TypeMut("std::string::String".into(), vec![]));
+        }
         if data.get("slice").get("primitive").text() == "u8" {
             return Ok(Shape::MutBytes);
         }

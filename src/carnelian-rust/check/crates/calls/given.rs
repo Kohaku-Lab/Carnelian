@@ -28,20 +28,7 @@ impl Checker {
             };
 
             self.serde_collections |= Self::uses_serde(ty, &one.traits);
-            let choice = match one.traits.as_slice() {
-                [bound] if bound.starts_with("Into<") => {
-                    let is_it =
-                        |(_, s): &(String, Shape)| matches!(s, Shape::Open(n) if n == &one.name);
-                    let at = signature.params.iter().position(is_it);
-
-                    self.converted_argument(
-                        &bound[5..bound.len() - 1],
-                        ty,
-                        at.and_then(|i| args.get(i)),
-                    )
-                }
-                _ => self.shape_given(signature, one, ty),
-            };
+            let choice = self.bound_argument(signature, one, ty, args);
 
             match choice {
                 Ok(shape) => given.push((&one.name, shape)),
@@ -67,6 +54,27 @@ impl Checker {
             shape => with_types(shape, chosen),
         });
         shapes.collect()
+    }
+
+    /// An open argument with an optional conversion to a named target.
+    fn bound_argument(
+        &self,
+        sig: &Signature,
+        one: &Open,
+        ty: &Type,
+        args: &[Expr],
+    ) -> Result<Shape, String> {
+        let [bound] = one.traits.as_slice() else { return self.shape_given(sig, one, ty) };
+        let name = bound.strip_prefix("Map").unwrap_or(bound);
+        let Some(target) = name.strip_prefix("Into<").and_then(|s| s.strip_suffix('>')) else {
+            return self.shape_given(sig, one, ty);
+        };
+        if name != bound && matches!(ty, Type::Dict(k, v) if **k == Type::Str && **v == Type::Str) {
+            return Ok(Shape::TextMap);
+        }
+
+        let at = sig.params.iter().position(|(_, s)| matches!(s, Shape::Open(n) if n == &one.name));
+        self.converted_argument(target, ty, at.and_then(|i| args.get(i)))
     }
 
     /// Checks the width of character and byte array literals.

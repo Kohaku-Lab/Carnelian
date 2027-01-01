@@ -19,7 +19,7 @@ use crate::imports::rustdoc::signatures::signature;
 use crate::imports::rustdoc::types::{impls_of_trait, rust_trait, rust_type};
 use crate::imports::{Api, Impl, Item, Json, RustType, Shape};
 
-pub use conversions::{from_text, requirement};
+pub use conversions::{from_text, map_input, requirement};
 pub use futures::awaited;
 pub use inputs::input;
 pub use seen::{is_unstable, re_exports};
@@ -237,6 +237,13 @@ fn structure(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> RustTy
     one
 }
 
+/// A message at one of the five levels offered by the log crate.
+fn is_log(doc: Doc, item: &Json) -> bool {
+    let Some(place) = doc.written_at(item.get("id")) else { return false };
+    let Some(name) = place.strip_prefix("log::") else { return false };
+    !doc.is_own() && matches!(name, "trace" | "debug" | "info" | "warn" | "error")
+}
+
 /// An item in the words of the language. Notes which types have which traits.
 fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
     let (kind, inner) = item.get("inner").only();
@@ -271,6 +278,7 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
 
         "module" => other("a module"),
         "use" => other("of another crate"),
+        "macro" if is_log(doc, item) => other("a log message"),
         "macro" | "proc_macro" => other("a macro"),
         "constant" => match shape(doc, inner.get("type"), &Scope::default()) {
             Ok(shape) => Item::Constant(shape),

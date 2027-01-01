@@ -37,11 +37,10 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         };
         let one = item.get("inner").get("impl");
         if *one.get("trait") != Json::Null {
-            impls.extend(rule(doc, one));
+            impls.extend(rule(doc, one).map(|r| super::shapes::nominal_string(&found.path, r)));
             continue;
         }
 
-        // Its own functions. One that several blocks have, for some of its forms, is that of none.
         members(doc, &mut found, params, one);
     }
     found
@@ -58,7 +57,8 @@ pub(super) fn members(doc: Doc, found: &mut RustType, params: &[Json], one: &Jso
 
         if kind == "function" {
             let made = block.as_ref().map_err(Clone::clone);
-            let made = made.and_then(|block| signature(doc, item, Some(block)));
+            let mut made = made.and_then(|block| signature(doc, item, Some(block)));
+            super::shapes::constructor(&found.path, &name, &mut made);
             if let (Ok(block), Ok(sig)) = (&block, &made) {
                 remember_form(found, &name, block, sig);
             }

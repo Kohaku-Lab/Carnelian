@@ -7,6 +7,7 @@ use std::{env, fs, io};
 
 use crate::cargo::crates::cache;
 use crate::cargo::crates::metadata::{cargo, own_package, OwnPackage};
+use crate::cargo::crates::platform::Platform;
 use crate::cargo::files::below;
 use crate::cargo::stand_ins::{has_trait, stand_in};
 use crate::imports::Api;
@@ -23,7 +24,7 @@ const TRAIT_OF_STAND_IN: [&str; 3] = ["E0049", "E0185", "E0195"];
 const WRONG: &str = "cannot look into the Rust of this project";
 
 /// Everything in the project in `folder` that one of its files can use.
-pub fn api(folder: &Path) -> Result<Api, String> {
+pub fn api(folder: &Path, platform: &Platform) -> Result<Api, String> {
     // The Rust is being looked into just now, for a file that cannot be known before it.
     if env::var_os(LOOKS).is_some() {
         return Err(WRONG.to_owned());
@@ -31,22 +32,26 @@ pub fn api(folder: &Path) -> Result<Api, String> {
 
     let failed = |why: &str| format!("{WRONG}: {}", why.trim());
     let package = own_package(folder).map_err(|why| failed(&why))?;
-    let text = written(folder, &package).map_err(|why| failed(&why))?;
+    let text = written(folder, &package, platform).map_err(|why| failed(&why))?;
 
     let form = "this rustdoc writes in a form that this version of Carnelian does not know";
     Api::read_own(&text, OWN).ok_or_else(|| failed(form))
 }
 
 /// What rustdoc writes about the project. It is asked again only when something changed that it reads.
-fn written(folder: &Path, package: &OwnPackage) -> Result<String, String> {
+fn written(folder: &Path, package: &OwnPackage, platform: &Platform) -> Result<String, String> {
     let say = |why: io::Error| why.to_string();
     let features = features(package);
     let state = state_of(folder, &features).map_err(say)?;
 
     let mut hasher = DefaultHasher::new();
-    package.id.hash(&mut hasher);
+    (&package.id, platform).hash(&mut hasher);
     let place = cache().join(format!("own-{}-{:016x}", package.target, hasher.finish()));
-    let (seen, doc) = (place.join("seen"), place.join("doc"));
+    let seen = place.join("seen");
+
+    let mut asked = cargo();
+    asked.args(["rustdoc", "--quiet", "-p", &package.id]);
+    let doc = platform.docs(&mut asked, &place);
     let doc = doc.join(format!("{}.json", package.target.replace('-', "_")));
     if fs::read_to_string(&seen).is_ok_and(|text| text == state) {
         if let Ok(text) = fs::read_to_string(&doc) {
@@ -54,8 +59,6 @@ fn written(folder: &Path, package: &OwnPackage) -> Result<String, String> {
         }
     }
 
-    let mut asked = cargo();
-    asked.args(["rustdoc", "--quiet", "-p", &package.id, "--target-dir"]).arg(&place);
     match package.is_library {
         true => asked.arg("--lib"),
         false => asked.args(["--bin", &package.target]),

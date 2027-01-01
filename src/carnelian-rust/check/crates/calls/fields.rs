@@ -70,6 +70,16 @@ impl Checker {
         sig: &Signature,
         call: &mut crate::program::RustCall,
     ) {
+        if matches!(&call.name, RustName::Method(method) if method=="with_state") {
+            if let Some(receiver) = call.of.as_ref().and_then(|of| of.ty.foreign()) {
+                if let ("axum::Router", [Type::Class(name, _)], [target]) =
+                    (receiver.path.as_str(), receiver.args.as_slice(), call.takes.as_mut_slice())
+                {
+                    *target = Shape::Type(name.path.clone(), Vec::new());
+                }
+            }
+        }
+
         if !matches!(call.name, RustName::Tuple(_)) {
             return;
         }

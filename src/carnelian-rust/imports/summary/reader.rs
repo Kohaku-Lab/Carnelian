@@ -259,6 +259,8 @@ fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
         "text" => Shape::EitherText,
         "&bytes" => Shape::Bytes,
         "mutbytes" => Shape::MutBytes,
+
+        "textmap" => Shape::TextMap,
         "bytes" => Shape::OwnBytes,
         "cow-bytes" => Shape::EitherBytes,
         "buffer" => Shape::Buffer,

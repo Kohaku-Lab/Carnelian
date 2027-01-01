@@ -111,7 +111,7 @@ impl Scope {
 }
 
 /// Each name in these brackets, with everything that is asked of it.
-fn asked(generics: &Json) -> Result<Vec<(String, Vec<&Json>)>, String> {
+pub(super) fn asked(generics: &Json) -> Result<Vec<(String, Vec<&Json>)>, String> {
     let mut found: Vec<(String, Vec<&Json>)> = Vec::new();
     for param in generics.get("params").items() {
         let (kind, inner) = param.get("kind").only();

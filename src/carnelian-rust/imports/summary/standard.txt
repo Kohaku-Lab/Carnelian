@@ -1527,7 +1527,7 @@ trait std::io::BufRead blocked it also requires `Read`
 fn consume changes 0 0 1 amount int usize () - 0 -
 fn fill_buf changes 0 0 0 &bytes std::io::Error 0 lends
 fn lines uses 0 1 Self 1 std::marker::Sized 0 type std::io::Lines 1 open Self - 0 -
-no read_line it takes something that it changes
+fn read_line changes 0 0 1 buf mut std::string::String 0 int usize std::io::Error 0 -
 no read_until it takes something that it changes
 fn skip_until changes 0 0 1 byte int u8 int usize std::io::Error 0 -
 fn split uses 0 1 Self 1 std::marker::Sized 1 byte int u8 type std::io::Split 1 open Self - 0 -
@@ -1648,7 +1648,7 @@ fn chain uses 1 R 2 R 1 std::io::Read Self 1 std::marker::Sized 1 next open R ty
 fn read changes 0 0 1 buf mutbytes int usize std::io::Error 0 -
 fn read_exact changes 0 0 1 buf mutbytes () std::io::Error 0 -
 no read_to_end it takes something that it changes
-no read_to_string it takes something that it changes
+fn read_to_string changes 0 0 1 buf mut std::string::String 0 int usize std::io::Error 0 -
 no read_vectored it takes something that it changes
 fn take uses 0 1 Self 1 std::marker::Sized 1 limit int u64 type std::io::Take 1 open Self - 0 -
 type std::io::Repeat owns 0 more
@@ -1671,7 +1671,7 @@ must std::io::StderrLock if unused stderr will immediately unlock
 type std::io::Stdin owns 0
 fn lines uses 0 0 0 type std::io::Lines 1 type std::io::StdinLock 0 - 0 - must `self` will be dropped if the result is not used
 fn lock looks 0 0 0 type std::io::StdinLock 0 - 0 -
-no read_line it takes something that it changes
+fn read_line looks 0 0 1 buf mut std::string::String 0 int usize std::io::Error 0 -
 type std::io::StdinLock borrows 0
 must std::io::StdinLock if unused stdin will immediately unlock
 type std::io::Stdout owns 0
@@ -1701,7 +1701,7 @@ trait std::io::prelude::BufRead blocked it also requires `Read`
 fn consume changes 0 0 1 amount int usize () - 0 -
 fn fill_buf changes 0 0 0 &bytes std::io::Error 0 lends
 fn lines uses 0 1 Self 1 std::marker::Sized 0 type std::io::Lines 1 open Self - 0 -
-no read_line it takes something that it changes
+fn read_line changes 0 0 1 buf mut std::string::String 0 int usize std::io::Error 0 -
 no read_until it takes something that it changes
 fn skip_until changes 0 0 1 byte int u8 int usize std::io::Error 0 -
 fn split uses 0 1 Self 1 std::marker::Sized 1 byte int u8 type std::io::Split 1 open Self - 0 -
@@ -1712,7 +1712,7 @@ fn chain uses 1 R 2 R 1 std::io::Read Self 1 std::marker::Sized 1 next open R ty
 fn read changes 0 0 1 buf mutbytes int usize std::io::Error 0 -
 fn read_exact changes 0 0 1 buf mutbytes () std::io::Error 0 -
 no read_to_end it takes something that it changes
-no read_to_string it takes something that it changes
+fn read_to_string changes 0 0 1 buf mut std::string::String 0 int usize std::io::Error 0 -
 no read_vectored it takes something that it changes
 fn take uses 0 1 Self 1 std::marker::Sized 1 limit int u64 type std::io::Take 1 open Self - 0 -
 trait std::io::prelude::Seek needs seek
@@ -2635,7 +2635,7 @@ no into_raw_parts it gives a type that the language does not have
 fn is_empty looks 0 0 0 bool - 0 - must
 no leak it gives something that it changes
 fn len looks 0 0 0 int usize - 0 - must
-fn new none 0 0 0 String - 0 - must
+fn new none 0 0 0 type std::string::String 0 - 0 - must
 fn pop changes 0 0 0 maybe char - 0 -
 fn push changes 0 0 1 ch char () - 0 -
 fn push_str changes 0 0 1 string &str () - 0 -
@@ -2650,7 +2650,7 @@ fn split_off changes 0 0 1 at int usize String - 0 - must use `.truncate()` if y
 fn truncate changes 0 0 1 new_len int usize () - 0 -
 fn try_reserve changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
-fn with_capacity none 0 0 1 capacity int usize String - 0 - must
+fn with_capacity none 0 0 1 capacity int usize type std::string::String 0 - 0 - must
 trait std::string::ToString needs to_string
 fn to_string looks 0 0 0 String - 0 -
 other std::sync a module
@@ -3313,6 +3313,7 @@ impl std::clone::Clone type std::str::Utf8Chunk 0 0 -
 impl std::clone::Clone type std::str::Utf8Chunks 0 0 -
 impl std::clone::Clone type std::str::Utf8Error 0 0 -
 impl std::clone::Clone type std::string::FromUtf8Error 0 0 -
+impl std::clone::Clone type std::string::String 0 0 -
 impl std::clone::Clone type std::sync::Arc 1 open T 1 T 1 ?Sized -
 impl std::clone::Clone type std::sync::OnceLock 1 open T 1 T 1 std::clone::Clone -
 impl std::clone::Clone type std::sync::WaitTimeoutResult 0 0 -
@@ -3406,6 +3407,7 @@ impl std::cmp::Eq type std::str::ParseBoolError 0 0 -
 impl std::cmp::Eq type std::str::Utf8Chunk 0 0 -
 impl std::cmp::Eq type std::str::Utf8Error 0 0 -
 impl std::cmp::Eq type std::string::FromUtf8Error 0 0 -
+impl std::cmp::Eq type std::string::String 0 0 -
 impl std::cmp::Eq type std::sync::Arc 1 open T 1 T 2 ?Sized std::cmp::Eq -
 impl std::cmp::Eq type std::sync::OnceLock 1 open T 1 T 1 std::cmp::Eq -
 impl std::cmp::Eq type std::sync::WaitTimeoutResult 0 0 -
@@ -3452,6 +3454,7 @@ impl std::cmp::Ord type std::path::Path 0 0 -
 impl std::cmp::Ord type std::path::PathBuf 0 0 -
 impl std::cmp::Ord type std::path::Prefix 0 0 -
 impl std::cmp::Ord type std::path::PrefixComponent 0 0 -
+impl std::cmp::Ord type std::string::String 0 0 -
 impl std::cmp::Ord type std::sync::Arc 1 open T 1 T 2 ?Sized std::cmp::Ord -
 impl std::cmp::Ord type std::time::Duration 0 0 -
 impl std::cmp::Ord type std::time::Instant 0 0 -
@@ -3530,6 +3533,7 @@ impl std::cmp::PartialEq type std::str::ParseBoolError 0 0 -
 impl std::cmp::PartialEq type std::str::Utf8Chunk 0 0 -
 impl std::cmp::PartialEq type std::str::Utf8Error 0 0 -
 impl std::cmp::PartialEq type std::string::FromUtf8Error 0 0 -
+impl std::cmp::PartialEq type std::string::String 0 0 -
 impl std::cmp::PartialEq type std::sync::Arc 1 open T 1 T 2 ?Sized std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::sync::OnceLock 1 open T 1 T 1 std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::sync::WaitTimeoutResult 0 0 -
@@ -3576,6 +3580,7 @@ impl std::cmp::PartialOrd type std::path::Path 0 0 -
 impl std::cmp::PartialOrd type std::path::PathBuf 0 0 -
 impl std::cmp::PartialOrd type std::path::Prefix 0 0 -
 impl std::cmp::PartialOrd type std::path::PrefixComponent 0 0 -
+impl std::cmp::PartialOrd type std::string::String 0 0 -
 impl std::cmp::PartialOrd type std::sync::Arc 1 open T 1 T 2 ?Sized std::cmp::PartialOrd -
 impl std::cmp::PartialOrd type std::time::Duration 0 0 -
 impl std::cmp::PartialOrd type std::time::Instant 0 0 -
@@ -3745,6 +3750,9 @@ impl std::convert::From type std::process::Stdio 0 0 + type std::io::Stdout 0
 impl std::convert::From type std::process::Stdio 0 0 + type std::io::Stderr 0
 impl std::convert::From type std::process::Stdio 0 0 + type std::io::PipeWriter 0
 impl std::convert::From type std::process::Stdio 0 0 + type std::io::PipeReader 0
+impl std::convert::From type std::string::String 0 0 + &str
+impl std::convert::From type std::string::String 0 0 + text
+impl std::convert::From type std::string::String 0 0 + char
 impl std::convert::From type std::sync::Arc 1 type std::ffi::CStr 0 0 + type std::ffi::CString 0
 impl std::convert::From type std::sync::Arc 1 type std::ffi::CStr 0 0 + ref std::ffi::CStr 0
 impl std::convert::From type std::sync::Arc 1 type std::ffi::CStr 0 0 + mut std::ffi::CStr 0
@@ -3832,6 +3840,7 @@ impl std::default::Default type std::ops::RangeFull 0 0 -
 impl std::default::Default type std::path::PathBuf 0 0 -
 impl std::default::Default type std::process::ExitCode 0 0 -
 impl std::default::Default type std::process::ExitStatus 0 0 -
+impl std::default::Default type std::string::String 0 0 -
 impl std::default::Default type std::sync::Arc 1 type std::ffi::CStr 0 0 -
 impl std::default::Default type std::sync::Arc 1 open T 1 T 1 std::default::Default -
 impl std::default::Default type std::sync::Condvar 0 0 -
@@ -4120,6 +4129,7 @@ impl std::fmt::Debug type std::str::Utf8Error 0 0 -
 impl std::fmt::Debug type std::string::Drain 0 0 -
 impl std::fmt::Debug type std::string::FromUtf16Error 0 0 -
 impl std::fmt::Debug type std::string::FromUtf8Error 0 0 -
+impl std::fmt::Debug type std::string::String 0 0 -
 impl std::fmt::Debug type std::sync::Arc 1 open T 1 T 2 ?Sized std::fmt::Debug -
 impl std::fmt::Debug type std::sync::Barrier 0 0 -
 impl std::fmt::Debug type std::sync::BarrierWaitResult 0 0 -
@@ -4210,6 +4220,7 @@ impl std::fmt::Display type std::str::ParseBoolError 0 0 -
 impl std::fmt::Display type std::str::Utf8Error 0 0 -
 impl std::fmt::Display type std::string::FromUtf16Error 0 0 -
 impl std::fmt::Display type std::string::FromUtf8Error 0 0 -
+impl std::fmt::Display type std::string::String 0 0 -
 impl std::fmt::Display type std::sync::Arc 1 open T 1 T 2 ?Sized std::fmt::Display -
 impl std::fmt::Display type std::sync::MutexGuard 1 open T 1 T 2 ?Sized std::fmt::Display -
 impl std::fmt::Display type std::sync::PoisonError 1 open T 1 T 0 -
@@ -4238,6 +4249,7 @@ impl std::fmt::UpperHex type std::num::Saturating 1 open T 1 T 1 std::fmt::Upper
 impl std::fmt::UpperHex type std::num::Wrapping 1 open T 1 T 1 std::fmt::UpperHex -
 impl std::fmt::Write type std::ffi::OsString 0 0 -
 impl std::fmt::Write type std::fmt::Formatter 0 0 -
+impl std::fmt::Write type std::string::String 0 0 -
 impl std::hash::BuildHasher type std::hash::BuildHasherDefault 1 open H 1 H 2 std::default::Default std::hash::Hasher - Hasher open H
 impl std::hash::BuildHasher type std::hash::RandomState 0 0 - Hasher type std::hash::DefaultHasher 0
 impl std::hash::Hash type std::cmp::Ordering 0 0 -
@@ -4281,6 +4293,7 @@ impl std::hash::Hash type std::path::Path 0 0 -
 impl std::hash::Hash type std::path::PathBuf 0 0 -
 impl std::hash::Hash type std::path::Prefix 0 0 -
 impl std::hash::Hash type std::path::PrefixComponent 0 0 -
+impl std::hash::Hash type std::string::String 0 0 -
 impl std::hash::Hash type std::sync::Arc 1 open T 1 T 2 ?Sized std::hash::Hash -
 impl std::hash::Hash type std::sync::atomic::Ordering 0 0 -
 impl std::hash::Hash type std::thread::ThreadId 0 0 -
@@ -4464,7 +4477,9 @@ impl std::iter::ExactSizeIterator type std::process::CommandArgs 0 0 -
 impl std::iter::ExactSizeIterator type std::process::CommandEnvs 0 0 -
 impl std::iter::ExactSizeIterator type std::str::Bytes 0 0 -
 impl std::iter::Extend type std::ffi::OsString 0 0 -
+impl std::iter::Extend type std::string::String 0 0 -
 impl std::iter::FromIterator type std::ffi::OsString 0 0 -
+impl std::iter::FromIterator type std::string::String 0 0 -
 impl std::iter::FusedIterator type std::char::DecodeUtf16 1 open I 1 I 2 std::iter::Iterator std::iter::FusedIterator = std::iter::Iterator Item int u16 -
 impl std::iter::FusedIterator type std::char::EscapeDebug 0 0 -
 impl std::iter::FusedIterator type std::char::EscapeDefault 0 0 -
@@ -5000,6 +5015,7 @@ impl std::marker::Send type std::str::Utf8Error 0 0 -
 impl std::marker::Send type std::string::Drain 0 0 -
 impl std::marker::Send type std::string::FromUtf16Error 0 0 -
 impl std::marker::Send type std::string::FromUtf8Error 0 0 -
+impl std::marker::Send type std::string::String 0 0 -
 impl std::marker::Send type std::sync::Arc 1 open T 1 T 3 ?Sized std::marker::Sync std::marker::Send -
 impl std::marker::Send type std::sync::Barrier 0 0 -
 impl std::marker::Send type std::sync::BarrierWaitResult 0 0 -
@@ -5280,6 +5296,7 @@ impl std::marker::Sync type std::str::Utf8Error 0 0 -
 impl std::marker::Sync type std::string::Drain 0 0 -
 impl std::marker::Sync type std::string::FromUtf16Error 0 0 -
 impl std::marker::Sync type std::string::FromUtf8Error 0 0 -
+impl std::marker::Sync type std::string::String 0 0 -
 impl std::marker::Sync type std::sync::Arc 1 open T 1 T 3 ?Sized std::marker::Sync std::marker::Send -
 impl std::marker::Sync type std::sync::Barrier 0 0 -
 impl std::marker::Sync type std::sync::BarrierWaitResult 0 0 -
@@ -5573,6 +5590,7 @@ impl std::marker::Unpin type std::str::Utf8Error 0 0 -
 impl std::marker::Unpin type std::string::Drain 0 0 -
 impl std::marker::Unpin type std::string::FromUtf16Error 0 0 -
 impl std::marker::Unpin type std::string::FromUtf8Error 0 0 -
+impl std::marker::Unpin type std::string::String 0 0 -
 impl std::marker::Unpin type std::sync::Arc 1 open T 1 T 1 ?Sized -
 impl std::marker::Unpin type std::sync::Barrier 0 0 -
 impl std::marker::Unpin type std::sync::BarrierWaitResult 0 0 -
@@ -5714,6 +5732,7 @@ impl std::ops::Add type std::num::Wrapping 1 int usize 0 + type std::num::Wrappi
 impl std::ops::Add type std::num::Wrapping 1 int usize 0 + ref std::num::Wrapping 1 int usize
 impl std::ops::Add type std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize Output type std::num::Wrapping 1 int usize
 impl std::ops::Add type std::num::Wrapping 1 int usize 0 + ref std::num::Wrapping 1 int usize
+impl std::ops::Add type std::string::String 0 0 + &str Output String
 impl std::ops::Add type std::time::Duration 0 0 + type std::time::Duration 0 Output type std::time::Duration 0
 impl std::ops::Add type std::time::Instant 0 0 + type std::time::Duration 0 Output type std::time::Instant 0
 impl std::ops::Add type std::time::SystemTime 0 0 + type std::time::Duration 0 Output type std::time::SystemTime 0
@@ -5926,6 +5945,7 @@ impl std::ops::Deref type std::io::IoSlice 0 0 + &bytes
 impl std::ops::Deref type std::io::IoSliceMut 0 0 + &bytes
 impl std::ops::Deref type std::mem::ManuallyDrop 1 open T 1 T 1 ?Sized + open T
 impl std::ops::Deref type std::path::PathBuf 0 0 + type std::path::Path 0
+impl std::ops::Deref type std::string::String 0 0 -
 impl std::ops::Deref type std::sync::Arc 1 open T 1 T 1 ?Sized + open T
 impl std::ops::Deref type std::sync::LazyLock 1 open T 1 T 0 + open T
 impl std::ops::Deref type std::sync::MutexGuard 1 open T 1 T 1 ?Sized + open T
@@ -5936,6 +5956,7 @@ impl std::ops::DerefMut type std::ffi::OsString 0 0 -
 impl std::ops::DerefMut type std::io::IoSliceMut 0 0 -
 impl std::ops::DerefMut type std::mem::ManuallyDrop 1 open T 1 T 1 ?Sized -
 impl std::ops::DerefMut type std::path::PathBuf 0 0 -
+impl std::ops::DerefMut type std::string::String 0 0 -
 impl std::ops::DerefMut type std::sync::LazyLock 1 open T 1 T 0 -
 impl std::ops::DerefMut type std::sync::MutexGuard 1 open T 1 T 1 ?Sized -
 impl std::ops::DerefMut type std::sync::RwLockWriteGuard 1 open T 1 T 1 ?Sized -
@@ -6625,3 +6646,4 @@ impl std::str::FromStr type std::num::NonZero 1 int u64 0 - Err type std::num::P
 impl std::str::FromStr type std::num::NonZero 1 int u8 0 - Err type std::num::ParseIntError 0
 impl std::str::FromStr type std::num::NonZero 1 int usize 0 - Err type std::num::ParseIntError 0
 impl std::str::FromStr type std::path::PathBuf 0 0 - Err type std::convert::Infallible 0
+impl std::str::FromStr type std::string::String 0 0 - Err type std::convert::Infallible 0

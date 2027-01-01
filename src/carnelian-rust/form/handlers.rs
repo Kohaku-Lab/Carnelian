@@ -34,18 +34,19 @@ fn data(ty: &Type) -> String {
 }
 
 /// A record stored in a wrapper as its only tuple field.
-fn record(ty: &Type) -> Option<&Type> {
+fn record(ty: &Type) -> Option<(&str, &Type)> {
     let outer = ty.foreign()?;
     let [one] = outer.args.as_slice() else { return None };
-    (outer.stored == [0]).then_some(one)
+    (outer.stored == [0]).then_some((&outer.path, one))
 }
 
 /// The local reference that the handler body sees after the request has reached the worker.
 fn input(name: &str, ty: &Type) -> String {
     let mut value = name.to_owned();
-    if let Some(inner) = record(ty) {
+    if let Some((path, inner)) = record(ty) {
         let held = layout::stored(inner);
-        value = format!("axum::Json({held}::from({name}.0))");
+        let outer = layout::type_name(path);
+        value = format!("{outer}({held}::from({name}.0))");
     }
     if is_object(ty) {
         value = layout::share(&value);
@@ -59,9 +60,13 @@ fn adapt(entry: &mut Function, source: &program::Function) {
     let mut inputs = Vec::new();
     for (param, taken) in entry.params.iter_mut().zip(&source.params) {
         param.ty = data(&taken.ty);
+        if taken.mode == program::Mode::Take {
+            continue;
+        }
         let kind = StmtKind::Rust(input(&param.name, &taken.ty));
         inputs.push(Stmt { kind, span });
     }
+
     inputs.append(&mut entry.body);
     let Some(_) = record(&source.gives) else {
         entry.body = inputs;

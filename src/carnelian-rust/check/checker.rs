@@ -64,6 +64,8 @@ pub struct Head {
 pub struct Checker {
     /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
+    /// Registered handlers whose request or response is handed over whole.
+    pub handoffs: HashSet<String>,
     pub lists: crate::check::crates::ListOrigins,
     pub defaults: HashMap<usize, String>,
     pub declared: HashSet<String>,

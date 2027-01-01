@@ -33,6 +33,30 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_rust_string_destination(folder: Path):
+    """Reads append UTF-8 bytes; text extracted before a later read is a snapshot."""
+    source = """from rust.std.io import BufRead, Read, Cursor
+from rust.std.string import String
+
+
+def main():
+    body = String()
+    body.push_str("start:")
+    data = Cursor("π\\nabc".encode())
+    a = data.read_line(body) or stop
+    first = str(body)
+    b = data.read_to_string(body) or stop
+    c = data.read_line(body) or stop
+    print(a, b, c, first, str(body))
+"""
+    assert run(folder, source) == (0, "3 3 0 start:π\n start:π\nabc\n", "")
+    code, out, why = run(
+        folder, source.replace('body = String()\n    body.push_str("start:")', 'body = ""')
+    )
+    assert code != 0 and not out
+    assert "body = String()" in why and "str(body)" in why
+
+
 def test_atomic_counter_and_explicit_drop(folder: Path):
     """Shared state, ordering checks, and discarding a Copy result exactly once."""
     source = """from rust.std.sync import Arc

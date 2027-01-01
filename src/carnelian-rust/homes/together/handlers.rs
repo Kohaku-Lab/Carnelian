@@ -29,12 +29,23 @@ pub(super) fn check(
                 }
             }
         }
-        waits(name, bodies, reach, &mut visited, out);
+        waits(program, name, bodies, reach, &mut visited, out);
     }
+}
+
+/// A local extractor survives until the handler exits, even after its last explicit use.
+fn reason(name: &str, extractor: bool) -> String {
+    let remedy = if extractor {
+        "move the wait outside this handler"
+    } else {
+        "finish using it before waiting"
+    };
+    format!("`{name}` stays local to one thread but this handler holds it across `await`; {remedy}")
 }
 
 /// Names a value needed by a suspended call, including uses in cleanup.
 fn waits(
+    program: &Program,
     name: &str,
     bodies: &[(String, Body)],
     reach: &Reach,
@@ -64,7 +75,7 @@ fn waits(
         let step = &uses[line.number];
         if let Step::Call { does, .. } | Step::Try { does, .. } = &line.step {
             if let Does::Function { name: callee, .. } = does.itself() {
-                waits(callee, bodies, reach, visited, out);
+                waits(program, callee, bodies, reach, visited, out);
             }
         }
 
@@ -74,11 +85,16 @@ fn waits(
         };
 
         for (i, slot) in body.slots.iter().enumerate() {
-            if !keep(i) || super::local(reach, &slot.ty, slot.is_own).is_none() {
+            let held = slot.given.is_some()
+                && !slot.is_own
+                && program.handlers.contains_key(name)
+                && slot.ty.foreign().is_some_and(|f| !f.stored.is_empty());
+            if (!keep(i) && !held) || super::local(reach, &slot.ty, slot.is_own).is_none() {
                 continue;
             }
+
             let what = slot.name.clone().unwrap_or_else(|| slot.ty.to_string());
-            let message=format!("`{what}` stays local to one thread but this handler holds it across `await`; finish using it before waiting");
+            let message = reason(&what, held);
             out.push(Diagnostic::new(Kind::Type, line.span, message));
             break;
         }

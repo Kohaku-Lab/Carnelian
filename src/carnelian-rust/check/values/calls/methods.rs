@@ -16,7 +16,7 @@ impl Checker {
     /// `of.name(args)`, which is `call`.
     pub fn method(&mut self, of: &tree::Expr, name: &tree::Name, how: Written) -> (ExprKind, Type) {
         let written = write_value(of);
-        let Some(of) = self.checked_receiver_value(of, name) else { return self.broken() };
+        let Some(of) = self.checked_receiver_value(of, name, how) else { return self.broken() };
         if matches!(&of.ty, Type::Iterator(_)) {
             return self.iterator_method(of, name, how);
         }
@@ -56,11 +56,17 @@ impl Checker {
     }
 
     /// The checked receiver, including an iterator consumed by `count`.
-    fn checked_receiver_value(&mut self, of: &tree::Expr, name: &tree::Name) -> Option<Expr> {
+    fn checked_receiver_value(
+        &mut self,
+        of: &tree::Expr,
+        name: &tree::Name,
+        how: Written,
+    ) -> Option<Expr> {
         if name.text == "count" {
             self.is_source = true;
         }
-        let mut of = self.value(of);
+        let wanted = self.router_type(of, &name.text, how);
+        let mut of = self.value_as(of, wanted.as_ref());
 
         if name.text == "count" && self.count_would_hide_errors(&of) {
             self.wrong(

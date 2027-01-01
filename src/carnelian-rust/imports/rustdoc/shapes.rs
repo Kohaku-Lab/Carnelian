@@ -3,7 +3,28 @@
 use crate::imports::rustdoc::aliases::{resolved, types_of};
 use crate::imports::rustdoc::docs::{Doc, STAND_IN};
 use crate::imports::rustdoc::open::{converted, Scope};
-use crate::imports::{Json, Shape};
+use crate::imports::{Callable, Impl, Json, Shape};
+
+/// The Rust string that a program constructs as a writable destination.
+const STRING: &str = "std::string::String";
+
+/// Trait implementations on the explicit destination, not an immutable text value.
+pub(super) fn nominal_string(path: &str, mut one: Impl) -> Impl {
+    if path == STRING && one.target == Shape::OwnText {
+        one.target = Shape::Type(path.into(), vec![]);
+    }
+    one
+}
+
+/// Constructors of empty writable strings. Other functions return ordinary text.
+pub(super) fn constructor(path: &str, name: &str, made: &mut Callable) {
+    if let Ok(sig) = made {
+        if path == STRING && matches!(name, "new" | "with_capacity") && sig.gives == Shape::OwnText
+        {
+            sig.gives = Shape::Type(path.into(), vec![]);
+        }
+    }
+}
 
 /// The ints of Rust that a program can meet. One that does not fit into `i64` stops it.
 const INTS: [&str; 12] =
@@ -154,8 +175,9 @@ fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
     }
 
     let types = types_of(inner);
+    let text = doc.written_at(inner.get("id")).as_deref() == Some("alloc::string::String");
     match (name, types.first()) {
-        ("String", None) => return Ok(Shape::OwnText),
+        (_, None) if text => return Ok(Shape::OwnText),
         ("Option", Some(ty)) => {
             return match shape(doc, ty, scope)? {
                 Shape::Maybe(_) | Shape::Nothing => {

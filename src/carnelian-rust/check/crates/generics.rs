@@ -123,12 +123,12 @@ impl Checker {
             Shape::Text | Shape::OwnText | Shape::Char | Shape::EitherText => Type::Str,
             Shape::Bytes | Shape::OwnBytes | Shape::EitherBytes | Shape::Buffer => Type::Bytes,
             Shape::Array { .. } => Type::Bytes,
+            Shape::TextMap => Type::Dict(Box::new(Type::Str), Box::new(Type::Str)),
 
             Shape::Items(item) | Shape::List(item) => Type::List(Box::new(one(item)?)),
             Shape::Maybe(inner) => one(inner)?.or_none(),
             Shape::Iterator(item) => {
-                let args = vec![one(item)?];
-                let path = "impl Iterator".to_owned();
+                let (args, path) = (vec![one(item)?], "impl Iterator".to_owned());
                 Type::Rust(Box::new(Foreign { path, args, borrows: true, ..Foreign::default() }))
             }
 
