@@ -82,6 +82,8 @@ pub struct Program {
     pub extended: BTreeSet<String>,
     /// The classes, enums and traits of which some object cannot be copied, as it has an iterator in it.
     pub uncopied: BTreeSet<String>,
+    /// The errors that a copy of something may have in it.
+    pub copied_errors: BTreeSet<String>,
     /// Those that have a class with parts in their family, so that all pointers to it know names for parts.
     pub rooted: BTreeSet<String>,
     /// The classes with one below them whose objects stay on one thread.

@@ -429,3 +429,86 @@ def test_an_error_that_stays_in_one_file_cannot_change_in_another(tmp_path: Path
     assert "stays in something else when it is raised, and main.crn:10 changes `AppError`" in wrong
 
     assert run(tmp_path, LOGGED.replace("CHANGES", "pass")) == (0, "1 1\n", "")
+
+
+CALLS = """from .configs import load
+from .errors import AppError
+
+
+def apply(f: (AppError), e: AppError):
+    f(e)
+
+
+def up(f: (AppError)) raise AppError:
+    try:
+        load(1)
+    except AppError as e:
+        apply(f, e)
+        raise
+"""
+
+CALLED = """from .calls import up
+from .errors import AppError
+
+
+def main():
+    xs: list[AppError] = []
+    try:
+        up(lambda e: xs.append(e))
+    except AppError as e:
+        CHANGES
+        print([x.label() for x in xs], e.label())
+"""
+
+
+def test_a_callback_of_another_file_may_keep_an_error(tmp_path: Path):
+    """Nobody in the file with the callback knows who changes it."""
+    write(tmp_path, {"errors": ERRORS, "configs": CONFIG, "calls": CALLS})
+    code, _, wrong = run(tmp_path, CALLED.replace("CHANGES", "e.code += 1"))
+    assert code == 1
+    assert "calls.crn:13:9" in wrong and "main.crn:10 changes `AppError`" in wrong
+
+    expected = (0, "['config x'] config x\n", "")
+    assert run(tmp_path, CALLED.replace("CHANGES", "pass")) == expected
+
+
+SHOWS = """from .errors import AppError
+
+
+class Log:
+    all: list[AppError]
+
+
+def label(e: AppError) -> str:
+    return e.label()
+
+
+def copied(log: Log) -> Log:
+    return clone(log)
+"""
+
+SHOWN = """from .configs import ConfigError, DeepError
+from .errors import AppError
+from .shows import Log, copied, label
+
+
+def load() raise ConfigError:
+    raise DeepError(3, "y", 7)
+
+
+def main():
+    log = Log([])
+    try:
+        load()
+    except ConfigError as e:
+        log.all.append(e)
+        other = copied(log)
+        print(label(e), label(other.all[0]), other.all[0], len(log.all))
+"""
+
+
+def test_an_error_goes_to_a_file_that_knows_only_the_one_above(tmp_path: Path):
+    """As an argument, in a list, and in a copy, it stays what it is."""
+    write(tmp_path, {"errors": ERRORS, "configs": CONFIG, "shows": SHOWS})
+    expected = "config y config y DeepError(code=3, path='y', line=7) 1\n"
+    assert run(tmp_path, SHOWN) == (0, expected, "")

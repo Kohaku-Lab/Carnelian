@@ -33,6 +33,38 @@ pub fn of_class(out: &mut Rust, one: &Struct) {
     line(0, "}");
 }
 
+/// Writes how an error is copied with everything in it. The one in its place has the same fields.
+pub fn of_error(out: &mut Rust, one: &Struct) {
+    let mut line = |deep, text: &str| out.line(deep, text, Some(one.span));
+    line(0, &format!("\nimpl carnelian_std::Apart for {} {{", one.name));
+
+    // Nobody knows here what one below it leads to.
+    if one.error.is_open || !one.rounds.fields.is_empty() {
+        line(1, "const GOES_ROUND: bool = true;\n");
+    }
+
+    line(1, "#[allow(unused_mut, unused_variables)]");
+    line(1, "fn apart_in(&self, copies: &mut carnelian_std::Copies) -> Self {");
+    line(2, "let mut copy = self.clone();");
+
+    if one.error.is_open {
+        line(2, "if let Some(one) = self.__whole() {");
+        line(3, "let one = one.__apart(copies);");
+        line(3, "one.__refill(&mut copy);");
+        line(3, &format!("copy.{} = Some(one);", one.error.slot));
+        line(3, "return copy;");
+        line(2, "}");
+    }
+
+    for field in &one.fields {
+        let name = &field.name;
+        line(2, &format!("copy.{name} = carnelian_std::Apart::apart_in(&self.{name}, copies);"));
+    }
+    line(2, "copy");
+    line(1, "}");
+    line(0, "}");
+}
+
 /// Writes a function that makes an object of what the same function makes of each field.
 fn made(line: &mut impl FnMut(usize, &str), name: &str, fields: &[&str]) {
     let copies = if fields.is_empty() { "_" } else { "copies" };

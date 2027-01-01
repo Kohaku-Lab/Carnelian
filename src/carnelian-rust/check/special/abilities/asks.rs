@@ -40,7 +40,8 @@ impl Checker {
 
             Type::Class(..) | Type::Enum(_) => {
                 let name = ty.key().unwrap_or_default().to_owned();
-                if self.answers(&name, ask) || self.errors.contains(&name) || !seen.insert(name) {
+                let is_left = self.errors.contains(&name) && ask != Ask::Copied;
+                if is_left || self.answers(&name, ask) || !seen.insert(name) {
                     return;
                 }
                 for field in self.asked_parts(ty, ask) {
@@ -125,7 +126,7 @@ impl Checker {
 
     /// Notes the same for a copy of anything in this file, as Rust has it only for what can be copied.
     fn note_copies(&mut self, program: &Program) {
-        let classes = program.classes.iter().filter(|one| !one.is_error);
+        let classes = program.classes.iter();
         let classes = classes.map(|one| (Type::Class(one.name.clone(), Vec::new()), one.span));
         let enums = program.enums.iter().map(|one| (one.ty.clone(), one.span));
 

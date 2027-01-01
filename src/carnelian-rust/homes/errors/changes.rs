@@ -3,6 +3,7 @@
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::errors::lines::Lines;
 use crate::homes::errors::same::{errors, Same};
+use crate::homes::reach::Reach;
 use crate::program::{Ask, Lacking, Program};
 use crate::source::SourceFile;
 use crate::steps::{Body, Slot};
@@ -13,11 +14,12 @@ pub fn changes(
     program: &mut Program,
     file: &SourceFile,
     bodies: &[(String, Body)],
+    reach: &Reach,
 ) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     for (_, body) in bodies {
         let lines = Lines::new(&body.lines);
-        for one in errors(body, &lines) {
+        for one in errors(body, &lines, reach) {
             let all =
                 one.changed.iter().filter_map(|change| refused(file, body, &lines, &one, *change));
             found.extend(all);
@@ -42,6 +44,13 @@ fn refused(
         let message = format!("{name} is in something else, too, which would not see the change");
         let wrong = Diagnostic::new(Kind::Type, span, message);
         return Some(wrong.or("change it where an `except` gets it", "except ... as e:"));
+    }
+
+    // Nobody can look at it and change it in one call.
+    if one.used.iter().filter(|(_, line)| *line == at).count() > 1 {
+        let message = format!("{name} goes to this twice, and changes meanwhile");
+        let copy = format!("clone({})", name.trim_matches('`'));
+        return Some(Diagnostic::new(Kind::Type, span, message).or("give a copy", copy));
     }
 
     let kept = one.kept.iter().find(is_before).copied();

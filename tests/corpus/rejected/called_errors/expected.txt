@@ -1,0 +1,11 @@
+main.crn:37:9: type: something else has `e` already, and would not see the change
+   |
+37 |         e.code += 1
+   |         ^^^^^^^^^^^
+   = change it before that: apply(put, e)
+
+main.crn:44:15: type: `e` goes to this twice, and changes meanwhile
+   |
+44 |         print(two(e, e))
+   |               ^^^^^^^^^
+   = give a copy: clone(e)

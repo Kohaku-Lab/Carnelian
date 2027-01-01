@@ -2,10 +2,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use crate::cargo::running::together::families::kinds::named;
 use crate::cargo::running::together::families::records::{place, Place};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Ask, Program};
+use crate::stdlib::ROOT;
 
 /// Where a program asks for something: the file and the line.
 type Line = (PathBuf, usize);
@@ -25,6 +28,7 @@ pub struct Asks {
     kept: BTreeSet<(Place, Place)>,
     /// The classes and enums with a field that cannot be copied.
     uncopied: BTreeSet<Place>,
+    errors: BTreeSet<Place>,
 }
 
 impl Asks {
@@ -36,7 +40,10 @@ impl Asks {
             self.wanted.entry(key).or_insert_with(|| (here.to_owned(), *line));
         }
 
-        for class in program.classes.iter().chain(&program.others).filter(|one| !one.is_error) {
+        for class in program.classes.iter().chain(&program.others) {
+            if class.is_error {
+                self.errors.insert(place(here, &class.name.path));
+            }
             if let Some(parent) = &class.parent {
                 self.above.insert(place(here, &class.name.path), place(here, parent));
             }
@@ -91,6 +98,40 @@ impl Asks {
         let names = classes.chain(enums).chain(program.traits.iter().map(|one| &one.name));
         let found = names.filter(|name| all.contains(&place(here, name))).cloned().collect();
         program.uncopied = found;
+
+        let copied = self.copied_errors();
+        program.copied_errors = named(program, |name| copied.contains(&place(here, name)));
+        for (key, entry) in &mut program.library {
+            let here = Path::new(ROOT).join(key);
+            let found = named(&entry.0, |name| copied.contains(&(here.clone(), name.to_owned())));
+            if !found.is_empty() {
+                Arc::make_mut(entry).0.copied_errors = found;
+            }
+        }
+    }
+
+    /// The errors that stand in something which can be copied, with all others of their families.
+    fn copied_errors(&self) -> BTreeSet<Place> {
+        let wanted = self.wanted.keys().filter(|(_, ask)| *ask == Ask::Copied);
+        let wanted = wanted.map(|(name, _)| name);
+        let of_objects = self
+            .leads
+            .iter()
+            .filter(|((name, ask), _)| *ask == Ask::Copied && !self.errors.contains(name));
+        let inside = of_objects.flat_map(|(_, others)| others);
+
+        let mut open: Vec<&Place> = wanted.chain(inside).collect();
+        let mut found = BTreeSet::new();
+        while let Some(one) = open.pop() {
+            if !self.errors.contains(one) || !found.insert(one.clone()) {
+                continue;
+            }
+
+            open.extend(self.leads.get(&(one.clone(), Ask::Copied)).into_iter().flatten());
+            open.extend(self.above.get(one));
+            open.extend(self.above.iter().filter(|(_, above)| *above == one).map(|(name, _)| name));
+        }
+        found
     }
 
     /// The fields of a file that cannot do what some file asks of a class above.

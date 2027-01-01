@@ -31,6 +31,9 @@ impl Plain<'_> {
                 }
             }
             (_, Type::Distinct(name, _)) => Expr::call(&layout::type_name(name), value),
+            (Type::Class(of, _), Type::Class(above, _)) if above.is_error => {
+                self.as_above(&of.path, &above.path, value)
+            }
             (Type::Class(of, _), Type::Class(kind, _)) => self.as_kind(value, of, kind, target),
             (_, Type::Any(..)) => {
                 let pointer = match source {

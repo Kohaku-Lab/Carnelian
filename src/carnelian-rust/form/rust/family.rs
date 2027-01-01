@@ -108,6 +108,8 @@ impl Abilities {
 pub struct ErrorFamily {
     /// Whether an error of a class below stands in its place somewhere.
     pub is_open: bool,
+    /// Whether a copy of something may have it inside.
+    pub is_copied: bool,
     /// Whether it gets a cause anywhere in the project.
     pub is_caused: bool,
     /// Whether Python has it, in a project of which Python has something.

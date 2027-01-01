@@ -17,6 +17,7 @@ impl File<'_> {
         let is_open = self.program.open_errors.contains(&one.name.path);
         rust::ErrorFamily {
             is_open,
+            is_copied: self.program.copied_errors.contains(&one.name.path),
             is_caused: self.program.causes.caused.contains(&one.name.path),
             in_python: self.program.needs.goes_to_python.then_some(one.is_python),
             says: self.program.needs.says_errors.then_some(one.says.repr),

@@ -42,6 +42,18 @@ def inner(mutable log: Log) raise AppError:
         raise
 
 
+def apply(f: (AppError), e: AppError):
+    f(e)
+
+
+def up(f: (AppError)) raise AppError:
+    try:
+        load(1)
+    except AppError as e:
+        apply(f, e)
+        raise
+
+
 def main():
     log = Log([])
     try:

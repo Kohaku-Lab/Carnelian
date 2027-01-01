@@ -1,0 +1,47 @@
+# A function that is given with an error may keep it, and a function cannot look at an error that it changes.
+class AppError(Exception):
+    code: int
+    def add(mutable self, n: int):
+        self.code += n
+class Conf(AppError):
+    path: str
+class Other(Exception):
+    why: str
+class Log:
+    all: list[AppError]
+    last: AppError | None
+    def keep(mutable self, e: AppError):
+        self.all.append(e)
+        self.last = e
+    def first(self) -> AppError:
+        return self.all[0]
+def load(n: int) -> int raise AppError:
+    if n == 1:
+        raise Conf(n, "p")
+    raise AppError(n)
+def show(xs: list[AppError]) -> str:
+    return ",".join([str(x.code) for x in xs])
+def apply(f: (AppError), e: AppError):
+    f(e)
+def two(mutable a: AppError, b: AppError) -> int:
+    a.code += 1
+    return b.code
+def keeps():
+    log = Log([], None)
+    xs: list[AppError] = []
+    try:
+        load(1)
+    except AppError as e:
+        put = lambda x: xs.append(x)
+        apply(put, e)
+        e.code += 1
+        print(show(xs))
+def twice():
+    log = Log([], None)
+    try:
+        load(1)
+    except AppError as e:
+        print(two(e, e))
+def main():
+    keeps()
+    twice()

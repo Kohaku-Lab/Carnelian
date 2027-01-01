@@ -3,7 +3,7 @@
 use crate::contracts::Use;
 use crate::homes::choosing::{From, Uses, Want};
 use crate::homes::errors::lines::Lines;
-use crate::homes::reach::is_error;
+use crate::homes::reach::{is_error, Reach};
 use crate::steps::{Body, Does, Kind, Slot, Step, Way};
 use crate::types::Type;
 
@@ -26,7 +26,7 @@ pub struct Same {
 }
 
 /// The errors of a function.
-pub fn errors(body: &Body, lines: &Lines) -> Vec<Same> {
+pub fn errors(body: &Body, lines: &Lines, reach: &Reach) -> Vec<Same> {
     let holds = |slot: &Slot| {
         let kept = &body.slots[*slot];
         matches!(kept.kind, Kind::Error(_)) || is_error(kept.ty.bare())
@@ -34,11 +34,14 @@ pub fn errors(body: &Body, lines: &Lines) -> Vec<Same> {
     let uses: Vec<Uses> = lines.all.iter().map(|line| Uses::of(body, &line.step)).collect();
     let mut groups: Vec<usize> = (0..body.slots.len()).collect();
 
-    for (slot, want) in uses.iter().flat_map(|one| &one.wants) {
-        if let Want::Name(into) = want {
-            let (from, to) = (groups[*slot], groups[*into]);
-            groups.iter_mut().filter(|group| **group == from).for_each(|group| *group = to);
-        }
+    let names = uses.iter().flat_map(|one| &one.wants).filter_map(|(slot, want)| match want {
+        Want::Name(into) => Some((*slot, *into)),
+        _ => None,
+    });
+    let above = lines.all.iter().filter_map(|line| as_above(&line.step));
+    for (slot, into) in names.chain(above.filter(|(slot, _)| holds(slot))) {
+        let (from, to) = (groups[slot], groups[into]);
+        groups.iter_mut().filter(|group| **group == from).for_each(|group| *group = to);
     }
 
     // What each of them does, in the order of the lines.
@@ -51,7 +54,7 @@ pub fn errors(body: &Body, lines: &Lines) -> Vec<Same> {
     for (at, one) in uses.iter().enumerate() {
         let step = &lines.all[at].step;
         for (slot, want) in one.wants.iter().filter(|(slot, _)| holds(slot)) {
-            all[groups[*slot]].note(body, step, (*slot, at), *want);
+            all[groups[*slot]].note((body, reach), step, (*slot, at), *want);
         }
         for (slot, from) in one.fills.iter().filter(|(slot, _)| holds(slot)) {
             all[groups[*slot]].begin(step, (*slot, at), from);
@@ -64,13 +67,14 @@ pub fn errors(body: &Body, lines: &Lines) -> Vec<Same> {
 
 impl Same {
     /// Notes what a line wants from it.
-    fn note(&mut self, body: &Body, step: &Step, (slot, at): (Slot, usize), want: Want) {
+    fn note(&mut self, of: (&Body, &Reach), step: &Step, (slot, at): (Slot, usize), want: Want) {
         self.used.push((slot, at));
         match want {
             Want::Name(_) | Want::Use(Use::Look) => {}
+            _ if as_above(step).is_some() => {}
             Want::Use(Use::Change) => self.changed.push((slot, at)),
             _ if goes_on(step) => self.raised.push(at),
-            _ if stays(body, step) => self.kept.push(at),
+            _ if stays(of, step) => self.kept.push(at),
             _ => {}
         }
     }
@@ -79,10 +83,19 @@ impl Same {
     fn begin(&mut self, step: &Step, (slot, at): (Slot, usize), from: &From) {
         match (from, step) {
             (From::Same(_), _) => self.named.push((slot, at)),
+            _ if as_above(step).is_some() => self.named.push((slot, at)),
             (From::New, Step::Catch { .. } | Step::Try { .. }) => self.begins.push(at),
             (From::New, _) => {}
             _ => self.copied.push(at),
         }
+    }
+}
+
+/// The slots of an error and of the same one as one above it.
+fn as_above(step: &Step) -> Option<(Slot, Slot)> {
+    match step {
+        Step::Call { into: Some(into), does: Does::As, args } => Some((*args.first()?, *into)),
+        _ => None,
     }
 }
 
@@ -96,11 +109,11 @@ fn goes_on(step: &Step) -> bool {
 }
 
 /// Whether something may still have what a line gets, once that is over.
-fn stays(body: &Body, step: &Step) -> bool {
-    let (into, does) = match step {
+fn stays((body, reach): (&Body, &Reach), step: &Step) -> bool {
+    let (into, does, args) = match step {
         // The caller gets it, and nobody here goes on.
         Step::Leave { .. } => return false,
-        Step::Call { into, does, .. } | Step::Try { into, does, .. } => (into, does),
+        Step::Call { into, does, args } | Step::Try { into, does, args, .. } => (into, does, args),
         _ => return true,
     };
 
@@ -108,9 +121,19 @@ fn stays(body: &Body, step: &Step) -> bool {
         Does::Function { changes, .. }
         | Does::Method { changes, .. }
         | Does::Static { changes, .. } => changes,
+        Does::Builtin(one) if one.is_clone() => return false,
         _ => return true,
     };
-    !changes.is_empty() || into.is_some_and(|into| may_have(&body.slots[into].ty))
+
+    // A function that it gets, too, says nothing of what it keeps.
+    let calls = |ty: &Type| {
+        matches!(ty, Type::Function(_) | Type::Any(..) | Type::Param(_)) || reach.hides(ty)
+    };
+
+    let mut args = args.iter().map(|arg| &body.slots[*arg].ty);
+    args.any(|ty| !is_error(ty.bare()) && reach.within(ty).iter().any(calls))
+        || !changes.is_empty()
+        || into.is_some_and(|into| may_have(&body.slots[into].ty))
 }
 
 /// Whether a value may have an error in it.

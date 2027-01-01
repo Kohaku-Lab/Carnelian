@@ -1,0 +1,38 @@
+# A function that is given with an error and only looks at it.
+class AppError(Exception):
+    code: int
+    def add(mutable self, n: int):
+        self.code += n
+class Conf(AppError):
+    path: str
+class Other(Exception):
+    why: str
+class Log:
+    all: list[AppError]
+    last: AppError | None
+    def keep(mutable self, e: AppError):
+        self.all.append(e)
+        self.last = e
+    def first(self) -> AppError:
+        return self.all[0]
+def load(n: int) -> int raise AppError:
+    if n == 1:
+        raise Conf(n, "p")
+    raise AppError(n)
+def show(xs: list[AppError]) -> str:
+    return ",".join([str(x.code) for x in xs])
+class Runner:
+    f: (AppError)
+    def go(self, e: AppError):
+        self.f(e)
+def main():
+    log = Log([], None)
+    xs: list[AppError] = []
+    def put(x: AppError):
+        xs.append(x)
+    r = Runner(put)
+    try:
+        load(1)
+    except AppError as e:
+        r.go(e)
+        print(show(xs), e.code)

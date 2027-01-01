@@ -223,7 +223,7 @@ impl Reach {
     }
 
     /// Every type of a value that may be in one of the type `from`, and that type itself.
-    fn within(&self, from: &Type) -> Vec<Type> {
+    pub(super) fn within(&self, from: &Type) -> Vec<Type> {
         self.contents(from, false)
     }
 

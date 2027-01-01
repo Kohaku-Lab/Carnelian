@@ -1,0 +1,46 @@
+# An error stands wherever one above it is asked for, and stays what it is.
+class A(Exception):
+    code: int
+
+    def label(self) -> str:
+        return f"a{self.code}"
+
+    def me(self) -> A:
+        return self
+
+
+class B(A):
+    p: str
+
+    def label(self) -> str:
+        return f"b{self.code}{self.p}"
+
+
+class C(B):
+    q: str
+
+
+def show(e: A) -> str:
+    return e.label() + str(e)
+
+
+def up(e: B) -> A:
+    return e
+
+
+def f() raise B:
+    raise C(1, "x", "q")
+
+
+def main():
+    try:
+        f()
+    except B as e:
+        print(show(e), show(up(e)), show(e.me()), e.me())
+        xs: list[A] = [e]
+        xs.append(e)
+        a: A = e
+        m: A | None = e
+        print([show(x) for x in xs], a.label())
+        if m is not None:
+            print(m.label())

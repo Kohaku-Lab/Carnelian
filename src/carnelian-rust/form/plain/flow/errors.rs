@@ -227,7 +227,7 @@ impl Plain<'_> {
     }
 
     /// An error as the one above it that somebody names.
-    pub(super) fn as_above(&self, error: &str, above: &str, value: Expr) -> Expr {
+    pub fn as_above(&self, error: &str, above: &str, value: Expr) -> Expr {
         if error == above {
             return value;
         }

@@ -1,0 +1,109 @@
+# A copy of an error, or of what has one in it, has nothing in common with it.
+class Pet:
+    name: str
+    bad: list[A]
+
+
+class A(Exception):
+    code: int
+    tags: list[str]
+    pet: Pet | None
+
+
+class B(A):
+    more: list[str]
+
+    def grow(mutable self):
+        self.more.append("g")
+
+
+class C(B):
+    last: list[int]
+
+
+class L:
+    all: list[A]
+    one: A | None = None
+
+
+def f(n: int, pet: Pet) raise A:
+    if n == 0:
+        raise A(0, ["a"], pet)
+    if n == 1:
+        raise B(1, ["b"], pet, ["m"])
+    raise C(2, ["c"], pet, ["m"], [1])
+
+
+def words(e: A) -> str:
+    pet = e.pet
+    name = "-" if pet is None else pet.name + str(len(pet.bad))
+    return f"{e} {name}"
+
+
+class Cage:
+    name: str
+    bad: list[Top]
+
+
+class Top(Exception):
+    code: int
+
+
+class Low(Top):
+    cage: Cage
+
+
+def low(cage: Cage) raise Top:
+    raise Low(5, cage)
+
+
+def round_below():
+    cage = Cage("c", [])
+    try:
+        low(cage)
+    except Top as e:
+        cage.bad.append(e)
+        other = clone(cage)
+        again = clone(e)
+        other.name = "d"
+        print(cage.name, other.name, len(other.bad), again.code)
+
+
+def main():
+    round_below()
+    for n in range(3):
+        pet = Pet("rex", [])
+        l = L([])
+        try:
+            f(n, pet)
+        except A as e:
+            l.all.append(e)
+            l.all.append(e)
+            pet.bad.append(e)
+            l.one = e
+            m = clone(l)
+            for x in m.all:
+                x.tags.append("z")
+                p = x.pet
+                if p is not None:
+                    p.name += "!"
+            one = l.all[0].pet
+            two = m.all[0].pet
+            if one is not None and two is not None:
+                print(n, one.name, two.name, len(one.bad), len(two.bad), two.bad[0].code)
+            print(l.all[0].tags, m.all[0].tags, m.all[1].tags, pet.name)
+            c = clone(e)
+            c.tags.append("c")
+            print(e.tags, c.tags, e.code, c.code)
+        try:
+            try:
+                f(n, pet)
+            except A as e:
+                c = clone(e)
+                print(c.tags)
+                raise
+        except B as e:
+            e.grow()
+            print(e.more, e.tags)
+        except A as e:
+            print(e.tags)

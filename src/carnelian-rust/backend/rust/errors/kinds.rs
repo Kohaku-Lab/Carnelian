@@ -3,22 +3,23 @@
 use crate::backend::rust::declarations::{head, public};
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{ErrorAbove, Function, Struct};
+use crate::program::Needs;
 
 /// Writes what those do that are a kind of an error, and of which error this one is a kind.
-pub fn kinds(out: &mut Rust, one: &Struct, contexts: bool) {
+pub fn kinds(out: &mut Rust, one: &Struct, needs: &Needs) {
     if one.error.is_open {
-        family(out, one, contexts);
+        family(out, one, needs);
     }
     if let Some(above) = &one.error.above {
-        kind(out, one, above, contexts);
+        kind(out, one, above, needs);
     }
 }
 
 /// The list for an error that others are a kind of.
-fn family(out: &mut Rust, one: &Struct, contexts: bool) {
+fn family(out: &mut Rust, one: &Struct, needs: &Needs) {
     let origin = Some(one.span);
     let (public, name, error) = (public(one.public), &one.name, &one.error);
-    let words = words(one, contexts, error.in_python.map(|_| "python"));
+    let words = words(one, needs, error.in_python.map(|_| "python"));
 
     out.line(0, "\ncarnelian_std::error_family! {", origin);
     out.line(1, &format!("{public}{name} [{}] = {}: {words};", error.slot, error.kind), origin);
@@ -27,10 +28,10 @@ fn family(out: &mut Rust, one: &Struct, contexts: bool) {
 }
 
 /// The list for an error that is a kind of another one.
-fn kind(out: &mut Rust, one: &Struct, above: &ErrorAbove, contexts: bool) {
+fn kind(out: &mut Rust, one: &Struct, above: &ErrorAbove, needs: &Needs) {
     let origin = Some(one.span);
     let python = one.error.in_python.map(|is_there| if is_there { "exported" } else { "python" });
-    let words = words(one, contexts, python);
+    let words = words(one, needs, python);
     let slot = if one.error.is_open { format!(" [{}]", one.error.slot) } else { String::new() };
     let others: String = above.others.iter().map(|other| format!(", {other}")).collect();
 
@@ -47,12 +48,18 @@ fn kind(out: &mut Rust, one: &Struct, above: &ErrorAbove, contexts: bool) {
 }
 
 /// What the program needs of a family.
-fn words(one: &Struct, contexts: bool, python: Option<&'static str>) -> String {
+fn words(one: &Struct, needs: &Needs, python: Option<&'static str>) -> String {
     let sends = (!one.local_cause).then_some("sends");
     let history = if one.local_cause { "local_history" } else { "history" };
-    let history = contexts.then_some(history);
+    let history = needs.contexts.then_some(history);
+
+    // What `repr` gives, and how it is copied.
     let says = one.error.says.map(|says| if says { "says" } else { "shown" });
-    sends.into_iter().chain(history).chain(says).chain(python).collect::<Vec<_>>().join(", ")
+    let copies = if one.is_copied { "copies" } else { "kept" };
+    let copies = one.error.is_copied.then_some(copies);
+
+    let all = [sends, history, says, copies, python];
+    all.into_iter().flatten().collect::<Vec<_>>().join(", ")
 }
 
 /// The methods that the error in the place of another one does, by whether they change it.

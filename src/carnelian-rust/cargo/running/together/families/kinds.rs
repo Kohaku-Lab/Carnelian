@@ -161,7 +161,7 @@ fn compared(class: &Class) -> impl Iterator<Item = &str> {
 }
 
 /// The classes of a program for which this holds.
-fn named(program: &Program, holds: impl Fn(&str) -> bool) -> BTreeSet<String> {
+pub fn named(program: &Program, holds: impl Fn(&str) -> bool) -> BTreeSet<String> {
     let all = program.classes.iter().chain(&program.others).map(|one| &one.name.path);
     all.filter(|name| holds(name)).cloned().collect()
 }

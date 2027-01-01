@@ -105,7 +105,7 @@ pub fn check(
     let lent = lent::wrong(program, &in_enums, &bodies, &reach, &summaries, &lends);
     let cells = lent::cells(program, file, &bodies, &lends, &reach);
     program.moved = moves::moved(&summaries);
-    let errors = errors::changes(program, file, &bodies);
+    let errors = errors::changes(program, file, &bodies, &reach);
     let found = found.into_iter().chain(lent).chain(cells).chain(unsupported).chain(errors);
     program.more = unknown(program, (&summaries, far), &lends);
     (found.collect(), lends, summaries)

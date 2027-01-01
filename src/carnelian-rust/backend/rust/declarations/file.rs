@@ -169,17 +169,23 @@ fn types(out: &mut Rust, module: &Module) {
     structures(out, module, has_open_text);
 }
 
+/// Writes how a value is copied that has nothing in common with its copies.
+fn value_apart(out: &mut Rust, name: &str) {
+    out.line(0, &format!("\nimpl carnelian_std::Apart for {name} {{"), None);
+    out.line(1, "const WAITS: bool = false;\n", None);
+
+    let head = "fn apart_in(&self, _: &mut carnelian_std::Copies) -> Self {";
+    out.line(1, &format!("{head} self.clone() }}"), None);
+    out.line(0, "}", None);
+}
+
 /// Writes the distinct types and the text of those used in collections.
 fn scalars(out: &mut Rust, module: &Module) {
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for (name, base, is_public) in &module.distinct {
         distinct(out, name, base, *is_public);
         if module.needs.copies_deeply {
-            out.line(0, &format!("\nimpl carnelian_std::Apart for {name} {{"), None);
-            out.line(1, "const WAITS: bool = false;\n", None);
-            let head = "fn apart_in(&self, _: &mut carnelian_std::Copies) -> Self {";
-            out.line(1, &format!("{head} self.clone() }}"), None);
-            out.line(0, "}", None);
+            value_apart(out, name);
         }
     }
 
@@ -205,8 +211,12 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         doc(out, 0, "///", &one.doc, Some(one.span));
 
         if one.is_error {
-            error(out, one, module.needs.contexts);
+            error(out, one, &module.needs);
             error_methods(out, one);
+
+            if one.error.is_copied && one.is_copied {
+                super::classes::apart::of_error(out, one);
+            }
         } else {
             class(out, one);
             let (generics, args) = (&one.abilities.generics, &one.abilities.args);

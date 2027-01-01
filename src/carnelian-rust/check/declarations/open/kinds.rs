@@ -144,6 +144,18 @@ impl Checker {
 
     /// The value as any of several types, where that is `wanted` and it is one of them.
     pub fn as_any(&mut self, value: Expr, wanted: &Type) -> Expr {
+        if let (Type::Class(given, _), Type::Class(of, _)) = (&value.ty, wanted.bare()) {
+            if of.is_error && given != of && self.covers(&of.path, &given.path) {
+                self.error_by(&given.path, &of.path);
+                let span = value.span;
+                return Expr {
+                    kind: ExprKind::AsAny(Box::new(value)),
+                    ty: wanted.bare().clone(),
+                    span,
+                };
+            }
+        }
+
         let of = match wanted.bare() {
             Type::Any(of) => of.as_str(),
             Type::Class(of, _) if !of.is_error => of.path.as_str(),

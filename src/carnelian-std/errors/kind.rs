@@ -139,6 +139,18 @@ macro_rules! error_kind {
         if let Some($one) = &$me.$slot $lines
     };
 
+    (@does copies $exact:ident $slot:tt $written:literal [$kind:path]) => {
+        /// A copy that has nothing in common with it.
+        fn __apart(&self, copies: &mut $crate::Copies) -> Box<dyn $kind> {
+            Box::new($crate::Apart::apart_in(self, copies))
+        }
+    };
+    (@does kept $exact:ident $slot:tt $written:literal [$kind:path]) => {
+        /// The same error, as nobody asks for a copy of one that cannot be copied.
+        fn __apart(&self, _: &mut $crate::Copies) -> Box<dyn $kind> {
+            self.__copied()
+        }
+    };
     (@does says $exact:ident $slot:tt $written:literal $kind:tt) => {
         /// What `repr` gives, by its own method.
         fn __repr(&self) -> String {

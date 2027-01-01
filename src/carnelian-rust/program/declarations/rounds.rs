@@ -19,13 +19,7 @@ impl Program {
 
         while let Some(one) = open.pop() {
             for ty in self.held_by(&one) {
-                let is_there = |ty: &Type| match ty {
-                    // It may be of any class below.
-                    Type::Any(..) => true,
-                    Type::Class(of, _) => of.path == name || self.parents.contains(&of.path),
-                    Type::Enum(of) => of.name == name,
-                    _ => false,
-                };
+                let is_there = |ty: &Type| is_named(ty, name) || self.is_any(ty);
                 if ty.has(&is_there) {
                     return true;
                 }
@@ -35,6 +29,17 @@ impl Program {
             }
         }
         false
+    }
+
+    /// Whether what stands here may be of any class below, which nobody knows here.
+    fn is_any(&self, ty: &Type) -> bool {
+        match ty {
+            Type::Any(..) => true,
+            Type::Class(of, _) => {
+                self.parents.contains(&of.path) || self.open_errors.contains(&of.path)
+            }
+            _ => false,
+        }
     }
 
     /// The names of all classes and enums that this file knows.

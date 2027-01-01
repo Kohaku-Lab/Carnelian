@@ -6,9 +6,11 @@ use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::form::rust::{Field, Struct};
 use crate::layout::{has_upper, is_lower_type};
+use crate::program::Needs;
 
 /// Writes an error: what it holds, how it is made, and how it is shown.
-pub fn error(out: &mut Rust, one: &Struct, contexts: bool) {
+pub fn error(out: &mut Rust, one: &Struct, needs: &Needs) {
+    let contexts = needs.contexts;
     let origin = Some(one.span);
     let (public, name) = (public(one.public), &one.name);
     let list =
@@ -53,7 +55,7 @@ pub fn error(out: &mut Rust, one: &Struct, contexts: bool) {
     if contexts {
         history::methods(out, one);
     }
-    kinds::kinds(out, one, contexts);
+    kinds::kinds(out, one, needs);
 }
 
 /// The type of what caused an error.

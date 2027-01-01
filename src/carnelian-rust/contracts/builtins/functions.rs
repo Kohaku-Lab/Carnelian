@@ -134,7 +134,7 @@ fn made_number(function: Function, from: &Type) -> Contract {
 /// The same for something that may be in itself, and so has to be behind its pointer first.
 fn of_round(first: &Type) -> Contract {
     let rust = match first {
-        Type::Class(..) => "carnelian_std::Copies::behind::<{stored}>({0})",
+        Type::Class(name, _) if !name.is_error => "carnelian_std::Copies::behind::<{stored}>({0})",
         _ => "carnelian_std::Apart::apart({&0})",
     };
     Contract::of(rust).gives(Gives::Pointer)

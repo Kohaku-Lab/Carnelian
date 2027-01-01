@@ -1,5 +1,11 @@
-main.crn:41:9: type: `e` stays in something else when it is raised, and main.crn:50 changes `AppError`
+main.crn:41:9: type: `e` stays in something else when it is raised, and main.crn:62 changes `AppError`
    |
 41 |         log.add(e)
    |         ^^^^^^^^^^
+   = keep its text: str(e)
+
+main.crn:53:9: type: `e` stays in something else when it is raised, and main.crn:62 changes `AppError`
+   |
+53 |         apply(f, e)
+   |         ^^^^^^^^^^^
    = keep its text: str(e)
