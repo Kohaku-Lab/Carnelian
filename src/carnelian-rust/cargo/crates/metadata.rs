@@ -38,7 +38,8 @@ impl Package {
     }
 }
 
-/// Cargo without what the environment says about the build around this one.
+/// Cargo for a question whose answer is read here: without what the environment says about the build around this one,
+/// and without colors.
 pub fn cargo() -> Command {
     let mut cargo = Command::new(env::var_os("CARGO").unwrap_or(OsString::from("cargo")));
     let not_ours = [
@@ -56,6 +57,7 @@ pub fn cargo() -> Command {
     not_ours.iter().for_each(|name| {
         cargo.env_remove(name);
     });
+    cargo.env("CARGO_TERM_COLOR", "never");
     cargo
 }
 

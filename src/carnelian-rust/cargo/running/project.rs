@@ -103,6 +103,7 @@ impl Project {
         let target_dir = self.beside("target");
         let mut cargo = Command::new("cargo");
         cargo.args(["build", "--quiet", "--message-format=json", "--target-dir"]).arg(&target_dir);
+        cargo.env("CARGO_TERM_COLOR", "never");
 
         if let Some(target) = target {
             cargo.args(["--target", target]);
