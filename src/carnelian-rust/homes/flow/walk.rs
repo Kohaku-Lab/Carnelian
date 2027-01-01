@@ -11,6 +11,7 @@ use crate::homes::Summaries;
 use crate::program::Exit;
 use crate::source::Span;
 use crate::steps::{Body, Line, Make, Shape, Slot, Step, Way};
+use crate::types::Type;
 
 /// Whose the value of each slot may be at a line. There is none where nobody comes.
 pub type State = Option<Vec<Owned>>;
@@ -51,6 +52,8 @@ impl<'a> Flow<'a> {
                 let mut owned = Owned::default();
                 if kept.ty.can_change() {
                     owned = Owned::by(&Owner::Param(slot), &kept.ty, reach);
+                } else if let Type::Function(_) = kept.ty.bare() {
+                    owned = Owned::by(&Owner::Param(slot), &kept.ty, reach).fresh();
                 }
 
                 if kept.ty.foreign().is_some_and(|one| !one.is_copy) {
@@ -174,6 +177,8 @@ impl<'a> Flow<'a> {
     /// A step that others leave.
     fn nested(&mut self, step: &'a Step) {
         match step {
+            Step::Suspend(item) => self.yields(*item),
+
             Step::Loop { way, body } => {
                 self.enters(Way::Behind(*way), &[]);
                 let outside = self.walking.len();
@@ -254,10 +259,11 @@ impl<'a> Flow<'a> {
             Make::Dict(entries) => entries.iter().flat_map(|(key, one)| [*key, *one]).collect(),
 
             // It may run whenever somebody calls it, with what is around it now.
-            Make::Closure { captures, body, once, .. } => {
+            Make::Closure { params, captures, body, once, .. } => {
                 let around = std::mem::take(&mut self.around);
                 let state = self.state.clone();
                 let before = self.captured.len();
+                let gives = std::mem::take(&mut self.summary.gives);
 
                 if !once {
                     self.captured.extend(captures);
@@ -267,7 +273,8 @@ impl<'a> Flow<'a> {
                 self.state = state;
                 self.around = around;
 
-                let mut value = Owned::default();
+                let given = std::mem::replace(&mut self.summary.gives, gives);
+                let mut value = self.giving(given, params);
                 if !once {
                     for &slot in captures {
                         value.also(&self.of(slot));

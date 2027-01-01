@@ -1,0 +1,91 @@
+"""What a generator or a stored function makes anew can change, and so can what the first line says."""
+
+
+class Animal:
+    name: str
+
+
+class Box:
+    animal: Animal
+
+
+class Farm:
+    make: () -> Animal
+    animals: list[Animal]
+
+    def each(self) -> yield Animal:
+        for animal in self.animals:
+            yield animal
+
+    def add(mutable self, name: str):
+        new = self.make()
+        new.name = name
+        self.animals.append(new)
+
+    def louder(mutable self):
+        for one in self.each():
+            one.name = one.name.upper()
+
+
+def copies(animals: list[Animal]) -> yield Animal:
+    for animal in animals:
+        yield Animal(animal.name)
+
+
+def each(animals: list[Animal]) -> yield Animal:
+    for animal in animals:
+        yield animal
+
+
+def changed(mutable animals: list[Animal]):
+    for one in each(animals):
+        one.name += "!"
+
+
+def unchanged(animals: list[Animal]) -> list[Animal]:
+    found: list[Animal] = []
+    for one in copies(animals):
+        one.name += "?"
+        found.append(one)
+    return found
+
+
+def made(make: (int) -> Animal, count: int) -> list[Animal]:
+    found: list[Animal] = []
+    for at in range(count):
+        one = make(at)
+        one.name += str(at)
+        found.append(one)
+    return found
+
+
+def boxed(animal: Animal) -> Box:
+    get = lambda: Box(Animal(animal.name))
+    box = get()
+    box.animal.name = "new"
+    return box
+
+
+def same(mutable animal: Animal):
+    get = lambda one: one
+    get(animal).name += "+"
+    put = lambda one: Box(one)
+    put(animal).animal.name += "-"
+
+
+def main():
+    animals = [Animal("a"), Animal("b")]
+    changed(animals)
+    print(unchanged(animals), animals)
+    print(made(lambda at: Animal("m"), 2), boxed(animals[0]), animals)
+
+    # These are of this function itself, which may change them.
+    one = animals[0]
+    print(made(lambda at: one, 2), animals)
+    for animal in each(animals):
+        animal.name = "x"
+    same(one)
+    farm = Farm(lambda: Animal(""), animals)
+    farm.add("c")
+    farm.louder()
+    print(farm.animals, animals)

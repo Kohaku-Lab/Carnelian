@@ -1,0 +1,127 @@
+# What a generator or a stored function gives may be something of the caller, and so may what goes by another type.
+from std.itertools import chain
+
+BASE = [[1]]
+
+
+class Animal:
+    name: str
+
+
+class Dog(Animal):
+    tricks: int
+
+
+class Rock:
+    weight: int
+
+
+class Box:
+    animal: Animal
+
+
+class Nest:
+    make: () -> Animal
+
+
+def each(animals: list[Animal]) -> yield Animal:
+    for animal in animals:
+        yield animal
+
+
+def rows(all: list[list[int]]) -> yield list[int]:
+    for row in all:
+        yield row
+
+
+def looped(animals: list[Animal]):
+    for one in each(animals):
+        one.name = "a"
+
+
+def asked(animals: list[Animal]):
+    walk = each(animals)
+    one = next(walk, None)
+    if one is not None:
+        one.name = "b"
+
+
+def listed(all: list[list[int]]):
+    found = list(rows(all))
+    found[0].append(2)
+
+
+def numbered(all: list[list[int]]):
+    for at, row in enumerate(rows(all)):
+        row.append(at)
+
+
+def chained(all: list[list[int]]):
+    for row in chain(all, all):
+        row.append(2)
+
+
+def rename(mutable walk: Iterator[Animal]):
+    for one in walk:
+        one.name = "c"
+
+
+def handed_on(animals: list[Animal]):
+    walk = each(animals)
+    rename(walk)
+
+
+def inline(animal: Animal):
+    for one in (animal for at in range(2)):
+        one.name = "d"
+
+
+def stored(animal: Animal):
+    get = lambda: animal
+    get().name = "e"
+
+
+def boxed(animal: Animal):
+    get = lambda: Box(animal)
+    box = get()
+    box.animal.name = "f"
+
+
+def made(make: () -> Animal) -> Animal:
+    one = make()
+    one.name = "g"
+    return one
+
+
+def through(animal: Animal):
+    made(lambda: animal)
+
+
+def from_field(nest: Nest):
+    one = nest.make()
+    one.name = "j"
+
+
+def above(dog: Dog) -> Animal:
+    return dog
+
+
+def as_above(dog: Dog):
+    one = above(dog)
+    one.name = "h"
+
+
+def one_of(animal: Animal):
+    either: Animal | Rock = animal
+    if isinstance(either, Animal):
+        either.name = "i"
+
+
+def whole() -> yield list[int]:
+    for row in BASE:
+        yield row
+
+
+def main():
+    for row in whole():
+        row.append(2)

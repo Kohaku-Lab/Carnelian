@@ -110,12 +110,25 @@ impl Flow<'_> {
     pub fn at(&self, place: &Place) -> Owned {
         let owned = self.of(place.root);
         match place.path.as_slice() {
-            [] | [Link::Known] => owned,
+            [] => owned,
+            [Link::Known] => self.known(place.root, owned),
             [Link::Item(at)] if self.numbers.get(at) == Some(&-1) => match owned.last {
                 Some(last) => *last,
                 None => owned.part(),
             },
             _ => owned.part(),
+        }
+    }
+
+    /// What may be None is the very object where it is not. One of several types is in the value that says which.
+    fn known(&self, root: Slot, owned: Owned) -> Owned {
+        match self.body.slots[root].ty.bare().union() {
+            Some(_) => {
+                let mut one = owned.part();
+                one.joins(&owned);
+                one
+            }
+            None => owned,
         }
     }
 
@@ -241,7 +254,11 @@ impl Flow<'_> {
         for owner in owners {
             if let Owner::Param(param) = owner {
                 self.summary.changes.entry(*param).or_default().push(ty.clone());
-                if self.body.slots[*param].given != Some(Mode::Read) {
+                let kept = &self.body.slots[*param];
+
+                // Only who gives a function knows whose the things are that it gives.
+                let is_function = matches!(kept.ty.bare(), Type::Function(_));
+                if kept.given != Some(Mode::Read) || is_function {
                     continue;
                 }
             }

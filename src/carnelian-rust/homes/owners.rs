@@ -123,6 +123,14 @@ impl Owned {
         Self { inside: self.inside.clone(), endpoints: self.endpoints.clone(), ..Self::default() }
     }
 
+    /// The same without what these own.
+    pub fn without(mut self, is_out: impl Fn(&Owner) -> bool) -> Self {
+        for shares in [&mut self.itself, &mut self.inside] {
+            shares.0.retain(|(owner, _), _| !is_out(owner));
+        }
+        self
+    }
+
     /// What is one step inside of it.
     pub fn part(&self) -> Self {
         Self { itself: self.inside.clone(), ..self.fresh() }
