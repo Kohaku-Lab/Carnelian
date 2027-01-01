@@ -119,6 +119,22 @@ An item can be in only one such list. `items.copy()` is an error, and `[clone(it
 of copies. A class cannot have an `own` field of its own type, as it would never end. Write `next: Node | None`, or
 `children: own list[own Node]`.
 
+A loop can pass items from an `own list[own Item]` parameter to a new owner, for example another list.
+It does this only when the loop is the last use of the list and no other handle remains. Leaving the loop
+early releases the remaining items. A loop that just reads items borrows the list instead.
+
+```python
+def keep_stock(items: own list[own Item]) -> own list[own Item]:
+    kept: list[own Item] = []
+    for item in items:
+        if item.count > 0:
+            kept.append(item)
+    return kept
+```
+
+For `own list[Item]`, the loop takes the pointers. Passing an item to an `own` parameter still requires
+that no other pointer to it remains.
+
 A function that takes a `view list[Item]` also accepts a `list[own Item]`, as long as the items stay in the list. It can read
 `items[0].count` and, with `mutable`, change it. To return the first item, write `return clone(items[0])`. The values of a
 `view dict[str, Item]` work the same way.

@@ -53,6 +53,8 @@ pub enum Kind {
     Error(Vec<String>),
     /// Something that gives one item after the other.
     Walk,
+    /// The temporary option that transfers a pointer out of a consuming cursor.
+    Yielded,
 }
 
 /// A step, and the part of the program that it comes from.

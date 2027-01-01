@@ -254,9 +254,9 @@ impl Text<'_> {
                 format!("{name}#{slot}")
             }
             (Some(name), _) => name.clone(),
-            (None, Kind::Value | Kind::Prepared | Kind::Retained) => format!("t{slot}"),
             (None, Kind::Error(_)) => format!("error{slot}"),
             (None, Kind::Walk) => format!("walk{slot}"),
+            (None, _) => format!("t{slot}"),
         }
     }
 

@@ -6,8 +6,11 @@ use crate::steps::writer::Writer;
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::Type;
 
-/// A temporary Rust iterator whose loans end at the loop's exit.
-pub(super) fn borrowed_iterator(source: &Source) -> bool {
+/// A cursor that must drop its remaining items or release its loans at the loop's exit.
+pub(super) fn scoped_iterator(source: &Source) -> bool {
+    if let Source::List(of) = source {
+        return matches!(of.kind, ExprKind::Give(_));
+    }
     let Source::Rust { of, .. } = source else { return false };
     let mut value = of;
     while let ExprKind::Handled { call, .. } | ExprKind::Hold { body: call, .. } = &value.kind {

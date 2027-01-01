@@ -91,9 +91,9 @@ impl Writer {
             writer.go_through(each, walk, inner);
         });
         let loan = |l: &Line| matches!(&l.step, Step::Call { does: Does::Looks(_), .. });
-        let has_loan = release::borrowed_iterator(&each.source) || body.iter().any(loan);
+        let scoped = release::scoped_iterator(&each.source) || body.iter().any(loan);
 
-        if !has_loan {
+        if !scoped {
             for line in body {
                 let span = std::mem::replace(&mut self.span, line.span);
                 self.push(line.step);
@@ -148,14 +148,6 @@ impl Writer {
             let on = self.value(condition);
             self.unless(on, Way::Again(way));
         }
-    }
-
-    /// The numbers from one to another.
-    fn numbers(&mut self, args: Vec<Slot>, is_back: bool) -> Slot {
-        let walk = self.slot_of(Type::Int, Kind::Walk, true);
-        let (into, does) = (Some(walk), Does::Range { is_back });
-        self.push(Step::Call { into, does, args });
-        walk
     }
 
     /// Does `inner` for the number of each item that a list has now.
@@ -276,6 +268,10 @@ impl Writer {
         let ty = ty.held();
         let maybe = self.slot(Type::Maybe(Box::new(ty.clone())));
         self.slots[maybe].is_own = owned;
+        let cursor = matches!(does, Does::Next { item: None, .. });
+        if !owned && cursor && self.slots[args[0]].ty == Type::None {
+            self.slots[maybe].kind = Kind::Yielded;
+        }
 
         let into = Some(maybe);
         match fails {

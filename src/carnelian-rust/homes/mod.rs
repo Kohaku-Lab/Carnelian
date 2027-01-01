@@ -80,6 +80,9 @@ pub fn check(
     below: &Below,
 ) -> (Vec<Diagnostic>, Lends, Summaries) {
     let reach = Reach::new(program);
+    if wrong.is_empty() {
+        program.functions_mut().for_each(|one| lent::choose_walks(one, &reach));
+    }
     let (bodies, mut unsupported) = steps_of(program, wrong);
     cancellable(&bodies, &mut program.needs);
     side_by_side(program, &reach, &bodies, &mut unsupported);

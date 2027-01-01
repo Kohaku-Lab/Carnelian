@@ -80,8 +80,8 @@ fn words(text: &str) -> Vec<String> {
     all.filter(|word| !word.is_empty()).map(str::to_owned).collect()
 }
 
-/// Lets lines say `to` wherever they say `from`.
-pub fn rename(lines: &mut [Stmt], from: &str, to: &str) {
+/// Binding sites include the local handles that a closure captures in a block expression.
+fn bindings(lines: &mut [Stmt], from: &str, to: &str) {
     for line in lines.iter_mut() {
         match &mut line.kind {
             StmtKind::Let { name, .. } | StmtKind::LetSome { name, .. } if name == from => {
@@ -101,31 +101,40 @@ pub fn rename(lines: &mut [Stmt], from: &str, to: &str) {
             _ => {}
         }
 
-        line.kind.blocks_mut().into_iter().for_each(|below| rename(below, from, to));
+        line.kind.blocks_mut().into_iter().for_each(|below| bindings(below, from, to));
     }
+}
 
-    each_value(lines, &mut |value| match value {
-        Expr::Name(name) | Expr::IsSome { name, .. } | Expr::IsLet { pattern: name, .. } => {
-            *name = with_word(name, from, to)
+/// Lets lines say `to` wherever they say `from`.
+pub fn rename(lines: &mut [Stmt], from: &str, to: &str) {
+    bindings(lines, from, to);
+    each_value(lines, &mut |value| {
+        if let Some(inner) = value.lines_mut() {
+            bindings(inner, from, to);
         }
-
-        Expr::Closure { params, .. } | Expr::Function { params, .. } => {
-            params.iter_mut().for_each(|text| *text = with_word(text, from, to));
-        }
-        Expr::OrLeave { ways, .. } => {
-            ways.iter_mut().for_each(|(text, _)| *text = with_word(text, from, to));
-        }
-
-        Expr::Format { template, .. } | Expr::Assert { template, .. } => {
-            *template = template.replace(&format!("{{{from}}}"), &format!("{{{to}}}"));
-            *template = template.replace(&format!("{{{from}:"), &format!("{{{to}:"));
-        }
-        Expr::Written(parts) => {
-            for text in parts.iter_mut().flatten() {
-                *text = with_word(text, from, to);
+        match value {
+            Expr::Name(name) | Expr::IsSome { name, .. } | Expr::IsLet { pattern: name, .. } => {
+                *name = with_word(name, from, to)
             }
+
+            Expr::Closure { params, .. } | Expr::Function { params, .. } => {
+                params.iter_mut().for_each(|text| *text = with_word(text, from, to));
+            }
+            Expr::OrLeave { ways, .. } => {
+                ways.iter_mut().for_each(|(text, _)| *text = with_word(text, from, to));
+            }
+
+            Expr::Format { template, .. } | Expr::Assert { template, .. } => {
+                *template = template.replace(&format!("{{{from}}}"), &format!("{{{to}}}"));
+                *template = template.replace(&format!("{{{from}:"), &format!("{{{to}:"));
+            }
+            Expr::Written(parts) => {
+                for text in parts.iter_mut().flatten() {
+                    *text = with_word(text, from, to);
+                }
+            }
+            _ => {}
         }
-        _ => {}
     });
 }
 

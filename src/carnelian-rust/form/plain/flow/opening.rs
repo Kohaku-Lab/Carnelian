@@ -74,6 +74,7 @@ impl<'a> Plain<'a> {
         let (slot, _) = self.homes.held[line.number][0];
         let value = match self.homes.kinds[part] {
             _ if self.body.slots[slot].is_own && self.body.slots[part].is_own => self.name(slot),
+            _ if self.body.slots[slot].kind == crate::steps::Kind::Yielded => self.name(slot),
             Home::View(_) => self.subject(line),
             Home::Value if self.body.slots[slot].ty.is_plain() => self.name(slot),
             _ => return None,
