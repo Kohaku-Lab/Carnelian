@@ -20,6 +20,7 @@ ENUM = re.compile(r"^enum (\w+):\n((?:(?:    .*)?\n)+)", re.MULTILINE)
 VARIANT = re.compile(r"^    (\w+)(?:\((.*)\))?$", re.MULTILINE)
 ANY = re.compile(r"\bany (?=[A-Z_])")
 VIEW = re.compile(r"(?:(?<=: )|(?<=-> )|(?<=\[)|(?<=, ))(?:view|own) (?=\w)")
+YIELDS = re.compile(r"(?<=-> )yield (?=\w)")
 FUNCTION = re.compile(
     r"(?<![\w\]])\([\w\[\], |]*\) -> \w+(?:\[[\w, ]+\])?"
     r"(?: raise \w+(?:, \w+(?!\w|:))*)?(?=[,)\]:\n]|$)"
@@ -159,7 +160,7 @@ def abstract(source: str) -> str:
     for name in set(OPEN.findall(source)):
         source = re.sub(rf"\b{name}\[[\w\[\], |]+\]\((?!self)", f"{name}(", source)
     source = HEAD.sub(r"\1: ...", KIND.sub("class ", DERIVE.sub("", source)))
-    source = FUNCTION.sub("object", ANY.sub("", VIEW.sub("", source)))
+    source = FUNCTION.sub("object", ANY.sub("", VIEW.sub("", YIELDS.sub("", source))))
     # Independent calls execute in source order in Python.
     source = TOGETHER.sub(r"\1if True:", source).replace(" together for ", " for ")
     return as_added(source)
