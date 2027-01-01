@@ -10,6 +10,7 @@ use crate::cargo::files::module_name;
 use crate::cargo::library::Library;
 use crate::cargo::messages::Map;
 use crate::cargo::running::together::causes;
+use crate::cargo::running::together::exceptions::{in_folders, in_one, Exceptions};
 use crate::cargo::running::together::families::{Asks, Families, Records};
 use crate::cargo::running::together::owners::{ClassRequests, Owners};
 use crate::cargo::running::together::paths::{norm_path, parts, relative};
@@ -34,6 +35,7 @@ pub struct Shared {
     shown: ClassRequests,
     needs: Needs,
     causes: Causes,
+    exceptions: Exceptions,
     pub library: Library,
 }
 
@@ -60,10 +62,21 @@ impl Shared {
         self.needs.note(program);
         self.families.note(program, here);
         causes::note(&mut self.causes, program, here);
+        self.exceptions.note(program, here);
 
         self.asks.note(program, here);
         self.records.note(program, here);
         self.shown.note_all(here, &program.shown);
+    }
+
+    /// Lets these files ask each other for exceptions: they are written to one file of Rust.
+    pub fn compile_in_one<'a>(&mut self, files: impl IntoIterator<Item = &'a Path>) {
+        self.exceptions.compile(in_one(files));
+    }
+
+    /// Lets these files ask each other for exceptions, as far as the folder of one brings along that of another.
+    pub fn compile_in_folders<'a>(&mut self, files: impl IntoIterator<Item = &'a Path>) {
+        self.exceptions.compile(in_folders(files));
     }
 
     /// Lowers a checked program, referring to shared standard modules by their Rust paths.
@@ -85,6 +98,7 @@ impl Shared {
         program.needs = self.needs.clone();
         program.needs.goes_round |= self.families.is_there();
         causes::share(&mut self.causes, program, here);
+        self.exceptions.share(program, here);
 
         self.families.share(program, here);
         self.asks.share(program, here);

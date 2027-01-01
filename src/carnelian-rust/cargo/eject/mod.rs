@@ -136,6 +136,7 @@ fn checked(
 fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, String>> {
     let mut shared = Shared::default();
     let (checked, mut wrong) = checked(project, folder, &mut shared)?;
+    shared.compile_in_folders(checked.iter().map(|one| one.path.as_path()));
     let mut changes = Vec::new();
 
     for Checked { path, file, mut program, .. } in checked {

@@ -68,6 +68,9 @@ fn folders(folder: &Path, out: &Path, shared: &mut Shared) -> io::Result<usize> 
         return Ok(wrong);
     }
 
+    let files = checked.iter().flat_map(|(_, ready)| ready).map(|one| one.path.as_path());
+    shared.compile_in_folders(files);
+
     let out_name = out.file_name().and_then(|one| one.to_str()).unwrap_or("out");
     let root_made = out.join(MADE);
     let mut maps = Vec::new();
@@ -182,7 +185,7 @@ fn write_modules(
     for Checked { path, file, mut program, .. } in ready {
         let mut module =
             shared.lower_module(&mut program, &file, false).map_err(|e| incomplete(e, &file))?;
-        if let Some(py) = &mut module.python {
+        if let Some(py) = module.python.as_mut().filter(|one| !one.is_hidden) {
             py.traceback = Some(["super", "super", tb_mod, "capture"].join("::"));
             has_python = true;
         }

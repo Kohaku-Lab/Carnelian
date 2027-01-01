@@ -79,6 +79,7 @@ fn rust_of(
         return rust_of(path, root, crates, left_out);
     }
 
+    shared.compile_in_one(noted.iter().map(PathBuf::as_path));
     let mut made = Vec::new();
     for (one, ready) in checked {
         match lowered(&one, ready, &mut shared) {
@@ -155,7 +156,8 @@ fn users_too(uses: &[(PathBuf, BTreeSet<PathBuf>)], left_out: &mut BTreeSet<Path
 fn lowered(one: &Linked, mut ready: Checked, shared: &mut Shared) -> Result<Made, Vec<Diagnostic>> {
     let module = shared.lower_module(&mut ready.program, &one.file, false)?;
     let rust = crate::rust(&module, &one.file);
-    Ok(Made { path: one.path.clone(), rust, is_open: module.python.is_some(), doc: module.doc })
+    let is_open = module.python.is_some_and(|one| !one.is_hidden);
+    Ok(Made { path: one.path.clone(), rust, is_open, doc: module.doc })
 }
 
 /// Builds the Rust of files, unless the same was built before.

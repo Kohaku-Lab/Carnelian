@@ -1,0 +1,89 @@
+//! Which files of a project know the exceptions of errors, and who may ask them.
+//!
+//! An error comes to Python from a file that may know nothing of what caused it. A file asks only those that are always
+//! compiled with it, and without being told of any it asks nobody.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use crate::cargo::running::together::paths::{norm_path, relative};
+use crate::program::{KnownErrors, Program};
+use crate::stdlib::python_exception;
+
+/// For each file the ones that are always compiled with it.
+pub type Together = BTreeMap<PathBuf, BTreeSet<PathBuf>>;
+
+/// The files that know an exception, and whom each may ask.
+#[derive(Default)]
+pub struct Exceptions {
+    knows: BTreeSet<PathBuf>,
+    together: Together,
+}
+
+impl Exceptions {
+    /// Notes whether a file has an error that Python has, or gives one of the language or its library as a cause.
+    pub fn note(&mut self, program: &Program, here: &Path) {
+        let has_own = program.classes.iter().any(|one| one.is_error && one.is_python);
+
+        // Every binding knows an `IoError`.
+        let is_known = |name: &String| name != "IoError" && python_exception(name).is_some();
+        let gives = program.causes.edges.values().flatten().any(is_known);
+        if has_own || gives {
+            self.knows.insert(norm_path(here));
+        }
+    }
+
+    /// Lets files ask each other. All of them are noted already.
+    pub fn compile(&mut self, together: Together) {
+        self.together = together;
+    }
+
+    /// Says to a file whom it can ask, and whether others ask it.
+    pub fn share(&self, program: &mut Program, here: &Path) {
+        if !program.needs.goes_to_python {
+            return;
+        }
+
+        let here = norm_path(here);
+        let near = self.together.get(&here).into_iter().flatten();
+        let others = near.filter(|one| **one != here && self.knows.contains(*one));
+        let others = others.map(|one| format!("super::{}::python", relative(&here, one)));
+
+        let asks =
+            |(from, near): (&PathBuf, &BTreeSet<PathBuf>)| *from != here && near.contains(&here);
+        program.known_errors = KnownErrors {
+            others: others.collect(),
+            is_asked: self.knows.contains(&here) && self.together.iter().any(asks),
+        };
+    }
+}
+
+/// Files that are all written to one file of Rust.
+pub fn in_one<'a>(files: impl IntoIterator<Item = &'a Path>) -> Together {
+    let all: BTreeSet<PathBuf> = files.into_iter().map(norm_path).collect();
+    all.iter().map(|one| (one.clone(), all.clone())).collect()
+}
+
+/// Files of which each folder is a file of Rust. The one for the folder `text` is part of `text.crn`, where that is
+/// there. Otherwise only the project knows who includes it, and a folder never knows who includes its own.
+pub fn in_folders<'a>(files: impl IntoIterator<Item = &'a Path>) -> Together {
+    let mut folders: BTreeMap<PathBuf, BTreeSet<PathBuf>> = BTreeMap::new();
+    for file in files.into_iter().map(norm_path) {
+        let folder = file.parent().unwrap_or(Path::new("")).to_owned();
+        folders.entry(folder).or_default().insert(file);
+    }
+
+    let mut together = Together::new();
+    for (folder, files) in &folders {
+        let near = below(folder, &folders);
+        together.extend(files.iter().map(|file| (file.clone(), near.clone())));
+    }
+    together
+}
+
+/// The files of a folder, and those of each folder that they bring along.
+fn below(folder: &Path, folders: &BTreeMap<PathBuf, BTreeSet<PathBuf>>) -> BTreeSet<PathBuf> {
+    let files = folders.get(folder).into_iter().flatten();
+    let inner = files.clone().flat_map(|file| below(&file.with_extension(""), folders));
+    files.cloned().chain(inner).collect()
+}

@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use crate::cargo::running::together::exceptions::in_folders;
 use crate::cargo::{Crates, Shared};
 use crate::program::Program;
 use crate::source::SourceFile;
@@ -97,4 +98,25 @@ fn what_stands_right_in_a_place_is_of_that_very_class() {
     let open: BTreeSet<&str> = open.map(|one| one.name.as_str()).collect();
     assert_eq!(open, ["last", "pet"].into());
     assert!(!program.has_kinds(&Type::Int));
+}
+
+/// The files that are compiled with this one, by their names.
+fn with(files: &[&str], one: &str) -> Vec<String> {
+    let together = in_folders(files.iter().map(Path::new));
+    let found = together.iter().find(|(file, _)| file.ends_with(one));
+    let Some((_, near)) = found else { panic!("{one} is not there") };
+
+    let names = near.iter().map(|file| file.file_stem().unwrap().to_string_lossy().into_owned());
+    names.collect()
+}
+
+#[test]
+fn a_folder_comes_along_with_the_file_of_its_name_and_never_the_other_way() {
+    let files = ["p/top.crn", "p/a.crn", "p/a/b.crn", "p/a/b/c.crn", "p/far/d.crn", "p/far/e.crn"];
+    assert_eq!(with(&files, "p/top.crn"), ["c", "b", "a", "top"]);
+    assert_eq!(with(&files, "p/a/b.crn"), ["c", "b"]);
+    assert_eq!(with(&files, "p/a/b/c.crn"), ["c"]);
+
+    // Who includes this one is for the project to say.
+    assert_eq!(with(&files, "p/far/d.crn"), ["d", "e"]);
 }
