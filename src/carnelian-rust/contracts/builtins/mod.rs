@@ -27,6 +27,10 @@ pub fn of_method(method: Method, of: &Type, count: usize) -> Option<Contract> {
             Some(collections::moves_in())
         }
         Type::List(_) => collections::of_list(method),
+
+        Type::Dict(_, item) if method == Method::Get && matches!(**item, Type::Maybe(_)) => {
+            collections::get_maybe(count)
+        }
         Type::Dict(..) => collections::of_dict(method, count),
         Type::Set(_) => collections::of_set(method),
         Type::Str => texts::of_text(method, count),

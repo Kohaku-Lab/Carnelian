@@ -89,6 +89,16 @@ pub fn of_dict(method: Method, count: usize) -> Option<Contract> {
     })
 }
 
+/// `get` where some keys have `None`, which is the same as a missing key unless there is a default.
+pub fn get_maybe(count: usize) -> Option<Contract> {
+    let one = of_dict(Method::Get, count)?;
+    Some(if count == 1 {
+        Contract { rust: "{0}.get({&1}).cloned().flatten()", ..one }
+    } else {
+        one
+    })
+}
+
 /// Removing a key either returns the optional value, stops or uses an evaluated default.
 fn removed(method: Method, count: usize) -> Contract {
     let take = |text| Contract::change(text, Moves::Key(1)).gives(Gives::Pointer).runs(FINDS);

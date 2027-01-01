@@ -1,0 +1,36 @@
+# A key whose value is `None` and one that is missing both give `None`.
+
+
+class Point:
+    x: int
+
+
+def found(points: dict[str, Point | None], name: str) -> Point | None:
+    return points.get(name)
+
+
+def moved(mutable points: dict[str, Point | None]):
+    first = points.get("a")
+    if first is not None:
+        first.x += 1
+
+
+def main():
+    counts: dict[str, int | None] = {"a": 1, "b": None}
+    for key in ["a", "b", "c"]:
+        print(counts.get(key), counts.get(key) is None, counts.get(key, 7), key in counts)
+        before = counts.get(key)
+        counts[key] = 0 if before is None else before + 1
+    print(counts)
+
+    points: dict[str, Point | None] = {"a": Point(1), "b": None}
+    moved(points)
+    print(found(points, "a"), found(points, "b"), found(points, "c"))
+
+    names: dict[int, str | None] = {1: "one", 2: None}
+    print([names.get(at) for at in range(4)], f"{names.get(1)} {names.get(3)}")
+    lists: dict[str, list[int] | None] = {"a": [1], "b": None}
+    some = lists.get("a")
+    if some is not None:
+        some.append(2)
+    print(lists, lists.get("b"), lists.get("c"))
