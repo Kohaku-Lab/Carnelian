@@ -9,6 +9,34 @@ use crate::source::Span;
 use crate::types::{Chosen, Type};
 
 impl Checker {
+    /// A type fixed by the receiver cannot supply a second meaning for `None`.
+    pub(super) fn check_known_options(
+        &mut self,
+        signature: &Signature,
+        known: &Chosen,
+        name: &str,
+        span: Span,
+    ) {
+        for (key, ty) in known {
+            let Type::Maybe(inner) = ty else { continue };
+            let needs_value = |part: &Shape| {
+                let Shape::Maybe(value) = part else { return false };
+                matches!(&**value, Shape::Open(n) | Shape::OpenRef(n) | Shape::OpenMut(n) if n == key)
+            };
+            let mut shapes =
+                signature.params.iter().map(|(_, shape)| shape).chain([&signature.gives]);
+            if !shapes.any(|shape| shape.has(&needs_value)) {
+                continue;
+            }
+
+            let message = format!(
+                "`{name}` already uses None for a missing `{key}`; it could not tell that from a present None of type {ty}"
+            );
+            let hint = format!("use a type without None for `{key}`");
+            self.wrong_type(span, message, &hint, inner.to_string());
+        }
+    }
+
     /// What Rust gets for each parameter, once its open types are chosen. Says which of them cannot do what
     /// they have to.
     pub fn shapes_given(

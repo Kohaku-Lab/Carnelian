@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from crates import LIBRARY, cargo_build, to_rust
+from test_crate_checks import check
 from test_crate_workers import refused
 
 MANIFEST = """[package]
@@ -109,6 +110,37 @@ def main():
 """
     assert execute(project, code) == ["first", "second"]
     refused(project, code.replace("from_str(xml)", "from_str(2)"), "str")
+
+
+@pytest.mark.parametrize("name", ["HashMap", "BTreeMap"])
+def test_rust_map_optional_values(project: Path, name: str):
+    """Only calls that distinguish a missing value from a present None need a nonoptional value."""
+    prefix = f"""from rust.std.collections import {name}
+
+
+def main():
+    items: {name}[str, int | None] = {name}()
+"""
+    for method, line in [
+        ("insert", 'items.insert("b", None)'),
+        ("insert", 'items.insert("b", 4)'),
+        ("get", 'print(items.get("b") is None)'),
+        ("remove", 'print(items.remove("c") is None)'),
+    ]:
+        (project / "main.crn").write_text(prefix + f"    {line}\n", encoding="utf-8")
+        result = check(project, "main.crn")
+        assert result.returncode == 1, result.stderr
+        assert f"`{method}` already uses None for a missing `V`" in result.stderr
+        assert "use a type without None for `V`: int" in result.stderr
+        assert "this is a bug in Carnelian" not in result.stderr
+
+    assert execute(project, prefix + '    print(items.contains_key("b"), items.len())\n') == [
+        "False 0"
+    ]
+    program = prefix.replace("int | None", "int") + """    items.insert("b", 4)
+    print(items.get("b"), items.get("c"))
+"""
+    assert execute(project, program) == ["4 None"]
 
 
 def test_optional_removal(project: Path):
