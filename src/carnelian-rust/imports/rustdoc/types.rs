@@ -239,7 +239,7 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
         };
         scope = valid;
     }
-    let target = shape(doc, one.get("for"), &scope).ok()?;
+    let target = super::defaults::subject(doc, one, &mut scope)?;
     scope.me = Some(target.clone());
     let item = match path.as_str() {
         _ if accepts => Some(shape(doc, types_of(of).first()?, &scope).ok()?),

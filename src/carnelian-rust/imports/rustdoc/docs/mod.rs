@@ -55,6 +55,11 @@ pub struct Doc<'a> {
 }
 
 impl<'a> Doc<'a> {
+    /// Whether two IDs belong to the same rustdoc index.
+    pub(super) fn same_part(self, other: Doc) -> bool {
+        self.at == other.at
+    }
+
     /// Whether it is the project itself.
     pub fn is_own(self) -> bool {
         self.docs.is_own

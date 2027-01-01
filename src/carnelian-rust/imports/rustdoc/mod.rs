@@ -3,6 +3,7 @@
 mod aliases;
 mod associated;
 mod data;
+mod defaults;
 mod docs;
 mod open;
 mod shapes;

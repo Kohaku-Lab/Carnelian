@@ -195,10 +195,35 @@ fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
         _ => {}
     }
 
-    // One of a crate, with the types that it is used with. Those that nobody has to say are left out.
+    public_type(doc, inner, name, &types, scope)
+}
+
+/// A type with the parameters that the public constructor exposes.
+fn public_type(
+    doc: Doc,
+    inner: &Json,
+    name: &str,
+    types: &[&Json],
+    scope: &Scope,
+) -> Result<Shape, String> {
     let path = doc.path(inner.get("id")).ok_or_else(|| format!("`{name}`"))?;
-    let known = doc.item(inner.get("id")).map(|(_, item)| said(item.get("inner").only().1));
-    let count = known.unwrap_or(types.len());
+    let count = match doc.item(inner.get("id")) {
+        None => types.len(),
+        Some((owner, item)) => {
+            let (kind, def) = item.get("inner").only();
+            if kind == "type_alias" && !owner.same_part(doc) {
+                return Err(format!("`{name}` with a definition from a different crate"));
+            }
+            let count = said(def);
+
+            if types.len() > count {
+                super::defaults::check_tail(doc, owner, def, types, scope)
+                    .map_err(|why| format!("`{name}` {why}"))?;
+            }
+            count
+        }
+    };
+
     let args = types.iter().take(count).map(|ty| shape(doc, ty, scope));
     let mut args = args.collect::<Result<Vec<Shape>, String>>()?;
 
@@ -243,7 +268,7 @@ pub(super) fn handler(doc: Doc, of: &Json, scope: &Scope) -> Result<Option<Shape
 }
 
 /// How many open types of a type have to be said, because nothing stands for them otherwise.
-fn said(inner: &Json) -> usize {
+pub(super) fn said(inner: &Json) -> usize {
     let params = inner.get("generics").get("params").items().iter();
     let is_said = |one: &&Json| {
         let (kind, _) = one.get("kind").only();
