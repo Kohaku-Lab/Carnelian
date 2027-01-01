@@ -1,0 +1,54 @@
+"""Use a split socket in a single worker and exercise the broadcast exits separately."""
+
+from rust.axum import Error as SocketError
+from rust.axum.extract.ws import Message, WebSocket
+from rust.futures_util import SinkExt, StreamExt, TryStreamExt
+from rust.tokio.sync.broadcast import Sender, channel
+from rust.tokio.sync.broadcast.error import RecvError, SendError
+from rust.tokio.sync.broadcast.error import SendError as NoReaders
+
+
+async def exchange(socket: own WebSocket, room: own Sender[str]):
+    """Echo text and ignore other frames until the peer closes the connection."""
+    messages = room.subscribe()
+    writer, reader = socket.split()
+    try:
+        await writer.send(Message.Text("ready"))
+        while (frame := await reader.try_next()) is not None:
+            match frame:
+                case Message.Text(text):
+                    try:
+                        room.send(str(text))
+                    except SendError:
+                        continue
+                    data = await messages.recv()
+                    await writer.send(Message.Text(data))
+                case Message.Close(_):
+                    break
+                case _:
+                    continue
+    except SocketError:
+        return
+    except RecvError:
+        return
+
+
+async def room_ready():
+    """An ignored receiver unsubscribes immediately, and a slow reader may miss messages."""
+    room, _ = channel[str](1)
+    try:
+        try:
+            room.send("before")
+        except NoReaders:
+            raise
+    except SendError as error:
+        print(str(error))
+
+    messages = room.subscribe()
+    room.send("lost") or stop
+    room.send("after") or stop
+    try:
+        print(await messages.recv())
+    except RecvError:
+        print("lagged")
+    print(await messages.recv() or stop)

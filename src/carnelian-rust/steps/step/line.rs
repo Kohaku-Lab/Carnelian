@@ -174,6 +174,8 @@ pub enum Make {
 #[derive(Clone, Debug)]
 pub struct Caught {
     pub errors: Vec<String>,
+    /// The concrete types of generic Rust errors reaching this handler.
+    pub concrete: Vec<(String, Type)>,
     /// The slot that has the error.
     pub into: Slot,
     pub body: Vec<Line>,

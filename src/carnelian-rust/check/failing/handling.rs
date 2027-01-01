@@ -29,7 +29,7 @@ impl Checker {
         let names =
             handlers.iter().flat_map(|one| one.errors.iter().map(|name| (name, &one.errors)));
         for (name, together) in names {
-            let full = self.full(&name.text);
+            let full = self.handler_name(&name.text);
             let first = catches.iter().find(|one| self.may_meet(one, &full) && **one != full);
             let first = first.cloned();
 
@@ -38,7 +38,7 @@ impl Checker {
                 self.wrong(Kind::Error, name.span, message);
             } else if name.text == EVERY {
                 is_all = true;
-            } else if self.is_known_error(name) {
+            } else if self.generic_error(&name.text) || self.is_known_error(name) {
                 if let Some(first) = first {
                     self.catches_both(name, &first, together);
                 }
@@ -50,8 +50,8 @@ impl Checker {
 
     /// Says that an `except` is for an error and for a kind of it, or that one above is for this kind already.
     fn catches_both(&mut self, name: &tree::Name, first: &str, together: &[tree::Name]) {
-        let full = self.full(&name.text);
-        let is_together = together.iter().any(|one| self.full(&one.text) == first);
+        let full = self.handler_name(&name.text);
+        let is_together = together.iter().any(|one| self.handler_name(&one.text) == first);
         let (above, below) = match self.covers(first, &full) {
             true => (first, full.as_str()),
             false => (full.as_str(), first),
@@ -102,6 +102,25 @@ impl Checker {
         found
     }
 
+    /// Each named error must occur on at least one path into this handler.
+    pub fn check_handler(&mut self, handler: &tree::Handler, errors: &[String], came: &[String]) {
+        for name in &handler.errors {
+            let text = &name.text;
+            let missing = if text == "Exception" {
+                errors.is_empty()
+            } else {
+                let full = self.handler_name(text);
+                !came.iter().any(|error| self.may_meet(&full, error))
+            };
+            let known = text == "Exception" || self.is_error_name(text) || self.generic_error(text);
+
+            if missing && known {
+                let message = format!("nothing in this `try` raises `{text}`");
+                self.wrong(Kind::Error, name.span, message);
+            }
+        }
+    }
+
     /// The caught object for a single named class or crate error, or text for an untyped handler.
     pub fn error_var(&mut self, handler: &tree::Handler) -> Option<(VarId, bool)> {
         let name = handler.name.as_ref()?;
@@ -109,7 +128,7 @@ impl Checker {
             [only] if self.errors.contains(&self.full(&only.text)) => {
                 Some(self.own_type(&self.full(&only.text)))
             }
-            [only] => self.taken_type(&only.text).and_then(|path| self.rust_type(path, Vec::new())),
+            [only] => self.caught_type(&only.text),
             _ => None,
         };
 
@@ -166,6 +185,7 @@ impl Checker {
             self.wrong_type(span, message, "write one for each", "except OneError:".to_owned());
             return StmtKind::Pass;
         };
+        self.forward_failure(&error, span);
         let exit = self.exit_for(std::slice::from_ref(&error), span);
         StmtKind::Again { error, exit }
     }

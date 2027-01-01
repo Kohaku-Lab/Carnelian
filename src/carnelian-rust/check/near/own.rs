@@ -22,7 +22,12 @@ impl Checker {
         }
 
         let parts = all.iter().flat_map(|(_, fields)| fields.iter().map(|(_, shape)| shape));
-        let mut known: Known = parts
+        let fields = parts.map(|part| match part {
+            Shape::Maybe(inner) => inner.as_ref(),
+            part => part,
+        });
+
+        let mut known: Known = fields
             .filter_map(|part| match part {
                 Shape::Type(name, args) if args.is_empty() => {
                     Some((name.clone(), self.rust_type(name, vec![])?))

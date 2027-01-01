@@ -1,7 +1,10 @@
 //! Registrations that take bare function items rather than closure values.
 
+mod errors;
 mod handlers;
+mod sockets;
 mod streams;
+mod variants;
 mod work;
 
 pub use work::Work;

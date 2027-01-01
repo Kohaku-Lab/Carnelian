@@ -158,10 +158,10 @@ impl Checker {
         let ty = match of.ty.clone() {
             Type::Rust(ty) => ty,
             Type::Param(_) => return self.call_by_trait(of, name, written),
-            ty if ty.key().is_some() => {
-                let path = ty.key().unwrap_or_default().to_owned();
-                Box::new(Foreign { path, ..Foreign::default() })
-            }
+            ty if ty.key().is_some() => Box::new(Foreign {
+                path: ty.key().unwrap_or_default().to_owned(),
+                ..Foreign::default()
+            }),
             _ => return self.not_called(written.args),
         };
 
@@ -175,7 +175,7 @@ impl Checker {
                 (RustName::Method(name.text.clone()), signature, known)
             }
 
-            None => match self.of_a_trait(self.traits_of(&ty), &name.text) {
+            None => match self.imported_method(&of.ty, &ty, &name.text) {
                 Some((of_trait, signature)) => {
                     let known = Chosen::from([("Self".to_owned(), of.ty.clone())]);
                     (RustName::OfTrait(of_trait, name.text.clone()), signature, known)
@@ -187,12 +187,7 @@ impl Checker {
                         (path, signature, known)
                     }
 
-                    None => {
-                        if !self.suggest_trait(&of.ty, name) {
-                            self.no_function_of(&ty.path, name, &self.traits_of(&ty));
-                        }
-                        return self.broken();
-                    }
+                    None => return self.missing_method(&of.ty, &ty, name),
                 },
             },
         };
@@ -245,7 +240,7 @@ impl Checker {
     }
 
     /// A method that a type has by a trait, with the path of that. One that can be called comes first.
-    fn of_a_trait(&self, traits: Vec<String>, name: &str) -> Option<(String, Callable)> {
+    pub(super) fn of_a_trait(&self, traits: Vec<String>, name: &str) -> Option<(String, Callable)> {
         let found = traits.into_iter().filter_map(|of| {
             let one = self.trait_at(&of)?.get(name)?.clone();
             Some((of, one))
@@ -265,7 +260,7 @@ impl Checker {
     }
 
     /// Says that a type has no function with this name.
-    fn no_function_of(&mut self, path: &str, name: &tree::Name, traits: &[String]) {
+    pub(super) fn no_function_of(&mut self, path: &str, name: &tree::Name, traits: &[String]) {
         let own = self.type_at(path).into_iter().flat_map(|one| one.functions.keys());
         let ty = self.rust_type(path, Vec::new());
         let other = ty.and_then(|ty| self.stands_for_type(&ty));

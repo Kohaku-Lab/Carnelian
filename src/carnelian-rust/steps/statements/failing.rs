@@ -133,7 +133,7 @@ impl Writer {
             writer.lines(&handler.body);
             writer.caught.pop();
         });
-        Caught { errors: handler.errors.clone(), into, body }
+        Caught { errors: handler.errors.clone(), concrete: handler.concrete.clone(), into, body }
     }
 
     /// `assert condition, message`. Without a message it says what the program does, and the two values that were

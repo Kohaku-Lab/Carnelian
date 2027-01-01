@@ -171,8 +171,8 @@ impl Checker {
         }
 
         let key = (Some(of.to_owned()), name.text.clone());
-        let choice = Choice::default();
         let args = args.unwrap_or(&[]);
+        let choice = Choice { input: self.variant_input(&head, args), ..Choice::default() };
         let Given { args, waiting, .. } = self.arguments(&key, &head, choice, args, whole.span);
         let kind = ExprKind::Variant { of: of.to_owned(), name: name.text.clone(), args };
         self.called(kind, &head, waiting, whole)

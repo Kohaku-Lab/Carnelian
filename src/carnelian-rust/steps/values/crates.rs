@@ -87,6 +87,16 @@ impl Writer {
 
     /// A callback giving a Rust object by value transfers that result to its caller.
     fn crate_value(&mut self, value: &Expr, shape: Option<&Shape>) -> Slot {
+        // A method borrows the named owner itself, not a new handle to its contents.
+        if let (None, ExprKind::Lend(inner)) = (shape, &value.kind) {
+            if let ExprKind::Local(var) = inner.kind {
+                let slot = self.itself(var);
+                if self.slots[slot].is_own && matches!(inner.ty, Type::Rust(_)) {
+                    return slot;
+                }
+            }
+        }
+
         let Some(Shape::Function(closure)) = shape else { return self.value(value) };
         let (ExprKind::Closure(_), Type::Function(sig)) = (&value.kind, &value.ty) else {
             return self.value(value);

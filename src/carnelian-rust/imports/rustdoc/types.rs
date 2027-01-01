@@ -222,10 +222,10 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     let path = doc.path(of.get("id"))?;
     (!one.get("is_negative").is_true()).then_some(())?;
 
-    // `PartialEq<Other>` says nothing about two of the same.
     let binary = Impl::binary(&path);
     let is_itself = |ty: &&Json| **ty == *one.get("for") || ty.get("generic").text() == "Self";
-    if !binary && path != FROM && !types_of(of).iter().all(is_itself) {
+    let accepts = matches!(path.as_str(), FROM | "futures_sink::Sink");
+    if !binary && !accepts && !types_of(of).iter().all(is_itself) {
         return None;
     }
 
@@ -242,7 +242,7 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     let target = shape(doc, one.get("for"), &scope).ok()?;
     scope.me = Some(target.clone());
     let item = match path.as_str() {
-        FROM => Some(shape(doc, types_of(of).first()?, &scope).ok()?),
+        _ if accepts => Some(shape(doc, types_of(of).first()?, &scope).ok()?),
         _ if binary => Some(super::associated::operand(doc, of, &scope)?),
         "std::iter::Iterator" | "std::iter::IntoIterator" => item_of(doc, one, &scope, "Item"),
         "std::ops::Deref" => item_of(doc, one, &scope, "Target"),

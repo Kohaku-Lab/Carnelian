@@ -87,7 +87,7 @@ impl Checker {
 
     /// The signature and its checked head, including any concrete receiver arguments.
     fn call_head(
-        &self,
+        &mut self,
         called: &mut Called,
         signature: &Callable,
         written: Written,
@@ -95,6 +95,7 @@ impl Checker {
         let one = self.select_form(called, signature, written)?;
         self.resolve_bounds(&one.open, &mut called.known, DEEP)?;
         let head = self.head_of(&one, &called.known)?;
+        self.note_failure(&one, &called.known, written.call.span);
         Ok((one, head))
     }
 

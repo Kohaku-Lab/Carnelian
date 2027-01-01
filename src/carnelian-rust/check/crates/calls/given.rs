@@ -101,7 +101,7 @@ impl Checker {
     }
 
     /// An argument that the target type can be made from, including a literal static string.
-    fn converted_argument(
+    pub(in crate::check::crates::calls) fn converted_argument(
         &self,
         path: &str,
         ty: &Type,
