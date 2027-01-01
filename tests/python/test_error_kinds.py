@@ -156,6 +156,23 @@ def test_a_stop_names_an_error_without_a_text(tmp_path: Path, call: str, named: 
     assert wrong.strip().splitlines()[-1].endswith(f"main.crn:5: {named}"), wrong
 
 
+@pytest.mark.parametrize(
+    ("lines", "named"),
+    [
+        ("raise Quiet()", "Quiet"),
+        ("raise Below()", "Below"),
+        ("raise Said()", "Said"),
+        ("raise Box()", "Box"),
+        ("one(2) or raise", "Quiet: Below"),
+        ('raise Quiet("loud")', "loud"),
+    ],
+)
+def test_a_main_that_raises_names_an_error_without_a_text(tmp_path: Path, lines: str, named: str):
+    """The program ends with that line alone."""
+    main = f"{QUIET}\n\ndef main() raise Quiet, Said, Box:\n    {lines}\n"
+    assert run(tmp_path, main) == (1, "", f"{named}\n")
+
+
 def test_an_iterator_names_an_error_without_a_text(tmp_path: Path):
     """Nobody is there to catch what closing it raises."""
     main = (

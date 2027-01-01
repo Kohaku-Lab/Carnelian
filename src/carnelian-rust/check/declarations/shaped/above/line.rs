@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::syntax::tree::{Class, Item};
+use crate::syntax::tree::{Class, Item, Name};
 use crate::types::short;
 
 /// The classes of this file and of others as they are written, by name.
@@ -17,12 +17,32 @@ pub fn written_classes(checker: &Checker, items: &[Item]) -> BTreeMap<String, Cl
     far.chain(own).map(|class| (class.name.text.clone(), class.clone())).collect()
 }
 
+/// Says that a class is a kind of two, where one of them is an error of Python.
+fn one_above(checker: &mut Checker, class: &Class, written: &BTreeMap<String, Class>) {
+    let is_python = |name: &&Name| checker.python_error(&name.text).is_some();
+    let is_class = |name: &&Name| written.contains_key(&checker.full(&name.text));
+
+    let names = class.bases.iter().map(|base| &base.name);
+    let kinds: Vec<&Name> = names.filter(|name| is_python(name) || is_class(name)).collect();
+    let [one, two, ..] = kinds[..] else { return };
+    if !kinds.iter().any(is_python) {
+        return;
+    }
+
+    let message =
+        format!("`{}` is a kind of one class, and `{}` is another", class.name.text, two.text);
+    let write = format!("class {}({}):", class.name.text, one.text);
+    checker.wrong_type(class.name.span, message, "keep one", write);
+}
+
 /// The classes that a class is a kind of, the nearest first.
 pub fn above<'a>(
     checker: &mut Checker,
     class: &Class,
     written: &'a BTreeMap<String, Class>,
 ) -> Vec<&'a Class> {
+    one_above(checker, class, written);
+
     let mut line: Vec<&Class> = Vec::new();
     let mut here = class;
 

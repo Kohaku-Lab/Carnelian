@@ -33,14 +33,14 @@ impl Checker {
             let first = catches.iter().find(|one| self.may_meet(one, &full) && **one != full);
             let first = first.cloned();
 
-            if is_all || catches.contains(&full) {
+            if self.python_error(&name.text).is_some() {
+                // Which errors it is for is said once they are known.
+                is_python = true;
+            } else if is_all || catches.contains(&full) {
                 let message = format!("an `except` above is for `{}` already", name.text);
                 self.wrong(Kind::Error, name.span, message);
             } else if name.text == EVERY {
                 is_all = true;
-            } else if self.python_error(&name.text).is_some() {
-                // Which errors it is for is said once they are known.
-                is_python = true;
             } else if self.generic_error(&name.text) || self.is_known_error(name) {
                 if let Some(first) = first {
                     self.catches_both(name, &first, together);
@@ -141,6 +141,14 @@ impl Checker {
 
         // One line names them all.
         if let Some(name) = python {
+            let above = self.python_error(&name.text);
+            let is_gone = came.iter().any(|one| self.kind_in_python(one) == above);
+            let is_left = left.iter().any(|one| self.kind_in_python(one) == above);
+            if is_gone && !is_left && handler.errors.len() == 1 {
+                let message = format!("an `except` above is for `{}` already", name.text);
+                self.wrong(Kind::Error, name.span, message);
+                return;
+            }
             self.names_kinds(handler, &name, left);
         }
     }

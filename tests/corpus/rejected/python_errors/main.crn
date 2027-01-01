@@ -70,3 +70,24 @@ def gone(n: int):
         print("count")
     except ValueError:
         print("value")
+
+
+class Two(ValueError, TypeError):
+    pass
+
+
+class Mixed(BadCount, TypeError):
+    pass
+
+
+class Plain(Exception, ValueError):
+    pass
+
+
+def all_first(s: str) -> int:
+    try:
+        return int(s)
+    except Exception:
+        return 1
+    except ValueError:
+        return 0

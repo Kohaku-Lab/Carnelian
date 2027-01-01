@@ -53,7 +53,24 @@ main.crn:58:13: error: `TypeError` is one of Python, and an `except` names each 
    |             ^^^^^^^^^
    = name what comes here: except ParseError:
 
-main.crn:71:12: error: no kind of `ValueError` comes here; what stops the program is not caught
+main.crn:71:12: error: an `except` above is for `ValueError` already
    |
 71 |     except ValueError:
+   |            ^^^^^^^^^^
+
+main.crn:75:7: type: `Two` is a kind of one class, and `TypeError` is another
+   |
+75 | class Two(ValueError, TypeError):
+   |       ^^^
+   = keep one: class Two(ValueError):
+
+main.crn:79:7: type: `Mixed` is a kind of one class, and `TypeError` is another
+   |
+79 | class Mixed(BadCount, TypeError):
+   |       ^^^^^
+   = keep one: class Mixed(BadCount):
+
+main.crn:92:12: error: an `except` above is for `ValueError` already
+   |
+92 |     except ValueError:
    |            ^^^^^^^^^^
