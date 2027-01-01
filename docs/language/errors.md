@@ -23,7 +23,9 @@ Where an error goes, once a call has failed:
 
 ```mermaid
 flowchart TD
-    fails["a call fails"] --> stop{"or stop?"}
+    fails["a call fails"] --> fallback{"fallback?"}
+    fallback -->|yes| right["the value behind it"]
+    fallback -->|no| stop{"or stop?"}
     stop -->|yes| ends["the program ends and names the line;<br/>no except or finally runs"]
     stop -->|no| inside{"in a try with an<br/>except that fits?"}
     inside -->|yes| handler["the first except that fits"]

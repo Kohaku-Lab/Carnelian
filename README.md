@@ -348,7 +348,7 @@ A function also has to say when it changes what it is given, and which errors it
 ## Different from Python
 
 - A parameter is read-only unless it says `mutable`.
-- A call that can fail says what happens then: `or raise`, `or stop`, or a `try` around it.
+- A call that can fail says what happens then: `fallback`, `or raise`, `or stop`, or a `try` around it.
 - An `int` has 64 bits. A result that does not fit stops the program and names the line. `bigint` has no limit.
 - Every value has a type, and a name keeps its type.
 - Python packages cannot be imported. Python imports Carnelian, not the other way round.

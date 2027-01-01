@@ -23,11 +23,10 @@ def greeting(users: list[User], name: str) -> str:
     return f"Hello, {user.name}!"
 
 
-# A field gets a name of its own first, because it could change meanwhile.
+# It works for a field, too, until something could change it.
 def address(user: User) -> str:
-    email = user.email
-    if email is not None:
-        return f"{user.name} <{email}>"
+    if user.email is not None:
+        return f"{user.name} <{user.email}>"
     return user.name
 
 

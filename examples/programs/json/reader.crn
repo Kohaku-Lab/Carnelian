@@ -71,10 +71,8 @@ class Reader:
         while self.next() in IN_NUMBERS:
             self.at += 1
 
-        try:
-            return Json.Number(float("".join(self.letters[begin : self.at])))
-        except ParseError:
-            raise JsonError("a value is missing", begin)
+        number = "".join(self.letters[begin : self.at])
+        return Json.Number(float(number) or raise JsonError("a value is missing", begin))
 
     def text(mutable self) -> str raise JsonError:
         self.need('"') or raise

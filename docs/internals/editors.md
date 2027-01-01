@@ -23,8 +23,8 @@ A file is laid out as `carnelian format` does it, from what is in the editor. On
 ## VS Code
 
 `editors/vscode/` holds a grammar for the colors and a client that starts the server. The grammar works with
-patterns and knows no types: a name with a capital is a type, and one before `(` is a function. `or raise` and `or stop` have the
-color of `try`, and not that of the `or` between two conditions. The body of `rust:` has the colors of Rust.
+patterns and knows no types: a name with a capital is a type, and one before `(` is a function. `or raise`, `or stop` and `fallback`
+have the color of `try`, and not that of the `or` between two conditions. The body of `rust:` has the colors of Rust.
 
 `npm test` reads programs with the library that VS Code uses. It takes the keywords from `syntax/token.rs`, so a new one
 without a color fails, and goes through every example, so a text that does not end fails too.

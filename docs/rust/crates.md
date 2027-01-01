@@ -40,7 +40,7 @@ run `cargo add reqwest --features blocking,json`.
 | `Type::function(x)` | `Type.function(x)` |
 | `Shutdown::Both` | `Shutdown.Both` |
 | `value.method(x)` | `value.method(x)`; import extension traits for methods supplied by a blanket implementation |
-| `Result<T, E>` | a `T` or an error to handle with `or raise`, `or stop` or `try` |
+| `Result<T, E>` | a `T` or an error to handle with `fallback`, `or raise`, `or stop` or `try` |
 | `Option<T>` | `T \| None`; check for `None` explicitly |
 | iterator | `for`, a comprehension or `list(...)` |
 | `usize`, `u8`, `i32` and other integer widths | an `int`, checked when crossing the boundary |

@@ -18,7 +18,7 @@ def hours(seconds: int) -> float:
 
 
 def vowels_in(word: str) -> int:
-    return len([letter for letter in list(word) if letter in VOWELS])
+    return len([letter for letter in word if letter in VOWELS])
 
 
 def first(words: list[str], limit: int = LIMIT) -> list[str]:

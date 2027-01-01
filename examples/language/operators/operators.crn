@@ -31,7 +31,7 @@ class Basket:
     counts: dict[str, int]
 
     def __len__(self) -> int:
-        return sum(list(self.counts.values()))
+        return sum(self.counts.values())
 
     # `basket[name]`, `basket[name] = 2`, and `name in basket`
     def __getitem__(self, name: str) -> int:
@@ -45,7 +45,7 @@ class Basket:
 
     # `for name in basket`
     def __iter__(self) -> list[str]:
-        return sorted(list(self.counts.keys()))
+        return sorted(self.counts)
 
 
 class Seat:
