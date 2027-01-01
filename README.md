@@ -174,6 +174,10 @@ except BadLine as error:
     print(f"line {error.number} makes no sense")
 ```
 
+**JavaScript and C** can call it, too, through a small Rust wrapper that you write. For Node.js or a browser it takes a few
+lines, and an error arrives as an `Error` with its message. The wrappers are
+[explained with complete examples](docs/rust/other-languages.md).
+
 [In a Cargo project](docs/rust/cargo-project.md) · [For Python](docs/python/README.md)
 
 ## Rust crates
