@@ -52,6 +52,9 @@ impl Writer {
         }
 
         match waits(value) {
+            true if value.ty.work_output().is_some() => {
+                Some((Does::Deferred(Box::new(does)), slots))
+            }
             true => Some((Does::Await(Box::new(does)), slots)),
             false => Some((does, slots)),
         }

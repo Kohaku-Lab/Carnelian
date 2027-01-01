@@ -3,6 +3,7 @@
 //! - `classes`: methods, and what depends on the class of an object
 
 mod classes;
+mod deferred;
 
 use crate::contracts::Use;
 use crate::form::plain::Plain;
@@ -37,6 +38,7 @@ impl Plain<'_> {
         let made = self.call(line, does, args, into);
         match does {
             Does::Await(_) => made.awaited(),
+            Does::Deferred(_) => self.deferred(made, args),
             _ => made,
         }
     }

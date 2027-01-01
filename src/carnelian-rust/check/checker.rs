@@ -29,6 +29,8 @@ pub struct Head {
     pub is_async: bool,
     /// Errors that may escape when an enclosing group cancels this wait.
     pub cleanup: Cleanup,
+    /// A cancellation while waiting must run one or more explicit closing actions.
+    pub closes_on_cancel: bool,
     pub params: Vec<Param>,
     /// The types that it leaves open.
     pub generics: Vec<TypeParam>,
@@ -151,6 +153,7 @@ pub struct Checker {
     /// Whether the function being checked can wait and which call is being awaited.
     pub in_async: bool,
     pub awaiting: Option<Span>,
+    pub work: crate::check::crates::Work,
     pub owns_objects: bool,
     /// The fields that are `own`, by the class and the name, once somebody asked.
     pub own_fields: Option<Arc<BTreeSet<(String, String)>>>,

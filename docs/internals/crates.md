@@ -23,6 +23,20 @@ trait path, not just the name. The result then follows the same type and error c
 synchronous call. The generated `.await` comes before `?` and before conversions of Rust values.
 Async Rust signatures spell out lifetime arguments such as `ReadHalf<'_>`.
 
+### Bounded streams of fallible calls
+
+`iter(values)` snapshots a list of scalar items. Its `map` can return a direct call of a
+named async function only when a `StreamExt::buffered` consumer requires futures. The checker
+tracks that obligation through local names. A stream has one consumer in the block that created
+it. The mapper may capture plain values and stable read-only Rust objects. A positive window
+size is checked at construction; a literal zero is rejected during checking.
+
+`Does::Deferred` prepares each argument when the mapper is called. Waiting starts inside the
+returned future, not during setup. `TryStreamExt::try_collect` delivers results in order to the
+annotated list or reports the first error in that order. A Rust stream can discard pending work
+without polling it. A function that needs explicit cancellation cleanup, even through another
+awaited function, must be awaited directly instead.
+
 ## Where the JSON comes from
 
 Cargo merges the local, ancestor and user settings for `build.target`. `cargo/crates/platform.rs`

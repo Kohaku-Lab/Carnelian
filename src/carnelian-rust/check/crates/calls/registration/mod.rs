@@ -1,6 +1,10 @@
 //! Registrations that take bare function items rather than closure values.
 
 mod handlers;
+mod streams;
+mod work;
+
+pub use work::Work;
 
 use crate::check::checker::Checker;
 use crate::check::crates::calls::{Called, Written};
@@ -16,6 +20,9 @@ impl Checker {
         signature: &Callable,
         written: Written,
     ) -> (ExprKind, Type) {
+        if let Some(checked) = self.stream_source(&called, written) {
+            return checked;
+        }
         if let Some(checked) = self.handler_call(&called, signature, written) {
             return checked;
         }

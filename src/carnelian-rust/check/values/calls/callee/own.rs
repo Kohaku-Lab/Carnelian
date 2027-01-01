@@ -136,12 +136,14 @@ impl Checker {
         waiting: Vec<(VarId, Expr)>,
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
-        let (ty, span) = (head.gives.clone(), call.span);
-        if head.is_async && !self.awaited(call) {
+        let deferred = head.is_async && self.work.accepts(call.span);
+        let span = call.span;
+        let ty = if deferred { self.work_output(head, &kind, span) } else { head.gives.clone() };
+        if head.is_async && !deferred && !self.awaited(call) {
             return self.broken();
         }
 
-        if !head.raises.is_empty() {
+        if !deferred && !head.raises.is_empty() {
             let made = Expr { kind, ty: ty.clone(), span };
             (kind, _) = self.handled(made, &head.raises, &write_value(call));
         }

@@ -95,6 +95,13 @@ impl Plain<'_> {
             }
         }
 
+        if let Some(at) = call.positive_window() {
+            let why =
+                format!("{}: buffered needs a positive worker count", self.places.site(line.span));
+            let count = std::mem::replace(&mut inputs[at], Expr::Unit);
+            let arms = format!(" {{ 0 => panic!(\"{{}}\", {why:?}), n => n }}");
+            inputs[at] = Expr::Written(vec![Ok("match ".into()), Err(count), Ok(arms)]);
+        }
         self.applied(call, inputs)
     }
 

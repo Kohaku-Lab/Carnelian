@@ -184,6 +184,9 @@ impl<'a> Plain<'a> {
 
     /// The type of what a closure gives, if it gives something.
     fn result_of(&self, signature: &Signature, native: bool) -> Option<String> {
+        if native && signature.gives.work_output().is_some() {
+            return None;
+        }
         let gives = if native && matches!(signature.gives, Type::Rust(_)) {
             layout::rust(&signature.gives, Home::Own)
         } else {
