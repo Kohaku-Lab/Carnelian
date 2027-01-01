@@ -24,7 +24,7 @@ pub enum Taken {
     Trait(String),
     /// A macro, which only `@derive` can name.
     Derive(String),
-    /// A name whose crate could not be checked.
+    /// A name whose import failed.
     Missing,
 }
 
@@ -56,9 +56,6 @@ impl Checker {
             _ if first.text == STANDARD => Api::standard().clone(),
             Some(Ok(api)) => api.clone(),
             Some(Err(missing)) => {
-                for one in &import.names {
-                    self.taken.insert(one.known_as().text.clone(), Taken::Missing);
-                }
                 if self.found.iter().any(|wrong| wrong.message == missing.message) {
                     return;
                 }
@@ -137,6 +134,21 @@ impl Checker {
                 None
             }
         }
+    }
+
+    /// Keep a failed import under its local name, alongside the names that did resolve.
+    pub fn missing_imports(&mut self, imports: &[tree::Import]) {
+        for one in imports.iter().flat_map(|import| &import.names) {
+            let name = &one.known_as().text;
+            if !self.near.contains_key(name) && !self.taken.contains_key(name) {
+                self.taken.insert(name.clone(), Taken::Missing);
+            }
+        }
+    }
+
+    /// Whether an import has already explained why a name is unknown.
+    pub fn missing_import(&self, name: &str) -> bool {
+        matches!(self.taken.get(name), Some(Taken::Missing))
     }
 
     /// Lets a name mean something from a crate.

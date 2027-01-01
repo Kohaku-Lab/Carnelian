@@ -27,12 +27,11 @@ pub fn check(
     let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
         module.imports.iter().partition(|one| one.origin != Origin::Rust || one.is_own());
 
-    // Without what another file has, every line that uses it would be a mistake, too.
     from_near.into_iter().for_each(|import| checker.import_near(import, near));
-    if !checker.found.is_empty() {
-        return (Program::default(), checker.found, Exports::default());
-    }
     from_crates.into_iter().for_each(|import| checker.import(import));
+    if !checker.found.is_empty() {
+        checker.missing_imports(&module.imports);
+    }
 
     // A missing part of an imported class leaves the module without a complete set of declarations.
     let Some(items) = checker.whole_items(module) else {

@@ -66,6 +66,9 @@ impl Checker {
             return None;
         }
 
+        if self.missing_import(&name.text) {
+            return None;
+        }
         if let Some(why) = other_python_error(&name.text) {
             let message = format!("`{}` cannot stand above an error of your own: {why}", name.text);
             let write = "(Exception)".to_owned();

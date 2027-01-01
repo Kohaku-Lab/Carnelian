@@ -117,6 +117,7 @@ impl Checker {
                 return self.written_rust(&path, written);
             }
 
+            None if self.missing_import(&name.text) => return Type::Broken,
             None => {
                 self.no_type(name);
                 return Type::Broken;

@@ -179,6 +179,9 @@ impl Checker {
             return true;
         }
 
+        if self.missing_import(&name.text) {
+            return false;
+        }
         if let Some(above) = self.python_error(&name.text) {
             self.only_above(name.span, above, None);
             return false;
