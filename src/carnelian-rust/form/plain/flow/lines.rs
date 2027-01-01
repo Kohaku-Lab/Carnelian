@@ -55,9 +55,19 @@ impl<'a> Plain<'a> {
                 break;
             }
 
-            self.finish_reads(&mut out, line.number, whole && at + 1 == lines.len());
+            let last = whole && self.at_block_end(&lines[at + 1..]);
+            self.finish_reads(&mut out, line.number, last);
         }
         out
+    }
+
+    /// The exit of the innermost block drops its locals in reverse declaration order.
+    fn at_block_end(&self, rest: &[Line]) -> bool {
+        let [line] = rest else { return rest.is_empty() };
+        let Step::Leave { to: Way::Behind(end), with: None } = line.step else { return false };
+        let mut frames = self.frames.iter().rev();
+        let frame = frames.find(|frame| !matches!(frame, Frame::Closes([])));
+        matches!(frame, Some(Frame::Way(way)) if *way == end)
     }
 
     /// Ends the borrows of a line before the next one, including a cleanup.
