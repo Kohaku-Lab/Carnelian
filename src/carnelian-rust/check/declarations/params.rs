@@ -3,8 +3,9 @@
 use std::collections::HashSet;
 
 use crate::check::checker::Checker;
-use crate::diagnostics::Kind;
+use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::program::{Default, Expr, ExprKind, Mode, Param};
+use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
 use crate::types::Type;
@@ -156,12 +157,13 @@ impl Checker {
         let name = param.name.text.clone();
         let value = param.default.as_ref().map_or_else(|| "...".to_owned(), write_value);
         let message = format!("`{name}` is a class constant, which needs no `ClassVar`");
-        self.wrong_type(
-            param.ty.name.span,
-            message,
-            "leave out the type",
-            format!("{name} = {value}"),
-        );
+        let wrong = Diagnostic::new(Kind::Type, param.ty.name.span, message);
+        let wrong = wrong.or("leave out the type", format!("{name} = {value}"));
+        let between =
+            param.default.as_ref().map(|one| Span::new(param.name.span.end, one.span.start));
+        let edit =
+            between.map(|span| Edit { changes: vec![(span, " = ".to_owned())], keeps: true });
+        self.found.push(wrong.edit(edit));
 
         Param {
             mode: param.mode,

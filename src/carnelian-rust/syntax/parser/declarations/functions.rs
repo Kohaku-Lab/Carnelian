@@ -18,11 +18,13 @@ impl Parser {
         if self.eat_word("raise") {
             return true;
         }
+
         let span = self.here().span;
         if self.eat_word("raises") {
             let note =
                 Diagnostic::new(Wrong::Syntax, span, "the errors of a function follow `raise`")
-                    .or("write it so", "raise");
+                    .or("write it so", "raise")
+                    .same(span, "raise");
             self.found.push(note);
             return true;
         }
@@ -81,6 +83,7 @@ impl Parser {
             params,
             gives,
             raises,
+            end: self.behind(),
             doc: None,
             body: Vec::new(),
 

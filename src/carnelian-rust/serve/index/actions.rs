@@ -1,10 +1,12 @@
 //! Edits for diagnostics in the selected range.
 
 use super::files::Page;
+use crate::diagnostics::{Diagnostic, Edit, Repair};
 use crate::imports::Json;
 use crate::serve::messages::{object, text};
 use crate::serve::places::{offset, range, shown};
-use crate::source::Span;
+use crate::source::{SourceFile, Span};
+use crate::syntax;
 
 impl Page {
     /// Offer concrete edits for current diagnostics, leaving templates as advice.
@@ -14,38 +16,47 @@ impl Page {
         let (Some(start), Some(end)) = (here("start"), here("end")) else {
             return Json::List(Vec::new());
         };
-        let mut actions = Vec::new();
 
+        let mut actions = Vec::new();
         for diagnostic in &self.diagnostics {
             if diagnostic.span.end < start || end < diagnostic.span.start {
                 continue;
             }
             for repair in &diagnostic.repairs {
-                let Some((span, replacement)) = &repair.edit else { continue };
-                if !self.applicable(*span, replacement) {
+                let Some(edit) = &repair.edit else { continue };
+                if !self.applicable(edit) {
                     continue;
                 }
 
-                let change =
-                    object([("range", range(&self.file, *span)), ("newText", text(replacement))]);
-                let changes = object([(self.uri.as_str(), Json::List(vec![change]))]);
-                actions.push(object([
-                    ("title", text(format!("{}: {}", repair.means, repair.write))),
-                    ("kind", text("quickfix")),
-                    ("diagnostics", Json::List(vec![shown(&self.file, diagnostic)])),
-                    ("edit", object([("changes", changes)])),
-                ]));
+                actions.push(self.action(diagnostic, repair, edit));
             }
         }
         Json::List(actions)
     }
 
-    /// The checker must refer to the same spelling in this file.
-    fn applicable(&self, span: Span, replacement: &str) -> bool {
-        let Some(old) = self.file.text.get(span.start..span.end) else { return false };
-        if old.is_empty() {
-            return self.typed.locals.contains_key(&span.start);
-        }
-        replacement.starts_with(&format!("({old} or "))
+    /// An edit as the editor gets it.
+    fn action(&self, diagnostic: &Diagnostic, repair: &Repair, edit: &Edit) -> Json {
+        let change = |(span, new): &(Span, String)| {
+            object([("range", range(&self.file, *span)), ("newText", text(new))])
+        };
+        let all = edit.changes.iter().map(change).collect();
+        let changes = object([(self.uri.as_str(), Json::List(all))]);
+
+        object([
+            ("title", text(format!("{}: {}", repair.means, repair.write))),
+            ("kind", text("quickfix")),
+            ("isPreferred", Json::Bool(edit.keeps)),
+            ("diagnostics", Json::List(vec![shown(&self.file, diagnostic)])),
+            ("edit", object([("changes", changes)])),
+        ])
+    }
+
+    /// An edit is offered where the file can still be read with it.
+    fn applicable(&self, edit: &Edit) -> bool {
+        let count = |text: &str| {
+            let file = SourceFile::new(self.file.name.clone(), text);
+            syntax::parse(&file).1.len()
+        };
+        edit.apply(&self.file.text).is_some_and(|new| count(&new) <= count(&self.file.text))
     }
 }

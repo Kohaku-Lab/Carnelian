@@ -65,7 +65,8 @@ impl Checker {
         let source = crate::syntax::write_value(written);
         let wrong = Diagnostic::new(Kind::Type, written.span, message);
         let wrong = wrong.or("keep the result", format!("one = {source}"));
-        self.found.push(wrong.or("or drop it on purpose", format!("_ = {source}")));
+        let wrong = wrong.or("or drop it on purpose", format!("_ = {source}"));
+        self.found.push(wrong.edit(self.dropped(written.span)));
     }
 
     /// Checks a line that is only a value. One that changes something new does nothing.

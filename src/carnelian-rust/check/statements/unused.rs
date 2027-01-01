@@ -1,8 +1,9 @@
 //! Expressions whose result the statement discards.
 
 use crate::check::checker::Checker;
-use crate::diagnostics::{Diagnostic, Kind};
+use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::program::{Expr, ExprKind, StmtKind};
+use crate::source::Span;
 use crate::syntax::tree::{self, Comparison, ExprKind as Written};
 use crate::syntax::write_value;
 use crate::types::Type;
@@ -55,7 +56,14 @@ impl Checker {
             wrong = wrong.or("keep the result", format!("{name} = {source}"));
         }
 
-        wrong.or("or drop it on purpose", format!("_ = {source}"))
+        wrong.or("or drop it on purpose", format!("_ = {source}")).edit(self.dropped(written.span))
+    }
+
+    /// The edit that drops a result, which takes the place of the `_` that somebody may read.
+    pub fn dropped(&self, written: Span) -> Edit {
+        let start = Span::new(written.start, written.start);
+        let is_read = self.mentions.iter().any(|one| one.name == "_");
+        Edit { changes: vec![(start, "_ = ".to_owned())], keeps: !is_read }
     }
 }
 

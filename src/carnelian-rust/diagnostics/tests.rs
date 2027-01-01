@@ -1,4 +1,4 @@
-use super::{render, Diagnostic, Kind};
+use super::{render, Diagnostic, Edit, Kind};
 use crate::source::{SourceFile, Span};
 
 #[test]
@@ -35,4 +35,26 @@ fn a_mark_over_several_lines_ends_with_the_first() {
     let wrong = Diagnostic::new(Kind::Type, Span::new(0, 13), "wrong");
 
     assert!(render(&wrong, &file).ends_with("1 | add(1,\n  | ^^^^^^\n"));
+}
+
+/// What `ab cd` is after changes at these places.
+fn edited(changes: &[(usize, usize, &str)]) -> Option<String> {
+    let change =
+        |(start, end, new): &(usize, usize, &str)| (Span::new(*start, *end), (*new).to_owned());
+    Edit { changes: changes.iter().map(change).collect(), keeps: true }.apply("ab cd")
+}
+
+#[test]
+fn an_edit_makes_all_its_changes_at_once() {
+    let made = edited(&[(5, 5, ")"), (3, 3, "("), (0, 2, "x")]);
+    assert_eq!(made.as_deref(), Some("x (cd)"));
+
+    // What is written at the same place stays in order.
+    assert_eq!(edited(&[(2, 2, "1"), (2, 2, "2")]).as_deref(), Some("ab12 cd"));
+}
+
+#[test]
+fn an_edit_whose_places_meet_or_are_not_there_makes_nothing() {
+    assert_eq!(edited(&[(0, 3, "x"), (2, 4, "y")]), None);
+    assert_eq!(edited(&[(4, 9, "x")]), None);
 }

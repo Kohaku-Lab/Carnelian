@@ -1,9 +1,9 @@
 //! What is said where a word does not hold.
 
-use crate::diagnostics::{Diagnostic, Kind};
+use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::homes::owners::Owner;
 use crate::source::Span;
-use crate::steps::{Body, Slot};
+use crate::steps::{Body, Kept, Slot};
 use crate::types::Type;
 
 /// The source of a Rust iterator cannot change while borrowed.
@@ -32,6 +32,24 @@ pub fn unknown(span: Span) -> Diagnostic {
     let message =
         "this gives or keeps something that it gets, and the other file does not know that";
     Diagnostic::new(Kind::Type, span, message).or("use a copy", "clone(...)")
+}
+
+/// How the first line says that a parameter changes, and the edit for that.
+fn said_first(given: &Kept, name: &str) -> (String, Option<Edit>) {
+    let says = match name {
+        "self" => "mutable self".to_owned(),
+        _ => {
+            let view = if given.is_view { "view " } else { "" };
+            format!("mutable {name}: {view}{}", given.ty)
+        }
+    };
+
+    let site = Span::new(given.site, given.site);
+    let changes = vec![(site, "mutable ".to_owned())];
+
+    // One that may be None cannot be `mutable`.
+    let edit = (!matches!(given.ty, Type::Maybe(_))).then_some(Edit { changes, keeps: true });
+    (says, edit)
 }
 
 /// Something changes that somebody else has, and the first line of the function does not say so.
@@ -66,19 +84,11 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
         _ => format!("`{name}` belongs to the caller, who would see the change"),
     };
 
-    let says = match name {
-        "self" => "mutable self".to_owned(),
-        _ => {
-            let view = if given.is_view { "view " } else { "" };
-            format!("mutable {name}: {view}{}", given.ty)
-        }
-    };
-
     let (means, write) = own(changed.unwrap_or(name));
-    let site = Span::new(given.site, given.site);
     let span = if held { Span::new(given.site, given.site + name.len()) } else { span };
     let wrong = Diagnostic::new(Kind::Type, span, message);
-    let wrong = wrong.or("say so in the first line", says).edit(site, "mutable ");
+    let (says, edit) = said_first(given, name);
+    let wrong = wrong.or("say so in the first line", says).edit(edit);
     if held || given.ty.has(&|one| matches!(one, Type::Iterator(_))) {
         wrong
     } else {

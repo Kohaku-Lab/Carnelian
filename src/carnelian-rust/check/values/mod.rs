@@ -17,4 +17,4 @@ pub use calls::{as_it_is, kept_in, widened, Given};
 pub use collections::Items;
 pub use fitting::fitted;
 pub use functions::{opened, Recursive};
-pub use rescue::Frame;
+pub use rescue::{FirstLine, Frame};

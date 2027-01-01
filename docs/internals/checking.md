@@ -17,6 +17,11 @@ take in most cases. For a name that is not there it is the nearest one: at most 
 letters differ, where a changed, added or missing letter counts as one, and so do two that changed
 places.
 
+Some repairs carry an `Edit` besides: the places in the file and what is written there, all of it at once. One
+whose `keeps` is set leaves the program with the meaning that its lines have in Python, such as `mutable` or `or raise` with the
+errors in the first line. The others work, too, and mean something else, such as `==` for the `is` of two objects or
+`or stop`, so somebody has to choose them. A repair with a `...` in it, or one in another file, has no edit.
+
 ## The lowest int
 
 `-9223372036854775808` fits into `int`, and `9223372036854775808` does not. The check therefore

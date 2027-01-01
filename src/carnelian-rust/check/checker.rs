@@ -10,9 +10,9 @@ use crate::check::flow::{Binding, Entered, Hiding, KnownPlace, Loop, Mention, St
 use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
 use crate::check::statements::Empty;
-use crate::check::values::{Frame, Recursive};
+use crate::check::values::{FirstLine, Frame, Recursive};
 use crate::check::views::View;
-use crate::diagnostics::{Diagnostic, Kind};
+use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::imports::Apis;
 use crate::program::{Const, CopiedSpan, MethodKind, Mode, Param, VarId, Variable};
 use crate::source::{SourceFile, Span};
@@ -211,6 +211,8 @@ pub struct Checker {
     pub view: View,
     /// The errors it may raise.
     pub raises: Vec<String>,
+    /// Its first line, if one more error can stand there.
+    pub first_line: Option<FirstLine>,
     /// What `or raise` and `or stop` around the value at hand say, from the outside in.
     pub rescues: Vec<Frame>,
     /// Every `try` around the line at hand, from the outside in, and how many the function has so far.
@@ -268,7 +270,12 @@ impl Checker {
         let wrong = Diagnostic::new(Kind::Name, span, message);
 
         self.found.push(match nearest(name, known) {
-            Some(near) => wrong.or("the nearest name", near),
+            Some(near) => {
+                let is_there = self.own_source.text.get(span.start..span.end) == Some(name);
+                let change = is_there.then(|| vec![(span, near.to_owned())]);
+                let edit = change.map(|changes| Edit { changes, keeps: false });
+                wrong.or("the nearest name", near).edit(edit)
+            }
             None => wrong,
         });
     }

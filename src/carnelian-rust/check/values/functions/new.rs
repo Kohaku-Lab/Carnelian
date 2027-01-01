@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use crate::check::checker::Checker;
 use crate::check::failing::{Catching, Caught};
 use crate::check::flow::Loop;
+use crate::check::values::FirstLine;
 use crate::check::values::Frame;
 use crate::diagnostics::Kind;
 use crate::program::{Closure, Expr, ExprKind, Mode, Role, Stmt, VarId};
@@ -22,6 +23,7 @@ struct Around {
     at: (Option<String>, String),
     sealed: Option<usize>,
     depth: usize,
+    first_line: Option<FirstLine>,
 }
 
 impl Checker {
@@ -163,6 +165,7 @@ impl Checker {
     /// Takes away what goes on around a function in another one, since nothing of that goes on in there.
     fn leave_around(&mut self, span: Span) -> Around {
         Around {
+            first_line: self.first_line.take(),
             tries: std::mem::take(&mut self.tries),
             loops: std::mem::take(&mut self.loops),
             caught: std::mem::take(&mut self.caught),
@@ -180,6 +183,7 @@ impl Checker {
         (self.caught, self.rescues) = (around.caught, around.rescues);
         (self.raises, self.at) = (around.raises, around.at);
         (self.sealed, self.depth) = (around.sealed, around.depth);
+        self.first_line = around.first_line;
     }
 }
 

@@ -170,38 +170,206 @@ def test_the_message_has_the_repairs(editor: Editor):
     assert one["message"].split("\n")[1] == "pass it on to the caller: read_text(path) or raise"
 
 
-@pytest.mark.parametrize(
-    ("program", "change"),
-    [
-        ("def sort(xs: list[int]):\n    xs.sort()\n", "mutable "),
-        ("def load(p: str) -> str:\n    return read_text(p).strip()\n", "(read_text(p) or stop)"),
-        (
-            "def load(p: str) -> str raise IoError:\n    return read_text(p)\n",
-            "(read_text(p) or raise)",
-        ),
-    ],
-)
-def test_quick_fixes_apply_at_the_correct_location(editor: Editor, program: str, change: str):
-    """Apply the actual edit, including changes away from the marked line."""
+def repaired(editor: Editor, program: str) -> dict[str, tuple[str, bool]]:
+    """What the file is after each edit for its only mistake, and whether it is the one to take."""
     uri = editor.address("main.crn")
     editor.open("main.crn", program)
     [[error]] = editor.wrong("main.crn")
-    request = dict(
-        textDocument={"uri": uri}, range=error["range"], context={"diagnostics": [error]}
-    )
-    offered = editor.ask("textDocument/codeAction", **request)["result"]
-    edits = [one["edit"]["changes"][uri][0] for one in offered]
-    assert all("..." not in edit["newText"] for edit in edits)
-    [edit] = [edit for edit in edits if edit["newText"] == change]
+    request = {"textDocument": {"uri": uri}, "range": error["range"]}
+    offered = editor.ask("textDocument/codeAction", context={"diagnostics": [error]}, **request)
 
     def offset(point: dict) -> int:
-        """Offset of a position in this ASCII example."""
+        """Offset of a position in an ASCII example."""
         return sum(map(len, program.splitlines(True)[: point["line"]])) + point["character"]
 
-    start, end = [offset(edit["range"][key]) for key in ("start", "end")]
-    editor.write("main.crn", program[:start] + change + program[end:])
+    made = {}
+    for one in offered["result"]:
+        text = program
+        edits = one["edit"]["changes"][uri]
+        for edit in sorted(edits, key=lambda edit: offset(edit["range"]["start"]), reverse=True):
+            start, end = [offset(edit["range"][key]) for key in ("start", "end")]
+            text = text[:start] + edit["newText"] + text[end:]
+        made[one["title"].split(":")[0]] = (text, one["isPreferred"])
+    return made
+
+
+PASSED, STOPPED = "pass it on to the caller", "end the program there"
+OTHER, NEAREST = "say what happens in every other case", "the nearest name"
+DROPPED = "or drop it on purpose"
+KINDS = """class A(Exception):
+    n: int
+
+
+class B(A):
+    k: int
+
+
+def g() raise A:
+    raise A(1)
+
+
+"""
+
+
+@pytest.mark.parametrize(
+    ("means", "program", "expected", "keeps"),
+    [
+        (
+            "say so in the first line",
+            "def sort(xs: list[int]):\n    xs.sort()\n",
+            "def sort(mutable xs: list[int]):\n    xs.sort()\n",
+            True,
+        ),
+        (
+            PASSED,
+            "def load(p: str) -> str:\n    return read_text(p).strip()\n",
+            "def load(p: str) -> str raise IoError:\n    return (read_text(p) or raise).strip()\n",
+            True,
+        ),
+        (
+            STOPPED,
+            "def load(p: str) -> str:\n    return read_text(p)\n",
+            "def load(p: str) -> str:\n    return read_text(p) or stop\n",
+            False,
+        ),
+        (
+            PASSED,
+            "def load(p: str) -> int raise IoError:\n    text = read_text(p) or raise\n"
+            "    return 1 + int(text)\n",
+            "def load(p: str) -> int raise IoError, ParseError:\n"
+            "    text = read_text(p) or raise\n    return 1 + (int(text) or raise)\n",
+            True,
+        ),
+        (
+            OTHER,
+            "def f(n: int):\n    match n:\n        case 1:\n            print(n)  # one\n",
+            "def f(n: int):\n    match n:\n        case 1:\n            print(n)  # one\n"
+            "        case _:\n            pass\n",
+            True,
+        ),
+        (
+            "compare the values",
+            "def f(ok: bool) -> bool:\n    return ok is not True\n",
+            "def f(ok: bool) -> bool:\n    return ok != True\n",
+            True,
+        ),
+        (
+            # Python says that `1.0 is 1` is false.
+            "compare the values",
+            "def f(x: float) -> bool:\n    return x is 1\n",
+            "def f(x: float) -> bool:\n    return x == 1\n",
+            False,
+        ),
+        (
+            DROPPED,
+            "def f(s: str):\n    len(s)\n",
+            "def f(s: str):\n    _ = len(s)\n",
+            True,
+        ),
+        (
+            # Somebody reads the `_` that this would change.
+            DROPPED,
+            "def f(s: str):\n    for _ in range(2):\n        len(s)\n        print(_)\n",
+            "def f(s: str):\n    for _ in range(2):\n        _ = len(s)\n        print(_)\n",
+            False,
+        ),
+        (
+            "say so in the first line",
+            "class N:\n    n: int\n\n    def up(self):\n        self.n += 1\n",
+            "class N:\n    n: int\n\n    def up(mutable self):\n        self.n += 1\n",
+            True,
+        ),
+        (
+            OTHER,
+            "def f(n: int):\n    match n:\n        case 1:\n            if n > 0:\n"
+            "                print(n)\n",
+            "def f(n: int):\n    match n:\n        case 1:\n            if n > 0:\n"
+            "                print(n)\n        case _:\n            pass\n",
+            True,
+        ),
+        (
+            PASSED,
+            "def f(p: str) -> int raise ParseError:\n    return (\n"
+            "        int(p)\n        + 1\n    )\n",
+            "def f(p: str) -> int raise ParseError:\n    return (\n        (int(p) or raise)\n"
+            "        + 1\n    )\n",
+            True,
+        ),
+        (
+            PASSED,
+            "def f(p: str) -> int raise ParseError:\n    return (\n"
+            "        1 +\n        int(p)\n    )\n",
+            "def f(p: str) -> int raise ParseError:\n    return (\n        1 +\n"
+            "        (int(p) or raise)\n    )\n",
+            True,
+        ),
+        (
+            # `A` stands for `B`, too.
+            PASSED,
+            KINDS + "def f() raise ParseError, B:\n    g()\n",
+            KINDS + "def f() raise ParseError, A:\n    g() or raise\n",
+            True,
+        ),
+        (
+            "compare the values",
+            "def f(a: list[int], b: list[int]) -> bool:\n    return a is b\n",
+            "def f(a: list[int], b: list[int]) -> bool:\n    return a == b\n",
+            False,
+        ),
+        (
+            NEAREST,
+            "def f(amount: int) -> int:\n    return amuont\n",
+            "def f(amount: int) -> int:\n    return amount\n",
+            False,
+        ),
+    ],
+)
+def test_an_edit_repairs_the_file(
+    editor: Editor, means: str, program: str, expected: str, keeps: bool
+):
+    """Each is a whole repair, and only one that keeps what Python does is the one to take."""
+    made = repaired(editor, program)
+    assert made[means] == (expected, keeps)
+    assert all("..." not in text for text, _ in made.values())
+    editor.write("main.crn", expected)
     assert editor.wrong("main.crn") == [[]]
-    assert not editor.ask("textDocument/codeAction", **request)["result"]
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        # The first line of this one cannot say that it fails.
+        "class A:\n    n: int\n\n    def __str__(self) -> str:\n        return read_text('a')\n",
+        # Nor can that of a `lambda`.
+        "def f(p: str) -> int:\n    k = lambda: int(p)\n    return k()\n",
+    ],
+)
+def test_no_edit_where_the_first_line_cannot_say_it(editor: Editor, program: str):
+    """Ending the program is the only one that is offered."""
+    assert list(repaired(editor, program)) == [STOPPED]
+
+
+def test_no_edit_for_what_cannot_be_mutable(editor: Editor):
+    """A parameter that may be None cannot, so `mutable` would be the next mistake."""
+    program = "class N:\n    n: int\n    next: N | None = None\n\n\n"
+    program += "def f(head: N | None):\n    at = head\n    while at is not None:\n"
+    program += "        rest = at.next\n        at.next = None\n        at = rest\n"
+    assert repaired(editor, program) == {}
+
+
+def test_what_is_wrong_in_another_file_is_not_edited_here(editor: Editor):
+    """A method from there has its places in that file."""
+    above = "class A:\n    n: int\n\n    def much(self, p: str) -> int:\n        return read(p)\n"
+    above += "\n\ndef read(p: str) -> int raise ParseError:\n    return int(p) or raise\n"
+    (editor.folder / "above.crn").write_text(above)
+    editor.open("main.crn", "from .above import A\n\n\nclass B(A):\n    k: int\n")
+    [found] = editor.wrong("main.crn")
+
+    for one in found:
+        file = {"uri": editor.address("main.crn")}
+        request = {"textDocument": file, "range": one["range"]}
+        offered = editor.ask("textDocument/codeAction", context={"diagnostics": [one]}, **request)
+        assert offered["result"] == []
 
 
 def test_a_file_sees_what_is_not_saved_in_another(editor: Editor):

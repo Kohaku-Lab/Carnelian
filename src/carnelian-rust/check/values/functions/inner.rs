@@ -3,6 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::flow::Binding;
 use crate::check::values::functions::names::given_in;
+use crate::check::values::FirstLine;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, StmtKind};
 use crate::source::Span;
@@ -33,6 +34,7 @@ impl Checker {
         self.work.inner = one.is_async.then_some(span.start);
 
         let (mut kind, ty) = self.closure(&params, &raises, span, |checker| {
+            checker.first_line = FirstLine::of(one, false);
             checker.prepare_producer(one, &result);
             if checker.yields.is_some() {
                 return (checker.block(&one.body), None, result);
