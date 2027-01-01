@@ -1,0 +1,28 @@
+"""Read and write user records in a fresh in-memory SQLite database."""
+
+from std.sqlite import Database, SqliteError, connect
+
+
+class User:
+    """One row in the users table."""
+    name: str
+    age: int
+
+
+def database() -> Database raise SqliteError:
+    """An empty database with a users table."""
+    db = connect(":memory:") or raise
+    db.execute(t"create table users(name text, age integer)") or raise
+    return db
+
+
+def insert(db: Database, n: int) raise SqliteError:
+    """Insert one row per statement in a single transaction."""
+    with (db.transaction() or raise):
+        for i in range(n):
+            db.execute(t"insert into users values ({'user'}, {i})") or raise
+
+
+def fetch(db: Database) -> list[User] raise SqliteError:
+    """All rows in insertion order."""
+    return db.rows[User](t"select name, age from users order by rowid") or raise
