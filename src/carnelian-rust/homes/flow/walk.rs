@@ -50,7 +50,7 @@ impl<'a> Flow<'a> {
         let owned = body.slots.iter().enumerate().map(|(slot, kept)| match kept.given {
             Some(_) => {
                 let mut owned = Owned::default();
-                if kept.ty.can_change() {
+                if kept.ty.can_observe_changes() {
                     owned = Owned::by(&Owner::Param(slot), &kept.ty, reach);
                 } else if let Type::Function(_) = kept.ty.bare() {
                     owned = Owned::by(&Owner::Param(slot), &kept.ty, reach).fresh();

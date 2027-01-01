@@ -85,11 +85,15 @@ impl Flow<'_> {
             self.sources.insert(slot, call.looks_into.clone());
         }
 
+        if call.writes_atomic() {
+            self.changes(args[0]);
+        }
         for (value, arg) in call.values().into_iter().zip(args) {
             if matches!(value.kind, ExprKind::Lend(_)) {
                 self.changes(*arg);
             }
         }
+
         let mut owned = self.any_of(args);
         if call.looks_into.is_empty() && !call.lends_items() || self.is_guard(into, call) {
             owned.endpoints.clear();
@@ -113,7 +117,7 @@ impl Flow<'_> {
             Does::Value => self.of_value(args),
 
             Does::Part(method) => self.of_method(*method, args),
-            Does::Builtin(one) if one.is_clone() => Owned::default(),
+            Does::Builtin(one) if one.is_clone() => self.cloned(args[0]),
             Does::Builtin(Function::Min | Function::Max) => self.any_of(args).part(),
 
             Does::Order { .. }
@@ -145,6 +149,15 @@ impl Flow<'_> {
             if matches!(does, Does::Negate) {
                 self.turns(into, args[0]);
             }
+        }
+    }
+
+    /// Cloning an atomic handle retains the same counter, even inside a composite.
+    fn cloned(&self, arg: Slot) -> Owned {
+        if self.body.slots[arg].ty.has(&Type::atomic_state) {
+            self.of(arg)
+        } else {
+            Owned::default()
         }
     }
 

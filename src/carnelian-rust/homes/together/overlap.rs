@@ -44,7 +44,7 @@ impl Links {
                 if matches!(want, Want::Use(Use::Change)) {
                     targets.push(slot);
                 }
-                if body.slots[slot].ty.can_change() {
+                if body.slots[slot].ty.can_observe_changes() {
                     sources.extend(self.0[slot].iter().copied());
                 }
             }
@@ -208,7 +208,9 @@ pub(super) fn writes(step: &Step, at: usize, want: Want) -> bool {
         _ => return false,
     };
 
-    does.changes().contains(&at) || matches!(want, Want::Use(how) if how.exclusive())
+    does.changes().contains(&at)
+        || matches!(does.itself(), Does::Crate(call) if at == 0 && call.writes_atomic())
+        || matches!(want, Want::Use(how) if how.exclusive())
 }
 
 /// A pair of jobs that cannot be proved independent.
@@ -228,7 +230,7 @@ pub(super) fn conflict(body: &Body, jobs: &[Line], preparing: &[Line]) -> Option
                 .map(move |(at, (slot, want))| (slot, writes(&one.step, at, want)))
         });
         for (slot, changes) in args {
-            if !body.slots[slot].ty.can_change() {
+            if !body.slots[slot].ty.can_observe_changes() {
                 continue;
             }
 

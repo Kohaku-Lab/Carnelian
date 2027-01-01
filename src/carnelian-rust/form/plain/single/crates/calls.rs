@@ -6,9 +6,18 @@ use crate::form::rust::{printed, Expr, Helper, StmtKind};
 use crate::homes::{Home, Uses};
 use crate::imports::{Receiver, Shape};
 use crate::layout;
-use crate::program::{FileCall, RustCall, RustName};
+use crate::program::{ExprKind, FileCall, RustCall, RustName};
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::Type;
+
+/// Let the collection determine the item type before Rust dereferences its pointer.
+fn indexed_pointer(call: &RustCall) -> bool {
+    let Some(receiver) = &call.of else { return false };
+    let (ExprKind::Index { of, .. } | ExprKind::Entry { of, .. }) = &receiver.kind else {
+        return false;
+    };
+    matches!(of.ty, Type::List(_) | Type::Dict(..)) && receiver.ty.atomic_state()
+}
 
 /// The one evaluation of a dynamically chosen atomic ordering.
 fn guard_order(value: &mut Expr, invalid: &[&str], place: &str) {
@@ -199,6 +208,9 @@ impl Plain<'_> {
                 format!("<{ty} as {path}>::{}", layout::name(name))
             }
 
+            RustName::OfType(_, _, name) if indexed_pointer(call) => {
+                return foreign(args.remove(0).receiver(), &layout::name(name), args);
+            }
             RustName::OfType(path, types, name) => {
                 let ty = Self::named_type(path, types.as_deref());
                 format!("{ty}::{}", layout::name(name))

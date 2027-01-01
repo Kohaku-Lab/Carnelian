@@ -22,7 +22,7 @@ class Ticket:
     number: int
 
 
-async def issue(counter: State[Arc[AtomicI64]], body: Json[Customer]) -> Json[Ticket]:
+async def issue(mutable counter: State[Arc[AtomicI64]], body: Json[Customer]) -> Json[Ticket]:
     """Give the next ticket to the customer in the request."""
     number = counter[0].fetch_add(1, Ordering.Relaxed) + 1
     return Json(Ticket(body[0].name, number))
