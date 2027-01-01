@@ -144,7 +144,9 @@ keeps them until it is done.
 
 - A static method `__crn_unpickle` of each class does all steps back, as `pickle` has to find it by a name that can be
   imported. It checks the names of the fields, their number and types. The stub does not mention it.
-- An enum has no pointer. Its value goes as the name of the variant and the parts.
+- An enum has no pointer. Its value goes as the name of the variant and the parts, with a `Kept` of its own in
+  something else, which notes the way but is not shared. A union goes as the name of its type and the value.
+- A value of `std` cannot change, so it goes as the one of Python.
 - Something right inside of another object has no pointer either. It goes among the fields of that one (`crn_parts`).
 - A `Kept` notes what led to it first. One that leads back to one of those is refused; otherwise `pickle` would go round
   until Python stops it.

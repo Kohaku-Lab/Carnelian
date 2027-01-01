@@ -1,6 +1,9 @@
 //! How the fields of a class go through `pickle`.
 
 impl {TYPE} {
+    /// The names of the fields. An object that was kept with others does not come back.
+    const CRN_FIELDS: [&'static str; {COUNT}] = [{NAMES}];
+
     /// The way out for an object of this class.
     fn crn_leaving(
         py: pyo3::Python<'_>,
@@ -32,7 +35,7 @@ impl {TYPE} {
         me: &super::{DATA},
         from: &{AT}::Leaving<'_>,
     ) -> pyo3::PyResult<pyo3::Py<pyo3::types::PyTuple>> {
-        {ME}from.all({NAMES:?}, [{PARTS}])
+        {ME}from.all(&Self::CRN_FIELDS.join(", "), [{PARTS}])
     }
 
     /// An object of the fields with these names. Its `__init__` does not run.
@@ -41,9 +44,7 @@ impl {TYPE} {
         parts: &pyo3::Bound<'_, pyo3::types::PyTuple>,
     ) -> pyo3::PyResult<super::{DATA}> {
         use {AT} as pickled;
-        if what != {NAMES:?} {
-            return Err(pickled::changed({PYTHON:?}, what, {NAMES:?}));
-        }
+        pickled::unchanged({PYTHON:?}, what, &Self::CRN_FIELDS)?;
         {ALL}pickled::sized(parts, {COUNT})?;
         Ok(super::{DATA} { {MADE} })
     }

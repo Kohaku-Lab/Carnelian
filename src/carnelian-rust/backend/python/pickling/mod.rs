@@ -23,6 +23,9 @@ const EXACT: &str = include_str!("../sources/pickling/exact.rs");
 /// The methods of an enum.
 const ENUM: &str = include_str!("../sources/pickling/enum.rs");
 
+/// How its variants go.
+const VARIANTS: &str = include_str!("../sources/pickling/variants.rs");
+
 /// Writes the methods of a class that `pickle` calls.
 pub fn class_methods(out: &mut Rust, one: &PyClass) {
     out.line(0, "", None);
@@ -35,7 +38,9 @@ pub fn class_fields(out: &mut Rust, one: &PyClass, known: &Known) {
         ways(&one.python, &one.fields, |_| false, known, |field| format!("&me.{}", field.name));
 
     // The names stand as texts of Rust.
-    let (quoted, python) = (format!("{:?}", names(&one.fields)), format!("{:?}", one.python));
+    let python = format!("{:?}", one.python);
+    let quoted = one.fields.iter().map(|field| format!("{:?}", field.python()));
+    let quoted = quoted.collect::<Vec<_>>().join(", ");
 
     let handle = format!("super::{}", one.exact.as_ref().unwrap_or(&one.name));
     let exact = match one.exact {
@@ -59,7 +64,7 @@ pub fn class_fields(out: &mut Rust, one: &PyClass, known: &Known) {
         ("HANDLE", &handle),
         ("FIND", exact.as_str()),
         ("PYTHON:?", &python),
-        ("NAMES:?", &quoted),
+        ("NAMES", &quoted),
     ];
 
     let places: &[(&str, &str)] = &[
@@ -77,8 +82,8 @@ pub fn class_fields(out: &mut Rust, one: &PyClass, known: &Known) {
     out.line(1, &filled(&text, places), Some(one.span));
 }
 
-/// Writes the methods of an enum that `pickle` calls.
-pub fn enum_methods(out: &mut Rust, one: &PyEnum, known: &Known) {
+/// The methods of an enum that `pickle` calls, and how its variants go, each as Rust.
+pub fn enum_parts(one: &PyEnum, known: &Known) -> (String, String) {
     let (name, python) = (&one.name, &one.python);
     let (mut outs, mut backs) = (String::new(), String::new());
 
@@ -106,9 +111,13 @@ pub fn enum_methods(out: &mut Rust, one: &PyEnum, known: &Known) {
         );
     }
 
-    let places = [("AT", AT), ("ENUM", name), ("PYTHON", python), ("OUT", &outs), ("BACK", &backs)];
-    out.line(0, "", None);
-    out.line(2, &filled(ENUM, &places), Some(one.span));
+    let uses = match outs.contains("pickled::") {
+        true => format!("use {AT} as pickled;\n        "),
+        false => String::new(),
+    };
+    let places = [("AT", AT), ("ENUM", name), ("PYTHON", python), ("USES", &uses)];
+    let (methods, variants) = (filled(ENUM, &places), filled(VARIANTS, &places));
+    (methods.replace("{BACK}", &backs), variants.replace("{OUT}", &outs))
 }
 
 /// The fields of something as `pickle` gets them, and as they come back.

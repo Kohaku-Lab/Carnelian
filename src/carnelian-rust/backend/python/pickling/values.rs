@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use crate::backend::python::exports::outside;
 use crate::form::rust::Binding;
 use crate::homes::Home;
-use crate::types::Type;
+use crate::layout;
+use crate::stdlib::python_value;
+use crate::types::{Named, Type};
 
 /// Where the helpers are.
 pub const AT: &str = "carnelian_std::shared::python::pickled";
@@ -38,7 +40,13 @@ impl Known {
             Type::Dict(key, one) => self.missing(key).or_else(|| self.missing(one)),
             Type::Tuple(all) => all.iter().find_map(|one| self.missing(one)),
 
+            Type::Enum(one) if !one.members.is_empty() => {
+                one.members.iter().find_map(|one| self.missing(one))
+            }
+            Type::Class(name, _) if python_value(name).is_some() => None,
+            Type::Enum(one) if python_value(&one.name).is_some() => None,
             Type::Class(..) | Type::Enum(_) => self.wrapper(ty).is_none().then_some(ty),
+
             Type::Distinct(_, inside) => self.missing(inside),
             Type::Int | Type::BigInt | Type::Float | Type::Bool | Type::Str => None,
             Type::Bytes | Type::Sized(_) | Type::None => None,
@@ -66,6 +74,11 @@ impl Known {
                 format!("from.tuple([{}])", all.collect::<Vec<_>>().join(", "))
             }
 
+            Type::Enum(one) if !one.members.is_empty() => self.union_out(one, value),
+            Type::Enum(_) => {
+                let wrapper = self.wrapper(ty).unwrap_or_default();
+                format!("from.variant::<{wrapper}, _>({value}, {wrapper}::crn_parts)")
+            }
             Type::Class(..) => {
                 let wrapper = self.wrapper(ty).unwrap_or_default();
                 match is_own {
@@ -127,6 +140,8 @@ impl Known {
                 format!("pickled::tuple({given}, {count}).and_then(|all| Ok(({all})))")
             }
 
+            Type::Enum(one) if !one.members.is_empty() => self.union_back(one, given),
+            Type::Enum(_) => format!("crn::FromPython::from_python({given})"),
             Type::Class(..) => {
                 let wrapper = self.wrapper(ty).unwrap_or_default();
                 match is_own {
@@ -167,6 +182,33 @@ impl Known {
     }
 }
 
+impl Known {
+    /// The Rust that gives `pickle` a value of a union, behind the name of its type.
+    fn union_out(&self, one: &Named, value: &str) -> String {
+        let union = format!("super::{}", layout::type_name(&one.name));
+        let ways = one.members.iter().map(|ty| {
+            let (tag, out) = (layout::variant_name(&ty.tag()), self.out(ty, "one", false));
+            format!("{union}::{tag}(one) => from.all({:?}, [{out}]), ", ty.to_string())
+        });
+        let ways: String = ways.collect();
+        format!("match {value} {{ {ways} }}.map(pyo3::Py::into_any)")
+    }
+
+    /// The Rust that makes a value of a union again.
+    fn union_back(&self, one: &Named, given: &str) -> String {
+        let union = format!("super::{}", layout::type_name(&one.name));
+        let ways = one.members.iter().map(|ty| {
+            let tag = layout::variant_name(&ty.tag());
+            let back = self.back(ty, "&pickled::sized(parts, 1)?.get_item(0)?", false);
+            format!("{:?} => {back}.map({union}::{tag}), ", ty.to_string())
+        });
+        let ways: String = ways.collect();
+        format!(
+            "pickled::named({given}, |what, parts| match what {{ {ways} _ => Err(pickled::other()) }})"
+        )
+    }
+}
+
 /// The place that a reference leads to, where a method or a field follows.
 fn at(value: &str) -> String {
     match value.strip_prefix('&') {
@@ -176,8 +218,14 @@ fn at(value: &str) -> String {
     }
 }
 
-/// Whether nothing in a value has a pointer that `pickle` has to follow here. An enum takes care of its own.
+/// Whether nothing in a value can lead to another thing.
 fn is_plain(ty: &Type) -> bool {
-    let has_parts = matches!(ty, Type::Maybe(_) | Type::Own(_) | Type::Tuple(_) | Type::Class(..));
-    !has_parts && !matches!(ty, Type::List(_) | Type::Set(_) | Type::Dict(..))
+    match ty {
+        Type::Maybe(_) | Type::Own(_) | Type::Tuple(_) => false,
+        Type::List(_) | Type::Set(_) | Type::Dict(..) => false,
+        // A value of `std` cannot change.
+        Type::Class(name, _) => python_value(name).is_some(),
+        Type::Enum(one) => python_value(&one.name).is_some(),
+        _ => true,
+    }
 }

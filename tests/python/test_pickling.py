@@ -101,7 +101,7 @@ class Price:
 """
 
 HIDDEN = """
-export Keeper, Plan, Pet, Owner, Empty, Words, Chain, with_dog to python
+export Keeper, Either, Plan, Pet, Owner, Empty, Words, Chain, with_dog to python
 
 class Secret:
     text: str
@@ -109,6 +109,10 @@ class Secret:
 class Keeper:
     name: str
     _secret: Secret = Secret("x")
+
+class Either:
+    id: int
+    _one: int | Secret = 1
 
 enum Plan:
     Plain(size: int)
@@ -143,6 +147,62 @@ def with_dog() -> Owner:
     return Owner(Dog("rex", 2), [Pet("a")])
 """
 
+NATIVE = """
+from std.datetime import Date, DateTime, TimeDelta
+from std.decimal import Decimal
+from std.json import Json
+from std.uuid import Uuid
+
+export Order, Pin, Ring, Way, closed, order to python
+
+class Pin:
+    at: int
+
+enum Way:
+    Round(to: Ring)
+    Straight
+
+class Ring:
+    way: Way
+    other: Ring | int
+
+class Order:
+    day: Date
+    again: Date
+    when: DateTime
+    took: TimeDelta
+    price: Decimal
+    id: Uuid
+    data: Json
+    code: int | str | Pin
+    same: Pin
+    days: list[Date | str]
+    by: dict[int | str, Decimal | None]
+    _hidden: dict[str, Uuid]
+    _mixed: int | bigint = 1
+    _big: bigint = bigint(3)
+
+    def hidden(self) -> str:
+        return f"{self._mixed} {len(self._hidden)} {self._big}"
+
+def order(day: Date, when: DateTime, took: TimeDelta, price: Decimal, id: Uuid) -> Order:
+    pin = Pin(1)
+    data = Json.Int(1)
+    by: dict[int | str, Decimal | None] = {1: price, "1": None}
+    made = Order(day, day, when, took, price, id, data, pin, pin, [day, "x"], by, {"a": id})
+    made._mixed = bigint(2) ** 80
+    made._big = bigint(2) ** 80
+    return made
+
+def closed(by_enum: bool) -> Ring:
+    ring = Ring(Way.Straight, 1)
+    if by_enum:
+        ring.way = Way.Round(ring)
+    else:
+        ring.other = ring
+    return ring
+"""
+
 START = """
 import copy
 import pickle
@@ -163,6 +223,7 @@ def folder() -> Iterator[Path]:
         (root / "shop" / "__init__.py").touch()
         (root / "shop" / "zoo.crn").write_text(ZOO.lstrip(), encoding="utf-8")
         (root / "shop" / "price.crn").write_text(PRICE.lstrip(), encoding="utf-8")
+        (root / "native.crn").write_text(NATIVE.lstrip(), encoding="utf-8")
         (root / "hidden.crn").write_text(HIDDEN.lstrip(), encoding="utf-8")
         yield root
 
@@ -267,20 +328,22 @@ again = pickle.loads(pickle.dumps((Node(1, end), Node(2, end))))
 again[0].next.value = 6
 assert again[1].next.value == 6
 
-chain = None
+chain, tree = None, Shape.Empty
 for at in range(3000):
     chain = Node(at, chain)
-try:
-    pickle.dumps(chain)
-except RecursionError:
-    print("too deep")
+    tree = Shape.Both(tree, Shape.Empty)
+for one in [chain, tree]:
+    try:
+        pickle.dumps(one)
+    except RecursionError:
+        print("too deep")
 """
 
 
 def test_circles_are_refused(folder: Path, both):
     """A circle has an error of its own, and a long chain the one that Python has for its own."""
     circle = "this leads back to itself, which cannot be pickled"
-    assert says(folder, ROUNDS) == [circle] * 3 + ["too deep"]
+    assert says(folder, ROUNDS) == [circle] * 3 + ["too deep"] * 2
 
 
 NAMES = """
@@ -347,12 +410,13 @@ def test_every_kind_of_field(folder: Path, both):
 REFUSED = """
 from hidden import *
 
-for protocol in range(6):
-    try:
-        print("took", pickle.dumps(Keeper("a"), protocol))
-    except TypeError as error:
-        said = str(error)
-print(said)
+for one in [Keeper("a"), Either(1)]:
+    for protocol in range(6):
+        try:
+            print("took", pickle.dumps(one, protocol))
+        except TypeError as error:
+            said = str(error)
+    print(said)
 
 
 def refuses(make, *args):
@@ -382,8 +446,45 @@ def test_what_cannot_go_says_why(folder: Path, both):
     """The error names the field. What makes an object again takes nothing that does not fit."""
     assert says(folder, REFUSED) == [
         "cannot pickle Keeper: its field `_secret` holds a `Secret`, which Python does not have",
+        "cannot pickle Either: its field `_one` holds a `Secret`, which Python does not have",
         "this Animal was pickled with the fields (name), and now it has (name, _age)",
     ]
+
+
+VALUES = """
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from uuid import UUID
+
+from native import *
+
+when = datetime(2027, 1, 1, 9, 30, 1, 5, timezone(timedelta(minutes=-90)))
+data = {"a": [1, None, 2.5, {"b": "c"}], "d": True}
+id = UUID(int=2**127 + 1)
+one = order(date(2027, 1, 2), when, timedelta(-1, 2, 3), Decimal("-1.500"), id)
+one.data = data
+for protocol in range(6):
+    again = pickle.loads(pickle.dumps(one, protocol))
+    assert again == one and repr(again) == repr(one), again
+    assert (again.day, again.when, again.took) == (date(2027, 1, 2), when, timedelta(-1, 2, 3))
+    assert again.when.utcoffset() == timedelta(minutes=-90)
+    assert (str(again.price), again.id, again.data) == ("-1.500", id, data)
+    assert again.by == {1: Decimal("-1.500"), "1": None} and again.days == [date(2027, 1, 2), "x"]
+    again.code.at = 7
+    assert again.same.at == 7 and one.same.at == 1
+    assert again.hidden() == f"{2**80} 1 {2**80}", again.hidden()
+for by_enum in [False, True]:
+    try:
+        print("took", pickle.dumps(closed(by_enum)))
+    except (ValueError, RecursionError) as error:
+        print(type(error).__name__, error)
+"""
+
+
+def test_standard_values_and_unions(folder: Path, both):
+    """A value of `std` comes back as it was, and a union as the same one of its types."""
+    circle = "ValueError this leads back to itself, which cannot be pickled"
+    assert says(folder, VALUES) == [circle, circle]
 
 
 SPAWNED = """

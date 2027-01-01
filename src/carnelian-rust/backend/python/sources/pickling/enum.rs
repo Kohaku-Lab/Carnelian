@@ -5,15 +5,9 @@ fn __reduce__(
     &self,
     py: pyo3::Python<'_>,
 ) -> pyo3::PyResult<(pyo3::Py<pyo3::PyAny>, pyo3::Py<pyo3::types::PyTuple>)> {
-    #[allow(unused_imports)]
-    use {AT} as pickled;
-    let way = pickled::Leaving::of::<Self>(py, "__crn_unpickle")?;
-    let from = &way;
-    let parts = match &self.value {
-        {OUT}
-    };
-    let parts = parts?;
-    Ok(way.with(parts))
+    let from = {AT}::Leaving::of::<Self>(py, "__crn_unpickle")?;
+    let parts = Self::crn_parts(&self.value, &from)?;
+    Ok(from.with(parts))
 }
 
 /// Makes a value again, or something that it holds.

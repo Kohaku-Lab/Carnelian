@@ -49,8 +49,13 @@ pub fn enumeration(out: &mut Rust, one: &PyEnum, known: &Known) {
         out.line(0, "", None);
         out.line(2, body(HASH), origin);
     }
-    pickling::enum_methods(out, one, known);
+
+    let (methods, variants) = pickling::enum_parts(one, known);
+    out.line(0, "", None);
+    out.line(2, &methods, origin);
     out.line(1, "}", origin);
+    out.line(0, "", None);
+    out.line(1, &variants, origin);
 
     // The classes below it, and how all of them go over.
     one.variants.iter().for_each(|variant| below(out, one, variant));

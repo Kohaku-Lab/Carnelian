@@ -9,16 +9,22 @@ use crate::layout;
 use crate::stdlib::python_value;
 use crate::types::{Named, Type};
 
-/// Emits one conversion per distinct union and returns the types of its payloads.
+/// Emits one conversion per distinct union that Python sees, and returns the types of all payloads.
 pub(super) fn support(out: &mut Rust, binding: &Binding) -> Vec<Type> {
-    let mut seen = BTreeSet::new();
-    let mut parts = Vec::new();
+    let (mut written, mut parts) = (BTreeSet::new(), Vec::new());
+    for ty in binding.seen() {
+        ty.mapped(&mut |ty| {
+            if let Some(one) = ty.union().filter(|one| written.insert(one.name.clone())) {
+                write(out, one);
+            }
+            ty
+        });
+    }
+
+    // `pickle` takes a hidden one apart by itself, and needs what is in it.
     for ty in binding.types() {
         ty.mapped(&mut |ty| {
-            if let Some(one) = ty.union().filter(|one| seen.insert(one.name.clone())) {
-                write(out, one);
-                parts.extend_from_slice(&one.members);
-            }
+            parts.extend(ty.union().into_iter().flat_map(|one| one.members.clone()));
             ty
         });
     }

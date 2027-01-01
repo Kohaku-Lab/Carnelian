@@ -148,7 +148,8 @@ with ProcessPoolExecutor() as pool:
 ```
 
 Every field comes back as it was, private ones too, and `__init__` does not run again. Two fields that lead to one object
-or list still do. Where a process starts anew, as on Windows, call `allow_imports()` at the top of the main script.
+or list still do; a `Json` comes back as one of its own. Where a process starts anew, as on Windows, call
+`allow_imports()` at the top of the main script.
 
 | What | Python raises |
 |---|---|
