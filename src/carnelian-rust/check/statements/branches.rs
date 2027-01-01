@@ -52,7 +52,12 @@ impl Checker {
         let start = self.state.clone();
         let (body, first) = self.way(&start, |checker| {
             checker.assume(asked, true);
-            checker.block(body)
+            let end = otherwise.last().or_else(|| others.last()?.1.last());
+            let Some((here, end)) = body.last().zip(end) else { return checker.block(body) };
+            checker.other_arms.push(here.span.end..end.span.end);
+            let lines = checker.block(body);
+            checker.other_arms.pop();
+            lines
         });
         let (otherwise, second) = self.way(&start, |checker| {
             checker.assume(asked, false);

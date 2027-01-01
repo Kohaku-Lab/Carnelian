@@ -62,6 +62,8 @@ pub struct Program {
     pub threaded_makers: BTreeMap<String, String>,
     /// The places of the parameters that stay with the caller, by the names of the functions.
     pub lends: BTreeMap<String, BTreeSet<usize>>,
+    /// Parameter positions whose originals are passed through to a consuming crate call.
+    pub originals: BTreeMap<String, BTreeMap<usize, String>>,
     /// How each borrowed collection uses its cells.
     pub views: Views,
     /// What the functions move of the things that stand right in what they get.

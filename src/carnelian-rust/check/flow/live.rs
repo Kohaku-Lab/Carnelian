@@ -13,7 +13,11 @@ impl Checker {
         };
 
         let mut said = self.mentions.iter().filter(|mention| mention.name == binding.name);
-        said.any(|mention| mention.at >= from || comes_again(mention.at))
+        said.any(|mention| {
+            let possible =
+                mention.at >= from && !self.other_arms.iter().any(|arm| arm.contains(&mention.at));
+            possible || comes_again(mention.at)
+        })
     }
 
     /// Whether a name was local to the preceding `with` block.

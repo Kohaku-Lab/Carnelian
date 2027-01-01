@@ -33,6 +33,8 @@ pub struct Head {
     /// A cancellation while waiting must run one or more explicit closing actions.
     pub closes_on_cancel: bool,
     pub params: Vec<Param>,
+    /// For an inferred transfer, the crate operation that ultimately needs the original.
+    pub taken_by: BTreeMap<usize, String>,
     /// The types that it leaves open.
     pub generics: Vec<TypeParam>,
     /// For a class that says itself how one is made, what that takes. The `params` are its fields.
@@ -73,6 +75,8 @@ pub struct Checker {
     pub projections_of_inputs: HashMap<String, usize>,
     /// Registered handlers whose request or response is handed over whole.
     pub handoffs: HashSet<String>,
+    /// Ordinary parameters that a concrete crate operation needs by value, by declaration site.
+    pub needed_whole: BTreeMap<usize, String>,
     /// Async functions whose suspended states may move between workers.
     pub tasks: HashSet<String>,
     pub lists: crate::check::crates::ListOrigins,
@@ -192,6 +196,8 @@ pub struct Checker {
     pub around: Vec<HashMap<String, Binding>>,
     /// What else is known at this line.
     pub state: State,
+    /// Later arms of an `if` which cannot follow the one being checked.
+    pub other_arms: Vec<std::ops::Range<usize>>,
     /// Where this line begins.
     pub line: usize,
     pub discarded: Option<Span>,

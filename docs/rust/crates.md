@@ -253,9 +253,31 @@ def copied(source: str, target: str) raise IoError:
 The `or raise` after `lines()` handles errors from individual items. `std::io::Error` is `IoError`.
 [open](../language/errors.md#files) accepts a `str` or `PathBuf` and returns a `BufReader[File]` or `BufWriter[File]`.
 
-Passing a `File` to `BufWriter` transfers ownership. A function can accept it as `file: own File`. Use
-`with (File.create(path) or raise) as file:` to close the file at the end of a block. The same works for other
-non-copyable resources such as connections and locks.
+A Rust call can take the original value. Start with an ordinary parameter:
+
+```python
+from rust.std.fs import File
+from rust.std.io import BufWriter
+
+
+def write_line(file: File, line: str) raise IoError:
+    out = BufWriter(file)
+    out.write_all(line.encode()) or raise
+    out.flush() or raise
+
+
+def save(path: str) raise IoError:
+    file = File.create(path) or raise
+    write_line(file, "done\n") or raise
+```
+
+`BufWriter` takes the file, so `write_line` needs the original too. Give it a fresh file or one that nobody
+else holds and that you won't use again. This also applies to methods that take their receiver by value.
+Carnelian won't silently call a crate's `clone` method to keep a second copy. To guarantee that a parameter
+always takes the original, even when the function only reads it, write `file: own File`.
+
+Use `with (File.create(path) or raise) as file:` to close a file at the end of a block. The block still needs
+the file to close it, so don't give it away. The same applies to connections and locks.
 
 ## Types that a call chooses
 

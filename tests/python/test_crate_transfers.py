@@ -105,7 +105,9 @@ def main():
     print(deliver(parcel))
     token = Arc(9)
     print(Arc.ptr_eq(token, token))
-    print(Arc.into_inner(token) or stop)
+    held = Arc.into_inner(token)
+    assert held is not None
+    print(held)
     print(count(WeekdaySet.single(Weekday.Mon)))
     print(label(Command("store")))
 """
@@ -259,9 +261,9 @@ def update(value: Parcel | None):
 def test_invalid_transfers(package: Path):
     """Reject borrowed inputs, later reads, a second loop round and a consumed chain prefix."""
     cases = [
-        ("def take(x: Parcel):\n    print(unpack(x))", "own Parcel"),
-        ("def take(x: Parcel):\n    print(optional(x))", "own Parcel"),
-        ("def take(x: Parcel):\n    print(x.add(1).amount())", "own Parcel"),
+        ("def take(x: view Parcel):\n    print(unpack(x))", "own Parcel"),
+        ("def take(x: view Parcel):\n    print(optional(x))", "own Parcel"),
+        ("def take(x: view Parcel):\n    print(x.add(1).amount())", "own Parcel"),
         (
             "def main():\n    x = Parcel(1)\n    print(unpack(x))\n    print(x.amount())",
             "used later",
