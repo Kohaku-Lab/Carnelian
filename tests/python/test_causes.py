@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+from crates import EXTENSION, MANIFEST, ROOT, TARGET, environment, load_extension, renew
 from test_family_files import write
 
 BASE = """export Bad, Kept to python
@@ -210,3 +212,146 @@ def test_an_error_under_way_keeps_its_class_from_another_file(tmp_path: Path):
         "gate | Mine Mine(n=1) | None None",
         "gate | Below Below(n=2, k='b') | None None",
     ]
+
+
+# It is right by itself. What `page` asks of all kinds of a widget is what it cannot do.
+BUTTONS = """from .widgets import Widget
+
+export NoButton to python
+
+
+class NoButton(Exception):
+    pass
+
+
+class Button(Widget):
+    on_click: () = lambda: print("clicked")
+"""
+
+# A file that takes something from one that is needed comes along.
+WIDGETS = """from .base import Bad
+
+
+class Widget:
+    name: str
+
+
+def check(one: Widget) raise Bad:
+    if one.name == "":
+        raise Bad("no name")
+"""
+
+PAGE = """from .buttons import Button
+from .widgets import Widget
+
+
+def same(one: any Widget, other: any Widget) -> bool:
+    return one == other
+"""
+
+# Its classes have the names of what the compiler writes for `Animal`.
+DRAFT = """from .base import Bad
+
+export Draft to python
+
+
+class Draft(Exception):
+    pass
+
+
+class Animal:
+    name: str
+
+
+class Dog(Animal):
+    pass
+
+
+class AnyAnimalKind:
+    n: int
+
+
+class AnimalSelf:
+    n: int
+
+
+def both(one: any Animal) -> str raise Bad:
+    return one.name or raise Bad("no name")
+"""
+
+USE_ONE = """import carnelian
+
+carnelian.allow_imports()
+import top
+
+try:
+    top.three(1)
+except ValueError as error:
+    print(type(error.__cause__).__name__, error.__cause__.k)
+"""
+
+
+@pytest.mark.parametrize(
+    "more",
+    [{"widgets": WIDGETS, "buttons": BUTTONS, "page": PAGE}, {"draft": DRAFT}],
+    ids=["asked", "named"],
+)
+def test_a_file_that_is_left_out_is_not_asked(tmp_path: Path, more: dict[str, str]):
+    """A file beside the others has an error, too, and cannot become Rust. Nobody needs it."""
+    (tmp_path / "deep").mkdir()
+    files = {"base": BASE, "deep/other": OTHER, "middle": MIDDLE, "top": TOP}
+    write(tmp_path, files | more)
+    assert used(tmp_path, USE_ONE) == ["Below b"]
+
+
+LIBRARY = """include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
+
+pub mod deep {
+    include!(concat!(env!("OUT_DIR"), "/deep/carnelian.rs"));
+}
+
+#[cfg(feature = "python")]
+#[pyo3::pymodule]
+fn causes(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {
+    base::python::add_to(module)?;
+    deep::other::python::add_to(module)?;
+    top::python::add_to(module)
+}
+"""
+
+
+def in_cargo(folder: Path, files: dict[str, str]):
+    """Writes a project of cargo whose `build.rs` turns these files into Rust."""
+    for name, text in files.items():
+        renew(folder / "src" / f"{name}.crn", text)
+    manifest = MANIFEST.replace("NAME", "causes") + EXTENSION.format(name="causes")
+    compiler = f"\n[build-dependencies]\ncarnelian = {{ path = {ROOT.as_posix()!r} }}\n"
+    renew(folder / "Cargo.toml", manifest + compiler)
+    renew(folder / "build.rs", 'fn main() {\n    carnelian::build("src");\n}\n')
+    renew(folder / "src/lib.rs", LIBRARY)
+
+
+def test_a_project_of_cargo_keeps_the_class_of_a_cause():
+    """Also where a file with a part in it gives nothing to Python, and without a warning."""
+    folder = TARGET / "causes"
+    in_cargo(folder, {"base": BASE, "deep/other": OTHER, "middle": MIDDLE, "top": TOP})
+    causes = load_extension(folder, "causes")
+
+    with pytest.raises(ValueError) as found:
+        causes.three(1)
+    assert type(found.value.__cause__) is causes.Below and found.value.__cause__.k == "b"
+    with pytest.raises(causes.Bad) as found:
+        causes.one("x")
+    assert type(found.value.__cause__) is ValueError
+
+
+def test_a_project_of_cargo_says_which_file_is_wrong(tmp_path: Path):
+    """Every file belongs to it, so none is left out."""
+    more = {"widgets": WIDGETS, "buttons": BUTTONS, "page": PAGE}
+    in_cargo(tmp_path, {"base": BASE, "deep/other": OTHER, "middle": MIDDLE, "top": TOP, **more})
+    command = ["cargo", "build", "--quiet", "--features", "python"]
+    built = subprocess.run(
+        command, cwd=tmp_path, env=environment(), capture_output=True, encoding="utf-8", check=False
+    )
+    assert built.returncode != 0
+    assert "buttons.crn" in built.stderr and "python::known" not in built.stderr, built.stderr
