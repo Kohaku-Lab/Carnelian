@@ -231,7 +231,17 @@ impl Checker {
     /// An error or a cause, evaluated independently of the surrounding rescue.
     pub fn error_value(&mut self, written: &tree::Expr, word: &str) -> Option<ErrorValue> {
         let outside = std::mem::take(&mut self.rescues);
-        let value = self.value(written);
+        let value = match written.name() {
+            Some(name)
+                if !self.names.contains_key(name) && self.errors.contains(&self.full(name)) =>
+            {
+                let kind =
+                    tree::ExprKind::Call { callee: Box::new(written.clone()), args: Vec::new() };
+                self.value(&tree::Expr { kind, span: written.span })
+            }
+            _ => self.value(written),
+        };
+
         self.rescues = outside;
         let name = self.exception_name(&value.ty);
 

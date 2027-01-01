@@ -1745,9 +1745,8 @@
       "field": "exc",
       "shape": "raise exception class without parentheses",
       "code": "class Bad(Exception):\n    pass\n\ndef main():\n    try:\n        raise Bad\n    except Bad:\n        print(\"ok\")\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "raising an error class without parentheses is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Raise.bare_reraise",

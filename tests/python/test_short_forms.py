@@ -299,6 +299,65 @@ def main():
     assert code == 1 and "Bad" in error, error
 
 
+def test_error_class_shorthand(tmp_path: Path):
+    """Only a class name stands for a constructor; a local error remains a value."""
+    program = """class Bad(Exception):
+    pass
+
+
+class Reason(Exception):
+    pass
+
+
+def send(Bad: Bad):
+    try:
+        raise Bad
+    except Exception as e:
+        print(str(e))
+
+
+def main():
+    try:
+        raise Bad from Reason
+    except Bad as e:
+        print("caught", str(e))
+    send(Bad("kept"))
+"""
+    matches_python(tmp_path, program)
+    bad = program.replace(
+        "class Reason(Exception):\n    pass", "class Reason(Exception):\n    n: int"
+    )
+    code, _, error = run(tmp_path, bad)
+    assert code == 1 and "n" in error and "Reason" in error, error
+
+
+def test_replacement_error_class(tmp_path: Path):
+    """The shorthand has the same failure edge as an explicit constructor."""
+    program = """class Bad(Exception):
+    pass
+
+
+def parse(text: str) -> int raise Bad:
+    return int(text) or raise Bad
+
+
+def main():
+    try:
+        print(parse("7"))
+        print(parse("no"))
+    except Bad:
+        print("caught")
+"""
+    for how in ["Bad", "Bad()"]:
+        assert run(tmp_path, program.replace("or raise Bad", f"or raise {how}")) == (
+            0,
+            "7\ncaught\n",
+            "",
+        )
+    code, _, error = run(tmp_path, program.replace("    pass", "    n: int"))
+    assert code == 1 and "Bad" in error and "n" in error, error
+
+
 def test_ellipsis_statement(tmp_path: Path):
     """An ellipsis stands for an empty statement, not a value."""
     program = "def main():\n    ...\n    print(1)\n"
