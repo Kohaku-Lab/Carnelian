@@ -122,8 +122,7 @@ pub fn visit_stmt(line: &mut Stmt, visit: &mut impl VisitMut) {
         StmtKind::Yield(value) => visit_expr(value, visit),
         StmtKind::Return(value) => value.iter_mut().for_each(|one| visit_expr(one, visit)),
         StmtKind::Raise { error, cause } => {
-            visit_expr(error, visit);
-            cause.iter_mut().for_each(|one| visit_expr(one, visit));
+            error.iter_mut().chain(cause).for_each(|one| visit_expr(one, visit));
         }
 
         StmtKind::Assign { name, ty, value } => {

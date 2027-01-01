@@ -177,7 +177,7 @@ fn escaping(checker: &Checker, lines: &[Stmt], errors: &mut Cleanup) {
 fn passed_on(how: &Rescue, raises: &[String]) -> Vec<String> {
     match how {
         Rescue::Pass => raises.to_vec(),
-        Rescue::Other(error) => error.ty.key().map(str::to_owned).into_iter().collect(),
+        Rescue::Other(error) => vec![error.name.clone()],
         Rescue::Stop => Vec::new(),
     }
 }

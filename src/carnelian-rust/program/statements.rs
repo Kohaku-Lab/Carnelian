@@ -11,6 +11,22 @@ pub struct Stmt {
     pub span: Span,
 }
 
+/// An error expression and the name used for its static type in the current module.
+#[derive(Clone, Debug)]
+pub struct ErrorValue {
+    pub value: Expr,
+    pub name: String,
+}
+
+/// The cause of a raised value, independent of the error's destination.
+#[derive(Clone, Debug)]
+pub enum Cause {
+    Keep,
+    Caught,
+    Clear,
+    Given(Box<ErrorValue>),
+}
+
 /// What a line does.
 #[derive(Clone, Debug)]
 pub enum StmtKind {
@@ -21,8 +37,8 @@ pub enum StmtKind {
     Yield(Expr),
     /// The error goes away from here. In an `except` it may have the one that came as its cause.
     Raise {
-        error: Expr,
-        has_cause: bool,
+        error: ErrorValue,
+        cause: Cause,
         exit: Exit,
     },
     /// The error that came to an `except` goes on.
@@ -147,7 +163,10 @@ impl Stmt {
             StmtKind::Yield(value)
             | StmtKind::Return(Some(value))
             | StmtKind::Unpack { value, .. } => vec![value],
-            StmtKind::Raise { error, .. } => vec![error],
+            StmtKind::Raise { error, cause: Cause::Given(one), .. } => {
+                vec![&error.value, &one.value]
+            }
+            StmtKind::Raise { error, .. } => vec![&error.value],
             StmtKind::Assert { condition, message, .. } => {
                 std::iter::once(condition).chain(message).collect()
             }

@@ -2,9 +2,9 @@
 
 use crate::check::checker::Checker;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Handler, Role, StmtKind, VarId};
+use crate::program::{Cause, Handler, Role, StmtKind, VarId};
 use crate::source::Span;
-use crate::syntax::tree;
+use crate::syntax::{tree, write_value};
 use crate::types::{said, Type};
 
 /// The name that stands for every error.
@@ -12,8 +12,6 @@ pub const EVERY: &str = "Exception";
 
 /// The error that the lines at hand are for.
 pub struct Caught {
-    /// What the program calls it.
-    pub name: Option<String>,
     /// Which error it is, if it can only be one.
     pub error: Option<String>,
     /// How many `try` there were around these lines.
@@ -223,34 +221,37 @@ impl Checker {
     /// `raise error from cause`, or `raise` alone in an `except`.
     pub fn raised_line(
         &mut self,
-        error: &tree::Expr,
+        error: Option<&tree::Expr>,
         cause: Option<&tree::Expr>,
         span: Span,
     ) -> StmtKind {
-        if matches!(error.kind, tree::ExprKind::None) {
-            return self.raised_again(span);
-        }
-
-        let (error, exit) = self.raising(error);
-        let is_in_handler = self.caught.last().is_some_and(|one| one.tries == self.tries.len());
-
-        let has_cause = match cause.map(|cause| &cause.kind) {
-            None => is_in_handler,
-            Some(tree::ExprKind::None) => false,
-            Some(kind) => {
-                let known = self.caught.last().and_then(|one| one.name.as_ref());
-                let is_it = matches!(kind, tree::ExprKind::Name(name) if Some(name) == known);
-                if !is_it || !is_in_handler {
-                    let message = "only the error that an `except` is for can be the cause";
-                    self.wrong(Kind::Error, cause.map_or(span, |cause| cause.span), message);
-                }
-
-                // It counts as the cause, so that nothing else is said about it.
-                true
-            }
+        let Some(written) = error else { return self.raised_again(span) };
+        let error = self.error_value(written, "raise");
+        let cause = match cause {
+            Some(one) if matches!(one.kind, tree::ExprKind::None) => Cause::Clear,
+            Some(one) => match self.error_value(one, "from") {
+                Some(one) => Cause::Given(Box::new(one)),
+                None => return StmtKind::Pass,
+            },
+            None if !self.caught.is_empty() => Cause::Caught,
+            None => Cause::Keep,
         };
 
-        StmtKind::Raise { error, has_cause, exit }
+        let Some(error) = error else { return StmtKind::Pass };
+        if matches!(cause, Cause::Given(_) | Cause::Clear)
+            && matches!(error.value.ty, Type::Rust(_))
+        {
+            let value = write_value(written);
+            let why = format!("`{}` comes from Rust and cannot yet carry a cause", error.name);
+            let other = format!("raise Mine(\"…\") from {value}");
+            let wrong = Diagnostic::new(Kind::Type, span, why);
+            self.found.push(
+                wrong.or("use it as the cause", other).or("omit `from`", format!("raise {value}")),
+            );
+        }
+
+        let exit = self.raised_exit(&error);
+        StmtKind::Raise { error, cause, exit }
     }
 
     /// `raise`, which lets the same error go on.

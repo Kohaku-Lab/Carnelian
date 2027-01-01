@@ -140,11 +140,7 @@ impl Checker {
 
         match how {
             Rescue::Pass => raises.iter().for_each(|error| self.goes_on(error, span)),
-            Rescue::Other(error) => {
-                if let Some(name) = error.ty.key() {
-                    self.goes_on(name, span);
-                }
-            }
+            Rescue::Other(error) => self.goes_on(&error.name, span),
             Rescue::Stop => {}
         }
     }
@@ -169,7 +165,6 @@ impl Checker {
 
             let is_one = handler.errors.len() == 1 && handler.errors[0].text != EVERY;
             checker.caught.push(Caught {
-                name: handler.name.as_ref().map(|name| name.text.clone()),
                 error: errors.first().filter(|_| is_one).cloned(),
                 tries: checker.tries.len(),
             });

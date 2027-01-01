@@ -11,6 +11,15 @@ pub use methods::{
 /// The errors of the language.
 pub const ERRORS: [&str; 2] = ["IoError", "ParseError"];
 
+/// The Rust representation of a built-in error.
+pub fn error_path(name: &str) -> Option<&'static str> {
+    match name {
+        "IoError" => Some("std::io::Error"),
+        "ParseError" => Some("crn::ParseError"),
+        _ => None,
+    }
+}
+
 /// The errors of Python that one of a program may be a kind of, as those below them act the same.
 pub const PYTHON_ERRORS: [&str; 4] = ["ValueError", "TypeError", "IndexError", "RuntimeError"];
 

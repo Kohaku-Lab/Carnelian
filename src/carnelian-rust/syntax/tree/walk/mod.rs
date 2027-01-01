@@ -31,6 +31,7 @@ impl Expr {
             }
 
             ExprKind::Attribute { of, .. } => vec![of],
+
             ExprKind::Binary { left, right, .. } | ExprKind::Logic { left, right, .. } => {
                 vec![left, right]
             }
@@ -140,7 +141,7 @@ impl Stmt {
             StmtKind::Pass | StmtKind::Break | StmtKind::Continue | StmtKind::Rust(_) => vec![],
             StmtKind::Return(value) => value.iter().collect(),
             StmtKind::Yield(value) => vec![value],
-            StmtKind::Raise { error, cause } => std::iter::once(error).chain(cause).collect(),
+            StmtKind::Raise { error, cause } => error.iter().chain(cause).collect(),
             StmtKind::Assign { value, .. } | StmtKind::Value(value) | StmtKind::Delete(value) => {
                 vec![value]
             }

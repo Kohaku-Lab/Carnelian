@@ -70,16 +70,22 @@ fn edges(causes: &mut Causes, body: &Body, lines: &[Line]) {
         for below in line.step.below() {
             edges(causes, body, below);
         }
+
         let Step::Call { does: Does::Because, args, .. } = &line.step else { continue };
         let Type::Class(name, _) = &body.slots[args[0]].ty else { continue };
 
-        let cause = &body.slots[args[1]];
+        let Some(&cause) = args.get(1) else {
+            causes.cleared.insert(name.path.clone());
+            continue;
+        };
+
+        causes.caused.insert(name.path.clone());
+        let cause = &body.slots[cause];
         let names: Vec<String> = match &cause.kind {
             Kind::Error(names) => names.clone(),
             _ => cause.ty.key().map(str::to_owned).into_iter().collect(),
         };
 
-        causes.caused.insert(name.path.clone());
         causes.edges.entry(name.path.clone()).or_default().extend(names);
     }
 }

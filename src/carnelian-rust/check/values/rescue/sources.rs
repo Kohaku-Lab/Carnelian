@@ -34,10 +34,7 @@ impl Checker {
                 (Rescue::Pass, Exit::Try(self.start_try(vec![], true, false)))
             }
             tree::Rescue::Pass => (Rescue::Pass, Exit::Caller),
-            tree::Rescue::Other(error) => {
-                let (error, exit) = self.other_error(error);
-                (Rescue::Other(Box::new(error)), exit)
-            }
+            tree::Rescue::Other(error) => self.other_error(error),
             tree::Rescue::Stop => (Rescue::Stop, Exit::Caller),
         }
     }

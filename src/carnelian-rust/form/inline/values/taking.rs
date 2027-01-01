@@ -57,9 +57,12 @@ pub fn takes_any(value: &Expr, names: &HashMap<String, usize>) -> bool {
         Expr::Borrow(_) | Expr::BorrowMut(_) | Expr::Deref(_) | Expr::Format { .. } => false,
         Expr::Field { of, .. } => !matches!(&**of, Expr::Name(_)) && takes(of),
 
-        Expr::Method { on, args, .. } => {
-            (!matches!(&**on, Expr::Name(_)) && takes(on)) || args.iter().any(takes)
+        Expr::Method { on, name, args } => {
+            let may_take = itself(value, When::Early) == Does::Acts && !is_opening(name);
+            let check = may_take || !matches!(&**on, Expr::Name(_));
+            (check && takes(on)) || args.iter().any(takes)
         }
+
         Expr::Written(parts) => parts.iter().enumerate().any(|(at, part)| {
             let behind = parts.get(at + 1).and_then(|part| part.as_ref().ok());
             let is_looked_at = behind.is_some_and(|text| text.starts_with('.'));

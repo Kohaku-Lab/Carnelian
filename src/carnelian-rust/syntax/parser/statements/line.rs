@@ -4,7 +4,7 @@ use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::source::Span;
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
-use crate::syntax::tree::{Expr, ExprKind, Op, Stmt, StmtKind, Target};
+use crate::syntax::tree::{Expr, Op, Stmt, StmtKind, Target};
 use crate::syntax::write_value;
 
 impl Parser {
@@ -95,11 +95,10 @@ impl Parser {
     /// Reads the error and optional `from` cause behind `raise`.
     fn raised(&mut self) -> Parsed<StmtKind> {
         if self.here().kind == Kind::Newline {
-            let error = Expr { kind: ExprKind::None, span: self.behind() };
-            return Ok(StmtKind::Raise { error, cause: None });
+            return Ok(StmtKind::Raise { error: None, cause: None });
         }
 
-        let error = self.value()?;
+        let error = Some(self.value()?);
         let cause = self.eat_word("from").then(|| self.value()).transpose()?;
         Ok(StmtKind::Raise { error, cause })
     }

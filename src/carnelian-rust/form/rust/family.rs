@@ -116,6 +116,9 @@ pub struct ErrorFamily {
     pub is_copied: bool,
     /// Whether it gets a cause anywhere in the project.
     pub is_caused: bool,
+    /// Whether a cause can be supplied through a parent or explicitly cleared.
+    pub through_parent: bool,
+    pub clears: bool,
     /// Whether Python has it, in a project of which Python has something.
     pub in_python: Option<bool>,
     /// How one in the place of another gives its `repr`, in a project where somebody asks for that.

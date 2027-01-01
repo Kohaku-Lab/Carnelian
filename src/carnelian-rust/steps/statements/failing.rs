@@ -1,6 +1,6 @@
 //! Errors: where they go, and what happens on the way.
 
-use crate::program::{Exit, Expr, ExprKind, Handler, Rescue, Spec, Try};
+use crate::program::{Cause, ErrorValue, Exit, Expr, ExprKind, Handler, Rescue, Spec, Try};
 use crate::steps::values::{gives_own, lent_by};
 use crate::steps::writer::Writer;
 use crate::steps::{Caught, Does, Kind, Make, Slot, Step, Way};
@@ -45,27 +45,68 @@ impl Writer {
             Rescue::Pass => writer.leave(Way::Failed(exit), Some(error)),
             Rescue::Stop => writer.leave(Way::Stop, Some(error)),
             Rescue::Other(other) => {
-                let other = writer.error(other, Some(error));
+                let other = writer.error(other, &Cause::Caught, Some(error));
                 writer.leave(Way::Failed(exit), Some(other));
             }
         });
         self.push(Step::Try { into, does, args, error, failed });
     }
 
-    /// An error of the program, with the one that led to it.
-    fn error(&mut self, error: &Expr, cause: Option<Slot>) -> Slot {
-        let made = self.value(error);
-        match cause {
-            Some(cause) => self.call(Does::Because, vec![made, cause], error.ty.clone()),
-            None => made,
+    /// Another stable name for an error, without losing the binding that checks for changes.
+    pub(in crate::steps) fn note_error_name(&mut self, var: Slot, of: Slot) {
+        for (caught, names) in &mut self.caught {
+            if of == *caught || names.contains(&of) {
+                names.push(var);
+                return;
+            }
         }
     }
 
+    /// Whether a value is another name for the caught error at this exit.
+    fn same_error(&self, made: Slot, caught: Slot) -> bool {
+        made == caught
+            || self
+                .caught
+                .last()
+                .is_some_and(|(slot, names)| *slot == caught && names.contains(&made))
+    }
+
+    /// An error of the program, with the one that led to it.
+    fn error(&mut self, error: &ErrorValue, cause: &Cause, caught: Option<Slot>) -> Slot {
+        let made = self.error_slot(error);
+        let ty = &error.value.ty;
+
+        let args = match cause {
+            Cause::Caught if !matches!(ty, Type::Rust(_)) => {
+                let Some(one) = caught.filter(|one| !self.same_error(made, *one)) else {
+                    return made;
+                };
+                vec![made, one]
+            }
+            Cause::Given(value) => vec![made, self.error_slot(value)],
+            Cause::Clear => vec![made],
+            _ => return made,
+        };
+
+        self.call(Does::Because, args, ty.clone())
+    }
+
+    /// An owned error, with the local name for a Rust value whose type has no class name.
+    fn error_slot(&mut self, error: &ErrorValue) -> Slot {
+        let made = self.value(&error.value);
+        if !matches!(error.value.ty, Type::Rust(_)) {
+            return made;
+        }
+
+        let slot = self.hands_over(made);
+        self.slots[slot].kind = Kind::Error(vec![error.name.clone()]);
+        slot
+    }
+
     /// `raise error`.
-    pub fn raises(&mut self, error: &Expr, has_cause: bool, exit: Exit) {
-        let cause = self.caught.last().copied().filter(|_| has_cause);
-        let error = self.error(error, cause);
-        self.leave(Way::Failed(exit), Some(error));
+    pub fn raises(&mut self, error: &ErrorValue, cause: &Cause, exit: Exit) {
+        let raised = self.error(error, cause, self.caught.last().map(|(slot, _)| *slot));
+        self.leave(Way::Failed(exit), Some(raised));
     }
 
     /// The two sides of a fallback write the same result, as in a `try` with one `except`.
@@ -124,26 +165,27 @@ impl Writer {
         let into = self.slot_of(Type::None, Kind::Error(handler.errors.clone()), false);
 
         let body = self.block(|writer| {
-            writer.caught.push(into);
-            match handler.var {
+            let current = match handler.var {
                 Some((var, true)) => {
                     let ty = writer.slots[var].ty.clone();
                     let said = writer.call(Does::Says, vec![into], ty);
                     writer.name(var, said);
+                    into
                 }
 
                 Some((var, false)) if matches!(writer.slots[var].ty, Type::Rust(_)) => {
                     writer.holds(into, var);
+                    into
                 }
                 // What the program changes in its error goes on with it.
                 Some((var, false)) => {
                     writer.name(var, into);
-                    writer.caught.pop();
-                    writer.caught.push(var);
+                    var
                 }
-                None => {}
-            }
+                None => into,
+            };
 
+            writer.caught.push((current, Vec::new()));
             writer.lines(&handler.body);
             writer.caught.pop();
         });

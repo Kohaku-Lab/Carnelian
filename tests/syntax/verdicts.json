@@ -1724,6 +1724,15 @@
       "output": "same"
     },
     {
+      "id": "Raise.named_error",
+      "node": "Raise",
+      "field": "exc",
+      "shape": "raise an error kept under a name",
+      "code": "class Bad(Exception):\n    pass\n\ndef main():\n    error = Bad(\"bad\")\n    try:\n        raise error\n    except Bad as caught:\n        print(caught)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
       "id": "Raise.builtin_valueerror",
       "node": "Raise",
       "field": "exc",

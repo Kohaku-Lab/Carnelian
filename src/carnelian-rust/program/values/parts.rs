@@ -1,6 +1,6 @@
 //! What stands in values: functions without a name, what happens to an error, and the pieces of a text.
 
-use crate::program::{Expr, Lent, Stmt, VarId};
+use crate::program::{ErrorValue, Expr, Lent, Stmt, VarId};
 use crate::types::Type;
 
 /// A function that looks at the variables around it.
@@ -28,7 +28,7 @@ pub enum Rescue {
     /// The error goes to the caller.
     Pass,
     /// This error goes to the caller, with the first one as its cause.
-    Other(Box<Expr>),
+    Other(Box<ErrorValue>),
     /// The program ends.
     Stop,
 }

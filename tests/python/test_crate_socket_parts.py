@@ -19,9 +19,23 @@ def socket_parts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return folder
 
 
-def test_exchange(socket_parts: Path):
+@pytest.mark.parametrize("named", [False, True])
+def test_exchange(socket_parts: Path, named: bool):
     """Axum accepts the worker, and an ignored receiver cannot make a send succeed."""
-    made = to_rust(socket_parts / "main.crn")
+    source = socket_parts / "main.crn"
+    if named:
+        original = "        except NoReaders:\n            raise\n"
+        nested = """        except NoReaders as first:
+            try:
+                raise first
+            except SendError as second:
+                raise second
+"""
+        program = source.read_text(encoding="utf-8")
+        assert original in program
+        source.write_text(program.replace(original, nested), encoding="utf-8")
+
+    made = to_rust(source)
     (socket_parts / "made.rs").write_text(made, encoding="utf-8")
     target = cargo_build(socket_parts, "--offline", "--bins")
     name = "socket-parts.exe" if os.name == "nt" else "socket-parts"
