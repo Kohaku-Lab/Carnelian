@@ -107,12 +107,6 @@ main.crn:40:15: type: `bytes` takes ints from 0 to 255, and this is list[float]
 40 |     d = bytes([1.5])
    |               ^^^^^
 
-main.crn:43:29: type: `i64` is called int here
-   |
-43 | def sizes(a: u8, b: int, c: i64, d: list[u8]):
-   |                             ^^^
-   = write that: int
-
 main.crn:44:13: type: `e` is u8, and this is int
    |
 44 |     e: u8 = b

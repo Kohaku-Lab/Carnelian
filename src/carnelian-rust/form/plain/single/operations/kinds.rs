@@ -18,7 +18,9 @@ impl Plain<'_> {
             (Type::Sized(Size::U64 | Size::Usize), Type::Int) => {
                 self.help(Helper::Count, vec![value, line])
             }
-            (_, Type::Float) => value.cast("f64"),
+            (Type::Int, Type::Sized(Size::I64)) | (Type::Sized(Size::I64), Type::Int) => value,
+            (Type::Float, Type::Sized(Size::F64)) | (Type::Sized(Size::F64), Type::Float) => value,
+            (_, Type::Float | Type::Sized(Size::F64)) => value.cast("f64"),
             (_, Type::Int) => value.cast("i64"),
             (_, Type::Sized(Size::F32)) => value.cast("f32"),
 

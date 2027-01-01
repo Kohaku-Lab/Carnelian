@@ -121,15 +121,20 @@ impl Checker {
         self.converted_argument(target, ty, at.and_then(|i| args.get(i)))
     }
 
+    /// A byte array literal has a known length before the call runs.
+    pub(crate) fn literal_width(&mut self, arg: &Expr, shape: &Shape) {
+        if let (Shape::Array { len, .. }, ExprKind::Bytes(value)) = (shape, &arg.kind) {
+            if value.len() != *len {
+                let why = format!("expected {len} bytes, got {}", value.len());
+                self.wrong(Kind::Type, arg.span, why);
+            }
+        }
+    }
+
     /// Checks the width of character and byte array literals.
     fn literal_arguments(&mut self, args: &[Expr], signature: &Signature) {
         for (arg, (_, shape)) in args.iter().zip(&signature.params) {
-            if let (Shape::Array { len, .. }, ExprKind::Bytes(value)) = (shape, &arg.kind) {
-                if value.len() != *len {
-                    let why = format!("expected {len} bytes, got {}", value.len());
-                    self.wrong(Kind::Type, arg.span, why);
-                }
-            }
+            self.literal_width(arg, shape);
 
             if *shape == Shape::Char
                 && !matches!(&arg.kind, ExprKind::Text(t) if t.chars().count() == 1)

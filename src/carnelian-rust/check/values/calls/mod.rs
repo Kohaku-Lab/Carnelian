@@ -13,4 +13,4 @@ mod sorting;
 
 pub use arguments::Given;
 pub use counts::{many, says_no_type};
-pub use sizes::{as_it_is, kept_in, widened, written_in};
+pub use sizes::{as_it_is, kept_in, stored_numbers, unsigned_word, widened, written_in};

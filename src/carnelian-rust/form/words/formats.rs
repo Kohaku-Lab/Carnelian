@@ -5,7 +5,7 @@ use crate::form::words::shown::or_none;
 use crate::form::words::Words;
 use crate::program::{Op, Spec};
 use crate::types::builtins::Function;
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 /// A formatted hole that already owns its String.
 fn already_text(value: &Expr) -> bool {
@@ -101,10 +101,7 @@ impl Words<'_> {
         match ty {
             Type::Str | Type::Int | Type::BigInt | Type::Distinct(..) => value,
             Type::Bool => self.help(Helper::BoolText, vec![value]),
-            Type::Sized(size)
-                if *size != crate::types::Size::F32
-                    && crate::form::nicer::Nicer::chosen().texts =>
-            {
+            Type::Sized(size) if !size.is_float() && crate::form::nicer::Nicer::chosen().texts => {
                 value
             }
             Type::Maybe(inner) if **inner == Type::Str => or_none(value),
@@ -131,7 +128,7 @@ impl Words<'_> {
             None => self.display(ty, value),
         };
 
-        let number = spec.digits.is_some() || matches!(ty, Type::Int | Type::BigInt);
+        let number = spec.digits.is_some() || matches!(ty.widened(), Type::Int | Type::BigInt);
         let marked = spec.sign.is_some() || spec.alternate || spec.radix.is_some();
         let needs_text = marked || spec.is_grouped || spec.has_zeros && !spec.is_percent;
         if number && spec.radix.is_none() && spec.exponent.is_none() && needs_text {
@@ -160,7 +157,7 @@ impl Words<'_> {
             return (value, String::new());
         }
 
-        let right = ty.is_number() && !spec.repr;
+        let right = ty.widened().is_number() && !spec.repr;
         let align = spec.align.unwrap_or(if right { '>' } else { '<' });
         let fill = spec.fill.map_or_else(String::new, String::from);
         let literal = if width.is_none() { spec.width.to_string() } else { String::new() };
@@ -174,10 +171,20 @@ impl Words<'_> {
             Some('o') => 8,
             _ => 16,
         };
-        let digits = if *ty == Type::BigInt {
-            value.method("to_str_radix", vec![Expr::Int(base)])
-        } else {
-            self.help(Helper::Radix, vec![value, Expr::Int(base)])
+
+        let digits = match ty {
+            Type::BigInt => value.method("to_str_radix", vec![Expr::Int(base)]),
+            Type::Sized(Size::U64 | Size::Usize) => {
+                let field = match base {
+                    2 => "{:b}",
+                    8 => "{:o}",
+                    _ => "{:x}",
+                };
+                Expr::Format { prints: false, template: field.into(), args: vec![value] }
+            }
+
+            Type::Sized(_) => self.help(Helper::Radix, vec![value.cast("i64"), Expr::Int(base)]),
+            _ => self.help(Helper::Radix, vec![value, Expr::Int(base)]),
         };
 
         match code {

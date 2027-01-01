@@ -210,6 +210,9 @@ impl Checker {
         }
 
         if let tree::ExprKind::Name(word) = &of.kind {
+            if let Some(result) = self.numeric_function(word, name, written) {
+                return Some(result);
+            }
             if name.text == "fromkeys" && self.builtin_named(word) == Some(Function::Dict) {
                 return Some(self.dict_from_keys(written));
             }

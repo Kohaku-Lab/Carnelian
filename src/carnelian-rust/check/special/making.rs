@@ -9,8 +9,10 @@ use crate::types::Type;
 /// An initial value of a field for a diagnostic.
 fn example(ty: &Type) -> &'static str {
     match ty {
+        Type::Sized(size) if size.is_float() => "0.0",
         Type::Int | Type::Sized(_) => "0",
         Type::Float => "0.0",
+
         Type::Bool => "False",
         Type::Str => "\"\"",
         Type::Bytes => "b\"\"",

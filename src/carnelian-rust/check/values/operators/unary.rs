@@ -27,7 +27,7 @@ impl Checker {
         }
 
         let target = wanted.filter(|ty| {
-            matches!(ty, Type::Sized(Size::F32))
+            matches!(ty, Type::Sized(Size::F32 | Size::F64))
                 || op != Unary::Negative && matches!(ty, Type::BigInt)
         });
         let inner = self.value_as(inner, target);
@@ -43,7 +43,9 @@ impl Checker {
 
         match op {
             Unary::Invert => self.inverted(widened(inner), span),
-            Unary::Positive if inner.ty == Type::Sized(Size::F32) => (inner.kind, inner.ty),
+            Unary::Positive if matches!(inner.ty, Type::Sized(size) if size.is_float()) => {
+                (inner.kind, inner.ty)
+            }
             Unary::Positive => {
                 let inner = self.number(widened(inner), "+");
                 (inner.kind, inner.ty)
@@ -54,8 +56,9 @@ impl Checker {
 
     /// Negates a number or takes the operand of a Rust negation.
     fn negated(&mut self, inner: Expr, span: Span) -> (ExprKind, Type) {
-        if inner.ty == Type::Sized(Size::F32) {
-            return (ExprKind::Negate(Box::new(inner)), Type::Sized(Size::F32));
+        if matches!(inner.ty, Type::Sized(size) if size.is_float()) {
+            let ty = inner.ty.clone();
+            return (ExprKind::Negate(Box::new(inner)), ty);
         }
         if matches!(inner.ty, Type::Rust(_)) {
             if let Some(ty) = self.rust_negative(&inner.ty) {
@@ -63,6 +66,7 @@ impl Checker {
                 return (ExprKind::Negate(Box::new(inner)), ty);
             }
         }
+
         let inner = self.number(inner, "-");
         let ty = inner.ty.clone();
         (ExprKind::Negate(Box::new(inner)), ty)

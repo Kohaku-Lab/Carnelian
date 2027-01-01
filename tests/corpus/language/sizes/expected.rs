@@ -97,10 +97,8 @@ pub fn tenth() -> f32 {
 }
 
 pub fn main() {
-    let small: i64 = SMALL as i64;
     let bytes: crn::Shared<Vec<u8>> = BYTES.with(|one| (**one).clone());
-    let lowest: i64 = LOWEST as i64;
-    println!("{} {} {} {} {}", small, crn::repr(&bytes), lowest, crn::repr(&MAYBE), crn::repr(&FIRST));
+    println!("{} {} {} {} {}", SMALL, crn::repr(&bytes), LOWEST, crn::repr(&MAYBE), crn::repr(&FIRST));
     let other_tenth: f64 = TENTH as f64;
     let holds: bool = WIDE == TENTH as f64;
     println!("{} {} {} {} {}", crn::float_text(other_tenth), crn::float_text(WIDE), crn::bool_text(holds), crn::bool_text(tenth() == TENTH), crn::bool_text(AGAIN == TENTH));
@@ -114,13 +112,13 @@ pub fn main() {
     println!("{} {} {} {}", crn::float_text(whole), crn::float_text(SUM), crn::bool_text(holds), crn::bool_text((MOST as f64) > 3.3e38));
     for state in [StateRef::from(State::new(7_i64, crn::fit::<u16>(80, 54))), StateRef::from(State::new(1_i64, crn::fit::<u16>(443, 54)))].iter() {
         let state = state.borrow();
-        let bit_count: i64 = crn::count(state.bits, 55);
+        let bits: u64 = state.bits;
         let ratio: f64 = state.ratio as f64;
-        let step: i64 = state.step as i64;
+        let step: i8 = state.step;
         let limit: Option<u64> = state.limit;
-        let port: i64 = state.port as i64;
+        let port: u16 = state.port;
         let parts: &crn::Shared<Vec<u8>> = &state.parts;
-        println!("{} {} {} {} {} {}", bit_count, crn::float_text(ratio), step, crn::repr(&limit), port, crn::repr(parts));
+        println!("{} {} {} {} {} {}", bits, crn::float_text(ratio), step, crn::repr(&limit), port, crn::repr(parts));
     }
 }
 
@@ -188,14 +186,6 @@ mod crn {
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
-    }
-
-    /// The count as an int, or a stop that names the line when it does not fit into one.
-    pub fn count<T: TryInto<i64> + Copy + std::fmt::Display>(count: T, line: u32) -> i64 {
-        match count.try_into() {
-            Ok(number) => number,
-            Err(_) => panic!("main.crn:{line}: {count} does not fit into int"),
-        }
     }
 
     /// The first value that no other comes before, or a stop that names the line when there is none.

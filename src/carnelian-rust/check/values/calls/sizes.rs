@@ -26,7 +26,11 @@ impl Checker {
             return self.not_called(args);
         };
 
-        let value = self.value(value);
+        let value = as_it_is(self.value(value));
+        if value.ty == Type::Sized(size) {
+            return (value.kind, value.ty);
+        }
+        let value = widened(value);
         let fits = value.ty == Type::Int || size.is_float() && value.ty == Type::Float;
         if !fits && value.ty != Type::Broken {
             let takes = if size.is_float() { "an int or a float" } else { "an int" };
@@ -131,7 +135,8 @@ impl Checker {
 /// A number that is known, as a value of this size keeps it. Nothing, if it does not fit.
 pub fn kept_in(number: &ExprKind, size: Size) -> Option<ExprKind> {
     let of_float = |number: f64| {
-        let kept = ExprKind::Float(f64::from(number as f32));
+        let stored = if size == Size::F32 { f64::from(number as f32) } else { number };
+        let kept = ExprKind::Float(stored);
         size.holds_float(number).then_some(kept)
     };
     match number {
@@ -151,6 +156,24 @@ pub fn widened(value: Expr) -> Expr {
 
     let span = value.span;
     Expr { kind: ExprKind::Widened(Box::new(value)), ty, span }
+}
+
+/// Display retains the stored integer, even when it exceeds a signed word.
+pub fn stored_numbers(value: Expr) -> Expr {
+    if value.ty == Type::Int {
+        as_it_is(value)
+    } else {
+        value
+    }
+}
+
+/// A width that would lose its high bit on the way to storage.
+pub fn unsigned_word(value: &Expr) -> Option<Size> {
+    let ExprKind::Widened(inner) = &value.kind else { return None };
+    match inner.ty {
+        Type::Sized(size @ (Size::U64 | Size::Usize)) => Some(size),
+        _ => None,
+    }
 }
 
 /// The same place, without having been read as an int or a float.

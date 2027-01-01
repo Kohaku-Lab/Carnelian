@@ -75,7 +75,7 @@ impl Checker {
                 }
 
                 let value = self.value(&arg.value);
-                let value = self.as_text(value);
+                let value = self.as_text(crate::check::values::stored_numbers(value));
                 self.need_text(&value);
                 values.push(value);
                 continue;
