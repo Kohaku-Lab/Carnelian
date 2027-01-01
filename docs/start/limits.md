@@ -55,6 +55,9 @@ Carnelian itself has no such limit, and neither has an enum that holds its own k
 value takes stack for each level, as in Rust. Past about 14,000 levels on Windows, and 85,000 on Linux, the program can crash.
 For something that deep, keep the parts in one list, and let them name each other by their index.
 
+Errors can be deep, too, when each one is raised `from` the one before. With 1,500 of them or more, giving the last one to Python
+can end the whole Python process, and no `except` catches that. Raise a new error without `from` in a loop that goes on that long.
+
 ## Rust crates
 
 **Expect to work around something when you use a crate for the first time.** We wrote three sets of five small programs, with crates
