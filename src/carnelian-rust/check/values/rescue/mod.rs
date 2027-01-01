@@ -1,12 +1,15 @@
 //! What happens when a value cannot be had: `or raise`, `or stop`, and calls that say neither.
 
+mod going_on;
 mod sources;
+
+pub use going_on::may_raise_more;
 
 use crate::check::checker::Checker;
 use crate::check::declarations::{GIVEN, LEFT};
 use crate::check::failing::CallbackIssue;
 use crate::check::values::fitting::known;
-use crate::diagnostics::{Diagnostic, Kind};
+use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::imports::{Shape, UNIT_ERROR};
 use crate::program::{Exit, Expr, ExprKind, Failing, Rescue};
 use crate::source::Span;
@@ -190,30 +193,6 @@ impl Checker {
         })
     }
 
-    /// Says that nothing is said about a call that may fail.
-    fn not_handled(&mut self, call: &Expr, raises: &[String], written: &str) {
-        let message =
-            format!("this may raise {}, and nothing says what happens then", list(raises));
-
-        // Before the `as` of a `with` it stands in brackets.
-        let is_held = call.span == self.with_value;
-        let write = |how: &str| match is_held {
-            true => format!("({written} or {how})"),
-            false => format!("{written} or {how}"),
-        };
-
-        let mut wrong = Diagnostic::new(Kind::Error, call.span, message)
-            .or("pass it on to the caller", write("raise"));
-        if raises.iter().all(|error| self.raises.iter().any(|one| self.covers(one, error))) {
-            wrong = wrong.edit(call.span, format!("({written} or raise)"));
-        }
-        let wrong = wrong
-            .or("raise an error of your own", write("raise SomeError(...)"))
-            .or("end the program there", write("stop"))
-            .edit(call.span, format!("({written} or stop)"));
-        self.found.push(wrong);
-    }
-
     /// Checks that the function says it may raise `error`.
     pub fn goes_on(&mut self, error: &str, span: Span) {
         if let Some(declared) = self.raises.iter().find(|one| self.covers(one, error)).cloned() {
@@ -236,8 +215,9 @@ impl Checker {
         let message =
             format!("`{}` goes to the caller, and the function does not say so", said(error));
         let wrong = Diagnostic::new(Kind::Error, span, message);
-        self.found
-            .push(wrong.or("say so in its first line", format!("raise {}", raises.join(", "))));
+        let wrong = wrong.or("say so in its first line", format!("raise {}", raises.join(", ")));
+        let edit = self.also_raises(&[error.to_owned()]);
+        self.found.push(wrong.edit(edit.map(|changes| Edit { changes, keeps: true })));
     }
 
     /// The error behind a `raise`, and where it goes.

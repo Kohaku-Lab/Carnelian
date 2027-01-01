@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use crate::diagnostics::edit::Edit;
 use crate::source::{SourceFile, Span};
 
 /// The sort of mistake.
@@ -42,7 +43,7 @@ pub struct Repair {
     pub means: String,
     pub write: String,
     /// A complete change to the source, when the repair needs no more decisions.
-    pub edit: Option<(Span, String)>,
+    pub edit: Option<Edit>,
 }
 
 /// One mistake in a program.
@@ -70,10 +71,20 @@ impl Diagnostic {
     }
 
     /// Attach a concrete edit to the last suggestion.
-    pub fn edit(mut self, span: Span, replacement: impl Into<String>) -> Self {
+    pub fn edit(mut self, edit: impl Into<Option<Edit>>) -> Self {
         if let Some(last) = self.repairs.last_mut() {
-            last.edit = Some((span, replacement.into()));
+            last.edit = edit.into();
         }
         self
+    }
+
+    /// The same with one change, after which the program is what it was in Python.
+    pub fn same(self, span: Span, text: impl Into<String>) -> Self {
+        self.edit(Edit { changes: vec![(span, text.into())], keeps: true })
+    }
+
+    /// The same with one change that somebody has to choose.
+    pub fn other(self, span: Span, text: impl Into<String>) -> Self {
+        self.edit(Edit { changes: vec![(span, text.into())], keeps: false })
     }
 }

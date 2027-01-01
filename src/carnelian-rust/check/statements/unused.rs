@@ -3,6 +3,7 @@
 use crate::check::checker::Checker;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind, StmtKind};
+use crate::source::Span;
 use crate::syntax::tree::{self, Comparison, ExprKind as Written};
 use crate::syntax::write_value;
 use crate::types::Type;
@@ -55,7 +56,8 @@ impl Checker {
             wrong = wrong.or("keep the result", format!("{name} = {source}"));
         }
 
-        wrong.or("or drop it on purpose", format!("_ = {source}"))
+        let start = Span::new(written.span.start, written.span.start);
+        wrong.or("or drop it on purpose", format!("_ = {source}")).same(start, "_ = ")
     }
 }
 

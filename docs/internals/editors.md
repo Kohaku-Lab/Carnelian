@@ -10,7 +10,9 @@ One thread reads messages and another one takes them. The files are checked when
 wait for a check of each letter. Then every open file is checked, because a change in one can be a mistake in
 another. A check sees the text of each open file and the disk for the rest (`opened` in `cargo/near.rs`).
 
-A file is checked as `carnelian check` does it. The repairs stand under the message, a line for each. Lines count from 0 and
+A file is checked as `carnelian check` does it. The repairs stand under the message, a line for each. Those
+with an edit are quick fixes, as long as the file can still be read with them, and one that keeps the meaning is the preferred
+one. Lines count from 0 and
 columns in units of UTF-16, as the protocol has it (`serve/places.rs`). If the compiler panics, the file keeps the mistakes it
 had, and the server goes on.
 

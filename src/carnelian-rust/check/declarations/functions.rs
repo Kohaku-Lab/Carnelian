@@ -3,6 +3,7 @@
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::open::is_only_lent;
 use crate::check::flow::{entered, mentions, State};
+use crate::check::values::may_raise_more;
 use crate::diagnostics::Kind;
 use crate::program::{Function, MethodKind, Mode, Role, Stmt, VarId};
 use crate::source::Span;
@@ -194,6 +195,7 @@ impl Checker {
         self.view = head.view;
 
         self.raises = head.raises.clone();
+        self.first_line = may_raise_more(function, self.is_in_test);
         self.prepare_producer(function, &head.gives);
         self.mentions = mentions(&function.body);
         self.entered = entered(&function.body);

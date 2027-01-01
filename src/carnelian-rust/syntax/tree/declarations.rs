@@ -215,6 +215,8 @@ pub struct Function {
     pub gives: Option<TypeName>,
     /// The errors after `raises`.
     pub raises: Vec<Name>,
+    /// The place behind the last of this, before the `:`.
+    pub end: Span,
     /// The text that says what it does.
     pub doc: Option<String>,
     pub body: Vec<Stmt>,

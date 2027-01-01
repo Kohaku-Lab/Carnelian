@@ -161,6 +161,7 @@ fn factory(name: Name, param: &Param, value: &Expr, open: &[Generic]) -> Functio
         method_kind: Default::default(),
         receiver: None,
 
+        end: value.span,
         doc: None,
         exported: None,
         releases: None,

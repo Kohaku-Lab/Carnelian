@@ -2,13 +2,17 @@
 
 use crate::check::declarations::shaped::ABOVE;
 use crate::check::near::{without_near_paths, BUILTIN};
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Diagnostic, Edit};
 use crate::program::CopiedSpan;
 
 /// Puts mistakes in their order. The lines of a class above stand in the ones below it, too, where its names
 /// begin with `above.`: these are said as they were written, and once.
 pub fn plainly(found: &mut Vec<Diagnostic>, copied: &[CopiedSpan], own_name: &str) {
     for one in found.iter_mut() {
+        for repair in &mut one.repairs {
+            repair.edit = repair.edit.take().and_then(|edit| here(edit, copied, own_name));
+        }
+
         if let Some(entry) = copied.iter().find(|entry| entry.resolve(one.span).is_some()) {
             if let Some((source, orig)) = entry.resolve(one.span) {
                 if source.name == own_name {
@@ -28,6 +32,19 @@ pub fn plainly(found: &mut Vec<Diagnostic>, copied: &[CopiedSpan], own_name: &st
     }
     found.sort_by_key(|one| one.span.start);
     found.dedup_by(|one, first| one.span == first.span && one.message == first.message);
+}
+
+/// An edit at the places where its lines were written, or none if that is another file.
+fn here(mut edit: Edit, copied: &[CopiedSpan], own_name: &str) -> Option<Edit> {
+    for (span, _) in &mut edit.changes {
+        if let Some((source, original)) = copied.iter().find_map(|entry| entry.resolve(*span)) {
+            if source.name != own_name {
+                return None;
+            }
+            *span = original;
+        }
+    }
+    Some(edit)
 }
 
 /// Removes `above.` and `above.0.` prefixes from a diagnostic text.

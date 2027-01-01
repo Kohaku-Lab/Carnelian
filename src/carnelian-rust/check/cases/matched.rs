@@ -4,7 +4,7 @@ use crate::check::cases::coverage::{is_reached, left_out, Variants};
 use crate::check::cases::parts::Found;
 use crate::check::checker::{Checker, Head};
 use crate::check::flow::{given_everywhere, State};
-use crate::diagnostics::{Diagnostic, Kind};
+use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::program::{Arm, Case, Expr, ExprKind, Role, Stmt, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree;
@@ -56,7 +56,8 @@ impl Checker {
         self.meet(ends);
 
         if is_right {
-            self.is_complete(&subject, &made, asked.span);
+            let edit = self.case_below(arms);
+            self.is_complete(&subject, &made, asked.span, edit);
         }
         lines.push(StmtKind::Match { subject, arms: made });
         lines
@@ -206,7 +207,7 @@ impl Checker {
     }
 
     /// Checks that there is a case for every value.
-    fn is_complete(&mut self, subject: &Expr, arms: &[Arm], span: Span) {
+    fn is_complete(&mut self, subject: &Expr, arms: &[Arm], span: Span, edit: Option<Edit>) {
         let taken = arms.iter().filter(|arm| arm.guard.is_none()).map(|arm| &arm.case);
         if subject.ty == Type::Broken || subject.ty == Type::None {
             return;
@@ -224,7 +225,21 @@ impl Checker {
         if left != "_" {
             wrong = wrong.or("say what happens then", format!("case {left}:"));
         }
-        self.found.push(wrong.or("say what happens in every other case", "case _:"));
+        self.found.push(wrong.or("say what happens in every other case", "case _:").edit(edit));
+    }
+
+    /// A case below the others in which nothing happens, as in Python without one.
+    fn case_below(&self, arms: &[tree::Arm]) -> Option<Edit> {
+        let last = arms.last()?;
+        let text = &self.own_source.text;
+        let before = text.get(..last.case.span.start)?;
+        let line = &before[before.rfind('\n').map_or(0, |at| at + 1)..];
+        let space = &line[..line.len() - line.trim_start().len()];
+
+        let end = last.body.last()?.span.end;
+        let end = end + text.get(end..)?.find(['\r', '\n']).unwrap_or(text.len() - end);
+        let case = format!("\n{space}case _:\n{space}    pass");
+        Some(Edit { changes: vec![(Span::new(end, end), case)], keeps: true })
     }
 }
 
