@@ -28,20 +28,23 @@ main.crn:25:24: type: this async call needs `await`
    |                        ^^^^^^^^
    = wait for it: await later(1)
 
-main.crn:28:11: type: async function `direct` calls itself
+main.crn:28:11: type: recursive `async def` (`direct`) is not supported yet
    |
 28 | async def direct() -> int:
    |           ^^^^^^
+   = rewrite as a loop: while ...:
 
-main.crn:32:11: type: async function `left` calls itself
+main.crn:32:11: type: recursive `async def` (`left`) is not supported yet
    |
 32 | async def left() -> int:
    |           ^^^^
+   = rewrite as a loop: while ...:
 
-main.crn:41:15: type: async function `cycle` calls itself
+main.crn:41:15: type: recursive `async def` (`cycle`) is not supported yet
    |
 41 |     async def cycle(self) -> int:
    |               ^^^^^
+   = rewrite as a loop: while ...:
 
 main.crn:46:12: type: `later` is async and cannot be used as a callback
    |

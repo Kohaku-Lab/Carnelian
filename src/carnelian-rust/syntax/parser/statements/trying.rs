@@ -38,7 +38,12 @@ impl Parser {
         if self.is_mark(":") {
             let message = "`except` says which errors it is for";
             let wrong = Diagnostic::new(Wrong::Syntax, self.behind(), message);
-            return self.fail(wrong.or("name them", "except IoError as error:"));
+            return self.fail(wrong.or("catch any error with", "except Exception:"));
+        }
+        if self.is_mark("*") {
+            let message = "exception groups with `except*` are not supported yet";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+            return self.fail(wrong.or("catch an error with", "except Exception as error:"));
         }
 
         let errors = match self.eat_mark("(") {

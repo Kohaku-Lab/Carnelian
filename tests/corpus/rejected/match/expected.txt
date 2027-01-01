@@ -101,6 +101,7 @@ main.crn:112:17: type: `text` is str, and this is int
     |
 112 |         case 1: 1
     |                 ^
+    = use another name, or give the wider type: text: str | int = ...
 
 main.crn:119:14: type: the tuple holds 2 values, and needs a case for each
     |

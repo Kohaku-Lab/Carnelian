@@ -59,6 +59,12 @@ impl Parser {
             return self.function_type();
         }
 
+        if let Kind::Text(inner) = self.here().kind.clone() {
+            let message = "types need no quotes; forward class names work directly";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+            return self.fail(wrong.or("write the type directly", inner));
+        }
+
         // `any`, `view` and `own` may be names, so only a name behind one makes it this word.
         let is_before_name = |parser: &Self| matches!(&parser.tokens[parser.at + 1].kind, Kind::Word(word) if word != "and");
         let is_view = self.is_word("view") && is_before_name(self);
@@ -200,19 +206,42 @@ impl Parser {
             return Ok(Vec::new());
         }
 
-        let all = self.list("]", |parser| {
-            let name = parser.name("the type")?;
-            let mut bounds = Vec::new();
-            if parser.eat_mark(":") {
-                bounds.push(parser.type_name()?);
-                while parser.eat_word("and") {
-                    bounds.push(parser.type_name()?);
-                }
-            }
-
-            Ok(Generic { name, bounds })
-        })?;
+        let all = self.list("]", Self::generic_param)?;
         self.need("]", "after the types in brackets")?;
         Ok(all)
+    }
+
+    /// Reads one type parameter inside `[...]`, reporting unsupported Python forms clearly.
+    fn generic_param(&mut self) -> Parsed<Generic> {
+        if self.is_mark("**") {
+            return self.fail_here("parameter packs like `[**P]` are not supported yet");
+        }
+        if self.is_mark("*") {
+            return self.fail_here("type variable tuples like `[*Ts]` are not supported yet");
+        }
+
+        let name = self.name("the type")?;
+        let mut bounds = Vec::new();
+        if self.eat_mark(":") {
+            if self.is_mark("(") {
+                let message =
+                    "constrained type parameters like `[T: (int, str)]` are not supported yet";
+                let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+                return self.fail(wrong.or("use a union or a trait", "int | str"));
+            }
+
+            bounds.push(self.type_name()?);
+            while self.eat_word("and") {
+                bounds.push(self.type_name()?);
+            }
+        }
+
+        if self.is_mark("=") {
+            let message = "default type parameters like `[T = int]` are not supported yet";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+            return self.fail(wrong.or("leave out the default", format!("[{}]", name.text)));
+        }
+
+        Ok(Generic { name, bounds })
     }
 }

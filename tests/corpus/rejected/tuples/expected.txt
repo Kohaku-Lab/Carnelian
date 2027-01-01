@@ -44,13 +44,13 @@ main.crn:24:8: type: `a` is int, and this is str
 24 |     b, a = pair()
    |        ^
 
-main.crn:27:19: type: a tuple holds up to 8 values, and this would be 9
+main.crn:27:19: type: a tuple holds up to 8 values so far, and this would be 9
    |
 27 | def too_many() -> tuple[int, int, int, int, int, int, int, int, int]:
    |                   ^^^^^
    = give them names: class Name:
 
-main.crn:28:12: type: a tuple holds up to 8 values, and this would be 9
+main.crn:28:12: type: a tuple holds up to 8 values so far, and this would be 9
    |
 28 |     return 1, 2, 3, 4, 5, 6, 7, 8, 9
    |            ^^^^^^^^^^^^^^^^^^^^^^^^^

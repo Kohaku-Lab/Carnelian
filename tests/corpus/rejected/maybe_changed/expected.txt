@@ -90,6 +90,7 @@ main.crn:99:21: type: `xs` is changed for the caller, and a default has none
    |
 99 | def default(mutable xs: list[int] | None = [1]):
    |                     ^^
+   = pass it from the caller: mutable xs: list[int] | None
 
 main.crn:104:10: type: `BASE` is a value of the whole file, and never changes
     |

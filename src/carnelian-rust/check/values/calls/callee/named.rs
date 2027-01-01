@@ -36,6 +36,13 @@ impl Checker {
                     .unwrap_or_else(|| self.method(of, name, written));
             }
 
+            tree::ExprKind::Lambda { .. } => {
+                let message = "calling a `lambda` directly is not supported yet".to_owned();
+                let write = "def f(x: int) -> int:".to_owned();
+                self.wrong_type(callee.span, message, "make it a function", write);
+                return self.not_called(args);
+            }
+
             _ => {
                 let value = self.value(callee);
                 if matches!(value.ty.bare(), Type::Function(_)) {

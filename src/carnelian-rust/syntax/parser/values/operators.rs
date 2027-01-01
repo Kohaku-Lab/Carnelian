@@ -1,6 +1,8 @@
 //! A value with its operators.
 
+use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
+use crate::syntax::token::Kind;
 use crate::syntax::tree::{Expr, ExprKind, Op, NEGATE_BINDS};
 
 impl Parser {
@@ -20,6 +22,14 @@ impl Parser {
             let span = left.span.to(right.span);
             let kind = ExprKind::Binary { op, left: Box::new(left), right: Box::new(right) };
             left = Expr { kind, span };
+        }
+
+        if self.is_mark("@")
+            && !self.tokens.get(self.at + 1).is_some_and(|one| one.kind == Kind::Mark("="))
+        {
+            let message = "`@` for matrix multiplication is not supported yet";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+            return self.fail(wrong.or("call a method instead", "a.matmul(b)"));
         }
 
         Ok(left)

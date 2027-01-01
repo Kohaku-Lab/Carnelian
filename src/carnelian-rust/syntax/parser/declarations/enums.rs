@@ -1,5 +1,6 @@
 //! Enums, and the names that a file gives to values and types.
 
+use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
 use crate::syntax::tree::{Alias, Const, Enum, Function, Item, MethodKind, Name, Variant};
@@ -85,6 +86,13 @@ impl Parser {
         let is_word = |far: usize| matches!(next(far), Some(Kind::Word(_)));
 
         // A name for a type.
+        if self.is_word("type") && is_word(1) && next(2) == Some(&Kind::Mark("[")) {
+            let span = self.tokens[self.at + 2].span;
+            let message = "generic type aliases are not supported yet";
+            let wrong = Diagnostic::new(Wrong::Syntax, span, message);
+            return self.fail(wrong.or("use a generic class instead", "class Pair[T]:"));
+        }
+
         if self.is_word("type") && is_word(1) && next(2) == Some(&Kind::Mark("=")) {
             let distinct =
                 matches!(next(3), Some(Kind::Word(word)) if word == "distinct") && is_word(4);
