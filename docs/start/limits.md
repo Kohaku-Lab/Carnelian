@@ -40,6 +40,7 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | get an iterator | return `list(...)` |
 | call an `async def` | export an ordinary function |
 | pass an array to a method | export a function that takes it |
+| see a change of a list, a dict or a set that may be `None`, as in `mutable xs: list[int] \| None` | return the changed one |
 
 [For Python](../python/README.md) says what works.
 
