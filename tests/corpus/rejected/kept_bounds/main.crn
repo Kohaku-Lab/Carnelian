@@ -1,0 +1,60 @@
+# A generic function that compares or writes what it gets cannot have an object whose part that would keep.
+class Kept:
+    n: int
+
+    def __eq__(self, other: Kept) -> bool:
+        both = [self, other]
+        return both[0].n == both[1].n
+
+    def __repr__(self) -> str:
+        all = [self]
+        return f"K{all[0].n}"
+
+
+class Pair:
+    left: own Kept
+
+
+def same[T: Equal](a: T, b: T) -> bool:
+    return a == b
+
+
+def told[T: Shown](a: T) -> str:
+    return f"{a}"
+
+
+class Seen[T: Equal]:
+    rows: list[T]
+
+    def has(self, x: T) -> bool:
+        return self.rows[0] == x
+
+
+def has[T: Equal](xs: list[T], x: T) -> bool:
+    return xs[0] == x
+
+
+def main():
+    p = Pair(Kept(42))
+    print(same(p, p))
+    print(told(p))
+    print(has([p], p))
+    seen = Seen([p])
+    print(seen.has(p))
+    none = Seen[Pair]([])
+
+
+class Maybe:
+    spare: own Kept | None = None
+
+
+def open_pair[T](a: list[T], b: list[T]) -> bool:
+    return a == b
+
+
+def maybe(a: Maybe, b: Maybe) -> bool:
+    return a.spare == b.spare
+
+
+def less[T: Equal](a: T, b: T) -> bool:
+    return a < b

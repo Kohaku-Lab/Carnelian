@@ -1,0 +1,81 @@
+"""A generic class is in another one and says when two of it are equal. Each place asks of `T` only what it uses."""
+
+
+class Stack[T]:
+    rows: list[T]
+
+    def __eq__(self, other: Stack[T]) -> bool:
+        return len(self.rows) == len(other.rows)
+
+
+class Copies[A, B]:
+    rows: list[A]
+    more: list[B]
+
+    def __eq__(self, other: Copies[A, B]) -> bool:
+        mine = clone(self.more)
+        return len(mine) == len(other.more)
+
+    def __len__(self) -> int:
+        return len(clone(self.rows))
+
+
+class Shelf[T]:
+    low: Stack[T]
+    tag: T
+
+
+class House[T]:
+    shelf: Shelf[list[T]]
+    all: list[Stack[T]]
+    named: dict[str, Stack[T]]
+
+
+class Node[T]:
+    low: Stack[T]
+    next: Node[T] | None = None
+
+
+class Tree[T]:
+    low: own Stack[T]
+    kids: list[Tree[T]]
+
+
+class Turned[T, U]:
+    low: Copies[U, T]
+
+
+class Room[T]:
+    shelf: Turned[T, int]
+    next: Room[T] | None = None
+
+
+def same[T](a: Room[T], b: Room[T]) -> bool:
+    return a == b
+
+
+def alike[T: Equal](a: Shelf[T], b: Shelf[T]) -> bool:
+    return a == b
+
+
+def has[T](all: list[Stack[T]], one: Stack[T]) -> bool:
+    return one in all
+
+
+def size[A, B](one: Copies[A, B]) -> int:
+    return len(one)
+
+
+def main():
+    a = Shelf(Stack([1]), 1)
+    print(a == Shelf(Stack([2]), 1), a == Shelf(Stack([2]), 2), alike(a, Shelf(Stack([3]), 1)))
+    left = House(Shelf(Stack([[1]]), [1]), [Stack([1])], {"a": Stack([1])})
+    right = House(Shelf(Stack([[2, 3]]), [1]), [Stack([2])], {"a": Stack([3])})
+    print(left == right, has(left.all, Stack([5])), has(left.all, Stack([5, 6])))
+
+    print(Node(Stack([1]), Node(Stack([2]))) == Node(Stack([5]), Node(Stack([6, 7]))))
+    none: list[Tree[int]] = []
+    print(Tree[int](Stack([1]), none) == Tree[int](Stack([3]), none))
+    one = Room(Turned(Copies([1], ["a"])))
+    other = Room(Turned(Copies([2, 3], ["b"])))
+    print(one == other, same(one, other), size(one.shelf.low), size(other.shelf.low))

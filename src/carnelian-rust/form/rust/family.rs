@@ -94,6 +94,8 @@ impl Abilities {
             name: handle.to_owned(),
             says_equal: false,
             equals_in_place: false,
+            equal_bounds: None,
+
             says_hash: false,
             says_less: false,
             says_at_most: false,

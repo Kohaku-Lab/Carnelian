@@ -11,6 +11,10 @@ use crate::types::{short, Type, TypeParam};
 impl Checker {
     /// Notes that a line asks this of a value, and so of every object that this leads to.
     pub fn asks(&mut self, ty: &Type, ask: Ask, span: Span) {
+        if ask == Ask::Compared {
+            self.copies_when_compared(ty, span, &mut BTreeSet::new());
+        }
+
         let mut seen = BTreeSet::new();
         self.asked_in(ty, ask, &mut seen);
         let classes =
@@ -23,6 +27,30 @@ impl Checker {
         let line = self.own_source.place(span.start).line;
         for name in classes {
             self.kinds.asked.wanted.entry((name, ask)).or_insert(line);
+        }
+    }
+
+    /// Notes what the `__eq__` of a generic class copies, for each of them that `==` asks here.
+    fn copies_when_compared(&mut self, ty: &Type, span: Span, seen: &mut BTreeSet<String>) {
+        match ty.held() {
+            Type::Maybe(item) | Type::List(item) | Type::Set(item) => {
+                self.copies_when_compared(item, span, seen);
+            }
+            Type::Dict(_, item) => self.copies_when_compared(item, span, seen),
+            Type::Tuple(parts) => {
+                parts.iter().for_each(|part| self.copies_when_compared(part, span, seen));
+            }
+
+            Type::Class(name, args) if !args.is_empty() && seen.insert(ty.to_string()) => {
+                if self.says(name).equal {
+                    let key = (Some(name.path.clone()), "__eq__".to_owned());
+                    return self.copies_receiver(&key, args, span);
+                }
+                for field in self.asked_parts(ty, Ask::Compared) {
+                    self.copies_when_compared(&self.inside(ty, &field.ty), span, seen);
+                }
+            }
+            _ => {}
         }
     }
 

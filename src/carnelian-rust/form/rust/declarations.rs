@@ -120,6 +120,8 @@ pub struct Abilities {
     pub says_equal: bool,
     /// Whether that takes two objects wherever they stand.
     pub equals_in_place: bool,
+    /// The open types with what a comparison of the fields needs of them, where Rust would ask for something else.
+    pub equal_bounds: Option<String>,
     /// What tells two objects apart, for a pointer. The same one is equal to itself wherever it is kept.
     pub place: Option<&'static str>,
     /// Open types copied by the equality method.

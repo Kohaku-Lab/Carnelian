@@ -1,5 +1,6 @@
 //! Data records and their shared handles.
 
+use crate::form::declarations::classes::equal;
 use crate::form::declarations::classes::families::compares_anywhere;
 use crate::form::declarations::file::File;
 use crate::form::declarations::traits::abilities;
@@ -148,6 +149,8 @@ impl File<'_> {
         made.abilities.says_in_place = class.says.repr && self.takes_any(class);
         made.abilities.equals_in_place =
             class.says.equal && !class.is_error && compares_anywhere(self.program, class);
+        made.abilities.equal_bounds = equal::bounds(self.program, class);
+
         if made.is_shown || class.is_error {
             let foreign = in_file(&class.name);
             self.show_fields(&class.fields, &mut made.fields, "self.", foreign);

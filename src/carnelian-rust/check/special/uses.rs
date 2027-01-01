@@ -30,6 +30,9 @@ impl Checker {
     pub fn special(&mut self, of: &Expr, name: &str, args: Vec<Expr>, span: Span) -> Option<Expr> {
         let head = self.method_of(&of.ty, name)?;
         let class = self.owner_of(&of.ty, name);
+        if let Type::Class(_, types) = &of.ty {
+            self.copies_receiver(&(Some(class.clone()), name.to_owned()), types, span);
+        }
 
         let args = args.into_iter().zip(&head.params).map(|(arg, param)| {
             let arg = self.fit(arg, &param.ty);

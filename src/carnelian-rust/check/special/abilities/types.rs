@@ -1,12 +1,13 @@
 //! What a type can do because of its methods and of what it holds.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use crate::check::checker::Checker;
 use crate::check::crates::Taken;
 use crate::check::nearest::nearest;
 use crate::diagnostics::Kind;
-use crate::program::Says;
+use crate::program::{Comparison, Says};
 use crate::syntax::tree::{Class, Name};
 use crate::types::builtins::ERRORS;
 use crate::types::{short, Type};
@@ -18,6 +19,25 @@ impl Checker {
     /// Whether two values of a type can be compared.
     pub fn has_equal(&self, ty: &Type) -> bool {
         self.is_comparable(ty, &mut Vec::new())
+    }
+
+    /// The bound that lets two of a type be compared, where an open type in it has none.
+    pub fn bound_for(&self, op: Comparison, ty: &Type) -> Option<String> {
+        let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
+        if !is_equality && ty.has(&|part| matches!(part, Type::Class(..))) {
+            return None;
+        }
+
+        let bound = if is_equality { "Equal" } else { "Ordered" };
+        let missing = RefCell::new(None);
+        ty.has(&|part| match part {
+            Type::Param(one) if !(if is_equality { one.can.equal } else { one.can.order }) => {
+                missing.borrow_mut().get_or_insert_with(|| format!("[{}: {bound}]", one.name));
+                true
+            }
+            _ => false,
+        });
+        missing.into_inner()
     }
 
     /// Whether two of a class can be compared once its open types are chosen. Rust asks for that by itself.
@@ -64,8 +84,7 @@ impl Checker {
                 let heads = self.variants.get(&name).into_iter().flatten();
                 let parts = heads.flat_map(|(_, head)| &head.params);
                 let mut all = fields.chain(parts).map(|one| self.inside(ty, &one.ty));
-                let equal =
-                    all.all(|one| matches!(one, Type::Param(_)) || self.is_comparable(&one, seen));
+                let equal = all.all(|one| self.is_comparable(&one, seen));
                 seen.pop();
                 equal
             }
