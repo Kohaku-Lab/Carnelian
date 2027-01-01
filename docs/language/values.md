@@ -10,7 +10,7 @@ orders = []
 orders.append("tea")  # orders is a list[str]
 ```
 
-`low = high = 0` gives both names the value. `a = b = []` makes one list with two names.
+`low = high = 0` gives both names the value. `a = b = [1]` makes one list with two names.
 
 A dictionary can get its key and value types from different lines. `None` beside an `int` makes
 `int | None`, in a list, a set or either part of a dictionary. `[None, 3]` and `[3, None]` both
