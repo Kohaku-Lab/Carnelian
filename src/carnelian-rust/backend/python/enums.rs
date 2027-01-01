@@ -2,6 +2,7 @@
 
 use crate::backend::python::classes::class_attrs;
 use crate::backend::python::functions::{self, function, given, signature};
+use crate::backend::python::pickling::{self, Known};
 use crate::backend::python::template::{body, deeper, filled};
 use crate::backend::rust::{doc, Rust};
 use crate::form::rust::{PyEnum, PyVariant};
@@ -20,7 +21,7 @@ const OVER: &str = include_str!("sources/enums/over.rs");
 const ONLY: &str = include_str!("sources/enums/only.rs");
 
 /// Writes an enum with its variants and methods, and how its values go over. They never change.
-pub fn enumeration(out: &mut Rust, one: &PyEnum) {
+pub fn enumeration(out: &mut Rust, one: &PyEnum, known: &Known) {
     let (origin, name) = (Some(one.span), &one.name);
 
     // The class that holds a value.
@@ -48,6 +49,7 @@ pub fn enumeration(out: &mut Rust, one: &PyEnum) {
         out.line(0, "", None);
         out.line(2, body(HASH), origin);
     }
+    pickling::enum_methods(out, one, known);
     out.line(1, "}", origin);
 
     // The classes below it, and how all of them go over.

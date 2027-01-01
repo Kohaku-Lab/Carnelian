@@ -6,6 +6,7 @@ use crate::backend::python::enums::{class_of, enumeration};
 use crate::backend::python::errors::errors;
 use crate::backend::python::functions::{function, needed};
 use crate::backend::python::handed;
+use crate::backend::python::pickling::Known;
 use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
 use crate::form::rust::{Binding, PyNear};
@@ -55,10 +56,11 @@ pub mod python {
     add_to(out, one);
 
     // What it adds.
+    let known = Known::of(one);
     for one in &one.classes {
-        class(out, one);
+        class(out, one, &known);
     }
-    one.enums.iter().for_each(|one| enumeration(out, one));
+    one.enums.iter().for_each(|one| enumeration(out, one, &known));
     one.near.iter().for_each(|one| near(out, one));
     if has_places {
         handed::values(out, one);
