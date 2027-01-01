@@ -16,6 +16,8 @@ pub struct Linked {
     pub file: SourceFile,
     /// Whether the first file cannot do without it.
     pub is_needed: bool,
+    /// The files that it takes names from.
+    pub uses: BTreeSet<PathBuf>,
 }
 
 /// A file, and the others that it takes names from.
@@ -53,7 +55,8 @@ pub fn linked(first: &Path, root: Option<&Path>) -> io::Result<Vec<Linked>> {
     let linked = reached(first, near, &all);
 
     let all = all.into_iter().filter(|(path, _)| linked.contains(path));
-    let made = |(path, (file, _))| Linked { is_needed: needed.contains(&path), path, file };
+    let made =
+        |(path, (file, uses))| Linked { is_needed: needed.contains(&path), path, file, uses };
     Ok(all.map(made).collect())
 }
 
