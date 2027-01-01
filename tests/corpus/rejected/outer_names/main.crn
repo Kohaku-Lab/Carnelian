@@ -14,3 +14,26 @@ def main():
         return said
 
     print(add(2), more("b"))
+
+
+def longer(xs: list[int], seen: set[int], ages: dict[str, int]) -> int:
+    found = list(xs)
+    kept = set(seen)
+    known = dict(ages)
+
+    def gather(x: int):
+        found += [x]
+        found *= 2
+        kept |= {x}
+        kept &= seen
+        kept -= {x}
+        kept ^= seen
+        known |= ages
+
+        def deeper():
+            found += xs
+
+        deeper()
+
+    gather(1)
+    return len(found) + len(kept) + len(known)

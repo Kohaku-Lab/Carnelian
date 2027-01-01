@@ -9,3 +9,51 @@ main.crn:13:9: type: a function in another one gives `said` no new value
 13 |         said += text
    |         ^^^^^^^^^^^^
    = give it back: return said + text
+
+main.crn:25:9: type: a function in another one gives `found` no new value
+   |
+25 |         found += [x]
+   |         ^^^^^^^^^^^^
+   = change the one that is there: found.extend([x])
+
+main.crn:26:9: type: a function in another one gives `found` no new value
+   |
+26 |         found *= 2
+   |         ^^^^^^^^^^
+   = give it back: return found * 2
+
+main.crn:27:9: type: a function in another one gives `kept` no new value
+   |
+27 |         kept |= {x}
+   |         ^^^^^^^^^^^
+   = change the one that is there: kept.update({x})
+
+main.crn:28:9: type: a function in another one gives `kept` no new value
+   |
+28 |         kept &= seen
+   |         ^^^^^^^^^^^^
+   = change the one that is there: kept.intersection_update(seen)
+
+main.crn:29:9: type: a function in another one gives `kept` no new value
+   |
+29 |         kept -= {x}
+   |         ^^^^^^^^^^^
+   = change the one that is there: kept.difference_update({x})
+
+main.crn:30:9: type: a function in another one gives `kept` no new value
+   |
+30 |         kept ^= seen
+   |         ^^^^^^^^^^^^
+   = change the one that is there: kept.symmetric_difference_update(seen)
+
+main.crn:31:9: type: a function in another one gives `known` no new value
+   |
+31 |         known |= ages
+   |         ^^^^^^^^^^^^^
+   = change the one that is there: known.update(ages)
+
+main.crn:34:13: type: a function in another one gives `found` no new value
+   |
+34 |             found += xs
+   |             ^^^^^^^^^^^
+   = change the one that is there: found.extend(xs)

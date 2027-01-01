@@ -26,6 +26,10 @@ impl Checker {
             return lines;
         }
 
+        if self.updates_outer(&target, place, (op, value), span) {
+            return vec![];
+        }
+
         // A list gets longer where it is, and its other names see it.
         let target = self.change_target(target, place);
         let is_name = matches!(place.kind, tree::ExprKind::Name(_));
@@ -50,13 +54,6 @@ impl Checker {
         }
         if let tree::ExprKind::Name(text) = &place.kind {
             let name = tree::Name { text: text.clone(), span: place.span };
-            if self.is_of_outer(&target) {
-                let message = format!("a function in another one gives `{text}` no new value");
-                let write = format!("return {}", write_value(&sum));
-                self.wrong_type(span, message, "give it back", write);
-                return vec![];
-            }
-
             let sum = match target.ty {
                 Type::Sized(size) => in_size(size, sum),
                 _ => sum,
@@ -122,6 +119,40 @@ impl Checker {
         let local = self.local(var, value.span);
         lines.push(StmtKind::Set { var, value, is_first: true });
         local
+    }
+
+    /// Says that `op=` gives a name of the function around this one no new value, if it is one. Python takes such a name
+    /// for one of this function, which has no value yet, also where a list would only get longer.
+    fn updates_outer(
+        &mut self,
+        target: &Expr,
+        place: &tree::Expr,
+        (op, value): (Op, &tree::Expr),
+        span: Span,
+    ) -> bool {
+        let tree::ExprKind::Name(text) = &place.kind else { return false };
+        if target.ty == Type::Broken || !self.is_of_outer(target) {
+            return false;
+        }
+
+        let message = format!("a function in another one gives `{text}` no new value");
+        let given = write_value(value);
+        let call = |name: &str| ("change the one that is there", format!("{text}.{name}({given})"));
+        let (means, write) = match (&target.ty, op) {
+            (Type::List(_), Op::Add) => call("extend"),
+            (Type::Set(_) | Type::Dict(..), Op::Either) => call("update"),
+            (Type::Set(_), Op::Both) => call("intersection_update"),
+            (Type::Set(_), Op::Subtract) => call("difference_update"),
+            (Type::Set(_), Op::Differ) => call("symmetric_difference_update"),
+
+            _ => {
+                let (left, right) = (Box::new(place.clone()), Box::new(value.clone()));
+                let sum = tree::Expr { kind: tree::ExprKind::Binary { op, left, right }, span };
+                ("give it back", format!("return {}", write_value(&sum)))
+            }
+        };
+        self.wrong_type(span, message, means, write);
+        true
     }
 
     /// Whether a variable belongs to the function around the one at hand.
