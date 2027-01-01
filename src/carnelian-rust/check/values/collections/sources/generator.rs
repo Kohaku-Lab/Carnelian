@@ -91,9 +91,7 @@ impl Checker {
 
             value.walk(&mut |e| {
                 may_fail |= match &e.kind {
-                    ExprKind::Handled { how, .. } | ExprKind::Leave(how, _) => {
-                        !matches!(how, Rescue::Stop)
-                    }
+                    ExprKind::Handled { how, .. } => !matches!(how, Rescue::Stop),
 
                     ExprKind::Comprehension(m) | ExprKind::SetComprehension(m) => {
                         m.each.source.may_fail()

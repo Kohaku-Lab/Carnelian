@@ -129,6 +129,13 @@ main.crn:102:12: type: a `Match` is not made like this; the crate gives one
 102 |     return Match("a").end()
     |            ^^^^^^^^^^
 
+main.crn:107:13: type: this cannot fail, but the value may be None
+    |
+107 |     parts = found or raise Missing()
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^
+    = test for None: if found is None:
+    raise Missing()
+
 main.crn:107:28: error: `Missing` goes to the caller, and the function does not say so
     |
 107 |     parts = found or raise Missing()

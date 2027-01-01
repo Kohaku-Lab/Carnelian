@@ -54,7 +54,6 @@ impl Expr {
             ExprKind::Handled { call, how, .. } => {
                 std::iter::once(&**call).chain(how.error()).collect()
             }
-            ExprKind::Leave(how, _) => how.error().into_iter().collect(),
             ExprKind::Rust(call) => call.values(),
 
             _ => self.children_of_lists(),

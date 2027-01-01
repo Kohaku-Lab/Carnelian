@@ -255,8 +255,6 @@ pub enum ExprKind {
         how: Rescue,
         exit: Exit,
     },
-    /// Stands where a value would, and goes away from here instead.
-    Leave(Rescue, Exit),
     /// A function of the language.
     Builtin {
         function: Function,
