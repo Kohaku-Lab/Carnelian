@@ -59,6 +59,7 @@ impl Checker {
     /// Forgets the variables of lines that are read again, except the first `count`.
     pub fn forget_vars(&mut self, count: usize) {
         self.vars.truncate(count);
+        self.local_params.retain(|var, _| *var < count);
         self.hidden.retain(|one| one.var.is_none_or(|var| var < count));
     }
 

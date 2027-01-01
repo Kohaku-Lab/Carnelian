@@ -60,8 +60,10 @@ body      = ":" ( NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "r
                 | line NEWLINE ) ;
 block     = ":" ( NEWLINE INDENT statement { statement } DEDENT | line NEWLINE ) ;
 statement = line NEWLINE | flow | inner | taker "match" value ":" NEWLINE INDENT found { found } DEDENT ;
-inner     = [ "async" ] "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
-open      = NAME | parameter ;
+inner     = [ "async" ] "def" NAME [ generics ] "(" [ inner-params [ "," ] ] ")" head body ;
+inner-params = open { "," open } [ "," inner-star ] | inner-star ;
+inner-star = "**" NAME [ ":" type ] | "*" ( NAME [ ":" type ] | "," open ) { "," open } [ "," "**" NAME [ ":" type ] ] ;
+open      = NAME [ "=" value ] | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;
 line      = "pass" | "break" | "continue" | "return" [ values ] | "yield" values | "raise" [ value [ "from" value ] ]
@@ -96,7 +98,10 @@ names     = name { "," name } ;
 name      = NAME | "(" name "," name { "," name } [ "," ] ")" ;
 
 value     = either [ "if" either "else" value ] | lambda ;
-lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
+lambda    = "lambda" [ lambda-params [ "," ] ] ":" value ;
+lambda-params = untyped { "," untyped } [ "," lambda-star ] | lambda-star ;
+lambda-star = "**" NAME | "*" ( NAME | "," untyped ) { "," untyped } [ "," "**" NAME ] ;
+untyped   = NAME [ "=" value ] ;
 either    = both { "or" ( both | "raise" [ part ] | "stop" ) } ;
 both      = inverse { "and" inverse } ;
 inverse   = compared | "not" inverse ;

@@ -23,6 +23,13 @@ impl Checker {
     /// Parameters or fields; `what` is "parameters" or "fields". A call gives them in this order, unless an
     /// `__init__` makes the object: `is_made`.
     pub fn params(&mut self, written: &[tree::Param], what: &str, is_made: bool) -> Vec<Param> {
+        self.parameter_order(written, what, is_made);
+        let is_field = what == "fields";
+        written.iter().map(|one| self.param(one, is_field)).collect()
+    }
+
+    /// Parameter names are unique, and positional defaults form a suffix.
+    pub fn parameter_order(&mut self, written: &[tree::Param], what: &str, is_made: bool) {
         let mut names = HashSet::new();
         let mut had_default = false;
 
@@ -38,9 +45,6 @@ impl Checker {
                 self.wrong(Kind::Type, span, message);
             }
         }
-
-        let is_field = what == "fields";
-        written.iter().map(|one| self.param(one, is_field)).collect()
     }
 
     /// A parameter or a field with its type and its default.

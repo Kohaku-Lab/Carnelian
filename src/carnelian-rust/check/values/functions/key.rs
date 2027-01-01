@@ -22,11 +22,17 @@ impl Checker {
     ) -> (Option<Key>, Option<(VarId, Expr)>) {
         self.tell(value, std::slice::from_ref(item));
         if let tree::ExprKind::Lambda(lambda) = &value.kind {
-            let [name] = lambda.params.as_slice() else {
-                let message = "a `key` takes one item".to_owned();
+            let Some(name) = lambda.item_name() else {
+                let message = if super::inner::special(&lambda.params) {
+                    "a key lambda with defaults or starred parameters is not supported yet"
+                } else {
+                    "a `key` takes one item"
+                }
+                .to_owned();
                 self.wrong_type(value.span, message, "how it is written", FORM.to_owned());
                 return (None, None);
             };
+
             return (Some(self.key_body(name, list, item, |c, _| c.value(&lambda.value))), None);
         }
 

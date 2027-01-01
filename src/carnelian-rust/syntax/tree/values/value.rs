@@ -190,6 +190,21 @@ pub enum FormatPart {
 /// `lambda params: value`
 #[derive(Clone, Debug)]
 pub struct Lambda {
-    pub params: Vec<Name>,
+    pub params: Vec<crate::syntax::tree::Param>,
     pub value: Expr,
+}
+
+impl Lambda {
+    /// A direct item binding needs no collection or default evaluation.
+    pub fn item_name(&self) -> Option<&Name> {
+        let [one] = self.params.as_slice() else { return None };
+        let plain = one.passing == crate::syntax::tree::Passing::Either && one.default.is_none();
+        plain.then_some(&one.name)
+    }
+
+    /// Parameter defaults in declaration order, then the body.
+    pub fn expressions(&self) -> Vec<&Expr> {
+        let defaults = self.params.iter().filter_map(|p| p.default.as_ref());
+        defaults.chain(std::iter::once(&self.value)).collect()
+    }
 }

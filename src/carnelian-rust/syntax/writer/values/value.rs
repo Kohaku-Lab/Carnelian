@@ -123,7 +123,15 @@ fn arg(one: &Arg) -> String {
 
 /// A `lambda`.
 fn lambda(one: &Lambda) -> String {
-    let params: Vec<&str> = one.params.iter().map(|name| name.text.as_str()).collect();
+    let mut params = Vec::new();
+    let mut starred = false;
+    for param in &one.params {
+        if param.passing == crate::syntax::tree::Passing::Keyword && !starred {
+            params.push("*".into());
+        }
+        starred |= param.passing != crate::syntax::tree::Passing::Either;
+        params.push(crate::syntax::write_param(param));
+    }
     let space = if params.is_empty() { "" } else { " " };
 
     format!("lambda{space}{}: {}", params.join(", "), value(&one.value, 0))

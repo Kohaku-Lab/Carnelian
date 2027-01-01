@@ -57,7 +57,7 @@ impl Parser {
 
         self.need("(", "after the name of the function")?;
         let receiver = self.receiver();
-        let params = self.parameters(param)?;
+        let params = self.parameters(")", param)?;
         self.need(")", "after the parameters")?;
 
         let gives = match self.eat_mark("->") {
@@ -96,14 +96,15 @@ impl Parser {
     }
 
     /// Reads parameters in order, marking all names behind `*` as keyword only.
-    fn parameters(
+    pub fn parameters(
         &mut self,
+        end: &'static str,
         mut read: impl FnMut(&mut Self) -> Parsed<Param>,
     ) -> Parsed<Vec<Param>> {
         let mut named = false;
         let mut out = Vec::new();
 
-        while !self.is_mark(")") {
+        while !self.is_mark(end) {
             let passing = if self.eat_mark("**") {
                 Passing::Options
             } else if self.eat_mark("*") {
@@ -112,7 +113,7 @@ impl Parser {
                 }
 
                 named = true;
-                self.after_star()?
+                self.after_star(end)?
             } else if named {
                 Passing::Keyword
             } else {
@@ -129,7 +130,7 @@ impl Parser {
             if !self.eat_mark(",") {
                 break;
             }
-            if passing == Passing::Options && !self.is_mark(")") {
+            if passing == Passing::Options && !self.is_mark(end) {
                 return self.fail_here("`**options` must be the last parameter");
             }
         }
@@ -137,11 +138,11 @@ impl Parser {
     }
 
     /// Whether the star collects items or begins the keyword-only parameters.
-    fn after_star(&mut self) -> Parsed<Passing> {
+    fn after_star(&mut self, end: &'static str) -> Parsed<Passing> {
         if !self.eat_mark(",") {
             return Ok(Passing::Args);
         }
-        if self.is_mark(")") || self.is_mark("**") || self.is_mark("*") {
+        if self.is_mark(end) || self.is_mark("**") || self.is_mark("*") {
             return self.fail_here("a bare `*` needs a parameter after it; remove `*,`");
         }
         Ok(Passing::Keyword)
@@ -171,7 +172,17 @@ impl Parser {
             self.at = start;
             return self.param("the parameter");
         }
+        self.untyped_param(mode, name)
+    }
 
+    /// An inner parameter whose type comes from its default or use.
+    pub fn inferred_param(&mut self) -> Parsed<Param> {
+        let name = self.name("the parameter")?;
+        self.untyped_param(Mode::Read, name)
+    }
+
+    /// A parameter without a type may still supply a default.
+    fn untyped_param(&mut self, mode: Mode, name: crate::syntax::tree::Name) -> Parsed<Param> {
         let ty = TypeName {
             form: TypeForm::LeftOut,
             name: name.clone(),
@@ -180,7 +191,8 @@ impl Parser {
             is_view: false,
             is_own: false,
         };
-        Ok(Param { mode, passing: Passing::Either, name, ty, default: None })
+        let default = self.eat_mark("=").then(|| self.value()).transpose()?;
+        Ok(Param { mode, passing: Passing::Either, name, ty, default })
     }
 
     /// Reads `@staticmethod` or `@classmethod` above a method, rejecting duplicates or unknown marks.

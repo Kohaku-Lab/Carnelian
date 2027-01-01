@@ -43,7 +43,7 @@ impl Expr {
             ExprKind::Call { callee, args } => {
                 std::iter::once(&**callee).chain(args.iter().map(|arg| &arg.value)).collect()
             }
-            ExprKind::Lambda(one) => vec![&one.value],
+            ExprKind::Lambda(one) => one.expressions(),
 
             ExprKind::Index { .. }
             | ExprKind::Slice { .. }

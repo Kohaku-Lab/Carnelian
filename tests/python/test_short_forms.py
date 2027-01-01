@@ -29,3 +29,74 @@ def main():
     matches_python(tmp_path, program)
     code, _, error = run(tmp_path, program.replace("return x + 1", "if x: return x + 1"))
     assert code == 1 and "main.crn:1:" in error and "syntax:" in error, error
+
+
+def test_local_parameters(tmp_path: Path):
+    """Local functions and lambdas collect arguments and fill omitted defaults alike."""
+    program = """def main():
+    def inner(y: int = 1) -> int: return y
+    def count(*xs: int) -> int: return len(xs)
+    f = lambda x, y=10: x + y
+    g = lambda *xs: len(xs)
+    print(inner(), inner(2), count(), count(3, 4), f(2), f(2, y=4), g(3, 4), g())
+"""
+    matches_python(tmp_path, program)
+    for old, new in [
+        ("y: int = 1", "y: int = 1, z: int"),
+        ("*xs: int", "*xs: int = 1"),
+        ("x, y=10", "x=10, y"),
+        ("lambda *xs", "lambda *xs=10"),
+    ]:
+        code, _, error = run(tmp_path, program.replace(old, new))
+        assert code == 1 and "default" in error, (new, error)
+
+
+def test_bound_defaults(tmp_path: Path):
+    """A default reading a local is evaluated at definition and keeps the object itself."""
+    program = """def stamp(n: int) -> int:
+    print(n)
+    return n
+
+
+def main():
+    xs = [1]
+    n = 4
+    def read(x: int = stamp(n), items: list[int] = xs) -> int:
+        return x + len(items)
+    fn = lambda x=n, items=xs: x + len(items)
+    n = 5
+    xs.append(2)
+    print(read(), read(), fn(), fn(3), n)
+    for i in range(3):
+        kept = lambda i=i: i
+        print(kept())
+"""
+    matches_python(tmp_path, program)
+
+    callbacks = """def main():
+    fs: list[() -> int] = []
+    for i in range(3):
+        fs.append(lambda i=i: i)
+    for f in fs:
+        print(f())
+"""
+    expected = callbacks.replace("fs: list[() -> int]", "fs")
+    python = subprocess.check_output([sys.executable, "-c", expected + "\nmain()\n"], text=True)
+    assert run(tmp_path, callbacks) == (0, python, "")
+
+
+def test_fresh_defaults(tmp_path: Path):
+    """Independent defaults run after supplied arguments on each omission."""
+    program = """def stamp(n: int) -> int:
+    print(n)
+    return n
+
+
+def main():
+    def read(x: int = stamp(2), y: int = stamp(3)) -> int: return x + y
+    fn = lambda x=stamp(4): x
+    print(read(y=stamp(1)))
+    print(read())
+    print(fn(), fn())
+"""
+    assert run(tmp_path, program) == (0, "1\n2\n3\n2\n3\n5\n4\n4\n4 4\n", "")

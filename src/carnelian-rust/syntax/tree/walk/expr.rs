@@ -109,7 +109,12 @@ fn visit_call(callee: &mut Expr, args: &mut [Arg], visit: &mut impl VisitMut) {
 
 /// Walks a lambda expression mutably.
 fn visit_lambda(lambda: &mut Lambda, visit: &mut impl VisitMut) {
-    lambda.params.iter_mut().for_each(|p| visit.new_name(p));
+    for param in &mut lambda.params {
+        if let Some(value) = &mut param.default {
+            visit_expr(value, visit);
+        }
+        visit.new_name(&mut param.name);
+    }
     visit_expr(&mut lambda.value, visit);
 }
 
