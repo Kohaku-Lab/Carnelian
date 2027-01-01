@@ -56,7 +56,8 @@ iterator  = "Iterator" "[" [ "own" ] type "]" [ "raise" NAME { "," NAME } ] ;
 callback  = "(" [ type { "," type } ] ")" [ "->" result ] [ "raise" NAME { "," NAME } ] ;
 named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
-body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
+body      = ":" ( NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT
+                | line NEWLINE ) ;
 block     = ":" ( NEWLINE INDENT statement { statement } DEDENT | line NEWLINE ) ;
 statement = line NEWLINE | flow | inner | taker "match" value ":" NEWLINE INDENT found { found } DEDENT ;
 inner     = [ "async" ] "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
