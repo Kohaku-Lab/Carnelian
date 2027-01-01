@@ -22,7 +22,6 @@ impl Writer {
     /// The slot that has a value. That of a variable is its own.
     pub fn value(&mut self, value: &Expr) -> Slot {
         let around = std::mem::replace(&mut self.span, value.span);
-
         let slot = match &value.kind {
             ExprKind::Local(var) => self.variable(*var, &value.ty),
             ExprKind::Own(inner) if matches!(value.ty, Type::Own(_)) => {
@@ -228,6 +227,7 @@ impl Writer {
             ExprKind::Some(inner) => Make::Some(self.value(inner)),
             ExprKind::Tuple(parts) => Make::Tuple(self.values(parts)),
             ExprKind::List(items) => Make::List(self.values(items)),
+            ExprKind::Fixed(items) => Make::Fixed(self.values(items)),
             ExprKind::Set(items) => Make::Set(self.values(items)),
             ExprKind::Dict(entries) => {
                 let entries = entries.iter().map(|(key, one)| (self.value(key), self.value(one)));

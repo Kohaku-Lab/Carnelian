@@ -1,10 +1,26 @@
 //! Lists and dicts with whole collections among their entries.
 
 use crate::check::checker::Checker;
-use crate::program::{Expr, ExprKind};
+use crate::program::{Comparison, Expr, ExprKind, Logic, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
+
+/// The fields at fixed positions of a name, with `None` treated as a value.
+pub(super) fn projections(name: Expr, parts: &[Type]) -> Vec<Expr> {
+    let span = name.span;
+    parts
+        .iter()
+        .enumerate()
+        .map(|(at, ty)| {
+            let kind = match ty {
+                Type::None => ExprKind::Nothing,
+                _ => ExprKind::Part { of: Box::new(name.clone()), at },
+            };
+            Expr { kind, ty: ty.clone(), span }
+        })
+        .collect()
+}
 
 impl Checker {
     /// Checks each part in order against the collection type known so far.
@@ -25,7 +41,7 @@ impl Checker {
                 continue;
             }
             let value = if *star && !dict && !matches!(part.kind, tree::ExprKind::List(_)) {
-                self.list_items(part, true)
+                self.read_items(part, ty.as_ref())
             } else {
                 self.value_as(part, ty.as_ref())
             };
@@ -50,26 +66,69 @@ impl Checker {
         self.spread_type(dict, ty, checked, span)
     }
 
-    /// A tuple used as a group of like items, evaluated at the point of expansion.
-    pub(super) fn tuple_list(&mut self, source: Expr) -> Expr {
-        let span = source.span;
+    /// All operands are evaluated exactly once, before examining any of their fields.
+    pub(super) fn with_tuple_slots(&self, waiting: Vec<(VarId, Expr)>, mut body: Expr) -> Expr {
+        for (var, value) in waiting.into_iter().rev() {
+            let (ty, span) = (body.ty.clone(), body.span);
+            let kind = ExprKind::Hold { var, value: Box::new(value), body: Box::new(body) };
+            body = Expr { kind, ty, span };
+        }
+        body
+    }
+
+    /// A one-pass read of a tuple shares the element checks of a list literal.
+    pub fn sequence(&mut self, value: Expr) -> Expr {
+        self.sequence_as(value, None)
+    }
+
+    /// Fixed items are fitted to their destination just like those of a list literal.
+    pub fn sequence_as(&mut self, value: Expr, wanted: Option<&Type>) -> Expr {
+        let Type::Tuple(types) = &value.ty else { return value };
+        let span = value.span;
         let mut waiting = Vec::new();
-        let parts = self.tuple_slots(source, &mut waiting);
-        let Some((var, source)) = waiting.pop() else { return self.broken_at(span) };
-        let Some(first) = parts.first() else {
-            self.wrong(crate::diagnostics::Kind::Type, span, "an empty tuple has no item type");
-            return self.broken_at(span);
+        let parts = match value.kind {
+            ExprKind::Tuple(items) => items,
+            ExprKind::Local(_) => projections(value.clone(), types),
+            _ => self.tuple_slots(value, &mut waiting),
         };
 
-        if let Some(other) = parts.iter().find(|part| part.ty != first.ty) {
-            let why = format!("this expansion mixes {} and {}", first.ty, other.ty);
-            self.wrong_type(span, why, "use one item type", first.ty.to_string());
-            return self.broken_at(span);
+        let source = self.own_source.clone();
+        let written = || {
+            let text = source.text.get(span.start..span.end).unwrap_or("items");
+            text.strip_prefix('(')
+                .and_then(|s| s.strip_suffix(')'))
+                .map_or_else(|| format!("*{text}"), str::to_owned)
+        };
+        let (kind, ty) = self.list_of(parts, super::lists::item_of(wanted), span, written);
+        let ExprKind::List(items) = kind else { return self.broken_at(span) };
+        let kind = ExprKind::Fixed(items);
+        let body = Expr { kind, ty, span };
+        self.with_tuple_slots(waiting, body)
+    }
+
+    /// Compare the fields of an already evaluated text tuple without copying its strings.
+    pub fn compare_fields(&mut self, of: &Expr, item: &Expr) -> Option<ExprKind> {
+        let ExprKind::Fixed(parts) = &of.kind else { return None };
+        let field = |part: &Expr| matches!(&part.kind, ExprKind::Part { of, .. } if matches!(of.kind, ExprKind::Local(_)));
+        let texts = matches!(&of.ty, Type::List(ty) if **ty == Type::Str);
+        if !texts || item.ty != Type::Str || !parts.iter().all(field) {
+            return None;
         }
-        let ty = Type::List(Box::new(first.ty.clone()));
-        let body = Box::new(Expr { kind: ExprKind::List(parts), ty: ty.clone(), span });
-        let kind = ExprKind::Hold { var, value: Box::new(source), body };
-        Expr { kind, ty, span }
+
+        let span = of.span;
+        let (kind, _) = self.once("item", item.clone(), |c, item| {
+            let check = |part: &Expr| {
+                let kind = c.compare(Comparison::Equal, part.clone(), item.clone(), span);
+                Expr { kind, ty: Type::Bool, span }
+            };
+
+            let either = |a, b| {
+                let kind = ExprKind::Logic { op: Logic::Or, left: Box::new(a), right: Box::new(b) };
+                Expr { kind, ty: Type::Bool, span }
+            };
+            parts.iter().map(check).reduce(either).expect("nonempty tuple")
+        });
+        Some(kind)
     }
 
     /// The result type, or a repair for a collection with no items to learn it from.

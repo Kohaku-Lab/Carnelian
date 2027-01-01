@@ -163,6 +163,8 @@ pub enum Does {
     },
     /// The way through a dict or a set.
     Walk,
+    /// A dictionary cursor starting at the last entry.
+    WalkBack,
     /// The next entry on this way, or `None` behind the last. The program stops if one came or went.
     Entry(Seen),
 }

@@ -186,7 +186,7 @@ impl Checker {
     }
 
     /// The number, the text or the bool that a value is, if that can be known now.
-    fn worked_out(&self, value: &Expr) -> Option<ExprKind> {
+    pub(in crate::check) fn worked_out(&self, value: &Expr) -> Option<ExprKind> {
         Some(match &value.kind {
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) => value.kind.clone(),
             ExprKind::Text(_) | ExprKind::Bytes(_) | ExprKind::Nothing => value.kind.clone(),

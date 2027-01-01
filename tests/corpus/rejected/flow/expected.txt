@@ -32,7 +32,7 @@ main.crn:42:5: type: `without_a_value` can end without giving int
    |     ^^^^^^^^^^^^^^^
    = give it on the last line: return ...
 
-main.crn:82:23: type: `reversed` goes through a list, or a range with steps of 1
+main.crn:82:23: type: `reversed` needs a source with a known order that can be read backwards
    |
 82 |     for x in reversed(xs):
    |                       ^^

@@ -116,7 +116,7 @@ fn row(
 
         Iterate(action) => Contract::iteration(*action, first),
         Next { fails, item } => next(*fails, item.as_deref(), first, gives),
-        Walk => walk(first),
+        Walk | WalkBack => walk(first, matches!(does, WalkBack)),
         Entry(seen) => entry(*seen, second?),
 
         LetGo => Contract::of("drop({0})").gives(Gives::Nothing),
@@ -231,17 +231,13 @@ fn items(first: &Type, gives: &Type) -> Contract {
 /// Counts in source order or from the last item to the first.
 fn range(first: &Type, back: bool, arity: usize) -> Contract {
     if first == &Type::BigInt {
-        return Contract::of(match (back, arity) {
-            (_, 1) => "carnelian_std::bigint::count({0})",
-            (true, _) => "carnelian_std::bigint::reverse({0}, {1})",
-            (_, 2) => "crn::big_result(carnelian_std::bigint::range({0}, {1}, &1.into()), {line})",
-            _ => "crn::big_result(carnelian_std::bigint::range({0}, {1}, {2}), {line})",
-        });
+        return crate::contracts::big_range(back, arity);
     }
 
     if matches!(first, Type::Sized(_)) {
         match arity {
             1 => return Contract::of("(i64::from({0})..).map(|n| crn::fit::<i32>(n, {line}))"),
+            3 if back => return Contract::of("crn::range_back(i64::from({0}), i64::from({1}), i64::from({2}), {line}).map(|n| n as i32)"),
             3 => return Contract::of("crn::range(i64::from({0}), i64::from({1}), i64::from({2}), {line}).map(|n| n as i32)"),
             _ => {}
         }
@@ -251,14 +247,15 @@ fn range(first: &Type, back: bool, arity: usize) -> Contract {
         (false, 2) => "({0}..{1})",
         (true, 2) => "({0}..{1}).rev()",
         (false, _) => "crn::range({0}, {1}, {2}, {line})",
-        (true, _) => "crn::range({0}, {1}, {2}, {line}).collect::<Vec<_>>().into_iter().rev()",
+        (true, _) => "crn::range_back({0}, {1}, {2}, {line})",
     })
 }
 
-/// A cursor over a live container or an iterator taking ownership of its source.
-fn walk(first: &Type) -> Contract {
+/// A live dictionary cursor or an iterator taking ownership of its source.
+fn walk(first: &Type, back: bool) -> Contract {
     match first {
         Type::Rust(_) | Type::List(_) => Contract::of("{0}.into_iter()").uses(&[Use::Take]),
+        _ if back => Contract::of("{0}.walk_back()"),
         _ => Contract::of("{0}.walk()"),
     }
 }

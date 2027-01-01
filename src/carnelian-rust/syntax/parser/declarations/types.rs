@@ -203,8 +203,11 @@ impl Parser {
             if let TypeForm::Function { raises, grouped, .. }
             | TypeForm::Iteration { raises, grouped, .. } = &mut one.form
             {
-                if !raises.is_empty() && args.iter().all(|arg| arg.args.is_empty() && !arg.or_none)
-                {
+                let outer = args.is_empty() && self.is_word("raise");
+                let errors = !raises.is_empty()
+                    && args.iter().all(|arg| arg.args.is_empty() && !arg.or_none);
+
+                if outer || errors {
                     raises.extend(args.into_iter().map(|arg| arg.name));
                     *grouped = true;
                     one.name.span = start.to(self.behind());

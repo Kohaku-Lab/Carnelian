@@ -183,6 +183,7 @@ Writing `-> None` and omitting the return type both mean the function returns no
 type, `mutable` before an input type permits changing that argument, as it does before a parameter name.
 
 A callback result with an error clause needs parentheses: `def make() -> (() -> str raise IoError):`.
+A `raise` after the closing parenthesis belongs to the outer function: `def make() -> (() -> str) raise IoError:`.
 In a comma-separated list, group a callback with more than one error, as in
 `def use(f: ((str) -> int raise IoError, ParseError), path: str):`. A type alias needs no grouping.
 

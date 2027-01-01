@@ -43,6 +43,28 @@ impl Checker {
         }
 
         let value = self.value_as(value, Some(wanted));
+        self.check_argument(value, wanted, view, differs)
+    }
+
+    /// A list read once by a built-in operation, not a parameter holding a list.
+    pub fn expected_items(
+        &mut self,
+        value: &tree::Expr,
+        wanted: &Type,
+        differs: impl FnOnce(&Type) -> String,
+    ) -> Expr {
+        let value = self.read_items(value, Some(wanted));
+        self.check_argument(value, wanted, false, differs)
+    }
+
+    /// Fit the checked value, retaining the distinction between lends and ordinary arguments.
+    fn check_argument(
+        &mut self,
+        value: Expr,
+        wanted: &Type,
+        view: bool,
+        differs: impl FnOnce(&Type) -> String,
+    ) -> Expr {
         if view && value.ty.has_own_parts() && &value.ty.with_pointers() == wanted {
             return value;
         }

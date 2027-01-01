@@ -1,8 +1,7 @@
-main.crn:5:17: type: this collection is list[int], but this part is list[str]
+main.crn:5:17: type: the list holds int, and this is str
   |
 5 |     return [0, *words]
   |                 ^^^^^
-  = use the same type: list[int]
 
 main.crn:9:15: type: `**` needs a dict, and this is list[int]
   |

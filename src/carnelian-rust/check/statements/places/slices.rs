@@ -37,7 +37,7 @@ impl Checker {
 
         let item = self.need_list(&list, "a slice is replaced in");
         let list_ty = Type::List(Box::new(item));
-        let given = self.expected(value, &list_ty, |other| {
+        let given = self.expected_items(value, &list_ty, |other| {
             format!("`{written}` holds {list_ty}, and this is {other}")
         });
         if list.ty != Type::Broken && self.need_place(&list) {

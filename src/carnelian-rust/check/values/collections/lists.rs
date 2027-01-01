@@ -30,6 +30,17 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         let wanted = item_of(wanted);
+        let made = self.nearby_items(items, wanted);
+        let written = || items.iter().map(write_value).collect::<Vec<_>>().join(", ");
+        self.list_of(made, wanted, span, written)
+    }
+
+    /// Empty containers can take their type from a neighbor in a sequence.
+    pub(super) fn nearby_items(
+        &mut self,
+        items: &[tree::Expr],
+        wanted: Option<&Type>,
+    ) -> Vec<Expr> {
         let first = items.iter().position(|one| !is_empty(one)).unwrap_or_default();
         let (early, others) = items.split_at(first);
 
@@ -41,8 +52,17 @@ impl Checker {
         }
         let near = said.first().map(|one| one.ty.clone());
         let early = early.iter().map(|one| self.element_value(one, wanted.or(near.as_ref())));
-        let mut made: Vec<Expr> = early.collect::<Vec<Expr>>().into_iter().chain(said).collect();
+        early.collect::<Vec<Expr>>().into_iter().chain(said).collect()
+    }
 
+    /// One common element type for both a new list and a fixed group read as a sequence.
+    pub(super) fn list_of(
+        &mut self,
+        mut made: Vec<Expr>,
+        wanted: Option<&Type>,
+        span: Span,
+        written: impl FnOnce() -> String,
+    ) -> (ExprKind, Type) {
         if self.missing_value(&made, "list") {
             return self.broken();
         }
@@ -68,7 +88,7 @@ impl Checker {
                 matches!(ty, Type::Str | Type::Int | Type::Float | Type::Bytes | Type::Bool)
             }) {
                 let kinds = types.iter().map(|ty| ty.to_string()).collect::<Vec<_>>().join(" | ");
-                let values = items.iter().map(write_value).collect::<Vec<_>>().join(", ");
+                let values = written();
                 let write = format!("xs: list[{kinds}] = [{values}]");
                 self.wrong_type(span, "this list mixes types".to_owned(), "say which ones", write);
                 return self.broken();
@@ -155,7 +175,7 @@ fn shared_union(items: &[Expr]) -> bool {
 }
 
 /// Whether a value is written as an empty list or dict.
-fn is_empty(one: &tree::Expr) -> bool {
+pub(super) fn is_empty(one: &tree::Expr) -> bool {
     match &one.kind {
         tree::ExprKind::List(items) => items.is_empty(),
         tree::ExprKind::Dict(entries) => entries.is_empty(),

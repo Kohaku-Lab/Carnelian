@@ -47,6 +47,8 @@ pub struct Kept {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
     Value,
+    /// A temporary array of borrowed texts, used only for comparison.
+    TextChoices,
     /// The sole temporary holding an iterator for a new generator expression.
     Prepared,
     /// A closure that a crate may call later.
@@ -153,6 +155,8 @@ pub enum Make {
     Some(Slot),
     Tuple(Vec<Slot>),
     List(Vec<Slot>),
+    /// The fixed items of a tuple in a sequence operation.
+    Fixed(Vec<Slot>),
     Set(Vec<Slot>),
     Dict(Vec<(Slot, Slot)>),
     /// An object of a class in its `__init__`, with a value for each field.

@@ -1,5 +1,4 @@
 //! Every helper that a file can need.
-
 /// A function or a type the compiler adds to a file that needs it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Helper {
@@ -168,6 +167,8 @@ pub enum Helper {
     Range,
     /// The exact number of items in a range.
     RangeLength,
+    InRange,
+    RangeBack,
     /// The nonnegative result of a length method.
     ValidLength,
     /// Reads the rest of an open file.

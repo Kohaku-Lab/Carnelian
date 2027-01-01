@@ -18,6 +18,7 @@ pub fn of_function(function: Function, first: &Type, arity: usize, gives: &Type)
         Function::Hash => Contract::of("{0:hash}").runs(&[Runs::Hashes]),
         Function::Bool => Contract::of("{0:truth}").runs(&[Runs::Shows]),
         Function::Len => of_len(first, arity),
+        Function::InRange { big } => in_range(big),
 
         Function::Clone => of_clone(first),
         Function::CloneRound => of_round(first),
@@ -60,6 +61,26 @@ pub fn of_function(function: Function, first: &Type, arity: usize, gives: &Type)
         Function::WriteText => written("crn::write_text({0}, {1})"),
         Function::WriteBytes => written("std::fs::write({0}, {1})"),
     }
+}
+
+/// Arbitrary precision progressions stay lazy in both directions.
+pub fn big_range(back: bool, arity: usize) -> Contract {
+    Contract::of(match (back, arity) {
+        (_, 1) => "carnelian_std::bigint::count({0})",
+        (true, 2) => "carnelian_std::bigint::reverse({0}, {1})",
+        (true, _) => "crn::big_result(carnelian_std::bigint::range_back({0}, {1}, {2}), {line})",
+        (_, 2) => "crn::big_result(carnelian_std::bigint::range({0}, {1}, &1.into()), {line})",
+        _ => "crn::big_result(carnelian_std::bigint::range({0}, {1}, {2}), {line})",
+    })
+}
+
+/// A range membership test fits the distance even across both signed extremes.
+fn in_range(big: bool) -> Contract {
+    Contract::of(if big {
+        "crn::big_result(carnelian_std::bigint::in_range({0}, {1}, {2}, {3}), {line})"
+    } else {
+        "crn::in_range({0} as i128, {1} as i128, {2} as i128, {3} as i128, {line})"
+    })
 }
 
 /// A parsed number has the requested width even inside a success or failure handler.
@@ -168,6 +189,9 @@ fn made_number(function: Function, from: &Type) -> Contract {
 
         (_, Type::Float) => {
             Contract::of("crn::big_result(carnelian_std::bigint::number({0}), {line})")
+        }
+        (_, Type::Sized(size)) if !size.is_float() => {
+            Contract::of("carnelian_std::bigint::BigInt::from({0} as i128)")
         }
         (_, Type::Int | Type::Bool) => Contract::of("carnelian_std::bigint::BigInt::from({0})"),
         _ => Contract::of("crn::parse_bigint({0})").fails(),

@@ -76,6 +76,7 @@ impl Expr {
             | ExprKind::Spread(args)
             | ExprKind::Set(args)
             | ExprKind::Tuple(args)
+            | ExprKind::Fixed(args)
             | ExprKind::List(args) => args.iter().collect(),
 
             ExprKind::CallStatic(one) => one.args.iter().chain(one.by.as_deref()).collect(),

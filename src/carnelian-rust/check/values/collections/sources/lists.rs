@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::calls::widened;
-use crate::check::values::collections::sources::{Items, Part};
+use crate::check::values::collections::sources::{Input, Items, Part};
 use crate::program::{Comprehension, Each, Expr, ExprKind, Source, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
@@ -12,28 +12,56 @@ use crate::types::Type;
 impl Checker {
     /// A value as a list: a list itself, or a new one of the items of something else.
     pub fn as_list(&mut self, value: &tree::Expr) -> Expr {
-        self.list_items(value, false)
+        self.read_items(value, None)
     }
 
-    /// A collection for list construction or for a starred group.
-    pub(in crate::check::values::collections) fn list_items(
+    /// What a one-pass consumer reads, including any item conversions it requires.
+    pub fn read_items(&mut self, value: &tree::Expr, wanted: Option<&Type>) -> Expr {
+        self.items_for(value, wanted, |_| false)
+    }
+
+    /// Some consumers have a direct operation for a checked collection, not just its items.
+    pub fn items_for(
         &mut self,
         value: &tree::Expr,
-        spread: bool,
+        wanted: Option<&Type>,
+        direct: impl FnOnce(&Type) -> bool,
     ) -> Expr {
+        let wanted = wanted.filter(|ty| matches!(ty, Type::List(item) if **item != Type::Broken));
         if let tree::ExprKind::Generator(one) = &value.kind {
             let span = value.span;
-            let (kind, ty) = self.comprehension(one, None, span);
+            let (kind, ty) = self.comprehension(one, wanted, span);
             return Expr { kind, ty, span };
         }
 
-        let (source, part) = self.item_source(value, spread);
+        let (source, part) = if let Some(known) = self.walk_only(value) {
+            known
+        } else {
+            match self.iteration_input(value, wanted) {
+                Input::Value(of, _) if direct(&of.ty) => return of,
+                input => input.fitted(self, value, None, wanted),
+            }
+        };
+
         let source = match source {
-            Source::List(list) => return list,
+            Source::List(list)
+                if list.ty == Type::Broken || wanted.is_none_or(|ty| ty.takes(&list.ty)) =>
+            {
+                return list
+            }
             other => other,
         };
+
         let span = value.span;
         let (each, element) = self.every_item(source, &part, span);
+        let element = match wanted {
+            Some(Type::List(item)) => self.item(element, item),
+            _ => element,
+        };
+        if element.ty == Type::Broken {
+            return self.broken_at(span);
+        }
+
         let ty = Type::List(Box::new(element.ty.clone()));
         let kind =
             ExprKind::Comprehension(Box::new(Comprehension { together: false, element, each }));

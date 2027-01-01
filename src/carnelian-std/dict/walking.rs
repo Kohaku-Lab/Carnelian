@@ -171,6 +171,7 @@ impl<'a, K, V, S> IntoIterator for &'a mut Dict<K, V, S> {
 pub struct Walk {
     /// The slot that is next.
     at: usize,
+    back: bool,
     /// How many entries may still come.
     left: usize,
     count: usize,
@@ -185,7 +186,12 @@ impl<K, V, S> Dict<K, V, S> {
     /// Begins at the first entry.
     pub fn walk(&self) -> Walk {
         let count = self.len();
-        Walk { at: 0, left: count, count, moves: self.moves }
+        Walk { at: 0, back: false, left: count, count, moves: self.moves }
+    }
+
+    /// Begins after the last entry and steps backwards over the same live slots.
+    pub fn walk_back(&self) -> Walk {
+        Walk { at: self.slots.len(), back: true, ..self.walk() }
     }
 
     /// The next entry. One that took the place of another is an entry like all others.
@@ -194,14 +200,17 @@ impl<K, V, S> Dict<K, V, S> {
             return Err(Changed);
         }
 
-        let mut slots = self.slots.iter().enumerate().skip(walk.at);
-        let Some((at, slot)) = slots.find_map(|(at, slot)| Some((at, slot.as_ref()?))) else {
-            return Ok(None);
+        let slots = self.slots.iter().enumerate();
+        let entry = if walk.back {
+            slots.take(walk.at).rev().find(|(_, slot)| slot.is_some())
+        } else {
+            slots.skip(walk.at).find(|(_, slot)| slot.is_some())
         };
+        let Some((at, Some(slot))) = entry else { return Ok(None) };
 
         // There were not so many at the start.
         walk.left = walk.left.checked_sub(1).ok_or(Changed)?;
-        walk.at = at + 1;
+        walk.at = if walk.back { at } else { at + 1 };
         Ok(Some((&slot.key, &slot.value)))
     }
 }

@@ -184,6 +184,10 @@ impl Checker {
             return self.search_iterator(item, of, span);
         }
 
+        let of = self.sequence(of);
+        if let Some(test) = self.compare_fields(&of, &item) {
+            return test;
+        }
         let item = match (&item.kind, &of.ty) {
             (ExprKind::Widened(one), Type::List(t) | Type::Set(t) | Type::Dict(t, _))
                 if one.ty == **t =>
@@ -195,7 +199,7 @@ impl Checker {
 
         let literal_texts = matches!(
             &of.kind,
-            ExprKind::List(items)
+            ExprKind::List(items) | ExprKind::Fixed(items)
                 if item.ty == Type::Str
                     && items.iter().all(|one| matches!(one.kind, ExprKind::Text(_)))
         );

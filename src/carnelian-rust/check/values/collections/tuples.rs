@@ -1,5 +1,6 @@
 //! Several values side by side, and one of them.
 
+use super::spreads::projections;
 use crate::check::checker::Checker;
 use crate::check::values::atoms::number_of;
 use crate::check::values::{stored_numbers, unsigned_word};
@@ -38,11 +39,18 @@ impl Checker {
         // Each part may know what it has to be.
         let wanted: Vec<Option<&Type>> = match wanted {
             Some(Type::Tuple(all)) if all.len() == parts.len() => all.iter().map(Some).collect(),
+            Some(Type::List(item)) => vec![Some(item.as_ref()); parts.len()],
             _ => vec![None; parts.len()],
         };
 
-        let parts = parts.iter().zip(wanted).map(|(part, wanted)| {
-            let part = self.element_value(part, wanted);
+        let values =
+            if wanted.iter().all(Option::is_none) && parts.iter().any(super::lists::is_empty) {
+                self.nearby_items(parts, None)
+            } else {
+                parts.iter().zip(&wanted).map(|(p, t)| self.element_value(p, *t)).collect()
+            };
+
+        let parts = values.into_iter().zip(wanted).map(|(part, wanted)| {
             if wanted.is_none() && unsigned_word(&part).is_some() {
                 return stored_numbers(part);
             }
@@ -74,14 +82,7 @@ impl Checker {
         };
 
         let var = self.variable("items", source.ty.clone(), Role::Waiting, span);
-        let values = parts
-            .iter()
-            .enumerate()
-            .map(|(at, ty)| {
-                let kind = ExprKind::Part { of: Box::new(self.local(var, span)), at };
-                Expr { kind, ty: ty.clone(), span }
-            })
-            .collect();
+        let values = projections(self.local(var, span), parts);
         waiting.push((var, source));
         values
     }
@@ -183,6 +184,24 @@ impl Checker {
             }
         }
 
+        self.tuple_from_slots(values, waiting, span)
+    }
+
+    /// `left + right` keeps all fields in their original order and types.
+    pub fn joined_tuple(&mut self, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
+        let mut waiting = Vec::new();
+        let mut fields = self.tuple_slots(left, &mut waiting);
+        fields.extend(self.tuple_slots(right, &mut waiting));
+        self.tuple_from_slots(fields, waiting, span)
+    }
+
+    /// A tuple of selected parts, with its sources bound in evaluation order.
+    pub(super) fn tuple_from_slots(
+        &mut self,
+        values: Vec<Expr>,
+        waiting: Vec<(VarId, Expr)>,
+        span: Span,
+    ) -> (ExprKind, Type) {
         self.fits_in_tuple(values.len(), span);
         if values.is_empty() || self.missing_value(&values, "tuple") {
             return self.broken();
@@ -194,12 +213,9 @@ impl Checker {
         }
 
         let ty = Type::Tuple(values.iter().map(|item| item.ty.clone()).collect());
-        let mut kind = ExprKind::Tuple(values);
-        for (var, value) in waiting.into_iter().rev() {
-            let body = Box::new(Expr { kind, ty: ty.clone(), span });
-            kind = ExprKind::Hold { var, value: Box::new(value), body };
-        }
-        (kind, ty)
+        let body = Expr { kind: ExprKind::Tuple(values), ty, span };
+        let held = self.with_tuple_slots(waiting, body);
+        (held.kind, held.ty)
     }
 
     /// A stored tuple with its `None` slots fitted to the corresponding optional types.
@@ -216,15 +232,11 @@ impl Checker {
         }
 
         let span = value.span;
-        let items = parts.iter().zip(types).enumerate().map(|(at, (part, ty))| {
-            let kind = if *part == Type::None {
-                ExprKind::Nothing
-            } else {
-                ExprKind::Part { of: Box::new(value.clone()), at }
-            };
-            Expr { kind, ty: ty.clone(), span }
-        });
-        Expr { kind: ExprKind::Tuple(items.collect()), ty: wanted.clone(), span }
+        let mut items = projections(value.clone(), parts);
+        for (item, ty) in items.iter_mut().zip(types) {
+            item.ty = ty.clone();
+        }
+        Expr { kind: ExprKind::Tuple(items), ty: wanted.clone(), span }
     }
 
     /// `of[at]`, where `of` is a tuple with these parts.

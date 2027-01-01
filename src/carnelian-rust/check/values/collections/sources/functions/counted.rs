@@ -88,19 +88,26 @@ impl Checker {
         args: &[tree::Arg],
     ) -> (Source, Part) {
         let [of] = args else {
-            let message = "`reversed` takes one list or range".to_owned();
+            let message = "`reversed` takes one reversible source".to_owned();
             self.wrong_type(call.span, message, "what it takes", "reversed(xs)".to_owned());
             return (Source::Zip(vec![], None), Part::new(Type::Broken));
         };
         let (source, part) = self.source(&of.value);
 
         let is_right = match &source {
-            Source::List(_) | Source::Range { step: None, .. } => true,
+            Source::List(_)
+            | Source::Range { .. }
+            | Source::Chars(_)
+            | Source::Bytes(..)
+            | Source::Keys(_)
+            | Source::Values(_)
+            | Source::Items(_) => true,
             Source::Zip(parts, _) => parts.is_empty(),
             _ => false,
         };
         if !is_right {
-            let message = "`reversed` goes through a list, or a range with steps of 1".to_owned();
+            let message = "`reversed` needs a source with a known order that can be read backwards"
+                .to_owned();
             let write = format!("reversed(list({}))", write_value(&of.value));
             self.wrong_type(of.value.span, message, "make a list of it", write);
         }

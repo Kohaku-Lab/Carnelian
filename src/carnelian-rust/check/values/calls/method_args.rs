@@ -6,7 +6,7 @@ use crate::check::values::calls::forms::{accepts_keyword, Form};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
-use crate::types::builtins::{Function, Method};
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 impl Checker {
@@ -40,10 +40,6 @@ impl Checker {
         }
 
         let checked = args.iter().zip(&form.takes).map(|(arg, ty)| {
-            if matches!(of_ty, Type::Set(_)) && method == Method::Update {
-                return self.set_update_arg(&arg.value, of_ty, ty, &name.text);
-            }
-
             if matches!(method, Method::StartsWith | Method::EndsWith) {
                 let value = self.value_as(&arg.value, Some(ty));
                 let fits = match &value.ty {
@@ -57,35 +53,25 @@ impl Checker {
                 return value;
             }
 
-            if method == Method::Extend && matches!(ty, Type::List(item) if **item == Type::Broken)
-            {
-                return self.as_list(&arg.value);
-            }
-
-            // A list may come from anything that is gone through.
-            let is_source = matches!(
-                arg.value.kind,
-                tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. }
-            );
-            let is_whole = matches!(method, Method::Append | Method::Insert);
-
-            let bytes = method == Method::Join
-                && *of_ty == Type::Bytes
-                && matches!(self.seen_type_of(&arg.value), Some(Type::Iterator(_)));
-            if (is_source || bytes) && matches!(ty, Type::List(_)) && !is_whole {
-                let list = self.as_list(&arg.value);
-                return self.fits(list, ty, &name.text);
-            }
-
             let numbers = self.numbers;
-            self.expected(&arg.value, ty, |given| {
+            let differs = |given: &Type| {
                 format!(
                     "`{}` takes {} here, and this is {}",
                     name.text,
                     numbers.shown(ty),
                     numbers.shown(given)
                 )
-            })
+            };
+            if matches!(method, Method::Extend | Method::Join | Method::Update) {
+                if matches!(ty, Type::Dict(..)) {
+                    return self.update_pairs(&arg.value, ty, &name.text);
+                }
+                if matches!(ty, Type::List(_)) {
+                    let same_set = |given: &Type| matches!(of_ty, Type::Set(_)) && of_ty == given;
+                    return self.items_for(&arg.value, Some(ty), same_set);
+                }
+            }
+            self.expected(&arg.value, ty, differs)
         });
         Some(checked.collect())
     }
@@ -121,38 +107,46 @@ impl Checker {
         })
     }
 
-    /// A method that reads a generator expression or a stored iterator one item at a time.
-    pub(super) fn feed_items(
-        &mut self,
+    /// Stream lazy inputs; the receiver must not change while an eager input is still being built.
+    pub(super) fn feeds(
+        &self,
         method: Method,
         of: &Type,
-        form: &Form,
-        name: &tree::Name,
-        args: &[tree::Arg],
-    ) -> Option<Expr> {
-        let [tree::Arg { name: None, value }] = args else { return None };
+        items: &Expr,
+        written: &[tree::Arg],
+    ) -> bool {
         if !(matches!(method, Method::Extend | Method::Update)
             || method == Method::Join && *of == Type::Str)
         {
-            return None;
+            return false;
         }
-        if !matches!(value.kind, tree::ExprKind::Generator(_))
-            && !matches!(self.seen_type_of(value), Some(Type::Iterator(_)))
-        {
-            return None;
-        }
-
-        let expected = form.takes.first()?;
-        let input = if matches!(of, Type::Dict(..)) {
-            let (kind, ty) = self.new_dict(value, Some(of), value.span);
-            Expr { kind, ty, span: value.span }
-        } else {
-            self.as_list(value)
+        let source = match &items.kind {
+            ExprKind::Comprehension(made) => &made.each.source,
+            ExprKind::DictComprehension(made) => &made.each.source,
+            _ => return false,
         };
-        if matches!(expected, Type::List(item) if **item == Type::Broken) {
-            return Some(input);
+        let result = &written[0].value.kind;
+        if matches!(result, tree::ExprKind::Comprehension(_) | tree::ExprKind::DictComprehension(_))
+        {
+            return false;
         }
-        Some(self.fits(input, expected, &name.text))
+        matches!(result, tree::ExprKind::Generator(_))
+            || matches!(
+                source,
+                crate::program::Source::Iter { .. } | crate::program::Source::Range { .. }
+            )
+    }
+
+    /// A mapping updates by key; other sources give one pair at a time.
+    fn update_pairs(&mut self, value: &tree::Expr, expected: &Type, name: &str) -> Expr {
+        let (kind, ty) = self.new_dict(value, Some(expected), value.span);
+        let items = match kind {
+            ExprKind::Builtin { function: crate::types::builtins::Function::Dict, mut args } => {
+                args.remove(0)
+            }
+            kind => Expr { kind, ty, span: value.span },
+        };
+        self.fits(items, expected, name)
     }
 
     /// Rewrites `split(maxsplit=n)` / `rsplit(maxsplit=n)` into `(None, n)`.
@@ -176,37 +170,6 @@ impl Checker {
         });
         let none = Expr { kind: ExprKind::Nothing, ty: of_ty.clone().or_none(), span: name.span };
         Some(vec![none, max])
-    }
-
-    /// Checks the argument of `s.update(other)`, which may be a set, a list, or an iterable.
-    fn set_update_arg(&mut self, value: &tree::Expr, set: &Type, list: &Type, name: &str) -> Expr {
-        let is_empty_set = matches!(
-            &value.kind,
-            tree::ExprKind::Call { callee, args }
-                if args.is_empty()
-                    && matches!(&callee.kind, tree::ExprKind::Name(n) if self.builtin_named(n) == Some(Function::Set))
-        );
-        if is_empty_set {
-            return self.value_as(value, Some(set));
-        }
-
-        let is_source =
-            matches!(value.kind, tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. });
-        if is_source {
-            let items = self.as_list(value);
-            return self.fits(items, list, name);
-        }
-
-        let is_empty_list = matches!(&value.kind, tree::ExprKind::List(items) if items.is_empty());
-        let wanted = if is_empty_list { list } else { set };
-        let one = self.value_as(value, Some(wanted));
-        if one.ty == Type::Broken || set.takes(&one.ty) || list.takes(&one.ty) {
-            return one;
-        }
-
-        let message = format!("`{name}` takes {set} or {list} here, and this is {}", one.ty);
-        self.wrong(Kind::Type, one.span, message);
-        self.broken_at(one.span)
     }
 
     /// A list that a method takes, where `ty` is needed.

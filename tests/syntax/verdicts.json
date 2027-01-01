@@ -1743,9 +1743,8 @@
       "field": "exc",
       "shape": "raise Python built-in ValueError directly",
       "code": "def main():\n    try:\n        raise ValueError(\"bad\")\n    except ValueError:\n        print(\"ok\")\n",
-      "verdict": "reject",
-      "reason": "U",
-      "why": "raising standard Python error types directly is not implemented yet"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Raise.class_no_call",
@@ -2192,14 +2191,56 @@
       "field": "op=Add",
       "shape": "tuple + tuple",
       "code": "def main():\n    t = (1,) + (2,)\n    print(t[0], t[1])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Compare.In.tuple",
+      "node": "Compare",
+      "field": "ops=In",
+      "shape": "membership in a tuple literal and a named tuple",
+      "code": "def main():\n    cmd = \"open\"\n    choices = (\"open\", \"done\")\n    print(cmd in (\"open\", \"done\"), cmd not in choices)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Subscript.Slice.tuple",
+      "node": "Subscript",
+      "field": "slice",
+      "shape": "constant tuple slice",
+      "code": "def main():\n    t = (1, \"two\", True)\n    print(t[1:], t[::-1])\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Subscript.Slice.tuple_dynamic",
+      "node": "Subscript",
+      "field": "slice",
+      "shape": "tuple slice with a variable bound",
+      "code": "def main():\n    i = 1\n    t = (1, 2)\n    print(t[i:])\n",
       "verdict": "reject",
-      "reason": "U",
-      "why": "concatenating tuples with `+` is not implemented yet",
-      "expect_message": [
-        "joining tuples with `+` is not supported yet",
-        "(a[0], b[0])"
-      ],
-      "repair_code": "def main():\n    a = (1,)\n    b = (2,)\n    t = (a[0], b[0])\n    print(t)\n"
+      "reason": "T",
+      "why": "the result tuple type depends on the selected positions",
+      "expect_message": ["constant integer bounds", "list(t)[i:]"],
+      "repair_code": "def main():\n    i = 1\n    t = (1, 2)\n    print(list(t)[i:])\n"
+    },
+    {
+      "id": "For.iter.tuple",
+      "node": "For",
+      "field": "iter",
+      "shape": "tuple as a loop and comprehension source",
+      "code": "def main():\n    t = (3, 1, 2)\n    for i, n in enumerate(t):\n        print(i, n)\n    print([x + y for x, y in zip(t, t)])\n    print(list(reversed(t)))\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
+      "id": "Call.args.tuple_source",
+      "node": "Call",
+      "field": "args",
+      "shape": "tuple as a read-only source for built-in operations",
+      "code": "def main():\n    t = (3, 1, 2)\n    print(any(t), all(t), min(t), max(t), sum(t))\n    print(sorted(t), list(t), len(set(t)))\n    print(list(map(lambda x: x + 1, t)), list(filter(lambda x: x > 1, t)))\n    xs = [0]\n    xs.extend(t)\n    seen = {0}\n    seen.update(t)\n    print(xs, len(seen), dict.fromkeys(t, 5))\n    print(\".\".join((\"a\", \"b\")))\n",
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "BinOp.Sub.int",

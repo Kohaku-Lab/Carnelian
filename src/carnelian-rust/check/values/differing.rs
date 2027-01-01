@@ -38,6 +38,13 @@ impl Checker {
                 let why = "a writable collection needs the same item type";
                 self.wrong(Kind::Type, value.span, format!("{}; {why}", differs(&value.ty)));
             }
+
+            (Type::List(_), Type::Tuple(_)) => {
+                let text =
+                    self.own_source.text.get(value.span.start..value.span.end).unwrap_or("t");
+                let write = format!("list({text})");
+                self.wrong_type(value.span, differs(&value.ty), "make a list", write);
+            }
             (ty, Type::Str) if ty.template_item().is_some() => self.need_template(value, ty),
             (Type::Str, ty) if ty.template_item().is_some() => self.template_not_text(value.span),
 

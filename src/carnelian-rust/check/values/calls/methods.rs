@@ -179,13 +179,7 @@ impl Checker {
         let before = self.found.len();
         let (method, args) = optional_pop(method, &of.ty, args);
         let mut form = form(method, &of.ty, args.len());
-        if let Some(items) = self.feed_items(method, &of.ty, &form, name, args) {
-            self.changed_receiver(method, &of);
-            self.infer_method(&of, method, std::slice::from_ref(&items), &mut form.gives, before);
-            let kind = ExprKind::Feed { method, of: Box::new(of), items: Box::new(items) };
-            return (kind, form.gives);
-        }
-
+        let written_args = args;
         let Some(mut args) = self.method_args(method, &of.ty, &form, name, args) else {
             return (ExprKind::Broken, form.gives);
         };
@@ -210,6 +204,12 @@ impl Checker {
         }
 
         self.changed_receiver(method, &of);
+        if let [items] = args.as_slice() {
+            if self.feeds(method, &of.ty, items, written_args) {
+                let items = Box::new(args.remove(0));
+                return (ExprKind::Feed { method, of: Box::new(of), items }, form.gives);
+            }
+        }
 
         let kind = ExprKind::Method { method, of: Box::new(of), args };
         if method != Method::Decode {
@@ -282,18 +282,18 @@ impl Checker {
 
     /// `target += value`, where the target is a list.
     pub fn extended(&mut self, target: Expr, place: &tree::Expr, value: &tree::Expr) -> Expr {
-        let (ty, span, written) = (target.ty.clone(), target.span, write_value(place));
-        let value = if self.awaits_type(&target) {
-            let given = self.value(value);
+        let (ty, span, written) = (&target.ty, target.span, write_value(place));
+        let arg = if self.awaits_type(&target) {
+            let given = self.as_list(value);
             self.infer_collection(&target, &given.ty, span);
             given
         } else {
-            self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"))
+            let why = |given: &Type| format!("`{written}` is {ty}, and this is {given}");
+            self.expected_items(value, ty, why)
         };
 
         self.change(&target, span);
-        let (method, of) = (Method::Extend, Box::new(target));
-        let kind = ExprKind::Method { method, of, args: vec![value] };
+        let kind = ExprKind::Method { method: Method::Extend, of: target.into(), args: vec![arg] };
         Expr { kind, ty: Type::None, span }
     }
 }

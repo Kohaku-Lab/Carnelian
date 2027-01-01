@@ -11,7 +11,7 @@ use crate::contracts::contract::Contract;
 use crate::types::builtins::Method;
 use crate::types::Type;
 
-pub use functions::of_function;
+pub use functions::{big_range, of_function};
 pub use operators::of_operator;
 pub use quiet::{called, is_quiet};
 

@@ -156,7 +156,7 @@ def interleave[T](first: list[T], second: list[T]) -> list[T]:
     return clone(result)
 
 
-def reduce[T, U](step: (U, T) -> U, items: list[T], initial: U) -> U:
+def reduce[T, U](step: (U, T) -> U, items: view list[T], initial: U) -> U:
     """Apply step from left to right, starting with initial, and return the result."""
     result = initial
     for item in items:

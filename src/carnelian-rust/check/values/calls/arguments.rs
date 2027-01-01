@@ -112,16 +112,17 @@ impl Checker {
         choice: &mut Choice,
         arg: &tree::Expr,
     ) -> Expr {
-        if matches!(arg.kind, tree::ExprKind::Generator(_)) && matches!(param.ty, Type::List(_)) {
+        let wanted = param.ty.with(&choice.chosen);
+        let list = matches!(param.ty, Type::List(_));
+
+        if let Some(input) = self.standard_input(key, &wanted, arg, choice) {
+            choice.input = Some(Box::new(input));
+        } else if list && choice.input.is_none() && matches!(arg.kind, tree::ExprKind::Generator(_))
+        {
             let message = "this is only gone through once, and here a list is needed".to_owned();
             let write = format!("[{}]", write_value(arg));
             self.wrong_type(arg.span, message, "make it one", write);
             return self.broken_at(arg.span);
-        }
-
-        let wanted = param.ty.with(&choice.chosen);
-        if key.1.starts_with("__crn_std::itertools::") && matches!(param.ty, Type::Iterator(_)) {
-            choice.input = Some(Box::new(self.iterator_input(&key.1, arg, &wanted, choice)));
         } else if let Some(value) = self.range_argument(arg, &wanted, choice) {
             return self.passed(key, param, value, arg);
         }
@@ -165,7 +166,6 @@ impl Checker {
         param: &Param,
         mut wanted: Type,
         choice: &mut Choice,
-
         arg: &tree::Expr,
     ) -> Expr {
         let guide =

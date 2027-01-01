@@ -46,7 +46,27 @@ impl Checker {
         } else {
             name
         };
-        (name, Some(Box::new(items)))
+        (name, Some(Box::new(self.sequence(items))))
+    }
+
+    /// A library collection constructor reads its input; user list parameters still take lists.
+    pub fn standard_input(
+        &mut self,
+        key: &(Option<String>, String),
+        wanted: &Type,
+        arg: &tree::Expr,
+        choice: &Choice,
+    ) -> Option<Expr> {
+        if key.1.starts_with("__crn_std::itertools::") && matches!(wanted, Type::Iterator(_)) {
+            return Some(self.iterator_input(&key.1, arg, wanted, choice));
+        }
+        if key.0.is_none()
+            && key.1 == "__crn_std::collections::Deque"
+            && matches!(wanted, Type::List(_))
+        {
+            return Some(self.read_items(arg, choice.knows(wanted).then_some(wanted)));
+        }
+        None
     }
 
     /// Read a source once. Lists get their own lazy walk, iterators retain their position.
@@ -120,8 +140,54 @@ impl Checker {
         Expr { kind, ty, span: arg.span }
     }
 
-    /// Only a mapping supplies counts. A list of pairs still counts each pair as a key.
-    pub fn counter_input(
+    /// The constructor and update both count items, but retain the counts of a mapping.
+    fn counter_input(
+        &mut self,
+        arg: &Arg,
+        wanted: Option<&Type>,
+    ) -> (&'static str, &'static str, Box<Expr>) {
+        let mapping = |ty: &Type| matches!(ty, Type::Dict(..)) || ty.key() == Some(COUNTER);
+        let input = match (&arg.value.kind, wanted) {
+            (ExprKind::Dict(entries), Some(Type::List(key))) if entries.is_empty() => {
+                let counts = Type::Dict(key.clone(), Box::new(Type::Int));
+                self.value_as(&arg.value, Some(&counts))
+            }
+            _ => self.items_for(&arg.value, wanted, mapping),
+        };
+
+        let (make, update) = match &input.ty {
+            Type::Dict(..) => ("__crn_std::collections::_from_counts", "_update_counts"),
+            ty if ty.key() == Some(COUNTER) => {
+                ("__crn_std::collections::_from_counter", "_update_counter")
+            }
+            _ => (COUNTER, "update"),
+        };
+        (make, update, Box::new(input))
+    }
+
+    /// Select the library constructor after checking the single argument once.
+    pub(super) fn counter_constructor(
+        &mut self,
+        name: &str,
+        head: &Head,
+        args: &[Arg],
+        choice: &mut Choice,
+    ) -> Option<(&'static str, Head)> {
+        let [arg] = args else { return None };
+        if name != COUNTER {
+            return None;
+        }
+        let list = head.params.first()?.ty.with(&choice.chosen);
+        let (make, _, input) = self.counter_input(arg, choice.knows(&list).then_some(&list));
+        choice.input = Some(input);
+        if make == COUNTER {
+            return None;
+        }
+        Some((make, self.heads.get(make)?.clone()))
+    }
+
+    /// Only mappings supply counts. A list of pairs still counts each pair as a key.
+    pub fn counter_update(
         &mut self,
         receiver: &Type,
         method: &str,
@@ -131,22 +197,8 @@ impl Checker {
         if receiver.key() != Some(COUNTER) || method != "update" {
             return None;
         }
-
-        let (name, input) = match arg.value.kind {
-            ExprKind::List(_) => return None,
-            ExprKind::Dict(_) => ("_update_counts", None),
-            _ => {
-                let items = self.value(&arg.value);
-
-                let name = match &items.ty {
-                    Type::Dict(..) => "_update_counts",
-                    ty if ty.key() == Some(COUNTER) => "_update_counter",
-                    _ => "update",
-                };
-                (name, Some(Box::new(items)))
-            }
-        };
-
-        Some((name, self.method_of(receiver, name)?, input))
+        let normal = self.method_of(receiver, method)?;
+        let (_, name, items) = self.counter_input(arg, normal.params.first().map(|p| &p.ty));
+        Some((name, self.method_of(receiver, name)?, Some(items)))
     }
 }

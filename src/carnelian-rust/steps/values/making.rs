@@ -7,6 +7,19 @@ use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
 impl Writer {
+    /// A fixed array of strings can compare their slices without keeping a copy.
+    pub(super) fn choices(&mut self, of: &Expr, item: &Expr) -> Vec<Slot> {
+        let [group, key] = self.as_written(of, item);
+        let direct = matches!(item.kind, ExprKind::Local(_) | ExprKind::Text(_));
+        if let ExprKind::Fixed(items) = &of.kind {
+            let literals = items.iter().all(|part| matches!(part.kind, ExprKind::Text(_)));
+            if direct && item.ty == Type::Str && literals {
+                self.slots[group].kind = crate::steps::Kind::TextChoices;
+            }
+        }
+        vec![group, key]
+    }
+
     /// A value that takes a loop. `None` is for one that does not.
     pub fn gathered(&mut self, value: &Expr) -> Option<Slot> {
         Some(match &value.kind {

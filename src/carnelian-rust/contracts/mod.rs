@@ -9,7 +9,7 @@ mod inferred;
 #[cfg(test)]
 mod tests;
 
-pub use builtins::{called, changes, is_quiet, of_function, of_method, of_operator};
+pub use builtins::{big_range, called, changes, is_quiet, of_function, of_method, of_operator};
 pub use contract::{Contract, Gives, Iteration, Moves, Runs, Use};
 pub use crates::{crate_use, from_rust, of_crate, to_rust, Conversion};
 pub use inferred::{settle, Effects};

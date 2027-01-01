@@ -227,9 +227,17 @@ impl Checker {
             }
             _ => None,
         };
-        let first = self.value_as(first, wanted.as_ref());
 
+        let first = self.value_as(first, wanted.as_ref());
+        let mut range = None;
         for (op, value) in &rest[others.len()..] {
+            if others.len() + 1 == rest.len() && matches!(op, Comparison::In | Comparison::NotIn) {
+                if let Some(args) = self.coordinates(value) {
+                    range = Some((args, *op == Comparison::NotIn));
+                    break;
+                }
+            }
+
             // One that holds nothing is as good as what stands before it.
             let before = others.last().map_or(&first, |(_, one)| one).ty.clone();
             let is_many = matches!(before, Type::List(_) | Type::Set(_) | Type::Dict(..));
@@ -239,7 +247,7 @@ impl Checker {
             others.push((*op, self.value_as(value, wanted.as_ref())));
         }
 
-        let kind = self.chain(first, others.into_iter().peekable(), span);
+        let kind = self.chain(first, others.into_iter(), range, span);
         (kind, Type::Bool)
     }
 
@@ -254,13 +262,17 @@ impl Checker {
     fn chain(
         &mut self,
         left: Expr,
-        mut rest: std::iter::Peekable<std::vec::IntoIter<(Comparison, Expr)>>,
+        mut rest: std::vec::IntoIter<(Comparison, Expr)>,
+        range: Option<(Vec<Expr>, bool)>,
         span: Span,
     ) -> ExprKind {
         let Some((op, right)) = rest.next() else {
-            return ExprKind::Bool(true);
+            return match range {
+                Some((args, negate)) => self.in_range(left, args, negate, span),
+                None => ExprKind::Bool(true),
+            };
         };
-        if rest.peek().is_none() {
+        if rest.len() == 0 && range.is_none() {
             return self.compare(op, left, right, span);
         }
 
@@ -270,7 +282,7 @@ impl Checker {
             let (kind, ty) = checker.once("next", right, |checker, next| {
                 let (left, next) = (widened(left), widened(next));
                 let first = checker.compare(op, left, next.clone(), span);
-                let others = checker.chain(next, rest, span);
+                let others = checker.chain(next, rest, range, span);
                 let of_bool = |kind| Box::new(Expr { kind, ty: Type::Bool, span });
 
                 let (left, right) = (of_bool(first), of_bool(others));
