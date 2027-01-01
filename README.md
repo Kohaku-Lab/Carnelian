@@ -225,6 +225,17 @@ One loop, as each stage sees it:
 </picture>
 </p>
 
+The steps are the IR of the compiler. Each line of a program is taken apart into steps, and these become Rust again:
+
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/pictures/ir-tall-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/pictures/ir-tall-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/ir-dark.svg">
+  <img src="docs/pictures/ir-light.svg" width="100%" alt="The function heal as a program, as IR and as Rust, with ribbons between them. The line of the for loop becomes twelve steps and one line of Rust again, and one.hp += 5 becomes four steps and two lines.">
+</picture>
+</p>
+
 [Inside the compiler](docs/internals/README.md) goes on from here.
 
 ## The Rust it becomes

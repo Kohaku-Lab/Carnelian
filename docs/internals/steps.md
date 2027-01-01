@@ -9,6 +9,15 @@ happen is decided here and nowhere else.
 | which slot is another name for the same object | whether a name can be a borrow |
 | the words of the first line: `mutable`, `view`, `own` | whether they hold |
 
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/ir-tall-dark.svg">
+  <source media="(max-width: 600px)" srcset="../pictures/ir-tall-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../pictures/ir-dark.svg">
+  <img src="../pictures/ir-light.svg" width="100%" alt="The function heal as a program, as IR and as Rust, with ribbons between them. The line of the for loop becomes twelve steps and one line of Rust again, and one.hp += 5 becomes four steps and two lines.">
+</picture>
+</p>
+
 ## What a step is
 
 `steps/step/line.rs` has all of them. A `Body` is a list of slots and a list of lines. The variables of the function are the
