@@ -2,7 +2,7 @@
 
 use std::io::{self, BufRead, BufReader, IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 
 use crate::cargo::messages::{shown, Shown};
 
@@ -10,12 +10,29 @@ use crate::cargo::messages::{shown, Shown};
 const COMPILES: [&str; 11] =
     ["b", "bench", "build", "c", "check", "clippy", "r", "run", "rustc", "t", "test"];
 
+/// A failure to start Cargo, as distinct from what Cargo reports after it starts.
+fn launch_error(why: io::Error) -> io::Error {
+    let message = match why.kind() {
+        io::ErrorKind::NotFound => {
+            "cannot find `cargo`; install Rust from https://rustup.rs or put `cargo` on PATH"
+                .to_owned()
+        }
+        _ => format!("cannot start `cargo`: {why}"),
+    };
+    io::Error::new(why.kind(), message)
+}
+
+/// The output of a Cargo command run on behalf of the compiler.
+pub(super) fn output(command: &mut Command) -> io::Result<Output> {
+    command.output().map_err(launch_error)
+}
+
 /// Runs cargo with these arguments. Gives its exit code.
 pub fn cargo(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> io::Result<i32> {
     let compiles = args.first().is_some_and(|name| COMPILES.contains(name));
     let has_format = args.iter().any(|arg| arg.starts_with("--message-format"));
     if !compiles || has_format {
-        let status = Command::new("cargo").args(args).status()?;
+        let status = Command::new("cargo").args(args).status().map_err(launch_error)?;
         return Ok(status.code().unwrap_or(1));
     }
 
@@ -30,7 +47,8 @@ pub fn cargo(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
         .arg(format)
         .args(&args[1..])
         .stdout(Stdio::piped())
-        .spawn()?;
+        .spawn()
+        .map_err(launch_error)?;
 
     // Paths in a message begin where the workspace does.
     let folder = workspace(args)?;
@@ -89,7 +107,7 @@ fn workspace(args: &[&str]) -> io::Result<PathBuf> {
         command.args(args[at..].iter().take(count));
     }
 
-    let said = command.output()?.stdout;
+    let said = output(&mut command)?.stdout;
     let manifest = PathBuf::from(String::from_utf8_lossy(&said).trim());
     Ok(manifest.parent().map(PathBuf::from).unwrap_or_default())
 }

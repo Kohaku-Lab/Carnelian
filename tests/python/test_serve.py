@@ -229,6 +229,19 @@ def g() raise A:
         ),
         (
             PASSED,
+            "def read(path: str):\n    with open(path) as f:\n        pass\n",
+            "def read(path: str) raise IoError:\n"
+            "    with (open(path) or raise) as f:\n        pass\n",
+            True,
+        ),
+        (
+            STOPPED,
+            "def read(path: str):\n    with open(path) as f:\n        pass\n",
+            "def read(path: str):\n    with (open(path) or stop) as f:\n        pass\n",
+            False,
+        ),
+        (
+            PASSED,
             "def load(p: str) -> str:\n    return read_text(p).strip()\n",
             "def load(p: str) -> str raise IoError:\n    return (read_text(p) or raise).strip()\n",
             True,

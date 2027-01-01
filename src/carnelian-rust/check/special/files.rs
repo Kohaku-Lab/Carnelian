@@ -106,9 +106,11 @@ impl Checker {
                 ("this file is open to be written", "open it to be read", "open(path)")
             }
 
-            (READER | WRITER, "close") => {
-                ("a `with` closes its file", "end its lines before", "with open(path) as file:")
-            }
+            (READER | WRITER, "close") => (
+                "a `with` closes its file",
+                "end its lines before",
+                "with (open(path) or raise) as file:",
+            ),
             (READER, "readline" | "readlines") => {
                 ("a file gives its lines to a loop", "go through it", "for line in file:")
             }

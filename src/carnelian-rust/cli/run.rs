@@ -104,7 +104,7 @@ fn failed(name: &str, why: NoStart, crates: &Crates, to: &mut Streams) -> io::Re
     match why {
         NoStart::NoMain => writeln!(to.err, "carnelian: {name} has no `def main():` to run")?,
         NoStart::OnlyThere => writeln!(to.err, "carnelian: {name}: {}", crates.run_hint())?,
-        NoStart::Failed(why) => writeln!(to.err, "carnelian: cannot run cargo: {why}")?,
+        NoStart::Failed(why) => return Err(why),
         NoStart::Broken { said, is_own: true } => {
             write!(to.err, "{said}")?;
             return Ok(WRONG);
@@ -120,42 +120,48 @@ fn failed(name: &str, why: NoStart, crates: &Crates, to: &mut Streams) -> io::Re
 
 /// Runs the command on `args`, without the program name, and gives its exit code.
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Result<i32> {
-    let mut to = Streams { out, err };
+    match dispatch(args, &mut Streams { out, err }) {
+        Ok(code) => Ok(code),
+        Err(why) => {
+            writeln!(err, "carnelian: {why}")?;
+            Ok(FAILED)
+        }
+    }
+}
+
+/// The command named by the first argument.
+fn dispatch(args: &[String], to: &mut Streams) -> io::Result<i32> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
 
     match args.as_slice() {
         [] | ["--help"] => writeln!(to.out, "{USAGE}")?,
         ["--version"] => writeln!(to.out, "carnelian {}", crate::VERSION)?,
 
-        ["new", name] => return new(name, Kind::Program, &mut to),
-        ["new", name, "--lib"] | ["new", "--lib", name] => {
-            return new(name, Kind::Library, &mut to)
-        }
+        ["new", name] => return new(name, Kind::Program, to),
+        ["new", name, "--lib"] | ["new", "--lib", name] => return new(name, Kind::Library, to),
         ["new", name, "--python"] | ["new", "--python", name] => {
-            return new(name, Kind::Python, &mut to)
+            return new(name, Kind::Python, to)
         }
 
-        ["check", files @ ..] if !files.is_empty() => return check(files, &mut to),
+        ["check", files @ ..] if !files.is_empty() => return check(files, to),
         ["stubs", files @ .., "-o", made] if !files.is_empty() => {
-            return stubs(files, Some(made), &mut to)
+            return stubs(files, Some(made), to)
         }
 
-        ["stubs", files @ ..] if !files.is_empty() => return stubs(files, None, &mut to),
-        ["format", "--check", files @ ..] if !files.is_empty() => {
-            return format(files, true, &mut to)
-        }
-        ["format", files @ ..] if !files.is_empty() => return format(files, false, &mut to),
+        ["stubs", files @ ..] if !files.is_empty() => return stubs(files, None, to),
+        ["format", "--check", files @ ..] if !files.is_empty() => return format(files, true, to),
+        ["format", files @ ..] if !files.is_empty() => return format(files, false, to),
 
-        ["explain", files @ ..] if !files.is_empty() => return explain(files, &mut to),
+        ["explain", files @ ..] if !files.is_empty() => return explain(files, to),
 
         ["cargo", args @ ..] => return cargo(args, to.out, to.err),
-        ["eject"] => return eject(&mut to),
+        ["eject"] => return eject(to),
         ["serve"] => {
             let is_over = serve(io::stdin(), &mut to.out)?;
             return Ok(if is_over { DONE } else { WRONG });
         }
 
-        _ => return compile(&args, &mut to),
+        _ => return compile(&args, to),
     }
 
     Ok(DONE)

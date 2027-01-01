@@ -154,7 +154,16 @@ fn none_comes_last_in_a_type() {
     assert_eq!(found[0].1, "`None` goes last");
 
     let message = "`None` stands behind another type; what gives nothing says nothing";
-    for text in ["def f(x: None | int):", "def f() -> None:"] {
+    for text in ["def f(x: None | int):", "def f() -> None | int:"] {
         assert_eq!(mistakes(&format!("{text}\n    pass\n")).0[0].1, message, "{text}");
+    }
+}
+
+#[test]
+fn a_function_that_returns_nothing_needs_no_arrow() {
+    for text in ["def f() -> None:", "def f(cb: (int) -> None):"] {
+        let found = mistakes(&format!("{text}\n    pass\n")).0;
+        assert_eq!(found[0].1, "remove `-> None` when a function returns nothing");
+        assert!(mistakes(&format!("{}\n    pass\n", text.replace(" -> None", ""))).0.is_empty());
     }
 }
