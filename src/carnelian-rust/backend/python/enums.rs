@@ -1,6 +1,7 @@
 //! Enums: a class for all of its values, and one below it for each variant.
 
 use crate::backend::python::classes::class_attrs;
+use crate::backend::python::depth::depth;
 use crate::backend::python::functions::{self, function, given, signature};
 use crate::backend::python::pickling::{self, Known};
 use crate::backend::python::template::{body, deeper, filled};
@@ -56,11 +57,20 @@ pub fn enumeration(out: &mut Rust, one: &PyEnum, known: &Known) {
     out.line(1, "}", origin);
     out.line(0, "", None);
     out.line(1, &variants, origin);
+    if one.is_deep {
+        out.line(0, "", None);
+        out.line(1, &depth(one, known), origin);
+    }
 
     // The classes below it, and how all of them go over.
     one.variants.iter().for_each(|variant| below(out, one, variant));
     out.line(0, "", None);
-    let text = filled(OVER, &[("ENUM", name), ("WAYS", &deeper(&ways(one), 3))]);
+    let check = match one.is_deep {
+        true => format!("{name}::crn_shallow(self)?;\n        "),
+        false => String::new(),
+    };
+    let places = [("CHECK", check.as_str()), ("ENUM", name), ("WAYS", &deeper(&ways(one), 3))];
+    let text = filled(OVER, &places);
     out.line(1, &text, origin);
 }
 
@@ -113,13 +123,15 @@ fn initializer(one: &PyEnum, variant: &PyVariant, class: &str) -> String {
     });
 
     let (params, prepare) = functions::fields(&variant.fields);
+    let can_fail = one.is_deep || !prepare.is_empty();
     let result = "pyo3::PyClassInitializer<Self>";
     let make = "pyo3::PyClassInitializer::from({ENUM} { value }).add_subclass(Self)";
+    let check = if one.is_deep { "{ENUM}::crn_shallow(&value)?;\n        " } else { "" };
     let maybe = |value: &str, wrap: &str| {
-        if prepare.is_empty() {
-            value.to_owned()
-        } else {
+        if can_fail {
             wrap.replace("{}", value)
+        } else {
+            value.to_owned()
         }
     };
 
@@ -131,6 +143,7 @@ fn initializer(one: &PyEnum, variant: &PyVariant, class: &str) -> String {
     let constructor = [
         ("RESULT", maybe(result, "pyo3::PyResult<{}>")),
         ("PREPARE", lines),
+        ("CHECK", check.to_owned()),
         ("MAKE", maybe(make, "Ok({})")),
     ];
     let mut template = BELOW.to_owned();

@@ -5,6 +5,7 @@
 mod binding;
 mod classes;
 mod conversions;
+mod depth;
 mod enums;
 mod errors;
 mod exports;

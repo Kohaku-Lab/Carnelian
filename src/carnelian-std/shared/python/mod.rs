@@ -4,6 +4,7 @@
 //! - `pointer`, `guards`: the pointer, and what it lends. Each step checks
 //! - `entered`: the same steps inside of a function that has checked where it begins
 //! - `constant`: a value that is made once for all threads
+//! - `depth`: how deep things may stand inside of each other
 //! - `pickled`: what stands for an object while `pickle` has it
 //! - `values`: what the pointer can do because the value can
 //!
@@ -13,6 +14,7 @@
 
 mod attachment;
 mod constant;
+mod depth;
 mod entered;
 mod guards;
 pub mod pickled;
@@ -27,6 +29,7 @@ mod values;
 pub(crate) use attachment::{is_attached, require};
 pub use attachment::{own, Attached};
 pub use constant::Constant;
+pub use depth::{inside, too_deep, DEEPEST};
 pub use entered::{new_in, Handle, HandleExt, Held, ReadingIn, WritingIn};
 pub use guards::{Reading, Writing};
 #[cfg(feature = "own")]

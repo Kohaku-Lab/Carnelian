@@ -195,6 +195,9 @@ value, as in `Delivery.Pickup`. Python's `case Delivery.Ship(address):` unpacks 
 
 ## Keep an object, or send it to a process
 
+Values of an enum can stand inside of each other, as in a tree, up to 1,000 deep. Python gets a `RecursionError` for a deeper one,
+and for the `repr` of a longer chain of objects.
+
 `pickle` keeps exported objects and enums, so they can go to the workers of `multiprocessing` or of a data loader:
 
 ```py

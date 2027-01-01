@@ -31,6 +31,25 @@ impl Program {
         false
     }
 
+    /// Whether values of an enum can stand right inside of each other without an end, or something in them can.
+    pub fn goes_deep(&self, name: &str) -> bool {
+        let all = self.right_inside(name);
+        all.contains(name) || all.iter().any(|one| self.right_inside(one).contains(one))
+    }
+
+    /// The enums whose values can stand in one of `name`, however far inside, with no pointer between.
+    fn right_inside(&self, name: &str) -> BTreeSet<String> {
+        let mut open = vec![name.to_owned()];
+        let mut seen = BTreeSet::new();
+
+        while let Some(one) = open.pop() {
+            let mut next = Vec::new();
+            self.held_by(&one).for_each(|ty| enums_in(ty, false, &mut next));
+            open.extend(next.into_iter().filter(|one| seen.insert(one.clone())));
+        }
+        seen
+    }
+
     /// Whether what stands here may be of any class below, which nobody knows here.
     fn is_any(&self, ty: &Type) -> bool {
         match ty {
@@ -56,6 +75,25 @@ impl Program {
 
         let parts = enums.flat_map(|one| &one.variants).flat_map(|one| &one.parts);
         classes.flat_map(|one| &one.fields).chain(parts).map(|one| &one.ty)
+    }
+}
+
+/// Adds the enums that stand in a value of this type itself.
+fn enums_in(ty: &Type, is_own: bool, to: &mut Vec<String>) {
+    match ty {
+        Type::Own(one) => enums_in(one, true, to),
+        Type::Maybe(one) => enums_in(one, is_own, to),
+        Type::Tuple(all) => all.iter().for_each(|one| enums_in(one, false, to)),
+
+        Type::List(one) | Type::Set(one) if is_own => enums_in(one, false, to),
+        Type::Dict(key, one) if is_own => {
+            enums_in(key, false, to);
+            enums_in(one, false, to);
+        }
+
+        Type::Enum(one) if one.members.is_empty() => to.push(one.name.clone()),
+        Type::Enum(one) => one.members.iter().for_each(|one| enums_in(one, false, to)),
+        _ => {}
     }
 }
 

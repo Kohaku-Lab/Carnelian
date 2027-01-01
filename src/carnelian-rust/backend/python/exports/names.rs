@@ -72,17 +72,19 @@ pub fn imported(program: &Program) -> Vec<PyNear> {
     let classes = classes.map(|c| {
         let data = (!c.is_error).then(|| format!("super::{}", layout::data_name(&c.name)));
         let is_handed = !c.is_error && program.needs.hands_over(short(&c.name));
-        (layout::handle_name(&c.name), data, (c.is_error, is_handed))
+        (layout::handle_name(&c.name), data, (c.is_error, is_handed, false))
     });
     let enums = program.other_enums.iter().filter(|e| e.is_python);
-    let enums = enums.map(|e| (layout::type_name(&e.name), None, (false, false)));
+    let enums = enums
+        .map(|e| (layout::type_name(&e.name), None, (false, false, program.goes_deep(&e.name))));
 
     classes
         .chain(enums)
-        .filter_map(|(name, data, (is_error, is_handed))| {
+        .filter_map(|(name, data, (is_error, is_handed, is_deep))| {
             let rust = format!("super::{name}");
             let (file, _) = rust.rsplit_once("::")?;
-            Some(PyNear { binding: format!("{file}::python"), rust, data, is_error, is_handed })
+            let binding = format!("{file}::python");
+            Some(PyNear { binding, rust, data, is_error, is_handed, is_deep })
         })
         .collect()
 }

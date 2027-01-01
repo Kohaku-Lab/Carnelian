@@ -8,7 +8,7 @@ impl {CLASS} {
     /// A value of this variant.
     fn new({PARAMS}) -> {RESULT} {
         {PREPARE}let value = super::{ENUM}::{VARIANT} { {VALUES} };
-        {MAKE}
+        {CHECK}{MAKE}
     }
 
     /// The parts, in the order in which a `case` names them.

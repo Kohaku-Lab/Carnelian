@@ -13,7 +13,11 @@ use crate::types::{Named, Type};
 pub const AT: &str = "carnelian_std::shared::python::pickled";
 
 /// The classes and enums that Python has, by their names in Rust from inside of the binding.
-pub struct Known(BTreeSet<String>);
+pub struct Known {
+    all: BTreeSet<String>,
+    /// Those whose values can stand right inside of each other without an end.
+    deep: BTreeSet<String>,
+}
 
 impl Known {
     /// Those of a binding, and of the files that it uses.
@@ -21,13 +25,23 @@ impl Known {
         let classes = one.classes.iter().map(|class| &class.name);
         let own = classes.chain(one.enums.iter().map(|one| &one.name));
         let near = one.near.iter().filter(|near| !near.is_error).map(|near| near.rust.clone());
-        Self(own.map(|name| format!("super::{name}")).chain(near).collect())
+        let all = own.map(|name| format!("super::{name}")).chain(near).collect();
+
+        let own = one.enums.iter().filter(|one| one.is_deep);
+        let near = one.near.iter().filter(|near| near.is_deep).map(|near| near.rust.clone());
+        let deep = own.map(|one| format!("super::{}", one.name)).chain(near).collect();
+        Self { all, deep }
+    }
+
+    /// The class of Python for an enum whose values can stand right inside of each other without an end.
+    pub fn deep(&self, ty: &Type) -> Option<String> {
+        self.wrapper(ty).filter(|_| self.deep.contains(&outside(ty, Home::Shared)))
     }
 
     /// The class of Python for a class or an enum, as its own binding has it.
     fn wrapper(&self, ty: &Type) -> Option<String> {
         let name = outside(ty, Home::Shared);
-        let (path, last) = name.rsplit_once("::").filter(|_| self.0.contains(&name))?;
+        let (path, last) = name.rsplit_once("::").filter(|_| self.all.contains(&name))?;
         Some(format!("{path}::python::{last}"))
     }
 
@@ -77,7 +91,12 @@ impl Known {
             Type::Enum(one) if !one.members.is_empty() => self.union_out(one, value),
             Type::Enum(_) => {
                 let wrapper = self.wrapper(ty).unwrap_or_default();
-                format!("from.variant::<{wrapper}, _>({value}, {wrapper}::crn_parts)")
+                let out = format!("from.variant::<{wrapper}, _>({value}, {wrapper}::crn_parts)");
+
+                match self.deep(ty) {
+                    Some(_) => format!("{wrapper}::crn_shallow({value}).and_then(|()| {out})"),
+                    None => out,
+                }
             }
             Type::Class(..) => {
                 let wrapper = self.wrapper(ty).unwrap_or_default();

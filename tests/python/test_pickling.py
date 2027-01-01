@@ -344,22 +344,20 @@ again = pickle.loads(pickle.dumps((Node(1, end), Node(2, end))))
 again[0].next.value = 6
 assert again[1].next.value == 6
 
-chain, tree = None, Shape.Empty
-for at in range(3000):
+chain = None
+for at in range(40_000):
     chain = Node(at, chain)
-    tree = Shape.Both(tree, Shape.Empty)
-for one in [chain, tree]:
-    try:
-        pickle.dumps(one)
-    except RecursionError:
-        print("too deep")
+try:
+    pickle.dumps(chain)
+except RecursionError:
+    print("too deep")
 """
 
 
 def test_circles_are_refused(folder: Path, both):
     """A circle has an error of its own, and a long chain the one that Python has for its own."""
     circle = "this leads back to itself, which cannot be pickled"
-    assert says(folder, ROUNDS) == [circle] * 5 + ["too deep"] * 2
+    assert says(folder, ROUNDS) == [circle] * 5 + ["too deep"]
 
 
 AGAIN = """

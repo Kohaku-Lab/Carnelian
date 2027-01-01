@@ -98,6 +98,8 @@ pub struct PyEnum {
     pub doc: Option<String>,
     /// Whether a dict of Python can have it as a key.
     pub is_key: bool,
+    /// Whether values can stand right inside of each other without an end.
+    pub is_deep: bool,
     pub consts: Vec<PyConst>,
     pub variants: Vec<PyVariant>,
     pub methods: Vec<PyFunction>,
@@ -129,6 +131,8 @@ pub struct PyNear {
     pub is_error: bool,
     /// Whether its objects can stand right inside of others.
     pub is_handed: bool,
+    /// Whether its values can stand right inside of each other without an end.
+    pub is_deep: bool,
 }
 
 /// A function or a method.

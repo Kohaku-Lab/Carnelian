@@ -130,6 +130,18 @@ object takes the handle, which a place does not have (`placing` in `handed/calls
 | `Anywhere`, `Look` | uses it, or only looks at it, where it stands |
 | `Change`, `Move` | changes it there, and may move what stands in it |
 
+## Deep values
+
+Rust clones, compares and frees a value of an enum by functions that call themselves for each level, so a very deep one
+would use up the stack and end the process. Where values can stand right inside of each other (`Program::goes_deep`),
+`backend/python/depth.rs` writes a function that measures them. It refuses more than `DEEPEST` levels where Python makes a
+value, where it gets one, and where `pickle` takes one out of an object. So nothing that Python has is deeper.
+
+A pointer between two levels ends the measure: a list that others share is not cloned with the value. Every `repr` of an object
+or an enum counts its level in `carnelian_std::shared::python::inside`.
+
+Rust has no such limit for its own values. It frees and compares them by recursion, as in every program of Rust.
+
 ## Pickle
 
 `pickle` knows a thing by the address of its Python object. A wrapper is new each time, so two fields with one object

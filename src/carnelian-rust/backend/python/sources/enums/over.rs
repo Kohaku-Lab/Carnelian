@@ -20,7 +20,7 @@ impl crn::ToPython for super::{ENUM} {
         py: pyo3::Python<'_>,
         _owns: crn::Owns,
     ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
-        let base = pyo3::PyClassInitializer::from({ENUM} { value: Clone::clone(self) });
+        {CHECK}let base = pyo3::PyClassInitializer::from({ENUM} { value: Clone::clone(self) });
         match self {
 {WAYS}
         }

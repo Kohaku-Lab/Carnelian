@@ -207,6 +207,7 @@ impl Interface<'_> {
             python: one.name.clone(),
             doc: one.doc.clone(),
             is_key: one.ty.is_key(),
+            is_deep: self.program.goes_deep(&one.name),
             variants: variants.collect(),
             methods: self.methods(&one.name, &one.methods, &one.kept, false),
             span: one.span,

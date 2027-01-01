@@ -240,9 +240,11 @@ pub fn shown<const N: usize>(
     name: &str,
     fields: [(&str, Py<PyAny>); N],
 ) -> PyResult<String> {
-    let mut parts = Vec::new();
-    for (field, value) in fields {
-        parts.push(format!("{field}={}", value.bind(py).repr()?));
-    }
-    Ok(format!("{name}({})", parts.join(", ")))
+    carnelian_std::shared::python::inside(|| {
+        let mut parts = Vec::new();
+        for (field, value) in fields {
+            parts.push(format!("{field}={}", value.bind(py).repr()?));
+        }
+        Ok(format!("{name}({})", parts.join(", ")))
+    })
 }
