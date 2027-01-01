@@ -29,6 +29,7 @@ pub use parts::fixed::Fixed;
 pub use showing::keeps_when_equal;
 pub use staying::{lends, Lends};
 pub use views::identity::identities;
+pub use views::walks::choose as choose_walks;
 
 use crate::diagnostics::Diagnostic;
 use crate::homes::lent::parts::{fixed, places};

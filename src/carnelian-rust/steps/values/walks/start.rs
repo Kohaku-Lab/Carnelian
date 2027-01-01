@@ -17,6 +17,7 @@ impl Writer {
     /// Everything that is worked out before the first item.
     pub fn start<'a>(&mut self, source: &'a Source) -> Walk<'a> {
         match source {
+            Source::List(of) if matches!(of.kind, ExprKind::Give(_)) => self.taken_list(of),
             Source::List(of) => {
                 let list = self.value(of);
                 let list = self.still(list);
@@ -57,15 +58,32 @@ impl Writer {
             }
 
             Source::Rust { of, ty, fails, item } => {
-                let mut walk = self.value(of);
-                if matches!(of.kind, ExprKind::Give(_)) {
-                    let from = self.hands_over(walk);
-                    walk = self.call(Does::Walk, vec![from], Type::None);
-                }
+                let walk = self.cursor(of);
                 self.slots[walk].kind = Kind::Walk;
                 Walk::Next { walk, item: ty.clone(), shape: Some(item), fails: fails.as_ref() }
             }
         }
+    }
+
+    /// A source that gives up its contents becomes a consuming iterator.
+    fn cursor(&mut self, of: &Expr) -> Slot {
+        let slot = self.value(of);
+        if !matches!(of.kind, ExprKind::Give(_)) {
+            return slot;
+        }
+        let from = self.hands_over(slot);
+        self.call(Does::Walk, vec![from], Type::None)
+    }
+
+    /// A list consumed by its cursor gives each item in the representation the list stored.
+    fn taken_list<'a>(&mut self, of: &Expr) -> Walk<'a> {
+        let walk = self.cursor(of);
+        self.slots[walk].kind = Kind::Walk;
+        let item = match &of.ty {
+            Type::List(item) => (**item).clone(),
+            _ => unreachable!("a list cursor needs a list"),
+        };
+        Walk::Next { shape: None, walk, item, fails: None }
     }
 
     /// A list with a reverse cursor fixed when the source was acquired.
@@ -141,6 +159,14 @@ impl Writer {
         let ty = Type::List(Box::new(item.clone()));
         let list = self.call(Does::Items, vec![of], ty);
         self.start_list(list, item, false)
+    }
+
+    /// The numbers from one to another.
+    pub(super) fn numbers(&mut self, args: Vec<Slot>, is_back: bool) -> Slot {
+        let walk = self.slot_of(Type::Int, Kind::Walk, true);
+        let (into, does) = (Some(walk), Does::Range { is_back });
+        self.push(Step::Call { into, does, args });
+        walk
     }
 
     /// `range(from, to, step)`.

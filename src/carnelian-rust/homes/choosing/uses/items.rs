@@ -12,12 +12,15 @@ use crate::steps::{Body, Does, Link, Slot, Step};
 use crate::types::Type;
 
 impl Uses {
-    /// A yielded `own` item leaves its option. Other parts can be borrowed in place.
+    /// A consuming cursor transfers the item or its pointer out of the temporary option.
     pub(super) fn opened_item(&mut self, body: &Body, on: Slot, parts: &[Option<Slot>]) {
         let items = parts.iter().flatten();
         if body.slots[on].is_own && items.clone().any(|&p| body.slots[p].is_own) {
             self.wants.push((on, Want::Use(Use::Take)));
             self.fills.extend(items.map(|part| (*part, From::New)));
+        } else if body.slots[on].kind == crate::steps::Kind::Yielded {
+            self.wants.push((on, Want::Use(Use::Keep)));
+            self.fills.extend(items.map(|part| (*part, From::Anyone)));
         } else {
             self.look(on);
             self.fills.extend(items.map(|part| (*part, From::Inside(vec![on]))));

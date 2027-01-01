@@ -20,7 +20,11 @@ pub fn operation(body: &Body, does: &Does, args: &[Slot], into: Option<Slot>) ->
     if matches!(does, Does::Holds) && args.first().is_some_and(|slot| !body.slots[*slot].is_own) {
         return Some(Contract::of("{0}").uses(&[Use::Reuse]).gives(Gives::New));
     }
-    row(does, first, args.get(1).map(ty), gives, args.len())
+    let mut row = row(does, first, args.get(1).map(ty), gives, args.len())?;
+    if matches!(does, Does::Next { .. }) && into.is_some_and(|slot| body.slots[slot].is_own) {
+        row = row.gives(Gives::New);
+    }
+    Some(row)
 }
 
 /// The arithmetic traits of Rust take both operands by value.
@@ -210,10 +214,10 @@ fn range(back: bool, arity: usize) -> Contract {
     })
 }
 
-/// The cursor of a live container, or a Rust iterator taking ownership of its source.
+/// A cursor over a live container or an iterator taking ownership of its source.
 fn walk(first: &Type) -> Contract {
     match first {
-        Type::Rust(_) => Contract::of("{0}.into_iter()").uses(&[Use::Take]),
+        Type::Rust(_) | Type::List(_) => Contract::of("{0}.into_iter()").uses(&[Use::Take]),
         _ => Contract::of("{0}.walk()"),
     }
 }

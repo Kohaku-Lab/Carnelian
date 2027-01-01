@@ -3,6 +3,7 @@
 pub mod identity;
 pub mod originals;
 mod sequences;
+pub mod walks;
 
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::lent::holding::{doubled, held};

@@ -76,7 +76,7 @@ fn call(step: &Step) -> Option<(&Does, &[Slot])> {
 }
 
 /// Names for this value, including the local name that receives an owned argument.
-fn aliases(lines: &[&Line], original: Slot) -> BTreeSet<Slot> {
+pub(super) fn aliases(lines: &[&Line], original: Slot) -> BTreeSet<Slot> {
     let mut slots = BTreeSet::from([original]);
     loop {
         let before = slots.len();
@@ -118,12 +118,53 @@ fn exclusive(
     if !matches!(mode, Held::Move | Held::TakeOut) {
         return false;
     }
+    unshared(chosen, related, graph, summaries)
+}
+
+/// A move needs the only handle, whether the receiver is a crate or a consuming cursor.
+pub(super) fn unshared(
+    chosen: &Homes,
+    related: &BTreeSet<Slot>,
+    graph: &Graph,
+    summaries: &Summaries,
+) -> bool {
     let duplicated = chosen
         .held
         .iter()
         .flatten()
         .any(|(slot, held)| related.contains(slot) && matches!(held, Held::Point | Held::Copy));
-    !duplicated && graph.lines.iter().all(|line| intact(line, related, chosen, summaries))
+    !duplicated
+        && graph.lines.iter().all(|line| {
+            !escapes(&line.step, related, summaries) && intact(line, related, chosen, summaries)
+        })
+}
+
+/// Passing a reference may still let someone keep a handle in a result or a mutable argument.
+fn escapes(step: &Step, related: &BTreeSet<Slot>, summaries: &Summaries) -> bool {
+    let Some((does, args)) = call(step) else { return false };
+    // A function value has no fixed summary. Its inputs follow the callable itself.
+    if matches!(does.itself(), Does::Value) {
+        return args.iter().skip(1).any(|slot| related.contains(slot));
+    }
+
+    let Some(name) = does.name() else { return false };
+    let taken = args.iter().enumerate().filter(|(_, slot)| related.contains(slot));
+    for (at, _) in taken {
+        if does.views().contains(&at) {
+            continue;
+        }
+
+        let Some(one) = summaries.get(&name) else { return true };
+        for held in one.keeps.values().chain([&one.gives]) {
+            let points = held.all();
+            let keeps =
+                points.iter().any(|(owner, _)| *owner == crate::homes::owners::Owner::Param(at));
+            if keeps || held.endpoints.contains(&at) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Extracting a field or getting a shared handle back from a call need not leave us its only owner.
