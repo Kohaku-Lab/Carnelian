@@ -105,10 +105,7 @@ impl Flow<'_> {
             Does::Crate(call) => self.of_crate(into, call, args),
 
             Does::Next { .. } => self.steps_on(args),
-            Does::Value => {
-                self.forget_last(None);
-                self.any_of(args)
-            }
+            Does::Value => self.of_value(args),
 
             Does::Part(method) => self.of_method(*method, args),
             Does::Builtin(one) if one.is_clone() => Owned::default(),
@@ -179,7 +176,7 @@ impl Flow<'_> {
         if let Some(sources) = self.sources.get(&args[0]) {
             self.walking.extend(sources);
         }
-        self.any_of(args).fresh()
+        self.any_of(args).part()
     }
 
     /// What changes the places of things in a list or a dict.
@@ -215,61 +212,10 @@ impl Flow<'_> {
     }
 
     /// Whatever one of these may be.
-    fn any_of(&self, args: &[Slot]) -> Owned {
+    pub(super) fn any_of(&self, args: &[Slot]) -> Owned {
         let mut owned = Owned::default();
         args.iter().for_each(|arg| owned.joins(&self.of(*arg)));
         owned
-    }
-
-    /// A call of a function of the program.
-    fn of_program(&mut self, name: &str, changes: &[usize], args: &[Slot]) -> Owned {
-        let Some(summary) = self.summaries.get(name).cloned() else {
-            changes.iter().for_each(|at| self.changes(args[*at]));
-            return Owned::default();
-        };
-
-        for at in changes {
-            let arg = args[*at];
-            let own = self.body.slots[arg].ty.bare().clone();
-            let types = summary.changes.get(at).map_or(std::slice::from_ref(&own), Vec::as_slice);
-            for ty in types {
-                self.changes_of(arg, if summary.takes.get(*at) == Some(ty) { &own } else { ty });
-            }
-            let moved = summary.moves.get(at).into_iter().flatten();
-            moved.for_each(|ty| self.moves_of(arg, ty));
-        }
-
-        // A parameter itself is the argument, and anything else of it is a part of that.
-        let given = |owner: &Owner, ty: &Type| match owner {
-            Owner::Param(at) => {
-                let owned = args.get(*at).map(|arg| self.of(*arg)).unwrap_or_default();
-                match summary.takes.get(*at) == Some(ty) {
-                    true => owned,
-                    false => owned.part_of_any(self.reach),
-                }
-            }
-            Owner::File(_) | Owner::View(_) => Owned::by(owner, ty, self.reach),
-        };
-
-        let as_here = |owned: &Owned| {
-            let mut here = Owned::default();
-            for &arg in owned.endpoints.iter().filter_map(|&i| args.get(i)) {
-                here.also(&self.of(arg));
-            }
-            owned.itself.iter().for_each(|(owner, ty)| here.joins(&given(owner, ty)));
-            owned.inside.iter().for_each(|(owner, ty)| here.takes_in(&given(owner, ty)));
-            here
-        };
-
-        let kept: Vec<(usize, Owned)> =
-            summary.keeps.iter().map(|(into, owned)| (*into, as_here(owned))).collect();
-        let gives = as_here(&summary.gives);
-        for (into, owned) in kept {
-            if let Some(arg) = args.get(into) {
-                self.takes_in(*arg, &owned);
-            }
-        }
-        gives
     }
 
     /// A method of the language.

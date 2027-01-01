@@ -253,6 +253,10 @@ impl Reach {
     /// The types of what is one step inside of a value. What stands right in it can be reached and change as well
     /// as what is behind a pointer, so that nothing here says which it is.
     pub fn inside(&self, ty: &Type) -> Vec<Type> {
+        // What a function or an iterator gives may be something that it found around it.
+        if let Type::Function(one) | Type::Iterator(one) = ty.bare() {
+            return vec![one.gives.held().clone()];
+        }
         self.written(ty).iter().map(|one| one.held().clone()).collect()
     }
 

@@ -1,0 +1,96 @@
+main.crn:39:9: type: `one` may be in `animals`, which belongs to the caller, who would see the change
+   |
+39 |         one.name = "a"
+   |         ^^^^^^^^^^^^^^
+   = say so in the first line: mutable animals: list[Animal]
+   = change one of your own:   own = clone(one)
+
+main.crn:46:9: type: `animals` belongs to the caller, who would see the change
+   |
+46 |         one.name = "b"
+   |         ^^^^^^^^^^^^^^
+   = say so in the first line: mutable animals: list[Animal]
+   = change one of your own:   own = clone(animals)
+
+main.crn:51:5: type: `all` belongs to the caller, who would see the change
+   |
+51 |     found[0].append(2)
+   |     ^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable all: list[list[int]]
+   = change one of your own:   own = clone(all)
+
+main.crn:56:9: type: `row` may be in `all`, which belongs to the caller, who would see the change
+   |
+56 |         row.append(at)
+   |         ^^^^^^^^^^^^^^
+   = say so in the first line: mutable all: list[list[int]]
+   = change one of your own:   own = clone(row)
+
+main.crn:61:9: type: `row` may be in `all`, which belongs to the caller, who would see the change
+   |
+61 |         row.append(2)
+   |         ^^^^^^^^^^^^^
+   = say so in the first line: mutable all: list[list[int]]
+   = change one of your own:   own = clone(row)
+
+main.crn:71:5: type: `walk` may be in `animals`, which belongs to the caller, who would see the change
+   |
+71 |     rename(walk)
+   |     ^^^^^^^^^^^^
+   = say so in the first line: mutable animals: list[Animal]
+   = change one of your own:   own = clone(walk)
+
+main.crn:76:9: type: `one` may be in `animal`, which belongs to the caller, who would see the change
+   |
+76 |         one.name = "d"
+   |         ^^^^^^^^^^^^^^
+   = say so in the first line: mutable animal: Animal
+   = change one of your own:   own = clone(one)
+
+main.crn:81:5: type: `animal` belongs to the caller, who would see the change
+   |
+81 |     get().name = "e"
+   |     ^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable animal: Animal
+   = change one of your own:   own = clone(animal)
+
+main.crn:87:5: type: `animal` belongs to the caller, who would see the change
+   |
+87 |     box.animal.name = "f"
+   |     ^^^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable animal: Animal
+   = change one of your own:   own = clone(animal)
+
+main.crn:97:5: type: `animal` belongs to the caller, who would see the change
+   |
+97 |     made(lambda: animal)
+   |     ^^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable animal: Animal
+   = change one of your own:   own = clone(animal)
+
+main.crn:102:5: type: `one` may be in `nest`, which belongs to the caller, who would see the change
+    |
+102 |     one.name = "j"
+    |     ^^^^^^^^^^^^^^
+    = say so in the first line: mutable nest: Nest
+    = change one of your own:   own = clone(one)
+
+main.crn:111:5: type: `one` may be in `dog`, which belongs to the caller, who would see the change
+    |
+111 |     one.name = "h"
+    |     ^^^^^^^^^^^^^^
+    = say so in the first line: mutable dog: Dog
+    = change one of your own:   own = clone(one)
+
+main.crn:117:9: type: `animal` belongs to the caller, who would see the change
+    |
+117 |         either.name = "i"
+    |         ^^^^^^^^^^^^^^^^^
+    = say so in the first line: mutable animal: Animal
+    = change one of your own:   own = clone(animal)
+
+main.crn:127:9: type: this is also `BASE`, a value of the whole file, which never changes
+    |
+127 |         row.append(2)
+    |         ^^^^^^^^^^^^^
+    = change one of your own: own = clone(BASE)
