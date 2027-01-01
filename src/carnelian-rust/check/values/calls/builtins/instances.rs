@@ -85,15 +85,7 @@ impl Checker {
             }
         }
 
-        // A method from above is also there for kinds of which the answer is known.
-        let is_me = matches!(value.kind, ExprKind::Local(var) if self.vars[var].name == "self");
-        let value = match self.kinds.top_of_me.clone().filter(|_| is_me) {
-            Some(top) => {
-                let top = self.own_type(&top);
-                self.as_any(value, &top)
-            }
-            None => value,
-        };
+        let value = self.test_subject(value);
 
         let subject = &value.ty.bare().clone();
         let same =
@@ -106,20 +98,9 @@ impl Checker {
             return self.broken();
         }
 
-        let of = match subject {
-            Type::Any(of) => Some(of.as_str()),
-            Type::Class(of, _) if !of.is_error => Some(of.path.as_str()),
-            _ => None,
-        };
-
-        let may_be = |of: &str| self.is_one_of(&target, of) && !matches!(target, Type::Any(..));
-        if !same && of.is_some_and(may_be) {
-            if matches!(target, Type::Class(..)) {
-                self.kinds.tests.insert(span.start, target.clone());
-                let both = [subject, &target].into_iter().filter_map(Type::key);
-                self.kinds.asked.used.extend(both.map(str::to_owned));
-            }
-            return self.dynamic_test(value, target, span);
+        if !same && self.can_test_kind(subject, &target, span) {
+            let kind = ExprKind::IsInstance { of: Box::new(value), target };
+            return (kind, Type::Bool);
         }
         self.fixed_test(same, span)
     }
@@ -137,15 +118,39 @@ impl Checker {
         true
     }
 
-    /// A dynamic test against a concrete type.
-    fn dynamic_test(&mut self, value: Expr, target: Type, span: Span) -> (ExprKind, Type) {
-        if target.has(&|ty| matches!(ty, Type::Param(_))) {
-            self.wrong(Kind::Type, span, "a runtime type test needs a concrete type");
-            return self.broken();
+    /// A copied method still asks about the family, even when its receiver is a subclass.
+    pub fn test_subject(&mut self, value: Expr) -> Expr {
+        let is_me = matches!(value.kind, ExprKind::Local(var) if self.vars[var].name == "self");
+        match self.kinds.top_of_me.clone().filter(|_| is_me) {
+            Some(top) => {
+                let top = self.own_type(&top);
+                self.as_any(value, &top)
+            }
+            None => value,
+        }
+    }
+
+    /// Records a possible runtime type question in an `isinstance` or a class pattern.
+    pub fn can_test_kind(&mut self, subject: &Type, target: &Type, span: Span) -> bool {
+        let of = match subject {
+            Type::Any(of) => of.as_str(),
+            Type::Class(of, _) if !of.is_error => of.path.as_str(),
+            _ => return false,
+        };
+        if !self.is_one_of(target, of) || matches!(target, Type::Any(..)) {
+            return false;
         }
 
+        if matches!(target, Type::Class(..)) {
+            self.kinds.tests.insert(span.start, target.clone());
+            let both = [subject, target].into_iter().filter_map(Type::key);
+            self.kinds.asked.used.extend(both.map(str::to_owned));
+        }
+        if target.has(&|ty| matches!(ty, Type::Param(_))) {
+            self.wrong(Kind::Type, span, "a runtime type test needs a concrete type");
+        }
         self.tests_types = true;
-        (ExprKind::IsInstance { of: Box::new(value), target }, Type::Bool)
+        true
     }
 
     /// Reports a test that cannot change the outcome.

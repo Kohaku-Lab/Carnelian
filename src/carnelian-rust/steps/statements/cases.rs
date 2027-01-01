@@ -83,6 +83,7 @@ impl Writer {
                 }
             },
             Case::Wrapped { types, parts, .. } => self.parts(parts, types, on, other),
+            Case::Object { target, fields } => self.object(on, target.as_ref(), fields, other),
 
             Case::Variant { of, name, types, parts } => {
                 let shape = Shape::Variant { of: of.clone(), name: name.clone() };
@@ -106,6 +107,29 @@ impl Writer {
         };
         let is_it = self.compared(Comparison::Equal, on, like);
         self.unless(is_it, other);
+    }
+
+    /// Test the class before reading any of its fields. Each field names the original value.
+    fn object(
+        &mut self,
+        on: Slot,
+        target: Option<&Type>,
+        fields: &[(String, Type, Case)],
+        other: Way,
+    ) {
+        let mut object = on;
+        if let Some(target) = target {
+            let is_it = self.call(Does::IsInstance(target.clone()), vec![on], Type::Bool);
+            self.unless(is_it, other);
+            if !fields.is_empty() {
+                object = self.call(Does::As, vec![on], target.clone());
+            }
+        }
+
+        for (field, ty, part) in fields {
+            let value = self.part(object, Link::Field(field.clone()), ty.clone());
+            self.case(part, value, other);
+        }
     }
 
     /// Takes a value apart, or goes `other`.
