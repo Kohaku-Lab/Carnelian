@@ -71,7 +71,7 @@ line      = "pass" | "break" | "continue" | "return" [ values ] | "yield" values
           | NAME [ ":" type ] "=" values | target "=" values | targets "=" values
           | ( starred | "(" starred ")" ) "=" values
           | target update value | value ;
-values    = value { "," value } ;
+values    = value | list-part "," [ list-part { "," list-part } [ "," ] ] ;
 target    = NAME | NAME "." NAME | NAME "[" value "]" | NAME "[" [ value ] ":" [ value ] [ ":" [ value ] ] "]" ;
 targets   = several "," several { "," several } ;
 starred   = NAME "," { NAME "," } "*" NAME { "," NAME } [ "," ] | "*" NAME "," [ NAME { "," NAME } [ "," ] ] ;
@@ -130,12 +130,12 @@ atom      = INT | FLOAT | text | TEMPLATE | bytes | "True" | "False" | "None" | 
           | tuple | list | dict | set | "(" value each ")" | "(" NAME ":=" value ")" ;
 text      = ( TEXT | FORMAT ) { TEXT | FORMAT } ;
 bytes     = BYTES { BYTES } ;
-tuple     = "(" value "," [ value { "," value } [ "," ] ] ")" ;
+tuple     = "(" list-part "," [ list-part { "," list-part } [ "," ] ] ")" ;
 list      = "[" [ list-part { "," list-part } [ "," ] ] "]" | "[" value [ "together" ] each "]" ;
 list-part = [ "*" ] value ;
 dict      = "{" [ dict-part { "," dict-part } [ "," ] ] "}" | "{" entry each "}" ;
 dict-part = "**" value | entry ;
-set       = "{" value { "," value } [ "," ] "}" | "{" value each "}" ;
+set       = "{" list-part { "," list-part } [ "," ] "}" | "{" value each "}" ;
 entry     = value ":" value ;
 each      = clause { clause } ;
 clause    = "for" names "in" either { rescue } { "if" either { rescue } } ;

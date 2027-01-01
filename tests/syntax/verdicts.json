@@ -2401,10 +2401,8 @@
       "field": "elts",
       "shape": "set literal with starred unpack ({*xs, 4})",
       "code": "def main():\n    xs = [1, 2]\n    s = {*xs, 4}\n    print(sorted(s))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "starred unpacking in set literals is planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "ListComp.basic_if",
@@ -2720,11 +2718,9 @@
       "node": "Call",
       "field": "args",
       "shape": "starred unpack (*pair) into fixed parameters",
-      "code": "def f(a: int, b: int) -> int:\n    return a + b\n\ndef main():\n    pair = [3, 4]\n    print(f(*pair))\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "starred unpacking into fixed call parameters is planned in batch C"
+      "code": "def f(a: int, b: int) -> int:\n    return a + b\n\ndef main():\n    pair = (3, 4)\n    print(f(*pair))\n",
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Call.dstar_unpack",
@@ -3091,10 +3087,8 @@
       "field": "value",
       "shape": "starred unpack in tuple literal ((*a, 3))",
       "code": "def main():\n    a = (1, 2)\n    t = (*a, 3)\n    print(t[0], t[2])\n",
-      "verdict": "reject",
-      "reason": "U",
-      "batch": "C",
-      "why": "starred unpacking in tuple literals is planned in batch C"
+      "verdict": "accept",
+      "output": "same"
     },
     {
       "id": "Name.unicode_id",

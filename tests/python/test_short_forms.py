@@ -99,6 +99,44 @@ def main():
     assert run(tmp_path, callbacks) == (0, python, "")
 
 
+def test_fixed_expansions(tmp_path: Path):
+    """Tuple expansion evaluates each source once, among the other values in order."""
+    program = """def pair() -> tuple[int, str]:
+    print("pair")
+    return 2, "three"
+
+
+def mark(v: int) -> int:
+    print(v)
+    return v
+
+
+def show(x: int, y: int, z: str, w: int):
+    print(x, y, z, w)
+
+
+def main():
+    p = (2, "three")
+    xs = [1, 2, 1]
+    show(mark(1), *pair(), mark(4))
+    show(1, *p, 4)
+    t = (mark(5), *pair(), mark(6), *p)
+    print(t[0], t[2], t[3], t[5])
+    print(sorted({*xs, 4, *xs}))
+"""
+    matches_python(tmp_path, program)
+    for old, new, why in [
+        ("show(1, *p, 4)", "show(1, *p)", "1 too few"),
+        ("show(1, *p, 4)", "show(1, *p, 4, 5)", "1 too many"),
+        ("*p, 4)", "*xs, 4)", "cannot fill"),
+        ("mark(6), *p", "mark(6), *[3, 4]", "known number"),
+        ("4, *xs", '4, *["text"]', "type:"),
+    ]:
+        bad = program.replace(old, new)
+        code, _, error = run(tmp_path, bad)
+        assert code == 1 and why in error, (new, error)
+
+
 def test_fresh_defaults(tmp_path: Path):
     """Independent defaults run after supplied arguments on each omission."""
     program = """def stamp(n: int) -> int:

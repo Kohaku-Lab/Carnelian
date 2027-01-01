@@ -132,8 +132,11 @@ impl Parser {
             return Ok(Expr { kind, span: start.to(self.behind()) });
         }
 
-        let mut all = self.list(")", Self::value)?;
+        let mut all = self.list(")", Self::spread_item)?;
         let is_open = self.tokens[self.at - 1].kind == Kind::Mark(",");
+        if !is_open && matches!(all.as_slice(), [Expr { kind: ExprKind::Unpacked { .. }, .. }]) {
+            return self.fail_here("a starred tuple item needs a comma; write `(*items,)`");
+        }
         if all.len() == 1 && !is_open && self.is_word("for") {
             let kind = ExprKind::Generator(Box::new(self.comprehension(all.remove(0))?));
             self.need(")", "after the generator expression")?;
@@ -150,7 +153,10 @@ impl Parser {
 
     /// Reads a value, or several with commas between them, which are a tuple.
     pub fn values(&mut self) -> Parsed<Expr> {
-        let first = self.value()?;
+        let first = self.spread_item()?;
+        if !self.is_mark(",") && matches!(first.kind, ExprKind::Unpacked { .. }) {
+            return self.fail_here("a starred tuple item needs a comma; write `(*items,)`");
+        }
         if !self.is_mark(",") {
             return Ok(first);
         }
@@ -162,7 +168,7 @@ impl Parser {
             if is_over {
                 break;
             }
-            all.push(self.value()?);
+            all.push(self.spread_item()?);
         }
         Ok(Expr { kind: ExprKind::Tuple(all), span: start.to(self.behind()) })
     }
