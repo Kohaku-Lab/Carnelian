@@ -136,6 +136,10 @@ construction. The same [iterator](iterators.md) rules apply to closing, sharing 
 `map(f, xs)` applies a function to each item. `filter(test, xs)` keeps matches and `filter(None, xs)` keeps
 truthy items. Like `zip`, they process one item at a time. `list(...)` collects the results.
 
+`zip(xs, ys)` ends at the shorter source. `zip(xs, ys, strict=True)` stops the program if one source
+ends before the other. It checks only when asking for another row, so `break` does not check the rest.
+Sources advance left to right. Finding a mismatch consumes the first item that has no partner.
+
 ---
 
 [The language: all pages](README.md)

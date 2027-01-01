@@ -6,6 +6,7 @@ mod items;
 mod kinds;
 mod lists;
 mod part;
+mod zip;
 
 pub use items::Items;
 pub use part::Part;

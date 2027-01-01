@@ -34,7 +34,15 @@ impl Writer {
             Source::Backward { list, count } => self.backward(list, count),
             Source::Enumerate { of, from } => self.numbered(of, from.as_ref()),
 
-            Source::Zip(all) => Walk::Beside(all.iter().map(|one| self.start(one)).collect()),
+            Source::Zip(all, strict) => {
+                let walks = all.iter().map(|one| self.start(one)).collect();
+                let flag = strict.as_ref().map(|value| {
+                    let slot = self.value(value);
+                    self.still(slot)
+                });
+                Walk::Beside(walks, flag)
+            }
+
             Source::Applied(made) => {
                 let of = Box::new(self.start(&made.each.source));
                 Walk::Applied { each: &made.each, of, element: &made.element }

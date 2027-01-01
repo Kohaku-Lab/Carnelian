@@ -3,6 +3,7 @@
 mod release;
 mod seeded;
 mod start;
+mod zip;
 
 use crate::program::{Comparison, Each, Expr, Failing, Op};
 use crate::steps::below::goes_to;
@@ -38,7 +39,7 @@ pub enum Walk<'a> {
         of: Box<Walk<'a>>,
         number: Slot,
     },
-    Beside(Vec<Walk<'a>>),
+    Beside(Vec<Walk<'a>>, Option<Slot>),
     Applied {
         each: &'a Each,
         of: Box<Walk<'a>>,
@@ -52,7 +53,7 @@ impl Walk<'_> {
         match self {
             Walk::List { at, is_back, .. } => !is_back && *at == slot,
             Walk::Numbered { of, number } => *number == slot || of.for_next(slot),
-            Walk::Beside(all) => all.iter().any(|one| one.for_next(slot)),
+            Walk::Beside(all, _) => all.iter().any(|one| one.for_next(slot)),
             Walk::Entries { .. } | Walk::Next { .. } | Walk::Applied { .. } => false,
         }
     }
@@ -212,7 +213,7 @@ impl Writer {
             Walk::Entries { of, walk, seen, item } => {
                 self.next_entry((*of, *walk), *seen, item, end)
             }
-            Walk::Beside(all) => Got::Several(all.iter().map(|one| self.next(one, end)).collect()),
+            Walk::Beside(all, strict) => self.zipped(all, *strict, end),
 
             Walk::Numbered { of, number } => {
                 let got = self.next(of, end);

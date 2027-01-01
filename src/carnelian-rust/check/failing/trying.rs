@@ -115,7 +115,7 @@ impl Checker {
             }
             Source::Enumerate { of, .. } => self.close_source(of),
             Source::Applied(one) => self.close_source(&one.each.source),
-            Source::Zip(parts) => parts.iter().for_each(|one| self.close_source(one)),
+            Source::Zip(parts, _) => parts.iter().for_each(|one| self.close_source(one)),
             _ => {}
         }
     }
