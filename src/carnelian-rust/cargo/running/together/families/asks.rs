@@ -195,6 +195,20 @@ impl Asks {
                 }
             }
         }
+        self.inherited_copies(&mut all);
         all
+    }
+
+    /// A copy also needs inherited fields. Checking them must not ask for copies of siblings.
+    fn inherited_copies(&self, all: &mut BTreeMap<(Place, Ask), &Line>) {
+        let mut open: Vec<_> = all.keys().filter(|(_, ask)| *ask == Ask::Copied).cloned().collect();
+        while let Some(key) = open.pop() {
+            let Some(parent) = self.above.get(&key.0) else { continue };
+            let above = (parent.clone(), Ask::Copied);
+            if !all.contains_key(&above) {
+                all.insert(above.clone(), all[&key]);
+                open.push(above);
+            }
+        }
     }
 }

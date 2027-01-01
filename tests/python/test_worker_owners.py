@@ -30,6 +30,19 @@ def explain(folder: Path) -> str:
     )
 
 
+def test_explain_in_source_order(tmp_path: Path):
+    """Worker choices and scans appear together in source order, not in analysis order."""
+    code = WORK.replace("    job =", '    text = "abc"\n    print(text[1])\n    job =')
+    code += """    reader = spawn(lambda: len(xs))
+    print(xs)
+    count = reader.join() or stop
+    print(count)
+"""
+    (tmp_path / "main.crn").write_text(code, encoding="utf-8")
+    notes = explain(tmp_path)
+    assert notes.index("counts characters") < notes.index("worker takes") < notes.index("one Arc")
+
+
 def test_return_owner(tmp_path: Path):
     """Join recovers an input, not a snapshot; a replacement is a different binding."""
     assert run(tmp_path, WORK) == (0, "3 [2, 3, 7]\n", "")

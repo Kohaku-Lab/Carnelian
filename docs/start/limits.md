@@ -70,6 +70,9 @@ may be where those fifteen began.
 - A macro such as `json!` cannot be called. `@derive(...)` works.
 - Some signatures cannot be written in Carnelian, such as those with unusual bounds. The message names the reason.
 - A value that borrows from another one, such as a `regex::Match`, cannot be stored or returned.
+- `clone(x)` on a crate value uses Rust's `Clone`. A copy of a handle can still point to the same data.
+  Cloning a list, tuple, record or optional value needs a deep copy of its contents. Rust's `Clone` alone
+  does not provide that. Make the new values explicitly if the crate does not provide `Apart`.
 
 Of 2,778 public functions and methods in fifteen common crates, 1,972 (71%) have at least one call that compiles. That does not
 mean that they take every type that Rust lets them take. [Each crate by itself](../rust/README.md#how-much-of-a-crate).
@@ -78,8 +81,10 @@ mean that they take every type that Rust lets them take. [Each crate by itself](
 
 ## Threads
 
-Lists, dicts and objects belong to one thread. `together` lends them to several, and `own` hands them over.
-[The language](../language/async.md#independent-calls) says when each works.
+A `together` comprehension cannot capture a local container or object from outside the comprehension.
+Pass the numbers or text that each call needs, or use a [`together:` block](../language/async.md#independent-calls)
+for a fixed number of calls that borrow plain data. Independent [workers](../rust/async.md) can share a local
+list or record for reading when its contents are safe to send.
 
 ## WebAssembly
 

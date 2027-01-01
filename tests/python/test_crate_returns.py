@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from crates import LIBRARY, cargo_build, to_rust
 from test_crate_checks import check
+from test_crate_workers import ATOMIC, refused
+from test_run import run
 
 SOURCE = """from rust.itertools import EitherOrBoth
 from rust.reqwest.redirect import Attempt
@@ -161,6 +163,95 @@ pub fn copies<T:Clone>(_: &T) -> i64 { 1 }
     )
     rejected = check(tmp_path, "src/main.crn")
     assert rejected.returncode == 1 and "Clone" in rejected.stderr, rejected.stderr
+
+    (tmp_path / "src/main.crn").write_text(
+        "from rust.pairs import issue\n\ndef main():\n    x = clone(issue())\n"
+    )
+    rejected = check(tmp_path, "src/main.crn")
+    assert rejected.returncode == 1 and "does not implement Rust's `Clone`" in rejected.stderr
+
+
+def test_explicit_crate_copy(tmp_path: Path):
+    """A handle can implement Clone without offering a deep copy of the data it points to."""
+    imports = ATOMIC + "from rust.std.path import PathBuf\n\n\n"
+    main = imports + "def main():\n"
+    direct = main + """    token = Arc(AtomicI64(2))
+    other = clone(token)
+    print(Arc.ptr_eq(token, other))
+    copy = clone(PathBuf.new())
+    print(copy.is_absolute())
+"""
+    assert run(tmp_path, direct) == (0, "True\nFalse\n", "")
+    refused(tmp_path, main + "    x = clone(AtomicI64(1))\n", "does not implement Rust's `Clone`")
+    for expr in ("[PathBuf.new()]", "(PathBuf.new(), 1)", '{"a": [PathBuf.new()]}'):
+        refused(tmp_path, main + f"    x = clone({expr})\n", "deep copy of `PathBuf`")
+    refused(tmp_path, main + "    x = clone((Arc(AtomicI64(2)), 10))\n", "no deep copy")
+    optional = imports + "def copied(x: Arc[AtomicI64] | None):\n    y = clone(x)\n"
+    refused(tmp_path, optional, "no deep copy")
+
+
+def test_nested_copy_bounds(tmp_path: Path):
+    """Fields and open parameters need the same deep copy as a collection element."""
+    source = """from rust.std.path import PathBuf
+
+
+class Request:
+    path: PathBuf
+
+
+def copied[T](x: T) -> T:
+    return clone(x)
+
+
+def main():
+    path = PathBuf.new()
+"""
+    refused(tmp_path, source + "    x = copied(path)\n", "deep copy of `PathBuf`")
+    refused(tmp_path, source + "    x = clone(Request(path))\n", "`path` cannot be copied")
+
+
+def test_copy_inherited_fields(tmp_path: Path):
+    """Copying the leaf also copies the fields declared by each ancestor, even in other files."""
+    base = """from rust.std.path import PathBuf
+
+
+class Base:
+    path: PathBuf
+
+
+class Middle(Base):
+    n: int
+
+
+"""
+    leaf = """class Sub(Middle):
+    s: str
+
+
+def main():
+    entry = Sub(PathBuf.new(), 1, "one")
+    copy = clone(entry)
+"""
+    refused(tmp_path, base + leaf, "`path` cannot be copied")
+    (tmp_path / "parent.crn").write_text(base, encoding="utf8")
+    prefix = "from .parent import Middle\nfrom rust.std.path import PathBuf\n\n\n"
+    refused(tmp_path, prefix + leaf, "because it uses `PathBuf` from a Rust crate")
+    # Cross-file inheritance allows a callback field, but copying it still needs its own proof.
+    parent = base.replace("from rust.std.path import PathBuf\n", "").replace(
+        "path: PathBuf", "action: (int, int, int, int, int) -> int"
+    )
+    (tmp_path / "parent.crn").write_text(parent, encoding="utf8")
+    source = """from .parent import Middle
+
+
+class Sub(Middle):
+    s: str
+
+
+def duplicate(value: Sub) -> Sub:
+    return clone(value)
+"""
+    refused(tmp_path, source, "`action` cannot be copied")
 
 
 def test_statement_loans(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

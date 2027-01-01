@@ -101,10 +101,7 @@ impl Checker {
             let message = "a function that takes more than four values cannot be copied";
             self.wrong(Kind::Type, span, message);
         }
-        if ty.has(&|part| part.is_container() && part.has(&Type::atomic_state)) {
-            let message = "`clone` cannot make independent atomic values in a collection; `.copy()` would share the same counters";
-            self.wrong(Kind::Type, span, message);
-        }
+        self.check_apart(ty, span);
         self.asks(ty, Ask::Copied, span);
 
         let copied = self.copied_types.entry(self.at.clone()).or_default();

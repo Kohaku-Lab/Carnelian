@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from as_python import as_python
 from crates import to_rust
+from test_run import run
 
 STEPS = Path(__file__).resolve().parents[1] / "corpus" / "steps"
 RUST_OUTPUT = {"parse_history": "42\n", "parse_message": "plain\n"}
@@ -657,6 +658,69 @@ def main():
         cwd=tmp_path,
         check=True,
     )
+
+
+def test_stored_composite_captures(tmp_path: Path):
+    """Both forms of callback retain enum values and the original handles inside composites."""
+    code = """class Count(Exception):
+    n: int
+
+
+class Box:
+    n: int
+
+
+enum Op:
+    Eq(s: str)
+    Any
+
+
+enum Source:
+    List(xs: list[int])
+    Object(box: Box)
+
+
+def make(op: Op) -> (str) -> bool:
+    def test(x: str) -> bool:
+        match op:
+            case Op.Eq(s):
+                return x == s
+            case Op.Any:
+                return True
+    return test
+
+
+def read(src: Source) -> () -> int:
+    def get() -> int:
+        match src:
+            case Source.List(xs):
+                return len(xs)
+            case Source.Object(box):
+                return box.n
+    return get
+
+
+def total(pair: tuple[list[int], int], err: Count | None) -> () -> int:
+    return lambda: len(pair[0]) + pair[1] + (0 if err is None else err.n)
+
+
+def main():
+    match_tea = make(Op.Eq("tea"))
+    print(match_tea("tea"), match_tea("milk"))
+    xs = [1]
+    box = Box(3)
+    length = read(Source.List(xs))
+    number = read(Source.Object(box))
+    size = total((xs, 2), Count(5))
+    print(length(), number(), size())
+    xs.append(4)
+    box.n = 8
+    print(length(), number(), size())
+"""
+    assert run(tmp_path, code) == (0, "True False\n1 3 8\n2 8 9\n", "")
+    changed = code.replace("    return get", "    src = Source.List([1])\n    return get")
+    status, _, error = run(tmp_path, changed)
+    assert status == 1 and "a stored function" in error and "`src`" in error
 
 
 @pytest.mark.parametrize("replacement", ["seen = []", "if seen:\n        seen = []"])
