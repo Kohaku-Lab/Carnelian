@@ -196,11 +196,8 @@
       "patterns": [
         {
           "comment": "What happens when something fails stands out from the `or` between two conditions.",
-          "match": "\\b(or)\\s+(raise|stop)\\b",
-          "captures": {
-            "1": { "name": "keyword.control.exception.carnelian" },
-            "2": { "name": "keyword.control.exception.carnelian" }
-          }
+          "match": "\\bor\\s+(?:raise|stop)\\b",
+          "name": "keyword.control.exception.carnelian"
         },
         { "match": "\\b(?:raise|try|except|finally)\\b", "name": "keyword.control.exception.carnelian" },
         { "match": "\\b(?:mutable|any|own|view)\\b(?=\\s+[A-Za-z_])", "name": "storage.modifier.carnelian" },

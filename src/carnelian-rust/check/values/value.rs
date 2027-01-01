@@ -88,6 +88,13 @@ impl Checker {
     pub fn may_be_none(&mut self, value: &Expr, why: &str) {
         let mut wrong = Diagnostic::new(Kind::Type, value.span, format!("this may be None, {why}"));
 
+        if matches!(value.kind, ExprKind::Handled { .. }) {
+            if let Some(text) = self.own_source.text.get(value.span.start..value.span.end) {
+                let write = format!("({text}) or raise Missing(\"missing value\")");
+                wrong = wrong.or("handle None separately", write);
+            }
+        }
+
         if let Some(place) = canonical_place(value) {
             let mut written = self.vars[place.var].name.clone();
             for field in &place.fields {
