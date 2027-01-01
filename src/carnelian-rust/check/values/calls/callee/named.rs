@@ -4,7 +4,6 @@ use crate::check::checker::Checker;
 use crate::check::crates::Written;
 use crate::check::declarations::{Choice, NEW};
 use crate::check::near::BUILTIN;
-use crate::check::values::calls::forms::replaced_method;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -205,7 +204,7 @@ impl Checker {
 
         if let tree::ExprKind::Name(word) = &of.kind {
             if name.text == "fromkeys" && self.builtin_named(word) == Some(Function::Dict) {
-                return self.dict_from_keys(written);
+                return Some(self.dict_from_keys(written));
             }
         }
 
@@ -240,29 +239,6 @@ impl Checker {
             }
             _ => None,
         }
-    }
-
-    /// Reports an omitted Python static method called on a built-in type name (`str.maketrans`, etc.).
-    fn builtin_replaced(
-        &mut self,
-        of: &tree::Expr,
-        name: &tree::Name,
-        args: &[tree::Arg],
-    ) -> Option<(ExprKind, Type)> {
-        let tree::ExprKind::Name(word) = &of.kind else { return None };
-        if self.meaning(word).is_some() {
-            return None;
-        }
-        let ty = match word.as_str() {
-            "str" => Type::Str,
-            "bytes" => Type::Bytes,
-            "int" => Type::Int,
-            _ => return None,
-        };
-
-        let (label, write) = replaced_method(&ty, &name.text)?;
-        self.wrong_type(name.span, format!("{ty} has no `{}`", name.text), label, write.to_owned());
-        Some(self.not_called(args))
     }
 
     /// Says that there is no function with this name.

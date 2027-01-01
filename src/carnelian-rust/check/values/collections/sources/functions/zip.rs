@@ -1,14 +1,17 @@
 //! Parallel sources and their optional length check.
 
-use super::Part;
 use crate::check::checker::Checker;
+use crate::check::values::collections::sources::Part;
 use crate::program::Source;
 use crate::syntax::tree;
 use crate::types::Type;
 
 impl Checker {
     /// Two or more sources followed by an optional keyword-only `strict` flag.
-    pub(super) fn zip(&mut self, args: &[tree::Arg]) -> Option<(Source, Part)> {
+    pub(in crate::check::values::collections::sources) fn zip(
+        &mut self,
+        args: &[tree::Arg],
+    ) -> Option<(Source, Part)> {
         let (inputs, strict) = match args {
             [inputs @ .., last] if last.name.as_ref().is_some_and(|n| n.text == "strict") => {
                 (inputs, Some(&last.value))

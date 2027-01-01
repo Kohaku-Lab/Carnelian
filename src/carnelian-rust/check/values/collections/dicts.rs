@@ -32,7 +32,7 @@ impl Checker {
         let pair = if let (Some(ty), tree::ExprKind::List(keys)) = (k, &input.kind) {
             let list = Type::List(Box::new(ty.clone()));
             let hint = keys.is_empty().then_some(&list);
-            let (source, part) = self.source_value(input, hint, None);
+            let (source, part) = self.iteration_input(input, hint).items(self, input, None);
             Some(self.every_item(source, &part, input.span))
         } else {
             self.input_items(input)
