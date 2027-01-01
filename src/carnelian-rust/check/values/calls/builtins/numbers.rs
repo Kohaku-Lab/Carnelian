@@ -48,6 +48,12 @@ impl Checker {
         self.special(arg, name, Vec::new(), span)
     }
 
+    /// The numeric items given to `sum`, widened before addition.
+    pub(super) fn sum_items(&mut self, value: &crate::syntax::tree::Expr) -> Expr {
+        let list = self.as_list(value);
+        self.all_widened(list)
+    }
+
     /// The quotient and remainder with each operand evaluated exactly once.
     pub(super) fn divmod(&mut self, a: Expr, b: Expr, span: Span) -> (ExprKind, Type) {
         for arg in [&a, &b] {

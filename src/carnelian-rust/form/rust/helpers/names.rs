@@ -132,6 +132,8 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::ReprWritten, "Written"),
     (Helper::Rjust, "rjust"),
     (Helper::Round, "round"),
+    (Helper::RoundFloat, "round_float"),
+    (Helper::RoundInt, "round_int"),
     (Helper::Shown, "Shown"),
     (Helper::ShownShared, "ShownShared"),
     (Helper::Slice, "slice"),

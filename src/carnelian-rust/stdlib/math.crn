@@ -71,27 +71,7 @@ def round_to(value: float, digits: int) -> float:
     It goes by what the float really is: 2.675 is a little less than that, and gives 2.67. In the middle between two it
     takes the even one. A negative number of digits rounds to tens, hundreds and so on.
     """
-    rust:
-        if !value.is_finite() {
-            return value;
-        }
-        if digits >= 0 {
-            let digits = digits.min(1100) as usize;
-            return format!("{value:.digits$}").parse().unwrap_or(value);
-        }
-
-        // How many digits are left behind the first one.
-        let shown = format!("{value:e}");
-        let first: i64 = shown.split_once('e').and_then(|(_, at)| at.parse().ok()).unwrap_or(0);
-        let left = first.saturating_add(digits);
-        if let Ok(left) = usize::try_from(left) {
-            return format!("{value:.left$e}").parse().unwrap_or(value);
-        }
-
-        let half: f64 = format!("5e{first}").parse().unwrap_or(f64::INFINITY);
-        let is_up = left == -1 && value.abs() > half;
-        let made = if is_up { format!("1e{}", first + 1).parse().unwrap_or(0.0) } else { 0.0 };
-        f64::copysign(made, value)
+    return round(value, digits)
 
 
 def copysign(magnitude: float, sign: float) -> float:

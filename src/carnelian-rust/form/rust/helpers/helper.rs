@@ -197,6 +197,8 @@ pub enum Helper {
     Renew,
     /// Rounds a float to an int.
     Round,
+    RoundFloat,
+    RoundInt,
     /// Lets a calculation work with the bits of an int.
     IntBits,
     /// Writes values of a type that is chosen later as text.

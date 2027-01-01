@@ -136,6 +136,8 @@ const TABLE: &[Row] = &[
     (Helper::ReprWritten, include_str!("sources/texts/writing/collections/written.rs")),
     (Helper::Rjust, include_str!("sources/texts/pad/rjust.rs")),
     (Helper::Round, include_str!("sources/numbers/floats/round.rs")),
+    (Helper::RoundFloat, include_str!("sources/numbers/rounding/float.rs")),
+    (Helper::RoundInt, include_str!("sources/numbers/rounding/int.rs")),
     (Helper::Shown, include_str!("sources/texts/writing/shown.rs")),
     (Helper::ShownShared, include_str!("sources/texts/writing/collections/shown.rs")),
     (Helper::Slice, include_str!("sources/lists/parts/slice.rs")),

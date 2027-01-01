@@ -80,8 +80,7 @@ main.crn:41:16: type: `sum` adds up a list of int or float, and this is list[str
 41 |     return sum(names)
    |                ^^^^^
 
-main.crn:45:12: type: `round` takes 1 value, and gets 2 values
+main.crn:45:12: type: the function gives int, and this is float
    |
 45 |     return round(n, 2)
    |            ^^^^^^^^^^^
-   = what it takes: round(x)

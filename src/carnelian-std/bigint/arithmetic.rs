@@ -2,7 +2,7 @@
 
 use num_bigint::BigInt;
 use num_integer::Integer;
-use num_traits::{Pow, Zero};
+use num_traits::{Pow, Signed, Zero};
 
 /// A quotient rounded towards negative infinity and the corresponding remainder.
 pub fn divmod(a: &BigInt, b: &BigInt) -> Result<(BigInt, BigInt), &'static str> {
@@ -26,6 +26,25 @@ pub fn remainder(a: &BigInt, b: &BigInt) -> Result<BigInt, &'static str> {
 pub fn power(base: &BigInt, exponent: i64) -> Result<BigInt, &'static str> {
     let exponent = u64::try_from(exponent).map_err(|_| "a negative power gives no integer")?;
     Ok(Pow::pow(base, exponent))
+}
+
+/// The nearest multiple of the decimal unit, with an even quotient on ties.
+pub fn round(value: &BigInt, digits: i64) -> BigInt {
+    if digits >= 0 {
+        return value.clone();
+    }
+    let places = digits.unsigned_abs();
+    if places > value.bits() / 3 + 1 {
+        return BigInt::zero();
+    }
+
+    let unit = Pow::pow(BigInt::from(10), places);
+    let (mut n, rem) = value.div_rem(&unit);
+    let twice = rem.abs() << 1_usize;
+    if twice > unit || twice == unit && n.is_odd() {
+        n += value.signum();
+    }
+    n * unit
 }
 
 /// An integer shifted to the left.
