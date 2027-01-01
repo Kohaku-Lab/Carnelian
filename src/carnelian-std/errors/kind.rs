@@ -106,6 +106,18 @@ macro_rules! error_kind {
     };
 
     // What the words ask of it.
+    (@does cause $exact:ident $slot:tt $written:literal $kind:tt) => {
+        /// The new cause for the error in this one's place.
+        fn __replace_cause(&mut self, cause: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>) {
+            self.__assign_cause(cause);
+        }
+    };
+    (@does local_cause $exact:ident $slot:tt $written:literal $kind:tt) => {
+        /// The new cause for a thread-local error.
+        fn __replace_cause(&mut self, cause: Option<std::rc::Rc<dyn std::error::Error>>) {
+            self.__assign_cause(cause);
+        }
+    };
     (@does sends $exact:ident $slot:tt $written:literal $kind:tt) => {
         /// The error as a cause.
         fn __cause(self: Box<Self>) -> std::sync::Arc<dyn std::error::Error + Send + Sync> {

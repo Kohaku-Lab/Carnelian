@@ -65,7 +65,7 @@ impl Checker {
         {
             return;
         }
-        let is_error = matches!(&value.ty, Type::Class(name, _) if name.is_error);
+        let is_error = self.exception_name(&value.ty).is_some();
         let is_told = matches!(value.ty, Type::Rust(_))
             && self.has_rust_trait(&value.ty, "std::fmt::Display");
 

@@ -67,6 +67,27 @@ handles all errors. A bare `raise` passes on the current error. `raise Other() f
 `str(error)` is that message, or the class with its fields, as in `Low(level=-3)`, unless the class has a `__str__`.
 After `raise Low()` with no message it is empty, as in Python. A program that stops with such an error names its class.
 
+### Errors are values
+
+`raise` takes an error value, whether it comes from a name, a field or a call. The function must list its type or a
+parent of that type. The error keeps its actual class. `raise None` is not a bare `raise`.
+
+```python
+def invalid(path: str, cause: ConfigError) raise ConfigError:
+    problem = ConfigError(f"invalid configuration: {path}")
+    raise problem from cause
+```
+
+The two expressions in `raise problem from cause` are evaluated once, left to right, like function arguments.
+The cause replaces any previous cause. Even `raise problem from problem` adds a single link to the earlier value,
+not a cycle. `from None` clears the cause. Changing a field of `problem` later in `finally` does not change the
+value already raised.
+
+Rust errors such as `IoError` can be raised or used as a cause. They cannot yet store a cause supplied with `from`:
+write `raise problem` or `raise ConfigError("cannot read configuration") from problem`.
+
+### Error subclasses
+
 An error class can inherit from another one. The fields of the parent come first:
 
 ```python

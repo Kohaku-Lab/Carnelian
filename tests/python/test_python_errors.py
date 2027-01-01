@@ -100,6 +100,57 @@ def test_python_catches_them_as_its_own(tmp_path: Path):
     ]
 
 
+def test_existing_error_as_its_own_cause(tmp_path: Path):
+    """A re-raised subclass gets one additional link, or none when its cause is cleared."""
+    source = """from .base import BadCount
+
+export BadLine, relay to python
+
+
+class BadLine(BadCount):
+    line: int
+
+
+def first() raise BadCount:
+    raise BadLine("bad", 2) from BadCount("first")
+
+
+def relay(clear: bool) raise BadCount:
+    try:
+        first()
+    except BadCount as error:
+        if clear:
+            raise error from None
+        raise error from error
+"""
+    script = """import carnelian
+
+carnelian.allow_imports()
+import relay
+
+for clear in (False, True):
+    try:
+        relay.relay(clear)
+    except relay.BadLine as e:
+        chain = []
+        at = e
+        while at is not None:
+            assert len(chain) < 4
+            chain.append((type(at).__name__, getattr(at, "message", str(at))))
+            at = at.__cause__
+        print(chain)
+"""
+    write(tmp_path, {"base": BASE, "relay": source})
+    ran = subprocess.run(
+        [sys.executable, "-c", script], cwd=tmp_path, capture_output=True, encoding="utf-8"
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout.splitlines() == [
+        "[('BadLine', 'bad'), ('BadLine', 'bad'), ('BadCount', 'first')]",
+        "[('BadLine', 'bad')]",
+    ]
+
+
 def test_the_stubs_say_so(tmp_path: Path):
     """A type checker knows what an `except ValueError` gets."""
     write(tmp_path, {"base": BASE})

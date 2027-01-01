@@ -55,11 +55,6 @@ main.crn:90:15: type: this function may raise `AppError`, which the expected fun
 90 |     print(run(fails), ConfigError(4))
    |               ^^^^^
 
-main.crn:90:23: type: a `ConfigError` can only be made to be raised
-   |
-90 |     print(run(fails), ConfigError(4))
-   |                       ^^^^^^^^^^^^^^
-
 main.crn:90:23: type: `ConfigError` also needs `path`
    |
 90 |     print(run(fails), ConfigError(4))

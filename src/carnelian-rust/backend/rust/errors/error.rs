@@ -139,6 +139,36 @@ fn because(one: &Struct) -> String {
     }
 
     let (field, pointer) = (&one.error.cause, pointer(one));
+    if one.error.is_open || one.error.through_parent || one.error.clears {
+        let below = if one.error.is_open {
+            let slot = &one.error.slot;
+            format!("if let Some(one) = &mut self.{slot} {{\n            one.__replace_cause(cause);\n            return;\n        }}\n        ")
+        } else {
+            String::new()
+        };
+        return format!(
+            "
+
+    /// The same error with what caused it.
+    pub fn because(self, cause: {pointer}) -> Self {{
+        self.__set_cause(Some(cause))
+    }}
+
+    /// The same value with an optional replacement cause.
+    #[doc(hidden)]
+    pub fn __set_cause(mut self, cause: Option<{pointer}>) -> Self {{
+        self.__assign_cause(cause);
+        self
+    }}
+
+    /// The cause of the innermost value.
+    #[doc(hidden)]
+    pub fn __assign_cause(&mut self, cause: Option<{pointer}>) {{
+        {below}self.{field} = cause;
+    }}"
+        );
+    }
+
     format!(
         "
 

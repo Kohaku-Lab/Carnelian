@@ -11,7 +11,7 @@ use crate::check::failing::CallbackIssue;
 use crate::check::values::fitting::known;
 use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::imports::{Shape, UNIT_ERROR};
-use crate::program::{Exit, Expr, ExprKind, Failing, Rescue};
+use crate::program::{ErrorValue, Exit, Expr, ExprKind, Failing, Rescue};
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
 use crate::types::{in_file, said, Type};
@@ -219,55 +219,53 @@ impl Checker {
         self.found.push(wrong.edit(edit.map(|changes| Edit { changes, keeps: true })));
     }
 
-    /// The error behind a `raise`, and where it goes.
-    pub fn raising(&mut self, error: &tree::Expr) -> (Expr, Exit) {
-        let name = match &error.kind {
-            tree::ExprKind::Call { callee, .. } => match &callee.kind {
-                tree::ExprKind::Name(name) if self.errors.contains(&self.full(name)) => {
-                    self.full(name)
+    /// The member of the Exception family represented by an expression's static type.
+    pub fn exception_name(&self, ty: &Type) -> Option<String> {
+        match ty {
+            Type::Class(name, _) if name.is_error => Some(name.path.clone()),
+            Type::Rust(one) => {
+                let by_path =
+                    |name: &&str| crate::types::builtins::error_path(name) == Some(&one.path);
+                if let Some(name) = crate::types::builtins::ERRORS.into_iter().find(by_path) {
+                    return Some(name.to_owned());
                 }
-
-                tree::ExprKind::Name(name) if self.missing_import(name) => {
-                    return (self.value(error), Exit::Caller);
-                }
-
-                tree::ExprKind::Name(name) if self.python_error(name).is_some() => {
-                    let given = self.own_source.text.get(callee.span.end..error.span.end);
-                    let given = given.map(str::to_owned);
-                    let above = name.clone();
-                    self.only_above(error.span, &above, given.as_deref());
-                    return (self.broken_at(error.span), Exit::Caller);
-                }
-                _ => return self.no_error(error.span),
-            },
-            _ => return self.no_error(error.span),
-        };
-
-        // What is outside of the error does not speak for what is in it.
-        let outside = std::mem::take(&mut self.rescues);
-        self.is_raising = true;
-        let made = self.value(error);
-        self.rescues = outside;
-        let exit = self.exit_for(&[name], error.span);
-        (made, exit)
-    }
-
-    /// The error behind `or raise`, which is made only when something fails.
-    fn other_error(&mut self, error: &tree::Expr) -> (Expr, Exit) {
-        let (made, exit) = self.raising(error);
-
-        if made.children().iter().any(|part| part.does_something()) {
-            let message = "work this out on a line of its own, before something can fail";
-            self.wrong(Kind::Type, error.span, message);
+                self.has_rust_trait(ty, "std::error::Error").then(|| self.name_of(&one.path))
+            }
+            _ => None,
         }
-        (made, exit)
     }
 
-    /// Says that something is raised that is no error of the program.
-    fn no_error(&mut self, span: Span) -> (Expr, Exit) {
-        let message = "only a new error of your own can be raised".to_owned();
-        self.wrong_type(span, message, "make one", "raise SomeError(...)".to_owned());
-        (self.broken_at(span), Exit::Caller)
+    /// An error or a cause, evaluated independently of the surrounding rescue.
+    pub fn error_value(&mut self, written: &tree::Expr, word: &str) -> Option<ErrorValue> {
+        let outside = std::mem::take(&mut self.rescues);
+        let value = self.value(written);
+        self.rescues = outside;
+        let name = self.exception_name(&value.ty);
+
+        if name.is_none() && value.ty != Type::Broken {
+            let message = format!("`{word}` needs an error, and this is {}", value.ty);
+            let write = format!("{word} SomeError(...)");
+            self.wrong_type(written.span, message, "give it an error", write);
+        }
+        Some(ErrorValue { value, name: name? })
+    }
+
+    /// The destination of a checked error, including a concrete Rust instantiation.
+    pub fn raised_exit(&mut self, error: &ErrorValue) -> Exit {
+        let span = error.value.span;
+        if matches!(&error.value.ty, Type::Rust(one) if !one.args.is_empty()) {
+            self.reaching_error(error.name.clone(), error.value.ty.clone(), span);
+        }
+        self.exit_for(std::slice::from_ref(&error.name), span)
+    }
+
+    /// The replacement expression runs only on the failure edge.
+    fn other_error(&mut self, error: &tree::Expr) -> (Rescue, Exit) {
+        let Some(value) = self.error_value(error, "raise") else {
+            return (Rescue::Stop, Exit::Caller);
+        };
+        let exit = self.raised_exit(&value);
+        (Rescue::Other(Box::new(value)), exit)
     }
 }
 

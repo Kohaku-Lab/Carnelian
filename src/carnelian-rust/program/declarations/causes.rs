@@ -17,6 +17,8 @@ pub struct Causes {
     pub portable: BTreeSet<String>,
     /// The errors that get another one as their cause somewhere.
     pub caused: BTreeSet<String>,
+    /// The errors whose existing cause may be explicitly cleared.
+    pub cleared: BTreeSet<String>,
     /// Earlier failures that an IO error may have to carry across threads.
     pub before_io: BTreeSet<String>,
 }

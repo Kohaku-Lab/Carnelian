@@ -141,9 +141,10 @@ impl Checker {
 
         let name = match errors {
             [] => return None,
-            [error] if error == "IoError" => return Some("std::io::Error".to_owned()),
-            [error] if error == "ParseError" => return Some("crn::ParseError".to_owned()),
-            [error] => return Some(self.taken_type(error).unwrap_or(error).to_owned()),
+            [error] => {
+                let built = crate::types::builtins::error_path(error);
+                return Some(built.or_else(|| self.taken_type(error)).unwrap_or(error).to_owned());
+            }
             _ => {
                 let mut name = match producer {
                     Some(name) => error_name(name, None),
@@ -198,6 +199,14 @@ impl Checker {
             self.unknown(name.span, message, &name.text, names);
         }
         false
+    }
+
+    /// A call of an error base that does not have its own constructor.
+    pub fn called_error_base(&mut self, name: &str, callee: Span, call: Span) -> bool {
+        let Some(above) = self.python_error(name) else { return false };
+        let given = self.own_source.text.get(callee.end..call.end).map(str::to_owned);
+        self.only_above(call, above, given.as_deref());
+        true
     }
 
     /// Says that an error of Python only stands above one of the program, which `made` would make.

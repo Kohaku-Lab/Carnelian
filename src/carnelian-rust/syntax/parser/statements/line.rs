@@ -67,11 +67,10 @@ impl Parser {
 
         if self.eat_word("raise") {
             if self.here().kind == Kind::Newline {
-                let error = Expr { kind: ExprKind::None, span: self.behind() };
-                return Ok(StmtKind::Raise { error, cause: None });
+                return Ok(StmtKind::Raise { error: None, cause: None });
             }
 
-            let error = self.value()?;
+            let error = Some(self.value()?);
             let cause = self.eat_word("from").then(|| self.value()).transpose()?;
             return Ok(StmtKind::Raise { error, cause });
         }

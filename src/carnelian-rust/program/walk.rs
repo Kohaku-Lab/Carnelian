@@ -233,7 +233,7 @@ impl Source {
             Source::Applied(one) => one.each.values().into_iter().chain([&one.element]).collect(),
             Source::Rust { of, fails, .. } | Source::Iter { of, fails, .. } => {
                 let error = fails.as_ref().and_then(|one| match &one.how {
-                    Rescue::Other(error) => Some(error.as_ref()),
+                    Rescue::Other(error) => Some(&error.value),
                     _ => None,
                 });
                 [of].into_iter().chain(error).collect()
@@ -280,7 +280,7 @@ impl Rescue {
     /// The error that is made, if there is one.
     pub fn error(&self) -> Option<&Expr> {
         match self {
-            Rescue::Other(error) => Some(error),
+            Rescue::Other(error) => Some(&error.value),
             Rescue::Pass | Rescue::Stop => None,
         }
     }

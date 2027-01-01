@@ -251,8 +251,6 @@ pub struct Checker {
     pub left_out: HashMap<VarId, (Vec<tree::Name>, Option<Span>)>,
     /// The type of such a parameter, by its place, as soon as a use of the function told it.
     pub told: HashMap<usize, Type>,
-    /// Whether the next object that is made stands behind a `raise`.
-    pub is_raising: bool,
 }
 
 impl Checker {
