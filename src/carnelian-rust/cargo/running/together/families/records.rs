@@ -150,6 +150,9 @@ pub fn place(here: &Path, name: &str) -> Place {
             return (Path::new(ROOT).join(module.replace("::", "/")), class.to_owned());
         }
     }
+    if here.starts_with(ROOT) {
+        return (here.to_owned(), name.to_owned());
+    }
     resolve_near(here, name).unwrap_or_else(|| (norm_path(here), name.to_owned()))
 }
 

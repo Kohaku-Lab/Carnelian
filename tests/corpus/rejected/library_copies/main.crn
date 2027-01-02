@@ -1,0 +1,12 @@
+"""Copies of what the library has, and that cannot be copied."""
+
+from std.regex import Regex
+from std.sqlite import Database
+
+
+class Free:
+    found: Regex
+
+
+def alone(one: Regex, database: Database) -> int:
+    return len([clone(one)]) + len([clone(database)])

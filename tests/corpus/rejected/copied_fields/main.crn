@@ -1,0 +1,28 @@
+"""Copies of objects with a field of the library, or of a crate, that cannot be copied."""
+
+from rust.regex import Regex as Pattern
+from std.regex import Regex
+
+
+class Words:
+    found: dict[str, list[Regex]]
+
+
+class Dot:
+    pattern: Pattern
+
+
+class Free:
+    found: Regex
+
+
+def same[T](one: T) -> T:
+    return clone(one)
+
+
+def again(words: Words) -> Words:
+    return same(words)
+
+
+def dots(all: view list[own Dot]) -> int:
+    return len(clone(all))

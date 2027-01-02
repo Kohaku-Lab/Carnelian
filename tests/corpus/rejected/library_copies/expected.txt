@@ -1,0 +1,11 @@
+main.crn:12:17: type: a `Regex` cannot be copied
+   |
+12 |     return len([clone(one)]) + len([clone(database)])
+   |                 ^^^^^^^^^^
+   = make a new one there: Regex(...)
+
+main.crn:12:37: type: a `Database` cannot be copied
+   |
+12 |     return len([clone(one)]) + len([clone(database)])
+   |                                     ^^^^^^^^^^^^^^^
+   = make a new one there: Database(...)

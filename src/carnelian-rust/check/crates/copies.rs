@@ -1,13 +1,14 @@
 //! Passing the original to a crate, directly or through another function.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Program, Role, RustCall};
 use crate::source::Span;
+use crate::stdlib::ROOT;
 use crate::syntax::tree::{Item, Module};
-use crate::types::{Foreign, Type};
+use crate::types::{short, Foreign, Type};
 
 impl Checker {
     /// A direct crate value uses its own Clone implementation, including for shared handles.
@@ -24,6 +25,11 @@ impl Checker {
     /// A compound value has to copy its contents, not just clone their handles.
     pub fn check_apart(&mut self, ty: &Type, span: Span) {
         let Some(part) = self.without_apart(ty) else { return };
+        if let Type::Class(name, _) = part {
+            let (message, name) = (format!("a `{part}` cannot be copied"), short(name));
+            return self.wrong_type(span, message, "make a new one there", format!("{name}(...)"));
+        }
+
         let why = if part.atomic_state() {
             format!("`clone` cannot make independent atomic values in `{ty}`; `{part}` has no deep copy")
         } else {
@@ -45,11 +51,31 @@ impl Checker {
                 self.without_apart(t)
             }
             Type::Dict(k, v) => self.without_apart(k).or_else(|| self.without_apart(v)),
+            Type::Class(name, _) if self.keeps_one(name, &mut BTreeSet::new()) => Some(ty),
             Type::Tuple(parts) | Type::Class(_, parts) => {
                 parts.iter().find_map(|p| self.without_apart(p))
             }
             _ => None,
         }
+    }
+
+    /// Whether a class of the standard library has something that cannot be copied, which only its own file says. A
+    /// class of the program says so at its field.
+    fn keeps_one(&self, name: &str, seen: &mut BTreeSet<String>) -> bool {
+        if !name.starts_with(ROOT) || !seen.insert(name.to_owned()) {
+            return false;
+        }
+
+        let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
+        fields.into_iter().any(|field| {
+            field.ty.has(&|part| match part {
+                Type::Function(one) => !one.is_copied(),
+                Type::Iterator(_) => true,
+                Type::Rust(_) => self.without_apart(part).is_some(),
+                Type::Class(name, _) => self.keeps_one(name, &mut seen.clone()),
+                _ => false,
+            })
+        })
     }
 
     /// Inputs to the library's Apart implementations, for both bounds and class dependencies.

@@ -50,6 +50,14 @@ impl Asks {
         }
         self.note_traits(program, here);
 
+        self.note_fields(program, here);
+        for (key, entry) in &program.library {
+            self.note_fields(&entry.0, &Path::new(ROOT).join(key));
+        }
+    }
+
+    /// Notes what the fields of a file lead to, and those that cannot be copied.
+    fn note_fields(&mut self, program: &Program, here: &Path) {
         let lacking = program.asks.lacking.iter().filter(|one| one.ask == Ask::Copied);
         self.uncopied.extend(lacking.map(|one| place(here, &one.class)));
         for ((name, ask), others) in &program.asks.leads {
@@ -72,7 +80,8 @@ impl Asks {
         }
     }
 
-    /// Tells a program which of its types have an object that cannot be copied.
+    /// Tells a program, and the modules of the library in it, which of their types have an object that cannot be
+    /// copied.
     pub fn share(&self, program: &mut Program, here: &Path) {
         let mut all = self.uncopied.clone();
         loop {
@@ -93,19 +102,17 @@ impl Asks {
             }
         }
 
-        let classes = program.classes.iter().map(|one| &one.name.path);
-        let enums = program.enums.iter().map(|one| &one.name);
-        let names = classes.chain(enums).chain(program.traits.iter().map(|one| &one.name));
-        let found = names.filter(|name| all.contains(&place(here, name))).cloned().collect();
-        program.uncopied = found;
+        program.uncopied = among(program, here, &all);
 
         let copied = self.copied_errors();
         program.copied_errors = named(program, |name| copied.contains(&place(here, name)));
         for (key, entry) in &mut program.library {
             let here = Path::new(ROOT).join(key);
             let found = named(&entry.0, |name| copied.contains(&(here.clone(), name.to_owned())));
-            if !found.is_empty() {
-                Arc::make_mut(entry).0.copied_errors = found;
+            let uncopied = among(&entry.0, &here, &all);
+            if !found.is_empty() || !uncopied.is_empty() {
+                let module = &mut Arc::make_mut(entry).0;
+                (module.copied_errors, module.uncopied) = (found, uncopied);
             }
         }
     }
@@ -211,4 +218,12 @@ impl Asks {
             }
         }
     }
+}
+
+/// The classes, enums and traits of a file that are among these.
+fn among(program: &Program, here: &Path, all: &BTreeSet<Place>) -> BTreeSet<String> {
+    let classes = program.classes.iter().map(|one| &one.name.path);
+    let enums = program.enums.iter().map(|one| &one.name);
+    let names = classes.chain(enums).chain(program.traits.iter().map(|one| &one.name));
+    names.filter(|name| all.contains(&place(here, name))).cloned().collect()
 }

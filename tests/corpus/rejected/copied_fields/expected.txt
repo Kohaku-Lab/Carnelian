@@ -1,0 +1,11 @@
+main.crn:8:5: type: `found` cannot be copied, and main.crn:24 copies `Words`
+  |
+8 |     found: dict[str, list[Regex]]
+  |     ^^^^^
+  = make a new one there: Words(...)
+
+main.crn:12:5: type: `pattern` cannot be copied, and main.crn:28 copies `Dot`
+   |
+12 |     pattern: Pattern
+   |     ^^^^^^^
+   = make a new one there: Dot(...)
