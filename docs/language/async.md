@@ -73,6 +73,25 @@ starts. After an error no new job starts. Results follow input order, not comple
 Synchronous comprehensions use at most the available parallelism. **Items must not wait for
 one another**: use a block when threads need to coordinate.
 
+If several jobs fail, the caller sees the first failure in the order the calls were written,
+or in input order for a comprehension. The caller waits for every job that started. An `except`
+around the group sees the error's class, fields and cause, just as it would for an ordinary call.
+
+A synchronous job can raise a built-in error such as `ValueError("bad input")`. A function
+that declares just `raise` can also raise a class of its own with numbers, text or a fresh list
+of values. A helper can pass these errors on with `or raise`, including across files. For example,
+`raise ValueError("invalid line") from error` keeps the original error as the cause, even when
+that error has a cause of its own.
+
+A job may call a method that raises an error. When different classes can supply that method,
+the errors of every possible implementation need to be safe to send. An error class that
+crosses a file boundary must be public. For several error families, write just `raise` in the
+job's declaration instead of listing them separately.
+
+Use independent data in the error, just as in a successful result. If the compiler
+cannot tell what a cause holds, catch it in the job and raise a new error with the details
+the caller needs, without attaching the original error.
+
 A job can return a list it makes, without writing `own`. For example, if `todos(path)` returns a
 new `list[str]`, `[todos(path) together for path in paths]` gives one list per path. The same
 rule applies to a call in a `together:` block and to `spawn(lambda: todos(path))` followed by

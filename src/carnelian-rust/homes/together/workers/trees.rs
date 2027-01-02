@@ -1,6 +1,6 @@
 //! Origins of all the objects in a worker's successful results.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::contracts::{Gives, Use};
 use crate::homes::together::local;
@@ -9,22 +9,9 @@ use crate::homes::together::workers::stores::Stores;
 use crate::homes::{operation, Reach, Summary};
 use crate::program::Program;
 use crate::source::Span;
-use crate::steps::{Body, Line, Make, Slot, Step, Way};
+use crate::steps::{Body, Line, Slot, Step};
 
-/// The expression that prevents a handoff, with the reason and a way to avoid it.
-pub(super) struct Conflict {
-    pub span: Span,
-    pub reason: String,
-    pub repair: &'static str,
-}
-
-/// The parts of a result and the paths used to fill them.
-#[derive(Default)]
-pub(super) struct Members {
-    pub owned: BTreeSet<Slot>,
-    pub projected: BTreeMap<Slot, Option<usize>>,
-    pub late: BTreeSet<Slot>,
-}
+use super::paths::{Conflict, Members};
 
 /// A worker can return only data made here that it did not leave in someone else's hands.
 pub(super) fn independent(
@@ -46,13 +33,13 @@ pub(super) fn independent(
     };
 
     let mut returned = None;
-    for (slot, span) in exits(lines) {
+    for (slot, span) in super::paths::exits(lines) {
         proof.taken.clear();
         proof.visit(slot, "result".to_owned(), span)?;
         returned = Some(span);
     }
     proof.projections();
-    proof.private()?;
+    proof.private(None)?;
     proof.members.late =
         stores.delayed(body, &proof.members.projected).map_err(|line| Conflict {
             span: line.span,
@@ -74,22 +61,31 @@ pub(super) fn independent(
     Ok(proof.members)
 }
 
-/// The ways back to the caller, excluding the returns of other functions.
-fn exits(lines: &[Line]) -> Vec<(Slot, Span)> {
-    let mut todo = vec![lines];
-    let mut values = Vec::new();
+/// The fields handed to a fresh error have the same ownership requirement as a return.
+pub(super) fn fields(
+    program: &Program,
+    body: &Body,
+    reach: &Reach,
+    line: &Line,
+) -> Result<(), Option<usize>> {
+    let stores = Stores::new(program, body);
+    let mut proof = Origins {
+        body,
+        reach,
+        stores: &stores,
+        first: 0,
+        taken: BTreeMap::new(),
+        members: Members::default(),
+    };
 
-    while let Some(block) = todo.pop() {
-        for line in block {
-            if let Step::Leave { to: Way::Caller, with: Some(slot) } = line.step {
-                values.push((slot, line.span));
-            }
-            if !matches!(line.step, Step::Make { what: Make::Closure { .. }, .. }) {
-                todo.extend(line.step.below());
-            }
+    if let Step::Call { args, .. } = &line.step {
+        for (i, &slot) in args.iter().enumerate() {
+            proof.visit(slot, format!("field {i}"), line.span).map_err(|_| Some(i))?;
         }
+        proof.handoff(args, line).map_err(|_| None)?;
     }
-    values
+    proof.projections();
+    proof.private(Some(line.number)).map_err(|_| None)
 }
 
 /// Every object has a creation site, and at most one place in each successful result.
@@ -227,8 +223,11 @@ impl Origins<'_> {
     }
 
     /// Every use of an object must either transfer it or leave it with its existing owner.
-    fn private(&self) -> Result<(), Conflict> {
+    fn private(&self, destination: Option<usize>) -> Result<(), Conflict> {
         for &line in &self.stores.graph.lines {
+            if destination == Some(line.number) {
+                continue;
+            }
             let uses = &self.stores.uses[line.number];
             if !uses.wants.iter().any(|(slot, _)| self.member(*slot) && self.local_part(*slot)) {
                 continue;

@@ -23,7 +23,7 @@ impl<'a> Plain<'a> {
     ) -> Vec<StmtKind> {
         let mut made = self.fallible(line, error);
         if self.jobs.row {
-            return self.row_result(into, made);
+            return self.row_result(line, into, made);
         }
         if stops(failed, error) {
             let value = self.or_stops(does, error, made);

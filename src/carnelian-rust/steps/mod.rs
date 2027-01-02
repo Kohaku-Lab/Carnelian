@@ -20,7 +20,7 @@ mod text;
 mod values;
 mod writer;
 
-pub use below::{ends, goes_to, param_of};
+pub use below::{ends, goes_to, param_of, row_failures};
 pub use place::{LentBy, Link, Place, Seen, Shape};
 pub use statements::cancellable;
 pub use step::{Body, Caught, Does, Kept, Kind, Line, Make, Slot, Step, Way};

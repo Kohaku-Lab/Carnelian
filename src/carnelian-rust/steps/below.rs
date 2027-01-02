@@ -2,6 +2,20 @@
 
 use crate::steps::{Does, Kept, Line, Link, Make, Place, Slot, Step, Way};
 
+/// Calls that may fail during a row, excluding handlers and nested workers.
+pub fn row_failures<'a>(work: &'a [Line], found: &mut Vec<&'a Line>) {
+    for line in work {
+        match &line.step {
+            Step::Try { .. } => found.push(line),
+            Step::Choose { yes, no, .. } => {
+                row_failures(yes, found);
+                row_failures(no, found);
+            }
+            _ => {}
+        }
+    }
+}
+
 impl Step {
     /// Whether this waits: a call, a group whose calls do, or a comprehension that does.
     pub fn waits(&self) -> bool {
