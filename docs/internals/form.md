@@ -98,6 +98,13 @@ An error is a value, and one below another has all fields itself. Where a progra
 
 Without such a place none of this is written.
 
+### What each class can do
+
+A class has `Apart`, a copy with all that is in it, where the program copies anything and each of its fields can be copied.
+That nothing copies this one is no reason to leave it out: Rust by hand may ask for it, and a file that is built alone does
+not know the others. What cannot be copied is known for the modules of the library, too
+(`cargo/running/together/families/asks.rs`). A class below another is written as text only where all of its fields can be.
+
 ### Calls at the same time
 
 | File in `together/` | Writes |

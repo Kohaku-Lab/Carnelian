@@ -142,7 +142,9 @@ impl Checker {
         let below: Vec<String> = self.parents.keys().filter(is_own).cloned().collect();
         for name in below {
             let ty = self.own_type(&name);
-            self.note_shown_in(&ty, &mut Default::default());
+            if self.can_show(&ty) {
+                self.note_shown_in(&ty, &mut Default::default());
+            }
         }
     }
 

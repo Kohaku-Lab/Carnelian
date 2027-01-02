@@ -257,6 +257,21 @@ ERRORS = [
     ("bad_one", "BadOne"),
     ("Bad_Error", "bad__error"),
 ]
+BELOW = """from std.regex import Regex
+
+
+class Base:
+    x: int
+
+
+class Words(Base):
+    found: Regex
+
+
+def main():
+    words = Words(2, Regex("a"))
+    print(Base(1), words.x, words.found.is_match("a"))
+"""
 
 
 @pytest.fixture(params=["", "all"], ids=["tidy", "plain"], autouse=True)
@@ -298,8 +313,9 @@ def test_python_finds_them_by_these_names(tmp_path: Path):
         (MADE, ["3"]),
         (TEXT, ["hello", "struct foo {", "pub fn Foo() {", "world"]),
         (AWAITED, ["yes", "m"]),
+        (BELOW, ["Base(x=1) 2 True"]),
     ],
-    ids=["together", "bits", "cases", "types", "made", "text", "awaited"],
+    ids=["together", "bits", "cases", "types", "made", "text", "awaited", "below"],
 )
 def test_values_have_no_more_than_they_need(tmp_path: Path, source: str, lines: list[str]):
     """Brackets stay where the order needs them."""
