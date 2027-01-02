@@ -276,7 +276,7 @@ def test_bigint_in_python(fixed_folder: Path):
     write(
         fixed_folder,
         large="""
-export twice, copies, Count, optional to python
+export twice, copies, Count, optional, shifted, items, square to python
 
 class Count:
     value: bigint
@@ -292,14 +292,29 @@ def copies(items: list[bigint]) -> dict[bigint, bigint]:
 
 def optional(n: bigint | None) -> bigint | None:
     return n
+
+def shifted(pair: tuple[bigint, bigint]) -> tuple[bigint, bigint]:
+    return pair[1] + 1, pair[0] - 1
+
+def items(values: dict[bigint, bigint]) -> list[bigint]:
+    return [k + v for k, v in values.items()]
+
+def square(n: bigint = 41) -> bigint:
+    return n * n
 """,
     )
-    code = """from large import Count, copies, optional, twice
+    code = """from large import Count, copies, items, optional, shifted, square, twice
 
-values = [0, 1, -1, 127, 128, -128, -129, 2**63, -(2**64), 2**20000, -(2**20000)]
+values = [0, 1, -1, 127, 128, -128, -129, -(2**64), 2**200, -(2**200), 2**20000, -(2**20000)]
+for end in (-2**63, 2**63 - 1, 2**64 - 1):
+    values.extend((end - 1, end, end + 1))
+assert square() == 1681
 for n in values:
     assert type(twice(n)) is int and twice(n) == n * 2
     assert optional(n) == n
+    assert shifted((n, -n)) == (1 - n, n - 1)
+    assert square(n) == n * n and Count(n).value == n
+assert items({x: x + 1 for x in values}) == [2 * x + 1 for x in values]
 assert optional(None) is None
 assert copies(values) == {n: n + 1 for n in values}
 c = Count(2**200)
@@ -307,10 +322,28 @@ c.add(-2**100)
 assert c.value == 2**200 - 2**100
 c.value = -2**1000
 assert c.value == -2**1000
-try:
-    twice(1.5)
-except TypeError:
-    print("rejected")
+class Child(int):
+    def __index__(self):
+        raise AssertionError("custom index")
+    def bit_length(self):
+        raise AssertionError("custom bit length")
+    def to_bytes(self, *args, **kwargs):
+        raise AssertionError("custom to_bytes")
+
+class IndexOnly:
+    def __index__(self):
+        raise AssertionError("not an integer")
+
+for x in (True, False, Child(-7), Child(2**200)):
+    assert type(twice(x)) is int and twice(x) == x * 2
+for x in (1.5, None, IndexOnly()):
+    try:
+        twice(x)
+    except TypeError as exc:
+        assert "bit_length" in str(exc) and type(x).__name__ in str(exc), exc
+    else:
+        raise AssertionError("non-integer accepted")
+print("rejected")
 """
     assert said(fixed_folder, code)[0] == "rejected"
 
