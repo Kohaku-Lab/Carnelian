@@ -1,6 +1,7 @@
 //! Blocks that each ask first, and leave for the next one where the answer is no.
 
 use crate::form::cases::arms::arms;
+use crate::form::cases::literals::Groups;
 use crate::form::inline::holds;
 use crate::form::rust::{Expr, Sign, Stmt, StmtKind};
 use crate::program::Logic;
@@ -14,12 +15,20 @@ struct Case {
 }
 
 /// Writes the cases in these lines with `if` and `match`.
-pub fn cases(lines: &mut Vec<Stmt>) {
+pub fn cases(lines: &mut Vec<Stmt>, source: &[crate::program::Stmt]) {
+    let mut groups = Groups::default();
+    groups.collect(source);
+    in_block(lines, &groups);
+}
+
+/// A literal match has to be recognized before its alternatives become separate `if` blocks.
+fn in_block(lines: &mut Vec<Stmt>, groups: &Groups) {
     terminal(lines);
     let mut at = 0;
     while at < lines.len() {
-        lines[at].kind.values_mut().into_iter().for_each(inside);
-        lines[at].kind.blocks_mut().into_iter().for_each(cases);
+        groups.replace(lines, at);
+        lines[at].kind.values_mut().into_iter().for_each(|part| inside(part, groups));
+        lines[at].kind.blocks_mut().into_iter().for_each(|body| in_block(body, groups));
 
         let StmtKind::Value(Expr::Labelled { label, body, end: None }) = &lines[at].kind else {
             at += 1;
@@ -71,15 +80,15 @@ fn terminal(lines: &mut Vec<Stmt>) {
 }
 
 /// The cases in the lines of a value.
-fn inside(value: &mut Expr) {
+fn inside(value: &mut Expr, groups: &Groups) {
     if let Some(lines) = value.lines_mut() {
-        cases(lines);
+        in_block(lines, groups);
     }
-    value.all_parts_mut().into_iter().for_each(inside);
+    value.all_parts_mut().into_iter().for_each(|part| inside(part, groups));
 }
 
 /// The lines of a block with the label `out`, with its cases as one line.
-fn chain(out: &str, lines: &[Stmt]) -> Option<Vec<Stmt>> {
+pub(super) fn chain(out: &str, lines: &[Stmt]) -> Option<Vec<Stmt>> {
     let is_block = |line: &Stmt| matches!(&line.kind, StmtKind::Value(Expr::Labelled { end: None, label, .. }) if label != out);
     let from = lines.iter().position(is_block)?;
     let count = lines[from..].iter().take_while(|line| is_block(line)).count();
@@ -245,19 +254,19 @@ pub fn said_once_in(pattern: &str, name: &str) -> String {
 }
 
 /// Whether a line only leaves the block with this label.
-fn is_leave(label: &str, line: &Stmt) -> bool {
+pub(super) fn is_leave(label: &str, line: &Stmt) -> bool {
     matches!(&line.kind, StmtKind::Value(Expr::Leave { label: to, value: None }) if to == label)
 }
 
 /// Drops the way out at the end of these lines, which is where they go anyway.
-fn drop_leave(label: &str, lines: &mut Vec<Stmt>) {
+pub(super) fn drop_leave(label: &str, lines: &mut Vec<Stmt>) {
     if lines.last().is_some_and(|line| is_leave(label, line)) {
         lines.pop();
     }
 }
 
 /// Whether these lines never reach their end.
-fn goes_away(lines: &[Stmt]) -> bool {
+pub(super) fn goes_away(lines: &[Stmt]) -> bool {
     lines.last().is_some_and(|line| match &line.kind {
         StmtKind::Return(_) | StmtKind::Break | StmtKind::Continue => true,
         StmtKind::ContinueAt(_) | StmtKind::Value(Expr::Leave { .. }) => true,

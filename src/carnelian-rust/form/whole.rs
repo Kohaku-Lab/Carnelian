@@ -223,7 +223,7 @@ impl<'a> Whole<'a> {
     ) {
         let temporary = temporary(plain);
         let known = Known::new(plain);
-        self.nicer.lines(&mut made.body, &temporary, &known, self.places, plain);
+        self.nicer.lines(&mut made.body, &temporary, &known, self.places, plain, function);
         if self.nicer.borrows {
             self.readers.keep(self.program, function, class, plain.body, made);
         }
