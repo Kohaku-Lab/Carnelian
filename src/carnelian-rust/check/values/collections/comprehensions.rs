@@ -1,6 +1,7 @@
 //! Lists and dicts made from something that is gone through.
 
 use crate::check::checker::Checker;
+use crate::check::values::collections::dicts::{pair_hint, suggest_pairs};
 use crate::check::values::collections::lists::item_of;
 use crate::check::values::collections::sources::{Input, Items, Part};
 use crate::diagnostics::{Kind, Repair};
@@ -139,15 +140,14 @@ impl Checker {
         if let Some((source, part)) = self.known_source(written) {
             return self.dict_from_pairs(source, part, span, written.span);
         }
-        let hint = match wanted {
-            Some(Type::Dict(k, v)) => {
-                let pair = Type::Tuple(vec![(**k).clone(), (**v).clone()]);
-                Some(Type::List(Box::new(pair)))
-            }
-            _ => None,
-        };
+        let hint = pair_hint(written, wanted);
+        let before = self.found.len();
+        let input = self.iteration_input(written, hint.as_ref());
+        if self.found.len() > before {
+            suggest_pairs(written, &mut self.found[before..]);
+        }
 
-        let (source, part) = match self.iteration_input(written, hint.as_ref()) {
+        let (source, part) = match input {
             Input::Value(of, _) if matches!(of.ty, Type::Dict(..)) => {
                 let ty = of.ty.clone();
                 return (ExprKind::Builtin { function: Function::Dict, args: vec![of] }, ty);

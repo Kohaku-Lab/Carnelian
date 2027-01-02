@@ -66,7 +66,9 @@ def positions(words: list[str]) -> dict[str, list[int]]:
   `None` as its value is removed, too.
 - `dict(pairs)` takes anything that gives a key and a value at each step, such as `d.items()`, `enumerate(names)`
   or `zip(names, counts)`. `dict((n, n * n) for n in xs)` maps numbers to their squares.
-  The last value for a key wins without moving it.
+  The last value for a key wins without moving it. Both `dict([[1, 2]])` and `d.update([[1, 2]])` unpack
+  each list at run time and stop if it does not have exactly two items. Python also accepts `dict([["a", 1]])`,
+  but a Carnelian list needs one item type. Write `dict([("a", 1)])` for a key and value of different types.
 - `dict.fromkeys(keys, value)` uses one value for all the keys, in first-seen order. Without `value`,
   each key gets `None`. `dict.fromkeys(keys, [])` shares a single list. For a separate list per key,
   write `{key: [] for key in keys}` with the item type on the dictionary.

@@ -2,12 +2,52 @@
 
 use crate::check::checker::Checker;
 use crate::check::crates::Written;
-use crate::diagnostics::Kind;
+use crate::diagnostics::{Diagnostic, Kind, Repair};
 use crate::program::{Comprehension, Expr, ExprKind};
 use crate::source::Span;
-use crate::syntax::tree;
+use crate::syntax::{tree, write_value};
 use crate::types::builtins::Function;
 use crate::types::Type;
+
+/// Whether every written item has this shape. Stored values already have their own types.
+fn rows_are(source: &tree::Expr, shape: fn(&tree::ExprKind) -> bool) -> bool {
+    use tree::ExprKind::{Choice, Comprehension, List, Tuple};
+    match &source.kind {
+        List(rows) | Tuple(rows) => rows.iter().all(|row| shape(&row.kind)),
+        Comprehension(one) => shape(&one.element.kind),
+        Choice { yes, no, .. } => rows_are(yes, shape) && rows_are(no, shape),
+        _ => false,
+    }
+}
+
+/// A destination describes the two values, not the container that supplies them.
+pub(super) fn pair_hint(source: &tree::Expr, wanted: Option<&Type>) -> Option<Type> {
+    let Some(Type::Dict(key, value)) = wanted else { return None };
+    let pair = if rows_are(source, |row| matches!(row, tree::ExprKind::Tuple(_))) {
+        Type::Tuple(vec![(**key).clone(), (**value).clone()])
+    } else if key == value && rows_are(source, |row| matches!(row, tree::ExprKind::List(_))) {
+        Type::List(key.clone())
+    } else {
+        return None;
+    };
+    Some(Type::List(Box::new(pair)))
+}
+
+/// A mixed list can give two differently typed values when written as a tuple instead.
+pub(super) fn suggest_pairs(source: &tree::Expr, found: &mut [Diagnostic]) {
+    let tree::ExprKind::List(rows) = &source.kind else { return };
+    let pair = |row: &tree::Expr| {
+        let tree::ExprKind::List(values) = &row.kind else { return None };
+        let [key, value] = values.as_slice() else { return None };
+        Some(format!("({}, {})", write_value(key), write_value(value)))
+    };
+    let Some(pairs) = rows.iter().map(pair).collect::<Option<Vec<_>>>() else { return };
+    if let Some(wrong) = found.iter_mut().find(|d| rows.iter().any(|row| row.span == d.span)) {
+        let means = "a list has one item type; use tuples for unlike keys and values".into();
+        let write = format!("dict([{}])", pairs.join(", "));
+        wrong.repairs.insert(0, Repair { means, write, edit: None });
+    }
+}
 
 impl Checker {
     /// A new dictionary with a single value shared by all its keys.
