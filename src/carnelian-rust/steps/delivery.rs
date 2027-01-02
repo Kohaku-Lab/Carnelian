@@ -273,7 +273,9 @@ pub(super) fn prepare(function: &Function, slots: Vec<Kept>, lines: Vec<Line>) -
             if !part.projected {
                 kept.is_own = true;
                 kept.kind = crate::steps::Kind::Packed;
-            } else if kept.ty.is_container() || matches!(kept.ty, Type::Tuple(_) | Type::Class(..))
+            } else if kept.ty.is_container()
+                || matches!(kept.ty, Type::Class(..))
+                || matches!(kept.ty, Type::Tuple(_)) && kept.ty.can_change()
             {
                 kept.is_part = true;
                 kept.kind = crate::steps::Kind::Projected;
