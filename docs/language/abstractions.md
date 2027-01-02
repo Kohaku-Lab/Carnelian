@@ -73,12 +73,15 @@ def increment(value: int) -> int:
 `adder(1)` returns a function that remembers `1`. `increment(41)` calls that function and returns `42`.
 A list, dict or field can hold functions. A stored function keeps what it uses. If that is a list or an object, it
 sees later changes. The same applies inside a tuple, an enum, an error or a value that might be `None`:
-the function remembers the value, including any shared objects it contains. Do not reassign the captured
-name after storing the function. To keep the value of a field as it is now, pass that value to a function
-like `adder` first.
+the function remembers the value, including any shared objects it contains. A stored function cannot keep a
+name if the same binding can get another value while the function is still in use. Assignments in other
+branches do not count if no path leads to them from the function definition. To keep the value of a field
+as it is now, pass that value to a function like `adder` first.
 
 A loop can build several functions at once: `[lambda x: x + i for i in range(3)]`. Each remembers its own `i`.
-See [differences from Python](../start/from-python.md#what-does-something-else).
+See [differences from Python](../start/from-python.md#what-does-something-else). A name from outside the
+loop keeps its binding across turns. If `n` is such a name, write `saved_n = n` inside the loop and keep
+`lambda: saved_n` instead of `lambda: n` when the next turn changes `n`.
 
 ## Functions that can fail
 

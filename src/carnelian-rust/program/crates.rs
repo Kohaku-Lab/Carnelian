@@ -33,6 +33,12 @@ pub struct RustCall {
 }
 
 impl RustCall {
+    /// Whether the callback at this argument position can outlive the call, counting the receiver.
+    pub fn keeps_callback(&self, at: usize) -> bool {
+        let Some(i) = at.checked_sub(usize::from(self.of.is_some())) else { return false };
+        matches!(self.takes.get(i), Some(Shape::Function(one)) if one.bounds.is_static)
+    }
+
     /// What the operation needs from each slot, including any loans that survive the call.
     pub fn contract(&self) -> Contract {
         let mut contract =

@@ -25,16 +25,29 @@ struct Around {
 struct Builder<'a> {
     graph: Graph<'a>,
     around: Vec<Around>,
+    /// A closure starts a fresh set of local bindings each time it is called.
+    separate_calls: bool,
 }
 
 impl<'a> Graph<'a> {
     /// The ways through a function.
     pub fn new(body: &'a Body) -> Self {
+        Self::build(body, false)
+    }
+
+    /// Paths in one activation. A nested body cannot assign names in its parent.
+    pub(crate) fn bindings(body: &'a Body) -> Self {
+        Self::build(body, true)
+    }
+
+    /// Number the lines and connect each to its possible successors.
+    fn build(body: &'a Body, separate_calls: bool) -> Self {
         let mut lines = Vec::new();
         collect(&body.lines, &mut lines);
 
         let next = vec![Vec::new(); lines.len()];
-        let mut builder = Builder { graph: Graph { lines, next }, around: Vec::new() };
+        let mut builder =
+            Builder { graph: Graph { lines, next }, around: Vec::new(), separate_calls };
         builder.block(&body.lines, &[]);
         builder.graph
     }
@@ -139,6 +152,11 @@ impl<'a> Builder<'a> {
             // A one-shot callback has no edge from the end of its body to the beginning.
             Step::Make { what: Make::Closure { body, once, .. }, .. } => {
                 let around = std::mem::take(&mut self.around);
+                if self.separate_calls {
+                    self.block(body, &[]);
+                    self.around = around;
+                    return after.to_vec();
+                }
                 let next = [after.to_vec(), first(body, after)].concat();
                 let again = if *once { after.to_vec() } else { next.clone() };
                 let ways = [Way::Caller, Way::Failed(Exit::Caller)];

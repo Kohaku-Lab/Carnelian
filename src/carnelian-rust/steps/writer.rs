@@ -29,7 +29,7 @@ pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
 pub fn for_views(function: &Function, cells: bool) -> Result<Body, Vec<Missing>> {
     let mut writer = Writer::new(&function.vars, function.span, cells);
     writer.shared.calls.clone_from(&function.worker_calls);
-    writer.late = super::closures::late(function);
+    writer.late.clone_from(&function.late);
     writer.rebound = super::closures::rebound(function);
     writer.gives_own = own_result(&function.gives_own);
     (writer.own_fields, writer.parents) = (function.own_fields.clone(), function.parents.clone());

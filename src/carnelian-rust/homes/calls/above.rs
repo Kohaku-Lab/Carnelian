@@ -64,7 +64,9 @@ pub fn unknown(
             let mut both = known.clone();
             both.joins(&own.taking(&known.takes));
             more.gives |= both.gives != known.gives;
-            is_more |= both.keeps != known.keeps || both.moves != known.moves;
+            is_more |= both.keeps != known.keeps
+                || both.moves != known.moves
+                || both.retained != known.retained;
 
             let stay = |name: &str| lends.get(name).cloned().unwrap_or_default();
             is_more |= !stay(&one).is_subset(&stay(&name));
@@ -93,6 +95,7 @@ impl Summary {
             names: self.names.clone(),
             takes: takes.to_vec(),
             identities: self.identities.clone(),
+            retained: self.retained.clone(),
             gives: owned(&self.gives),
             keeps: self.keeps.iter().map(|(at, one)| (*at, owned(one))).collect(),
             changes: self.changes.clone(),

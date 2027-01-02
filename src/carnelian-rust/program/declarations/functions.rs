@@ -1,9 +1,9 @@
 //! Functions, and what they take.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::program::{Expr, Lent, MethodKind, Mode, Passing, Stmt, Variable};
+use crate::program::{Expr, Lent, MethodKind, Mode, Passing, Stmt, VarId, Variable};
 use crate::source::Span;
 use crate::types::{Type, TypeParam};
 
@@ -47,6 +47,10 @@ pub struct Function {
     pub parents: Arc<BTreeSet<String>>,
     /// Its variables; those of the parameters come first.
     pub vars: Vec<Variable>,
+    /// Names that may be assigned again while a function keeps them.
+    pub captures: Vec<Captured>,
+    /// For each local function called directly, the inputs to read at each call.
+    pub late: BTreeMap<VarId, Vec<VarId>>,
     pub gives: Type,
     /// What it looks at, when it is a `view`.
     pub lent: Option<Lent>,
@@ -56,6 +60,16 @@ pub struct Function {
     pub raises: Vec<String>,
     pub body: Vec<Stmt>,
     pub span: Span,
+}
+
+/// A binding read by a closure at `at`. A direct call can supply its current value.
+#[derive(Clone, Debug)]
+pub struct Captured {
+    pub at: Span,
+    pub var: VarId,
+    pub direct: Option<VarId>,
+    /// Repair for a non-transferable capture, needed only when the callback actually escapes.
+    pub factory: Option<String>,
 }
 
 /// What a function takes, or a class holds, under a name.
