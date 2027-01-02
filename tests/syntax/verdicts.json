@@ -148,7 +148,7 @@
       "why": "top-level function parameters must declare their types",
       "expect_message": [
         "the parameter `x` has no type",
-        "x: int"
+        "x: ..."
       ],
       "repair_code": "def f(x: int) -> int:\n    return x + 1\n\ndef main():\n    print(f(2))\n"
     },
