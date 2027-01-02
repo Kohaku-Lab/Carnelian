@@ -92,8 +92,10 @@ pub struct Const {
     pub value: Expr,
     /// Whether it has to be made while the program runs.
     pub is_made: bool,
-    /// Whether the initializer keeps a pointer on its first thread.
+    /// Whether the value has a local handle on each reading thread.
     pub thread_local: bool,
+    /// The data from which each thread makes its handle.
+    pub initialization: crate::layout::Initialization,
     /// Whether all threads have the same one when the crate is built for Python.
     pub for_python: bool,
     /// Whether this container class constant directly forwards to an ancestor's accessor.

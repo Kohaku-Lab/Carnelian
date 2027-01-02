@@ -220,6 +220,7 @@ impl File<'_> {
                     ty: written,
                     value,
                     is_made,
+                    initialization: layout::initialization(self.program, one),
                     thread_local: is_made
                         && !layout::abilities(self.program, ty, Home::Shared).send,
                     for_python: self.program.needs.goes_to_python

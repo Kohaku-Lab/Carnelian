@@ -4,6 +4,7 @@ use crate::backend::rust::declarations::functions::public;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::form::rust::{Const, Expr};
+use crate::layout::Initialization;
 
 /// Writes a value that has a name in the whole file.
 pub fn constant(out: &mut Rust, one: &Const) {
@@ -41,20 +42,40 @@ pub fn local_static(one: &Const, vis: &str, name: &str) -> String {
 fn thread_static(one: &Const, vis: &str, name: &str) -> String {
     let ty = &one.ty;
     let init = value(&one.value, 0).replace('\n', "\n        ");
-    format!(
-        r#"std::thread_local! {{
-    {vis}static {name}: std::mem::ManuallyDrop<{ty}> = {{
-        {{
+
+    let body = match &one.initialization {
+        Initialization::Local => init,
+        Initialization::Data { ty: data, wrap } => seeded(data, wrap, &init),
+        Initialization::Bound => format!(
+            r#"{{
             static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
 
             let here = std::thread::current().id();
             if *OWNER.get_or_init(|| here) != here {{
                 panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
             }}
-        }}
-        std::mem::ManuallyDrop::new({init})
+
+            {init}
+        }}"#
+        ),
+    };
+
+    format!(
+        r#"std::thread_local! {{
+    {vis}static {name}: std::mem::ManuallyDrop<{ty}> = {{
+        std::mem::ManuallyDrop::new({body})
     }};
 }}"#
+    )
+}
+
+/// One initialization, a data copy for later readers, and one local handle per thread.
+fn seeded(data: &str, wrap: &str, init: &str) -> String {
+    format!(
+        r#"{{
+            static SEED: std::sync::OnceLock<{data}> = std::sync::OnceLock::new();
+            crn::once_for_all(&SEED, || {init}, |v| (*v.borrow()).clone(), {wrap})
+        }}"#
     )
 }
 

@@ -30,6 +30,9 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | tuples of more than eight values | a class |
 | time zones by name | a fixed offset in [`std.datetime`](../library/time.md#stddatetime), or a crate |
 
+If a constant cannot be computed again or copied to another thread, reading it on a second thread stops the program;
+use a function that makes a fresh value for each thread instead.
+
 ## Python
 
 | Python cannot… | Instead |

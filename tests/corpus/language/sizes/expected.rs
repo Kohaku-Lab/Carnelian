@@ -8,14 +8,6 @@ pub const SMALL: u8 = 1;
 
 std::thread_local! {
     pub static BYTES: std::mem::ManuallyDrop<crn::Shared<Vec<u8>>> = {
-        {
-            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
-
-            let here = std::thread::current().id();
-            if *OWNER.get_or_init(|| here) != here {
-                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
-            }
-        }
         std::mem::ManuallyDrop::new(crn::shared(vec![crn::fit::<u8>(1, 5), crn::fit::<u8>(255, 5), crn::fit::<u8>(0, 5)]))
     };
 }
