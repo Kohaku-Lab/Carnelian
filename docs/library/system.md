@@ -70,6 +70,8 @@ use `real_path` from `std.fs` to resolve them.
 | `os_name()`, `arch()` | such as `windows` and `x86_64` |
 | `exit_now(code)` | ends the process at once, without `finally` and without what an open file still has to write |
 
+Nothing below `exit_now(code)` runs, so a branch that ends with it needs no value for the names of the others.
+
 ## `std.io`
 
 `name = prompt("Name: ") or raise` reads one line, or gives `None` at end of input.

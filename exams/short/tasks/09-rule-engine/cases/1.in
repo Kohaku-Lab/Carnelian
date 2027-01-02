@@ -1,0 +1,11 @@
+RULE high_amt 10 payment WHEN amount >= 1000 THEN ALERT large_tx
+RULE high_score 10 payment WHEN amount > 500 THEN SCORE 50
+RULE vip_tag 5 * WHEN tier == vip THEN TAG priority
+RULE intl 20 payment WHEN country != US THEN SCORE 25
+RULE note_flag 15 payment WHEN memo contains urgent THEN TAG urgent
+RULE corp 15 payment WHEN email prefix corp- THEN ALERT corporate
+
+EVENT E1 payment amount=1200 tier=vip country=JP memo=urgent-wire email=corp-alice@x.com
+EVENT E2 login tier=vip
+EVENT E3 payment amount=600 country=US memo=regular
+STATS

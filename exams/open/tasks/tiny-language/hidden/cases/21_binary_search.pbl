@@ -1,0 +1,13 @@
+fn bsearch(xs, target) {
+    let lo = 0
+    let hi = len(xs) - 1
+    while lo <= hi {
+        let mid = lo + (hi - lo) / 2
+        if xs[mid] == target { return mid }
+        if xs[mid] < target { lo = mid + 1 }
+        else { hi = mid - 1 }
+    }
+    return -1
+}
+let arr = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]
+print(bsearch(arr, 2), bsearch(arr, 23), bsearch(arr, 91), bsearch(arr, 50))

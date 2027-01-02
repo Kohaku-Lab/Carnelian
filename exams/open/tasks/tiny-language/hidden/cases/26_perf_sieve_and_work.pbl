@@ -1,0 +1,52 @@
+# Performance test: Sieve of Eratosthenes + iterative hash/closure work
+fn sieve_sum(limit) {
+    let flags = []
+    let i = 0
+    while i <= limit {
+        push(flags, true)
+        i = i + 1
+    }
+    flags[0] = false
+    flags[1] = false
+    let p = 2
+    while p * p <= limit {
+        if flags[p] {
+            let m = p * p
+            while m <= limit {
+                flags[m] = false
+                m = m + p
+            }
+        }
+        p = p + 1
+    }
+    let count = 0
+    let total = 0
+    let k = 2
+    while k <= limit {
+        if flags[k] {
+            count = count + 1
+            total = total + k
+        }
+        k = k + 1
+    }
+    return [count, total]
+}
+
+fn make_lcg(seed) {
+    let state = seed
+    return fn() {
+        state = (state * 1103515245 + 12345) % 2147483648
+        if state < 0 { state = -state }
+        return state
+    }
+}
+
+let s = sieve_sum(60000)
+let rng = make_lcg(42)
+let acc = 0
+let step = 0
+while step < 60000 {
+    acc = (acc + rng() % 97) % 1000000007
+    step = step + 1
+}
+print(s[0], s[1], acc)

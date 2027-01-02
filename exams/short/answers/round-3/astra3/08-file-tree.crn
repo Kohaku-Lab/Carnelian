@@ -1,0 +1,137 @@
+from std.io import read_stdin
+from std.regex import is_match, split
+
+
+ARITY = {"MKDIR": 1, "CREATE": 2, "RESIZE": 2, "RM": 1, "MV": 2,
+         "RENAME": 2, "TREE": 1, "FIND": 2}
+
+
+class Node:
+    directory: bool = True
+    size: int = 0
+    children: dict[str, Node] = {}
+
+
+def valid_name(name: str) -> bool:
+    return name not in ["", ".", ".."] and "/" not in name and not any(c.isspace() for c in name)
+
+
+def validate(path: str) raise ValueError:
+    if path == "/":
+        return
+    if not path.startswith("/") or not all(valid_name(s) for s in path[1:].split("/")):
+        raise ValueError(f"invalid path {path}")
+
+
+def join(parent: str, name: str) -> str:
+    return parent.rstrip("/") + "/" + name
+
+
+def lookup(root: Node, path: str, creating: bool = False) -> Node raise ValueError:
+    node = root
+    if path == "/":
+        return node
+    prefix = ""
+    for segment in path[1:].split("/"):
+        prefix += "/" + segment
+        if segment not in node.children:
+            missing = prefix if creating else path
+            raise ValueError(f"not found {missing}")
+        node = node.children[segment]
+        if creating and not node.directory:
+            raise ValueError(f"not a directory {prefix}")
+    return node
+
+
+def render(node: Node, name: str, depth: int, mutable lines: list[str]) -> int:
+    # Reserve the parent's line before visiting children, then fill in its total.
+    index = len(lines)
+    lines.append("")
+    total = node.size
+    for key in sorted(node.children):
+        total += render(node.children[key], key, depth + 1, lines)
+    label = name + "/" if node.directory else name
+    lines[index] = "  " * depth + f"{label} ({total})"
+    return total
+
+
+def find_paths(node: Node, path: str, needle: str, mutable results: list[str]):
+    if path != "/" and needle in path.rsplit("/", 1)[-1]:
+        results.append(path)
+    for name in sorted(node.children):
+        find_paths(node.children[name], join(path, name), needle, results)
+
+
+def execute(mutable root: Node, parts: list[str]) raise ValueError:
+    cmd = parts[0]
+    if cmd not in ARITY:
+        raise ValueError(f"unknown command {cmd}")
+    if len(parts) != ARITY[cmd] + 1:
+        raise ValueError("invalid arguments")
+    path = parts[1]
+    validate(path) or raise
+    if cmd == "MV":
+        validate(parts[2]) or raise
+    if cmd == "RENAME" and not valid_name(parts[2]):
+        raise ValueError(f"invalid name {parts[2]}")
+    size = 0
+    if cmd in ["CREATE", "RESIZE"]:
+        size = int(parts[2]) fallback -1
+        if size < 0 or not is_match("^[+-]?[0-9]+$", parts[2]):
+            raise ValueError("invalid size")
+    if path == "/" and cmd in ["MKDIR", "CREATE", "RM", "MV", "RENAME"]:
+        raise ValueError("cannot modify root")
+
+    base, name = path.rsplit("/", 1)
+    parent_path = base if base else "/"
+    if cmd in ["MKDIR", "CREATE"]:
+        folder = lookup(root, parent_path, True) or raise
+        if name in folder.children:
+            raise ValueError(f"already exists {path}")
+        folder.children[name] = Node(cmd == "MKDIR", size)
+        return
+
+    node = lookup(root, path) or raise
+    if cmd == "RESIZE":
+        if node.directory:
+            raise ValueError(f"not a file {path}")
+        node.size = size
+    elif cmd in ["TREE", "FIND"]:
+        output: list[str] = []
+        if cmd == "TREE":
+            _ = render(node, name, 0, output)
+        else:
+            find_paths(node, path, parts[2], output)
+            if not output:
+                print("FIND NONE")
+        for line in output:
+            print(line)
+    else:
+        parent = lookup(root, parent_path) or raise
+        if cmd == "RM":
+            del parent.children[name]
+            return
+        destination = parts[2] if cmd == "MV" else parent_path
+        target = lookup(root, destination) or raise
+        if not target.directory:
+            raise ValueError(f"not a directory {destination}")
+        if destination == path or destination.startswith(path + "/"):
+            raise ValueError("cannot move into self")
+        new_name = name if cmd == "MV" else parts[2]
+        if new_name in target.children:
+            raise ValueError(f"already exists {join(destination, new_name)}")
+        del parent.children[name]
+        target.children[new_name] = node
+
+
+def main() raise IoError:
+    root = Node()
+    text = read_stdin() or raise
+    for number, raw in enumerate(text.split("\n"), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            execute(root, split("[[:space:]]+", line))
+        except ValueError as error:
+            print(f"ERROR line {number}: {error.message}")

@@ -73,6 +73,26 @@ starts. After an error no new job starts. Results follow input order, not comple
 Synchronous comprehensions use at most the available parallelism. **Items must not wait for
 one another**: use a block when threads need to coordinate.
 
+A job can return a list it makes, without writing `own`. For example, if `todos(path)` returns a
+new `list[str]`, `[todos(path) together for path in paths]` gives one list per path. The same
+rule applies to a call in a `together:` block and to `spawn(lambda: todos(path))` followed by
+`join()` for a function that cannot raise.
+
+The job must be able to hand over the whole result. Nobody outside the job can keep a reference
+to it. A new name does not make a new object: after `rows = items`, use `rows` rather than
+`items`. You can fill a record's lists and dictionaries before adding the record to `rows`.
+To add one record per iteration, make it inside the loop. The receiving thread gives the parts
+their local handles without copying the data.
+
+A job can build a grid with `rows = [[0] * width for i in range(height)]`, update its cells,
+and return `rows`. Repeating `0` shares no objects. Repeating a row with `[[0] * width] * height`
+would put the same list in every position. The same distinction applies to dictionary values:
+`groups[key] = []` makes a fresh list that the job can fill with `groups[key].append(i)`.
+
+If two parts refer to the same object, as in `[task, task]`, make two separate objects in the
+job or call the function in a loop instead. Use a loop also when the compiler cannot establish
+where every part of the result came from.
+
 ---
 
 [The language: all pages](README.md)

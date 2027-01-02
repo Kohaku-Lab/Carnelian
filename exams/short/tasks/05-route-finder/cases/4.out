@@ -1,0 +1,12 @@
+ERROR: negative weight
+ERROR: unknown node Z
+ERROR: unknown node Z
+ERROR: unknown edge A -> C
+ERROR: unknown edge B -> A
+NO ROUTE A -> C
+ERROR: unknown node Z
+ERROR: unknown node Z
+ERROR: unknown node Z
+ERROR: negative budget
+NO ROUTE A -> B
+REACHABLE A (<=10): NONE

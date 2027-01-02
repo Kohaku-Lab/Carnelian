@@ -27,6 +27,7 @@ impl Interface<'_> {
 
         PyFunction {
             name: one.name.clone(),
+            wrapper: format!("call_{}", one.name),
             doc: one.doc.clone(),
             rust: if owner.is_some() {
                 layout::method_name(&one.name)

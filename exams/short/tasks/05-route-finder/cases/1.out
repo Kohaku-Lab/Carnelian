@@ -1,0 +1,4 @@
+ROUTE A -> E: cost=11 path=A -> C -> B -> D -> E
+ROUTE A -> D: cost=8 path=A -> C -> B -> D
+REACHABLE A (<=6): C(2), B(3)
+REACHABLE E (<=10): NONE

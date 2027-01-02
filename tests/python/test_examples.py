@@ -693,6 +693,32 @@ def test_the_first_program_prints_what_is_shown(folder: Path, path: str):
     assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
 
 
+# What the programs of the page for AI agents print, in its order.
+FOR_AGENTS = [
+    "tea        10.00\nmilk        1.20\nbest: tea\n",
+    "['short', 'x'] 1\nTrue True ['cy']\nkey [' a ', ' b'] ----- b = a\n"
+    "1 [3, 2] [2] [3, 2, 9] {'ann': 30, 'cy': 41, 'zed': 1} False\n000000ff 2.7 255 a+b-c\n",
+    "55 55\n55\n",
+    "end number 2.0\n0.25\n",
+    "7.14 area 4.0\n8\n1 None [0, 2, 4, 6]\n",
+    "550\n",
+    "['green', 'tea', 'cups']\n",
+    "True\n",
+]
+
+
+@pytest.mark.parametrize("number", range(len(FOR_AGENTS)))
+def test_the_page_for_agents_runs_and_is_laid_out(folder: Path, number: int):
+    programs = readme_blocks("python", "docs/agents.md")
+    assert len(programs) == len(FOR_AGENTS)
+    (folder / "page.crn").write_text(programs[number], encoding="utf-8")
+
+    laid = carnelian("format", "--check", "page.crn", folder=folder)
+    assert laid.returncode == 0, laid.stdout + laid.stderr
+    ran = carnelian("run", "page.crn", folder=folder)
+    assert (ran.returncode, ran.stdout) == (0, FOR_AGENTS[number]), ran.stderr
+
+
 def test_the_call_that_can_fail(folder: Path):
     """The second program of the first steps, without its file and with two contents."""
     program = block_with("read_count", path="docs/start/first-program.md")

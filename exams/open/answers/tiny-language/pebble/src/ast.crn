@@ -1,0 +1,70 @@
+"""Abstract syntax tree definitions for Pebble."""
+
+
+enum BinOp:
+    Add
+    Sub
+    Mul
+    Div
+    Mod
+    Eq
+    Ne
+    Lt
+    Le
+    Gt
+    Ge
+    And
+    Or
+
+
+enum UnaryOp:
+    Neg
+    Not
+
+
+class IfBranch:
+    """A single condition + body pair in an if/else-if chain."""
+
+    cond: Expr
+    body: list[Stmt]
+    line: int
+
+
+enum Expr:
+    IntLit(value: int, line: int)
+    StrLit(value: str, line: int)
+    BoolLit(value: bool, line: int)
+    NullLit(line: int)
+    Ident(name: str, line: int)
+    ListLit(items: list[Expr], line: int)
+    Unary(op: UnaryOp, operand: Expr, line: int)
+    Binary(op: BinOp, left: Expr, right: Expr, line: int)
+    Call(callee: Expr, args: list[Expr], line: int)
+    Index(target: Expr, index: Expr, line: int)
+    FnExpr(params: list[str], body: list[Stmt], line: int)
+
+
+enum Stmt:
+    Let(name: str, value: Expr, line: int)
+    Assign(name: str, value: Expr, line: int)
+    IndexAssign(target: Expr, index: Expr, value: Expr, line: int)
+    FnDecl(name: str, params: list[str], body: list[Stmt], line: int)
+    If(branches: list[IfBranch], else_body: list[Stmt] | None, line: int)
+    While(cond: Expr, body: list[Stmt], line: int)
+    Return(value: Expr | None, line: int)
+    ExprStmt(expr: Expr, line: int)
+
+
+def expr_line(expr: Expr) -> int:
+    return match expr:
+        case Expr.IntLit(_, line): line
+        case Expr.StrLit(_, line): line
+        case Expr.BoolLit(_, line): line
+        case Expr.NullLit(line): line
+        case Expr.Ident(_, line): line
+        case Expr.ListLit(_, line): line
+        case Expr.Unary(_, _, line): line
+        case Expr.Binary(_, _, _, line): line
+        case Expr.Call(_, _, line): line
+        case Expr.Index(_, _, line): line
+        case Expr.FnExpr(_, _, line): line

@@ -3,6 +3,7 @@
 mod assign;
 mod blocks;
 mod branches;
+mod exits;
 mod inference;
 mod leaving;
 mod loops;

@@ -39,54 +39,68 @@ impl Checker {
     }
 
     /// A `return`, which gives what the function promises.
-    pub fn returned(&mut self, value: Option<&tree::Expr>, line: Span) -> StmtKind {
+    pub fn returned(&mut self, value: Option<&tree::Expr>, line: Span) -> Vec<StmtKind> {
         if self.yields.is_some() && value.is_some() {
             let message = "a producing function can only return without a value".to_owned();
             self.wrong_type(line, message, "give one item", "yield ...".to_owned());
-            return StmtKind::Return(None);
+            return vec![StmtKind::Return(None)];
         }
 
-        let gives = self.gives.clone();
-        let numbers = self.numbers;
+        let (gives, numbers) = (self.gives.clone(), self.numbers);
         let differs = |given: &Type| {
-            let actual = numbers.shown(given);
-            format!("the function gives {}, and this is {actual}", numbers.shown(&gives))
+            format!(
+                "the function gives {}, and this is {}",
+                numbers.shown(&gives),
+                numbers.shown(given)
+            )
         };
 
         let Some(value) = value else {
             if !gives.takes(&Type::None) {
                 self.wrong(Kind::Type, line, differs(&Type::None));
             }
-            return StmtKind::Return(None);
+            return vec![StmtKind::Return(None)];
         };
 
+        if self.exits(value) {
+            return vec![StmtKind::Value(self.last_value(value)), StmtKind::Exited];
+        }
         if self.probing_return(value) {
-            return StmtKind::Return(None);
+            return vec![StmtKind::Return(None)];
         }
         if self.guessed.as_ref().is_some_and(|(span, _)| *span == value.span) {
             let value = self.value(value);
             self.guessed = Some((value.span, value.ty.clone()));
-            return StmtKind::Return(Some(value));
+            return vec![StmtKind::Return(Some(value))];
         }
 
         if gives != Type::None {
             let value = self.expected(value, &gives, differs);
             self.callback_at(&value, &gives, Accepts::Result);
             self.hands_back(&value);
-            return StmtKind::Return(Some(value));
+            return vec![StmtKind::Return(Some(value))];
         }
 
+        self.returned_by_nothing(value)
+    }
+
+    /// A `return` with something behind it, in a function that gives nothing.
+    fn returned_by_nothing(&mut self, value: &tree::Expr) -> Vec<StmtKind> {
         if matches!(value.kind, tree::ExprKind::None) {
-            return StmtKind::Return(None);
+            return vec![StmtKind::Return(None)];
         }
 
-        let value = self.value(value);
+        let value = self.last_value(value);
+        if self.never_comes_back(&value) {
+            return vec![StmtKind::Value(value), StmtKind::Exited];
+        }
+
         let given = &value.ty;
-        if !gives.takes(given) {
+        if !self.gives.takes(given) {
             let message = format!("this gives {given}, and the function gives nothing");
             let write = format!("-> {given}:");
             self.wrong_type(value.span, message, "say so in its first line", write);
         }
-        StmtKind::Return(Some(value))
+        vec![StmtKind::Return(Some(value))]
     }
 }

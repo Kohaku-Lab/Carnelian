@@ -14,6 +14,7 @@ use crate::backend::rust::declarations::print;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Detached, Entry, EntryParam, Failure};
 use crate::layout;
+use crate::layout::allow_names;
 use crate::program::{containers, is_container, Mode};
 use crate::source::SourceFile;
 use crate::types::Type;
@@ -47,7 +48,9 @@ fn entry(out: &mut Rust, one: &Entry, history: bool) {
     let (seen, made) = (free(one, "seen"), free(one, "made"));
 
     let params: Vec<String> = one.params.iter().map(taken).collect();
-    let head = format!("\npub fn {}({}){} {{", one.name, params.join(", "), result(one));
+    let names = one.params.iter().map(|param| param.name.as_str()).chain([one.name.as_str()]);
+    let allow = allow_names(names);
+    let head = format!("\n{allow}pub fn {}({}){} {{", one.name, params.join(", "), result(one));
     let head = deeper(&head, 1);
     out.line(1, &head, origin);
     arguments(one, &seen).iter().for_each(|line| out.line(2, line, origin));

@@ -169,7 +169,14 @@ impl Checker {
             }
 
             tree::ExprKind::Await(inner) => self.wait_for(inner, inside, span),
-            tree::ExprKind::Call { .. } => self.call(value, inside),
+            tree::ExprKind::Call { .. } => {
+                let made = self.call(value, inside);
+                if self.is_no_value(value, &made.0) {
+                    self.broken()
+                } else {
+                    made
+                }
+            }
             tree::ExprKind::Attribute { of, name } => inside
                 .and_then(|wanted| self.callable_as_closure(value, wanted))
                 .unwrap_or_else(|| self.attribute(of, name, value)),

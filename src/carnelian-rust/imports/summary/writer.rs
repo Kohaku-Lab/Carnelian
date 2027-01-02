@@ -148,6 +148,9 @@ fn written(one: &Signature) -> String {
     ];
 
     let mut result = parts.join(" ");
+    if one.exits {
+        result.push_str(" exits");
+    }
     if let Some(reason) = &one.must_use {
         result.push_str(&format!(" must {reason}"));
     }

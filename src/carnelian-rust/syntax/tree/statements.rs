@@ -77,8 +77,8 @@ pub enum StmtKind {
     Match {
         subject: Expr,
         arms: Vec<Arm>,
-        /// Whether each case has a value behind it. The body of each then is the line that takes it.
-        is_value: bool,
+        /// For one that gives a value, the line that takes it, with `None` in its place.
+        taker: Option<Box<StmtKind>>,
     },
     /// `try:` with every `except`, and the lines of `else` and `finally`
     Try {

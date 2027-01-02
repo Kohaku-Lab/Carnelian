@@ -35,6 +35,20 @@ impl Comparison {
         Comparison::GreaterOrEqual,
     ];
 
+    /// The one that holds exactly where this does not. An order has none: no number is less than `nan` or not less.
+    pub fn opposite(self) -> Option<Comparison> {
+        match self {
+            Comparison::Equal => Some(Comparison::Differs),
+            Comparison::Differs => Some(Comparison::Equal),
+            Comparison::In => Some(Comparison::NotIn),
+            Comparison::NotIn => Some(Comparison::In),
+            Comparison::Is => Some(Comparison::IsNot),
+            Comparison::IsNot => Some(Comparison::Is),
+            Comparison::Less | Comparison::LessOrEqual => None,
+            Comparison::Greater | Comparison::GreaterOrEqual => None,
+        }
+    }
+
     /// The comparison as it is written.
     pub fn mark(self) -> &'static str {
         match self {

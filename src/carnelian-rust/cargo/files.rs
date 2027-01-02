@@ -4,7 +4,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::{fs, io, process};
+use std::time::Duration;
+use std::{fs, io, process, thread};
 
 /// Writes a file, unless it says that already. Cargo builds again what is newer than before.
 pub fn renew(path: &Path, text: &str) -> io::Result<()> {
@@ -27,8 +28,22 @@ pub fn publish(path: &Path, text: &str) -> io::Result<()> {
     let mut draft = path.as_os_str().to_owned();
     draft.push(format!(".{}.{number}.draft", process::id()));
 
-    let done = fs::write(&draft, text).and_then(|()| fs::rename(&draft, path));
+    let done = fs::write(&draft, text).and_then(|()| replace(draft.as_ref(), path));
     done.inspect_err(|_| drop(fs::remove_file(&draft)))
+}
+
+/// Gives a draft the name of the file. Windows refuses that while another process opens or replaces the file,
+/// so it is asked again for about a second.
+fn replace(draft: &Path, path: &Path) -> io::Result<()> {
+    for _ in 0..100 {
+        match fs::rename(draft, path) {
+            Err(why) if cfg!(windows) && why.kind() == io::ErrorKind::PermissionDenied => {
+                thread::sleep(Duration::from_millis(10));
+            }
+            done => return done,
+        }
+    }
+    fs::rename(draft, path)
 }
 
 /// Rust as rustfmt writes it for a project that has the folder `near`, or as it is where there is no rustfmt.

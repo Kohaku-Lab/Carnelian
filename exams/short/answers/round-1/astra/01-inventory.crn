@@ -1,0 +1,131 @@
+from std.io import read_stdin
+
+
+class Rejected(Exception):
+    reason: str
+
+
+enum Command:
+    Add(sku: str, stock: int, threshold: int)
+    Restock(sku: str, qty: int)
+    Reserve(sku: str, qty: int)
+    Release(sku: str, qty: int)
+    Ship(sku: str, qty: int)
+    Status(sku: str)
+    Low
+    Summary
+
+
+def parse_command(parts: list[str]) -> Command raise Rejected:
+    cmd = parts[0]
+    sizes = {"ADD": 4, "RESTOCK": 3, "RESERVE": 3, "RELEASE": 3, "SHIP": 3, "STATUS": 2, "LOW": 1, "SUMMARY": 1}
+    if cmd not in sizes:
+        raise Rejected(f"unknown command {cmd}")
+    if len(parts) != sizes[cmd]:
+        raise Rejected(f"invalid arguments for {cmd}")
+    if cmd == "LOW":
+        return Command.Low
+    if cmd == "SUMMARY":
+        return Command.Summary
+    sku = parts[1]
+    if cmd == "STATUS":
+        return Command.Status(sku)
+    amount = int(parts[2]) or raise Rejected("invalid integer")
+    if cmd == "ADD":
+        threshold = int(parts[3]) or raise Rejected("invalid integer")
+        if amount < 0 or threshold < 0:
+            raise Rejected("invalid quantity")
+        return Command.Add(sku, amount, threshold)
+    if amount <= 0:
+        raise Rejected("invalid quantity")
+    if cmd == "RESTOCK":
+        return Command.Restock(sku, amount)
+    if cmd == "RESERVE":
+        return Command.Reserve(sku, amount)
+    if cmd == "RELEASE":
+        return Command.Release(sku, amount)
+    return Command.Ship(sku, amount)
+
+
+class Item:
+    stock: int
+    threshold: int
+    reserved: int = 0
+
+    def available(self) -> int:
+        return self.stock - self.reserved
+
+    def release(mutable self, sku: str, qty: int) raise Rejected:
+        if self.reserved < qty:
+            raise Rejected(f"insufficient reserved for {sku}")
+        self.reserved -= qty
+
+
+class Warehouse:
+    items: dict[str, Item] = {}
+
+    def lookup(self, name: str) -> Item raise Rejected:
+        if name not in self.items:
+            raise Rejected(f"unknown sku {name}")
+        return self.items[name]
+
+    def low(self):
+        found = False
+        for sku in sorted(self.items.keys()):
+            item = self.items[sku]
+            if item.available() <= item.threshold:
+                print(f"LOW {sku} available={item.available()} threshold={item.threshold}")
+                found = True
+        if not found:
+            print("LOW NONE")
+
+    def summary(self):
+        stock = 0
+        reserved = 0
+        for item in self.items.values():
+            stock += item.stock
+            reserved += item.reserved
+        print(f"SUMMARY skus={len(self.items)} stock={stock} reserved={reserved} available={stock - reserved}")
+
+    def apply(mutable self, command: Command) raise Rejected:
+        match command:
+            case Command.Add(sku, stock, threshold):
+                if sku in self.items:
+                    raise Rejected(f"duplicate sku {sku}")
+                self.items[sku] = Item(stock, threshold)
+            case Command.Restock(sku, qty):
+                item = self.lookup(sku) or raise
+                item.stock += qty
+            case Command.Reserve(sku, qty):
+                item = self.lookup(sku) or raise
+                if item.available() < qty:
+                    raise Rejected(f"insufficient available for {sku}")
+                item.reserved += qty
+            case Command.Release(sku, qty):
+                item = self.lookup(sku) or raise
+                item.release(sku, qty) or raise
+            case Command.Ship(sku, qty):
+                item = self.lookup(sku) or raise
+                item.release(sku, qty) or raise
+                item.stock -= qty
+            case Command.Status(sku):
+                item = self.lookup(sku) or raise
+                print(f"{sku}: stock={item.stock} reserved={item.reserved} available={item.available()} threshold={item.threshold}")
+            case Command.Low:
+                self.low()
+            case Command.Summary:
+                self.summary()
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    warehouse = Warehouse()
+    for number, line in enumerate(text.split("\n"), start=1):
+        parts = line.split()
+        if not parts or parts[0].startswith("#"):
+            continue
+        try:
+            command = parse_command(parts)
+            warehouse.apply(command)
+        except Rejected as error:
+            print(f"ERROR line {number}: {error.reason}")

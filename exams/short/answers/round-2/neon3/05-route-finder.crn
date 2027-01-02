@@ -1,0 +1,221 @@
+"""Directed weighted transit network route finder."""
+
+from std.collections import Heap
+from std.io import read_stdin
+
+
+class RouteError(Exception):
+    pass
+
+
+class Edge:
+    weight: int
+    blocked: bool = False
+
+
+class RouteState:
+    cost: int
+    node: str
+    path: list[str]
+
+
+def is_better_state(a: RouteState, b: RouteState) -> bool:
+    if a.cost != b.cost:
+        return a.cost < b.cost
+    limit = min(len(a.path), len(b.path))
+    for i in range(limit):
+        if a.path[i] != b.path[i]:
+            return a.path[i] < b.path[i]
+    return len(a.path) < len(b.path)
+
+
+class RouteHeap:
+    items: list[RouteState] = []
+
+    def push(mutable self, item: RouteState):
+        self.items.append(item)
+        idx = len(self.items) - 1
+        while idx > 0:
+            parent = (idx - 1) // 2
+            if is_better_state(self.items[idx], self.items[parent]):
+                self.items[idx], self.items[parent] = self.items[parent], self.items[idx]
+                idx = parent
+            else:
+                break
+
+    def pop(mutable self) -> RouteState | None:
+        if not self.items:
+            return None
+        top = self.items[0]
+        last = self.items.pop()
+        if self.items:
+            self.items[0] = last
+            idx = 0
+            n = len(self.items)
+            while True:
+                left = 2 * idx + 1
+                right = 2 * idx + 2
+                smallest = idx
+                if left < n and is_better_state(self.items[left], self.items[smallest]):
+                    smallest = left
+                if right < n and is_better_state(self.items[right], self.items[smallest]):
+                    smallest = right
+                if smallest == idx:
+                    break
+                self.items[idx], self.items[smallest] = self.items[smallest], self.items[idx]
+                idx = smallest
+        return top
+
+
+class Network:
+    nodes: dict[str, bool] = {}
+    edges: dict[str, dict[str, Edge]] = {}
+
+    def add_edge(mutable self, u: str, v: str, weight: int) raise RouteError:
+        if weight < 0:
+            raise RouteError("negative weight")
+        if u not in self.nodes:
+            self.nodes[u] = True
+        if v not in self.nodes:
+            self.nodes[v] = True
+        adj = self.edges.get(u)
+        if adj is None:
+            new_adj: dict[str, Edge] = {v: Edge(weight, False)}
+            self.edges[u] = new_adj
+        else:
+            adj[v] = Edge(weight, False)
+
+    def set_node_open(mutable self, node: str, is_open: bool) raise RouteError:
+        if node not in self.nodes:
+            raise RouteError(f"unknown node {node}")
+        self.nodes[node] = is_open
+
+    def set_edge_blocked(mutable self, u: str, v: str, blocked: bool) raise RouteError:
+        adj = self.edges.get(u)
+        if adj is None:
+            raise RouteError(f"unknown edge {u} -> {v}")
+        edge = adj.get(v)
+        if edge is None:
+            raise RouteError(f"unknown edge {u} -> {v}")
+        edge.blocked = blocked
+
+    def route(self, src: str, dst: str) -> str raise RouteError:
+        src_open = self.nodes.get(src)
+        if src_open is None:
+            raise RouteError(f"unknown node {src}")
+        dst_open = self.nodes.get(dst)
+        if dst_open is None:
+            raise RouteError(f"unknown node {dst}")
+        if not src_open or not dst_open:
+            return f"NO ROUTE {src} -> {dst}"
+        if src == dst:
+            return f"ROUTE {src} -> {dst}: cost=0 path={src}"
+
+        heap = RouteHeap()
+        heap.push(RouteState(0, src, [src]))
+        best: dict[str, RouteState] = {}
+
+        while True:
+            state = heap.pop()
+            if state is None:
+                break
+            if state.node in best:
+                continue
+            best[state.node] = state
+            if state.node == dst:
+                break
+            adj = self.edges.get(state.node)
+            if adj is None:
+                continue
+            for nxt, edge in adj.items():
+                if edge.blocked or nxt in best:
+                    continue
+                nxt_open = self.nodes.get(nxt)
+                if nxt_open is None or not nxt_open:
+                    continue
+                heap.push(RouteState(state.cost + edge.weight, nxt, [*state.path, nxt]))
+
+        found = best.get(dst)
+        if found is None:
+            return f"NO ROUTE {src} -> {dst}"
+        path_text = " -> ".join(found.path)
+        return f"ROUTE {src} -> {dst}: cost={found.cost} path={path_text}"
+
+    def reachable(self, src: str, max_cost: int) -> str raise RouteError:
+        src_open = self.nodes.get(src)
+        if src_open is None:
+            raise RouteError(f"unknown node {src}")
+        if max_cost < 0:
+            raise RouteError("negative budget")
+        if not src_open:
+            return f"REACHABLE {src} (<={max_cost}): NONE"
+
+        heap = Heap[tuple[int, str]]()
+        heap.push((0, src))
+        dist: dict[str, int] = {}
+
+        while True:
+            entry = heap.pop()
+            if entry is None:
+                break
+            cost, node = entry
+            if cost > max_cost:
+                break
+            if node in dist:
+                continue
+            dist[node] = cost
+            adj = self.edges.get(node)
+            if adj is None:
+                continue
+            for nxt, edge in adj.items():
+                if edge.blocked or nxt in dist:
+                    continue
+                nxt_open = self.nodes.get(nxt)
+                if nxt_open is None or not nxt_open:
+                    continue
+                nxt_cost = cost + edge.weight
+                if nxt_cost <= max_cost:
+                    heap.push((nxt_cost, nxt))
+
+        found: list[tuple[int, str]] = [
+            (cost, node) for node, cost in dist.items() if node != src
+        ]
+        if not found:
+            return f"REACHABLE {src} (<={max_cost}): NONE"
+        ordered = sorted(found, key=lambda item: (item[0], item[1]))
+        formatted = ", ".join(f"{node}({cost})" for cost, node in ordered)
+        return f"REACHABLE {src} (<={max_cost}): {formatted}"
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    network = Network()
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        tokens = stripped.split()
+        cmd = tokens[0]
+        try:
+            match cmd:
+                case "EDGE":
+                    weight = int(tokens[3]) or stop
+                    network.add_edge(tokens[1], tokens[2], weight)
+                case "CLOSE":
+                    network.set_node_open(tokens[1], False)
+                case "OPEN":
+                    network.set_node_open(tokens[1], True)
+                case "BLOCK":
+                    network.set_edge_blocked(tokens[1], tokens[2], True)
+                case "UNBLOCK":
+                    network.set_edge_blocked(tokens[1], tokens[2], False)
+                case "ROUTE":
+                    print(network.route(tokens[1], tokens[2]))
+                case "REACHABLE":
+                    budget = int(tokens[2]) or stop
+                    print(network.reachable(tokens[1], budget))
+                case _:
+                    pass
+        except RouteError as error:
+            print(f"ERROR: {error}")

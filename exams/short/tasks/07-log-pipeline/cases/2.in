@@ -1,0 +1,18 @@
+DEFINE clean
+  STAGE trim
+  STAGE replace [old]  => 
+END
+
+DEFINE format_out
+  USE clean
+  STAGE dedup
+  STAGE number 10
+END
+
+USE format_out
+STAGE prefix >> 
+---
+  [old] alpha
+[old] alpha
+  beta
+  [old] gamma

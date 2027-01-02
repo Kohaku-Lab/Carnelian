@@ -28,18 +28,25 @@ impl Parser {
             Kind::Mark("(") => return self.bracketed(),
             Kind::Mark("[") => return self.list_value(),
             Kind::Mark("{") => return self.dict_value(),
-            Kind::Word(text) if text == "yield" => {
-                let message = "`yield` does not receive a value from the caller";
-                let wrong = Diagnostic::new(Wrong::Syntax, span, message);
-                return self.fail(wrong.or("put it on a line of its own", "yield value"));
-            }
-            other => {
-                return self.fail_here(format!("a value is missing; here is {}", other.say()));
-            }
+            other => return self.no_atom(&other),
         };
 
         self.step();
         Ok(Expr { kind, span })
+    }
+
+    /// Says what stands where a value should begin.
+    fn no_atom<T>(&mut self, found: &Kind) -> Parsed<T> {
+        if let Some(way) = self.way_to_leave() {
+            return self.no_way(way, "if ...:".to_owned());
+        }
+
+        if matches!(found, Kind::Word(text) if text == "yield") {
+            let message = "`yield` does not receive a value from the caller";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+            return self.fail(wrong.or("put it on a line of its own", "yield value"));
+        }
+        self.fail_here(format!("a value is missing; here is {}", found.say()))
     }
 
     /// Reads one or more adjacent texts and formatted texts, joining them into one.

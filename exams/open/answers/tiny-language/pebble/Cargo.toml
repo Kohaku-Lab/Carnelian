@@ -1,0 +1,11 @@
+[package]
+name = "pebble"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Dict and Set that keep insertion order, plus optional stdlib crates.
+carnelian-std = { git = "https://github.com/Kohaku-Lab/Carnelian" }
+
+[build-dependencies]
+carnelian = { git = "https://github.com/Kohaku-Lab/Carnelian" }

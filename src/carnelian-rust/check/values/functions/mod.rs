@@ -20,4 +20,5 @@ pub fn opened(value: Expr, is_open: bool, optional: bool) -> Expr {
     let (ty, span) = (value.ty.clone(), value.span);
     Expr { kind: ExprKind::Open { value: Box::new(value), optional }, ty, span }
 }
+pub use names::given_in;
 pub use recursion::Recursive;

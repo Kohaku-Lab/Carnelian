@@ -72,18 +72,21 @@ fn entered_by(line: &Stmt) -> Option<&Name> {
     matches!(&callee.kind, ExprKind::Name(word) if word == ENTERED).then_some(name)
 }
 
+/// Whether a line is a call that never comes back.
+type Exits<'a> = &'a dyn Fn(&Expr) -> bool;
+
 /// Names, each with where it gets its first value.
-type Given<'a> = BTreeMap<&'a str, Name>;
+pub type Given<'a> = BTreeMap<&'a str, Name>;
 
 /// The names that have a value after these branches, whichever of them was taken.
-pub fn given_everywhere<'a>(branches: &[&'a [Stmt]]) -> Given<'a> {
-    let reached = branches.iter().filter(|lines| !ends(lines));
-    in_all(reached.map(|lines| given(lines)))
+pub fn given_everywhere<'a>(branches: &[&'a [Stmt]], exits: Exits) -> Given<'a> {
+    let reached = branches.iter().filter(|lines| !ends(lines, exits));
+    in_all(reached.map(|lines| given(lines, exits)))
 }
 
 /// The names that have a value after a line, on every way through it.
-pub fn given_by(line: &Stmt) -> Given<'_> {
-    given(std::slice::from_ref(line))
+pub fn given_by<'a>(line: &'a Stmt, exits: Exits) -> Given<'a> {
+    given(std::slice::from_ref(line), exits)
 }
 
 /// The names that all of these have.
@@ -94,7 +97,7 @@ fn in_all<'a>(mut ways: impl Iterator<Item = Given<'a>>) -> Given<'a> {
 }
 
 /// The names that these lines give a value for sure.
-fn given(lines: &[Stmt]) -> Given<'_> {
+fn given<'a>(lines: &'a [Stmt], exits: Exits) -> Given<'a> {
     let mut names: Given = BTreeMap::new();
 
     for line in lines {
@@ -105,29 +108,29 @@ fn given(lines: &[Stmt]) -> Given<'_> {
             StmtKind::Unpack { target, rest: _, value: _ } => {
                 target.leaves().into_iter().filter_map(as_name).collect()
             }
-            StmtKind::With { body, .. } | StmtKind::Together(body) => given(body),
+            StmtKind::With { body, .. } | StmtKind::Together(body) => given(body, exits),
 
             StmtKind::If { branches, otherwise } if !otherwise.is_empty() => {
                 let branches = branches.iter().map(|(_, body)| body.as_slice());
                 let all: Vec<&[Stmt]> = branches.chain([otherwise.as_slice()]).collect();
-                given_everywhere(&all)
+                given_everywhere(&all, exits)
             }
             StmtKind::Match { arms, .. } => {
                 let all: Vec<&[Stmt]> = arms.iter().map(|arm| arm.body.as_slice()).collect();
-                given_everywhere(&all)
+                given_everywhere(&all, exits)
             }
 
             StmtKind::Try { body, handlers, otherwise, finally } => {
-                let through = (!ends(body) && !ends(otherwise)).then(|| {
-                    let mut names = given(body);
-                    names.extend(given(otherwise));
+                let through = (!ends(body, exits) && !ends(otherwise, exits)).then(|| {
+                    let mut names = given(body, exits);
+                    names.extend(given(otherwise, exits));
                     names
                 });
-                let caught = handlers.iter().filter(|one| !ends(&one.body));
-                let caught = caught.map(|one| given(&one.body));
+                let caught = handlers.iter().filter(|one| !ends(&one.body, exits));
+                let caught = caught.map(|one| given(&one.body, exits));
 
                 let mut names = in_all(through.into_iter().chain(caught));
-                names.extend(given(finally));
+                names.extend(given(finally, exits));
                 names
             }
             _ => continue,
@@ -148,18 +151,19 @@ fn as_name(one: &Expr) -> Option<(&str, Name)> {
 }
 
 /// Whether the line after these is never reached.
-fn ends(lines: &[Stmt]) -> bool {
+fn ends(lines: &[Stmt], exits: Exits) -> bool {
     lines.iter().any(|line| match &line.kind {
         StmtKind::Return(_) | StmtKind::Raise { .. } | StmtKind::Break | StmtKind::Continue => true,
+        StmtKind::Value(value) => exits(value),
         StmtKind::If { branches, otherwise } => {
-            ends(otherwise) && branches.iter().all(|(_, body)| ends(body))
+            ends(otherwise, exits) && branches.iter().all(|(_, body)| ends(body, exits))
         }
 
-        StmtKind::Match { arms, .. } => arms.iter().all(|arm| ends(&arm.body)),
-        StmtKind::With { body, .. } => ends(body),
+        StmtKind::Match { arms, .. } => arms.iter().all(|arm| ends(&arm.body, exits)),
+        StmtKind::With { body, .. } => ends(body, exits),
         StmtKind::Try { body, handlers, otherwise, finally } => {
-            let is_through = ends(body) || ends(otherwise);
-            ends(finally) || is_through && handlers.iter().all(|one| ends(&one.body))
+            let is_through = ends(body, exits) || ends(otherwise, exits);
+            ends(finally, exits) || is_through && handlers.iter().all(|one| ends(&one.body, exits))
         }
         _ => false,
     })

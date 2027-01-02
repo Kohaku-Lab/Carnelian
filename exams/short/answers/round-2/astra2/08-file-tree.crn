@@ -1,0 +1,153 @@
+from std.io import read_stdin
+
+
+class TreeError(Exception):
+    reason: str
+
+
+enum Kind:
+    Directory
+    File
+
+
+ARITY = {"MKDIR": 2, "CREATE": 3, "RESIZE": 3, "RM": 2, "MV": 3, "RENAME": 3, "TREE": 2, "FIND": 3}
+
+
+def valid_name(name: str) -> bool:
+    return len(name) > 0 and name != "." and name != ".." and "/" not in name and not any(ch.isspace() for ch in name)
+
+
+def validate(path: str) raise TreeError:
+    if path == "/":
+        return
+    if not path.startswith("/") or not all(valid_name(part) for part in path[1:].split("/")):
+        raise TreeError(f"invalid path {path}")
+
+
+def child_path(parent: str, name: str) -> str:
+    return "/" + name if parent == "/" else parent + "/" + name
+
+
+class Node:
+    kind: Kind
+    size: int = 0
+    children: dict[str, Node] = {}
+
+    def require_directory(self, path: str) raise TreeError:
+        if self.kind != Kind.Directory:
+            raise TreeError(f"not a directory {path}")
+
+    def insert(mutable self, path: str, name: str, child: Node) raise TreeError:
+        self.require_directory(path) or raise
+        if name in self.children:
+            raise TreeError(f"already exists {child_path(path, name)}")
+        self.children[name] = child
+
+    def render(self, name: str, depth: int, mutable lines: list[str]) -> int:
+        # Reserve a pre-order line and fill its total on the way back up.
+        position = len(lines)
+        lines.append("")
+        total = self.size
+        label = name
+        if self.kind == Kind.Directory:
+            label += "/"
+            for key in sorted(self.children):
+                total += self.children[key].render(key, depth + 1, lines)
+        indent = "  " * depth
+        lines[position] = f"{indent}{label} ({total})"
+        return total
+
+    def find(self, path: str, name: str, needle: str, mutable results: list[str]):
+        if path != "/" and needle in name:
+            results.append(path)
+        for key in sorted(self.children):
+            self.children[key].find(child_path(path, key), key, needle, results)
+
+
+class Tree:
+    root: Node
+
+    def lookup(self, path: str) -> Node raise TreeError:
+        node = self.root
+        if path == "/":
+            return node
+        prefix = "/"
+        for part in path[1:].split("/"):
+            node.require_directory(prefix) or raise
+            prefix = child_path(prefix, part)
+            if part not in node.children:
+                raise TreeError(f"not found {prefix}")
+            node = node.children[part]
+        return node
+
+    def execute(mutable self, words: list[str]) raise TreeError:
+        cmd = words[0]
+        if cmd not in ARITY:
+            raise TreeError(f"unknown command {cmd}")
+        if len(words) != ARITY[cmd]:
+            raise TreeError("invalid arguments")
+        path = words[1]
+        arg = words[2] if len(words) == 3 else ""
+        validate(path) or raise
+        if cmd == "MV":
+            validate(arg) or raise
+        if cmd == "RENAME" and not valid_name(arg):
+            raise TreeError(f"invalid name {arg}")
+        size = 0
+        if cmd == "CREATE" or cmd == "RESIZE":
+            size = int(arg) or raise TreeError("invalid size")
+            if size < 0:
+                raise TreeError("invalid size")
+        if path == "/" and cmd in ("MKDIR", "CREATE", "RM", "MV", "RENAME"):
+            raise TreeError("cannot modify root")
+
+        prefix, _, name = path.rpartition("/")
+        parent_path = prefix if prefix else "/"
+        if cmd == "MKDIR" or cmd == "CREATE":
+            folder = self.lookup(parent_path) or raise
+            kind = Kind.File if cmd == "CREATE" else Kind.Directory
+            folder.insert(parent_path, name, Node(kind, size)) or raise
+            return
+
+        target = self.lookup(path) or raise
+        if cmd == "RESIZE":
+            if target.kind != Kind.File:
+                raise TreeError(f"not a file {path}")
+            target.size = size
+        elif cmd == "TREE":
+            lines: list[str] = []
+            _ = target.render(name, 0, lines)
+            for line in lines:
+                print(line)
+        elif cmd == "FIND":
+            results: list[str] = []
+            target.find(path, name, arg, results)
+            if not results:
+                print("FIND NONE")
+            for result in results:
+                print(result)
+        else:
+            parent = self.lookup(parent_path) or raise
+            if cmd == "MV":
+                destination = self.lookup(arg) or raise
+                destination.require_directory(arg) or raise
+                if arg == path or arg.startswith(path + "/"):
+                    raise TreeError("cannot move into self")
+                destination.insert(arg, name, target) or raise
+            elif cmd == "RENAME":
+                parent.insert(parent_path, arg, target) or raise
+            # RM or a successful insertion under the new path.
+            del parent.children[name]
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    tree = Tree(Node(Kind.Directory))
+    for number, line in enumerate(text.split("\n"), start=1):
+        words = line.split()
+        if not words or words[0].startswith("#"):
+            continue
+        try:
+            tree.execute(words)
+        except TreeError as error:
+            print(f"ERROR line {number}: {error.reason}")

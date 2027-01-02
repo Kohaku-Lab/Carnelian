@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 
 use crate::check::checker::Checker;
 use crate::check::flow::{given_by, mentions};
-use crate::diagnostics::Kind;
+use crate::check::values::given_in;
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::StmtKind;
 use crate::source::Span;
 use crate::syntax::tree::{self, ExprKind, StmtKind as Line};
@@ -30,6 +31,32 @@ fn call(line: &tree::Stmt) -> Option<bool> {
         ExprKind::Await(inner) if matches!(inner.kind, ExprKind::Call { .. }) => Some(true),
         ExprKind::Call { .. } => Some(false),
         _ => None,
+    }
+}
+
+/// A comprehension in a block needs a function to run as the job.
+fn not_call(line: &tree::Stmt) -> Diagnostic {
+    let message = "`together` takes assignments and calls; put this in a function and call it here";
+    let why = Diagnostic::new(Kind::Syntax, line.span, message);
+    let (Line::Assign { value, .. } | Line::Value(value)) = &line.kind else { return why };
+    let kind = match &value.kind {
+        ExprKind::Rescue { value, .. } => &value.kind,
+        kind => kind,
+    };
+
+    match kind {
+        ExprKind::Comprehension(_)
+        | ExprKind::DictComprehension(_)
+        | ExprKind::SetComprehension(_) => {
+            let given = given_by(line, &|_| false);
+            let target = given.into_iter().next().map_or("result", |(name, _)| name);
+
+            why.or(
+                "return the comprehension from a function",
+                format!("{target} = make_items(...)"),
+            )
+        }
+        _ => why,
     }
 }
 
@@ -88,8 +115,7 @@ impl Checker {
         let mut waiting = None;
         for line in lines {
             let Some(waits) = call(line) else {
-                let message = "`together` takes assignments and calls; put this in a function and call it here";
-                self.wrong(Kind::Syntax, line.span, message);
+                self.found.push(not_call(line));
                 return false;
             };
 
@@ -99,7 +125,9 @@ impl Checker {
                 return false;
             }
 
-            for (word, name) in given_by(line) {
+            let bound = || given_in(std::slice::from_ref(line));
+
+            for (word, name) in given_by(line, &|one| self.exits_behind(one, bound)) {
                 if self.discarded_name(word) {
                     continue;
                 }

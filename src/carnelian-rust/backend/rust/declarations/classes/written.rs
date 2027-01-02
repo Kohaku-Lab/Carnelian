@@ -7,7 +7,7 @@ use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::form::rust::{Const, Function, Struct};
-use crate::layout::{has_upper, is_lower_type};
+use crate::layout::{allow_names, has_lower_param, has_upper, implementing, is_lower_type};
 
 /// Writes a struct and its `new`.
 pub fn class(out: &mut Rust, one: &Struct) {
@@ -24,10 +24,8 @@ pub fn class(out: &mut Rust, one: &Struct) {
 fn implementation(out: &mut Rust, one: &Struct, has_constructor: bool) {
     let origin = Some(one.span);
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
-    if has_lower_type_param(&one.abilities.args) {
-        out.line(0, "#[allow(non_camel_case_types)]", origin);
-    }
-    out.line(0, &format!("impl{generics} {}{args} {{", one.name), origin);
+    let of = format!("{}{args} {{", one.name);
+    out.line(0, &implementing(generics, &of), origin);
     if has_constructor && one.is_shared && one.maker.is_none() {
         super::handles::new(out, one);
     }
@@ -106,7 +104,7 @@ fn holds(out: &mut Rust, one: &Struct) {
     if one.own_fields().iter().any(|field| has_upper(&field.name)) {
         out.line(0, "#[allow(non_snake_case)]", origin);
     }
-    if is_lower_type(&one.data) || has_lower_type_param(&one.abilities.args) {
+    if is_lower_type(&one.data) || has_lower_param(&one.abilities.args) {
         out.line(0, "#[allow(non_camel_case_types)]", origin);
     }
 
@@ -149,7 +147,7 @@ fn members(out: &mut Rust, one: &Struct) {
 fn handle(out: &mut Rust, one: &Struct) {
     let (name, data, args) = (&one.exact, &one.data, &one.abilities.args);
     let word = if one.public { "pub " } else { "pub(crate) " };
-    if is_lower_type(name) || has_lower_type_param(args) {
+    if is_lower_type(name) || has_lower_param(args) {
         out.line(0, "#[allow(non_camel_case_types)]", Some(one.span));
     }
     let handle = crate::backend::rust::helpers::handle_name(one);
@@ -177,10 +175,8 @@ fn default_impl(out: &mut Rust, one: &Struct) {
     let name = &one.data;
 
     let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
-    if has_lower_type_param(args) {
-        line(0, "#[allow(non_camel_case_types)]");
-    }
-    line(0, &format!("\nimpl{generics} Default for {name}{args} {{"));
+    let of = format!("Default for {name}{args} {{");
+    line(0, &format!("\n{}", implementing(generics, &of)));
     line(1, "fn default() -> Self {");
     line(2, &format!("Self::{new}({})", values.join(", ")));
     line(1, "}");
@@ -228,6 +224,8 @@ pub(super) fn from_fields(out: &mut Rust, one: &Struct, made: impl Fn(&[String])
         out.line(1, "#[allow(private_interfaces)]", origin);
     }
     let args = args.collect::<Vec<_>>().join(", ");
+    let names = one.fields.iter().map(|field| field.local.as_str());
+    out.attribute(1, allow_names(names), origin);
     out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
     out.line(2, &made(&fields), origin);
     out.line(1, "}", origin);
@@ -236,14 +234,6 @@ pub(super) fn from_fields(out: &mut Rust, one: &Struct, made: impl Fn(&[String])
 /// Whether a name in Rust is one that stays in its file.
 fn is_private(name: &str) -> bool {
     name.len() > 1 && name.starts_with('_')
-}
-
-/// Whether formatted generic arguments `<A, B>` contain a type parameter starting with lowercase.
-pub(super) fn has_lower_type_param(args: &str) -> bool {
-    let Some(inner) = args.strip_prefix('<').and_then(|s| s.strip_suffix('>')) else {
-        return false;
-    };
-    inner.split(',').any(|param| is_lower_type(param.trim()))
 }
 
 /// Writes associated constants and lazy container accessors inside an `impl` block.

@@ -1,0 +1,181 @@
+from std.io import read_stdin
+
+
+class Invalid(Exception):
+    reason: str
+
+
+enum Predicate:
+    Equal(text: str)
+    Different(text: str)
+    Contains(text: str)
+    Prefix(text: str)
+    Greater(bound: int)
+    AtLeast(bound: int)
+    Less(bound: int)
+    AtMost(bound: int)
+
+
+enum Action:
+    Alert(label: str)
+    Tag(tag: str)
+    Score(delta: int)
+
+
+def predicate_for(op: str, value: str) -> Predicate raise Invalid:
+    if op == "==":
+        return Predicate.Equal(value)
+    if op == "!=":
+        return Predicate.Different(value)
+    if op == "contains":
+        return Predicate.Contains(value)
+    if op == "prefix":
+        return Predicate.Prefix(value)
+    if op not in [">", ">=", "<", "<="]:
+        raise Invalid(f"invalid operator {op}")
+    bound = int(value) or raise Invalid("invalid integer")
+    if op == ">":
+        return Predicate.Greater(bound)
+    if op == ">=":
+        return Predicate.AtLeast(bound)
+    if op == "<":
+        return Predicate.Less(bound)
+    return Predicate.AtMost(bound)
+
+
+def action_for(kind: str, arg: str) -> Action raise Invalid:
+    if kind == "ALERT":
+        return Action.Alert(arg)
+    if kind == "TAG":
+        return Action.Tag(arg)
+    if kind == "SCORE":
+        delta = int(arg) or raise Invalid("invalid integer")
+        return Action.Score(delta)
+    raise Invalid(f"invalid action {kind}")
+
+
+def test(predicate: Predicate, value: str) -> bool:
+    try:
+        match predicate:
+            case Predicate.Equal(text):
+                return value == text
+            case Predicate.Different(text):
+                return value != text
+            case Predicate.Contains(text):
+                return text in value
+            case Predicate.Prefix(text):
+                return value.startswith(text)
+            case Predicate.Greater(bound):
+                return int(value) > bound
+            case Predicate.AtLeast(bound):
+                return int(value) >= bound
+            case Predicate.Less(bound):
+                return int(value) < bound
+            case Predicate.AtMost(bound):
+                return int(value) <= bound
+    except ParseError:
+        return False
+
+
+class Rule:
+    name: str
+    priority: int
+    order: int
+    event_type: str
+    field: str
+    predicate: Predicate
+    action: Action
+    enabled: bool = True
+    hits: int = 0
+
+    def matches(self, event_type: str, fields: dict[str, str]) -> bool:
+        if not self.enabled or self.field not in fields:
+            return False
+        if self.event_type != "*" and self.event_type != event_type:
+            return False
+        return test(self.predicate, fields[self.field])
+
+
+class Engine:
+    rules: dict[str, Rule] = {}
+    next_order: int = 0
+
+    def register(mutable self, parts: list[str]) raise Invalid:
+        if len(parts) != 11 or parts[4] != "WHEN" or parts[8] != "THEN":
+            raise Invalid("invalid syntax")
+        name = parts[1]
+        if name in self.rules:
+            raise Invalid(f"duplicate rule {name}")
+        priority = int(parts[2]) or raise Invalid("invalid integer")
+        predicate = predicate_for(parts[6], parts[7]) or raise
+        action = action_for(parts[9], parts[10]) or raise
+        self.rules[name] = Rule(name, priority, self.next_order, parts[3], parts[5], predicate, action)
+        self.next_order += 1
+
+    def event(mutable self, parts: list[str]) raise Invalid:
+        if len(parts) < 3:
+            raise Invalid("invalid syntax")
+        fields: dict[str, str] = {}
+        for token in parts[3:]:
+            key, sep, value = token.partition("=")
+            if not key or not sep:
+                raise Invalid(f"invalid field {token}")
+            fields[key] = value
+        score = 0
+        tags: set[str] = set()
+        alerts: list[str] = []
+        for rule in sorted(self.rules.values(), key=lambda r: (r.priority, r.order)):
+            if not rule.matches(parts[2], fields):
+                continue
+            rule.hits += 1
+            match rule.action:
+                case Action.Alert(label):
+                    alerts.append(f"{rule.name}:{label}")
+                case Action.Tag(tag):
+                    tags.add(tag)
+                case Action.Score(delta):
+                    score += delta
+        tag_text = ",".join(sorted(tags))
+        alert_text = ",".join(alerts)
+        print(f"EVENT {parts[1]} score={score} tags=[{tag_text}] alerts=[{alert_text}]")
+
+    def execute(mutable self, parts: list[str]) raise Invalid:
+        cmd = parts[0]
+        if cmd == "RULE":
+            self.register(parts) or raise
+        elif cmd == "EVENT":
+            self.event(parts) or raise
+        elif cmd == "STATS":
+            if len(parts) != 1:
+                raise Invalid("invalid syntax")
+            if not self.rules:
+                print("STATS NONE")
+            for rule in self.rules.values():
+                enabled = "true" if rule.enabled else "false"
+                print(f"RULE {rule.name} enabled={enabled} hits={rule.hits}")
+        elif cmd == "ENABLE" or cmd == "DISABLE" or cmd == "REMOVE":
+            if len(parts) != 2:
+                raise Invalid("invalid syntax")
+            name = parts[1]
+            if name not in self.rules:
+                raise Invalid(f"unknown rule {name}")
+            if cmd == "REMOVE":
+                _ = self.rules.pop(name)
+            else:
+                target = self.rules[name]
+                target.enabled = cmd == "ENABLE"
+        else:
+            raise Invalid(f"unknown command {cmd}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    engine = Engine()
+    for number, line in enumerate(text.split("\n"), start=1):
+        parts = line.split()
+        if not parts or parts[0].startswith("#"):
+            continue
+        try:
+            engine.execute(parts)
+        except Invalid as error:
+            print(f"ERROR line {number}: {error.reason}")

@@ -4,6 +4,7 @@ use crate::check::cases::coverage::{is_reached, left_out, Variants};
 use crate::check::cases::parts::Found;
 use crate::check::checker::{Checker, Head};
 use crate::check::flow::{given_everywhere, State};
+use crate::check::values::given_in;
 use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::program::{Arm, Case, Expr, ExprKind, Role, Stmt, StmtKind};
 use crate::source::Span;
@@ -16,21 +17,24 @@ impl Checker {
         &mut self,
         subject: &tree::Expr,
         arms: &[tree::Arm],
+        taker: Option<&tree::StmtKind>,
         span: Span,
     ) -> Vec<StmtKind> {
-        let mut lines = Vec::new();
         let bodies: Vec<&[tree::Stmt]> = arms.iter().map(|arm| arm.body.as_slice()).collect();
-        for (text, name) in given_everywhere(&bodies) {
-            let is_held = self.is_only_held(text, name.span.start, None);
-            if !self.names.contains_key(text) && !is_held {
-                lines.push(self.declare(&name));
-            }
-        }
+
+        let bound = || {
+            let names = arms.iter().flat_map(|arm| names_of(&arm.case));
+            let names = names.map(|name| name.text.clone());
+            names.chain(bodies.iter().flat_map(|body| given_in(body))).collect()
+        };
+        let given = given_everywhere(&bodies, &|one| self.exits_behind(one, bound));
+        let mut lines = self.declare_all(given, None);
 
         let asked = subject;
         let subject = self.value(subject).whole_union();
         let subject = self.match_subject(subject, arms);
         let subject = self.held(subject, arms, &mut lines);
+
         if subject.ty == Type::None {
             self.wrong(
                 Kind::Type,
@@ -41,10 +45,12 @@ impl Checker {
 
         // Each case begins where the value is known, and all meet behind the last.
         let start = self.state.clone();
-        let mut is_right = true;
+        let (mut is_right, mut gives) = (true, arms.is_empty());
         let (mut made, mut ends): (Vec<Arm>, Vec<Option<State>>) = (Vec::new(), Vec::new());
+
         for arm in arms {
             let (made_arm, end, is_wrong) = self.arm(arm, asked, &subject, &made, &start, span);
+            gives |= arm.gives && !matches!(made_arm.body.last(), Some(line) if line.exits());
             if is_wrong {
                 is_right = false;
             } else {
@@ -56,9 +62,11 @@ impl Checker {
         }
         self.meet(ends);
 
+        if let Some(taker) = taker.filter(|_| !gives) {
+            self.takes_nothing(taker, asked);
+        }
         if is_right {
-            let edit = self.case_below(arms);
-            self.is_complete(&subject, &made, asked.span, edit);
+            self.is_complete(&subject, &made, asked.span, self.case_below(arms));
         }
         lines.push(StmtKind::Match { subject, arms: made });
         lines
@@ -135,7 +143,7 @@ impl Checker {
             let guard = arm.guard.as_ref().map(|guard| checker.guard(guard));
             made = (case, guard);
             let mut lines = checker.own_items(&vars);
-            lines.extend(checker.block(&arm.body));
+            lines.extend(checker.lines_of_case(arm));
             checker.stays_apart(&vars, &lines);
             lines
         });

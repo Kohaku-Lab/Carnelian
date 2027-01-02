@@ -1,0 +1,702 @@
+"""Stack-based bytecode virtual machine for the Pebble programming language."""
+
+from std.math import trunc_div
+
+from .bytecode import CompiledProgram, NUM_BUILTINS, Op
+from .error import PebbleError
+from .value import Cell, ClosureObj, PebbleList, Value, format_value, values_equal
+
+I64_MAX = 9223372036854775807
+I64_MIN = -9223372036854775807 - 1
+MAX_CALL_DEPTH = 20000
+
+
+def checked_add(a: int, b: int, line: int) -> int raise PebbleError:
+    if (b > 0 and a > I64_MAX - b) or (b < 0 and a < I64_MIN - b):
+        raise PebbleError(line, "integer overflow in '+'")
+    return a + b
+
+
+def checked_sub(a: int, b: int, line: int) -> int raise PebbleError:
+    if (b < 0 and a > I64_MAX + b) or (b > 0 and a < I64_MIN + b):
+        raise PebbleError(line, "integer overflow in '-'")
+    return a - b
+
+
+def checked_mul(a: int, b: int, line: int) -> int raise PebbleError:
+    if -2147483647 <= a <= 2147483647 and -2147483647 <= b <= 2147483647:
+        return a * b
+    if a == 0 or b == 0:
+        return 0
+    if (a == I64_MIN and b == -1) or (b == I64_MIN and a == -1):
+        raise PebbleError(line, "integer overflow in '*'")
+    if a > 0:
+        if b > 0:
+            if a > trunc_div(I64_MAX, b):
+                raise PebbleError(line, "integer overflow in '*'")
+        else:
+            if b < trunc_div(I64_MIN, a):
+                raise PebbleError(line, "integer overflow in '*'")
+    else:
+        if b > 0:
+            if a < trunc_div(I64_MIN, b):
+                raise PebbleError(line, "integer overflow in '*'")
+        else:
+            if a < trunc_div(I64_MAX, b):
+                raise PebbleError(line, "integer overflow in '*'")
+    return a * b
+
+
+def parse_pebble_int(s: str, line: int) -> int raise PebbleError:
+    """Parse exact ^-?[0-9]+$ within 64-bit signed integer range."""
+    if not s:
+        raise PebbleError(line, "int() cannot parse ''")
+    idx = 0
+    chars = list(s)
+    n = len(chars)
+    if chars[0] == "-":
+        if n == 1:
+            raise PebbleError(line, f"int() cannot parse '{s}'")
+        idx = 1
+    while idx < n:
+        code = ord(chars[idx])
+        if code < 48 or code > 57:
+            raise PebbleError(line, f"int() cannot parse '{s}'")
+        idx += 1
+    try:
+        return int(s)
+    except ParseError:
+        raise PebbleError(line, f"int() value out of 64-bit range: '{s}'")
+
+
+def call_builtin(
+    builtin_id: int,
+    argc: int,
+    mutable stack: view list[Value],
+    base: int,
+    mutable next_id: view list[int],
+    line: int,
+) -> Value raise PebbleError:
+    if builtin_id == 0:  # BUILTIN_PRINT
+        parts: list[str] = []
+        for i in range(argc):
+            parts.append(format_value(stack[base + i]))
+        print(" ".join(parts))
+        return Value.Null
+    elif builtin_id == 1:  # BUILTIN_LEN
+        if argc != 1:
+            raise PebbleError(line, f"len() expects 1 argument, got {argc}")
+        arg0 = stack[base]
+        match arg0:
+            case Value.Str(s):
+                return Value.Int(len(s))
+            case Value.List(lst):
+                return Value.Int(len(lst.items))
+            case _:
+                raise PebbleError(line, "len() expects a str or list")
+    elif builtin_id == 2:  # BUILTIN_PUSH
+        if argc != 2:
+            raise PebbleError(line, f"push() expects 2 arguments, got {argc}")
+        arg0 = stack[base]
+        arg1_v = stack[base + 1]
+        match arg0:
+            case Value.List(lst):
+                lst.items.append(arg1_v)
+                return Value.Null
+            case _:
+                raise PebbleError(line, "push() expects a list as first argument")
+    elif builtin_id == 3:  # BUILTIN_POP
+        if argc != 1:
+            raise PebbleError(line, f"pop() expects 1 argument, got {argc}")
+        arg0 = stack[base]
+        match arg0:
+            case Value.List(lst):
+                if not lst.items:
+                    raise PebbleError(line, "pop() from empty list")
+                return lst.items.pop()
+            case _:
+                raise PebbleError(line, "pop() expects a list")
+    elif builtin_id == 4:  # BUILTIN_STR
+        if argc != 1:
+            raise PebbleError(line, f"str() expects 1 argument, got {argc}")
+        arg0 = stack[base]
+        return Value.Str(format_value(arg0))
+    elif builtin_id == 5:  # BUILTIN_INT
+        if argc != 1:
+            raise PebbleError(line, f"int() expects 1 argument, got {argc}")
+        arg0 = stack[base]
+        match arg0:
+            case Value.Int(n):
+                return Value.Int(n)
+            case Value.Str(s):
+                return Value.Int(parse_pebble_int(s, line) or raise)
+            case _:
+                raise PebbleError(line, "int() expects an int or str")
+    elif builtin_id == 6:  # BUILTIN_SLICE
+        if argc != 3:
+            raise PebbleError(line, f"slice() expects 3 arguments, got {argc}")
+        start = 0
+        arg1_v = stack[base + 1]
+        match arg1_v:
+            case Value.Int(v):
+                start = v
+            case _:
+                raise PebbleError(line, "slice() start index must be an int")
+        end = 0
+        arg2_v = stack[base + 2]
+        match arg2_v:
+            case Value.Int(v):
+                end = v
+            case _:
+                raise PebbleError(line, "slice() end index must be an int")
+        arg0 = stack[base]
+        match arg0:
+            case Value.List(lst):
+                length = len(lst.items)
+                if start < 0 or start > end or end > length:
+                    raise PebbleError(line, "slice() indices out of range")
+                lid = next_id[0]
+                next_id[0] = lid + 1
+                return Value.List(PebbleList(lid, lst.items[start:end]))
+            case Value.Str(s):
+                length = len(s)
+                if start < 0 or start > end or end > length:
+                    raise PebbleError(line, "slice() indices out of range")
+                return Value.Str(s[start:end])
+            case _:
+                raise PebbleError(line, "slice() expects a str or list")
+    else:
+        raise PebbleError(line, "unknown built-in function")
+
+
+def make_cells(count: int) -> list[Cell]:
+    cells: list[Cell] = []
+    for _ in range(count):
+        cells.append(Cell(Value.Null, False))
+    return cells
+
+
+def run_program(program: CompiledProgram) raise PebbleError:
+    # Copy flat bytecode & prototype metadata into unshared local vectors for zero-RefCell dispatch
+    ops = [op for op in program.ops]
+    arg1 = [x for x in program.arg1]
+    arg2 = [x for x in program.arg2]
+    lines = [x for x in program.lines]
+    str_consts = [s for s in program.str_consts]
+    proto_entry = [x for x in program.proto_entry]
+    proto_arity = [x for x in program.proto_arity]
+    proto_num_locals = [x for x in program.proto_num_locals]
+    proto_num_cells = [x for x in program.proto_num_cells]
+    proto_captures = program.proto_captures
+
+    builtins: list[Value] = [Value.Builtin(i) for i in range(NUM_BUILTINS)]
+    next_id: list[int] = [1]
+    empty_cells: list[Cell] = []
+
+    main_locals = proto_num_locals[0]
+    stack: list[Value] = [Value.Null for _ in range(main_locals + 1)]
+
+    # Saved caller frames (current active frame lives in ip/bp/ret_slot/cells/upvalues)
+    saved_ip: list[int] = []
+    saved_bp: list[int] = []
+    saved_ret: list[int] = []
+    saved_cells: list[list[Cell]] = []
+    saved_upvals: list[list[Cell]] = []
+
+    ip = 0
+    bp = 1
+    ret_slot = 0
+    cells = make_cells(proto_num_cells[0]) if proto_num_cells[0] > 0 else empty_cells
+    upvalues = empty_cells
+
+    while True:
+        op = ops[ip]
+        a1 = arg1[ip]
+        a2 = arg2[ip]
+        ip += 1
+
+        match op:
+            case Op.LoadLocal:
+                stack.append(stack[bp + a1])
+            case Op.LoadInt:
+                stack.append(Value.Int(a1))
+            case Op.StoreLocal:
+                stack[bp + a1] = stack.pop()
+            case Op.AddLocalInt:
+                match stack[bp + a1]:
+                    case Value.Int(x):
+                        stack.append(Value.Int(checked_add(x, a2, lines[ip - 1]) or raise))
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in arithmetic operator")
+            case Op.IncLocal:
+                match stack[bp + a1]:
+                    case Value.Int(x):
+                        stack[bp + a1] = Value.Int(checked_add(x, a2, lines[ip - 1]) or raise)
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in arithmetic operator")
+            case Op.AddLocalToLocal:
+                match stack[bp + a1]:
+                    case Value.Int(x):
+                        match stack[bp + a2]:
+                            case Value.Int(y):
+                                stack[bp + a1] = Value.Int(
+                                    checked_add(x, y, lines[ip - 1]) or raise
+                                )
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '+'")
+                    case Value.Str(x):
+                        match stack[bp + a2]:
+                            case Value.Str(y):
+                                stack[bp + a1] = Value.Str(x + y)
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '+'")
+                    case Value.List(x):
+                        match stack[bp + a2]:
+                            case Value.List(y):
+                                lid = next_id[0]
+                                next_id[0] = lid + 1
+                                combined: list[Value] = [*x.items, *y.items]
+                                stack[bp + a1] = Value.List(PebbleList(lid, combined))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '+'")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '+'")
+            case Op.LtLocalInt:
+                match stack[bp + a1]:
+                    case Value.Int(x):
+                        stack.append(Value.Bool(x < a2))
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '<'")
+            case Op.LeLocalInt:
+                match stack[bp + a1]:
+                    case Value.Int(x):
+                        stack.append(Value.Bool(x <= a2))
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '<='")
+            case Op.LtLocalLocal:
+                match stack[bp + a1]:
+                    case Value.Int(x):
+                        match stack[bp + a2]:
+                            case Value.Int(y):
+                                stack.append(Value.Bool(x < y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '<'")
+                    case Value.Str(x):
+                        match stack[bp + a2]:
+                            case Value.Str(y):
+                                stack.append(Value.Bool(x < y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '<'")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '<'")
+            case Op.LeLocalLocal:
+                match stack[bp + a1]:
+                    case Value.Int(x):
+                        match stack[bp + a2]:
+                            case Value.Int(y):
+                                stack.append(Value.Bool(x <= y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '<='")
+                    case Value.Str(x):
+                        match stack[bp + a2]:
+                            case Value.Str(y):
+                                stack.append(Value.Bool(x <= y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '<='")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '<='")
+            case Op.CallSelf:
+                pid = a1
+                argc = a2
+                if len(saved_ip) + 1 >= MAX_CALL_DEPTH:
+                    raise PebbleError(lines[ip - 1], "maximum recursion depth exceeded")
+                saved_ip.append(ip)
+                saved_bp.append(bp)
+                saved_ret.append(ret_slot)
+                saved_cells.append(cells)
+                saved_upvals.append(upvalues)
+                new_bp = len(stack) - argc
+                extra = proto_num_locals[pid] - argc
+                if extra > 0:
+                    for _ in range(extra):
+                        stack.append(Value.Null)
+                nc = proto_num_cells[pid]
+                cells = make_cells(nc) if nc > 0 else empty_cells
+                ip = proto_entry[pid]
+                bp = new_bp
+                ret_slot = new_bp
+            case Op.Add:
+                right = stack.pop()
+                left = stack.pop()
+                match left:
+                    case Value.Int(x):
+                        match right:
+                            case Value.Int(y):
+                                stack.append(Value.Int(checked_add(x, y, lines[ip - 1]) or raise))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '+'")
+                    case Value.Str(x):
+                        match right:
+                            case Value.Str(y):
+                                stack.append(Value.Str(x + y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '+'")
+                    case Value.List(x):
+                        match right:
+                            case Value.List(y):
+                                lid = next_id[0]
+                                next_id[0] = lid + 1
+                                combined: list[Value] = [*x.items, *y.items]
+                                stack.append(Value.List(PebbleList(lid, combined)))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '+'")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '+'")
+            case Op.Sub:
+                right = stack.pop()
+                left = stack.pop()
+                match left:
+                    case Value.Int(x):
+                        match right:
+                            case Value.Int(y):
+                                stack.append(Value.Int(checked_sub(x, y, lines[ip - 1]) or raise))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '-'")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '-'")
+            case Op.Jump:
+                ip = a1
+            case Op.JumpIfFalse:
+                cond = stack.pop()
+                match cond:
+                    case Value.Bool(b):
+                        if not b:
+                            ip = a1
+                    case _:
+                        raise PebbleError(lines[ip - 1], "condition must be a bool")
+            case Op.Lt:
+                right = stack.pop()
+                left = stack.pop()
+                match left:
+                    case Value.Int(x):
+                        match right:
+                            case Value.Int(y):
+                                stack.append(Value.Bool(x < y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '<'")
+                    case Value.Str(x):
+                        match right:
+                            case Value.Str(y):
+                                stack.append(Value.Bool(x < y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '<'")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '<'")
+            case Op.Le:
+                right = stack.pop()
+                left = stack.pop()
+                match left:
+                    case Value.Int(x):
+                        match right:
+                            case Value.Int(y):
+                                stack.append(Value.Bool(x <= y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '<='")
+                    case Value.Str(x):
+                        match right:
+                            case Value.Str(y):
+                                stack.append(Value.Bool(x <= y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '<='")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '<='")
+            case Op.Call:
+                argc = a1
+                callee_slot = len(stack) - argc - 1
+                callee = stack[callee_slot]
+                match callee:
+                    case Value.Closure(clos):
+                        pid = clos.proto_id
+                        arity = proto_arity[pid]
+                        if argc != arity:
+                            raise PebbleError(
+                                lines[ip - 1],
+                                f"function expects {arity} arguments, got {argc}",
+                            )
+                        if len(saved_ip) + 1 >= MAX_CALL_DEPTH:
+                            raise PebbleError(lines[ip - 1], "maximum recursion depth exceeded")
+                        saved_ip.append(ip)
+                        saved_bp.append(bp)
+                        saved_ret.append(ret_slot)
+                        saved_cells.append(cells)
+                        saved_upvals.append(upvalues)
+                        new_bp = callee_slot + 1
+                        extra = proto_num_locals[pid] - argc
+                        if extra > 0:
+                            for _ in range(extra):
+                                stack.append(Value.Null)
+                        nc = proto_num_cells[pid]
+                        cells = make_cells(nc) if nc > 0 else empty_cells
+                        upvalues = clos.upvalues
+                        ip = proto_entry[pid]
+                        bp = new_bp
+                        ret_slot = callee_slot
+                    case Value.Builtin(bid):
+                        res = (
+                            call_builtin(bid, argc, stack, callee_slot + 1, next_id, lines[ip - 1])
+                            or raise
+                        )
+                        del stack[callee_slot:]
+                        stack.append(res)
+                    case _:
+                        raise PebbleError(lines[ip - 1], "value is not callable")
+            case Op.Return:
+                ret_val = stack.pop()
+                if not saved_ip:
+                    return
+                del stack[ret_slot:]
+                stack.append(ret_val)
+                ip = saved_ip.pop()
+                bp = saved_bp.pop()
+                ret_slot = saved_ret.pop()
+                cells = saved_cells.pop()
+                upvalues = saved_upvals.pop()
+            case Op.LoadUpval:
+                cell = upvalues[a1]
+                if not cell.initialized:
+                    raise PebbleError(lines[ip - 1], f"undeclared variable '{str_consts[a2]}'")
+                stack.append(cell.value)
+            case Op.AssignUpval:
+                val = stack.pop()
+                cell = upvalues[a1]
+                if not cell.initialized:
+                    raise PebbleError(lines[ip - 1], f"undeclared variable '{str_consts[a2]}'")
+                cell.value = val
+            case Op.LoadCell:
+                cell = cells[a1]
+                if not cell.initialized:
+                    raise PebbleError(lines[ip - 1], f"undeclared variable '{str_consts[a2]}'")
+                stack.append(cell.value)
+            case Op.DeclCell:
+                cell = cells[a1]
+                cell.value = stack.pop()
+                cell.initialized = True
+            case Op.AssignCell:
+                val = stack.pop()
+                cell = cells[a1]
+                if not cell.initialized:
+                    raise PebbleError(lines[ip - 1], f"undeclared variable '{str_consts[a2]}'")
+                cell.value = val
+            case Op.IndexGet:
+                idx_val = stack.pop()
+                target = stack.pop()
+                idx = 0
+                match idx_val:
+                    case Value.Int(v):
+                        idx = v
+                    case _:
+                        raise PebbleError(lines[ip - 1], "index must be an int")
+                match target:
+                    case Value.List(lst):
+                        if idx < 0 or idx >= len(lst.items):
+                            raise PebbleError(lines[ip - 1], f"list index {idx} out of range")
+                        stack.append(lst.items[idx])
+                    case Value.Str(s):
+                        if idx < 0 or idx >= len(s):
+                            raise PebbleError(lines[ip - 1], f"string index {idx} out of range")
+                        stack.append(Value.Str(s[idx]))
+                    case _:
+                        raise PebbleError(lines[ip - 1], "cannot index this value")
+            case Op.IndexSet:
+                val = stack.pop()
+                idx_val = stack.pop()
+                target = stack.pop()
+                idx = 0
+                match idx_val:
+                    case Value.Int(v):
+                        idx = v
+                    case _:
+                        raise PebbleError(lines[ip - 1], "index must be an int")
+                match target:
+                    case Value.List(lst):
+                        if idx < 0 or idx >= len(lst.items):
+                            raise PebbleError(lines[ip - 1], f"list index {idx} out of range")
+                        lst.items[idx] = val
+                    case _:
+                        raise PebbleError(lines[ip - 1], "index assignment requires a list")
+            case Op.Mul:
+                right = stack.pop()
+                left = stack.pop()
+                match left:
+                    case Value.Int(x):
+                        match right:
+                            case Value.Int(y):
+                                stack.append(Value.Int(checked_mul(x, y, lines[ip - 1]) or raise))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '*'")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '*'")
+            case Op.Div:
+                right = stack.pop()
+                left = stack.pop()
+                match left:
+                    case Value.Int(x):
+                        match right:
+                            case Value.Int(y):
+                                if y == 0:
+                                    raise PebbleError(lines[ip - 1], "division by zero")
+                                if x == I64_MIN and y == -1:
+                                    raise PebbleError(lines[ip - 1], "integer overflow in '/'")
+                                stack.append(Value.Int(trunc_div(x, y)))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '/'")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '/'")
+            case Op.Mod:
+                right = stack.pop()
+                left = stack.pop()
+                match left:
+                    case Value.Int(x):
+                        match right:
+                            case Value.Int(y):
+                                if y == 0:
+                                    raise PebbleError(lines[ip - 1], "modulo by zero")
+                                if x == I64_MIN and y == -1:
+                                    stack.append(Value.Int(0))
+                                else:
+                                    q = trunc_div(x, y)
+                                    stack.append(Value.Int(x - q * y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '%'")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '%'")
+            case Op.Pop:
+                _ = stack.pop()
+            case Op.CallBuiltin:
+                argc = a2
+                base = len(stack) - argc
+                res = call_builtin(a1, argc, stack, base, next_id, lines[ip - 1]) or raise
+                del stack[base:]
+                stack.append(res)
+            case Op.LoadStr:
+                stack.append(Value.Str(str_consts[a1]))
+            case Op.LoadTrue:
+                stack.append(Value.Bool(True))
+            case Op.LoadFalse:
+                stack.append(Value.Bool(False))
+            case Op.LoadNull:
+                stack.append(Value.Null)
+            case Op.InitCell:
+                cells[a1] = Cell(Value.Null, False)
+            case Op.BoxParam:
+                cells[a2] = Cell(stack[bp + a1], True)
+            case Op.LoadBuiltin:
+                stack.append(builtins[a1])
+            case Op.AssignBuiltin:
+                builtins[a1] = stack.pop()
+            case Op.MakeClosure:
+                cap_specs = proto_captures[a1]
+                cap_cells: list[Cell] = []
+                for spec in cap_specs:
+                    if spec.from_local_cell:
+                        cap_cells.append(cells[spec.src_slot])
+                    else:
+                        cap_cells.append(upvalues[spec.src_slot])
+                cid = next_id[0]
+                next_id[0] = cid + 1
+                stack.append(Value.Closure(ClosureObj(cid, a1, cap_cells)))
+            case Op.MakeList:
+                start_idx = len(stack) - a1
+                items = stack[start_idx:]
+                del stack[start_idx:]
+                lid = next_id[0]
+                next_id[0] = lid + 1
+                stack.append(Value.List(PebbleList(lid, items)))
+            case Op.Neg:
+                val = stack.pop()
+                match val:
+                    case Value.Int(x):
+                        if x == I64_MIN:
+                            raise PebbleError(lines[ip - 1], "integer overflow in unary '-'")
+                        stack.append(Value.Int(-x))
+                    case _:
+                        raise PebbleError(lines[ip - 1], "unary '-' expects an int")
+            case Op.Not:
+                val = stack.pop()
+                match val:
+                    case Value.Bool(b):
+                        stack.append(Value.Bool(not b))
+                    case _:
+                        raise PebbleError(lines[ip - 1], "'not' expects a bool")
+            case Op.Eq:
+                right = stack.pop()
+                left = stack.pop()
+                stack.append(Value.Bool(values_equal(left, right, lines[ip - 1]) or raise))
+            case Op.Ne:
+                right = stack.pop()
+                left = stack.pop()
+                stack.append(Value.Bool(not (values_equal(left, right, lines[ip - 1]) or raise)))
+            case Op.Gt:
+                right = stack.pop()
+                left = stack.pop()
+                match left:
+                    case Value.Int(x):
+                        match right:
+                            case Value.Int(y):
+                                stack.append(Value.Bool(x > y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '>'")
+                    case Value.Str(x):
+                        match right:
+                            case Value.Str(y):
+                                stack.append(Value.Bool(x > y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '>'")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '>'")
+            case Op.Ge:
+                right = stack.pop()
+                left = stack.pop()
+                match left:
+                    case Value.Int(x):
+                        match right:
+                            case Value.Int(y):
+                                stack.append(Value.Bool(x >= y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '>='")
+                    case Value.Str(x):
+                        match right:
+                            case Value.Str(y):
+                                stack.append(Value.Bool(x >= y))
+                            case _:
+                                raise PebbleError(lines[ip - 1], "type error in '>='")
+                    case _:
+                        raise PebbleError(lines[ip - 1], "type error in '>='")
+            case Op.AndShort:
+                top = stack[-1]
+                match top:
+                    case Value.Bool(b):
+                        if not b:
+                            ip = a1
+                        else:
+                            _ = stack.pop()
+                    case _:
+                        raise PebbleError(lines[ip - 1], "'and' expects a bool")
+            case Op.OrShort:
+                top = stack[-1]
+                match top:
+                    case Value.Bool(b):
+                        if b:
+                            ip = a1
+                        else:
+                            _ = stack.pop()
+                    case _:
+                        raise PebbleError(lines[ip - 1], "'or' expects a bool")
+            case Op.AssertBool:
+                match stack[-1]:
+                    case Value.Bool(_):
+                        pass
+                    case _:
+                        raise PebbleError(lines[ip - 1], "logical operator expects a bool")
+            case Op.UnboundErr:
+                raise PebbleError(lines[ip - 1], f"undeclared variable '{str_consts[a1]}'")

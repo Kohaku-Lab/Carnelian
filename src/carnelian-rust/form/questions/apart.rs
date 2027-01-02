@@ -43,7 +43,12 @@ fn apart(body: &Body, homes: &Homes) -> HashSet<Slot> {
         for (whole, _) in wants.iter().filter(|(_, want)| *want == Want::Use(Use::Change)) {
             let leads = |slot: Slot| is_part(slot) && comes_from(&fills, slot, *whole);
             let others = wants.iter().map(|(slot, _)| *slot).filter(|slot| slot != whole);
-            found.extend(reads(body, &fills, &leads, others.collect()));
+
+            if body.slots[*whole].kind == crate::steps::Kind::Projected {
+                found.extend(others);
+            } else {
+                found.extend(reads(body, &fills, &leads, others.collect()));
+            }
         }
     }
     found

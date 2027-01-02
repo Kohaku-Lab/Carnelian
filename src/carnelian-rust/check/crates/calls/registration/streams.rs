@@ -34,6 +34,7 @@ pub(super) fn operation(name: RustName, of: Option<Expr>, gives: &Type) -> RustC
         is_async: false,
         raises: false,
         must_use: None,
+        exits: false,
         types: vec![],
         borrows: vec![],
         looks_into: vec![],

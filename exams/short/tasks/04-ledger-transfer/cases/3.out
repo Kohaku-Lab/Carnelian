@@ -1,0 +1,6 @@
+COMMIT empty-batch: 0 ops
+BALANCE vault: 0 (active)
+BALANCE sink: 100 (active)
+ACCOUNT sink: balance=50 limit=50 status=active
+ACCOUNT vault: balance=0 limit=100 status=active
+ERRORS AccountError=0 TransactionError=0

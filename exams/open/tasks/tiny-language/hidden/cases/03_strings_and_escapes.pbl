@@ -1,0 +1,6 @@
+let s = "hello" + " " + "world"
+print(s, len(s), s[0], s[6], slice(s, 0, 5), slice(s, 6, 11))
+let esc = "a\tb\nc\"d\\e"
+print(len(esc))
+print([esc])
+print("abc" < "abd", "abc" <= "abc", "z" > "a")

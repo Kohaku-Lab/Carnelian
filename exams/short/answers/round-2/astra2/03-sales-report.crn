@@ -1,0 +1,171 @@
+from std.io import read_stdin
+from std.json import Json, JsonError, parse
+from std.math import isfinite
+
+
+enum Status:
+    Paid
+    Refunded
+    Cancelled
+
+
+STATUSES = {"paid": Status.Paid, "refunded": Status.Refunded, "cancelled": Status.Cancelled}
+
+
+def string_field(fields: dict[str, Json], key: str) -> str:
+    value = fields.get(key, Json.Null).as_str()
+    return value if value is not None else ""
+
+
+def price_of(value: Json) -> float:
+    match value:
+        case Json.Int(n):
+            return float(n)
+        case Json.Float(x):
+            return x
+        case _:
+            return -1.0
+
+
+def units_of(value: Json) -> int:
+    match value:
+        case Json.Int(n):
+            return n
+        case _:
+            return 0
+
+
+class Breakdown:
+    orders: int = 0
+    units: int = 0
+    revenue: float = 0.0
+
+    def add(mutable self, qty: int, total: float):
+        self.orders += 1
+        self.units += qty
+        self.revenue += total
+
+    def line(self, name: str, currency: str) -> str:
+        return f"  {name}: orders={self.orders} units={self.units} revenue={currency} {self.revenue:.2f}"
+
+
+class Report:
+    currency: str
+    paid: int = 0
+    refunded: int = 0
+    cancelled: int = 0
+    gross: float = 0.0
+    refunds: float = 0.0
+    regions: dict[str, Breakdown] = {}
+    categories: dict[str, Breakdown] = {}
+
+    def add(mutable self, status: Status, region: str, category: str, qty: int, total: float):
+        match status:
+            case Status.Paid:
+                self.paid += 1
+                self.gross += total
+                area = self.regions.setdefault(region, Breakdown())
+                area.add(qty, total)
+                group = self.categories.setdefault(category, Breakdown())
+                group.add(qty, total)
+            case Status.Refunded:
+                self.refunded += 1
+                self.refunds += total
+            case Status.Cancelled:
+                self.cancelled += 1
+
+    def show(self):
+        total = self.paid + self.refunded + self.cancelled
+        currency = self.currency
+        print(f"TOTAL ORDERS: {total} (paid={self.paid}, refunded={self.refunded}, cancelled={self.cancelled})")
+        print(f"GROSS REVENUE: {currency} {self.gross:.2f}")
+        print(f"REFUNDED: {currency} {self.refunds:.2f}")
+        print(f"NET REVENUE: {currency} {self.gross - self.refunds:.2f}")
+        print("BY REGION")
+        if not self.regions:
+            print("  (none)")
+        for name in sorted(self.regions):
+            area = self.regions[name]
+            avg = area.revenue / area.orders
+            print(f"{area.line(name, currency)} avg={currency} {avg:.2f}")
+        print("BY CATEGORY")
+        if not self.categories:
+            print("  (none)")
+        for category, group in sorted(self.categories.items(), key=lambda pair: (-pair[1].revenue, pair[0])):
+            share = group.revenue / self.gross * 100.0 if self.gross > 0.0 else 0.0
+            print(f"{group.line(category, currency)} share={share:.2f}%")
+
+
+class Validation:
+    seen: set[str] = set()
+    errors: list[str] = []
+
+    def order(mutable self, index: int, fields: dict[str, Json], mutable report: Report):
+        prefix = f"ERROR order {index}: "
+        code = string_field(fields, "id")
+        if not code.strip():
+            self.errors.append(prefix + "invalid id")
+        elif code in self.seen:
+            self.errors.append(prefix + f"duplicate id {code}")
+        else:
+            self.seen.add(code)
+        region = string_field(fields, "region")
+        if not region.strip():
+            self.errors.append(prefix + "invalid region")
+        category = string_field(fields, "category")
+        if not category.strip():
+            self.errors.append(prefix + "invalid category")
+        price = price_of(fields.get("unit_price", Json.Null))
+        if not isfinite(price) or price < 0.0:
+            self.errors.append(prefix + "invalid unit_price")
+        qty = units_of(fields.get("quantity", Json.Null))
+        if qty < 1:
+            self.errors.append(prefix + "invalid quantity")
+        status = string_field(fields, "status")
+        if status not in STATUSES:
+            self.errors.append(prefix + "invalid status")
+        elif not self.errors:
+            report.add(STATUSES[status], region, category, qty, price * qty)
+
+
+def summarize(currency: str, orders: list[Json]):
+    report = Report(currency)
+    validation = Validation()
+    for index, order in enumerate(orders):
+        match order:
+            case Json.Object(fields):
+                validation.order(index, fields, report)
+            case _:
+                validation.errors.append(f"ERROR order {index}: must be an object")
+    if validation.errors:
+        for message in validation.errors:
+            print(message)
+    else:
+        report.show()
+
+
+def document(fields: dict[str, Json]):
+    currency = string_field(fields, "currency")
+    if not currency.strip():
+        print("ERROR: invalid field currency")
+        return
+    orders = fields.get("orders", Json.Null)
+    match orders:
+        case Json.List(items):
+            summarize(currency, items)
+        case _:
+            print("ERROR: invalid field orders")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    try:
+        root = parse(text)
+    except JsonError:
+        print("ERROR: invalid json")
+        return
+    match root:
+        case Json.Object(fields):
+            document(fields)
+        case _:
+            print("ERROR: root must be an object")

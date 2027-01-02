@@ -1,0 +1,179 @@
+from std.io import read_stdin
+
+
+class LedgerError(Exception):
+    pass
+
+
+class AccountError(LedgerError):
+    pass
+
+
+class DuplicateAccount(AccountError):
+    pass
+
+
+class AccountNotFound(AccountError):
+    pass
+
+
+class AccountFrozen(AccountError):
+    pass
+
+
+class TransactionError(LedgerError):
+    pass
+
+
+class InvalidAmount(TransactionError):
+    pass
+
+
+class LimitExceeded(TransactionError):
+    pass
+
+
+class InsufficientFunds(TransactionError):
+    pass
+
+
+class Account:
+    name: str
+    balance: int
+    limit: int
+    frozen: bool = False
+
+    def status(self) -> str:
+        return "frozen" if self.frozen else "active"
+
+    def require_active(self) raise AccountFrozen:
+        if self.frozen:
+            raise AccountFrozen(f"account {self.name} is frozen")
+
+    def debit(mutable self, amount: int) raise TransactionError:
+        if amount > self.limit:
+            raise LimitExceeded(f"amount {amount} exceeds limit {self.limit} for {self.name}")
+        if amount > self.balance:
+            raise InsufficientFunds(f"account {self.name} has {self.balance}, needs {amount}")
+        self.balance -= amount
+
+
+class Ledger:
+    accounts: dict[str, Account] = {}
+    account_errors: int = 0
+    transaction_errors: int = 0
+
+    def lookup(self, name: str) -> Account raise AccountNotFound:
+        if name not in self.accounts:
+            raise AccountNotFound(f"account {name} not found")
+        return self.accounts[name]
+
+    def register(mutable self, name: str, balance: int, limit: int) raise LedgerError:
+        if name in self.accounts:
+            raise DuplicateAccount(f"account {name} already exists")
+        if balance < 0:
+            raise InvalidAmount("initial balance cannot be negative")
+        if limit <= 0:
+            raise InvalidAmount("limit must be positive")
+        self.accounts[name] = Account(name, balance, limit)
+
+    def report(self):
+        for name in sorted(self.accounts):
+            account = self.accounts[name]
+            print(f"ACCOUNT {name}: balance={account.balance} limit={account.limit} status={account.status()}")
+        print(f"ERRORS AccountError={self.account_errors} TransactionError={self.transaction_errors}")
+
+    def apply(mutable self, words: list[str]) raise LedgerError:
+        cmd = words[0]
+        if cmd == "REPORT":
+            self.report()
+            return
+        if len(words) < 2:
+            return
+        name = words[1]
+        if cmd == "OPEN" and len(words) == 4:
+            balance = int(words[2]) or stop
+            limit = int(words[3]) or stop
+            self.register(name, balance, limit) or raise
+        elif cmd in ("FREEZE", "UNFREEZE", "BALANCE"):
+            account = self.lookup(name) or raise
+            if cmd == "BALANCE":
+                print(f"BALANCE {name}: {account.balance} ({account.status()})")
+            else:
+                account.frozen = cmd == "FREEZE"
+        else:
+            amount = int(words[-1]) or stop
+            if amount <= 0:
+                raise InvalidAmount("amount must be positive")
+            if cmd == "TRANSFER" and len(words) == 4:
+                if name == words[2]:
+                    raise InvalidAmount("cannot transfer to same account")
+                source = self.lookup(name) or raise
+                destination = self.lookup(words[2]) or raise
+                source.require_active() or raise
+                destination.require_active() or raise
+                source.debit(amount) or raise
+                destination.balance += amount
+            else:
+                target = self.lookup(name) or raise
+                target.require_active() or raise
+                if cmd == "DEPOSIT":
+                    target.balance += amount
+                else:
+                    target.debit(amount) or raise
+
+    def attempt(mutable self, words: list[str], prefix: str) -> bool:
+        try:
+            self.apply(words)
+        except LedgerError as error:
+            if isinstance(error, AccountError):
+                self.account_errors += 1
+                category = "AccountError"
+            else:
+                self.transaction_errors += 1
+                category = "TransactionError"
+            if isinstance(error, DuplicateAccount):
+                kind = "DuplicateAccount"
+            elif isinstance(error, AccountNotFound):
+                kind = "AccountNotFound"
+            elif isinstance(error, AccountFrozen):
+                kind = "AccountFrozen"
+            elif isinstance(error, InvalidAmount):
+                kind = "InvalidAmount"
+            elif isinstance(error, LimitExceeded):
+                kind = "LimitExceeded"
+            else:
+                kind = "InsufficientFunds"
+            print(f"{prefix} [{category}/{kind}]: {str(error)}")
+            return False
+        return True
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    ledger = Ledger()
+    batch = ""
+    backup: dict[str, Account] = {}
+    step = 0
+    failed = False
+    for line in text.split("\n"):
+        words = line.split()
+        if not words or words[0].startswith("#"):
+            continue
+        if words[0] == "BEGIN" and len(words) == 2:
+            batch = words[1]
+            backup = clone(ledger.accounts)
+            step = 0
+            failed = False
+        elif words[0] == "COMMIT":
+            if not failed:
+                print(f"COMMIT {batch}: {step} ops")
+            batch = ""
+            backup = {}
+        elif not batch:
+            _ = ledger.attempt(words, "ERROR")
+        elif not failed:
+            step += 1
+            if not ledger.attempt(words, f"ROLLBACK {batch} step {step}"):
+                ledger.accounts = backup
+                failed = True

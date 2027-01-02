@@ -265,6 +265,9 @@ __marimo__/
 # Local design and working notes
 /plans/
 
+# The logs that a task of the exams gives
+!/exams/**/*.log
+
 # The extension for VS Code
 /editors/vscode/node_modules/
 /editors/vscode/dist/

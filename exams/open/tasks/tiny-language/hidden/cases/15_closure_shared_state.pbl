@@ -1,0 +1,15 @@
+fn make_box(initial) {
+    let val = initial
+    let get = fn() { return val }
+    let set = fn(v) { val = v }
+    let add = fn(d) { val = val + d; return val }
+    return [get, set, add]
+}
+let box = make_box(10)
+let get = box[0]
+let set = box[1]
+let add = box[2]
+print(get())
+print(add(5))
+set(42)
+print(get(), add(-2))

@@ -1,0 +1,9 @@
+# Budget calculation
+SET base = 1200
+SET tax_rate = 8
+SET discount = 150
+SET net = (base - discount) * (100 + tax_rate) / 100
+EVAL net
+EVAL base + discount * 2 - (40 / 5) % 3
+SET net = net + 50
+EVAL net

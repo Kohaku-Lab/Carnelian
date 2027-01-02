@@ -1,0 +1,249 @@
+"""Atomic multi-account financial ledger with hierarchical errors and rollback."""
+
+from std.io import read_stdin
+
+
+class LedgerError(Exception):
+    pass
+
+
+class AccountError(LedgerError):
+    pass
+
+
+class DuplicateAccount(AccountError):
+    pass
+
+
+class AccountNotFound(AccountError):
+    pass
+
+
+class AccountFrozen(AccountError):
+    pass
+
+
+class TransactionError(LedgerError):
+    pass
+
+
+class InvalidAmount(TransactionError):
+    pass
+
+
+class LimitExceeded(TransactionError):
+    pass
+
+
+class InsufficientFunds(TransactionError):
+    pass
+
+
+class Account:
+    id: str
+    balance: int
+    limit: int
+    frozen: bool = False
+
+    def status_label(self) -> str:
+        return "frozen" if self.frozen else "active"
+
+
+enum LedgerOp:
+    Open(account_id: str, balance: int, limit: int)
+    Freeze(account_id: str)
+    Unfreeze(account_id: str)
+    Deposit(account_id: str, amount: int)
+    Withdraw(account_id: str, amount: int)
+    Transfer(src: str, dst: str, amount: int)
+
+
+def classify_error(error: LedgerError) -> tuple[str, str]:
+    if isinstance(error, DuplicateAccount):
+        return ("AccountError", "DuplicateAccount")
+    if isinstance(error, AccountNotFound):
+        return ("AccountError", "AccountNotFound")
+    if isinstance(error, AccountFrozen):
+        return ("AccountError", "AccountFrozen")
+    if isinstance(error, InvalidAmount):
+        return ("TransactionError", "InvalidAmount")
+    if isinstance(error, LimitExceeded):
+        return ("TransactionError", "LimitExceeded")
+    return ("TransactionError", "InsufficientFunds")
+
+
+class Ledger:
+    accounts: dict[str, Account] = {}
+    account_errors: int = 0
+    transaction_errors: int = 0
+
+    def record_error(mutable self, error: LedgerError) -> tuple[str, str]:
+        if isinstance(error, AccountError):
+            self.account_errors += 1
+        else:
+            self.transaction_errors += 1
+        return classify_error(error)
+
+    def apply_op(mutable self, op: LedgerOp) raise LedgerError:
+        match op:
+            case LedgerOp.Open(account_id, balance, limit):
+                if account_id in self.accounts:
+                    raise DuplicateAccount(f"account {account_id} already exists")
+                if balance < 0:
+                    raise InvalidAmount("initial balance cannot be negative")
+                if limit <= 0:
+                    raise InvalidAmount("limit must be positive")
+                self.accounts[account_id] = Account(account_id, balance, limit, False)
+            case LedgerOp.Freeze(account_id):
+                acct = self.accounts.get(account_id)
+                if acct is None:
+                    raise AccountNotFound(f"account {account_id} not found")
+                acct.frozen = True
+            case LedgerOp.Unfreeze(account_id):
+                acct = self.accounts.get(account_id)
+                if acct is None:
+                    raise AccountNotFound(f"account {account_id} not found")
+                acct.frozen = False
+            case LedgerOp.Deposit(account_id, amount):
+                if amount <= 0:
+                    raise InvalidAmount("amount must be positive")
+                acct = self.accounts.get(account_id)
+                if acct is None:
+                    raise AccountNotFound(f"account {account_id} not found")
+                if acct.frozen:
+                    raise AccountFrozen(f"account {account_id} is frozen")
+                acct.balance += amount
+            case LedgerOp.Withdraw(account_id, amount):
+                if amount <= 0:
+                    raise InvalidAmount("amount must be positive")
+                acct = self.accounts.get(account_id)
+                if acct is None:
+                    raise AccountNotFound(f"account {account_id} not found")
+                if acct.frozen:
+                    raise AccountFrozen(f"account {account_id} is frozen")
+                if amount > acct.limit:
+                    raise LimitExceeded(f"amount {amount} exceeds limit {acct.limit} for {account_id}")
+                if amount > acct.balance:
+                    raise InsufficientFunds(f"account {account_id} has {acct.balance}, needs {amount}")
+                acct.balance -= amount
+            case LedgerOp.Transfer(src, dst, amount):
+                if amount <= 0:
+                    raise InvalidAmount("amount must be positive")
+                if src == dst:
+                    raise InvalidAmount("cannot transfer to same account")
+                src_acct = self.accounts.get(src)
+                if src_acct is None:
+                    raise AccountNotFound(f"account {src} not found")
+                dst_acct = self.accounts.get(dst)
+                if dst_acct is None:
+                    raise AccountNotFound(f"account {dst} not found")
+                if src_acct.frozen:
+                    raise AccountFrozen(f"account {src} is frozen")
+                if dst_acct.frozen:
+                    raise AccountFrozen(f"account {dst} is frozen")
+                if amount > src_acct.limit:
+                    raise LimitExceeded(f"amount {amount} exceeds limit {src_acct.limit} for {src}")
+                if amount > src_acct.balance:
+                    raise InsufficientFunds(f"account {src} has {src_acct.balance}, needs {amount}")
+                src_acct.balance -= amount
+                dst_acct.balance += amount
+
+    def balance_line(self, account_id: str) -> str raise LedgerError:
+        acct = self.accounts.get(account_id)
+        if acct is None:
+            raise AccountNotFound(f"account {account_id} not found")
+        return f"BALANCE {acct.id}: {acct.balance} ({acct.status_label()})"
+
+    def report_lines(self) -> list[str]:
+        lines: list[str] = []
+        for _, acct in sorted(self.accounts.items(), key=lambda entry: entry[0]):
+            lines.append(
+                f"ACCOUNT {acct.id}: balance={acct.balance} limit={acct.limit} status={acct.status_label()}"
+            )
+        lines.append(
+            f"ERRORS AccountError={self.account_errors} TransactionError={self.transaction_errors}"
+        )
+        return lines
+
+
+def parse_op(tokens: list[str]) -> LedgerOp raise ParseError:
+    cmd = tokens[0]
+    match cmd:
+        case "OPEN":
+            balance = int(tokens[2]) or raise
+            limit = int(tokens[3]) or raise
+            return LedgerOp.Open(tokens[1], balance, limit)
+        case "FREEZE":
+            return LedgerOp.Freeze(tokens[1])
+        case "UNFREEZE":
+            return LedgerOp.Unfreeze(tokens[1])
+        case "DEPOSIT":
+            amount = int(tokens[2]) or raise
+            return LedgerOp.Deposit(tokens[1], amount)
+        case "WITHDRAW":
+            amount = int(tokens[2]) or raise
+            return LedgerOp.Withdraw(tokens[1], amount)
+        case _:
+            amount = int(tokens[3]) or raise
+            return LedgerOp.Transfer(tokens[1], tokens[2], amount)
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    ledger = Ledger()
+    in_batch = False
+    batch_id = ""
+    batch_failed = False
+    batch_steps = 0
+    snapshot: dict[str, Account] = {}
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        tokens = stripped.split()
+        cmd = tokens[0]
+
+        if in_batch:
+            if cmd == "COMMIT":
+                if not batch_failed:
+                    print(f"COMMIT {batch_id}: {batch_steps} ops")
+                in_batch = False
+                batch_failed = False
+                batch_steps = 0
+                continue
+            if batch_failed:
+                continue
+            batch_steps += 1
+            op = parse_op(tokens) or stop
+            try:
+                ledger.apply_op(op)
+            except LedgerError as error:
+                ledger.accounts = snapshot
+                category, err_name = ledger.record_error(error)
+                print(f"ROLLBACK {batch_id} step {batch_steps} [{category}/{err_name}]: {error}")
+                batch_failed = True
+            continue
+
+        if cmd == "BEGIN":
+            in_batch = True
+            batch_id = tokens[1]
+            batch_failed = False
+            batch_steps = 0
+            snapshot = clone(ledger.accounts)
+        elif cmd == "BALANCE":
+            try:
+                print(ledger.balance_line(tokens[1]))
+            except LedgerError as error:
+                category, err_name = ledger.record_error(error)
+                print(f"ERROR [{category}/{err_name}]: {error}")
+        elif cmd == "REPORT":
+            for out_line in ledger.report_lines():
+                print(out_line)
+        else:
+            op = parse_op(tokens) or stop
+            try:
+                ledger.apply_op(op)
+            except LedgerError as error:
+                category, err_name = ledger.record_error(error)
+                print(f"ERROR [{category}/{err_name}]: {error}")

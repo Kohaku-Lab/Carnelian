@@ -1,0 +1,154 @@
+from std.io import read_stdin
+
+
+class ConfigError(Exception):
+    detail: str
+
+
+enum Stage:
+    Trim
+    Lower
+    Keep(needle: str)
+    Drop(needle: str)
+    Prefix(text: str)
+    Replace(old: str, new: str)
+    Dedup
+    Number(start: int)
+    Use(name: str)
+
+
+def parse_stage(spec: str, number: int) -> Stage raise ConfigError:
+    prefix = f"ERROR line {number}: "
+    if not spec:
+        raise ConfigError(prefix + "invalid stage")
+    head, sep, rest = spec.partition(" ")
+    kind = head.rstrip(" \t") if not sep or not rest.strip(" \t") else head
+    invalid = prefix + f"invalid arguments for {kind}"
+    if kind == "trim" or kind == "lower" or kind == "dedup":
+        if rest.strip(" \t"):
+            raise ConfigError(invalid)
+        if kind == "trim":
+            return Stage.Trim
+        if kind == "lower":
+            return Stage.Lower
+        return Stage.Dedup
+    if kind == "number":
+        start = int(rest.strip(" \t")) or raise ConfigError(invalid)
+        return Stage.Number(start)
+    if kind == "replace":
+        old, arrow, new = rest.partition(" => ")
+        if not arrow or not old:
+            raise ConfigError(invalid)
+        return Stage.Replace(old, new)
+    if kind == "keep" or kind == "drop" or kind == "prefix":
+        if not rest:
+            raise ConfigError(invalid)
+        if kind == "keep":
+            return Stage.Keep(rest)
+        if kind == "drop":
+            return Stage.Drop(rest)
+        return Stage.Prefix(rest)
+    raise ConfigError(prefix + f"unknown stage {kind}")
+
+
+def ascii_lower(text: str) -> str:
+    rust:
+        text.to_ascii_lowercase()
+
+
+class Pipeline:
+    stages: list[Stage] = []
+
+    def run(self, data: list[str], named: dict[str, Pipeline]) -> list[str]:
+        lines = data
+        for stage in self.stages:
+            match stage:
+                case Stage.Trim:
+                    lines = [line.strip(" \t") for line in lines]
+                case Stage.Lower:
+                    lines = [ascii_lower(line) for line in lines]
+                case Stage.Keep(needle):
+                    lines = [line for line in lines if needle in line]
+                case Stage.Drop(needle):
+                    lines = [line for line in lines if needle not in line]
+                case Stage.Prefix(text):
+                    lines = [text + line for line in lines]
+                case Stage.Replace(old, new):
+                    lines = [line.replace(old, new) for line in lines]
+                case Stage.Dedup:
+                    unique: list[str] = []
+                    for line in lines:
+                        if not unique or unique[len(unique) - 1] != line:
+                            unique.append(line)
+                    lines = unique
+                case Stage.Number(start):
+                    numbered: list[str] = []
+                    for i, line in enumerate(lines):
+                        numbered.append(f"{start + i}: {line}")
+                    lines = numbered
+                case Stage.Use(name):
+                    lines = named[name].run(lines, named)
+        return lines
+
+
+def process(lines: list[str]) -> list[str] raise ConfigError:
+    split_at = 0
+    while split_at < len(lines) and lines[split_at] != "---":
+        split_at += 1
+    if split_at == len(lines):
+        raise ConfigError("ERROR: missing separator ---")
+    named: dict[str, Pipeline] = {}
+    primary = Pipeline()
+    current = primary
+    active = ""
+    for i in range(split_at):
+        line = lines[i].lstrip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        cmd = parts[0]
+        prefix = f"ERROR line {i + 1}: "
+        if cmd == "DEFINE":
+            if active:
+                raise ConfigError(prefix + "nested DEFINE not allowed")
+            if len(parts) != 2:
+                raise ConfigError(prefix + "invalid DEFINE")
+            active = parts[1]
+            if active in named:
+                raise ConfigError(prefix + f"duplicate pipeline {active}")
+            current = Pipeline()
+        elif cmd == "END":
+            if not active or len(parts) != 1:
+                raise ConfigError(prefix + "unexpected END")
+            named[active] = current
+            current = primary
+            active = ""
+        elif cmd == "USE":
+            if len(parts) != 2:
+                raise ConfigError(prefix + "invalid USE")
+            name = parts[1]
+            if name not in named:
+                raise ConfigError(prefix + f"unknown pipeline {name}")
+            current.stages.append(Stage.Use(name))
+        elif cmd == "STAGE":
+            spec = line[5:].lstrip(" \t")
+            stage = parse_stage(spec, i + 1) or raise
+            current.stages.append(stage)
+        else:
+            raise ConfigError(prefix + f"unknown directive {cmd}")
+    if active:
+        raise ConfigError(f"ERROR: unclosed DEFINE {active}")
+    return primary.run(lines[split_at + 1:], named)
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    try:
+        result = process(text.splitlines())
+    except ConfigError as error:
+        print(error.detail)
+        return
+    if not result:
+        print("(empty)")
+    for line in result:
+        print(line)

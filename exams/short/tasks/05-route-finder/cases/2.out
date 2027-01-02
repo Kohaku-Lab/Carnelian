@@ -1,0 +1,5 @@
+ROUTE S -> T: cost=5 path=S -> A -> T
+ROUTE S -> T: cost=5 path=S -> B -> T
+ROUTE S -> T: cost=5 path=S -> C -> D -> T
+ROUTE S -> T: cost=4 path=S -> B -> T
+ROUTE S -> T: cost=4 path=S -> B -> T

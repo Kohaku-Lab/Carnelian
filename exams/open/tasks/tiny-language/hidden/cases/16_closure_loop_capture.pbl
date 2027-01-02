@@ -1,0 +1,15 @@
+let fns = []
+let i = 0
+while i < 5 {
+    let captured = i * 10
+    push(fns, fn(x) { return captured + x })
+    i = i + 1
+}
+let out = []
+let j = 0
+while j < len(fns) {
+    let f = fns[j]
+    push(out, f(j))
+    j = j + 1
+}
+print(out)

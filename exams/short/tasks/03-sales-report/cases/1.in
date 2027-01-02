@@ -1,0 +1,11 @@
+{
+  "currency": "USD",
+  "orders": [
+    {"id": "O-101", "region": "north", "category": "books", "unit_price": 20.0, "quantity": 2, "status": "paid"},
+    {"id": "O-102", "region": "south", "category": "games", "unit_price": 50.0, "quantity": 1, "status": "paid"},
+    {"id": "O-103", "region": "north", "category": "books", "unit_price": 15.0, "quantity": 4, "status": "paid"},
+    {"id": "O-104", "region": "west", "category": "music", "unit_price": 12.5, "quantity": 4, "status": "paid"},
+    {"id": "O-105", "region": "south", "category": "books", "unit_price": 10.0, "quantity": 3, "status": "refunded"},
+    {"id": "O-106", "region": "west", "category": "games", "unit_price": 99.0, "quantity": 1, "status": "cancelled"}
+  ]
+}

@@ -1,0 +1,10 @@
+ROLLBACK batch-fail-freeze step 4 [AccountError/AccountFrozen]: account b is frozen
+BALANCE a: 5000 (active)
+BALANCE b: 1000 (active)
+ERROR [AccountError/AccountNotFound]: account temp not found
+COMMIT batch-ok: 2 ops
+BALANCE a: 3000 (active)
+BALANCE b: 3000 (frozen)
+ACCOUNT a: balance=3000 limit=4000 status=active
+ACCOUNT b: balance=3000 limit=2000 status=frozen
+ERRORS AccountError=2 TransactionError=0

@@ -2,6 +2,7 @@
 
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Enum, Union};
+use crate::layout::is_lower_type;
 
 /// Defines the union once and exposes it under each name used here.
 pub fn write(out: &mut Rust, one: &Enum, union: &Union, shown: bool) {
@@ -10,6 +11,11 @@ pub fn write(out: &mut Rust, one: &Enum, union: &Union, shown: bool) {
     if let Some(from) = &union.from {
         line(0, &format!("pub use {from}::{};", one.name));
     } else {
+        let mut names = one.variants.iter().map(|variant| &variant.name).chain([name]);
+        if names.any(|name| is_lower_type(name)) {
+            line(0, "#[allow(non_camel_case_types)]");
+        }
+
         line(0, &format!("#[derive({})]", one.can.join(", ")));
         line(0, &format!("pub enum {name} {{"));
         for variant in &one.variants {
@@ -36,6 +42,8 @@ pub fn write(out: &mut Rust, one: &Enum, union: &Union, shown: bool) {
 
     let local = if union.from.is_some() { &one.name } else { name };
     for alias in union.aliases.iter().chain([&one.name]).filter(|alias| *alias != local) {
+        // Whoever has the type need not use this name for it.
+        line(0, "#[allow(unused_imports)]");
         line(0, &format!("pub use self::{local} as {alias};"));
     }
     if one.is_shown {

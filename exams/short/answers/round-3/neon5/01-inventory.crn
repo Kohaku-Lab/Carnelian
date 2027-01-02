@@ -1,0 +1,139 @@
+"""Warehouse inventory manager reading commands from stdin."""
+
+from std.io import read_stdin
+
+
+class CommandError(Exception):
+    pass
+
+
+class Item:
+    sku: str
+    stock: int
+    threshold: int
+    reserved: int = 0
+
+    def available(self) -> int:
+        return self.stock - self.reserved
+
+
+class Warehouse:
+    items: dict[str, Item] = {}
+
+    def require_item(self, sku: str) -> Item raise CommandError:
+        item = self.items.get(sku)
+        if item is None:
+            raise CommandError(f"unknown sku {sku}")
+        return item
+
+    def execute(mutable self, parts: list[str]) raise CommandError:
+        cmd = parts[0]
+        match cmd:
+            case "ADD":
+                if len(parts) != 4:
+                    raise CommandError(f"invalid arguments for {cmd}")
+                sku = parts[1]
+                stock = int(parts[2]) or raise CommandError("invalid integer")
+                threshold = int(parts[3]) or raise CommandError("invalid integer")
+                if stock < 0 or threshold < 0:
+                    raise CommandError("invalid quantity")
+                if sku in self.items:
+                    raise CommandError(f"duplicate sku {sku}")
+                self.items[sku] = Item(sku, stock, threshold)
+
+            case "RESTOCK":
+                if len(parts) != 3:
+                    raise CommandError(f"invalid arguments for {cmd}")
+                sku = parts[1]
+                qty = int(parts[2]) or raise CommandError("invalid integer")
+                if qty <= 0:
+                    raise CommandError("invalid quantity")
+                item = self.require_item(sku) or raise
+                item.stock += qty
+
+            case "RESERVE":
+                if len(parts) != 3:
+                    raise CommandError(f"invalid arguments for {cmd}")
+                sku = parts[1]
+                qty = int(parts[2]) or raise CommandError("invalid integer")
+                if qty <= 0:
+                    raise CommandError("invalid quantity")
+                item = self.require_item(sku) or raise
+                if item.available() < qty:
+                    raise CommandError(f"insufficient available for {sku}")
+                item.reserved += qty
+
+            case "RELEASE":
+                if len(parts) != 3:
+                    raise CommandError(f"invalid arguments for {cmd}")
+                sku = parts[1]
+                qty = int(parts[2]) or raise CommandError("invalid integer")
+                if qty <= 0:
+                    raise CommandError("invalid quantity")
+                item = self.require_item(sku) or raise
+                if item.reserved < qty:
+                    raise CommandError(f"insufficient reserved for {sku}")
+                item.reserved -= qty
+
+            case "SHIP":
+                if len(parts) != 3:
+                    raise CommandError(f"invalid arguments for {cmd}")
+                sku = parts[1]
+                qty = int(parts[2]) or raise CommandError("invalid integer")
+                if qty <= 0:
+                    raise CommandError("invalid quantity")
+                item = self.require_item(sku) or raise
+                if item.reserved < qty:
+                    raise CommandError(f"insufficient reserved for {sku}")
+                item.stock -= qty
+                item.reserved -= qty
+
+            case "STATUS":
+                if len(parts) != 2:
+                    raise CommandError(f"invalid arguments for {cmd}")
+                item = self.require_item(parts[1]) or raise
+                print(f"{item.sku}: stock={item.stock} reserved={item.reserved} available={item.available()} threshold={item.threshold}")
+
+            case "LOW":
+                if len(parts) != 1:
+                    raise CommandError(f"invalid arguments for {cmd}")
+                low_items = [
+                    item
+                    for item in self.items.values()
+                    if item.available() <= item.threshold
+                ]
+                low_items.sort(key=lambda item: item.sku)
+                if not low_items:
+                    print("LOW NONE")
+                else:
+                    for item in low_items:
+                        print(f"LOW {item.sku} available={item.available()} threshold={item.threshold}")
+
+            case "SUMMARY":
+                if len(parts) != 1:
+                    raise CommandError(f"invalid arguments for {cmd}")
+                total_stock = 0
+                total_reserved = 0
+                total_available = 0
+                for item in self.items.values():
+                    total_stock += item.stock
+                    total_reserved += item.reserved
+                    total_available += item.available()
+                print(f"SUMMARY skus={len(self.items)} stock={total_stock} reserved={total_reserved} available={total_available}")
+
+            case _:
+                raise CommandError(f"unknown command {cmd}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    warehouse = Warehouse()
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        try:
+            warehouse.execute(parts)
+        except CommandError as error:
+            print(f"ERROR line {line_no}: {error.message}")

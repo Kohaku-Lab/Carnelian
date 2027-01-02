@@ -248,6 +248,8 @@ pub struct Field {
     pub local: String,
     /// Its name in the program.
     pub written: String,
+    /// The method by which other files read it, if it is private.
+    pub reader: String,
     pub ty: String,
     /// Whether this field's type is `Copy` in Rust.
     pub is_plain: bool,

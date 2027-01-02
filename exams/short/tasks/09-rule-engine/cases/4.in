@@ -1,0 +1,15 @@
+RULE ok 10 ping WHEN k == v THEN TAG matched
+RULE ok 5 ping WHEN k == v THEN TAG dup
+RULE bad_prio abc ping WHEN k == v THEN TAG x
+RULE bad_op 1 ping WHEN k ~= v THEN TAG x
+RULE bad_num 1 ping WHEN k > nope THEN TAG x
+RULE bad_act 1 ping WHEN k == v THEN DROP x
+RULE bad_score 1 ping WHEN k == v THEN SCORE NaN
+RULE bad_kw 1 ping IF k == v THEN TAG x
+DISABLE ghost
+ENABLE ghost
+REMOVE ghost
+EVENT E1 ping no_equals
+EVENT E2 ping =empty_key
+EVENT E3 ping k=v
+STATS

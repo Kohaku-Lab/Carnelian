@@ -1,0 +1,16 @@
+ERROR line 1 col 3: unknown statement
+ERROR line 2 col 5: expected identifier
+ERROR line 3 col 4: expected identifier
+ERROR line 4 col 8: expected '='
+ERROR line 5 col 9: expected expression
+ERROR line 6 col 10: unexpected character '@'
+ERROR line 7 col 12: expected ')'
+ERROR line 8 col 11: unexpected token ')'
+ERROR line 9 col 10: expected expression
+ERROR line 10 col 14: expected expression
+ERROR line 11 col 11: undefined variable 'missing_var'
+kept = 99
+ERROR line 13 col 15: division by zero
+99
+ERROR line 15 col 9: division by zero
+ERROR line 16 col 11: unexpected character '='

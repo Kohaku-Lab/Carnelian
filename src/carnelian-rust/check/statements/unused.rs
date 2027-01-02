@@ -41,8 +41,9 @@ impl Checker {
 
         let before = self.found.len();
         let outer = self.discarded.replace(Self::direct_call(written));
+        let around = self.alone.replace(written.span);
         let checked = self.value(written);
-        self.discarded = outer;
+        (self.discarded, self.alone) = (outer, around);
 
         if self.found.len() == before && !matches!(checked.ty, Type::None | Type::Broken) {
             if checked.does_something() {
@@ -51,7 +52,9 @@ impl Checker {
                 self.found.push(self.unused(&checked, written));
             }
         }
-        vec![StmtKind::Value(checked)]
+
+        let after = self.never_comes_back(&checked).then_some(StmtKind::Exited);
+        [StmtKind::Value(checked)].into_iter().chain(after).collect()
     }
 
     /// Show the most likely change first, then the explicit way to discard a result.

@@ -185,7 +185,7 @@ impl<'a> Builder<'a> {
 
     /// Where a line goes that leaves: through the end of each block on the way, and then there.
     fn leave(&mut self, to: Way) -> Vec<usize> {
-        if matches!(to, Way::Stop | Way::Never) {
+        if matches!(to, Way::Stop | Way::Never | Way::Ended) {
             return Vec::new();
         }
         let leads = |one: &Around| one.ways.iter().find(|(way, _)| *way == to).cloned();

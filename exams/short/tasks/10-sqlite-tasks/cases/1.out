@@ -1,0 +1,16 @@
+LIST backend:
+  BE-1 [P1] (in_progress) bob: Fix auth token expiry
+  BE-3 [P1] (open) alice: Write migration script
+  BE-2 [P2] (open) alice: Add rate limiter
+LIST frontend:
+  FE-1 [P3] (done) alice: Build settings page
+LIST empty_proj: NONE
+ASSIGNEE alice:
+  BE-3 (backend) [P1] (open): Write migration script
+  BE-2 (backend) [P2] (open): Add rate limiter
+ASSIGNEE bob:
+  BE-1 (backend) [P1] (in_progress): Fix auth token expiry
+SUMMARY:
+  backend: open=2 in_progress=1 done=0 total=3
+  empty_proj: open=0 in_progress=0 done=0 total=0
+  frontend: open=0 in_progress=0 done=1 total=1

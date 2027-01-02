@@ -1,0 +1,36 @@
+{
+  "command": "search",
+  "total_matched": 3,
+  "records": [
+    {
+      "timestamp": "2026-03-15T08:10:05.500Z",
+      "level": "ERROR",
+      "service": "billing",
+      "req": "r002",
+      "user": "bob",
+      "status": 503,
+      "latency_ms": 1240,
+      "msg": "upstream \"stripe\" timeout"
+    },
+    {
+      "timestamp": "2026-03-15T08:45:10.123Z",
+      "level": "ERROR",
+      "service": "billing",
+      "req": "r004",
+      "user": "bob",
+      "status": 503,
+      "latency_ms": 860,
+      "msg": "upstream \"stripe\" timeout"
+    },
+    {
+      "timestamp": "2026-03-15T09:25:00.000Z",
+      "level": "ERROR",
+      "service": "auth",
+      "req": "r008",
+      "user": "eve",
+      "status": 401,
+      "latency_ms": 9,
+      "msg": "invalid signature"
+    }
+  ]
+}

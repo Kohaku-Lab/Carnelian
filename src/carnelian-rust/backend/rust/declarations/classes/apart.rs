@@ -2,7 +2,7 @@
 
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Enum, Struct};
-use crate::layout::copy_name;
+use crate::layout::{allow_names, allow_type, copy_name, implementing};
 use crate::source::Span;
 
 /// Writes how an object is copied with everything in it.
@@ -10,7 +10,8 @@ pub fn of_class(out: &mut Rust, one: &Struct) {
     let (name, args) = (&one.data, &one.abilities.args);
     let generics = one.abilities.generics.replace(": Clone", ": Clone + carnelian_std::Apart");
     let mut line = |deep, text: &str| out.line(deep, text, Some(one.span));
-    line(0, &format!("\nimpl{generics} carnelian_std::Apart for {name}{args} {{"));
+    let of = format!("carnelian_std::Apart for {name}{args} {{");
+    line(0, &format!("\n{}", implementing(&generics, &of)));
 
     let open = args.trim_matches(['<', '>']).split(", ").filter(|one| !one.is_empty());
     let open: Vec<String> = open.map(|one| format!("{one}::GOES_ROUND")).collect();
@@ -146,19 +147,19 @@ pub fn of_enum(out: &mut Rust, one: &Enum) {
 pub fn of_any(out: &mut Rust, name: &str, word: &str, span: Span) {
     // An object may have several such traits.
     let method = copy_name(name);
-    let allow =
-        if crate::layout::is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
+    let (allow, says) = (allow_type(name), allow_names([method.as_str()]));
+    let inside = says.replace('\n', "\n    ");
 
     let text = format!(
         "\
 /// An independent copy of any `{name}`.
 {allow}{word}trait {name}Apart {{
     /// The copy, as a part of a larger one.
-    fn {method}(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn {name}>;
+    {inside}fn {method}(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn {name}>;
 }}
 
 impl<T: {name} + carnelian_std::Apart> {name}Apart for T {{
-    fn {method}(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn {name}> {{
+    {inside}fn {method}(&self, copies: &mut carnelian_std::Copies) -> std::rc::Rc<dyn {name}> {{
         std::rc::Rc::new(carnelian_std::Apart::apart_in(self, copies))
     }}
 }}

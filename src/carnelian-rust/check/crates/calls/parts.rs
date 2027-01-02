@@ -240,3 +240,8 @@ fn whole(call: &RustCall) -> Option<&Expr> {
         _ => Some(of),
     }
 }
+
+/// Whether a value is a part of something, to be changed on this line.
+pub(super) fn gives_part(value: &Expr) -> bool {
+    matches!(&value.kind, ExprKind::Rust(call) if call.gives_part())
+}

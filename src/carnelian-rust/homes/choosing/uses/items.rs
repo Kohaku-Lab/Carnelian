@@ -32,7 +32,8 @@ impl Uses {
 pub(super) fn take_fresh(body: &Body, wants: &mut [(Slot, Want)]) {
     for (slot, want) in wants {
         let kept = &body.slots[*slot];
-        let is_for_one = kept.is_own && kept.given.is_none() && kept.name.is_none();
+        let fresh = kept.name.is_none() || kept.kind == crate::steps::Kind::Packed;
+        let is_for_one = kept.is_own && kept.given.is_none() && fresh;
         if is_for_one && matches!(want, Want::Use(Use::Keep | Use::Reuse)) {
             *want = Want::Use(Use::Take);
         }

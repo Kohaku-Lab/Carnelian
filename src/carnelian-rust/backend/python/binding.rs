@@ -159,10 +159,8 @@ fn add_to(out: &mut Rust, one: &Binding) {
     one.enums.iter().for_each(|one| add_enum(out, one));
 
     for function in &one.functions {
-        let line = format!(
-            "module.add_function(pyo3::wrap_pyfunction!(call_{}, module)?)?;",
-            function.name
-        );
+        let line =
+            format!("module.add_function(pyo3::wrap_pyfunction!({}, module)?)?;", function.wrapper);
         out.line(2, &line, Some(function.span));
     }
 

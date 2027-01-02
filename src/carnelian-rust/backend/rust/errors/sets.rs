@@ -4,11 +4,13 @@ use crate::backend::rust::declarations::public;
 use crate::backend::rust::errors::history;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{ErrorSet, Module};
+use crate::layout::{allow_type, is_lower_type};
 
 /// Writes a type that is one of several errors.
 pub fn error_set(out: &mut Rust, one: &ErrorSet, module: &Module) {
     let (name, origin) = (&one.name, Some(one.span));
     for alias in &one.aliases {
+        out.attribute(0, allow_type(alias), origin);
         out.line(0, &format!("pub type {alias} = {name};"), origin);
     }
     let each = |form: &dyn Fn(&str, &str) -> String| -> String {
@@ -21,10 +23,12 @@ pub fn error_set(out: &mut Rust, one: &ErrorSet, module: &Module) {
     let sources =
         each(&|error, _| format!("            {name}::{error}(error) => error.source(),\n"));
 
+    let others = one.errors.iter().map(|(error, _)| error).find(|error| is_lower_type(error));
+    let allow = allow_type(others.unwrap_or(name));
     let text = format!(
         "\
 #[derive(Debug)]
-{}enum {name} {{
+{allow}{}enum {name} {{
 {cases}}}
 
 impl std::fmt::Display for {name} {{

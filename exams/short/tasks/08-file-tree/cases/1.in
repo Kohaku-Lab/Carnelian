@@ -1,0 +1,14 @@
+MKDIR /src
+MKDIR /docs
+CREATE /src/main.py 240
+CREATE /src/util.py 120
+CREATE /docs/readme.md 80
+MKDIR /src/sub
+CREATE /src/sub/helper.py 60
+TREE /
+RESIZE /src/util.py 180
+RENAME /docs/readme.md guide.md
+MV /src/sub /docs
+TREE /
+FIND / .py
+FIND / missing

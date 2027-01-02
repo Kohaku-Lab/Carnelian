@@ -39,6 +39,7 @@ impl Checker {
             temporary: None,
             borrows: Vec::new(),
             must_use: None,
+            exits: false,
         };
         let kind = ExprKind::Rust(Box::new(call));
         Some(Box::new(Expr { kind, ty: param.ty.clone(), span }))

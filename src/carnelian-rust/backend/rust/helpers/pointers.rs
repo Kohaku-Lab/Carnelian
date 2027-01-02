@@ -70,7 +70,9 @@ pub fn definitions(
 
     let mut all = Vec::new();
     if !of_things.is_empty() {
-        let names: Vec<&str> = of_things.iter().map(|(name, _)| *name).collect();
+        let is_said = |name: &str| says(text, "crn::", name) || is_in_helper(name);
+        let names = of_things.iter().map(|(name, _)| *name).filter(|name| is_said(name));
+        let names: Vec<&str> = names.collect();
         all.push(either("carnelian_std::shared", &format!("::{{{}}}", names.join(", "))));
     }
     if !of_wholes.is_empty() {

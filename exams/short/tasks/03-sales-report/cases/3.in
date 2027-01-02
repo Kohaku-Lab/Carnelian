@@ -1,0 +1,7 @@
+{
+  "currency": "JPY",
+  "orders": [
+    {"id": "J1", "region": "east", "category": "tea", "unit_price": 500, "quantity": 2, "status": "refunded"},
+    {"id": "J2", "region": "east", "category": "tea", "unit_price": 300, "quantity": 1, "status": "cancelled"}
+  ]
+}

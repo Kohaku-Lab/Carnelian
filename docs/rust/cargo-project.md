@@ -32,7 +32,9 @@ Where one file uses two folders, include both of them: they may share types, whi
 Call `carnelian_tracebacks::install();` at the start of `main` so stops in `.crn` code print Carnelian tracebacks while pure Rust panics keep Rust's own hook.
 
 `carnelian-std` supplies ordered dicts and sets. Its optional features provide services such as `random`.
-Programs that keep data in place with [`own`](types.md#shared-lent-or-handed-over) need `features = ["own"]`.
+Programs that keep one value inside of another with [`own`](types.md#shared-lent-or-handed-over), such as a
+`list[own Player]` or a field `own Player`, need `features = ["own"]`. A parameter or a result such as `own list[str]`
+does not. The build says so if the feature is missing.
 For `bigint`, add `features = ["bigint"]` to that dependency. `carnelian_std::bigint::BigInt` holds small signed
 integers inline. Use `.into()` in either direction for an owned `num_bigint::BigInt`. For a function taking
 `&num_bigint::BigInt`, pass `&n.to_num()`; this borrows a large number and converts a small one to a temporary.

@@ -169,6 +169,7 @@ impl Checker {
         let kind = ExprKind::Rust(Box::new(RustCall {
             is_async: false,
             must_use: None,
+            exits: false,
             name: RustName::OfFile(what),
             receiver: Some(Receiver::UsesUp),
             of: Some(of),

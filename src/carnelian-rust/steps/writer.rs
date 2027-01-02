@@ -31,14 +31,14 @@ pub fn for_views(function: &Function, cells: bool) -> Result<Body, Vec<Missing>>
     writer.shared.calls.clone_from(&function.worker_calls);
     writer.late.clone_from(&function.late);
     writer.rebound = super::closures::rebound(function);
-    writer.gives_own = own_result(&function.gives_own);
+    writer.gives_own = own_result(&function.gives_own).filter(|_| function.packed.is_empty());
     (writer.own_fields, writer.parents) = (function.own_fields.clone(), function.parents.clone());
     let lines = writer.block(|writer| writer.lines(&function.body));
 
     if !writer.missing.is_empty() {
         return Err(writer.missing);
     }
-    let mut body = Body { slots: writer.slots, lines };
+    let mut body = super::delivery::prepare(function, writer.slots, lines);
     super::done::let_go(&mut body);
     super::done::number(&mut body.lines, 0);
     Ok(body)

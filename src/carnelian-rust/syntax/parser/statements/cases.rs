@@ -28,12 +28,12 @@ impl Parser {
 
         let arms = self.lines(|parser| {
             let (case, guard) = parser.case_line()?;
-            Ok(Arm { case, guard, body: parser.block("`case`")? })
+            Ok(Arm { case, guard, body: parser.block("`case`")?, gives: false })
         });
-        Ok(StmtKind::Match { subject, arms, is_value: false })
+        Ok(StmtKind::Match { subject, arms, taker: None })
     }
 
-    /// Reads a `match` whose cases each have a value, which `takes` makes a line of.
+    /// Reads a `match` whose cases each have a value, which `takes` makes a line of, or leave.
     pub fn case_values(&mut self, takes: impl Fn(Expr) -> StmtKind) -> Parsed<StmtKind> {
         self.step();
         let subject = self.values()?;
@@ -41,19 +41,60 @@ impl Parser {
 
         let arms = self.lines(|parser| {
             let (case, guard) = parser.case_line()?;
-            parser.need(":", "after the case")?;
-            if parser.here().kind == Kind::Newline {
-                let message = "a value is missing behind the case";
-                let wrong = Diagnostic::new(Wrong::Syntax, parser.behind(), message);
-                return parser.fail(wrong.or("write it on the same line", "case 1: \"one\""));
-            }
-
-            let value = parser.value()?;
-            parser.end_line()?;
-            let span = value.span;
-            Ok(Arm { case, guard, body: vec![Stmt { kind: takes(value), span }] })
+            let (line, gives) = parser.outcome(&takes)?;
+            Ok(Arm { case, guard, body: vec![line], gives })
         });
-        Ok(StmtKind::Match { subject, arms, is_value: true })
+
+        let nothing = Expr { kind: ExprKind::None, span: subject.span };
+        Ok(StmtKind::Match { subject, arms, taker: Some(Box::new(takes(nothing))) })
+    }
+
+    /// Reads what one case gives, or how it leaves, behind its `:` or alone on the line below. Says whether it gives.
+    fn outcome(&mut self, takes: &impl Fn(Expr) -> StmtKind) -> Parsed<(Stmt, bool)> {
+        self.need(":", "after the case")?;
+        if self.here().kind != Kind::Newline {
+            return self.value_or_way(takes);
+        }
+
+        let colon = self.behind();
+        self.end_line()?;
+        if self.here().kind != Kind::Indent {
+            let message = "a value is missing behind the case";
+            let wrong = Diagnostic::new(Wrong::Syntax, colon, message);
+            return self.fail(wrong.or("write it on the same line", "case 1: \"one\""));
+        }
+
+        let below = self.at;
+        let line = self.only_line(takes);
+        if line.is_err() {
+            self.at = below;
+        }
+        line
+    }
+
+    /// Reads the one line below a case.
+    fn only_line(&mut self, takes: &impl Fn(Expr) -> StmtKind) -> Parsed<(Stmt, bool)> {
+        self.step();
+        let line = self.value_or_way(takes)?;
+        if self.eat(&Kind::Dedent) {
+            return Ok(line);
+        }
+
+        let message = "a case gives one value, and has one line for it";
+        let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+        self.fail(wrong.or("work it out in a function", "case 1: name(...)"))
+    }
+
+    /// Reads a value up to the end of the line, or a line that goes away from here.
+    fn value_or_way(&mut self, takes: &impl Fn(Expr) -> StmtKind) -> Parsed<(Stmt, bool)> {
+        if ["raise", "return", "continue", "break"].iter().any(|word| self.is_word(word)) {
+            return Ok((self.line()?, false));
+        }
+
+        let value = self.value()?;
+        self.end_line()?;
+        let span = value.span;
+        Ok((Stmt { kind: takes(value), span }, true))
     }
 
     /// Reads `case ... if ...`, up to its `:`.

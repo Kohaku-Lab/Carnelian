@@ -139,6 +139,7 @@ fn rust_call(path: String, args: Vec<Expr>, sig: Primitive) -> (ExprKind, Type) 
         temporary: None,
         is_async: false,
         must_use: None,
+        exits: false,
     };
     (ExprKind::Rust(Box::new(call)), ty)
 }

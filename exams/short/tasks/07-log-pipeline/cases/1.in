@@ -1,0 +1,21 @@
+# Normalize and filter error logs
+DEFINE normalize
+  STAGE trim
+  STAGE lower
+  STAGE replace err => error
+END
+
+USE normalize
+STAGE keep error
+STAGE drop debug
+STAGE dedup
+STAGE prefix [ALERT] 
+STAGE number 1
+---
+  ERR: disk full  
+  err: disk full
+  DEBUG: err ignored
+  INFO: started
+  ERR: timeout  
+  ERR: timeout
+  ERR: disk full

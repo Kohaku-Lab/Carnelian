@@ -1,0 +1,147 @@
+from std.io import read_stdin
+from std.math import trunc_div
+from std.regex import find, find_iter
+
+
+IDENT = "[A-Za-z_][A-Za-z0-9_]*"
+PRIORITY = {"+": 1, "-": 1, "*": 2, "/": 2, "%": 2}
+
+
+class Problem(Exception):
+    column: int
+    reason: str
+
+
+class Token:
+    text: str
+    column: int
+
+
+enum Expr:
+    Number(value: int)
+    Variable(name: str, column: int)
+    Binary(op: str, column: int, left: Expr, right: Expr)
+
+
+def tokenize(text: str, start: int) -> list[Token] raise Problem:
+    tokens: list[Token] = []
+    column = start
+    for part in find_iter(IDENT + "|[0-9]+|[ \t]+|.", text):
+        word = part.text
+        first = word[0]
+        if first not in " \t":
+            if not first.isalnum() and first not in "_+-*/%()":
+                raise Problem(column, f"unexpected character '{first}'")
+            if not first.isascii():
+                raise Problem(column, f"unexpected character '{first}'")
+            tokens.append(Token(word, column))
+        column += len(word)
+    tokens.append(Token("", column))
+    return tokens
+
+
+class Parser:
+    tokens: list[Token]
+    pos: int = 0
+
+    def peek(self) -> Token:
+        return self.tokens[self.pos]
+
+    def unary(mutable self) -> Expr raise Problem:
+        token = self.peek()
+        word = token.text
+        if not word or word == ")" or word in "*/%":
+            raise Problem(token.column, "expected expression")
+        self.pos += 1
+        if word == "(":
+            inner = self.expression(1) or raise
+            if self.peek().text != ")":
+                raise Problem(self.peek().column, "expected ')'")
+            self.pos += 1
+            return inner
+        if word == "+":
+            return self.unary() or raise
+        if word == "-":
+            operand = self.unary() or raise
+            return Expr.Binary("-", token.column, Expr.Number(0), operand)
+        if word[0].isdigit():
+            return Expr.Number(int(word) or stop)
+        return Expr.Variable(word, token.column)
+
+    def expression(mutable self, minimum: int) -> Expr raise Problem:
+        left = self.unary() or raise
+        while PRIORITY.get(self.peek().text, 0) >= minimum:
+            op = self.peek()
+            self.pos += 1
+            right = self.expression(PRIORITY[op.text] + 1) or raise
+            left = Expr.Binary(op.text, op.column, left, right)
+        return left
+
+
+def evaluate(expr: Expr, variables: dict[str, int]) -> int raise Problem:
+    match expr:
+        case Expr.Number(value):
+            return value
+        case Expr.Variable(name, column):
+            if name not in variables:
+                raise Problem(column, f"undefined variable '{name}'")
+            return variables[name]
+        case Expr.Binary(op, column, left, right):
+            a = evaluate(left, variables) or raise
+            b = evaluate(right, variables) or raise
+            if op == "+":
+                return a + b
+            if op == "-":
+                return a - b
+            if op == "*":
+                return a * b
+            if b == 0:
+                raise Problem(column, "division by zero")
+            quotient = trunc_div(a, b)
+            return quotient if op == "/" else a - quotient * b
+
+
+def statement(line: str, mutable variables: dict[str, int]) raise Problem:
+    rest = line.lstrip(" \t")
+    if not rest or rest.startswith("#"):
+        return
+    keyword = find("^[^ \t]+", rest)
+    assert keyword is not None
+    name = ""
+    if keyword.text == "SET":
+        rest = rest[3:].lstrip(" \t")
+        ident = find("^" + IDENT, rest)
+        if ident is None:
+            raise Problem(len(line) - len(rest) + 1, "expected identifier")
+        name = ident.text
+        rest = rest[len(name):].lstrip(" \t")
+        if not rest.startswith("="):
+            raise Problem(len(line) - len(rest) + 1, "expected '='")
+        rest = rest[1:]
+    elif keyword.text == "EVAL":
+        rest = rest[4:]
+    else:
+        raise Problem(len(line) - len(rest) + 1, "unknown statement")
+
+    tokens = tokenize(rest, len(line) - len(rest) + 1) or raise
+    parser = Parser(tokens)
+    tree = parser.expression(1) or raise
+    extra = parser.peek()
+    if extra.text:
+        raise Problem(extra.column, f"unexpected token '{extra.text}'")
+    result = evaluate(tree, variables) or raise
+    if name:
+        variables[name] = result
+        print(name, "=", result)
+    else:
+        print(result)
+
+
+def main() raise IoError:
+    variables: dict[str, int] = {}
+    text = read_stdin() or raise
+    for number, line in enumerate(text.split("\n"), start=1):
+        try:
+            statement(line, variables)
+        except Problem as error:
+            print(f"ERROR line {number} col {error.column}: {error.reason}")

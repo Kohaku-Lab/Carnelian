@@ -1,0 +1,15 @@
+ERROR [AccountError/DuplicateAccount]: account a already exists
+ERROR [TransactionError/InvalidAmount]: initial balance cannot be negative
+ERROR [TransactionError/InvalidAmount]: limit must be positive
+ERROR [TransactionError/InvalidAmount]: amount must be positive
+ERROR [AccountError/AccountNotFound]: account missing not found
+ERROR [TransactionError/InvalidAmount]: cannot transfer to same account
+ERROR [AccountError/AccountNotFound]: account missing not found
+ERROR [AccountError/AccountFrozen]: account b is frozen
+ERROR [AccountError/AccountFrozen]: account b is frozen
+ERROR [TransactionError/LimitExceeded]: amount 600 exceeds limit 500 for a
+ERROR [TransactionError/InsufficientFunds]: account b has 500, needs 700
+ROLLBACK batch-limit step 2 [TransactionError/LimitExceeded]: amount 501 exceeds limit 500 for a
+ACCOUNT a: balance=1000 limit=500 status=active
+ACCOUNT b: balance=500 limit=1000 status=active
+ERRORS AccountError=5 TransactionError=7

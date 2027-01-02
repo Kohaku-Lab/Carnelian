@@ -1,0 +1,7 @@
+fn add(a, b) {
+    return a + b
+}
+let r = add(1, 2)
+# too many arguments on line 6
+let bad = add(1, 2, 3)
+print(r, bad)

@@ -1,0 +1,43 @@
+"""Entry point for logpulse CLI."""
+
+from std.env import args, exit_now
+from std.io import eprint
+from .cli import parse_args
+from .report import render_report
+from .scanner import scan_paths
+from .types import InputError, StrictError, UsageError
+
+
+def run_cli(argv: list[str]) -> str | None raise UsageError, InputError, StrictError:
+    config = parse_args(argv) or raise
+    if config is None:
+        return None
+
+    scan = scan_paths(config.paths, config.filters) or raise
+    if config.strict and scan.malformed_lines > 0:
+        first_path = scan.first_malformed_path
+        loc = f"{first_path}:{scan.first_malformed_line}" if first_path is not None else "unknown:0"
+        raise StrictError(
+            f"strict mode: found {scan.malformed_lines} malformed line(s), first at {loc}"
+        )
+
+    return render_report(config, scan) or raise
+
+
+def main():
+    try:
+        output = run_cli(args())
+    except InputError as err:
+        eprint(f"error: {err}")
+        exit_now(1)
+        return
+    except UsageError as err:
+        eprint(f"error: {err}")
+        exit_now(2)
+        return
+    except StrictError as err:
+        eprint(f"error: {err}")
+        exit_now(3)
+        return
+    if output is not None:
+        print(output)

@@ -59,6 +59,8 @@ pub struct Head {
     pub only_wraps: bool,
     /// Whether it is a test, which is only there when tests run.
     pub is_test: bool,
+    /// Whether a call of it never comes back.
+    pub exits: bool,
     /// Whether it is a class that can be raised.
     pub is_error: bool,
     /// The error of Python that it is a kind of by itself.
@@ -203,6 +205,8 @@ pub struct Checker {
     pub other_arms: Vec<std::ops::Range<usize>>,
     pub line: usize,
     pub discarded: Option<Span>,
+    /// The call that may never come back, as nothing takes its value.
+    pub alone: Option<Span>,
     pub walked_call: Option<Span>,
     /// Every name that the function looks at.
     pub mentions: Vec<Mention>,

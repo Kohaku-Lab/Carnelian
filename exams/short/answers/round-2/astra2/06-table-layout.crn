@@ -1,0 +1,128 @@
+from std.io import read_stdin
+
+
+class InvalidTable(Exception):
+    diagnostic: str
+
+
+enum Align:
+    Left
+    Right
+    Center
+
+
+ALIGNMENTS = {"left": Align.Left, "right": Align.Right, "center": Align.Center}
+
+
+def wrap(text: str, limit: int) -> list[str]:
+    lines: list[str] = []
+    current = ""
+    for word in text.split(" "):
+        if not word:
+            continue
+        if current and len(current) + 1 + len(word) <= limit:
+            current += " " + word
+            continue
+        if current:
+            lines.append(current)
+        if len(word) > limit:
+            chars = list(word)
+            start = 0
+            while len(chars) - start > limit:
+                lines.append("".join(chars[start:start + limit]))
+                start += limit
+            current = "".join(chars[start:])
+        else:
+            current = word
+    lines.append(current)
+    return lines
+
+
+class Column:
+    title: str
+    align: Align
+    limit: int
+    width: int = 1
+
+    def measure(mutable self, text: str) -> list[str]:
+        lines = wrap(text, self.limit)
+        for line in lines:
+            self.width = max(self.width, len(line))
+        return lines
+
+    def pad(self, text: str) -> str:
+        space = self.width - len(text)
+        match self.align:
+            case Align.Left:
+                return text + " " * space
+            case Align.Right:
+                return " " * space + text
+            case Align.Center:
+                left = space // 2
+                return " " * left + text + " " * (space - left)
+
+
+def parse_column(spec: str, index: int) -> Column raise InvalidTable:
+    parts = spec.split(":")
+    if len(parts) != 3 or not parts[0].strip():
+        raise InvalidTable(f"ERROR: invalid header spec at column {index}")
+    title, align, width = parts
+    if align not in ALIGNMENTS:
+        raise InvalidTable(f"ERROR: invalid alignment at column {index}")
+    limit = int(width) fallback 0
+    if limit < 1:
+        raise InvalidTable(f"ERROR: invalid width at column {index}")
+    return Column(title, ALIGNMENTS[align], limit)
+
+
+class Table:
+    columns: list[Column]
+    rows: list[list[list[str]]] = []
+
+    def add(mutable self, cells: list[str], number: int) raise InvalidTable:
+        if len(cells) != len(self.columns):
+            raise InvalidTable(f"ERROR line {number}: expected {len(self.columns)} columns, got {len(cells)}")
+        row: list[list[str]] = []
+        for index, column in enumerate(self.columns):
+            row.append(column.measure(cells[index]))
+        self.rows.append(row)
+
+    def border(self, ch: str) -> str:
+        return "+" + "+".join([ch * (column.width + 2) for column in self.columns]) + "+"
+
+    def show(self):
+        border = self.border("-")
+        print(border)
+        for number, row in enumerate(self.rows):
+            height = max(len(cell) for cell in row)
+            for i in range(height):
+                parts: list[str] = []
+                for index, cell in enumerate(row):
+                    line = cell[i] if i < len(cell) else ""
+                    parts.append(self.columns[index].pad(line))
+                print("| " + " | ".join(parts) + " |")
+            print(self.border("=") if number == 0 else border)
+
+
+def layout(text: str) raise InvalidTable:
+    if not text:
+        raise InvalidTable("ERROR: empty input")
+    lines = text.split("\n")
+    if lines[-1] == "":
+        _ = lines.pop()
+    columns: list[Column] = []
+    for index, spec in enumerate(lines[0].split("\t"), start=1):
+        columns.append(parse_column(spec, index) or raise)
+    table = Table(columns)
+    table.add([col.title for col in columns], 1) or raise
+    for number, line in enumerate(lines[1:], start=2):
+        table.add(line.split("\t"), number) or raise
+    table.show()
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    try:
+        layout(text)
+    except InvalidTable as error:
+        print(error.diagnostic)

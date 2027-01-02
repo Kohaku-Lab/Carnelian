@@ -1,0 +1,285 @@
+"""Composable log transformation pipeline using a Stage trait and named sub-pipelines."""
+
+from std.io import read_stdin
+
+
+class PipelineError(Exception):
+    message: str
+
+    def __str__(self) -> str:
+        return self.message
+
+
+ASCII_LOWER: dict[str, str] = {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d",
+    "E": "e",
+    "F": "f",
+    "G": "g",
+    "H": "h",
+    "I": "i",
+    "J": "j",
+    "K": "k",
+    "L": "l",
+    "M": "m",
+    "N": "n",
+    "O": "o",
+    "P": "p",
+    "Q": "q",
+    "R": "r",
+    "S": "s",
+    "T": "t",
+    "U": "u",
+    "V": "v",
+    "W": "w",
+    "X": "x",
+    "Y": "y",
+    "Z": "z",
+}
+
+
+def ascii_lower(text: str) -> str:
+    out: list[str] = []
+    for ch in text:
+        mapped = ASCII_LOWER.get(ch)
+        if mapped is not None:
+            out.append(mapped)
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+trait Stage:
+    def apply(self, lines: list[str]) -> list[str]
+
+
+class TrimStage(Stage):
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line.strip(" \t") for line in lines]
+
+
+class LowerStage(Stage):
+    def apply(self, lines: list[str]) -> list[str]:
+        return [ascii_lower(line) for line in lines]
+
+
+class KeepStage(Stage):
+    needle: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line for line in lines if self.needle in line]
+
+
+class DropStage(Stage):
+    needle: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line for line in lines if self.needle not in line]
+
+
+class PrefixStage(Stage):
+    text: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [self.text + line for line in lines]
+
+
+class ReplaceStage(Stage):
+    old: str
+    new: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line.replace(self.old, self.new) for line in lines]
+
+
+class DedupStage(Stage):
+    def apply(self, lines: list[str]) -> list[str]:
+        result: list[str] = []
+        for line in lines:
+            if not result or result[-1] != line:
+                result.append(line)
+        return result
+
+
+class NumberStage(Stage):
+    start: int
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [f"{self.start + idx}: {line}" for idx, line in enumerate(lines)]
+
+
+class CompositeStage(Stage):
+    stages: list[any Stage]
+
+    def apply(self, lines: list[str]) -> list[str]:
+        current = lines
+        for stage in self.stages:
+            current = stage.apply(current)
+        return current
+
+
+def split_directive(body: str) -> tuple[str, str]:
+    chars = list(body)
+    pos = 0
+    n = len(chars)
+    while pos < n and chars[pos] != " " and chars[pos] != "\t":
+        pos += 1
+    word = "".join(chars[:pos])
+    rest = "".join(chars[pos:])
+    return (word, rest)
+
+
+def check_no_args(line_no: int, kind: str, rest: str | None) raise PipelineError:
+    if rest is not None and rest.strip(" \t") != "":
+        raise PipelineError(f"ERROR line {line_no}: invalid arguments for {kind}")
+
+
+def parse_stage(line_no: int, raw_after_stage: str) -> any Stage raise PipelineError:
+    spec = raw_after_stage.lstrip(" \t")
+    if spec == "":
+        raise PipelineError(f"ERROR line {line_no}: invalid stage")
+
+    space_idx = spec.find(" ")
+    kind = ""
+    rest: str | None = None
+    if space_idx == -1:
+        kind = spec.rstrip(" \t")
+    else:
+        kind = spec[:space_idx]
+        rest = spec[space_idx + 1:]
+
+    match kind:
+        case "trim":
+            check_no_args(line_no, kind, rest) or raise
+            return TrimStage()
+        case "lower":
+            check_no_args(line_no, kind, rest) or raise
+            return LowerStage()
+        case "dedup":
+            check_no_args(line_no, kind, rest) or raise
+            return DedupStage()
+        case "keep":
+            if rest is None or rest == "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for keep")
+            return KeepStage(rest)
+        case "drop":
+            if rest is None or rest == "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for drop")
+            return DropStage(rest)
+        case "prefix":
+            if rest is None or rest == "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for prefix")
+            return PrefixStage(rest)
+        case "replace":
+            if rest is None:
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for replace")
+            old, sep, new = rest.partition(" => ")
+            if sep == "" or old == "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for replace")
+            return ReplaceStage(old, new)
+        case "number":
+            if rest is None:
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for number")
+            trimmed = rest.strip(" \t")
+            if trimmed == "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for number")
+            try:
+                start = int(trimmed)
+            except ParseError as error:
+                raise PipelineError(
+                    f"ERROR line {line_no}: invalid arguments for number"
+                ) from error
+            return NumberStage(start)
+        case _:
+            raise PipelineError(f"ERROR line {line_no}: unknown stage {kind}")
+
+
+def build_pipeline(config_lines: list[str]) -> CompositeStage raise PipelineError:
+    main_stages: list[any Stage] = []
+    defined: dict[str, any Stage] = {}
+    active_name: str | None = None
+    active_stages: list[any Stage] = []
+
+    for line_no, line in enumerate(config_lines, start=1):
+        body = line.lstrip(" \t")
+        if body.strip() == "" or body.startswith("#"):
+            continue
+
+        word, after = split_directive(body)
+        match word:
+            case "DEFINE":
+                if active_name is not None:
+                    raise PipelineError(f"ERROR line {line_no}: nested DEFINE not allowed")
+                tokens = after.split()
+                if len(tokens) != 1:
+                    raise PipelineError(f"ERROR line {line_no}: invalid DEFINE")
+                name = tokens[0]
+                if name in defined:
+                    raise PipelineError(f"ERROR line {line_no}: duplicate pipeline {name}")
+                active_name = name
+                active_stages = []
+            case "END":
+                tokens = after.split()
+                if active_name is None or len(tokens) != 0:
+                    raise PipelineError(f"ERROR line {line_no}: unexpected END")
+                defined[active_name] = CompositeStage(active_stages)
+                active_name = None
+                active_stages = []
+            case "USE":
+                tokens = after.split()
+                if len(tokens) != 1:
+                    raise PipelineError(f"ERROR line {line_no}: invalid USE")
+                name = tokens[0]
+                sub = defined.get(name)
+                if sub is None:
+                    raise PipelineError(f"ERROR line {line_no}: unknown pipeline {name}")
+                if active_name is not None:
+                    active_stages.append(sub)
+                else:
+                    main_stages.append(sub)
+            case "STAGE":
+                stage = parse_stage(line_no, after) or raise
+                if active_name is not None:
+                    active_stages.append(stage)
+                else:
+                    main_stages.append(stage)
+            case _:
+                raise PipelineError(f"ERROR line {line_no}: unknown directive {word}")
+
+    if active_name is not None:
+        raise PipelineError(f"ERROR: unclosed DEFINE {active_name}")
+
+    return CompositeStage(main_stages)
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    all_lines = text.splitlines()
+
+    sep_index = -1
+    for idx, line in enumerate(all_lines):
+        if line == "---":
+            sep_index = idx
+            break
+
+    if sep_index == -1:
+        print("ERROR: missing separator ---")
+        return
+
+    config_lines = all_lines[:sep_index]
+    data_lines = all_lines[sep_index + 1:]
+
+    try:
+        pipeline = build_pipeline(config_lines)
+    except PipelineError as error:
+        print(str(error))
+        return
+
+    result = pipeline.apply(data_lines)
+    if not result:
+        print("(empty)")
+    else:
+        for line in result:
+            print(line)

@@ -1,0 +1,5 @@
+print()
+fn dummy() {}
+print(str(42), str(true), str(false), str(null), str(dummy))
+print(str([1, "two", [3, "four\nfive"]]))
+print(int("0"), int("-12345"), int(99) + 1)

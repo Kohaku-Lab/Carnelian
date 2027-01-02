@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+from collections import Counter
 from collections.abc import Iterator
 from itertools import count
 from pathlib import Path
@@ -13,6 +14,10 @@ from crates import TARGET
 # The seconds of each slow test on a machine of CI, to share them out. Another one counts as quick.
 SECONDS = Path(__file__).with_name("seconds.json")
 QUICK = 0.3
+
+# A test this long compiles crates. Its few cases need the same ones, so one process takes them all.
+LONG = 60.0
+FEW = 3
 
 
 def unit(item: pytest.Item) -> str:
@@ -43,14 +48,16 @@ def shares(units: dict[str, float], count: int) -> list[set[str]]:
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]):
     """Keeps the part of this machine when `CARNELIAN_PART` is `2/4`, and everything without it."""
     names = [unit(item) for item in items]
+    cases = Counter(names)
+    known = json.loads(SECONDS.read_text(encoding="utf-8"))
     for item, name in zip(items, names, strict=True):
-        if "@" in name:
+        long = known.get(name, QUICK) >= LONG and 1 < cases[name] <= FEW
+        if "@" in name or long:
             item.add_marker(pytest.mark.xdist_group(name))
 
     part = os.environ.get("CARNELIAN_PART")
     if not part:
         return
-    known = json.loads(SECONDS.read_text(encoding="utf-8"))
     tests: dict[str, dict[str, float]] = {}
     for item, name in zip(items, names, strict=True):
         test = f"{name.partition('::')[0].partition('@')[0]}::{item.originalname}"

@@ -1,0 +1,10 @@
+COMMIT payroll-1: 4 ops
+BALANCE alice: 7000 (active)
+BALANCE bob: 5500 (active)
+BALANCE carol: 2500 (active)
+BALANCE ops: 300 (active)
+ACCOUNT alice: balance=7000 limit=5000 status=active
+ACCOUNT bob: balance=5500 limit=3000 status=active
+ACCOUNT carol: balance=2500 limit=2000 status=active
+ACCOUNT ops: balance=300 limit=10000 status=active
+ERRORS AccountError=0 TransactionError=0

@@ -1,0 +1,62 @@
+main.crn:5:15: type: every case leaves, so this has no value to give
+  |
+5 |     k = match n:
+  |               ^
+  = begin the line with `match`: match n:
+
+main.crn:13:17: syntax: `continue` stands in no loop
+   |
+13 |         case 1: continue
+   |                 ^^^^^^^^
+
+main.crn:19:23: error: `ValueError` goes to the caller, and the function does not say so
+   |
+19 |         case 1: raise ValueError("one")
+   |                       ^^^^^^^^^^^^^^^^^
+   = say so in its first line: raise ValueError
+
+main.crn:20:17: type: the function gives int, and this is str
+   |
+20 |         case _: "two"
+   |                 ^^^^^
+
+main.crn:29:12: type: `text` has a value only on some of the ways that lead here
+   |
+29 |     return text
+   |            ^^^^
+   = give it one before: text = ...
+
+main.crn:32:21: name: there is no type `Never`
+   |
+32 | def says_never() -> Never:
+   |                     ^^^^^
+
+main.crn:37:18: type: every case leaves, so this has no value to give
+   |
+37 |     return match n:
+   |                  ^
+   = begin the line with `match`: match n:
+
+main.crn:43:9: type: `exit_now` never comes back, so it has no value
+   |
+43 |     x = exit_now(1)
+   |         ^^^^^^^^^^^
+   = put it on a line of its own: exit_now(1)
+
+main.crn:44:11: type: `exit_now` never comes back, so it has no value
+   |
+44 |     print(exit_now(2))
+   |           ^^^^^^^^^^^
+   = put it on a line of its own: exit_now(2)
+
+main.crn:51:24: type: `x` is int | None, and this is None
+   |
+51 |         case exit_now: exit_now(10)
+   |                        ^^^^^^^^^^^^
+   = use another name, or give the wider type: x: int | None | None = ...
+
+main.crn:61:12: type: `text` has a value only on some of the ways that lead here
+   |
+61 |     return text
+   |            ^^^^
+   = give it one before: text = ...

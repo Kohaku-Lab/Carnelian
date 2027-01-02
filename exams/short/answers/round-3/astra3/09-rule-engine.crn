@@ -1,0 +1,137 @@
+from std.io import read_stdin
+from std.regex import is_match, split
+
+
+class Result:
+    score: int = 0
+    tags: set[str] = set()
+    alerts: list[str] = []
+
+    def add_score(mutable self, delta: int):
+        self.score += delta
+
+
+class Rule:
+    priority: int
+    event_type: str
+    field: str
+    test: (str) -> bool
+    act: (mutable Result) -> None
+    enabled: bool = True
+    hits: int = 0
+
+
+def integer(text: str) -> int raise ValueError:
+    if not is_match("^[+-]?[0-9]+$", text):
+        raise ValueError("invalid integer")
+    return int(text) or raise ValueError("invalid integer")
+
+
+def predicate(op: str, value: str) -> ((str) -> bool) raise ValueError:
+    if op == "==":
+        return lambda text: text == value
+    if op == "!=":
+        return lambda text: text != value
+    if op == "contains":
+        return lambda text: value in text
+    if op == "prefix":
+        return lambda text: text.startswith(value)
+    if op not in [">", ">=", "<", "<="]:
+        raise ValueError(f"invalid operator {op}")
+    bound = integer(value) or raise
+
+    def compare(text: str) -> bool:
+        try:
+            number = integer(text)
+        except ValueError:
+            return False
+        return match op:
+            case ">": number > bound
+            case ">=": number >= bound
+            case "<": number < bound
+            case _: number <= bound
+
+    return compare
+
+
+def action(name: str, kind: str, arg: str) -> ((mutable Result) -> None) raise ValueError:
+    if kind == "ALERT":
+        label = name + ":" + arg
+        return lambda mutable result: result.alerts.append(label)
+    if kind == "TAG":
+        return lambda mutable result: result.tags.add(arg)
+    if kind == "SCORE":
+        delta = integer(arg) or raise
+        return lambda mutable result: result.add_score(delta)
+    raise ValueError(f"invalid action {kind}")
+
+
+def fire(mutable rules: dict[str, Rule], parts: list[str]) raise ValueError:
+    fields: dict[str, str] = {}
+    for token in parts[3:]:
+        key, separator, value = token.partition("=")
+        if not key or not separator:
+            raise ValueError(f"invalid field {token}")
+        fields[key] = value
+    result = Result()
+    # Stable sorting preserves registration order within each priority.
+    for rule in sorted(rules.values(), key=lambda r: r.priority):
+        if not rule.enabled or rule.event_type not in ["*", parts[2]]:
+            continue
+        if rule.field in fields and rule.test(fields[rule.field]):
+            rule.hits += 1
+            rule.act(result)
+    tags = ",".join(sorted(result.tags))
+    alerts = ",".join(result.alerts)
+    print(f"EVENT {parts[1]} score={result.score} tags=[{tags}] alerts=[{alerts}]")
+
+
+def execute(mutable rules: dict[str, Rule], parts: list[str]) raise ValueError:
+    cmd = parts[0]
+    if cmd == "RULE":
+        if len(parts) != 11 or parts[4] != "WHEN" or parts[8] != "THEN":
+            raise ValueError("invalid syntax")
+        name = parts[1]
+        if name in rules:
+            raise ValueError(f"duplicate rule {name}")
+        priority = integer(parts[2]) or raise
+        test = predicate(parts[6], parts[7]) or raise
+        act = action(name, parts[9], parts[10]) or raise
+        rules[name] = Rule(priority, parts[3], parts[5], test, act)
+    elif cmd in ["ENABLE", "DISABLE", "REMOVE"]:
+        if len(parts) != 2:
+            raise ValueError("invalid syntax")
+        name = parts[1]
+        if name not in rules:
+            raise ValueError(f"unknown rule {name}")
+        if cmd == "REMOVE":
+            del rules[name]
+        else:
+            rules[name].enabled = cmd == "ENABLE"
+    elif cmd == "EVENT":
+        if len(parts) < 3:
+            raise ValueError("invalid syntax")
+        fire(rules, parts) or raise
+    elif cmd == "STATS":
+        if len(parts) != 1:
+            raise ValueError("invalid syntax")
+        if not rules:
+            print("STATS NONE")
+        for key, rule in rules.items():
+            state = "true" if rule.enabled else "false"
+            print(f"RULE {key} enabled={state} hits={rule.hits}")
+    else:
+        raise ValueError(f"unknown command {cmd}")
+
+
+def main() raise IoError:
+    rules: dict[str, Rule] = {}
+    text = read_stdin() or raise
+    for number, raw in enumerate(text.split("\n"), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            execute(rules, split("[[:space:]]+", line))
+        except ValueError as error:
+            print(f"ERROR line {number}: {error.message}")

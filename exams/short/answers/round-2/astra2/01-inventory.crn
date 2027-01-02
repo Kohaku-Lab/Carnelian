@@ -1,0 +1,106 @@
+from std.io import read_stdin
+
+
+class Rejected(Exception):
+    reason: str
+
+
+enum Movement:
+    Restock
+    Reserve
+    Release
+    Ship
+
+
+MOVEMENTS = {"RESTOCK": Movement.Restock, "RESERVE": Movement.Reserve, "RELEASE": Movement.Release, "SHIP": Movement.Ship}
+
+
+class Item:
+    sku: str
+    stock: int
+    threshold: int
+    reserved: int = 0
+
+    def available(self) -> int:
+        return self.stock - self.reserved
+
+    def adjust(mutable self, movement: Movement, qty: int) raise Rejected:
+        match movement:
+            case Movement.Restock:
+                self.stock += qty
+            case Movement.Reserve:
+                if self.available() < qty:
+                    raise Rejected(f"insufficient available for {self.sku}")
+                self.reserved += qty
+            case Movement.Release | Movement.Ship:
+                if self.reserved < qty:
+                    raise Rejected(f"insufficient reserved for {self.sku}")
+                self.reserved -= qty
+                if movement == Movement.Ship:
+                    self.stock -= qty
+
+    def status(self):
+        print(f"{self.sku}: stock={self.stock} reserved={self.reserved} available={self.available()} threshold={self.threshold}")
+
+
+class Warehouse:
+    items: dict[str, Item] = {}
+
+    def lookup(self, sku: str) -> Item raise Rejected:
+        if sku not in self.items:
+            raise Rejected(f"unknown sku {sku}")
+        return self.items[sku]
+
+    def low(self):
+        found = [item for item in self.items.values() if item.available() <= item.threshold]
+        if not found:
+            print("LOW NONE")
+        for item in sorted(found, key=lambda entry: entry.sku):
+            print(f"LOW {item.sku} available={item.available()} threshold={item.threshold}")
+
+    def summary(self):
+        stock = sum(item.stock for item in self.items.values())
+        reserved = sum(item.reserved for item in self.items.values())
+        print(f"SUMMARY skus={len(self.items)} stock={stock} reserved={reserved} available={stock - reserved}")
+
+    def run(mutable self, cmd: str, parts: list[str]) raise Rejected:
+        arity = {"ADD": 3, "STATUS": 1, "LOW": 0, "SUMMARY": 0}
+        if cmd not in MOVEMENTS and cmd not in arity:
+            raise Rejected(f"unknown command {cmd}")
+        if len(parts) != arity.get(cmd, 2):
+            raise Rejected(f"invalid arguments for {cmd}")
+        if cmd == "LOW":
+            self.low()
+        elif cmd == "SUMMARY":
+            self.summary()
+        elif cmd == "ADD":
+            sku = parts[0]
+            stock = int(parts[1]) or raise Rejected("invalid integer")
+            threshold = int(parts[2]) or raise Rejected("invalid integer")
+            if stock < 0 or threshold < 0:
+                raise Rejected("invalid quantity")
+            if sku in self.items:
+                raise Rejected(f"duplicate sku {sku}")
+            self.items[sku] = Item(sku, stock, threshold)
+        elif cmd == "STATUS":
+            entry = self.lookup(parts[0]) or raise
+            entry.status()
+        else:
+            qty = int(parts[1]) or raise Rejected("invalid integer")
+            if qty <= 0:
+                raise Rejected("invalid quantity")
+            target = self.lookup(parts[0]) or raise
+            target.adjust(MOVEMENTS[cmd], qty) or raise
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    warehouse = Warehouse()
+    for number, line in enumerate(text.split("\n"), start=1):
+        words = line.split()
+        if not words or words[0].startswith("#"):
+            continue
+        try:
+            warehouse.run(words[0], words[1:])
+        except Rejected as error:
+            print(f"ERROR line {number}: {error.reason}")

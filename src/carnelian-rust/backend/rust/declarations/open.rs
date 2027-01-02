@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::functions::{function, head, public};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Abilities, Added, Contract, Function, Module, Struct};
-use crate::layout::{is_lower_type, PARTS};
+use crate::layout::{allow_type, implementing, is_lower_type, PARTS};
 use crate::source::Span;
 
 /// Writes a trait.
@@ -66,6 +66,7 @@ pub fn added(out: &mut Rust, one: &Added) {
 
     if one.is_own {
         out.line(0, &format!("\n/// What this file adds to `{}`.", one.of), origin);
+        out.attribute(0, allow_type(&one.name), origin);
         out.line(0, &format!("trait {} {{", one.name), origin);
         for method in &one.methods {
             if method.has_upper {
@@ -102,13 +103,25 @@ pub(super) fn test_type(
     out.line(1, "}", origin);
 }
 
+/// The type parameters for a trait that only a type with `==` can have. Where the program does not say when two are
+/// equal, their fields do.
+fn compared_generics(one: &Abilities) -> String {
+    let derived = || one.generics.replace(": Clone", ": Clone + PartialEq");
+    match one.says_equal {
+        true => one.generics.clone(),
+        false => one.equal_bounds.clone().unwrap_or_else(derived),
+    }
+}
+
 /// Writes the order of a type that says which of two comes first.
 fn ordered(out: &mut Rust, one: &Abilities) {
     let less = one.compared("is_less", "self", "other");
 
+    let of = implementing(&compared_generics(one), &of_type(one, "PartialOrd"));
+
     let text = format!(
         "\
-impl PartialOrd for {} {{
+{of}
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {{
         Some(if self == other {{
             std::cmp::Ordering::Equal
@@ -126,7 +139,6 @@ impl PartialOrd for {} {{
     fn gt(&self, other: &Self) -> bool {{
         {}
     }}",
-        one.name,
         one.compared("is_less", "other", "self"),
     );
     out.line(0, "", None);
@@ -147,19 +159,20 @@ impl PartialOrd for {} {{
     out.line(0, "}", Some(one.span));
 }
 
+/// `Trait for Type<T> {`, with what has to hold for a comparison.
+fn of_type(one: &Abilities, of: &str) -> String {
+    let bounds = match of {
+        "PartialEq" | "Eq" | "PartialOrd" => super::functions::copy_bounds(&one.equal_apart),
+        _ => String::new(),
+    };
+    format!("{of} for {}{}{bounds} {{", one.name, one.args)
+}
+
 /// Writes that a type has a trait of one method, which has a head and one line.
 fn one_method(out: &mut Rust, one: &Abilities, of: &str, [head, line]: [&str; 2]) {
     let origin = Some(one.span);
-    let bounds = if of == "PartialEq" {
-        super::functions::copy_bounds(&one.equal_apart)
-    } else {
-        String::new()
-    };
-    out.line(
-        0,
-        &format!("\nimpl{} {of} for {}{}{bounds} {{", one.generics, one.name, one.args),
-        origin,
-    );
+    let of = of_type(one, of);
+    out.line(0, &format!("\n{}", implementing(&one.generics, &of)), origin);
 
     out.line(1, head, origin);
     out.line(2, line, origin);
@@ -187,7 +200,8 @@ pub fn abilities(
 
     for (of, all) in &one.contracts {
         let path = of.strip_prefix("::").unwrap_or(of);
-        out.line(0, &format!("\nimpl {path} for {} {{", one.name), origin);
+        let head = implementing(&one.generics, &of_type(one, path));
+        out.line(0, &format!("\n{head}"), origin);
         if let Some(parents) = parents.filter(|_| !of.starts_with("::")) {
             test_type(out, Some((&one.name, parents)), one.span);
         }
@@ -206,7 +220,8 @@ pub fn abilities(
 
     if one.says_hash {
         if !one.is_kin {
-            out.line(0, &format!("\nimpl Eq for {} {{}}", one.name), origin);
+            let head = implementing(&compared_generics(one), &of_type(one, "Eq"));
+            out.line(0, &format!("\n{head}}}"), origin);
         }
         let head = "fn hash<H: std::hash::Hasher>(&self, state: &mut H) {";
         one_method(out, one, "std::hash::Hash", [head, "state.write_i64(self.hashed());"]);

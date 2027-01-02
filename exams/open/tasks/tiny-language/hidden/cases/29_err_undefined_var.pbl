@@ -1,0 +1,7 @@
+let x = 10
+fn helper(a) {
+    let b = a + 1
+    # missing variable on line 5
+    return b + not_defined
+}
+print(helper(x))

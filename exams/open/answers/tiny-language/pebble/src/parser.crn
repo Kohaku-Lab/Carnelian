@@ -1,0 +1,391 @@
+"""Recursive-descent parser for the Pebble programming language."""
+
+from .ast import BinOp, Expr, IfBranch, Stmt, UnaryOp, expr_line
+from .error import PebbleError
+from .token import Token, TokenKind
+
+I64_MIN = -9223372036854775807 - 1
+
+
+def tok_desc(tok: Token) -> str:
+    match tok.kind:
+        case TokenKind.Newline:
+            return "newline"
+        case TokenKind.Eof:
+            return "end of input"
+        case _:
+            return f"'{tok.text}'"
+
+
+class Parser:
+    tokens: list[Token]
+    pos: int = 0
+    in_function: int = 0
+
+    def current(self) -> Token:
+        return self.tokens[self.pos]
+
+    def peek_kind(self, offset: int = 0) -> TokenKind:
+        idx = self.pos + offset
+        if idx >= len(self.tokens):
+            return TokenKind.Eof
+        return self.tokens[idx].kind
+
+    def advance(mutable self) -> Token:
+        tok = self.tokens[self.pos]
+        if tok.kind != TokenKind.Eof:
+            self.pos += 1
+        return tok
+
+    def expect(mutable self, kind: TokenKind, expected: str) -> Token raise PebbleError:
+        tok = self.current()
+        if tok.kind != kind:
+            raise PebbleError(tok.line, f"expected {expected}, got {tok_desc(tok)}")
+        self.pos += 1
+        return tok
+
+    def skip_newlines(mutable self):
+        while self.current().kind == TokenKind.Newline:
+            self.pos += 1
+
+    def skip_separators(mutable self):
+        while True:
+            kind = self.current().kind
+            if kind == TokenKind.Newline or kind == TokenKind.Semicolon:
+                self.pos += 1
+            else:
+                break
+
+    def parse_program(mutable self) -> list[Stmt] raise PebbleError:
+        stmts: list[Stmt] = []
+        self.skip_separators()
+        while self.current().kind != TokenKind.Eof:
+            stmts.append(self.parse_stmt() or raise)
+            kind = self.current().kind
+            if kind == TokenKind.Newline or kind == TokenKind.Semicolon:
+                self.skip_separators()
+            elif kind != TokenKind.Eof:
+                tok = self.current()
+                raise PebbleError(tok.line, f"expected newline or ';', got '{tok.text}'")
+        return stmts
+
+    def parse_block(mutable self) -> list[Stmt] raise PebbleError:
+        self.skip_newlines()
+        _ = self.expect(TokenKind.LBrace, "'{'") or raise
+        stmts: list[Stmt] = []
+        self.skip_separators()
+        while self.current().kind != TokenKind.RBrace:
+            if self.current().kind == TokenKind.Eof:
+                raise PebbleError(self.current().line, "unterminated block, expected '}'")
+            stmts.append(self.parse_stmt() or raise)
+            kind = self.current().kind
+            if kind == TokenKind.Newline or kind == TokenKind.Semicolon:
+                self.skip_separators()
+            elif kind != TokenKind.RBrace:
+                tok = self.current()
+                raise PebbleError(tok.line, f"expected newline, ';', or '}}', got {tok_desc(tok)}")
+        _ = self.advance()
+        return stmts
+
+    def parse_params(mutable self) -> list[str] raise PebbleError:
+        _ = self.expect(TokenKind.LParen, "'('") or raise
+        params: list[str] = []
+        seen: set[str] = set()
+        if self.current().kind != TokenKind.RParen:
+            while True:
+                tok = self.expect(TokenKind.Ident, "parameter name") or raise
+                if tok.text in seen:
+                    raise PebbleError(tok.line, f"duplicate parameter '{tok.text}'")
+                seen.add(tok.text)
+                params.append(tok.text)
+                if self.current().kind == TokenKind.Comma:
+                    self.pos += 1
+                else:
+                    break
+        _ = self.expect(TokenKind.RParen, "')'") or raise
+        return params
+
+    def parse_fn_body(mutable self) -> list[Stmt] raise PebbleError:
+        self.in_function += 1
+        try:
+            body = self.parse_block()
+        except PebbleError as err:
+            self.in_function -= 1
+            raise err
+        self.in_function -= 1
+        return body
+
+    def parse_stmt(mutable self) -> Stmt raise PebbleError:
+        tok = self.current()
+        match tok.kind:
+            case TokenKind.Let:
+                return self.parse_let() or raise
+            case TokenKind.Fn:
+                if self.peek_kind(1) == TokenKind.Ident:
+                    return self.parse_fn_decl() or raise
+                return self.parse_expr_or_assign() or raise
+            case TokenKind.If:
+                return self.parse_if() or raise
+            case TokenKind.While:
+                return self.parse_while() or raise
+            case TokenKind.Return:
+                return self.parse_return() or raise
+            case _:
+                return self.parse_expr_or_assign() or raise
+
+    def parse_let(mutable self) -> Stmt raise PebbleError:
+        let_tok = self.advance()
+        name_tok = self.expect(TokenKind.Ident, "variable name") or raise
+        _ = self.expect(TokenKind.Eq, "'='") or raise
+        val = self.parse_expr() or raise
+        return Stmt.Let(name_tok.text, val, let_tok.line)
+
+    def parse_fn_decl(mutable self) -> Stmt raise PebbleError:
+        fn_tok = self.advance()
+        name_tok = self.expect(TokenKind.Ident, "function name") or raise
+        params = self.parse_params() or raise
+        body = self.parse_fn_body() or raise
+        return Stmt.FnDecl(name_tok.text, params, body, fn_tok.line)
+
+    def parse_if(mutable self) -> Stmt raise PebbleError:
+        if_tok = self.advance()
+        branches: list[IfBranch] = []
+        cond = self.parse_expr() or raise
+        body = self.parse_block() or raise
+        branches.append(IfBranch(cond, body, if_tok.line))
+        else_body: list[Stmt] | None = None
+
+        while True:
+            # Peek past newlines (not semicolons) to see if 'else' follows.
+            look = self.pos
+            while look < len(self.tokens) and self.tokens[look].kind == TokenKind.Newline:
+                look += 1
+            if look < len(self.tokens) and self.tokens[look].kind == TokenKind.Else:
+                self.pos = look + 1
+                if self.current().kind == TokenKind.If:
+                    elif_tok = self.advance()
+                    elif_cond = self.parse_expr() or raise
+                    elif_body = self.parse_block() or raise
+                    branches.append(IfBranch(elif_cond, elif_body, elif_tok.line))
+                else:
+                    else_body = self.parse_block() or raise
+                    break
+            else:
+                break
+
+        return Stmt.If(branches, else_body, if_tok.line)
+
+    def parse_while(mutable self) -> Stmt raise PebbleError:
+        while_tok = self.advance()
+        cond = self.parse_expr() or raise
+        body = self.parse_block() or raise
+        return Stmt.While(cond, body, while_tok.line)
+
+    def parse_return(mutable self) -> Stmt raise PebbleError:
+        ret_tok = self.advance()
+        if self.in_function == 0:
+            raise PebbleError(ret_tok.line, "'return' outside of function")
+        kind = self.current().kind
+        if (
+            kind == TokenKind.Newline
+            or kind == TokenKind.Semicolon
+            or kind == TokenKind.RBrace
+            or kind == TokenKind.Eof
+        ):
+            return Stmt.Return(None, ret_tok.line)
+        val = self.parse_expr() or raise
+        return Stmt.Return(val, ret_tok.line)
+
+    def parse_expr_or_assign(mutable self) -> Stmt raise PebbleError:
+        lhs = self.parse_expr() or raise
+        if self.current().kind == TokenKind.Eq:
+            eq_tok = self.advance()
+            rhs = self.parse_expr() or raise
+            match lhs:
+                case Expr.Ident(name, _):
+                    return Stmt.Assign(name, rhs, eq_tok.line)
+                case Expr.Index(target, index, _):
+                    return Stmt.IndexAssign(target, index, rhs, eq_tok.line)
+                case _:
+                    raise PebbleError(eq_tok.line, "invalid assignment target")
+        return Stmt.ExprStmt(lhs, expr_line(lhs))
+
+    def parse_expr(mutable self) -> Expr raise PebbleError:
+        return self.parse_or() or raise
+
+    def parse_or(mutable self) -> Expr raise PebbleError:
+        left = self.parse_and() or raise
+        while self.current().kind == TokenKind.Or:
+            op_tok = self.advance()
+            right = self.parse_and() or raise
+            left = Expr.Binary(BinOp.Or, left, right, op_tok.line)
+        return left
+
+    def parse_and(mutable self) -> Expr raise PebbleError:
+        left = self.parse_not() or raise
+        while self.current().kind == TokenKind.And:
+            op_tok = self.advance()
+            right = self.parse_not() or raise
+            left = Expr.Binary(BinOp.And, left, right, op_tok.line)
+        return left
+
+    def parse_not(mutable self) -> Expr raise PebbleError:
+        if self.current().kind == TokenKind.Not:
+            op_tok = self.advance()
+            operand = self.parse_not() or raise
+            return Expr.Unary(UnaryOp.Not, operand, op_tok.line)
+        return self.parse_comparison() or raise
+
+    def parse_comparison(mutable self) -> Expr raise PebbleError:
+        left = self.parse_add() or raise
+        while True:
+            tok = self.current()
+            op: BinOp | None = match tok.kind:
+                case TokenKind.EqEq: BinOp.Eq
+                case TokenKind.BangEq: BinOp.Ne
+                case TokenKind.Lt: BinOp.Lt
+                case TokenKind.LtEq: BinOp.Le
+                case TokenKind.Gt: BinOp.Gt
+                case TokenKind.GtEq: BinOp.Ge
+                case _: None
+            if op is None:
+                break
+            self.pos += 1
+            right = self.parse_add() or raise
+            left = Expr.Binary(op, left, right, tok.line)
+        return left
+
+    def parse_add(mutable self) -> Expr raise PebbleError:
+        left = self.parse_mul() or raise
+        while True:
+            tok = self.current()
+            if tok.kind == TokenKind.Plus:
+                self.pos += 1
+                right = self.parse_mul() or raise
+                left = Expr.Binary(BinOp.Add, left, right, tok.line)
+            elif tok.kind == TokenKind.Minus:
+                self.pos += 1
+                right = self.parse_mul() or raise
+                left = Expr.Binary(BinOp.Sub, left, right, tok.line)
+            else:
+                break
+        return left
+
+    def parse_mul(mutable self) -> Expr raise PebbleError:
+        left = self.parse_unary() or raise
+        while True:
+            tok = self.current()
+            if tok.kind == TokenKind.Star:
+                self.pos += 1
+                right = self.parse_unary() or raise
+                left = Expr.Binary(BinOp.Mul, left, right, tok.line)
+            elif tok.kind == TokenKind.Slash:
+                self.pos += 1
+                right = self.parse_unary() or raise
+                left = Expr.Binary(BinOp.Div, left, right, tok.line)
+            elif tok.kind == TokenKind.Percent:
+                self.pos += 1
+                right = self.parse_unary() or raise
+                left = Expr.Binary(BinOp.Mod, left, right, tok.line)
+            else:
+                break
+        return left
+
+    def parse_unary(mutable self) -> Expr raise PebbleError:
+        if self.current().kind == TokenKind.Minus:
+            op_tok = self.advance()
+            # Special case: -9223372036854775808 is i64::MIN.
+            next_tok = self.current()
+            if (
+                next_tok.kind == TokenKind.IntLit
+                and next_tok.text == "9223372036854775808"
+                and self.peek_kind(1) != TokenKind.LParen
+                and self.peek_kind(1) != TokenKind.LBracket
+            ):
+                self.pos += 1
+                return Expr.IntLit(I64_MIN, op_tok.line)
+            operand = self.parse_unary() or raise
+            return Expr.Unary(UnaryOp.Neg, operand, op_tok.line)
+        return self.parse_postfix() or raise
+
+    def parse_postfix(mutable self) -> Expr raise PebbleError:
+        expr = self.parse_primary() or raise
+        while True:
+            tok = self.current()
+            if tok.kind == TokenKind.LParen:
+                self.pos += 1
+                args: list[Expr] = []
+                if self.current().kind != TokenKind.RParen:
+                    while True:
+                        args.append(self.parse_expr() or raise)
+                        if self.current().kind == TokenKind.Comma:
+                            self.pos += 1
+                        else:
+                            break
+                _ = self.expect(TokenKind.RParen, "')'") or raise
+                expr = Expr.Call(expr, args, tok.line)
+            elif tok.kind == TokenKind.LBracket:
+                self.pos += 1
+                idx = self.parse_expr() or raise
+                _ = self.expect(TokenKind.RBracket, "']'") or raise
+                expr = Expr.Index(expr, idx, tok.line)
+            else:
+                break
+        return expr
+
+    def parse_primary(mutable self) -> Expr raise PebbleError:
+        tok = self.current()
+        match tok.kind:
+            case TokenKind.IntLit:
+                self.pos += 1
+                try:
+                    val = int(tok.text)
+                except ParseError:
+                    raise PebbleError(tok.line, f"integer literal out of 64-bit range: {tok.text}")
+                return Expr.IntLit(val, tok.line)
+            case TokenKind.StrLit:
+                self.pos += 1
+                return Expr.StrLit(tok.text, tok.line)
+            case TokenKind.TrueKw:
+                self.pos += 1
+                return Expr.BoolLit(True, tok.line)
+            case TokenKind.FalseKw:
+                self.pos += 1
+                return Expr.BoolLit(False, tok.line)
+            case TokenKind.NullKw:
+                self.pos += 1
+                return Expr.NullLit(tok.line)
+            case TokenKind.Ident:
+                self.pos += 1
+                return Expr.Ident(tok.text, tok.line)
+            case TokenKind.LParen:
+                self.pos += 1
+                inner = self.parse_expr() or raise
+                _ = self.expect(TokenKind.RParen, "')'") or raise
+                return inner
+            case TokenKind.LBracket:
+                self.pos += 1
+                items: list[Expr] = []
+                if self.current().kind != TokenKind.RBracket:
+                    while True:
+                        items.append(self.parse_expr() or raise)
+                        if self.current().kind == TokenKind.Comma:
+                            self.pos += 1
+                            if self.current().kind == TokenKind.RBracket:
+                                break
+                        else:
+                            break
+                _ = self.expect(TokenKind.RBracket, "']'") or raise
+                return Expr.ListLit(items, tok.line)
+            case TokenKind.Fn:
+                self.pos += 1
+                params = self.parse_params() or raise
+                body = self.parse_fn_body() or raise
+                return Expr.FnExpr(params, body, tok.line)
+            case _:
+                raise PebbleError(tok.line, f"unexpected token {tok_desc(tok)}")
+
+
+def parse_tokens(tokens: list[Token]) -> list[Stmt] raise PebbleError:
+    parser = Parser(tokens)
+    return parser.parse_program() or raise

@@ -21,10 +21,15 @@ pub fn written(parts: &[Result<String, Expr>], around: u8) -> String {
                 let is_first =
                     text.is_empty() || text.ends_with(['(', '[', '{']) || text.ends_with(", ");
                 let behind = parts.get(at + 1).and_then(|next| next.as_ref().ok());
+
                 let is_last = behind.is_none_or(|next| next.starts_with([',', ')', ']', '}']));
                 let subject =
                     text.ends_with("match ") && behind.is_some_and(|next| next.starts_with(" {"));
-                let plain = is_first && is_last || subject;
+                // The parameters of a closure end right before its body, unlike `a | ` and `a || `.
+                let ahead = text.strip_suffix("| ").filter(|_| behind.is_none());
+                let body = ahead.is_some_and(|ahead| !ahead.ends_with([' ', '|']));
+
+                let plain = is_first && is_last || subject || body;
                 text.push_str(&value(one, if plain { 0 } else { TIGHT }));
             }
         }
@@ -33,6 +38,7 @@ pub fn written(parts: &[Result<String, Expr>], around: u8) -> String {
     if around > 0 {
         return if is_loose(&text) { format!("({text})") } else { text };
     }
+
     // Only brackets in the template can enclose it. A hole may contain arbitrary Rust literals.
     if text.starts_with('(') && text.ends_with(')') {
         let shape = parts.iter().map(|part| part.as_deref().unwrap_or("_")).collect::<String>();

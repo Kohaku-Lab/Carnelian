@@ -1,0 +1,10 @@
+# Sample web service log with mixed timezones and malformed lines
+2026-03-15T08:10:00Z [INFO] auth req=r001 user=alice status=200 latency=12ms msg="login ok"
+2026-03-15T16:10:05.5+08:00 [ERROR] billing req=r002 user=bob status=503 latency=1240ms msg="upstream \"stripe\" timeout"
+
+2026-03-15T03:15:00-05:00 [WARN] auth req=r003 user=carol status=429 latency=28ms msg="rate limit hit"
+not a valid log line at all
+2026-02-30T10:00:00Z [INFO] auth req=rbad user=x status=200 latency=5ms msg="impossible calendar date"
+2026-03-15T08:45:10.123456Z [ERROR] billing req=r004 user=bob status=503 latency=860ms msg="upstream \"stripe\" timeout"
+2026-03-15T09:05:00Z [DEBUG] search req=r005 user=- status=200 latency=45ms msg="cache miss for key=a\\b"
+2026-03-15T09:12:00Z [WARN] billing req=r006 user=dave status=502 latency=310ms msg="bad gateway"

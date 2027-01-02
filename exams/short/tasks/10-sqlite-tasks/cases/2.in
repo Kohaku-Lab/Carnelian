@@ -1,0 +1,20 @@
+PROJECT core
+TASK C-1 core 2 alice Initial setup
+BATCH
+  PROJECT mobile
+  TASK M-1 mobile 1 bob Bootstrap iOS app
+  STATUS C-1 in_progress
+END
+SUMMARY
+BATCH
+  PROJECT temp_proj
+  TASK M-2 mobile 2 alice Add offline cache
+  STATUS C-1 done
+  DELETE M-1
+  STATUS NO-SUCH done
+  TASK M-3 mobile 3 bob Should be skipped
+END
+LIST core
+LIST mobile
+LIST temp_proj
+SUMMARY

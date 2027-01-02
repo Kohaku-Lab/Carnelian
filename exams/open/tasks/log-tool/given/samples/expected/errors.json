@@ -1,0 +1,31 @@
+{
+  "command": "errors",
+  "total_error_records": 4,
+  "unique_groups": 3,
+  "groups": [
+    {
+      "service": "billing",
+      "status": 503,
+      "msg": "upstream \"stripe\" timeout",
+      "count": 2,
+      "first_seen": "2026-03-15T08:10:05.500Z",
+      "last_seen": "2026-03-15T08:45:10.123Z"
+    },
+    {
+      "service": "auth",
+      "status": 401,
+      "msg": "invalid signature",
+      "count": 1,
+      "first_seen": "2026-03-15T09:25:00.000Z",
+      "last_seen": "2026-03-15T09:25:00.000Z"
+    },
+    {
+      "service": "billing",
+      "status": 502,
+      "msg": "bad gateway",
+      "count": 1,
+      "first_seen": "2026-03-15T09:12:00.000Z",
+      "last_seen": "2026-03-15T09:12:00.000Z"
+    }
+  ]
+}

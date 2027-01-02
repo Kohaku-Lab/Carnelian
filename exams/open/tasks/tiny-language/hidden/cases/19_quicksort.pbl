@@ -1,0 +1,17 @@
+fn qsort(xs) {
+    if len(xs) <= 1 { return xs }
+    let pivot = xs[0]
+    let less = []
+    let eq = []
+    let more = []
+    let i = 0
+    while i < len(xs) {
+        let v = xs[i]
+        if v < pivot { push(less, v) }
+        else if v > pivot { push(more, v) }
+        else { push(eq, v) }
+        i = i + 1
+    }
+    return qsort(less) + eq + qsort(more)
+}
+print(qsort([9, -3, 5, 0, 5, -10, 2, 8, -3, 1]))

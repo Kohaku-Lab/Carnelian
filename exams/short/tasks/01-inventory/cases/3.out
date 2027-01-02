@@ -1,0 +1,8 @@
+SUMMARY skus=0 stock=0 reserved=0 available=0
+LOW NONE
+ZERO-ITEM: stock=0 reserved=0 available=0 threshold=0
+LOW ZERO-ITEM available=0 threshold=0
+ZERO-ITEM: stock=5000000000 reserved=5000000000 available=0 threshold=0
+LOW ZERO-ITEM available=0 threshold=0
+ZERO-ITEM: stock=0 reserved=0 available=0 threshold=0
+SUMMARY skus=1 stock=0 reserved=0 available=0

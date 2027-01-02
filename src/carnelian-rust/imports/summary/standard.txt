@@ -2554,8 +2554,8 @@ fn null none 0 0 0 type std::process::Stdio 0 - 0 - must
 fn piped none 0 0 0 type std::process::Stdio 0 - 0 - must
 trait std::process::Termination needs report
 fn report uses 0 0 0 type std::process::ExitCode 0 - 0 -
-no std::process::abort it exits instead of returning a value
-no std::process::exit it exits instead of returning a value
+fn std::process::abort none 0 0 0 () - 0 - exits
+fn std::process::exit none 0 0 1 code int i32 () - 0 - exits
 fn std::process::id none 0 0 0 int u32 - 0 - must
 other std::str no type and no function
 type std::str::Bytes borrows 0

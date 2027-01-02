@@ -1,12 +1,18 @@
 """Exported objects go through `pickle`, in one process and into another one that Python spawns."""
 
+import os
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 import pytest
+from crates import link
+
+Says = Callable[[str], list[str]]
 
 ZOO = """
 from .price import Price
@@ -230,8 +236,8 @@ carnelian.allow_imports()
 """
 
 
-@pytest.fixture
-def folder() -> Iterator[Path]:
+@contextmanager
+def modules() -> Iterator[Path]:
     """A folder with the modules."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
@@ -244,19 +250,25 @@ def folder() -> Iterator[Path]:
         yield root
 
 
-@pytest.fixture(params=["", "all"], ids=["nice", "plain"])
-def both(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
-    """Both ways to write the Rust."""
-    monkeypatch.setenv("CARNELIAN_PLAIN", request.param)
-
-
-def says(folder: Path, program: str) -> list[str]:
-    """What a program of Python prints."""
+def output(folder: Path, program: str, plain: str = "") -> list[str]:
+    """What a program of Python prints beside the modules."""
     (folder / "main.py").write_text(START + program, encoding="utf-8")
-    command = [sys.executable, "main.py"]
-    ran = subprocess.run(command, cwd=folder, capture_output=True, text=True, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "main.py"],
+        cwd=folder,
+        env=os.environ | {"CARNELIAN_PLAIN": plain},
+        capture_output=True,
+        encoding="utf-8",
+    )
     assert ran.returncode == 0, ran.stdout + ran.stderr
     return ran.stdout.splitlines()
+
+
+@pytest.fixture(scope="module", params=["", "all"], ids=["nice", "plain"])
+def says(request: pytest.FixtureRequest) -> Iterator[Says]:
+    """Runs programs, for each way to write the Rust. The modules are built once for all of them."""
+    with modules() as folder:
+        yield partial(output, folder, plain=request.param)
 
 
 SHARED = """
@@ -296,9 +308,9 @@ print("same")
 """
 
 
-def test_sharing_stays(folder: Path, both):
+def test_sharing_stays(says: Says):
     """All protocols give back equal objects that share what they shared, and run no `__init__`."""
-    assert says(folder, SHARED) == ["makes ann", "makes bo", "---", "same"]
+    assert says(SHARED) == ["makes ann", "makes bo", "---", "same"]
 
 
 OWNED = """
@@ -319,9 +331,9 @@ print(said)
 """
 
 
-def test_what_an_object_owns(folder: Path, both):
+def test_what_an_object_owns(says: Says):
     """It goes with the object. Alone it would lose the one around it, so it does not go."""
-    (said,) = says(folder, OWNED)
+    (said,) = says(OWNED)
     assert "right inside of another object" in said and "copy.copy" in said
 
 
@@ -354,10 +366,10 @@ except RecursionError:
 """
 
 
-def test_circles_are_refused(folder: Path, both):
+def test_circles_are_refused(says: Says):
     """A circle has an error of its own, and a long chain the one that Python has for its own."""
     circle = "this leads back to itself, which cannot be pickled"
-    assert says(folder, ROUNDS) == [circle] * 5 + ["too deep"]
+    assert says(ROUNDS) == [circle] * 5 + ["too deep"]
 
 
 AGAIN = """
@@ -413,9 +425,9 @@ for protocol in range(6):
 """
 
 
-def test_picklers_do_not_disturb_each_other(folder: Path, both):
+def test_picklers_do_not_disturb_each_other(says: Says):
     """Several picklers and threads at once, and fields with the names of the steps."""
-    assert says(folder, AGAIN) == ["[]"]
+    assert says(AGAIN) == ["[]"]
 
 
 LINKED = """
@@ -428,14 +440,11 @@ assert pickle.loads(pickle.dumps(team)) == team
 """
 
 
-def test_a_link_gives_the_name(folder: Path):
+def test_a_link_gives_the_name():
     """A folder that a link leads to has the name of the link, as that is what Python imports."""
-    link, real = folder / "linked", folder / "shop"
-    if sys.platform == "win32":
-        subprocess.run(["cmd", "/c", "mklink", "/J", link, real], check=True, capture_output=True)
-    else:
-        link.symlink_to(real, target_is_directory=True)
-    assert says(folder, LINKED)[-1] == "linked.zoo linked.price linked.zoo"
+    with modules() as folder:
+        link(folder / "shop", folder / "linked")
+        assert output(folder, LINKED)[-1] == "linked.zoo linked.price linked.zoo"
 
 
 NAMES = """
@@ -460,9 +469,9 @@ print("found")
 """
 
 
-def test_everything_says_where_it_is_from(folder: Path, both):
+def test_everything_says_where_it_is_from(says: Says):
     """The module of a class can be imported, also for a file that nobody imported yet."""
-    assert says(folder, NAMES)[-3:] == [
+    assert says(NAMES)[-3:] == [
         "shop.zoo shop.zoo Shape.Circle shop.price",
         "shop.zoo shop.zoo shop.zoo",
         "found",
@@ -494,9 +503,9 @@ except TypeError as error:
 """
 
 
-def test_every_kind_of_field(folder: Path, both):
+def test_every_kind_of_field(says: Says):
     """Names that are words of Rust, fields that may be missing, and a class with a kind."""
-    assert says(folder, ODD) == ["cannot pickle Dog, which stands where a Pet does"]
+    assert says(ODD) == ["cannot pickle Dog, which stands where a Pet does"]
 
 
 REFUSED = """
@@ -538,9 +547,9 @@ for what in [Node.__crn_unpickle("shared", ["a", 3]), ["a"], 3]:
 """
 
 
-def test_what_cannot_go_says_why(folder: Path, both):
+def test_what_cannot_go_says_why(says: Says):
     """The error names the field. What makes an object again takes nothing that does not fit."""
-    assert says(folder, REFUSED) == [
+    assert says(REFUSED) == [
         "cannot pickle Keeper: its field `_secret` holds a `Secret`, which Python does not have",
         "cannot pickle Either: its field `_one` holds a `Secret`, which Python does not have",
         "this Animal was pickled with the fields (name), and now it has (name, _age)",
@@ -577,10 +586,10 @@ for by_enum in [False, True]:
 """
 
 
-def test_standard_values_and_unions(folder: Path, both):
+def test_standard_values_and_unions(says: Says):
     """A value of `std` comes back as it was, and a union as the same one of its types."""
     circle = "ValueError this leads back to itself, which cannot be pickled"
-    assert says(folder, VALUES) == [circle, circle]
+    assert says(VALUES) == [circle, circle]
 
 
 SPAWNED = """
@@ -612,6 +621,6 @@ if __name__ == "__main__":
 """
 
 
-def test_a_spawned_process_gets_them(folder: Path, both):
+def test_a_spawned_process_gets_them(says: Says):
     """An object goes to a process that starts anew, and comes back."""
-    assert says(folder, SPAWNED)[-1] == "came back"
+    assert says(SPAWNED)[-1] == "came back"

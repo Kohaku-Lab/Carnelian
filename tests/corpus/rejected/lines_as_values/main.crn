@@ -1,0 +1,42 @@
+def differs(name: str) -> int raise ValueError:
+    return 1 if name == "s" else raise ValueError("no")
+
+
+def is_absent(n: int | None) -> int:
+    return n if n is not None else return 0
+
+
+def is_not(ready: bool) -> int raise ValueError:
+    return 1 if not ready else raise ValueError("no")
+
+
+def has_no_opposite(x: float) -> int raise ValueError:
+    return 1 if x < 2.0 else raise ValueError("no")
+
+
+def behind_or(a: bool) -> bool raise ValueError:
+    return a or (raise ValueError("no"))
+
+
+def two_lines(n: int) -> int:
+    k = match n:
+        case 1:
+            5
+            6
+        case _: 2
+    return k
+
+
+def no_value(n: int) -> int:
+    k = match n:
+        case 1:
+        case _: 2
+    return k
+
+
+def nothing_to_do(n: int) -> int:
+    k = match n:
+        case 1:
+            pass
+        case _: 2
+    return k

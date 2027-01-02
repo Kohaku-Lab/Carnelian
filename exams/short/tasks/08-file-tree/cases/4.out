@@ -1,0 +1,23 @@
+ERROR line 3: cannot modify root
+ERROR line 4: cannot modify root
+ERROR line 5: cannot modify root
+ERROR line 6: cannot modify root
+ERROR line 7: not a file /
+ERROR line 8: not a file /a
+ERROR line 9: invalid path a/bad
+ERROR line 10: invalid path /a/
+ERROR line 11: invalid path /a/../b
+ERROR line 12: invalid name bad/name
+ERROR line 13: invalid size
+ERROR line 14: not a directory /a/f
+ERROR line 15: not found /missing
+ERROR line 16: cannot move into self
+ERROR line 18: cannot move into self
+ERROR line 19: already exists /a/f
+ERROR line 20: already exists /a/f
+ERROR line 21: not a directory /a/f
+ERROR line 22: unknown command UNKNOWN
+/ (10)
+  a/ (10)
+    f (10)
+    sub/ (0)

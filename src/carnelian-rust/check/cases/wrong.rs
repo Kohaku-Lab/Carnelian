@@ -2,13 +2,35 @@
 
 use crate::check::cases::parts::Found;
 use crate::check::checker::Checker;
-use crate::diagnostics::Kind;
-use crate::program::Case;
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::program::{Case, ExprKind, Role};
 use crate::source::Span;
 use crate::syntax::tree::{self, CaseKind};
+use crate::syntax::write_value;
 use crate::types::Type;
 
 impl Checker {
+    /// Says that no case of a `match` has a value for what takes it.
+    pub fn takes_nothing(&mut self, taker: &tree::StmtKind, subject: &tree::Expr) {
+        let message = "every case leaves, so this has no value to give";
+        let wrong = Diagnostic::new(Kind::Type, subject.span, message);
+        let write = format!("match {}:", write_value(subject));
+        self.found.push(wrong.or("begin the line with `match`", write));
+
+        // The name is known below, so that this is said once.
+        if let tree::StmtKind::Assign { name, .. } = taker {
+            if !self.names.contains_key(&name.text) {
+                let var = self.variable(&name.text, Type::Broken, Role::Local, name.span);
+                self.name_var(name, var);
+            }
+            if let Some(ExprKind::Local(var)) =
+                self.names.get(&name.text).map(|one| &one.place.kind)
+            {
+                self.state.unset.remove(var);
+            }
+        }
+    }
+
     /// Says that a case cannot look into something, which another `match` can.
     pub fn not_yet(&mut self, span: Span, what: &str, write: String) {
         let message = format!("{what} is not there yet");

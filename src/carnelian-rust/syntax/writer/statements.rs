@@ -60,7 +60,7 @@ fn statement(line: &Stmt, deep: usize) -> String {
             out
         }
         StmtKind::Function(one) => function(one, deep),
-        StmtKind::Match { subject, arms, is_value } => cases(subject, arms, *is_value, deep),
+        StmtKind::Match { subject, arms, taker } => cases(subject, arms, taker.as_deref(), deep),
 
         StmtKind::Rust(lines) => {
             let lines = lines.iter().map(|line| match line.text.is_empty() || line.in_text {

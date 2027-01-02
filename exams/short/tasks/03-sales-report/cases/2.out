@@ -1,0 +1,11 @@
+TOTAL ORDERS: 4 (paid=3, refunded=1, cancelled=0)
+GROSS REVENUE: EUR 200.00
+REFUNDED: EUR 40.00
+NET REVENUE: EUR 160.00
+BY REGION
+  café: orders=1 units=5 revenue=EUR 50.00 avg=EUR 50.00
+  東京: orders=2 units=3 revenue=EUR 150.00 avg=EUR 75.00
+BY CATEGORY
+  beta: orders=1 units=1 revenue=EUR 100.00 share=50.00%
+  alpha: orders=1 units=5 revenue=EUR 50.00 share=25.00%
+  zeta: orders=1 units=2 revenue=EUR 50.00 share=25.00%
