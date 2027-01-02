@@ -4,7 +4,7 @@ use crate::program::{Comprehension, Expr, ExprKind, Test};
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Link, Make, Place, Slot, Step, Way};
 use crate::types::builtins::{Function, Method};
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 impl Writer {
     /// A fixed array of strings can compare their slices without keeping a copy.
@@ -197,6 +197,20 @@ impl Writer {
         self.push(Step::Scope { way: end, body, closes: Vec::new() });
         into
     }
+}
+
+/// A checked integer that fits its destination needs no conversion step. A `usize` must also
+/// fit when the generated program is built for a 32-bit target.
+pub(super) fn literal_kind(value: &Expr) -> &ExprKind {
+    if let (Type::Sized(size), ExprKind::Narrowed(inner)) = (&value.ty, &value.kind) {
+        if let ExprKind::Int(n) = inner.kind {
+            let portable = *size != Size::Usize || u32::try_from(n).is_ok();
+            if !size.is_float() && size.holds(n) && portable {
+                return &inner.kind;
+            }
+        }
+    }
+    &value.kind
 }
 
 /// The items of a list that is written out.

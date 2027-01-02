@@ -9,6 +9,17 @@ use crate::program::{is_public, Class, Program};
 use crate::steps::{Line, Make, Slot};
 use crate::types::{is_of_project, Type};
 
+/// A literal keeps its integer width even after inlining into a generic call or receiver.
+fn integer(n: i64, ty: &Type) -> Expr {
+    let Type::Sized(size) = ty else { return Expr::Int(n) };
+    let value = Expr::Name(format!("{}_{}", n.unsigned_abs(), size.name()));
+    if n < 0 {
+        Expr::Negate(Box::new(value))
+    } else {
+        value
+    }
+}
+
 impl Plain<'_> {
     /// An object of a class without an `__init__` of its own.
     pub(super) fn new_object(&mut self, class: &str, args: Vec<Expr>, into: Option<Slot>) -> Expr {
@@ -45,7 +56,7 @@ impl Plain<'_> {
         let made = match what {
             Make::Failed => self.exit_failed(),
             Make::Exception => self.exit_error(),
-            Make::Int(number) => Expr::Int(*number),
+            Make::Int(number) => integer(*number, ty),
             Make::BigInt(digits, base) => {
                 let args = vec![Expr::Text(digits.clone()), Expr::Int(i64::from(*base))];
                 Expr::Call { function: "carnelian_std::bigint::literal".to_owned(), args }

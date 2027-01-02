@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from crates import to_rust
 from test_run import run
 
 SAMPLE = r'''def once(n: int) -> int:
@@ -48,6 +49,56 @@ def test_literal_values(tmp_path: Path):
         [sys.executable, "-X", "utf8", "-c", reference], encoding="utf-8"
     )
     assert run(tmp_path, SAMPLE) == (0, expected, "")
+
+
+def test_fixed_integer_literals_keep_their_width(tmp_path: Path):
+    """A known literal needs neither an intermediate integer nor a runtime range check."""
+    text = """class State:
+    step: i8 = 3
+
+
+def step(n: i8 = -128) -> i8:
+    return n
+
+
+def main():
+    maybe: u16 | None = 65535
+    items: list[u8] = [0, 255]
+    print(State().step, step(), step(127), maybe, items, i32(-3))
+"""
+    assert run(tmp_path, text) == (0, "3 -128 127 65535 [0, 255] -3\n", "")
+    rust = to_rust(tmp_path / "main.crn")
+    for literal in ("3_i8", "-128_i8", "127_i8", "65535_u16", "0_u8", "255_u8", "-3_i32"):
+        assert literal in rust
+    assert "crn::fit::<" not in rust
+
+
+def test_fixed_integer_literal_outside_its_range(tmp_path: Path):
+    """A value with a known width must fit even if the statement is never reached."""
+    text = """def main():
+    if False:
+        low: u8 = -1
+        high: i8 = 300
+        print(low, high)
+"""
+    code, _, error = run(tmp_path, text)
+    assert code == 1 and "-1 does not fit into u8" in error, error
+    assert "300 does not fit into i8" in error
+
+
+def test_an_integer_known_only_at_runtime_still_needs_a_check(tmp_path: Path):
+    """Converting the parameter checks the value at the conversion's own line."""
+    text = """def as_byte(n: int) -> u8:
+    return u8(n)
+
+
+def main():
+    print(as_byte(3))
+    print(as_byte(256))
+"""
+    code, output, error = run(tmp_path, text)
+    assert code != 0 and output == "3\n" and "main.crn:2: 256 does not fit here" in error
+    assert "crn::fit::<u8>" in to_rust(tmp_path / "main.crn")
 
 
 def test_dot_before_a_name(tmp_path: Path):

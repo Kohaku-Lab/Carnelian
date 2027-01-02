@@ -91,6 +91,7 @@ impl Nicer {
         known: &Known,
         places: Places,
         plain: &mut Plain,
+        function: &crate::program::Function,
     ) {
         if self.questions {
             closing(lines, known);
@@ -104,7 +105,7 @@ impl Nicer {
         if self.values {
             owned(lines, temporary);
         }
-        self.in_cases(lines, temporary, plain);
+        self.in_cases(lines, temporary, plain, function);
         self.through(lines, temporary, places, known, plain);
         if self.inline {
             leftover(lines, temporary);
@@ -156,13 +157,19 @@ impl Nicer {
     }
 
     /// What a case asks stands in one line now, and what it does may still become shorter.
-    fn in_cases(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>, plain: &mut Plain) {
+    fn in_cases(
+        self,
+        lines: &mut Vec<Stmt>,
+        temporary: &HashSet<String>,
+        plain: &mut Plain,
+        function: &crate::program::Function,
+    ) {
         if !self.cases {
             return;
         }
 
         choices(lines);
-        cases(lines);
+        cases(lines, &function.body);
         let once = crate::form::inline::said_once(lines, temporary);
         narrow(lines, &once, plain);
         if self.inline {

@@ -172,7 +172,7 @@ impl Writer {
 
     /// Something new, or what a call gives.
     fn made_or_called(&mut self, value: &Expr) -> Slot {
-        let made = self.literal(&value.kind).or_else(|| self.composed(&value.kind));
+        let made = self.literal(making::literal_kind(value)).or_else(|| self.composed(&value.kind));
         if let Some(what) = made {
             return self.make(what, value.ty.clone());
         }

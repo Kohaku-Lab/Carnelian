@@ -57,6 +57,132 @@ def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
 
 
 @pytest.mark.parametrize("plain", ["", "cases", "all"])
+def test_literal_match_evaluates_the_subject_and_guard_once(tmp_path: Path, plain, monkeypatch):
+    """A guard is evaluated only when an alternative matches, and only for that arm."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    text = """def fetch(n: int) -> int:
+    print("subject", n)
+    return n
+
+
+def positive(n: int) -> bool:
+    print("guard", n)
+    return n > 0
+
+
+def pick(n: int) -> int:
+    match fetch(n):
+        case -1 | 1 if positive(n):
+            return 12
+        case -1:
+            return 3
+        case _:
+            return 42
+
+
+def main():
+    for n in [-1, 1, 2]:
+        print(pick(n))
+"""
+    expect = "subject -1\nguard -1\n3\nsubject 1\nguard 1\n12\nsubject 2\n42\n"
+    assert run(tmp_path, text) == (0, expect, "")
+    rust = to_rust(tmp_path / "main.crn")
+    assert ("match fetch(n)" in rust) == (not plain)
+    if not plain:
+        assert "-1 | 1 if positive(n) => 12" in rust
+        assert "_ => 42" in rust
+
+
+def test_literal_match_on_borrowed_and_owned_strings(tmp_path: Path):
+    """The scrutinee must stay a string slice when the item lookup gets inlined."""
+    text = """def kind(line: str) -> str:
+    parts = line.split(":")
+    match parts[0]:
+        case "a":
+            return "first " + parts[1]
+        case "b":
+            return "second " + parts[1]
+        case _:
+            return parts[0]
+
+
+def main():
+    for line in ["a:one", "b:two", "c:three"]:
+        label = kind(line)
+        match label:
+            case "first one" | "second two":
+                print("seen")
+            case _:
+                print("other")
+        print(label)
+"""
+    expected = "seen\nfirst one\nseen\nsecond two\nother\nc\n"
+    assert run(tmp_path, text) == (0, expected, "")
+
+
+def test_literal_match_keeps_the_loop_exits(tmp_path: Path, monkeypatch):
+    """Only the inner scope exits disappear. The loop continues after a normal arm."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", "")
+    text = """def main():
+    total = 0
+    for n in [0, 1, 2, 3]:
+        match n:
+            case 0:
+                continue
+            case 1:
+                total += 10
+            case 2:
+                break
+            case _:
+                return
+        total += 1
+    print(total)
+"""
+    assert run(tmp_path, text) == (0, "11\n", "")
+    rust = to_rust(tmp_path / "main.crn")
+    assert "match n" in rust and "0 => continue" in rust and "2 => break" in rust
+
+
+def test_literal_match_only_from_a_match(tmp_path: Path, monkeypatch):
+    """Strings and booleans can be patterns, but ordinary conditions keep their meaning."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", "")
+    text = r"""def category(s: str) -> bool:
+    match s:
+        case "a\n" | "b":
+            return True
+        case "c":
+            return False
+        case _:
+            return True
+
+
+def count(ok: bool) -> int:
+    match ok:
+        case True:
+            return 1
+        case False:
+            return 2
+
+
+def plain(n: int) -> int:
+    if n == 1:
+        return 10
+    elif n == 2:
+        return 20
+    return 30
+
+
+def main():
+    for word in ["a\n", "c", "more"]:
+        print(plain(count(category(word))), len(word))
+"""
+    assert run(tmp_path, text) == (0, "10 2\n20 1\n10 4\n", "")
+    rust = to_rust(tmp_path / "main.crn")
+    assert "match s" in rust and r'"a\n" | "b"' in rust
+    assert "match ok" in rust and "match n" not in rust
+
+
+@pytest.mark.parametrize("plain", ["", "cases", "all"])
 def test_a_case_opens_what_it_checked_only_while_it_cannot_change(plain, monkeypatch):
     """A local cursor can keep the item, but a field borrow cannot cross a change to self."""
     monkeypatch.setenv("CARNELIAN_PLAIN", plain)
