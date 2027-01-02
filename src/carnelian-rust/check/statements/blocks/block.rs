@@ -74,6 +74,11 @@ impl Checker {
                 lines
             }
 
+            tree::StmtKind::Raise { .. } if self.own_source.python => {
+                // Only the original function constructs the exception, on replay.
+                let asked = tree::Expr { kind: tree::ExprKind::Bool(false), span: line.span };
+                vec![self.asserted(&asked, None)]
+            }
             tree::StmtKind::Raise { error, cause } => {
                 vec![self.raised_line(error.as_ref(), cause.as_ref(), line.span)]
             }
@@ -109,6 +114,10 @@ impl Checker {
                 vec![self.for_loop(target, source, body, line.span)]
             }
 
+            tree::StmtKind::Try { .. } if self.own_source.python => {
+                self.wrong(Kind::Syntax, line.span, "exception handlers need Python");
+                vec![]
+            }
             tree::StmtKind::Try { body, handlers, otherwise, finally } => {
                 let bound = || given_in(std::slice::from_ref(line));
                 let given = given_by(line, &|one| self.exits_behind(one, bound));

@@ -111,7 +111,7 @@ def operand(ready:bool):
             assert struct.pack("!d", actual) == struct.pack("!d", expected)
         else:
             assert actual == expected
-    if source == "N" and (expr == "-x" or (expr == "x ** 2.0" and value == "-0.0")):
+    if source in ("N", "PAIR[1][0]") and expr in ("-x", "x ** 2", "x ** 2.0", "2.0 ** x"):
         assert counts(f) == (1, 1), f.compile_info()["reasons"]
     else:
         assert counts(f) == (2, 0) and any(w.category is CompileWarning for w in recwarn)
@@ -143,10 +143,12 @@ def ratio(x: int,y: int) -> float:
             assert error(f, a, b) == error(f.__wrapped__, a, b)
         else:
             assert struct.pack("!d", f(a, b)) == struct.pack("!d", a / b)
-    assert counts(f) == (1, len(values))
+    assert counts(f) == (5, len(values) - 4)
+    assert f.compile_info()["replays"] == 4
+    assert f(7, 2) == f.__wrapped__(7, 2) == 3.5 and counts(f) == (6, len(values) - 4)
 
 
-def test_local_write_and_fault_do_not_retry(tmp_path, monkeypatch):
+def test_local_write_and_fault_retry_only_in_python(tmp_path, monkeypatch):
     built = []
 
     def instrument(text, python):
@@ -183,7 +185,9 @@ def read(d: dict[str,int],key: str):
     finally:
         sys.setprofile(before)
     assert got == original and got[0] is KeyError and got[1][0] is key
-    assert not calls and counts(f) == (1, 1) and len(built) == 1
+    assert len(calls) == 1 and counts(f) == (2, 0) and len(built) == 1
+    assert f.compile_info()["replays"] == 1
+    assert f({"a": 10}, "a") == 11 and counts(f) == (2, 1)
 
 
 def test_index_assignment_and_read_order(tmp_path):
@@ -206,10 +210,10 @@ def assign(items:list[int], i:int,j:int, divisor:int) -> int:
         ([2], 2, -(2**100), 1),
     ]:
         assert error(f, *args) == error(f.__wrapped__, *args)
-    assert counts(f) == (1, 6)
+    assert counts(f) == (6, 1) and f.compile_info()["replays"] == 4
 
 
-def test_bad_shapes_are_decided_before_dispatch(tmp_path):
+def test_ragged_rows_can_finish_or_replay_but_aliases_stay_in_python(tmp_path):
     f = module(
         tmp_path,
         """@choose
@@ -221,12 +225,13 @@ def diagonals(rows:list[list[int]]) -> int:
 """,
     )["diagonals"]
     assert f([[2]]) == 2 and f([[1, 2], [3, 4]]) == 5
+    assert error(f, [[1], [3]]) == error(f.__wrapped__, [[1], [3]])
+    assert f.compile_info()["replays"] == 1
+    assert f([[1], [3, 4]]) == 5
     with pytest.warns(CompileWarning):
-        assert error(f, [[1], [3]]) == error(f.__wrapped__, [[1], [3]])
-        assert f([[1], [3, 4]]) == 5
         row = [10, 20]
         assert f([row, row]) == 30
-    assert f([[4]]) == 4 and counts(f) == (4, 2)
+    assert f([[4]]) == 4 and counts(f) == (3, 3)
 
 
 def test_slice_values_and_unicode_classification(tmp_path):
@@ -246,8 +251,16 @@ def parts(text:str,stop:int) -> list[str]:
     assert f(text, 100) == [text] * 4
     assert f(text, 2**100) == [text] * 4
     with pytest.warns(CompileWarning):
-        assert f("ª\u0345", 2) == ["ª\u0345"]
-    assert counts(f) == (2, 2)
+        for _ in range(12):
+            assert f("ª\u0345", 2) == f.__wrapped__("ª\u0345", 2) == ["ª\u0345"]
+    assert f(text, 3) == f.__wrapped__(text, 3) == ["aab"] * 4
+    assert counts(f) == (13, 3) and f.compile_info()["replays"] == 0
+
+    # The cold call still observes types when its text cannot use this specialization.
+    other = select(f.__wrapped__, submit)
+    assert other("ª\u0345", 2) == f.__wrapped__("ª\u0345", 2)
+    assert other(text, 3) == f.__wrapped__(text, 3)
+    assert counts(other) == (1, 1) and other.compile_info()["replays"] == 0
 
 
 @pytest.mark.parametrize(
@@ -306,6 +319,48 @@ def collect(x:tuple[int,float,str],y:tuple[int,float,str]):
     assert counts(f) == (1, 1)
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        "item, n = xs, n\n    return item if n else [1]",
+        "item = [1]\n    for i in range(n):\n        if i:\n            return item\n"
+        "        item = xs\n    return item",
+    ],
+)
+def test_returned_reference_survives_unpacking_and_loop_back_edges(tmp_path, body):
+    f = module(tmp_path, f"@choose\ndef pick(n:int, xs:list[int]):\n    {body}\n")["pick"]
+    xs = [7]
+    with pytest.warns(CompileWarning):
+        assert f(0, xs) == [1]
+    assert f(2, xs) is xs and counts(f) == (2, 0)
+
+
+@pytest.mark.parametrize(
+    "body", ["return 1 if i else 1.5", "if i:\n        return 1\n    return 1.5"]
+)
+def test_observed_float_is_not_a_cast(tmp_path, body):
+    f = module(tmp_path, f"@choose\ndef pick(i:int):\n    {body}\n")["pick"]
+    with pytest.warns(CompileWarning):
+        assert f(0) == 1.5
+    actual = f(1)
+    assert type(actual) is int and actual == 1
+
+
+@pytest.mark.parametrize("expression", ["str(x)", "repr(x)", "f'{x}'", "int(x)"])
+def test_decimal_limit_is_checked_at_call_time(tmp_path, expression):
+    f = module(tmp_path, f"@choose\ndef convert(x):\n    return {expression}\n")["convert"]
+    parsing = expression == "int(x)"
+    small, large = ("7", "9" * 641) if parsing else (7, 10**640)
+    assert f(small) == f(small) == f.__wrapped__(small)
+    previous = sys.get_int_max_str_digits()
+    try:
+        sys.set_int_max_str_digits(640)
+        assert error(f, large) == error(f.__wrapped__, large)
+    finally:
+        sys.set_int_max_str_digits(previous)
+    assert counts(f) == (2, 1) and f.compile_info()["replays"] == 1
+
+
 def test_repeated_row_alias_cannot_escape(tmp_path):
     f = module(
         tmp_path,
@@ -323,6 +378,135 @@ def collect(n:int)->list[list[int]]:
         assert f(1) == [[0]]
     out = f(2)
     assert out[0] is out[1] and counts(f) == (2, 0)
+
+
+@pytest.mark.parametrize("op", ["min", "max"])
+def test_empty_extremum_has_this_interpreters_message(tmp_path, op):
+    f = module(tmp_path, f"@choose\ndef pick(xs: list[float]):\n    return {op}(xs)\n")["pick"]
+    assert f([1.0]) == 1.0
+    assert error(f, []) == error(f.__wrapped__, [])
+    assert counts(f) == (2, 0) and f.compile_info()["replays"] == 1
+    assert f([2.0, 2.0]) == 2.0 and counts(f) == (2, 1)
+
+
+@pytest.mark.parametrize("op", ["in", "not in"])
+def test_out_of_range_byte_keeps_python_error(tmp_path, op):
+    f = module(tmp_path, f"@choose\ndef test(i, data):\n    return i {op} data\n")["test"]
+    with pytest.warns(CompileWarning):
+        assert f(97, b"a") is (op == "in")
+    for index in (-1, 256, 2**90):
+        assert error(f, index, b"a") == error(f.__wrapped__, index, b"a")
+    assert counts(f) == (4, 0)
+
+
+@pytest.mark.parametrize("op", ["and", "or"])
+def test_short_circuit_preserves_selected_type(tmp_path, op):
+    f = module(tmp_path, f"@choose\ndef choose_one(x, y):\n    return x {op} y\n")["choose_one"]
+    with pytest.warns(CompileWarning):
+        f(1.0, 1)
+    for x in (1.0, -0.0, 0.0, float("inf")):
+        expected = f.__wrapped__(x, 1)
+        actual = f(x, 1)
+        assert type(actual) is type(expected) and actual == expected
+        if type(actual) is float:
+            assert struct.pack("!d", actual) == struct.pack("!d", expected)
+    assert counts(f) == (5, 0)
+
+
+@pytest.mark.parametrize(
+    ("successes", "stops", "disabled"), [(0, 3, False), (0, 4, True), (12, 4, False), (11, 4, True)]
+)
+def test_replay_threshold_per_signature(tmp_path, successes, stops, disabled):
+    f = module(
+        tmp_path,
+        """@choose
+def root(x):
+    return x ** 0.5
+""",
+    )["root"]
+    assert f(4.0) == f.__wrapped__(4.0) == 2.0
+    for _ in range(successes):
+        assert f(9.0) == f.__wrapped__(9.0) == 3.0
+    for _ in range(stops):
+        expected = f.__wrapped__(-4.0)
+        actual = f(-4.0)
+        assert type(actual) is complex and actual == expected
+    info = f.compile_info()
+    (route,) = info["signatures"].values()
+    assert (route["native_calls"], route["replays"]) == (successes, stops)
+    assert (route["state"] == "python") is disabled
+    assert bool(route["reason"]) is disabled
+    assert f(16.0) == f.__wrapped__(16.0) == 4.0
+    assert f.compile_info()["native_calls"] == successes + int(not disabled)
+    assert f(25) == f(25) == f.__wrapped__(25) == 5.0
+    assert f.compile_info()["native_calls"] == successes + int(not disabled) + 1
+
+
+def test_raise_replays_outside_stop_handler_with_original_arguments(tmp_path):
+    f = module(
+        tmp_path,
+        """@choose
+def ratio(x:int, /, *, factor:int=1):
+    if x < 0:
+        raise ValueError('bad argument', x, factor)
+    return factor // x
+""",
+    )["ratio"]
+    assert f(2, factor=6) == 3 and f(3, factor=12) == 4
+    with pytest.raises(ValueError) as caught:
+        f(-3, factor=7)
+    assert caught.value.args == ("bad argument", -3, 7)
+    assert caught.value.__context__ is None
+    assert error(f, 0) == error(f.__wrapped__, 0)
+    assert f(5, factor=10) == f.__wrapped__(5, factor=10) == 2
+    assert counts(f) == (3, 2) and f.compile_info()["replays"] == 2
+
+
+def test_read_only_module_data_guards_contents_and_binding(tmp_path):
+    scope = module(
+        tmp_path,
+        """TABLE = [[2], [4]]
+COST = {'a': 1, 'b': 3}
+@choose
+def value(i:int):
+    return TABLE[i][0] + COST['a']
+""",
+    )
+    f = scope["value"]
+    assert f(0) == 3 and f(1) == 5
+    table = scope["TABLE"]
+    with pytest.warns(CompileWarning):
+        table[1][0] = 20
+        assert f(1) == f.__wrapped__(1) == 21
+        table[1][0] = 4
+        scope["COST"]["a"] = 8
+        assert f(0) == f.__wrapped__(0) == 10
+        scope["COST"]["a"] = 1
+        scope["TABLE"] = [[2], [4]]
+        assert f(0) == f.__wrapped__(0) == 3
+    scope["TABLE"] = table
+    assert f(0) == 3 and counts(f) == (4, 2)
+
+
+def test_helper_cannot_write_to_a_module_object_before_replay(tmp_path):
+    scope = module(
+        tmp_path,
+        """TABLE = [[2], [4]]
+def modify(row):
+    row.append(1)
+    return 1
+@choose
+def read(i, items:dict[str,int]):
+    return modify(TABLE[i]) + items['missing']
+""",
+    )
+    f = scope["read"]
+    with pytest.warns(CompileWarning):
+        assert f(0, {"missing": 2}) == 3
+        with pytest.raises(KeyError) as caught:
+            f(1, {})
+    assert caught.value.args == ("missing",) and scope["TABLE"] == [[2, 1], [4, 1]]
+    assert counts(f) == (2, 0) and f.compile_info()["replays"] == 0
 
 
 def test_external_write_prevents_compilation(tmp_path):

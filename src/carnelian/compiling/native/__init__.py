@@ -12,10 +12,10 @@ from tempfile import TemporaryFile
 
 from carnelian._rs import specialization
 
-from .. import BrokenLibrary, Conditional
+from .. import BrokenLibrary
 from ..values import Unsupported
 from .errors import boundary
-from .translate import translate
+from .module import module
 
 
 @dataclass(frozen=True)
@@ -23,9 +23,6 @@ class Artifact:
     path: str
     module: str
     entry: str
-    filename: str
-    failures: tuple
-    checks: tuple
     repaired: bool
 
 
@@ -60,17 +57,19 @@ def compile_module(text, rejected):
 
 def prepare(request, entry_name="run_entry", rejected=None):
     """Build from syntax and types only, without executing or importing the source module."""
-    text, failures, checks = translate(request, entry_name)
+    text = module(request, entry_name)
     try:
         if entry_name == "run_entry":
             path, name = specialization(text, sys.executable)
         else:
             path, name = compile_module(text, rejected)
     except ImportError as error:
-        raise Unsupported("check the translated function and compiler: " + str(error)) from None
-    return Artifact(
-        path, name, entry_name, request.source.filename, failures, checks, rejected is not None
-    )
+        number, _, detail = str(error).partition(": ")
+        if number.isdecimal() and len(number) < 10:
+            offset = len(request.source.standard) + 1
+            raise Unsupported(detail, max(0, int(number) - offset)) from None
+        raise Unsupported("this operation is not supported here; keeping Python") from None
+    return Artifact(path, name, entry_name, rejected is not None)
 
 
 def load(artifact):
@@ -81,10 +80,10 @@ def load(artifact):
         spec = importlib.util.spec_from_file_location(artifact.module, artifact.path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        target = boundary(module.part0, artifact.filename, artifact.failures, artifact.entry)
+        target = getattr(module.part0, artifact.entry)
     except (ImportError, OSError, AttributeError) as error:
         raise BrokenLibrary(stamp) from error
-    return Conditional(target, artifact.checks) if artifact.checks else target
+    return boundary(target)
 
 
 def submit(request):

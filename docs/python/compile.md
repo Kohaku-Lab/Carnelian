@@ -25,20 +25,47 @@ The first successful call with a new set of argument types runs in Python. It st
 build. Keep calling the function normally: calls use Python while it builds. A subsequent call
 or `compile_info()` checks for a completed build and loads it. Look at `native_calls`, not just
 `signatures`, to see whether the compiled version ran. `python_calls` includes calls made while
-building. A native call returns or raises; it never runs again in Python.
+building.
+
+## When native work stops
+
+Carnelian discards the entire calculation and runs the original function from the beginning
+with the original arguments. An error therefore costs the native work already done **plus one
+Python call**. Python supplies the exception, traceback and missing key. An explicit `raise`
+stops native work before constructing the exception. A replay can also return a value: for
+example, `sum` of an empty list of floats returns the integer `0`. A keyboard interrupt may
+be delayed while native code runs; it does not request a replay.
+
+If a signature needs more than three replays **and** more than a quarter of its native attempts
+need replay, it stays in Python. Four in 16 keep the native version; four in 15 disable it.
+Calls that fail a guard before dispatch do not count. `compile_info()` reports the reason.
 
 ## What stays in Python
 
-Use a synchronous top-level function. It can read unchanging constants and call plain helpers
-in the same file. It can update its own temporary lists, not its arguments. Recursion, closures,
-unsupported operations and calls with mismatched annotations stay in Python. If a notebook cell
-has no readable source file, move the function to a `.py` file and import it. A normal script,
-an imported module and a spawned Python process can each use the decorator.
+Use a synchronous top-level function. It can read literal constants, use `math`, call plain
+helpers in the same file and update its own temporary containers. These cases stay in Python:
 
-Integers have no fixed width. Numbers and text have the same values and types as in Python, but
-the function may return another equal object: `is` can differ. This also applies to tuples made
-only of immutable values. Lists, dictionaries and tuples containing mutable objects must retain
-their identity and sharing; calls where this cannot be proved stay in Python.
+- The function or a helper changes an argument, prints, reads a file or has another external
+  effect. Repeating such work could affect the caller twice.
+- The function uses `try`, calls itself directly or indirectly, or relies on set order. For
+  example, `list(s)` and `s.pop()` depend on order. `len(s)`, `x in s`, `sorted(s)`, `s | t`
+  and `s & t` do not require the original set order.
+- A call disagrees with an annotation, or the compiler cannot determine the types. Annotations
+  are optional when the inputs are enough. For an empty list, specify the item type, for
+  example `values: list[int]`.
+- A constant was replaced, or the contents of a module list or dictionary changed.
+
+If a notebook cell has no readable source file, move the function to a `.py` file and import
+it. A normal script, an imported module and a spawned Python process can each use the decorator.
+
+Integers have no fixed width. Numbers, text and tuples of immutable values keep their values
+and types, but `is` can differ. A NaN remains a NaN; its exact bits are not guaranteed. Python
+can treat two references to the same NaN as a match in a list, even though `nan == nan` is
+false. With NaNs, list membership (`in`), `count`, `index` and list equality (`==`) can
+therefore give different results. Keep the calculation in Python if that matters.
+
+Lists, dictionaries and tuples containing mutable objects must retain their identity and
+sharing. Calls where this cannot be proved stay in Python.
 
 If Cargo is missing, put it on `PATH` and restart Python. The first build may need the network
 to download crates. If a build fails, the function still works in Python. Check `compile_info()`
@@ -71,15 +98,15 @@ did not enter native code. These are examples, not a guarantee for your own func
 
 | Calculation | 16 pairs | 20 rounds |
 |---|---:|---:|
-| Count primes | 23.24× | 23.46× |
-| Edit distance | 4.90× | 4.87× |
-| Count words | Python | Python |
-| Mandelbrot set | 33.03× | 33.72× |
-| One step of a two-dimensional n-body simulation | 6.43× | 6.25× |
-| 0/1 knapsack | 5.26× | 5.19× |
-| Matrix multiplication | 7.11× | 6.78× |
-| Fannkuch | Python | Python |
+| Count primes | 23.39× | 23.29× |
+| Edit distance | 13.90× | 13.55× |
+| Count words | 1.84× | 1.87× |
+| Mandelbrot set | 33.83× | 34.29× |
+| One step of a two-dimensional n-body simulation | 6.53× | 6.60× |
+| 0/1 knapsack | 13.86× | 13.70× |
+| Matrix multiplication | 7.13× | 7.05× |
+| Fannkuch | 1.79× | 1.82× |
 | N queens | Python | Python |
 | Merge sort | Python | Python |
-| Floyd–Warshall | 7.49× | 7.23× |
-| Split ASCII text into tokens | 4.54× | 4.53× |
+| Floyd–Warshall | 7.26× | 7.32× |
+| Split ASCII text into tokens | 4.37× | 4.40× |

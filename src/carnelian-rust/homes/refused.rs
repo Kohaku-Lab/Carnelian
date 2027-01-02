@@ -117,7 +117,8 @@ pub fn changed(
     };
 
     let span = if held { Span::new(given.site, given.site + name.len()) } else { span };
-    let wrong = Diagnostic::new(Kind::Type, span, message);
+    let wrong = Diagnostic::new(Kind::Type, span, message)
+        .in_python("this operation could change an argument; modify a local copy instead");
     if let Some((line, input)) = source.and_then(copy_site).filter(|_| changed.is_some()) {
         return wrong.or(format!("store a copy on line {line}"), format!("clone({input})"));
     }

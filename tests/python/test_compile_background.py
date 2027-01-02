@@ -136,7 +136,7 @@ def test_failed_build_warns_once_and_does_not_hold_callers(tmp_path, jobs, monke
     assert ref() is None
 
 
-def test_loaded_target_raises_without_retry(tmp_path, jobs):
+def test_loaded_target_replays_missing_key_then_stays_ready(tmp_path, jobs):
     source = """import carnelian
 @carnelian.compile
 def read(values:dict[str,int],key:str):
@@ -148,8 +148,11 @@ def read(values:dict[str,int],key:str):
     key = "".join(["missing", " key"])
     with pytest.raises(KeyError) as exc:
         fn({}, key)
-    assert exc.value.args[0] is key
-    assert fn.compile_info()["native_calls"] == fn.compile_info()["python_calls"] == 1
+    assert exc.value.args[0] is key and exc.value.__context__ is None
+    info = fn.compile_info()
+    assert (info["native_calls"], info["python_calls"], info["replays"]) == (0, 2, 1)
+    assert fn({"a": 3}, "a") == fn.__wrapped__({"a": 3}, "a") == 3
+    assert fn.compile_info()["native_calls"] == 1
 
 
 def test_no_cargo(tmp_path, monkeypatch, jobs):

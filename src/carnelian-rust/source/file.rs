@@ -5,6 +5,8 @@
 pub struct SourceFile {
     pub name: String,
     pub text: String,
+    /// A closed calculation whose caller can repeat it in Python on a stop.
+    pub(crate) python: bool,
     /// The offset at which each line starts.
     starts: Vec<usize>,
 }
@@ -24,7 +26,7 @@ impl SourceFile {
         let after_line_ends = text.match_indices('\n').map(|(at, _)| at + 1);
         let starts = std::iter::once(0).chain(after_line_ends).collect();
 
-        Self { name: name.into(), text, starts }
+        Self { name: name.into(), text, starts, python: false }
     }
 
     /// The line and column of an offset.

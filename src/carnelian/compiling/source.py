@@ -1,39 +1,46 @@
 """Match live functions to unexecuted Python source and freeze their dependencies."""
 
 import ast
+import builtins
 import dis
 import inspect
+import math
 import struct
 import tokenize
 from collections import Counter
 from dataclasses import dataclass
-from types import CodeType, FunctionType
+from types import BuiltinFunctionType, CodeType, FunctionType, ModuleType
 
 from .values import Unsupported, annotation, scalar
 
-# Resolve only operations whose builtin implementation is known to the translator.
-BUILTINS = {
-    fn.__name__: fn
-    for fn in (
-        abs,
-        bool,
-        dict,
-        enumerate,
-        float,
-        int,
-        len,
-        list,
-        max,
-        min,
-        range,
-        reversed,
-        str,
-        sum,
-        tuple,
-        zip,
-    )
-}
+BUILTINS = vars(builtins).copy()
+UNICODE_METHODS = frozenset(
+    [
+        "capitalize",
+        "casefold",
+        "lower",
+        "upper",
+        "title",
+        "swapcase",
+        "isalnum",
+        "isalpha",
+        "isdecimal",
+        "isdigit",
+        "isnumeric",
+        "islower",
+        "isupper",
+        "isspace",
+        "istitle",
+        "strip",
+        "lstrip",
+        "rstrip",
+        "split",
+        "rsplit",
+        "splitlines",
+    ]
+)
 MISSING = object()
+MATH = {name: value for name, value in vars(math).items() if not name.startswith("_")}
 
 
 @dataclass(frozen=True)
@@ -45,6 +52,7 @@ class Source:
     name: str
     functions: tuple[str, ...]
     constants: tuple[str, ...]
+    standard: tuple[tuple[str, str], ...] = ()
 
 
 def bindings(node):
@@ -92,6 +100,22 @@ def literal(node, value):
     return value == expected
 
 
+def snapshot(value, depth=0):
+    """Compare only exact builtins. Never compare a live container or call user equality."""
+    if depth >= 24:
+        raise Unsupported("use shallow module constants")
+    kind = type(value)
+    if kind is list or kind is tuple:
+        return kind, tuple(snapshot(v, depth + 1) for v in value)
+    if kind is dict:
+        return kind, tuple(
+            (snapshot(k, depth + 1), snapshot(v, depth + 1)) for k, v in value.items()
+        )
+    if scalar(value) is None:
+        raise Unsupported("keep module constants to builtin values")
+    return kind, struct.pack("!d", value) if kind is float else value
+
+
 def defaults(fn, node):
     """Keep only immutable defaults that are still the literals in the declaration."""
     args = node.args
@@ -136,6 +160,10 @@ class Guard:
         self.builtins = []
         self.wrapper = wrapper
         self.direct = None
+        self.standard = {}
+        self.attributes = {}
+        self.containers = {}
+        self.ascii_only = False
         self.source = self.read(fn, loading)
 
     def read(self, fn, loading):
@@ -190,6 +218,10 @@ class Guard:
                     current.__code__.co_firstlineno,
                 )
             found[name] = current
+            self.ascii_only |= any(
+                isinstance(op, ast.Attribute) and op.attr in UNICODE_METHODS
+                for op in ast.walk(node)
+            )
             self.functions.append(
                 (current, current.__code__, current.__defaults__, defaults(current, node))
             )
@@ -214,11 +246,40 @@ class Guard:
                     and current.__builtins__.get(key) is BUILTINS[key]
                 ):
                     self.builtins.append((current.__builtins__, key, BUILTINS[key]))
+                elif value is math and type(math) is ModuleType:
+                    self.names[key] = value
+                    self.standard[key] = "math"
+                    for attr in ast.walk(node):
+                        if (
+                            isinstance(attr, ast.Attribute)
+                            and isinstance(attr.value, ast.Name)
+                            and attr.value.id == key
+                            and attr.attr in MATH
+                        ):
+                            self.attributes[attr.attr] = MATH[attr.attr]
+                elif (
+                    type(value) is BuiltinFunctionType
+                    and value is MATH.get(value.__name__)
+                    and value.__self__ is math
+                ):
+                    self.names[key] = value
+                    self.standard[key] = value.__name__
                 elif loading and value is MISSING and (key in definitions or key in constants):
                     raise ForwardReference
                 elif key in definitions and type(value) is FunctionType and counts[key] == 1:
                     self.names[key] = value
                     pending.append((key, value))
+                elif (
+                    key in constants
+                    and counts[key] == 1
+                    and (type(value) is list or type(value) is dict or type(value) is tuple)
+                ):
+                    expected = snapshot(ast.literal_eval(constants[key]))
+                    if snapshot(value) != expected:
+                        raise Unsupported(f"restore the literal contents of {key}", line)
+                    self.names[key] = value
+                    self.containers[key] = expected
+                    values[key] = None
                 elif key in constants and counts[key] == 1 and literal(constants[key], value):
                     self.names[key] = value
                     values[key] = None
@@ -226,7 +287,9 @@ class Guard:
                     raise Unsupported(
                         f"make {key} an unchanged literal or a plain helper in the same file", line
                     )
-        return Source(filename, text, code.co_name, tuple(found), tuple(values))
+        return Source(
+            filename, text, code.co_name, tuple(found), tuple(values), tuple(self.standard.items())
+        )
 
     def valid(self):
         """An in-place code or defaults change matters even when the name is unchanged."""
@@ -245,9 +308,21 @@ class Guard:
             if self.namespace.get(self.direct) is self.wrapper:
                 self.names[self.direct] = self.wrapper
             self.direct = None
+        if self.attributes and (
+            type(math) is not ModuleType
+            or any(vars(math).get(k, MISSING) is not v for k, v in self.attributes.items())
+        ):
+            return False
         for name, value in self.names.items():
             if self.namespace.get(name, MISSING) is not value:
                 return False
+        try:
+            if any(
+                snapshot(self.names[name]) != expected for name, expected in self.containers.items()
+            ):
+                return False
+        except (Unsupported, RuntimeError, RecursionError):
+            return False
         for namespace, name, value in self.builtins:
             if name in self.namespace or namespace.get(name) is not value:
                 return False

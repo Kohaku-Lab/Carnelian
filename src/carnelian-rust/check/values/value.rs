@@ -68,6 +68,10 @@ impl Checker {
         if view && value.ty.has_own_parts() && &value.ty.with_pointers() == wanted {
             return value;
         }
+        if self.own_source.python && *wanted == Type::Int && value.ty == Type::BigInt {
+            let int = crate::types::builtins::Function::Int;
+            return super::operators::converted(value, int, Type::Int);
+        }
         self.infer_collection(&value, wanted.bare(), value.span);
         let value = self.tuple_as(value, wanted.bare());
         let value = self.fit(value, wanted);

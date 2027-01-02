@@ -1,5 +1,7 @@
 //! A whole file.
 
+mod python;
+
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::source::SourceFile;
 use crate::syntax::lexer::{header, lex};
@@ -26,17 +28,25 @@ pub fn imports(text: &str) -> Vec<Import> {
 
 /// The tree of a file, and everything that is wrong with its form.
 pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {
-    let (tokens, found) = lex(&file.text);
+    let (mut tokens, found) = lex(&file.text);
+    if file.python {
+        python::identifiers(&mut tokens);
+    }
     let mut parser = Parser { tokens, at: 0, found };
 
     let doc = parser.doc().unwrap_or(None);
 
     // What it takes from others, what it gives to Python, and the declarations, one after the other.
     let (mut imports, mut exports, mut items) = (Vec::new(), Vec::new(), Vec::new());
+    let mut math = Vec::new();
+
     while parser.here().kind != Kind::End {
         let start = parser.at;
         let is_late = !items.is_empty();
         let read = match () {
+            () if file.python && !is_late && parser.eat_word("import") => {
+                parser.python_math().map(|name| math.push(name))
+            }
             () if parser.is_import() => parser.import(is_late).map(|one| imports.push(one)),
             () if parser.is_export() => parser.export(is_late).map(|one| exports.push(one)),
             () => parser.declaration().map(|one| items.push(one)),
@@ -47,6 +57,9 @@ pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {
         }
     }
 
+    for name in math {
+        imports.push(python::members(name, &mut items));
+    }
     // The mistakes of the lexer and the parser, in the order of the file.
     parser.found.sort_by_key(|one| one.span.start);
 

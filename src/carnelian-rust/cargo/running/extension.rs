@@ -53,7 +53,7 @@ pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Exten
         .map_err(|why| format!("cannot build {name}: {why}"))?
 }
 
-/// A closed group of translated Python functions, with no discovery of sibling modules or crates.
+/// A closed group of Python functions, with no discovery of sibling modules or crates.
 /// Without a Python executable, only compute the cache location; do not run Cargo.
 pub fn specialization(
     source: &str,
@@ -61,20 +61,17 @@ pub fn specialization(
     rejected: Option<(u64, u128)>,
 ) -> Result<Extension, String> {
     let path = std::env::temp_dir().join("carnelian-run").join("specialization.crn");
-    let file = crate::source::SourceFile::new(path.to_string_lossy(), source);
-    let (tokens, _) = crate::syntax::lex(source);
-    if tokens.iter().any(|token| matches!(token.kind, crate::syntax::Kind::Rust(_))) {
-        return Err("a Python specialization cannot contain inline Rust".into());
-    }
-    let (tree, _) = crate::syntax::parse(&file);
-    if !tree.imports.is_empty() {
-        return Err("a Python specialization cannot import other files".into());
-    }
+    let mut file = crate::source::SourceFile::new(path.to_string_lossy(), source);
+    file.python = true;
+    super::python::closed(&file)?;
 
     let mut crates = Crates::python();
-    let module = crate::forms(&file, &mut crates).map_err(|problems| {
-        problems.iter().map(|why| render(why, &file)).collect::<Vec<_>>().join("\n")
-    })?;
+    let explain = |why| super::python::diagnostic(&file, why);
+    let mut program = crate::program(&file, &mut crates).map_err(explain)?;
+    super::python::validate(&program)
+        .map_err(|(span, why)| format!("{}: {why}", file.place(span.start).line))?;
+    let module = Shared::default().lower_module(&mut program, &file, false).map_err(explain)?;
+
     if !module.python.as_ref().is_some_and(|one| !one.is_hidden) {
         return Err("a Python specialization needs an exported function".into());
     }

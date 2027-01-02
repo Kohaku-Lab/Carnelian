@@ -209,7 +209,8 @@ impl Checker {
 
         if !is_right {
             let message = format!("`{written}` does not say how to write {ty}");
-            let wrong = Diagnostic::new(Kind::Type, value.span, message);
+            let wrong = Diagnostic::new(Kind::Type, value.span, message)
+                .in_python("this format specifier is not supported; format the result in Python");
 
             if !ty.has_text() {
                 self.found.push(wrong.or("make a text of it first", "str(...)"));

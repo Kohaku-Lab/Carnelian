@@ -4,7 +4,6 @@ mod fallback;
 mod going_on;
 mod passing;
 mod sources;
-
 pub use going_on::FirstLine;
 
 use crate::check::checker::Checker;
@@ -113,6 +112,7 @@ impl Checker {
     ) -> Option<Failing> {
         let how = match &source.kind {
             tree::ExprKind::Rescue { how, .. } if !matches!(how, tree::Rescue::Fallback(_)) => how,
+            _ if self.own_source.python => &tree::Rescue::Stop,
             _ if self.is_caught(raises) => &tree::Rescue::Pass,
             _ => {
                 let of = self.broken_at(source.span);
@@ -159,6 +159,7 @@ impl Checker {
             }
 
             // An `except` below says what happens.
+            None if self.own_source.python => (Rescue::Stop, Exit::Caller),
             None if is_caught => (Rescue::Pass, Exit::Caller),
             None => {
                 self.not_handled(call, raises, written);

@@ -24,12 +24,8 @@ class Request:
     result: Shape
 
 
-@dataclass(frozen=True)
-class Conditional:
-    """A specialization with additional preconditions checked on each call."""
-
-    target: object
-    checks: tuple
+# Only the verified, closed extension can produce this private return value.
+STOP = object()
 
 
 @dataclass
@@ -39,22 +35,23 @@ class Route:
     state: str = "cold"
     python: int = 0
     native: int = 0
+    replays: int = 0
     target: object = None
     pending: Future | None = None
     request: Request | None = None
     fast: Dispatch | None = None
-    checks: tuple = ()
     reason: Reason | None = None
 
     @property
     def hits(self):
-        return self.native + (self.fast.calls if self.fast is not None else 0)
+        return self.native + (self.fast.calls if self.fast is not None else 0) - self.replays
 
     def report(self):
         return {
             "state": self.state,
             "python_calls": self.python,
             "native_calls": self.hits,
+            "replays": self.replays,
             "reason": self.reason.message if self.reason else None,
             "line": self.reason.line if self.reason else None,
         }
@@ -91,8 +88,14 @@ def select(fn: FunctionType, submit, *, load=None):
 
     @functools.wraps(fn, assigned=assigned)
     def wrapper(*args, **kwargs):
-        if not kwargs and entry.fast is not None:
-            return entry.fast(args, entry)
+        fast = entry.fast
+        if not kwargs and fast is not None:
+            value = fast(args, entry)
+            if value is STOP:
+                with entry.lock:
+                    route = next(r for r in entry.routes.values() if r.fast is fast)
+                return entry.retry(route, args, kwargs)
+            return value
         return entry.call(args, kwargs)
 
     wrapper.compile_info = entry.info
@@ -162,6 +165,7 @@ class Entry:
                 "filename": self.filename,
                 "python_calls": self.fallback + sum(r.python for r in self.routes.values()),
                 "native_calls": sum(r.hits for r in self.routes.values()),
+                "replays": sum(r.replays for r in self.routes.values()),
                 "reasons": tuple((r.line, r.message) for r in self.reasons),
                 "signatures": {
                     str(tuple(map(str, key))): route.report() for key, route in self.routes.items()
@@ -208,8 +212,13 @@ class Entry:
         elif self.finish(route, key):
             # Loading an extension can run Python hooks. Recheck bindings and all arguments.
             return self.choose(args, kwargs)
-        if route.checks and not all(check.accepts(values) for check in route.checks):
-            self.note(Reason(self.line, "provide inputs matching the compiled bounds"))
+        # A cold call is already Python. Its types still let us prepare the ASCII route.
+        if (
+            route.state == "ready"
+            and self.guard.ascii_only
+            and any(type(v) is str and not v.isascii() for v in values)
+        ):
+            self.note(Reason(self.line, "use Python for Unicode classification of non-ASCII text"))
             return None
         return route, key, values
 
@@ -233,7 +242,8 @@ class Entry:
         if choice is None:
             return self.fn(*args, **kwargs)
         if target is not None:
-            return target(*values)
+            result = target(*values)
+            return self.retry(route, args, kwargs) if result is STOP else result
         if not cold:
             return self.fn(*args, **kwargs)
         try:
@@ -245,10 +255,37 @@ class Entry:
         self.observe(route, key, result)
         return result
 
+    def retry(self, route, args, kwargs):
+        """Count only native attempts. Retry outside both the lock and the stop handler."""
+        with self.lock:
+            route.replays += 1
+            route.python += 1
+            attempts = route.hits + route.replays
+            if route.state == "ready" and route.replays > 3 and 4 * route.replays > attempts:
+                if self.fast is route.fast:
+                    self.fast = None
+                route.target = None
+                route.state = "python"
+                route.reason = Reason(
+                    self.line, "more than a quarter of native calls needed Python"
+                )
+                # A warning here could hide the original exception under -W error.
+                self.reasons[route.reason] = None
+        return self.fn(*args, **kwargs)
+
     def observe(self, route, key, result):
         """One successful observation can request a proof, never replace one."""
         try:
-            result_type = shape(result, self.guard.result, set())
+            hint = self.guard.result
+            if (
+                hint is None
+                and (type(result) is list or type(result) is dict or type(result) is set)
+                and not result
+            ):
+                # Only the outer shape is observed. Translation must prove every item type.
+                result_type = Shape(type(result).__name__)
+            else:
+                result_type = shape(result, hint, set())
             request = Request(self.guard.source, key, result_type)
             with self.lock:
                 route.state = "building"
@@ -298,9 +335,6 @@ class Entry:
                 if not self.guard.valid():
                     route.pending = future
                     return
-            checks = ()
-            if type(target) is Conditional:
-                checks, target = target.checks, target.target
             if not callable(target):
                 raise Unsupported("provide a callable compiled entry point")
         except Unsupported as error:
@@ -316,8 +350,7 @@ class Entry:
                 route.request = None
                 route.target = target
                 route.state = "ready"
-                route.checks = checks
-                route.fast = None if checks else self.dispatch(key, target)
+                route.fast = self.dispatch(key, target)
                 if route.fast is not None:
                     self.fast = route.fast
 
@@ -327,7 +360,7 @@ class Entry:
         if len(key) != self.arity or any(t.name not in types for t in key):
             return None
         guard = self.guard
-        if any(named for _, _, _, named in guard.functions):
+        if guard.attributes or guard.containers or any(named for _, _, _, named in guard.functions):
             return None
         definitions = [(fn, code, defaults) for fn, code, defaults, _ in guard.functions]
         bindings = [(guard.namespace, k, v, False) for k, v in guard.names.items()]

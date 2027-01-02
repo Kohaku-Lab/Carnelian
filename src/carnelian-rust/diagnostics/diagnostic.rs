@@ -54,6 +54,8 @@ pub struct Diagnostic {
     pub origin: Option<Arc<SourceFile>>,
     pub span: Span,
     pub message: String,
+    /// Why the caller should keep running the original Python function, without language repairs.
+    pub(crate) python: Option<&'static str>,
     /// The first one is the one to take in most cases.
     pub repairs: Vec<Repair>,
 }
@@ -61,7 +63,20 @@ pub struct Diagnostic {
 impl Diagnostic {
     /// A mistake without a repair.
     pub fn new(kind: Kind, span: Span, message: impl Into<String>) -> Self {
-        Self { kind, origin: None, span, message: message.into(), repairs: Vec::new() }
+        Self {
+            kind,
+            origin: None,
+            span,
+            message: message.into(),
+            python: None,
+            repairs: Vec::new(),
+        }
+    }
+
+    /// A reason suitable for the Python decorator.
+    pub(crate) fn in_python(mut self, reason: &'static str) -> Self {
+        self.python = Some(reason);
+        self
     }
 
     /// The same mistake with one more repair to choose.
