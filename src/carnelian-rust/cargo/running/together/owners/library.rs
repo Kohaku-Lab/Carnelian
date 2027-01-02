@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::cargo::running::together::owners::Places;
-use crate::cargo::running::together::paths::{norm_path, relative};
+use crate::cargo::running::together::paths::norm_path;
+use crate::diagnostics::Diagnostic;
 use crate::form::rust::{Module, Standard};
 use crate::program::Program;
 use crate::stdlib::ROOT;
@@ -31,21 +32,21 @@ impl Modules {
         program: &mut Program,
         here: &Path,
         places: &Places,
-    ) -> BTreeMap<String, Standard> {
+    ) -> Result<BTreeMap<String, Standard>, Vec<Diagnostic>> {
         let here = norm_path(here);
         let mut shared = BTreeMap::new();
 
-        program.library.retain(|key, _| {
+        for key in program.library.keys() {
             let planned = self.users.get(key).and_then(|users| places.owner(&here, users));
             let owner = planned.as_ref().or(self.written.get(key)).filter(|one| **one != here);
-            let Some(owner) = owner else { return true };
+            let Some(owner) = owner else { continue };
 
             let module = key.replace('/', "::");
-            let path = format!("{}::{ROOT}::{module}", relative(&here, owner));
+            let path = format!("{}::{ROOT}::{module}", places.path(&here, owner)?);
             shared.insert(key.clone(), Standard::Shared(path));
-            false
-        });
-        shared
+        }
+        program.library.retain(|key, _| !shared.contains_key(key));
+        Ok(shared)
     }
 
     /// Notes the modules that a file was written with.
@@ -55,14 +56,22 @@ impl Modules {
     }
 
     /// Says to a file who has the types for the errors before one.
-    pub fn share_contexts(&mut self, module: &mut Module, here: &Path, places: &Places) {
+    pub fn share_contexts(
+        &mut self,
+        module: &mut Module,
+        here: &Path,
+        places: &Places,
+    ) -> Result<(), Vec<Diagnostic>> {
         if !module.needs.contexts {
-            return;
+            return Ok(());
         }
 
         let here = norm_path(here);
         let first = self.contexts.get_or_insert_with(|| here.clone());
         let owner = places.owner(&here, &places.files()).unwrap_or(first.clone());
-        module.context_owner = (owner != here).then(|| relative(&here, &owner));
+        if owner != here {
+            module.context_owner = Some(places.path(&here, &owner)?);
+        }
+        Ok(())
     }
 }

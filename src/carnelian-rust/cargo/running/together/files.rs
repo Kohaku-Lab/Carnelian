@@ -121,12 +121,12 @@ impl Shared {
             }
             self.shown.share_std(key, entry, |p| &mut p.shown);
         }
-        let shared = self.modules.share(program, here, &self.places);
+        let shared = self.modules.share(program, here, &self.places)?;
         self.records.share(program, here);
 
         let mut module = crate::backend::python::module(program, file, stands_alone);
-        self.modules.share_contexts(&mut module, here, &self.places);
-        self.unions.share(program, &mut module, here, &self.places);
+        self.modules.share_contexts(&mut module, here, &self.places)?;
+        self.unions.share(program, &mut module, here, &self.places)?;
         module.library.extend(shared);
 
         let module = module.complete()?;

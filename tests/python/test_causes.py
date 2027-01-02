@@ -801,6 +801,23 @@ def test_a_file_that_two_folders_need_does_not_join_them(closes: bool):
     assert (apart.number("3"), apart.name("x")) == (13, "x")
 
 
+@pytest.mark.parametrize("plain", ["", "all"], ids=["tidy", "plain"])
+@pytest.mark.parametrize("closes", [False, True])
+def test_folders_inside_of_one_that_is_not_there_do_not_meet(
+    monkeypatch: pytest.MonkeyPatch, closes: bool, plain: str
+):
+    """No file of them takes anything from another one."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    folder = TARGET / f"inner_{closes}_{plain}".lower()
+    shutil.rmtree(folder, ignore_errors=True)
+    reads = READS + (SHUTS if closes else "")
+    files = {"a/x": "X = 1\n", "a/y": "Y = 1\n", "a/x/one": reads, "a/y/two": reads}
+    library = INCLUDED.replace("NAME", "y", 1).replace("NAME", "a/y")
+    in_cargo(folder, files, library, "y::two")
+    inner = load_extension(folder, folder.name)
+    assert (inner.number("3"), inner.name("x")) == (3, "x")
+
+
 GIVES = """from std.json import JsonError, parse_json
 
 

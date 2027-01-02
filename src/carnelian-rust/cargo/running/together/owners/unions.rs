@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::cargo::running::together::owners::Places;
-use crate::cargo::running::together::paths::{norm_path, relative, resolve_near};
+use crate::cargo::running::together::paths::{norm_path, resolve_near};
+use crate::diagnostics::Diagnostic;
 use crate::form::rust::Module;
 use crate::program::Program;
 use crate::types::Named;
@@ -24,17 +25,24 @@ impl Unions {
 
     /// Re-exports each union whose definition belongs to another module: the first in path order, or where `places`
     /// says.
-    pub fn share(&self, program: &Program, module: &mut Module, here: &Path, places: &Places) {
+    pub fn share(
+        &self,
+        program: &Program,
+        module: &mut Module,
+        here: &Path,
+        places: &Places,
+    ) -> Result<(), Vec<Diagnostic>> {
         let here = norm_path(here);
         for (one, made) in program.enums.iter().zip(&mut module.enums) {
             if let (Some(union), Some(output)) = (one.ty.union(), &mut made.union) {
                 let users = &self.0[&key(union, &here)];
                 let owner = places.owner(&here, users).or_else(|| users.first().cloned());
                 if let Some(owner) = owner.filter(|owner| *owner != here) {
-                    output.from = Some(relative(&here, &owner));
+                    output.from = Some(places.path(&here, &owner)?);
                 }
             }
         }
+        Ok(())
     }
 }
 
