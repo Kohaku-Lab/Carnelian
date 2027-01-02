@@ -440,16 +440,15 @@ call t36 = As(t35)
 call t37 = Compute(Divide)(old#8, t36)
 put parts[t34] = t37
 make t38 = Int(250)
-call t39 = As(t38)
-make t40 = [t39]
-name small = t40
-make t41 = Int(0)
-name old#10 = small[t41]
-call t42 = As(old#10)
-make t43 = Int(5)
-call t44 = Compute(Add)(t42, t43)
-call t45 = As(t44)
-put small[t41] = t45
+make t39 = [t38]
+name small = t39
+make t40 = Int(0)
+name old#10 = small[t40]
+call t41 = As(old#10)
+make t42 = Int(5)
+call t43 = Compute(Add)(t41, t42)
+call t44 = As(t43)
+put small[t40] = t44
 call Builtin(Print)(names, parts, small)
 
 add

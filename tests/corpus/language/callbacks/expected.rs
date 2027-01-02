@@ -65,7 +65,7 @@ pub fn twice(f: &Callback3) -> Callback3 {
 }
 
 pub fn sizes() -> std::rc::Rc<dyn Fn() -> u64> {
-    let n: u64 = crn::fit::<u64>(7, 27);
+    let n: u64 = 7_u64;
     std::rc::Rc::new(move || -> u64 {
         n
     })
@@ -145,14 +145,6 @@ mod crn {
         /// Show the data behind the handle.
         fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
             std::fmt::Debug::fmt(&*self.0.borrow(), out)
-        }
-    }
-
-    /// The number as an int of the size that is needed, if it is one of them.
-    pub fn fit<T: TryFrom<i64>>(number: i64, line: u32) -> T {
-        match T::try_from(number) {
-            Ok(number) => number,
-            Err(_) => panic!("main.crn:{line}: {number} does not fit here"),
         }
     }
 

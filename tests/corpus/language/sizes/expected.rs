@@ -8,7 +8,7 @@ pub const SMALL: u8 = 1;
 
 std::thread_local! {
     pub static BYTES: std::mem::ManuallyDrop<crn::Shared<Vec<u8>>> = {
-        std::mem::ManuallyDrop::new(crn::shared(vec![crn::fit::<u8>(1, 5), crn::fit::<u8>(255, 5), crn::fit::<u8>(0, 5)]))
+        std::mem::ManuallyDrop::new(crn::shared(vec![1_u8, 255_u8, 0_u8]))
     };
 }
 
@@ -69,9 +69,9 @@ impl State {
         let bits: u64 = crn::fit::<u64>(value, 35);
         let ratio: f32 = crn::fit_float(1.5, 36);
         let port_: u16 = port;
-        let parts: Vec<u8> = vec![crn::fit::<u8>(1, 38), crn::fit::<u8>(2, 38)];
+        let parts: Vec<u8> = vec![1_u8, 2_u8];
         if value > 3 {
-            limit = Some(crn::fit::<u64>(5, 40));
+            limit = Some(5_u64);
         }
         State { bits, ratio, step, limit, port: port_, parts: crn::shared(parts) }
     }
@@ -102,7 +102,7 @@ pub fn main() {
     let whole: f64 = WHOLE as f64;
     let holds: bool = SUM == ((TENTH as f64) + (WHOLE as f64));
     println!("{} {} {} {}", crn::float_text(whole), crn::float_text(SUM), crn::bool_text(holds), crn::bool_text((MOST as f64) > 3.3e38));
-    for state in [StateRef::from(State::new(7_i64, crn::fit::<u16>(80, 54))), StateRef::from(State::new(1_i64, crn::fit::<u16>(443, 54)))].iter() {
+    for state in [StateRef::from(State::new(7_i64, 80_u16)), StateRef::from(State::new(1_i64, 443_u16))].iter() {
         let state = state.borrow();
         let bits: u64 = state.bits;
         let ratio: f64 = state.ratio as f64;
@@ -116,19 +116,19 @@ pub fn main() {
 
 /// Each is compared in its own width, so a count beyond int does not stop the program.
 pub fn room_for(count: u64, small: u8, below: i32) -> String {
-    if count < crn::fit::<u64>(128, 60) || crn::fit::<u64>(5, 60) == count {
+    if count < 128_u64 || 5_u64 == count {
         return "one byte".to_owned();
     }
-    let holds: bool = count > crn::fit::<u64>(0, 62) && (small as i64) <= 255;
-    let holds: bool = holds && small > crn::fit::<u8>(254, 62);
-    if holds && crn::fit::<i32>(-1, 62) > below {
+    let holds: bool = count > 0_u64 && (small as i64) <= 255;
+    let holds: bool = holds && small > 254_u8;
+    if holds && -1_i32 > below {
         return "all".to_owned();
     }
     (if 300 != small as i64 { "more" } else { "never" }).to_owned()
 }
 
 pub fn state_default_step() -> i8 {
-    crn::fit::<i8>(3, 29)
+    3_i8
 }
 
 mod crn {

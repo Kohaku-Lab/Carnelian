@@ -138,12 +138,12 @@ pub fn serial(entry: Entry) -> EventNo {
             let number: EventNo = *part2;
             number
         }
-        Entry::Empty => EventNo(crn::fit::<u64>(0, 36)),
+        Entry::Empty => EventNo(0_u64),
     }
 }
 
 pub fn main() {
-    let number: EventNo = EventNo(crn::fit::<u64>(5, 40));
+    let number: EventNo = EventNo(5_u64);
     let ticket: TicketRef = TicketRef::new(number, Count(2_i64));
     let mut board: Board = Board::new(crn::shared(vec![ticket.clone()]), Some(Entry::Empty));
     board.status = Some(Entry::Issued { number: ticket.borrow().number });
@@ -171,7 +171,7 @@ pub fn main() {
         crn::repr(&next_ticket_number),
     );
     assert!(
-        EventNo(crn::fit::<u64>(5, 47)) == number && number.0 == crn::fit::<u64>(5, 47),
+        EventNo(5_u64) == number && number.0 == 5_u64,
         "main.crn:47: assert EventNo(5) == number and int(number) == 5",
     );
     let text: String = number.to_string();
@@ -202,7 +202,7 @@ pub fn main() {
         crn::repr(&left),
         crn::repr(&right),
     );
-    let item: EventNo = EventNo(crn::fit::<u64>(5, 54));
+    let item: EventNo = EventNo(5_u64);
     assert!(
         carnelian_std::Set::from([number]).contains(&item),
         "main.crn:54: assert EventNo(5) in {{number}}",
@@ -216,7 +216,7 @@ pub fn main() {
         crn::repr(&right),
     );
     println!("{} {} {}", Reading(3.0_f64), Level(crn::fit_float(1.25, 56)), crn::float_text(Reading(3.0_f64).0));
-    let mut items: Vec<EventNo> = vec![EventNo(crn::fit::<u64>(7, 57)), number].to_vec();
+    let mut items: Vec<EventNo> = vec![EventNo(7_u64), number].to_vec();
     items.sort();
     println!("{}", crn::repr(&items));
     let mut items: Vec<Reading> = vec![Reading(7.0_f64), Reading(4.0_f64)].to_vec();

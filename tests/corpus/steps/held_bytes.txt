@@ -27,40 +27,38 @@ make t15 = {t14: parts}
 make t16 = Int(1)
 make t17 = (parts, t16)
 make t18 = Int(65)
-call t19 = As(t18)
-make t20 = Int(66)
-call t21 = As(t20)
-make t22 = [t19, t21]
-call t23 = new Packet(t10, t11, parts, t13, names, t15, t17, t22)
-name packet = t23
-make t24 = Bytes([108, 97, 116, 101, 114])
-call Part(Append)(parts, t24)
+make t19 = Int(66)
+make t20 = [t18, t19]
+call t21 = new Packet(t10, t11, parts, t13, names, t15, t17, t20)
+name packet = t21
+make t22 = Bytes([108, 97, 116, 101, 114])
+call Part(Append)(parts, t22)
 call Builtin(Print)(packet)
-make t25 = Bytes([255])
-make t26 = Frame.Raw(t25)
-make t27 = Frame.Parts(parts)
-make t28 = []
-make t29 = [parts, t28]
-make t30 = Frame.Deep(t29)
-call Builtin(Print)(t26, t27, t30)
-make t31 = Nothing
-make t32 = Nothing
-call shown(t31, t32)
-make t33 = Bytes([97])
-make t34 = [t33]
-make t35 = Some(t34)
-make t36 = Bytes([98])
-make t37 = [t36]
-make t38 = []
-make t39 = [t37, t38]
-make t40 = Some(t39)
-call shown(t35, t40)
+make t23 = Bytes([255])
+make t24 = Frame.Raw(t23)
+make t25 = Frame.Parts(parts)
+make t26 = []
+make t27 = [parts, t26]
+make t28 = Frame.Deep(t27)
+call Builtin(Print)(t24, t25, t28)
+make t29 = Nothing
+make t30 = Nothing
+call shown(t29, t30)
+make t31 = Bytes([97])
+make t32 = [t31]
+make t33 = Some(t32)
+make t34 = Bytes([98])
+make t35 = [t34]
+make t36 = []
+make t37 = [t35, t36]
+make t38 = Some(t37)
+call shown(t33, t38)
 try 1:
-  call t41 = fails()
-  failed error42:
-    leave failed to try 1 with error42
-except Broken in error43:
-  name error = error43
-  name t44 = error.data
-  name t45 = error.parts
-  call Builtin(Print)(t44, t45)
+  call t39 = fails()
+  failed error40:
+    leave failed to try 1 with error40
+except Broken in error41:
+  name error = error41
+  name t42 = error.data
+  name t43 = error.parts
+  call Builtin(Print)(t42, t43)
