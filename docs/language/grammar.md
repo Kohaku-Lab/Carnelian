@@ -66,10 +66,11 @@ variable  = NAME ":" type [ "=" value ] ;
 generics  = "[" generic { "," generic } "]" ;
 generic   = NAME [ ":" type { "and" type } ] ;
 type      = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] { "|" named-type } [ "|" "None" ]
-          | callback | "(" callback ")" | iterator | "(" iterator ")" ;
+          | callback [ "|" "None" ] | iterator | "(" iterator ")" ;
 iterator  = "Iterator" "[" [ "own" ] type "]" [ "raise" [ NAME { "," NAME } ] ] ;
 callback-input = [ "mutable" ] type ;
-callback  = "(" [ callback-input { "," callback-input } ] ")" [ "->" result ] [ "raise" [ NAME { "," NAME } ] ] ;
+callback  = "(" callback ")"
+          | "(" [ callback-input { "," callback-input } ] ")" [ "->" result ] [ "raise" [ NAME { "," NAME } ] ] ;
 named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
 body      = ":" ( NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT
@@ -181,6 +182,11 @@ may raise `E`. Write `-> (Iterator[T] raise E)` to return an iterator whose step
 
 Writing `-> None` and omitting the return type both mean the function returns nothing. In a function
 type, `mutable` before an input type permits changing that argument, as it does before a parameter name.
+
+Parentheses around just one callback type group it unless another `->` follows. Thus `((str) -> bool)` and
+`(((str) -> bool))` mean `(str) -> bool`. In `((str) -> bool) | None` the callback can be absent;
+`(str) -> bool | None` means its result can be absent. An outer arrow, as in `((str) -> bool) -> None`,
+would describe another function taking the callback, not a grouping.
 
 A callback result with an error clause needs parentheses: `def make() -> (() -> str raise IoError):`.
 A `raise` after the closing parenthesis belongs to the outer function: `def make() -> (() -> str) raise IoError:`.

@@ -187,7 +187,7 @@ impl Parser {
         Ok(ty)
     }
 
-    /// Reads `(int, str) -> bool`. Without `->` such a function gives nothing.
+    /// Without an arrow, parentheses group a single callback or describe a function giving nothing.
     fn function_type(&mut self) -> Parsed<TypeName> {
         let start = self.step();
         let mut mutable = Vec::new();
@@ -199,15 +199,15 @@ impl Parser {
 
         if !self.is_mark("->") && !args.is_empty() && !mutable.contains(&true) {
             let mut one = args.remove(0);
-
+            let callback = matches!(one.form, TypeForm::Function { .. });
             if let TypeForm::Function { raises, grouped, .. }
             | TypeForm::Iteration { raises, grouped, .. } = &mut one.form
             {
-                let outer = args.is_empty() && self.is_word("raise");
+                let single = args.is_empty() && (callback || self.is_word("raise"));
                 let errors = !raises.is_empty()
                     && args.iter().all(|arg| arg.args.is_empty() && !arg.or_none);
 
-                if outer || errors {
+                if single || errors {
                     raises.extend(args.into_iter().map(|arg| arg.name));
                     *grouped = true;
                     one.name.span = start.to(self.behind());

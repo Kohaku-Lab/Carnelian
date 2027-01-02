@@ -266,6 +266,48 @@ def main():
     refused(tmp_path, code, "Box[(mutable Item)]")
 
 
+def test_group_one_function_type(tmp_path: Path):
+    """Grouping applies equally to a result, parameter, field, alias, item or optional callback."""
+    code = """type Test = ((str) -> bool)
+
+
+class Rule:
+    check: ((str) -> bool)
+
+
+def make(key: str) -> (((str) -> bool)):
+    return lambda s: s == key
+
+
+def apply(test: ((str) -> bool), text: str) -> bool:
+    return test(text)
+
+
+def maybe(test: ((str) -> bool) | None) -> bool:
+    if test is None:
+        return False
+    return test("a")
+
+
+def main():
+    test: Test = make("a")
+    rule = Rule(test)
+    checks: list[((str) -> bool)] = [rule.check, make("b")]
+    print(apply(checks[0], "a"), apply(checks[1], "a"))
+    print(maybe(test), maybe(None))
+"""
+    path = tmp_path / "main.crn"
+    path.write_text(code, encoding="utf8")
+    before = to_rust(path)
+    command = [sys.executable, "-m", "carnelian", "format"]
+    subprocess.run([*command, path.name], cwd=tmp_path, check=True)
+    subprocess.run([*command, "--check", path.name], cwd=tmp_path, check=True)
+    formatted = path.read_text(encoding="utf8")
+    assert "test: ((str) -> bool) | None" in formatted
+    assert to_rust(path) == before
+    assert run(tmp_path, formatted) == (0, "True False\nTrue False\n", "")
+
+
 def test_none_annotation_is_only_spelling(tmp_path: Path):
     """Adding a void annotation changes no Rust, and formatting preserves the spelling."""
     code = RULES + """class Changed(Exception):

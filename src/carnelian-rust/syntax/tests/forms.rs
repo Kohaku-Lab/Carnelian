@@ -36,6 +36,29 @@ fn callback_errors_stay_with_their_function_type() {
 }
 
 #[test]
+fn extra_groups_around_one_callback_collapse_to_one_pair() {
+    let declarations = [
+        "type Test = ((str) -> bool)",
+        "type Maybe = ((str) -> bool) | None",
+        "type Notify = ((mutable Box) -> None)",
+        "type Sink = ((str) -> bool) -> None",
+        "type Apply = ((str) -> bool) -> int",
+        "type Nothing = (())",
+        "type Steps = list[((int) -> int)]",
+    ];
+
+    for text in declarations {
+        let once = format!("{text}\n");
+        assert_eq!(again(&once), once);
+    }
+
+    let many = "def pick(f: (((str) -> bool))) -> (((str) -> bool)) raise IoError:\n    return f\n";
+    let one = "def pick(f: ((str) -> bool)) -> ((str) -> bool) raise IoError:\n    return f\n";
+    assert_eq!(again(many), one);
+    assert_eq!(again(one), one);
+}
+
+#[test]
 fn classes_lists_and_lambdas_stay_as_they_are() {
     let classes = lines(&[
         "class User:",
