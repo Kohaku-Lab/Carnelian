@@ -6,6 +6,7 @@ use crate::form::inline::holds;
 use crate::form::rust::{Expr, Sign, Stmt, StmtKind};
 use crate::program::Logic;
 use crate::source::Span;
+use crate::types::rust::places;
 
 /// A case: what it asks, and what it does then.
 struct Case {
@@ -232,18 +233,13 @@ fn named(takes: &str, pattern: &str, value: &Expr, span: Span) -> Option<(String
 
 /// A text of Rust with another word in place of one.
 pub fn with_word(text: &str, from: &str, to: &str) -> String {
-    let is_word = |one: char| one.is_alphanumeric() || one == '_';
-    let mut out = String::new();
-    let mut rest = text;
-
-    while let Some(at) = rest.find(from) {
-        let end = at + from.len();
-        let is_whole = !rest[..at].ends_with(is_word) && !rest[end..].starts_with(is_word);
-        out.push_str(&rest[..at]);
-        out.push_str(if is_whole { to } else { from });
-        rest = &rest[end..];
+    let (mut out, mut done) = (String::new(), 0);
+    for at in places(text, from) {
+        out.push_str(&text[done..at]);
+        out.push_str(to);
+        done = at + from.len();
     }
-    out.push_str(rest);
+    out.push_str(&text[done..]);
     out
 }
 

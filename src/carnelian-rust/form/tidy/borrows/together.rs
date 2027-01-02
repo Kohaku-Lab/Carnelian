@@ -7,6 +7,7 @@ use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::form::tidy::borrows::constants::same_constant;
 use crate::form::tidy::borrows::still::{plain_names, still_until};
 use crate::form::tidy::going::{each_block, each_value, times};
+use crate::types::rust::bare;
 
 /// Opens an object once in these lines, or reads it right in the line that needs it.
 pub fn borrows(lines: &mut Vec<Stmt>, temporary: &HashSet<String>) {
@@ -98,7 +99,7 @@ fn given_in(lines: &[Stmt], name: &str) -> bool {
 
 /// `let name_ = name.borrow();` with a name that no line says.
 fn named(lines: &[Stmt], name: &str, at: usize) -> Stmt {
-    let mut guard = format!("{name}_");
+    let mut guard = format!("{}_", bare(name));
     while times(lines, &guard) > 0 {
         guard.push('_');
     }

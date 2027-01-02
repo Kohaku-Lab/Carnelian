@@ -1,0 +1,79 @@
+"""Names that Rust keeps for itself are names like any other."""
+
+
+class Box:
+    size: int
+    loop: list[int]
+
+    def more(self, n: int) -> int:
+        return n + self.size
+
+
+def twice(f: (int) -> int) -> (int) -> int:
+    def wrapped(x: int) -> int:
+        return f(f(x))
+
+    return wrapped
+
+
+def final(f: (int) -> int) -> (int) -> int:
+    def wrapped(x: int) -> int:
+        return f(x) * 10
+
+    return wrapped
+
+
+@twice
+@final
+def fn(x: int) -> int:
+    return x + 1
+
+
+def at_the_end(act: (int) -> int, n: int) -> int:
+    box = Box(5, [n])
+    match n:
+        case 1: box.size = 1
+        case 2: box.size = box.more(n)
+        case _: box.size = act(n)
+    return box.size
+
+
+def item_at_the_end(n: int) -> int:
+    move = Box(n, [n, n + 1])
+    return move.loop[1]
+
+
+def length_at_the_end(n: int) -> int:
+    ref = Box(n, [n])
+    ref.loop.append(3)
+    return len(ref.loop)
+
+
+def both(r: int, static: list[int]) -> list[int]:
+    use = [r + impl for impl in static]
+    for r in static:
+        use.append(r)
+    use.sort()
+    return use
+
+
+def shown(dyn: Box) -> str:
+    return f"{dyn.size} {dyn.size:03} {dyn.loop}"
+
+
+def found(opt: ((int) -> int) | None) -> int:
+    act = opt or fn
+    if opt:
+        return act(1) + 1000
+    return act(1)
+
+
+def main():
+    print(fn(1))
+    for where in [1, 2, 3]:
+        print(at_the_end(lambda n: n * 7, where), item_at_the_end(where), length_at_the_end(where))
+    print(both(2, [5, 1, 3]), shown(Box(4, [1, 2])))
+    print(found(None), found(lambda n: n + 1))
+    let, mut = 1, 2
+    let, mut = mut, let
+    print(let, mut)

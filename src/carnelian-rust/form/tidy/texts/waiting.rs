@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::form::rust::Expr;
+use crate::types::rust::is_part;
 
 /// Whether those `behind` a value leave all that it names as it is. Nobody can change what has one of the `fixed` names,
 /// but somebody may take it.
@@ -33,12 +34,10 @@ fn names_of<'a>(all: impl IntoIterator<Item = &'a Expr>) -> Option<HashSet<Strin
 
 /// The words of a text of Rust that can be variables: no path, no call and no member.
 fn words(text: &str, names: &mut HashSet<String>) {
-    let is_word = |one: char| one.is_alphanumeric() || one == '_';
     let mut rest = text;
-
-    while let Some(at) = rest.find(is_word) {
+    while let Some(at) = rest.find(is_part) {
         let between = &rest[..at];
-        let end = rest[at..].find(|one| !is_word(one)).map_or(rest.len(), |end| at + end);
+        let end = rest[at..].find(|one| !is_part(one)).map_or(rest.len(), |end| at + end);
         let (word, after) = (&rest[at..end], &rest[end..]);
 
         let is_member = between.ends_with('.');

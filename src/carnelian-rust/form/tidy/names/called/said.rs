@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::types::rust::is_part;
 
 /// The words in these lines that are the name of a variable or a function, or could be.
 pub fn said(lines: &mut [Stmt]) -> HashSet<String> {
@@ -52,7 +53,7 @@ fn in_value(value: &mut Expr, found: &mut HashSet<String>) {
 
         Expr::Format { template, .. } | Expr::Assert { template, .. } => {
             template.split('{').skip(1).for_each(|text| {
-                let end = text.find(|one: char| !one.is_alphanumeric() && one != '_');
+                let end = text.find(|one| !is_part(one));
                 found.insert(text[..end.unwrap_or(text.len())].to_owned());
             });
         }
@@ -73,10 +74,9 @@ fn in_value(value: &mut Expr, found: &mut HashSet<String>) {
 
 /// The words of a text of Rust, but for those behind a dot or in a path, which are never a variable.
 fn words(text: &str, found: &mut HashSet<String>) {
-    let is_word = |one: char| one.is_alphanumeric() || one == '_';
     let mut at = 0;
-    while let Some(start) = text[at..].find(is_word).map(|start| at + start) {
-        let end = text[start..].find(|one| !is_word(one)).map_or(text.len(), |end| start + end);
+    while let Some(start) = text[at..].find(is_part).map(|start| at + start) {
+        let end = text[start..].find(|one| !is_part(one)).map_or(text.len(), |end| start + end);
         let before = &text[..start];
         let is_member = before.ends_with('.') && !before.ends_with("..");
 

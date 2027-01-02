@@ -4,6 +4,7 @@ use crate::backend::rust::docs::doc;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Function, Producer, StmtKind};
+use crate::layout::words;
 
 /// Writes a function that stands `deep` steps from the left edge.
 pub fn function(out: &mut Rust, deep: usize, one: &Function) {
@@ -121,11 +122,10 @@ fn decorated(out: &mut Rust, one: &Function) {
 
 /// A local name distinct from the function, its arguments and the names used by its body.
 fn free(one: &Function, body: &str, wanted: &str) -> String {
-    let words = body.split(|c: char| !c.is_alphanumeric() && c != '_');
     let mut name = wanted.to_owned();
     while name == one.name
         || one.params.iter().any(|p| p.name == name)
-        || words.clone().any(|word| word == name)
+        || words(body).any(|word| word == name)
     {
         name.push('_');
     }

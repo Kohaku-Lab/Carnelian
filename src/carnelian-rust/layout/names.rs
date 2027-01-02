@@ -5,12 +5,20 @@ use crate::homes::Home;
 use crate::layout::types::{class_name, qualified};
 use crate::layout::PARTS;
 use crate::program::Program;
-use crate::types::rust::{rust_ident, RustKind};
+use crate::types::rust::{module_path, rust_ident, RustKind};
 use crate::types::{short, ClassName, Type};
 
 /// A function or local variable.
 pub fn name(text: &str) -> String {
     rust_ident(text, RustKind::Function)
+}
+
+/// A function with the path of its file, such as `super::tools::twice`.
+pub fn function_path(text: &str) -> String {
+    match text.rsplit_once("::") {
+        Some((file, last)) => format!("{}::{}", module_path(file), name(last)),
+        None => name(text),
+    }
 }
 
 /// The name of a method in a Rust implementation.

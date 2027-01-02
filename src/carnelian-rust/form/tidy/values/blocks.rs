@@ -2,6 +2,7 @@
 
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::form::tidy::going::{each_block, each_value, times, values_in};
+use crate::types::rust::is_part;
 
 /// Leaves both out in these lines.
 pub fn last_blocks(lines: &mut Vec<Stmt>) {
@@ -39,8 +40,7 @@ pub fn one_case(line: &mut Stmt) {
     }
 
     let value = Box::new(subject.clone());
-    let is_word = |one: char| one.is_alphanumeric() || one == '_';
-    let condition = match name.chars().all(is_word) && name != "_" {
+    let condition = match name.chars().all(is_part) && name != "_" {
         true => Expr::IsSome { name: name.to_owned(), value },
         false => Expr::IsLet { pattern: some.pattern.clone(), value },
     };

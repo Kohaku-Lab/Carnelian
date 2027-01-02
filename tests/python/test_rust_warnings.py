@@ -572,3 +572,10 @@ def test_an_open_class_says_any_of_how_it_is_compared(tmp_path: Path, below: str
     files["main"] = f"{takes}\n\ndef main():\n    print({calls})\n"
     own = ["TrueTrue" if which & 1 else "FalseTrue" for which in range(8)]
     assert printed(tmp_path, files) == [" ".join(own)]
+
+
+def test_a_word_of_rust_is_a_name_like_any_other(tmp_path: Path):
+    """What ends a function closes before a variable with such a name does."""
+    path = Path(__file__).parents[1] / "corpus" / "both" / "words_of_rust.crn"
+    lines = printed(tmp_path, {"main.crn": path.read_text(encoding="utf-8")})
+    assert lines[:4] == ["210", "1 2 2", "7 3 2", "21 4 2"]

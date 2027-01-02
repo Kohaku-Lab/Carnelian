@@ -22,7 +22,12 @@ impl Words<'_> {
             ty if ty.is_plain() => item.deref(),
             _ => item,
         };
-        let yes = Expr::Closure { params: vec!["one".into()], value: Box::new(truth(inner, read)) };
+        let test = truth(inner, read);
+        if matches!(test, Expr::Bool(true)) {
+            return value.method("is_some", vec![]);
+        }
+
+        let yes = Expr::Closure { params: vec!["one".into()], value: Box::new(test) };
         value.method("as_ref", vec![]).method("is_some_and", vec![yes])
     }
 

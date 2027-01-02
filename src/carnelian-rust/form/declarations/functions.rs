@@ -32,17 +32,17 @@ impl File<'_> {
         error: Option<&str>,
     ) -> Vec<String> {
         one.decorators.iter().map(|(name, failure)| {
-            let (Some(local), Some(other)) = (error, failure) else { return name.clone() };
-            if local == other || !name.contains("::") {
-                return name.clone();
-            }
+            let name = layout::function_path(name);
+            let is_other = |far: &&String| name.contains("::") && error.is_some_and(|own| own != *far);
+            let Some(other) = failure.as_ref().filter(is_other) else { return name };
+
             let local_ty = callback(params, result(one, error).as_deref());
             let remote_ty = callback(params, result(one, Some(other)).as_deref());
             let args = (0..params.len()).map(|i| format!("a{i}")).collect::<Vec<_>>().join(", ");
 
             let history = self.program.needs.parse_history;
-            let forward = self.errors.adapter(&one.name, other, false, history);
-            let backward = self.errors.adapter(&one.name, other, true, history);
+            let [forward, backward] =
+                [false, true].map(|back| self.errors.adapter(&one.name, other, back, history));
             format!("(|work: &{local_ty}| -> {local_ty} {{\n\
                 let work = work.clone();\n\
                 let input: {remote_ty} = std::rc::Rc::new(move |{args}| work({args}).map_err({forward}));\n\

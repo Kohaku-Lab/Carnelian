@@ -3,6 +3,7 @@
 use crate::form::inline::said_in;
 use crate::form::questions::Known;
 use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::types::rust::words;
 
 /// Leaves out what closes something right before a `return` that would do it, too.
 pub fn closing(lines: &mut Vec<Stmt>, known: &Known) {
@@ -28,7 +29,7 @@ fn block(lines: &mut Vec<Stmt>, known: &Known, begun: &mut Vec<String>) {
         line.values_mut().into_iter().for_each(|value| inside(value, known, begun));
         let inner = begun.len();
         if let StmtKind::For { pattern, .. } = &*line {
-            begun.extend(words(pattern));
+            begun.extend(names(pattern));
         }
         line.blocks_mut().into_iter().for_each(|below| block(below, known, begun));
         begun.truncate(inner);
@@ -43,7 +44,7 @@ fn block(lines: &mut Vec<Stmt>, known: &Known, begun: &mut Vec<String>) {
 
             StmtKind::LetList { parts, .. } => begun.extend(parts.iter().cloned()),
             StmtKind::Match { takes: Some(takes), .. } if takes.starts_with("let ") => {
-                begun.extend(words(takes));
+                begun.extend(names(takes));
             }
             _ => {}
         }
@@ -111,7 +112,6 @@ fn is_only_put_in(value: &Expr, is_new: &impl Fn(&String) -> bool) -> bool {
 }
 
 /// The names in a pattern, and other words that hurt nobody.
-fn words(text: &str) -> Vec<String> {
-    let all = text.split(|one: char| !one.is_alphanumeric() && one != '_');
-    all.filter(|one| !matches!(*one, "" | "let" | "mut")).map(str::to_owned).collect()
+fn names(text: &str) -> Vec<String> {
+    words(text).filter(|one| !matches!(*one, "let" | "mut")).map(str::to_owned).collect()
 }
