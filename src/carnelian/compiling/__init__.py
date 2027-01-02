@@ -8,6 +8,8 @@ from concurrent.futures import Future
 from dataclasses import dataclass
 from types import FunctionType
 
+from carnelian._rs import Dispatch
+
 from .source import ForwardReference, Guard, Source
 from .values import Reason, Shape, Unsupported, shape
 
@@ -21,6 +23,14 @@ class Request:
     result: Shape
 
 
+@dataclass(frozen=True)
+class Conditional:
+    """A specialization with additional preconditions checked on each call."""
+
+    target: object
+    checks: tuple
+
+
 @dataclass
 class Route:
     """One specialization. A published target must have independently proved the request."""
@@ -29,13 +39,19 @@ class Route:
     python: int = 0
     native: int = 0
     target: object = None
+    fast: Dispatch | None = None
+    checks: tuple = ()
     reason: Reason | None = None
+
+    @property
+    def hits(self):
+        return self.native + (self.fast.calls if self.fast is not None else 0)
 
     def report(self):
         return {
             "state": self.state,
             "python_calls": self.python,
-            "native_calls": self.native,
+            "native_calls": self.hits,
             "reason": self.reason.message if self.reason else None,
             "line": self.reason.line if self.reason else None,
         }
@@ -55,6 +71,8 @@ def select(fn: FunctionType, submit):
 
     @functools.wraps(fn, assigned=assigned)
     def wrapper(*args, **kwargs):
+        if not kwargs and entry.fast is not None:
+            return entry.fast(args, entry)
         return entry.call(args, kwargs)
 
     wrapper.compile_info = entry.info
@@ -72,6 +90,7 @@ class Entry:
         self.routes = {}
         self.reasons = {}
         self.fallback = 0
+        self.fast = None
         self.filename = fn.__code__.co_filename
         self.line = fn.__code__.co_firstlineno
         self.guard = None
@@ -117,7 +136,7 @@ class Entry:
             return {
                 "filename": self.filename,
                 "python_calls": self.fallback + sum(r.python for r in self.routes.values()),
-                "native_calls": sum(r.native for r in self.routes.values()),
+                "native_calls": sum(r.hits for r in self.routes.values()),
                 "reasons": tuple((r.line, r.message) for r in self.reasons),
                 "signatures": {
                     str(tuple(map(str, key))): route.report() for key, route in self.routes.items()
@@ -161,6 +180,9 @@ class Entry:
         route = self.routes.get(key)
         if route is None:
             route = self.routes[key] = Route()
+        if route.checks and not all(check.accepts(values) for check in route.checks):
+            self.note(Reason(self.line, "provide inputs matching the compiled bounds"))
+            return None
         return route, key, values
 
     def call(self, args, kwargs):
@@ -210,11 +232,14 @@ class Entry:
                 route, Reason(self.line, "check the compiler installation and build settings")
             )
         else:
-            pending.add_done_callback(lambda future: self.publish(route, future))
+            pending.add_done_callback(lambda future: self.publish(route, key, future))
 
-    def publish(self, route, future: Future):
+    def publish(self, route, key, future: Future):
         try:
             target = future.result()
+            checks = ()
+            if type(target) is Conditional:
+                checks, target = target.checks, target.target
             if not callable(target):
                 raise Unsupported("provide a callable compiled entry point")
         except Unsupported as error:
@@ -227,6 +252,25 @@ class Entry:
             with self.lock:
                 route.target = target
                 route.state = "ready"
+                route.checks = checks
+                route.fast = None if checks else self.dispatch(key, target)
+                if route.fast is not None:
+                    self.fast = route.fast
+
+    def dispatch(self, key, target):
+        """Only the exact scalar types need no deep validation or Unicode checks."""
+        types = {"int": int, "float": float, "bool": bool}
+        if len(key) != self.arity or any(t.name not in types for t in key):
+            return None
+        guard = self.guard
+        if any(named for _, _, _, named in guard.functions):
+            return None
+        definitions = [(fn, code, defaults) for fn, code, defaults, _ in guard.functions]
+        bindings = [(guard.namespace, k, v, False) for k, v in guard.names.items()]
+        for namespace, name, value in guard.builtins:
+            bindings.append((guard.namespace, name, None, True))
+            bindings.append((namespace, name, value, False))
+        return Dispatch([types[t.name] for t in key], definitions, bindings, target)
 
     def refuse(self, route, reason):
         with self.lock:

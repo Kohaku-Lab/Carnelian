@@ -115,6 +115,10 @@ def container(value, hint: Shape | None, seen: set[int], depth: int) -> Shape:
         raise Unsupported("annotate the item types of empty containers")
     if kind is list:
         item = hint and hint.items[0]
+        if item in (INT, FLOAT, BOOL):
+            exact = {INT: int, FLOAT: float, BOOL: bool}[item]
+            if all(type(part) is exact for part in value):
+                return hint
         for part in value:
             item = shape(part, item, seen, depth)
         return hint or Shape("list", (item,))

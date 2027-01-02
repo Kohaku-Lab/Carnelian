@@ -2,7 +2,8 @@
 
 `carnelian.compiling.select` is an internal entry point. Its builder gets a `Request` containing
 only the source, names of the definitions involved and concrete types. It returns a future for a
-callable. No public decorator or native builder is installed by this entry point.
+callable. `carnelian.compiling.native.submit` is the synchronous builder for this internal API.
+There is no public decorator.
 
 The wrapper keeps `__wrapped__` and follows the original signature. It checks the code, defaults,
 helpers, constants and builtins before dispatch. It reads type spellings from the source without
@@ -18,6 +19,31 @@ before publishing a target. Once selected, a target returns or raises without a 
 A rejected signature stays in Python. Warnings identify the source location and a suggested
 change, once per distinct reason at that location for this wrapper.
 
+## Before and after the native boundary
+
+The builder reads the verified AST, not argument values. It follows same-file calls and emits
+one isolated Carnelian module. The module uses unbounded integers and binary64 floats and has
+no imports, inline Rust or project discovery. The public interface of an ordinary `.crn` file is
+not involved. `Dispatch` checks exact scalar positional calls in the binding. Keywords, containers,
+text and any additional preconditions go through the general entry instead.
+
+`native/bounds.py` relates loop indices to parameter lengths, row widths and integer bounds.
+A proof that depends on a parameter installs a condition checked on **every** call. An irregular
+matrix or a count outside the proven range can therefore select Python even on a ready route.
+Numbers and text have the same values and types as in Python, including the bit patterns of
+floats. A result may be another equal object, so `is` can differ. This also applies to tuples
+made entirely of immutable values. `native/identity.py` protects lists, dictionaries and tuples
+that contain mutable objects, including nested ones. Unproved aliases, recursion, writes to
+inputs and non-ASCII text classification stay in Python. Native list updates are restricted to
+fresh local storage.
+
+An operation that may fail uses a checked function returning a value or a site number in a
+private `CallFault` exception. Both operands have already been evaluated when the operation
+checks them. The Python boundary translates only that module's own fault, using the original
+file and line and, for a missing key, the original argument object. Index bounds are checked
+before conversion to a machine integer. Integer true division tests the overflow threshold
+before the runtime's single rounding. No exception handler calls the original function again.
+
 ## Measuring just the entry
 
 Run `python tests/speed/compile_entry.py` with the installed package. Both paths invoke the same
@@ -29,3 +55,8 @@ On Windows x64 with CPython 3.13.18, the empty function cost 39.4 ns directly an
 through the Python entry (extra 1,391.9 ns, MAD 15.3 ns). `short(21)` returns `21 + 1`; it cost
 44.7 ns directly and 1,987.2 ns through the entry (extra 1,940.1 ns, MAD 23.5 ns). These
 measurements exclude compilation, native computation and PyO3 argument or result conversion.
+
+With the synchronous native builder, the same paired protocol measures 39.3 ns for the direct
+PyO3 call to `short(21)` and 202.9 ns with dispatch (extra 163.3 ns, MAD 2.4 ns). The empty
+native call costs an extra 145.0 ns with dispatch. These numbers include argument and result
+conversion in both paths. Such short functions are still cheaper to call directly in Python.

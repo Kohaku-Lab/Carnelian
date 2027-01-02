@@ -52,6 +52,31 @@ pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Exten
     build(made, &crates, python).map_err(|why| format!("cannot build {name}: {why}"))?
 }
 
+/// A closed group of translated Python functions, with no discovery of sibling modules or crates.
+pub fn specialization(source: &str, python: &str) -> Result<Extension, String> {
+    let path = std::env::temp_dir().join("carnelian-run").join("specialization.crn");
+    let file = crate::source::SourceFile::new(path.to_string_lossy(), source);
+    let (tokens, _) = crate::syntax::lex(source);
+    if tokens.iter().any(|token| matches!(token.kind, crate::syntax::Kind::Rust(_))) {
+        return Err("a Python specialization cannot contain inline Rust".into());
+    }
+    let (tree, _) = crate::syntax::parse(&file);
+    if !tree.imports.is_empty() {
+        return Err("a Python specialization cannot import other files".into());
+    }
+
+    let mut crates = Crates::python();
+    let module = crate::forms(&file, &mut crates).map_err(|problems| {
+        problems.iter().map(|why| render(why, &file)).collect::<Vec<_>>().join("\n")
+    })?;
+    if !module.python.as_ref().is_some_and(|one| !one.is_hidden) {
+        return Err("a Python specialization needs an exported function".into());
+    }
+    let rust = crate::rust(&module, &file);
+    let made = Made { path, rust, is_open: true, doc: module.doc };
+    build(vec![made], &crates, python).map_err(|why| why.to_string())?
+}
+
 /// The Rust of all files that belong together. One that this file does not need may be wrong, and is `left_out` with
 /// those that use it.
 fn rust_of(

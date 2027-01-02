@@ -66,6 +66,13 @@ impl Crates {
         Self::new(Some(project.to_owned()), true, project.to_owned())
     }
 
+    /// A translated Python function has no enclosing Cargo project or project defaults.
+    pub(super) fn python() -> Self {
+        use crate::types::{Floats, Integers};
+        let numbers = Numbers { int: Some(Integers::Big), float: Some(Floats::F64) };
+        Self::new(None, false, PathBuf::new()).with_numbers(numbers)
+    }
+
     /// No crate so far.
     fn new(project: Option<PathBuf>, is_strict: bool, root: PathBuf) -> Self {
         let (apis, needs, files) = (Apis::new(), BTreeMap::new(), Files::below(root));
