@@ -48,6 +48,22 @@ flowchart TD
 `int(text) if ready else 1 or stop` covers the conversion. In `read_line() or raise`, a read error goes to
 the caller, but the end of the input is still `None`.
 
+In a `try`, `or raise` gives the nearest matching `except` the first chance to handle the error.
+If none matches, the error goes to the next enclosing `try`, then to the caller. The function's
+first line must allow the errors that reach the caller. Here a missing file is handled locally
+and a bad port number reaches the caller unchanged:
+
+```python
+def show_port(path: str) raise ParseError:
+    try:
+        print(load_port(path) or raise)
+    except ConfigError as error:
+        print("could not read the port:", error)
+```
+
+Omit `or raise` when the `except` lines handle every possible error. With `or raise X(...)`,
+the handlers see `X` instead, and the original error is its cause.
+
 `counts.get(key)` cannot fail. It returns `None` if the key is missing. Test that result explicitly:
 
 ```python

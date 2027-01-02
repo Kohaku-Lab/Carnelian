@@ -40,6 +40,8 @@ pub struct Catching {
 
     /// The errors that came, each once.
     pub came: Vec<String>,
+    /// Unhandled alternatives of explicit `or raise` calls and their original sites.
+    pub passing: Vec<(String, Span)>,
     /// Narrowed types arriving inside an existing carrier.
     pub forwarded: Vec<String>,
     /// The concrete instantiation of each generic crate error reaching this block.
@@ -135,8 +137,8 @@ impl Checker {
     }
 
     /// The error and the alternatives it still has when raised, with or without a new cause.
-    pub fn sent_error(&mut self, error: &mut ErrorValue, replace: bool) -> Exit {
-        let exit = self.raised_exit(error);
+    pub fn sent_error(&mut self, error: &mut ErrorValue, replace: bool, pass: bool) -> Exit {
+        let exit = self.raised_exit(error, pass);
         let span = error.value.span;
         let value = &error.value;
         let source = match &value.kind {
@@ -159,14 +161,14 @@ impl Checker {
     }
 
     /// The destination of a checked error, including a concrete Rust instantiation.
-    pub fn raised_exit(&mut self, error: &ErrorValue) -> Exit {
+    fn raised_exit(&mut self, error: &ErrorValue, pass: bool) -> Exit {
         let span = error.value.span;
         let ty = &error.value.ty;
         let Some(types) = ty.alternatives() else {
             if matches!(ty, Type::Rust(one) if !one.args.is_empty()) {
                 self.reaching_error(error.name.clone(), ty.clone(), span);
             }
-            return self.exit_for(std::slice::from_ref(&error.name), span);
+            return self.error_exit(std::slice::from_ref(&error.name), span, pass);
         };
 
         let names: Vec<_> = types.iter().filter_map(|one| self.exception_name(one)).collect();
@@ -175,12 +177,17 @@ impl Checker {
                 self.reaching_error(name.clone(), one.clone(), span);
             }
         }
-        self.exit_for(&names, span)
+        self.error_exit(&names, span, pass)
     }
 
     /// Where these errors go that are raised at `span`. When they go to several places, or to a caller
     /// who does not know of them, that is said.
     pub fn exit_for(&mut self, errors: &[String], span: Span) -> Exit {
+        self.error_exit(errors, span, false)
+    }
+
+    /// Explicit propagation allows a try to handle only part of the result.
+    pub fn error_exit(&mut self, errors: &[String], span: Span, pass: bool) -> Exit {
         for at in (0..self.tries.len()).rev().filter(|at| self.tries[*at].is_open) {
             let one = &self.tries[at];
             let may_be = |error: &&String| {
@@ -192,18 +199,28 @@ impl Checker {
             }
 
             // One that is only for some kinds of an error leaves the others.
-            let is_whole = |error: &&&String| {
+            let is_whole = |error: &String| {
                 one.catches_all || one.catches.iter().any(|name| self.covers(name, error))
             };
-            let part = caught.iter().find(|error| !is_whole(error)).map(|error| (*error).clone());
+            let rest: Vec<_> = errors.iter().filter(|name| !is_whole(name)).cloned().collect();
+
+            if pass {
+                let passing = &mut self.tries[at].passing;
+                for name in rest {
+                    if !passing.iter().any(|(other, _)| *other == name) {
+                        passing.push((name, span));
+                    }
+                }
+                return self.comes_to(at, errors);
+            }
 
             if let Some(other) = errors.iter().find(|error| !caught.contains(error)) {
                 let (first, other) = (said(caught[0]), said(other));
                 let message = format!("`{first}` is caught below, and `{other}` is not");
                 let wrong = Diagnostic::new(Kind::Error, span, message);
                 self.found.push(wrong.or("say what happens then", format!("except {other}:")));
-            } else if let Some(error) = part {
-                self.covers_a_part(at, &error, span);
+            } else if let Some(error) = rest.first() {
+                self.covers_a_part(at, error, span);
             }
             return self.comes_to(at, errors);
         }
