@@ -6,14 +6,6 @@ pub const LIMIT: i64 = 3;
 
 std::thread_local! {
     pub static TAGS: std::mem::ManuallyDrop<crn::Shared<Vec<String>>> = {
-        {
-            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
-
-            let here = std::thread::current().id();
-            if *OWNER.get_or_init(|| here) != here {
-                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
-            }
-        }
         std::mem::ManuallyDrop::new(crn::shared(vec!["a".to_owned(), "b".to_owned()]))
     };
 }

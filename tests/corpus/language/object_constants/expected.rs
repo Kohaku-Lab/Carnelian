@@ -4,42 +4,18 @@
 
 std::thread_local! {
     pub static CENTER: std::mem::ManuallyDrop<PointRef> = {
-        {
-            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
-
-            let here = std::thread::current().id();
-            if *OWNER.get_or_init(|| here) != here {
-                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
-            }
-        }
         std::mem::ManuallyDrop::new(PointRef::from(Point::new(3_i64, 4_i64)))
     };
 }
 
 std::thread_local! {
     pub static UP: std::mem::ManuallyDrop<PointRef> = {
-        {
-            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
-
-            let here = std::thread::current().id();
-            if *OWNER.get_or_init(|| here) != here {
-                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
-            }
-        }
         std::mem::ManuallyDrop::new(PointRef::from(Point::new(2_i64, 7_i64)))
     };
 }
 
 std::thread_local! {
     pub static ROAD: std::mem::ManuallyDrop<LineRef> = {
-        {
-            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
-
-            let here = std::thread::current().id();
-            if *OWNER.get_or_init(|| here) != here {
-                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
-            }
-        }
         std::mem::ManuallyDrop::new((|| -> LineRef {
             let center: PointRef = CENTER.with(|one| (**one).clone());
             LineRef::from(Line::new(center, PointRef::from(Point::new(10_i64, 20_i64)), "way".to_owned()))

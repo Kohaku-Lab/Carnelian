@@ -59,9 +59,8 @@ pub fn write(
     if module.needs.contexts {
         all.push(contexts(module));
     }
-    if out.text.contains("crn::kin::") && !handles.iter().any(|one| one.contains("handles!")) {
-        all.push("pub use carnelian_std::own::kin;\n".to_owned());
-    }
+
+    add_named(&out.text, &handles, &mut all);
     all.extend(families.into_iter().map(|error| format!("pub use carnelian_std::{error};\n")));
 
     all.extend(handles);
@@ -81,6 +80,16 @@ pub fn write(
 
     if module.needs.contexts {
         export_contexts(out, module);
+    }
+}
+
+/// Extra definitions named directly in the generated declarations.
+fn add_named(text: &str, handles: &[String], all: &mut Vec<String>) {
+    if super::used::says(text, "crn::", "once_for_all") {
+        all.push(without_head(include_str!("sources/once_for_all.rs")));
+    }
+    if text.contains("crn::kin::") && !handles.iter().any(|one| one.contains("handles!")) {
+        all.push("pub use carnelian_std::own::kin;\n".to_owned());
     }
 }
 
