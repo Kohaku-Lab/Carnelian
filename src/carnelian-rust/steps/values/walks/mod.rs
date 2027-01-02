@@ -270,6 +270,9 @@ impl Writer {
         if !owned && cursor && self.slots[args[0]].ty == Type::None {
             self.slots[maybe].kind = Kind::Yielded;
         }
+        if cursor && self.slots[args[0]].walks_text() {
+            self.slots[maybe].kind = Kind::Character;
+        }
 
         let into = Some(maybe);
         match fails {

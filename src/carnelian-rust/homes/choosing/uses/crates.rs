@@ -16,6 +16,11 @@ impl Uses {
         contract: &Contract,
     ) -> From {
         let from = self.by_contract(contract, args);
+        if matches!(does, Does::Walk | Does::WalkBack)
+            && body.slots[args[0]].ty == crate::types::Type::Str
+        {
+            return From::Holding(vec![args[0]]);
+        }
         if matches!(does, Does::HandsOver)
             && body.slots[args[0]].ty.foreign().is_some_and(|ty| ty.borrows)
         {

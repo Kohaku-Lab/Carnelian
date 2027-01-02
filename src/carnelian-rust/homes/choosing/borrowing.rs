@@ -249,7 +249,6 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
     let is_borrow = |slot: Slot| matches!(of.kinds[slot], Kind::View(_) | Kind::Change(_));
     let mut found = Vec::new();
     let is_alone = matches!(of.kinds[slot], Kind::Change(_)) && of.is_guess(slot);
-    // The handle of a walk over an iterator.
     let kept = &of.body.slots[slot];
     let carries = kept.ty.foreign().is_some_and(|one| one.borrows)
         || kept.kind == crate::steps::Kind::Walk && !matches!(kept.ty, Type::Iterator(_));
@@ -280,11 +279,11 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
                 let passes = carries && (!is_inside || carrier)
                     || is_borrow(root) && (!is_inside || is_data);
 
-                // Whoever changes it has every name on the way there alone. A name on the way that can
-                // change it does not do so meanwhile.
+                // Keep the text itself live, not just the container it was read from.
                 let is_open = is_alone || matches!(of.kinds[root], Kind::Change(_));
                 let follows = passes && of.body.slots[root].given.is_none();
-                if (!follows || is_open) && !found.contains(&(root, is_inside)) {
+                if (!follows || is_open || kept.walks_text()) && !found.contains(&(root, is_inside))
+                {
                     found.push((root, is_inside));
                 }
 

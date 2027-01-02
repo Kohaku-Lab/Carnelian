@@ -11,9 +11,7 @@ impl Plain<'_> {
     /// The parts of something that stays as it is, one after the other, as the slots have them that get them.
     pub(super) fn source(&mut self, source: &Source, gives: &[Slot]) -> Expr {
         let one = gives[0];
-        if let Source::Items(of) | Source::Entries(of, _) | Source::Chars(of) | Source::Words(of) =
-            source
-        {
+        if let Source::Items(of) | Source::Entries(of, _) | Source::Words(of) = source {
             self.note_items(*of, gives);
         }
 
@@ -43,16 +41,13 @@ impl Plain<'_> {
                 }
             }
 
-            Source::Chars(of) | Source::Words(of) => {
-                let helper =
-                    if let Source::Chars(_) = source { Helper::Chars } else { Helper::Words };
+            Source::Words(of) => {
                 let text = self.looked_at(*of);
-                let all = self.help(helper, vec![text]);
+                let all = self.help(Helper::Words, vec![text]);
                 if matches!(self.homes.kinds[one], Home::View(_)) {
                     return all;
                 }
-                let all =
-                    if helper == Helper::Words { all.method("into_iter", vec![]) } else { all };
+                let all = all.method("into_iter", vec![]);
                 all.method("map", vec![Expr::name("str::to_owned")])
             }
         }

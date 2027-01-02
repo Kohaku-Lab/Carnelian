@@ -15,6 +15,9 @@ impl Plain<'_> {
         (does, args): (&Does, &[Slot]),
         into: Option<Slot>,
     ) -> Expr {
+        if let Some(letter) = self.letter_operation(does, args, into) {
+            return letter;
+        }
         self.names_helpers(contract.rust);
         let mut parts: Vec<Result<String, Expr>> = Vec::new();
         let mut rest = contract.rust;
@@ -35,6 +38,28 @@ impl Plain<'_> {
         match parts.as_slice() {
             [Err(only)] => only.clone(),
             _ => Expr::Written(parts),
+        }
+    }
+
+    /// A single Unicode scalar can stay on the stack through the whole walk.
+    fn letter_operation(&self, does: &Does, args: &[Slot], into: Option<Slot>) -> Option<Expr> {
+        let &[of] = args else { return None };
+        match does {
+            Does::Walk | Does::WalkBack if self.sources.letters.contains(&into?) => {
+                let chars = self.name(of).method("chars", vec![]);
+                Some(if matches!(does, Does::WalkBack) {
+                    chars.method("rev", vec![])
+                } else {
+                    chars
+                })
+            }
+
+            Does::Part(crate::types::builtins::Method::IsAlnum)
+                if self.sources.letters.contains(&of) =>
+            {
+                Some(self.name(of).method("is_alphanumeric", vec![]))
+            }
+            _ => None,
         }
     }
 

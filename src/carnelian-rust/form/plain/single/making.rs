@@ -79,6 +79,10 @@ impl Plain<'_> {
             Make::Nothing if *ty == Type::None => Expr::Unit,
             Make::Nothing => Expr::name("None"),
 
+            Make::Text(text) if self.sources.letters.contains(&into) => {
+                let letter = text.chars().next().expect("one character");
+                return Expr::Name(format!("{letter:?}"));
+            }
             Make::Text(text) => return self.literal(into, Expr::Text(text.clone())),
             Make::Written(span) => {
                 let text = self.places.written(*span);

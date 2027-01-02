@@ -1,5 +1,7 @@
 //! What a loop goes through, where that stays as it is until the loop is over.
 
+mod letters;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::loops::steps::{
@@ -21,8 +23,6 @@ pub enum Source {
     Changing(Slot),
     /// The entries of a dict or a set.
     Entries(Slot, Seen),
-    /// The characters of a text.
-    Chars(Slot),
     /// The pieces of a text between its space.
     Words(Slot),
 }
@@ -32,6 +32,8 @@ pub enum Source {
 pub struct Sources {
     /// By the number of the loop, what it goes through, and the slots for each round.
     pub loops: BTreeMap<usize, (Source, Vec<Slot>)>,
+    /// Text cursors and values that only need a Rust `char`.
+    pub letters: BTreeSet<Slot>,
     /// The numbers of the lines that only find the next item.
     pub left_out: BTreeSet<usize>,
     /// The list a loop variable comes from if the whole slice is collected.
@@ -61,7 +63,6 @@ impl Source {
             Source::Changing(of)
             | Source::Items(of)
             | Source::Entries(of, _)
-            | Source::Chars(of)
             | Source::Words(of) => *of,
         }
     }
@@ -70,7 +71,8 @@ impl Source {
 impl Sources {
     /// Those of a function.
     pub fn new(body: &Body, homes: &Homes) -> Self {
-        let mut sources = Self::default();
+        let letters = letters::letters(body, homes);
+        let mut sources = Self { letters, ..Self::default() };
         let mut mentions = Vec::new();
         if homes.quiet.iter().any(|(_, slot)| homes.kinds[*slot] == Home::Item) {
             mentions.resize(body.slots.len(), 0);
@@ -262,7 +264,6 @@ fn pieces<'a>(body: &Body, before: &'a [Line], line: &'a Line) -> Option<Found<'
     let [text] = args.as_slice() else { return None };
     let is_text = *into == list && *body.slots[*text].ty.bare() == Type::Str;
     found.source = match does {
-        Does::Items if is_text => Source::Chars(*text),
         Does::Part(Method::Split) if is_text => Source::Words(*text),
         _ => return None,
     };

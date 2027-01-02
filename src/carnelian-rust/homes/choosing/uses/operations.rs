@@ -251,9 +251,13 @@ fn range(first: &Type, back: bool, arity: usize) -> Contract {
     })
 }
 
-/// A live dictionary cursor or an iterator taking ownership of its source.
+/// A cursor over a text or a dictionary, or an iterator taking ownership of its source.
 fn walk(first: &Type, back: bool) -> Contract {
     match first {
+        Type::Str => {
+            let rust = if back { "crn::chars({0}).rev()" } else { "crn::chars({0})" };
+            Contract::of(rust).gives(Gives::Part(0))
+        }
         Type::Rust(_) | Type::List(_) => Contract::of("{0}.into_iter()").uses(&[Use::Take]),
         _ if back => Contract::of("{0}.walk_back()"),
         _ => Contract::of("{0}.walk()"),
