@@ -4,6 +4,7 @@ use crate::check::checker::{Checker, Head};
 use crate::check::declarations::open::is_only_lent;
 use crate::check::flow::{entered, mentions, State};
 use crate::check::values::FirstLine;
+use crate::check::views::View;
 use crate::diagnostics::Kind;
 use crate::program::{Function, MethodKind, Mode, Role, Stmt, VarId};
 use crate::source::Span;
@@ -22,22 +23,13 @@ impl Checker {
         }
 
         let (params, (own, view)) = self.with_open(&generics, |checker| {
-            let gives = function.gives.as_ref().map(|written| {
-                let (own, view) = checker.result_type(written);
-                let gives = own.settled();
-                if gives.foreign().is_some_and(|one| one.borrows) {
-                    checker.can_keep(&gives, written.name.span);
-                }
-                checker.can_leave(&gives, written.name.span);
-                (own, view)
-            });
-
+            let gives = checker.promised(function);
             let params = if function.name.text == "__exit__" {
                 checker.exit_parameters(function)
             } else {
                 checker.params(&function.params, "parameters", false)
             };
-            (params, gives.unwrap_or_default())
+            (params, gives)
         });
 
         let (own, raises) = self.factory_result(function, own, &params);
@@ -51,6 +43,7 @@ impl Checker {
         Head {
             is_async: function.is_async,
             is_test,
+            exits: self.never_returns(function),
             only_wraps: super::named::only_wraps(function),
             params,
             generics,
@@ -62,6 +55,22 @@ impl Checker {
             raises,
             ..Head::default()
         }
+    }
+
+    /// What a function says that it gives.
+    fn promised(&mut self, function: &tree::Function) -> (Type, View) {
+        let Some(written) = &function.gives else { return Default::default() };
+        if self.never_returns(function) {
+            return Default::default();
+        }
+
+        let (own, view) = self.result_type(written);
+        let gives = own.settled();
+        if gives.foreign().is_some_and(|one| one.borrows) {
+            self.can_keep(&gives, written.name.span);
+        }
+        self.can_leave(&gives, written.name.span);
+        (own, view)
     }
 
     /// Checks that a function which is only there when tests run is used by nothing else.
@@ -130,9 +139,7 @@ impl Checker {
         self.cls_owner = None;
         self.all_are_told();
 
-        if !function.body.is_empty() {
-            self.gives_something(function, &body);
-        }
+        self.gives_something(function, &body);
         if function.name.text == "__exit__" {
             self.check_exit_borrows(&body);
         }
@@ -166,6 +173,7 @@ impl Checker {
             vars: std::mem::take(&mut self.vars),
             captures,
             gives: head.gives,
+            exits: head.exits,
             lent,
             gives_own: head.gives_own,
 
@@ -273,7 +281,8 @@ impl Checker {
 
     /// Checks that a function cannot end without the value it promises.
     pub fn gives_something(&mut self, function: &tree::Function, body: &[Stmt]) {
-        if self.gives.takes(&Type::None) || body.iter().any(Stmt::ends_block) {
+        let is_only_said = function.body.is_empty();
+        if is_only_said || self.gives.takes(&Type::None) || body.iter().any(Stmt::ends_block) {
             return;
         }
         if matches!(self.gives, Type::Iterator(_))

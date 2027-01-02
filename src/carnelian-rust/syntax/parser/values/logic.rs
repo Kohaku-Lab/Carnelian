@@ -60,10 +60,26 @@ impl Parser {
         if !self.eat_word("else") {
             return self.fail_here("`else` is missing: `a if condition else b`");
         }
+        if let Some(way) = self.way_to_leave() {
+            let write = format!("if {}:", write_value(&opposite(*condition)));
+            return self.no_way(way, write);
+        }
         let no = Box::new(self.choice()?);
 
         let span = yes.span.to(no.span);
         Ok(Expr { kind: ExprKind::Choice { condition, yes: Box::new(yes), no }, span })
+    }
+
+    /// The word of a line that leaves, where a value should be.
+    pub fn way_to_leave(&self) -> Option<&'static str> {
+        ["raise", "return", "continue", "break"].into_iter().find(|word| self.is_word(word))
+    }
+
+    /// Says that a line which leaves is no part of a value.
+    pub fn no_way<T>(&mut self, way: &str, write: String) -> Parsed<T> {
+        let message = format!("`{way}` is a line of its own, and no value");
+        let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+        self.fail(wrong.or(format!("ask first, with the `{way}` on the line below"), write))
     }
 
     /// Reads ordinary `or`, stopping before `or raise` or `or stop`.
@@ -180,4 +196,22 @@ impl Parser {
         }
         Ok(None)
     }
+}
+
+/// What is true exactly where this is not.
+fn opposite(condition: Expr) -> Expr {
+    let span = condition.span;
+
+    let kind = match condition.kind {
+        ExprKind::Not(inner) => return *inner,
+        ExprKind::Compare { first, mut rest } => match rest.as_mut_slice() {
+            [(op, _)] if op.opposite().is_some() => {
+                *op = op.opposite().unwrap_or(*op);
+                return Expr { kind: ExprKind::Compare { first, rest }, span };
+            }
+            _ => ExprKind::Compare { first, rest },
+        },
+        kind => kind,
+    };
+    Expr { kind: ExprKind::Not(Box::new(Expr { kind, span })), span }
 }

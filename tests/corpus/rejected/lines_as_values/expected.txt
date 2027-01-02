@@ -1,0 +1,46 @@
+main.crn:2:34: syntax: `raise` is a line of its own, and no value
+  |
+2 |     return 1 if name == "s" else raise ValueError("no")
+  |                                  ^^^^^
+  = ask first, with the `raise` on the line below: if name != "s":
+
+main.crn:6:36: syntax: `return` is a line of its own, and no value
+  |
+6 |     return n if n is not None else return 0
+  |                                    ^^^^^^
+  = ask first, with the `return` on the line below: if n is None:
+
+main.crn:10:32: syntax: `raise` is a line of its own, and no value
+   |
+10 |     return 1 if not ready else raise ValueError("no")
+   |                                ^^^^^
+   = ask first, with the `raise` on the line below: if ready:
+
+main.crn:14:30: syntax: `raise` is a line of its own, and no value
+   |
+14 |     return 1 if x < 2.0 else raise ValueError("no")
+   |                              ^^^^^
+   = ask first, with the `raise` on the line below: if not x < 2.0:
+
+main.crn:18:18: syntax: `raise` is a line of its own, and no value
+   |
+18 |     return a or (raise ValueError("no"))
+   |                  ^^^^^
+   = ask first, with the `raise` on the line below: if ...:
+
+main.crn:25:13: syntax: a case gives one value, and has one line for it
+   |
+25 |             6
+   |             ^
+   = work it out in a function: case 1: name(...)
+
+main.crn:32:16: syntax: a value is missing behind the case
+   |
+32 |         case 1:
+   |                ^
+   = write it on the same line: case 1: "one"
+
+main.crn:40:13: syntax: a value is missing; here is `pass`
+   |
+40 |             pass
+   |             ^^^^

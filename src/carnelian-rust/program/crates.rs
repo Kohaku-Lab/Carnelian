@@ -11,6 +11,8 @@ use crate::types::Type;
 pub struct RustCall {
     pub is_async: bool,
     pub must_use: Option<String>,
+    /// Whether it never comes back.
+    pub exits: bool,
     pub name: RustName,
     /// What a method is called on.
     pub of: Option<Expr>,

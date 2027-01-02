@@ -278,6 +278,7 @@ fn registration(name: RustName, gives: Shape, must_use: Option<String>) -> RustC
         name,
         gives,
         must_use,
+        exits: false,
         is_async: false,
         receiver: None,
         of: None,

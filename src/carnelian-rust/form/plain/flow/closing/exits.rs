@@ -215,7 +215,7 @@ fn count(lines: &[Line], local: &mut Vec<Way>, cooperative: bool) -> usize {
     for line in lines {
         match &line.step {
             Step::Make { what: Make::Closure { .. }, .. } => continue,
-            Step::Leave { to: Way::Stop | Way::Never, .. } => continue,
+            Step::Leave { to: Way::Stop | Way::Never | Way::Ended, .. } => continue,
             Step::Leave { to, .. } => n += usize::from(!local.contains(to)),
 
             Step::Catch { number, body, handlers } => {

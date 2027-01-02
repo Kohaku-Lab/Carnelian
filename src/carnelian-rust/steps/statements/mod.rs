@@ -42,6 +42,7 @@ impl Writer {
     fn line(&mut self, line: &StmtKind) {
         match line {
             StmtKind::Pass | StmtKind::Declare(_) => {}
+            StmtKind::Exited => self.leave(Way::Ended, None),
             StmtKind::Value(value) => self.done(value),
             StmtKind::Rust(lines) => self.push(Step::Rust(lines.clone())),
 

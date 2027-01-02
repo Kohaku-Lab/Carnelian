@@ -34,6 +34,12 @@ pub fn source(path: &str) -> Option<SourceFile> {
     Some(SourceFile::new(format!("std/{path}.crn"), text))
 }
 
+/// Whether a file is one of the library, and not one that only has its name.
+pub fn is_own(file: &SourceFile) -> bool {
+    let path = file.name.strip_prefix("std/").and_then(|name| name.strip_suffix(".crn"));
+    path.and_then(source).is_some_and(|own| own.text == file.text)
+}
+
 /// Gives a relative import in a library file its full path from `std`.
 pub fn absolute(path: &str, import: &mut Import) -> Result<(), Diagnostic> {
     let Origin::Near(above) = import.origin else {

@@ -47,7 +47,9 @@ fn not_call(line: &tree::Stmt) -> Diagnostic {
         ExprKind::Comprehension(_)
         | ExprKind::DictComprehension(_)
         | ExprKind::SetComprehension(_) => {
-            let target = given_by(line).into_iter().next().map_or("result", |(name, _)| name);
+            let given = given_by(line, &|_| false);
+            let target = given.into_iter().next().map_or("result", |(name, _)| name);
+
             why.or(
                 "return the comprehension from a function",
                 format!("{target} = make_items(...)"),
@@ -122,7 +124,7 @@ impl Checker {
                 return false;
             }
 
-            for (word, name) in given_by(line) {
+            for (word, name) in given_by(line, &|one| self.exits(one)) {
                 if self.discarded_name(word) {
                     continue;
                 }

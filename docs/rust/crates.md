@@ -75,6 +75,9 @@ A crate type implementing `Ord` works in `min`, `max`, `sort`, `sorted` and as a
 For example, `sorted([3, 9], key=lambda n: Reverse(n))` gives `[9, 3]`. `PartialOrd` alone
 allows comparison but not sorting.
 
+A function that Rust declares with `-> !`, such as `exit` from `rust.std.process`, never comes back. A branch that
+ends with a call of it leaves, as with `return`.
+
 An omitted trailing type parameter takes its Rust default. For example, `Router()` from `rust.axum`
 uses `Router`'s default state type `()`. A default can also refer to an earlier type parameter.
 

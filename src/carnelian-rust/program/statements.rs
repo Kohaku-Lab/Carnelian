@@ -31,6 +31,8 @@ pub enum Cause {
 #[derive(Clone, Debug)]
 pub enum StmtKind {
     Pass,
+    /// Nothing comes here: the call before it never comes back.
+    Exited,
     Break,
     Continue,
     Return(Option<Expr>),
@@ -213,7 +215,7 @@ impl Stmt {
         let ends = |lines: &[Stmt]| lines.iter().any(Stmt::ends_block);
 
         match &self.kind {
-            StmtKind::Break | StmtKind::Continue => true,
+            StmtKind::Break | StmtKind::Continue | StmtKind::Exited => true,
             StmtKind::Return(_) | StmtKind::Rust(_) => true,
             StmtKind::Raise { .. } | StmtKind::Again { .. } => true,
             StmtKind::Assert { condition, .. } => matches!(condition.kind, ExprKind::Bool(false)),

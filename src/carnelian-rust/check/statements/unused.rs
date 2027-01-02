@@ -51,7 +51,9 @@ impl Checker {
                 self.found.push(self.unused(&checked, written));
             }
         }
-        vec![StmtKind::Value(checked)]
+
+        let after = self.never_comes_back(&checked).then_some(StmtKind::Exited);
+        [StmtKind::Value(checked)].into_iter().chain(after).collect()
     }
 
     /// Show the most likely change first, then the explicit way to discard a result.

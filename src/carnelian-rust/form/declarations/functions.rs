@@ -140,6 +140,7 @@ impl File<'_> {
     /// The public result, including the factory's own name for shared iteration errors.
     fn return_type(&self, one: &program::Function, error: Option<&str>) -> Option<String> {
         match (&one.gives, error) {
+            _ if one.exits => Some("!".to_owned()),
             (Type::Function(sig), _)
                 if self.program.threaded_makers.values().any(|n| *n == one.name) =>
             {
@@ -258,10 +259,9 @@ fn result(one: &program::Function, error: Option<&str>) -> Option<String> {
 /// Type arguments or bounds, omitting the brackets when empty.
 pub(super) fn brackets(args: impl Iterator<Item = String>) -> String {
     let all = args.collect::<Vec<_>>().join(", ");
-    if all.is_empty() {
-        all
-    } else {
-        format!("<{all}>")
+    match all.is_empty() {
+        true => all,
+        false => format!("<{all}>"),
     }
 }
 

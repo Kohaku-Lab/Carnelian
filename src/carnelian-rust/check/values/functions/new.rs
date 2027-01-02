@@ -133,8 +133,9 @@ impl Checker {
             let vars = params.iter().map(|(name, taken)| checker.param_in(name, taken));
             let vars: Vec<VarId> = vars.collect();
             let mut locals = checker.rebound_params(params, &vars);
-            let (lines, value, gives) = body(checker);
+            let (lines, mut value, gives) = body(checker);
             locals.extend(lines);
+            locals.extend(checker.last_call(&mut value));
             (vars, (locals, value, gives))
         });
 
@@ -150,9 +151,8 @@ impl Checker {
         self.state = before;
         looks.iter().for_each(|var| self.vars[*var].is_lent = true);
 
-        let takes = params.iter().map(|(_, taken)| taken.clone()).collect();
         let ty = Type::Function(Box::new(Signature {
-            takes,
+            takes: params.iter().map(|(_, taken)| taken.clone()).collect(),
             gives: gives.clone(),
             raises: raises.to_vec(),
             failure: self.callback_failure(raises, span),

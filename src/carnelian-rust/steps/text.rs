@@ -286,8 +286,7 @@ fn way(to: Way) -> String {
         Way::Failed(Exit::Caller) => "failed to the caller".to_owned(),
         Way::Failed(Exit::Try(number)) => format!("failed to try {number}"),
         Way::Cancelled => "cancelled".to_owned(),
-        Way::Stop => "stop".to_owned(),
-        Way::Never => "never".to_owned(),
+        Way::Stop | Way::Never | Way::Ended => format!("{to:?}").to_lowercase(),
     }
 }
 

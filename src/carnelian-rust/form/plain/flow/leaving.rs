@@ -50,6 +50,10 @@ impl<'a> Plain<'a> {
         value: Option<Expr>,
         known: Option<&str>,
     ) -> Vec<Stmt> {
+        if to == Way::Ended {
+            return Vec::new();
+        }
+
         let Some(at) = self.crosses(to) else {
             let goes = self.final_exit(to, with, value, known);
             return vec![self.at_hand(goes)];
@@ -121,7 +125,7 @@ impl<'a> Plain<'a> {
 
     /// The first cleanup on this path, stopping at an enclosing loop or handler.
     fn crosses(&self, to: Way) -> Option<usize> {
-        if matches!(to, Way::Stop | Way::Never) {
+        if matches!(to, Way::Stop | Way::Never | Way::Ended) {
             return None;
         }
 
@@ -207,7 +211,7 @@ impl<'a> Plain<'a> {
                 let line = self.places.line(self.span);
                 StmtKind::Value(self.help(Helper::Nothing, vec![line]))
             }
-            (Way::Never, ..) => StmtKind::Value(Expr::name("unreachable!()")),
+            (Way::Never | Way::Ended, ..) => StmtKind::Value(Expr::name("unreachable!()")),
         }
     }
 

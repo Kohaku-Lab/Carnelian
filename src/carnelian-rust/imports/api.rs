@@ -188,6 +188,8 @@ pub struct Signature {
     pub lends: Vec<usize>,
     /// Whether the result looks into the value that the method is called on.
     pub lends_itself: bool,
+    /// Whether the call never comes back, as `-> !` says.
+    pub exits: bool,
 }
 
 impl Signature {
@@ -206,6 +208,7 @@ impl Signature {
             error_args: Vec::new(),
             lends: Vec::new(),
             lends_itself: false,
+            exits: false,
         }
     }
 

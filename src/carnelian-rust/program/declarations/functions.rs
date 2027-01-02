@@ -58,6 +58,8 @@ pub struct Function {
     /// For each local function called directly, the inputs to read at each call.
     pub late: BTreeMap<VarId, Vec<VarId>>,
     pub gives: Type,
+    /// Whether a call of it never comes back.
+    pub exits: bool,
     /// What it looks at, when it is a `view`.
     pub lent: Option<Lent>,
     /// For an `own` result, what the caller gets itself, with no pointer to it.

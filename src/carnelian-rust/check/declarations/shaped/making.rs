@@ -204,7 +204,7 @@ fn given(lines: &mut [Stmt], fields: &[Param], wrong: &mut Vec<Diagnostic>) {
 
 /// Lets a field with a default begin with that, unless the lines give it a value on every way.
 fn with_defaults(checker: &Checker, method: &mut Function, fields: &[Param]) {
-    let given = given_everywhere(&[&method.body]);
+    let given = given_everywhere(&[&method.body], &|one| checker.exits(one));
     let is_open =
         |field: &&Param| !given.contains_key(format!("self.{}", field.name.text).as_str());
 

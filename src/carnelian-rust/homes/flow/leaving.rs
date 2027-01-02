@@ -55,7 +55,7 @@ impl<'a> Flow<'a> {
             self.summary.gives.joins(&owned);
         }
 
-        if !matches!(to, Way::Stop | Way::Never) {
+        if !matches!(to, Way::Stop | Way::Never | Way::Ended) {
             self.closes_before(to);
         }
         let state = self.state.take();
