@@ -10,7 +10,7 @@ mod rounds;
 
 pub use asks::{Ask, Asks, Lacking};
 pub use causes::{Causes, KnownErrors, Raised};
-pub use functions::{Default, Function, Param};
+pub use functions::{Captured, Default, Function, Param};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;

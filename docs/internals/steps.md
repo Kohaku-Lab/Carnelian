@@ -137,8 +137,9 @@ A `for` keeps the iterator as a `Walk`, asks with `Does::Next`, and stands in a 
 - **An f-string writes each value before it works out the next.** `print(a, b)` works out both first.
 - **`for` keeps what it goes through.** Giving the name another value in the loop does not change the loop.
 - **`op=` is a read, an operation and a `Put`** to the same container under the same number. `form` may join them later.
-- **A local function reads a name when it is called** if that name gets another value after the `def`. Such names are extra
-  arguments (`closures/captures.rs`). Such a function cannot be passed on, and `homes` says so.
+- **A local function reads a name when it is called** if the same binding can get another value on a path from creation
+  to a call. `homes/captures` finds those paths in `Graph`. `closures/captures.rs` supplies the current values as extra
+  arguments for direct calls. A stored function cannot take those arguments.
 - **`LetGo`** ends a name for something that stands right inside of something else: a list, a dict, a field or an enum. `done.rs` adds it behind the last use, once all
   other steps are written.
 

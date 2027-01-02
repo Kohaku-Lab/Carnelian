@@ -55,10 +55,7 @@ def main():
     def below(x: int) -> bool:
         return x < limit
 
-    limit = 4
     print(below(3))
-
-    functions = [below]
     print(below(1, 2), below)
 
     def fails(x: int) -> int raise IoError:
@@ -67,3 +64,14 @@ def main():
     def again(x: int) -> int:
         other = again
         return x
+
+
+def stored():
+    limit = 3
+
+    def below(x: int) -> bool:
+        return x < limit
+
+    limit = 4
+    functions = [below]
+    print(functions[0](3))

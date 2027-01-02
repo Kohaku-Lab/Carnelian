@@ -5,12 +5,11 @@ mod forwarding;
 
 use std::collections::BTreeSet;
 
-use self::contents::Capture;
 use self::forwarding::stored_by;
 
 use crate::check::checker::Checker;
 use crate::imports::Shape;
-use crate::program::{Closure, Expr, ExprKind, Mode, Param, Role, Stmt, StmtKind, VarId};
+use crate::program::{Captured, Closure, Expr, ExprKind, Mode, Param, Role, Stmt, StmtKind, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
@@ -18,7 +17,7 @@ use crate::types::Type;
 /// A local definition and a callback that is needed after this call.
 #[derive(Default)]
 struct Stored<'a> {
-    definitions: Vec<(VarId, &'a Closure, Span)>,
+    definitions: Vec<(Option<VarId>, &'a Closure, Span)>,
     captures: Vec<(&'a Closure, Span)>,
     vars: BTreeSet<VarId>,
     loops: Vec<Span>,
@@ -52,7 +51,7 @@ impl Checker {
     }
 
     /// Marks closures that need an owned environment and checks their captures.
-    pub fn check_stored(&mut self, body: &[Stmt]) {
+    pub fn check_stored(&mut self, body: &[Stmt]) -> Vec<Captured> {
         let mut stored = Stored::default();
         stored.lines(body);
 
@@ -70,7 +69,7 @@ impl Checker {
         loop {
             let count = stored.vars.len();
             stored.definitions.retain(|(var, closure, span)| {
-                if !stored.vars.contains(var) {
+                if !var.is_some_and(|id| stored.vars.contains(&id)) {
                     return true;
                 }
                 stored.captures.push((closure, *span));
@@ -88,90 +87,74 @@ impl Checker {
         }
 
         for &var in &stored.vars {
-            let variable = &mut self.vars[var];
-            variable.stored = true;
+            self.vars[var].stored = true;
         }
-
-        for &(closure, span) in &stored.captures {
-            self.check_captures(closure, span, &stored);
-        }
+        self.bindings_of(stored)
     }
 
-    /// Rejects captured places whose later values a stored function would miss.
-    fn check_captures(&mut self, closure: &Closure, span: Span, stored: &Stored) {
+    /// Which of these names might be replaced while a closure still refers to them.
+    fn bindings_of(&mut self, stored: Stored) -> Vec<Captured> {
+        let mut captures = Vec::new();
+        for &(closure, at) in &stored.captures {
+            self.check_captures(closure, at, &stored, None, &mut captures);
+        }
+
+        for &(local, closure, at) in &stored.definitions {
+            self.check_captures(closure, at, &stored, Some(local), &mut captures);
+        }
+        captures
+    }
+
+    /// Check what a function can keep. Reachability of writes belongs to the graph of its steps.
+    fn check_captures(
+        &mut self,
+        closure: &Closure,
+        span: Span,
+        stored: &Stored,
+        candidate: Option<Option<VarId>>,
+        captures: &mut Vec<Captured>,
+    ) {
         for seen in &closure.looks {
             let Some(var) = seen.root() else { continue };
             if stored.moved.contains(&(span.start, var)) {
                 continue;
             }
-            let variable = &self.vars[var];
 
-            let scope = stored.loops.iter().filter(|around| {
-                let inside = |site| around.start <= site && site < around.end;
-                inside(variable.site) && inside(span.start)
-            });
-            let last = scope.map(|around| around.end).min().unwrap_or(usize::MAX);
-            let later = self.gets_another(var, span.end + 1..last);
-
-            let rebound =
-                stored.assignments.iter().any(|&(id, at)| id == var && span.end < at && at < last);
-
-            if closure.yields && matches!(closure.gives, Type::Iterator(_)) {
-                let changes = rebound || later || stored.rebound_in_loop(var, variable.site, span);
-                self.generator_capture(var, changes, span);
+            if candidate.is_none() && closure.yields && matches!(closure.gives, Type::Iterator(_)) {
+                self.generator_binding(var, span, stored);
                 continue;
             }
 
-            let kind = self.capture_kind(&seen.ty);
-            let changed = if kind == Some(Capture::Shared) { rebound } else { variable.changes };
-            if changed || later || kind.is_none() {
-                self.capture_error(closure, span, var, kind.is_some());
+            let factory = (!self.can_capture(&seen.ty)).then(|| self.factory(closure, var));
+            if let (None, Some(write)) = (candidate, &factory) {
+                let name = &self.vars[var].name;
+                self.found.push(crate::check::capture_error(name, span, write.clone()));
+            } else if factory.is_some()
+                || self.vars[var].changes
+                || self.gets_another(var, span.end..usize::MAX)
+                || stored.assignments.iter().any(|&(id, _)| id == var)
+            {
+                captures.push(Captured { at: span, var, direct: candidate.flatten(), factory });
             }
         }
     }
 
-    /// Offers a factory with the actual signature and the independent value it needs.
-    fn capture_error(&mut self, closure: &Closure, span: Span, var: VarId, safe: bool) {
-        let name = &self.vars[var].name;
-        let message =
-            format!("a stored function needs a value that stays the same, but looks at `{name}`");
-
-        let args = closure.params.iter().map(|var| self.vars[*var].ty.to_string());
-        let args = args.collect::<Vec<_>>().join(", ");
-        let result = match &closure.gives {
-            Type::None => String::new(),
-            ty => format!(" -> {ty}"),
-        };
-
-        let parameter = match safe {
-            true => format!("{name}: {}", self.vars[var].ty),
-            false => {
-                needed_part(closure, var).unwrap_or_else(|| format!("value: {}", closure.gives))
-            }
-        };
-        let write = format!("def make({parameter}) -> ({args}){result}:");
-        self.wrong_type(span, message, "give a function the value, and return this one", write);
-    }
-}
-
-/// The non-changing field or item that the callback needs from an object.
-fn needed_part(closure: &Closure, var: VarId) -> Option<String> {
-    let mut part = None;
-    let values = closure.body.iter().flat_map(Stmt::values).chain(closure.value.iter());
-
-    for expr in values {
-        expr.walk(&mut |one| {
-            if one.root() == Some(var) && !one.ty.can_change() {
-                match &one.kind {
-                    ExprKind::Field { name, .. } => part = Some(format!("{name}: {}", one.ty)),
-                    ExprKind::Index { .. } => part = Some(format!("item: {}", one.ty)),
-
-                    _ => {}
-                }
-            }
+    /// A generator keeps its own turn and can resume on a later turn of the enclosing loop.
+    fn generator_binding(&mut self, var: VarId, span: Span, stored: &Stored) {
+        let variable = &self.vars[var];
+        let scope = stored.loops.iter().filter(|around| {
+            let inside = |site| around.start <= site && site < around.end;
+            inside(variable.site) && inside(span.start)
         });
+        let last = scope.map(|around| around.end).min().unwrap_or(usize::MAX);
+        let later = self.gets_another(var, span.end + 1..last);
+
+        let rebound =
+            stored.assignments.iter().any(|&(id, at)| id == var && span.end < at && at < last);
+
+        let changes = rebound || later || stored.rebound_in_loop(var, variable.site, span);
+        self.generator_capture(var, changes, span);
     }
-    part
 }
 
 impl<'a> Stored<'a> {
@@ -204,9 +187,9 @@ impl<'a> Stored<'a> {
                     if matches!(value.ty, Type::Iterator(_)) {
                         self.captures.push((one, value.span));
                     } else {
-                        self.definitions.push((*var, one, value.span));
+                        self.definitions.push((Some(*var), one, value.span));
                     }
-                    self.lines(&one.body);
+                    self.closure(one);
                     continue;
                 }
 
@@ -237,18 +220,24 @@ impl<'a> Stored<'a> {
         }
     }
 
+    /// A lambda's expression may create another callback, just like a local function's statements.
+    fn closure(&mut self, one: &'a Closure) {
+        self.lines(&one.body);
+        if let Some(value) = &one.value {
+            self.value(value, true);
+        }
+    }
+
     /// Distinguishes calling or lending a function from storing it.
     fn value(&mut self, value: &'a Expr, keeps: bool) {
         match &value.kind {
             ExprKind::Closure(one) => {
                 if keeps || matches!(value.ty, Type::Iterator(_)) {
                     self.captures.push((one, value.span));
+                } else {
+                    self.definitions.push((None, one, value.span));
                 }
-
-                self.lines(&one.body);
-                if let Some(value) = &one.value {
-                    self.value(value, true);
-                }
+                self.closure(one);
                 return;
             }
 
@@ -257,8 +246,8 @@ impl<'a> Stored<'a> {
                     self.value(of, false);
                 }
 
-                for (arg, shape) in call.args.iter().zip(&call.takes) {
-                    let retained = matches!(shape, Shape::Function(one) if one.bounds.is_static);
+                for (i, (arg, shape)) in call.args.iter().zip(&call.takes).enumerate() {
+                    let retained = call.keeps_callback(i + usize::from(call.of.is_some()));
                     let once = matches!(shape, Shape::Function(one) if one.bounds.kind == crate::imports::CallKind::FnOnce);
                     if retained && once {
                         self.moved_inputs(arg);

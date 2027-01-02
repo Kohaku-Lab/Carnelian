@@ -5,6 +5,14 @@ use crate::check::nearest::nearest;
 use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::source::Span;
 
+/// A captured value that cannot outlive this function, with a way to save just the part it needs.
+pub(crate) fn capture_error(name: &str, at: Span, write: String) -> Diagnostic {
+    let message =
+        format!("a stored function needs a value that stays the same, but looks at `{name}`");
+    Diagnostic::new(Kind::Type, at, message)
+        .or("give a function the value, and return this one", write)
+}
+
 impl Checker {
     /// Notes a mistake without a repair.
     pub fn wrong(&mut self, kind: Kind, span: Span, message: impl Into<String>) {

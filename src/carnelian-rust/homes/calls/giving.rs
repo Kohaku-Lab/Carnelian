@@ -29,6 +29,8 @@ pub struct Summary {
     pub changes: BTreeMap<Slot, Vec<Type>>,
     /// For each parameter, the types of the things in it that lose what stands right in them.
     pub moves: BTreeMap<Slot, Vec<Type>>,
+    /// Callback parameters that may be retained by the result, an input or an external recipient.
+    pub retained: BTreeSet<Slot>,
 }
 
 impl Summary {
@@ -39,6 +41,7 @@ impl Summary {
             names: self.names.clone(),
             takes: types(&self.takes),
             identities: self.identities.clone(),
+            retained: self.retained.clone(),
             gives: self.gives.seen_by(path),
             keeps: self.keeps.iter().map(|(at, owned)| (*at, owned.seen_by(path))).collect(),
             changes: self.changes.iter().map(|(at, all)| (*at, types(all))).collect(),
@@ -60,6 +63,7 @@ impl Summary {
         self.names.clone_from(&other.names);
         self.takes.clone_from(&other.takes);
         self.identities.extend(&other.identities);
+        self.retained.extend(&other.retained);
         self.gives.joins(&other.gives);
         for (into, owned) in &other.keeps {
             self.keeps.entry(*into).or_default().joins(owned);

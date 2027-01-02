@@ -1,5 +1,6 @@
-refused_steps.crn:7:22: type: a stored function needs a value that stays the same, but looks at `step`
+refused_steps.crn:7:22: type: a stored function needs a value that stays the same, but looks at `step`, assigned again on line 8
   |
 7 |     callbacks.append(lambda: step)
   |                      ^^^^^^^^^^^^
+  = use `saved_step` inside the function instead:   saved_step = step
   = give a function the value, and return this one: def make(step: int) -> () -> int:

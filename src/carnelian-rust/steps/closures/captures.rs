@@ -1,6 +1,6 @@
 //! Local functions read reassigned names at each call.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use crate::program::{Expr, ExprKind, Function, Mode, Stmt, StmtKind};
 use crate::steps::closures::rename;
@@ -8,51 +8,27 @@ use crate::steps::writer::Writer;
 use crate::steps::{Kept, Make, Slot, Step};
 use crate::types::{Taken, Type};
 
-/// The captures that are inputs of each call, rather than part of the function value.
-pub fn late(function: &Function) -> BTreeMap<Slot, Vec<Slot>> {
-    let mut written = BTreeMap::new();
-    let mut definitions = Vec::new();
-    collect(&function.body, &mut written, &mut definitions);
-
-    let inputs = definitions.into_iter().filter_map(|(var, at, captures)| {
-        if function.vars[var].stored {
-            return None;
-        }
-        let slots = captures.iter().filter_map(Expr::root);
-        let live: Vec<_> =
-            slots.filter(|id| written.get(id).is_some_and(|when| *when > at)).collect();
-        (!live.is_empty()).then_some((var, live))
-    });
-    inputs.collect()
-}
-
-/// The variables that are something else later on.
+/// The variables assigned again, which cannot stand in for an earlier name.
 pub fn rebound(function: &Function) -> BTreeSet<Slot> {
-    let mut written = BTreeMap::new();
-    collect(&function.body, &mut written, &mut Vec::new());
-    written.into_keys().collect()
+    let mut written = BTreeSet::new();
+    collect(&function.body, &mut written);
+    written
 }
 
-/// Collect assignments to names and local functions in the same slot namespace.
-fn collect<'a>(
-    lines: &'a [Stmt],
-    written: &mut BTreeMap<Slot, usize>,
-
-    definitions: &mut Vec<(Slot, usize, &'a [Expr])>,
-) {
+/// Assignments in the same slot namespace, including local functions.
+fn collect(lines: &[Stmt], written: &mut BTreeSet<Slot>) {
     for line in lines {
         if let StmtKind::Set { var, value, is_first } = &line.kind {
             if !is_first {
-                written.insert(*var, line.span.start);
+                written.insert(*var);
             }
             if let ExprKind::Closure(one) = &value.kind {
-                definitions.push((*var, value.span.end, &one.looks));
-                collect(&one.body, written, definitions);
+                collect(&one.body, written);
             }
         }
 
         for block in line.blocks() {
-            collect(block, written, definitions);
+            collect(block, written);
         }
     }
 }

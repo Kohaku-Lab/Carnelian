@@ -4,6 +4,7 @@
 //! asked is only where one may come from:
 //! - `owners`: whose a value may be, itself or something in it
 //! - `flow`: how that goes from step to step, along every way through a function
+//! - `captures`: when a live function would see a new value for a name
 //! - `calls`: what a call gives, keeps and changes
 //! - `choosing`: how each thing is had, by its words or by what its steps show
 //! - `reach`: which types a value of a type can hold
@@ -17,6 +18,7 @@
 //!   thread
 
 mod calls;
+mod captures;
 mod choosing;
 mod errors;
 mod flow;
@@ -100,9 +102,16 @@ pub fn check(
         (bodies, unsupported) = steps_of(program, wrong);
     }
 
+    let mut summaries = settled(far, &bodies, &above, below, &reach);
+    if captures::check(program, &bodies, (&summaries, &reach), file, &mut unsupported) {
+        let (again, more) = steps_of(program, wrong);
+        bodies = again;
+        unsupported.extend(more);
+        summaries = settled(far, &bodies, &above, below, &reach);
+    }
+
     cancellable(&bodies, &mut program.needs);
     side_by_side(program, &reach, &bodies, &mut unsupported);
-    let summaries = settled(far, &bodies, &above, below, &reach);
     let mut found = changed(&bodies, &reach, &summaries);
     if !found.is_empty() {
         because(&mut found, far, &bodies, &above, &reach);
@@ -157,12 +166,13 @@ fn because(
 fn steps_of(program: &Program, wrong: &[Span]) -> (Vec<(String, Body)>, Vec<Diagnostic>) {
     let (mut bodies, mut unsupported) = (Vec::new(), Vec::new());
     for (one, class) in program.all_functions() {
+        let name = name_of(&one.name, class);
         if !can_analyze(one, wrong) {
             continue;
         }
 
         match for_views(one, true) {
-            Ok(body) => bodies.push((name_of(&one.name, class), body)),
+            Ok(body) => bodies.push((name, body)),
             Err(missing) => unsupported.extend(missing.into_iter().map(|part| match part.passed {
                 Some((function, input)) => {
                     cannot_pass(&one.vars[function].name, &one.vars[input].name, part.span)
@@ -207,6 +217,10 @@ fn settled(
         for (name, body) in bodies {
             let mut summary = Flow::new(body, reach, &summaries).go().0;
             summary.identities = lent::identities(body, &summaries);
+            // The first pass establishes all local names, including implementations of traits.
+            if summaries.contains_key(name) {
+                summary.retained = captures::retained(body, reach, &summaries);
+            }
             next.entry(name.clone()).or_default().joins(&summary);
         }
 

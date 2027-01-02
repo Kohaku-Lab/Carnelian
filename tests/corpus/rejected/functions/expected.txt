@@ -36,25 +36,26 @@ main.crn:50:15: type: nothing says what `x` is
    |               ^
    = say it: x: int
 
-main.crn:55:9: type: a stored function needs a value that stays the same, but looks at `limit`
+main.crn:59:11: type: `below` takes 1 value, and gets 2 values
    |
-55 |     def below(x: int) -> bool:
-   |         ^^^^^
-   = give a function the value, and return this one: def make(limit: int) -> (int) -> bool:
-
-main.crn:62:11: type: `below` takes 1 value, and gets 2 values
-   |
-62 |     print(below(1, 2), below)
+59 |     print(below(1, 2), below)
    |           ^^^^^^^^^^^
    = what it takes: below: (int) -> bool
 
-main.crn:62:24: type: (int) -> bool is not written as text
+main.crn:59:24: type: (int) -> bool is not written as text
    |
-62 |     print(below(1, 2), below)
+59 |     print(below(1, 2), below)
    |                        ^^^^^
 
-main.crn:68:17: type: `again` can only call itself directly
+main.crn:65:17: type: `again` can only call itself directly
    |
-68 |         other = again
+65 |         other = again
    |                 ^^^^^
    = call it for each item: [again(x) for x in xs]
+
+main.crn:72:9: type: a stored function needs a value that stays the same, but looks at `limit`, assigned again on line 75
+   |
+72 |     def below(x: int) -> bool:
+   |         ^^^^^
+   = use `saved_limit` inside the function instead:  saved_limit = limit
+   = give a function the value, and return this one: def make(limit: int) -> (int) -> bool:

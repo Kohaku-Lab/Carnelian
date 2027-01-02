@@ -136,7 +136,7 @@ impl Checker {
         if function.name.text == "__exit__" {
             self.check_exit_borrows(&body);
         }
-        self.check_stored(&body);
+        let captures = self.check_stored(&body);
         self.check_hidden(&body);
         let lent = self.lending(function, &head, &body);
 
@@ -164,6 +164,7 @@ impl Checker {
             receiver: head.receiver,
             params: head.params,
             vars: std::mem::take(&mut self.vars),
+            captures,
             gives: head.gives,
             lent,
             gives_own: head.gives_own,

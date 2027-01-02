@@ -22,10 +22,11 @@ main.crn:55:21: type: `double` looks at the `size` from before, and Python would
    |                     ^^^^
    = use another name: as other:
 
-main.crn:61:29: type: a stored function needs a value that stays the same, but looks at `size`
+main.crn:61:29: type: a stored function needs a value that stays the same, but looks at `size`, assigned again on line 62
    |
 61 |     all: list[() -> int] = [lambda: size]
    |                             ^^^^^^^^^^^^
+   = use `saved_size` inside the function instead:   saved_size = size
    = give a function the value, and return this one: def make(size: int) -> () -> int:
 
 main.crn:74:9: type: `double` looks at the `size` from before, and Python would show it the new one

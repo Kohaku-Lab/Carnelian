@@ -1,7 +1,8 @@
-main.crn:21:31: type: a stored function needs a value that stays the same, but looks at `n`
+main.crn:21:31: type: a stored function needs a value that stays the same, but looks at `n`, assigned again on line 22
    |
 21 |     xs: list[(int) -> int] = [lambda x: x + n]
    |                               ^^^^^^^^^^^^^^^
+   = use `saved_n` inside the function instead:      saved_n = n
    = give a function the value, and return this one: def make(n: int) -> (int) -> int:
 
 main.crn:27:11: type: (int) -> int is not written as text
@@ -9,8 +10,9 @@ main.crn:27:11: type: (int) -> int is not written as text
 27 |     print(f)
    |           ^
 
-main.crn:34:19: type: a stored function needs a value that stays the same, but looks at `n`
+main.crn:34:19: type: a stored function needs a value that stays the same, but looks at `n`, assigned again on line 35
    |
 34 |         fs.append(lambda: n)
    |                   ^^^^^^^^^
+   = use `saved_n` inside the function instead:      saved_n = n
    = give a function the value, and return this one: def make(n: int) -> () -> int:

@@ -135,8 +135,15 @@ that works as for any other call. An argument for a parameter that is `T` alone 
 
 A `lambda` and a function in another one are the same thing, `ExprKind::Closure`. Its lines are checked as a function
 of their own (`check/values/functions/new.rs`): a `return`, a loop or a `try` around it does not count in there. A name
-of the function around it may get another value later, and a function in another one then sees that, as in Python
-([steps](steps.md#easy-to-get-wrong)).
+of the function around it may get another value. The checker records which bindings a closure can keep.
+`homes/captures` follows the paths from its creation to uses and writes, stopping at a fresh binding of the
+same name. Direct calls can take the current value as an extra input ([steps](steps.md#easy-to-get-wrong)).
+If an inner closure escapes from its maker, the search continues outward at calls of that maker or transfers
+of it. `Summary.retained` starts from the types of possible destinations: results, writable inputs, and
+file variables. An iterator can keep its inputs until it runs. Where a callback could fit, only a proof
+that the callee uses it synchronously permits a loan. A method's summary includes the implementations
+that can replace it. For Rust signatures the callback bound is `'static`; for a function value, the result
+and writable input types must rule out retention.
 
 ## Cases
 
