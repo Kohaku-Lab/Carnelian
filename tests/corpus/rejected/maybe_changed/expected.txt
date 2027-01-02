@@ -19,7 +19,7 @@ main.crn:38:9: type: `xs` belongs to the caller, who would see the change
    = say so in the first line: mutable xs: list[int] | None
    = change one of your own:   own = clone(xs)
 
-main.crn:46:13: type: `found` may be in `seen`, which belongs to the caller, who would see the change
+main.crn:46:13: type: `found` and `seen` may share a value of type `set[int]`; changing it would also affect the caller's `seen`
    |
 46 |             found.add(2)
    |             ^^^^^^^^^^^^
@@ -33,7 +33,7 @@ main.crn:51:9: type: `d` belongs to the caller, who would see the change
    = say so in the first line: mutable d: dict[str, int] | None
    = change one of your own:   own = clone(d)
 
-main.crn:56:5: type: `ys` may be in `xs`, which belongs to the caller, who would see the change
+main.crn:56:5: type: `ys` and `xs` may share a value of type `list[int]`; changing it would also affect the caller's `xs`
    |
 56 |     ys.append(2)
    |     ^^^^^^^^^^^^

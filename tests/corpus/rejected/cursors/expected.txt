@@ -1,4 +1,4 @@
-main.crn:24:9: type: `cur` may be in `other`, which belongs to the caller, who would see the change
+main.crn:24:9: type: `cur` and `other` may share a value of type `Node`; changing it would also affect the caller's `other`
    |
 24 |         cur.value = 1
    |         ^^^^^^^^^^^^^

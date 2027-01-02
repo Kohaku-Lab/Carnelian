@@ -757,7 +757,7 @@ def main():
             "    def f(self, xs: list[int]) -> list[int]:\n        return xs\n"
             "def spoil(one: Base, xs: list[int]):\n    given = one.f(xs)\n    given.append(1)\n"
             "def main():\n    spoil(Sub(), [1])\n",
-            "main.crn:7:5: type: `given` may be in `xs`, which belongs to the caller",
+            "main.crn:7:5: type: `given` and `xs` may share a value of type `list[int]`",
         ),
         (
             "class Base:\n    x: int\n    _secret: int = 1\n",

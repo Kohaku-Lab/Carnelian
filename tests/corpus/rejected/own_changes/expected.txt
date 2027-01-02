@@ -26,14 +26,14 @@ main.crn:40:5: type: `team` belongs to the caller, who would see the change
    = say so in the first line: mutable team: view list[own Player]
    = change one of your own:   own = clone(team)
 
-main.crn:45:5: type: `one` may be in `team`, which belongs to the caller, who would see the change
+main.crn:45:5: type: `one` and `team` may share a value of type `Player`; changing it would also affect the caller's `team`
    |
 45 |     one.hp += 1
    |     ^^^^^^^^^^^
    = say so in the first line: mutable team: list[own Player]
    = change one of your own:   own = clone(one)
 
-main.crn:50:9: type: `one` may be in `team`, which belongs to the caller, who would see the change
+main.crn:50:9: type: `one` and `team` may share a value of type `Player`; changing it would also affect the caller's `team`
    |
 50 |         one.hp += 1
    |         ^^^^^^^^^^^
@@ -89,7 +89,7 @@ main.crn:69:5: type: `named` belongs to the caller, who would see the change
    = say so in the first line: mutable named: dict[str, own Player]
    = change one of your own:   own = clone(named)
 
-main.crn:71:9: type: `one` may be in `named`, which belongs to the caller, who would see the change
+main.crn:71:9: type: `one` and `named` may share a value of type `Player`; changing it would also affect the caller's `named`
    |
 71 |         one.hp = 9
    |         ^^^^^^^^^^
@@ -110,14 +110,14 @@ main.crn:80:5: type: `grid` belongs to the caller, who would see the change
    = say so in the first line: mutable grid: list[own list[int]]
    = change one of your own:   own = clone(grid)
 
-main.crn:82:9: type: `row` may be in `grid`, which belongs to the caller, who would see the change
+main.crn:82:9: type: `row` and `grid` may share a value of type `list[int]`; changing it would also affect the caller's `grid`
    |
 82 |         row.append(1)
    |         ^^^^^^^^^^^^^
    = say so in the first line: mutable grid: list[own list[int]]
    = change one of your own:   own = clone(row)
 
-main.crn:87:5: type: `row` may be in `grid`, which belongs to the caller, who would see the change
+main.crn:87:5: type: `row` and `grid` may share a value of type `list[int]`; changing it would also affect the caller's `grid`
    |
 87 |     add(row)
    |     ^^^^^^^^
@@ -152,7 +152,7 @@ main.crn:97:5: type: `team` belongs to the caller, who would see the change
    = say so in the first line: mutable team: Team
    = change one of your own:   own = clone(team)
 
-main.crn:99:5: type: `best` may be in `team`, which belongs to the caller, who would see the change
+main.crn:99:5: type: `best` and `team` may share a value of type `Player`; changing it would also affect the caller's `team`
    |
 99 |     best.hurt()
    |     ^^^^^^^^^^^

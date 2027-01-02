@@ -84,7 +84,7 @@ main.crn:55:8: name: there are two names `a`
 55 |     a, a = 1, 2
    |        ^
 
-main.crn:65:5: type: `first` may be in `points`, which belongs to the caller, who would see the change
+main.crn:65:5: type: `first` and `points` may share a value of type `Point`; changing it would also affect the caller's `points`
    |
 65 |     first.x += 10
    |     ^^^^^^^^^^^^^

@@ -1,4 +1,4 @@
-refused.crn:6:5: type: `first` may be in `rows`, which belongs to the caller, who would see the change
+refused.crn:6:5: type: `first` and `rows` may share a value of type `list[int]`; changing it would also affect the caller's `rows`
   |
 6 |     first.clear()
   |     ^^^^^^^^^^^^^

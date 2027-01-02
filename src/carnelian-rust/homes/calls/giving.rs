@@ -139,7 +139,7 @@ impl Flow<'_> {
             Does::Holds if !self.body.slots[args[0]].is_own => self.of(args[0]),
 
             // An object has what it is made of.
-            Does::New { .. } => self.any_of(args).held(),
+            Does::New { .. } => self.constructed(args),
             does => self.of_row(into, does, args),
         };
 
@@ -233,6 +233,13 @@ impl Flow<'_> {
         }
     }
 
+    /// The fields held by an object at its creation.
+    fn constructed(&self, args: &[Slot]) -> Owned {
+        let mut value = Owned::default();
+        args.iter().for_each(|arg| value.joins(&self.storing(*arg)));
+        value.held()
+    }
+
     /// Whatever one of these may be.
     pub(super) fn any_of(&self, args: &[Slot]) -> Owned {
         let mut owned = Owned::default();
@@ -247,7 +254,7 @@ impl Flow<'_> {
         if row.as_ref().is_some_and(|row| row.changes()) {
             self.changes(args[0]);
             for arg in &args[1..] {
-                let owned = self.of(*arg);
+                let owned = self.storing(*arg);
                 self.takes_in(args[0], &owned);
             }
         }

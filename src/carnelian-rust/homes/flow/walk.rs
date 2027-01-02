@@ -19,6 +19,7 @@ pub type State = Option<Vec<Owned>>;
 /// One walk through a function.
 pub struct Flow<'a> {
     pub body: &'a Body,
+    pub file: Option<&'a crate::source::SourceFile>,
     pub reach: &'a Reach,
     pub summaries: &'a Summaries,
     pub state: State,
@@ -70,6 +71,7 @@ impl<'a> Flow<'a> {
 
         Self {
             body,
+            file: None,
             reach,
             summaries,
             state: Some(owned.collect()),
@@ -123,13 +125,13 @@ impl<'a> Flow<'a> {
             }
 
             Step::Put { place, from } => {
-                let owned = self.of(*from);
                 if place.path.is_empty() {
+                    let owned = self.of(*from);
                     self.check_walk(place.root);
                     self.gets(place.root, owned);
                 } else {
                     self.changes_at(place);
-                    self.takes_in(place.root, &owned);
+                    self.takes_in(place.root, &self.storing(*from));
                 }
             }
 
@@ -286,7 +288,7 @@ impl<'a> Flow<'a> {
         };
 
         let mut owned = Owned::default();
-        parts.iter().for_each(|part| owned.joins(&self.of(*part).held()));
+        parts.iter().for_each(|part| owned.joins(&self.storing(*part).held()));
         self.gets(into, owned);
     }
 }
