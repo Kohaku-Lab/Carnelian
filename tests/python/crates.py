@@ -46,9 +46,10 @@ def place() -> Path:
 def alike():
     """Has every build of this process ask for the same: with other settings a crate is built again.
 
-    A warning is an error. The lines stay known, for the text of a program that stops.
+    A warning is an error, but for three that what is generated still gives in a few programs.
+    The lines stay known, for the text of a program that stops.
     """
-    flags = "-Dwarnings"
+    flags = "-Dwarnings -Anon_snake_case -Aunused_imports -Aunused_parens"
     if sys.platform == "darwin":
         # An extension module finds Python when Python loads it. `maturin` says the same.
         flags += " -Clink-arg=-undefined -Clink-arg=dynamic_lookup"
