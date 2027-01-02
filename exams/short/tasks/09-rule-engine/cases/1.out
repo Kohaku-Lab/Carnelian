@@ -1,0 +1,9 @@
+EVENT E1 score=75 tags=[priority,urgent] alerts=[high_amt:large_tx,corp:corporate]
+EVENT E2 score=0 tags=[priority] alerts=[]
+EVENT E3 score=50 tags=[] alerts=[]
+RULE high_amt enabled=true hits=1
+RULE high_score enabled=true hits=2
+RULE vip_tag enabled=true hits=2
+RULE intl enabled=true hits=1
+RULE note_flag enabled=true hits=1
+RULE corp enabled=true hits=1

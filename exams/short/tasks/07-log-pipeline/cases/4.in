@@ -1,0 +1,7 @@
+DEFINE part1
+  STAGE trim
+  USE nonexistent
+END
+USE part1
+---
+hello

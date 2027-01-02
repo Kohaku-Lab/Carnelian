@@ -1,0 +1,4 @@
+2026-03-15T09:20:00Z [INFO] auth req=r007 user=alice status=200 latency=18ms msg="refresh token ok"
+2026-03-15T09:25:00Z [ERROR] auth req=r008 user=eve status=401 latency=9ms msg="invalid signature"
+2026-03-15T09:30:00Z [INFO] search req=r009 user=alice status=200 latency=65ms msg="query ok"
+2026-03-15T09:31:00Z [TRACE] search req=rbad2 user=alice status=200 latency=1ms msg="invalid level"

@@ -1,0 +1,87 @@
+from std.io import read_stdin
+from std.regex import is_match, split
+
+
+ARITY = {"ADD": 3, "RESTOCK": 2, "RESERVE": 2, "RELEASE": 2, "SHIP": 2,
+         "STATUS": 1, "LOW": 0, "SUMMARY": 0}
+
+
+class Item:
+    stock: int
+    threshold: int
+    reserved: int = 0
+
+    def available(self) -> int:
+        return self.stock - self.reserved
+
+    def details(self) -> str:
+        return f"available={self.available()} threshold={self.threshold}"
+
+
+def execute(mutable items: dict[str, Item], parts: list[str]) raise ValueError:
+    cmd = parts[0]
+    if cmd not in ARITY:
+        raise ValueError(f"unknown command {cmd}")
+    if len(parts) != ARITY[cmd] + 1:
+        raise ValueError(f"invalid arguments for {cmd}")
+
+    if cmd == "LOW":
+        low = sorted(k for k, v in items.items() if v.available() <= v.threshold)
+        if not low:
+            print("LOW NONE")
+        for key in low:
+            print("LOW", key, items[key].details())
+        return
+    if cmd == "SUMMARY":
+        total = sum(v.stock for v in items.values())
+        held = sum(v.reserved for v in items.values())
+        print(f"SUMMARY skus={len(items)} stock={total} reserved={held} available={total - held}")
+        return
+
+    sku = parts[1]
+    numbers: list[int] = []
+    for token in parts[2:]:
+        if not is_match("^[+-]?[0-9]+$", token):
+            raise ValueError("invalid integer")
+        numbers.append(int(token) or raise ValueError("invalid integer"))
+    minimum = 0 if cmd == "ADD" else 1
+    if any(n < minimum for n in numbers):
+        raise ValueError("invalid quantity")
+    if cmd == "ADD":
+        if sku in items:
+            raise ValueError(f"duplicate sku {sku}")
+        items[sku] = Item(numbers[0], numbers[1])
+        return
+
+    item = items.get(sku)
+    if item is None:
+        raise ValueError(f"unknown sku {sku}")
+    if cmd == "STATUS":
+        print(f"{sku}: stock={item.stock} reserved={item.reserved}", item.details())
+        return
+    qty = numbers[0]
+    if cmd == "RESTOCK":
+        item.stock += qty
+    elif cmd == "RESERVE":
+        if qty > item.available():
+            raise ValueError(f"insufficient available for {sku}")
+        item.reserved += qty
+    else:
+        if qty > item.reserved:
+            raise ValueError(f"insufficient reserved for {sku}")
+        item.reserved -= qty
+        if cmd == "SHIP":
+            item.stock -= qty
+
+
+def main() raise IoError:
+    items: dict[str, Item] = {}
+    text = read_stdin() or raise
+    for number, raw in enumerate(text.split("\n"), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            execute(items, split("[[:space:]]+", line))
+        except ValueError as error:
+            print(f"ERROR line {number}: {error.message}")

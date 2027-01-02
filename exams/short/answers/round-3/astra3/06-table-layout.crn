@@ -1,0 +1,92 @@
+from std.io import read_stdin
+from std.regex import is_match
+
+
+def wrap(text: str, limit: int) -> list[str]:
+    lines: list[str] = []
+    current = ""
+    for word in text.split(" "):
+        if not word:
+            continue
+        if current and len(current) + 1 + len(word) <= limit:
+            current += " " + word
+            continue
+        if current:
+            lines.append(current)
+        if len(word) > limit:
+            chars = list(word)
+            last = (len(chars) - 1) // limit * limit
+            for start in range(0, last, limit):
+                lines.append("".join(chars[start:start + limit]))
+            current = "".join(chars[last:])
+        else:
+            current = word
+    lines.append(current)
+    return lines
+
+
+class Column:
+    align: str
+    limit: int
+    width: int = 1
+
+    def pad(self, text: str) -> str:
+        space = self.width - len(text)
+        left = 0
+        if self.align == "center":
+            left = space // 2
+        elif self.align == "right":
+            left = space
+        return " " * left + text + " " * (space - left)
+
+
+def border(columns: list[Column], ch: str) -> str:
+    return "+" + "+".join(ch * (col.width + 2) for col in columns) + "+"
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    if not text:
+        print("ERROR: empty input")
+        return
+    lines = text.removesuffix("\n").split("\n")
+    columns: list[Column] = []
+    titles: list[str] = []
+    for number, spec in enumerate(lines[0].split("\t"), start=1):
+        parts = spec.split(":")
+        if len(parts) != 3 or not parts[0].strip():
+            print(f"ERROR: invalid header spec at column {number}")
+            return
+        title, align, width = parts
+        if align not in ["left", "right", "center"]:
+            print(f"ERROR: invalid alignment at column {number}")
+            return
+        limit = int(width) fallback 0
+        if limit < 1 or not is_match("^[+]?[0-9]+$", width):
+            print(f"ERROR: invalid width at column {number}")
+            return
+        titles.append(title)
+        columns.append(Column(align, limit))
+
+    rows: list[list[list[str]]] = []
+    for index, line in enumerate(lines):
+        fields = titles if index == 0 else line.split("\t")
+        if len(fields) != len(columns):
+            print(f"ERROR line {index + 1}: expected {len(columns)} columns, got {len(fields)}")
+            return
+        row: list[list[str]] = []
+        for col, field in zip(columns, fields):
+            cell = wrap(field, col.limit)
+            col.width = max(col.width, max(len(piece) for piece in cell))
+            row.append(cell)
+        rows.append(row)
+
+    rule = border(columns, "-")
+    print(rule)
+    for i, cells in enumerate(rows):
+        for j in range(max(len(block) for block in cells)):
+            pieces: list[str] = []
+            for column, block in zip(columns, cells):
+                pieces.append(column.pad(block[j] if j < len(block) else ""))
+            print("| " + " | ".join(pieces) + " |")
+        print(border(columns, "=") if i == 0 else rule)

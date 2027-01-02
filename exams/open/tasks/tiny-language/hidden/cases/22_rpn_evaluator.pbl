@@ -1,0 +1,21 @@
+fn eval_rpn(tokens) {
+    let stack = []
+    let i = 0
+    while i < len(tokens) {
+        let t = tokens[i]
+        if t == "+" or t == "-" or t == "*" or t == "/" {
+            let b = pop(stack)
+            let a = pop(stack)
+            if t == "+" { push(stack, a + b) }
+            else if t == "-" { push(stack, a - b) }
+            else if t == "*" { push(stack, a * b) }
+            else { push(stack, a / b) }
+        } else {
+            push(stack, int(t))
+        }
+        i = i + 1
+    }
+    return pop(stack)
+}
+print(eval_rpn(["3", "4", "+", "2", "*", "7", "/"]))
+print(eval_rpn(["10", "6", "9", "3", "+", "-11", "*", "/", "*", "17", "+", "5", "+"]))

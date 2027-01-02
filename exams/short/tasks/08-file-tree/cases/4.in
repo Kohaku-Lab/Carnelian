@@ -1,0 +1,23 @@
+MKDIR /a
+CREATE /a/f 10
+MKDIR /
+RM /
+MV / /a
+RENAME / root2
+RESIZE / 5
+RESIZE /a 5
+MKDIR a/bad
+MKDIR /a/
+MKDIR /a/../b
+RENAME /a/f bad/name
+CREATE /a/g -1
+MKDIR /a/f/child
+CREATE /missing/x 1
+MV /a /a
+MKDIR /a/sub
+MV /a /a/sub
+MV /a/f /a
+RENAME /a/f f
+MV /a/f /a/f
+UNKNOWN /a
+TREE /

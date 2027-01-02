@@ -1,0 +1,5 @@
+EVENT O1 score=0 tags=[] alerts=[r1:bulk,r2:second]
+EVENT O2 score=0 tags=[] alerts=[r2:second]
+EVENT O3 score=0 tags=[] alerts=[r2:second,r1:reborn]
+RULE r2 enabled=true hits=3
+RULE r1 enabled=true hits=1

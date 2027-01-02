@@ -1,0 +1,5 @@
+BOLT-M6: stock=90 reserved=15 available=75 threshold=20
+NUT-M6: stock=40 reserved=25 available=15 threshold=15
+WASHER-M6: stock=35 reserved=0 available=35 threshold=25
+LOW NUT-M6 available=15 threshold=15
+SUMMARY skus=3 stock=165 reserved=40 available=125

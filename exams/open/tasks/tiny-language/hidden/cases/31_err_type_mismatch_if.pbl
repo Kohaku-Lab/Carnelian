@@ -1,0 +1,5 @@
+let n = 1
+# strict bool required in if condition on line 3
+if n {
+    print("bad")
+}

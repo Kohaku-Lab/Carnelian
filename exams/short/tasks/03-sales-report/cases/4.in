@@ -1,0 +1,10 @@
+{
+  "currency": "USD",
+  "orders": [
+    "not-an-object",
+    {"id": "D1", "region": "north", "category": "books", "unit_price": 10, "quantity": 1, "status": "paid"},
+    {"id": "D1", "region": " ", "category": "", "unit_price": -5, "quantity": 0, "status": "pending"},
+    {"id": "", "region": "east", "category": "tools", "unit_price": true, "quantity": 2.5, "status": "paid"},
+    {"id": "D2", "region": "west", "category": "tools", "unit_price": 12.0, "quantity": true, "status": "refunded"}
+  ]
+}

@@ -1,0 +1,318 @@
+"""Mutable virtual file and directory tree manager."""
+
+from std.io import read_stdin
+
+
+class FsError(Exception):
+    line: int
+    message: str
+
+    def __str__(self) -> str:
+        return f"ERROR line {self.line}: {self.message}"
+
+
+enum NodeKind:
+    Directory
+    File
+
+
+class FsNode:
+    name: str
+    kind: NodeKind
+    size: int = 0
+    children: dict[str, FsNode] = {}
+
+    def total_size(self) -> int:
+        match self.kind:
+            case NodeKind.File:
+                return self.size
+            case NodeKind.Directory:
+                total = 0
+                for child in self.children.values():
+                    total += child.total_size()
+                return total
+
+
+def is_valid_segment(seg: str) -> bool:
+    if not seg or seg == "." or seg == "..":
+        return False
+    for ch in seg:
+        if ch == "/" or ch.isspace():
+            return False
+    return True
+
+
+def parse_path(path: str) -> list[str] | None:
+    if path == "/":
+        return []
+    if not path.startswith("/") or path.endswith("/"):
+        return None
+    parts = path[1:].split("/")
+    for part in parts:
+        if not is_valid_segment(part):
+            return None
+    return parts
+
+
+def join_path(segs: list[str]) -> str:
+    if not segs:
+        return "/"
+    return "/" + "/".join(segs)
+
+
+def parse_nonneg_int(text: str) -> int | None:
+    if not text:
+        return None
+    chars = list(text)
+    start = 1 if (chars[0] == "-" or chars[0] == "+") else 0
+    if start == len(chars):
+        return None
+    for i in range(start, len(chars)):
+        if not ("0" <= chars[i] <= "9"):
+            return None
+    try:
+        value = int(text)
+        return value if value >= 0 else None
+    except ParseError:
+        return None
+
+
+def is_same_or_descendant(src_segs: list[str], dst_segs: list[str]) -> bool:
+    if len(dst_segs) < len(src_segs):
+        return False
+    for i in range(len(src_segs)):
+        if src_segs[i] != dst_segs[i]:
+            return False
+    return True
+
+
+class FileTree:
+    root: FsNode
+
+    def resolve_parent_dir(self, line_no: int, parent_segs: list[str]) -> FsNode raise FsError:
+        cur = self.root
+        for i, seg in enumerate(parent_segs):
+            nxt = cur.children.get(seg)
+            prefix_path = join_path(parent_segs[: i + 1])
+            if nxt is None:
+                raise FsError(line_no, f"not found {prefix_path}")
+            match nxt.kind:
+                case NodeKind.File:
+                    raise FsError(line_no, f"not a directory {prefix_path}")
+                case NodeKind.Directory:
+                    cur = nxt
+        return cur
+
+    def find_node(self, line_no: int, segs: list[str]) -> FsNode raise FsError:
+        cur = self.root
+        full_path = join_path(segs)
+        for seg in segs:
+            match cur.kind:
+                case NodeKind.File:
+                    raise FsError(line_no, f"not found {full_path}")
+                case NodeKind.Directory:
+                    nxt = cur.children.get(seg)
+                    if nxt is None:
+                        raise FsError(line_no, f"not found {full_path}")
+                    cur = nxt
+        return cur
+
+    def mkdir(mutable self, line_no: int, segs: list[str]) raise FsError:
+        if not segs:
+            raise FsError(line_no, "cannot modify root")
+        parent = self.resolve_parent_dir(line_no, segs[:-1]) or raise
+        name = segs[-1]
+        if name in parent.children:
+            raise FsError(line_no, f"already exists {join_path(segs)}")
+        parent.children[name] = FsNode(name, NodeKind.Directory)
+
+    def create(mutable self, line_no: int, segs: list[str], size: int) raise FsError:
+        if not segs:
+            raise FsError(line_no, "cannot modify root")
+        parent = self.resolve_parent_dir(line_no, segs[:-1]) or raise
+        name = segs[-1]
+        if name in parent.children:
+            raise FsError(line_no, f"already exists {join_path(segs)}")
+        parent.children[name] = FsNode(name, NodeKind.File, size)
+
+    def resize(mutable self, line_no: int, segs: list[str], size: int) raise FsError:
+        node = self.find_node(line_no, segs) or raise
+        match node.kind:
+            case NodeKind.Directory:
+                raise FsError(line_no, f"not a file {join_path(segs)}")
+            case NodeKind.File:
+                node.size = size
+
+    def remove(mutable self, line_no: int, segs: list[str]) raise FsError:
+        if not segs:
+            raise FsError(line_no, "cannot modify root")
+        _ = self.find_node(line_no, segs) or raise
+        parent = self.find_node(line_no, segs[:-1]) or raise
+        del parent.children[segs[-1]]
+
+    def move(mutable self, line_no: int, src_segs: list[str], dst_segs: list[str]) raise FsError:
+        if not src_segs:
+            raise FsError(line_no, "cannot modify root")
+        src_node = self.find_node(line_no, src_segs) or raise
+        dst_node = self.find_node(line_no, dst_segs) or raise
+        match dst_node.kind:
+            case NodeKind.File:
+                raise FsError(line_no, f"not a directory {join_path(dst_segs)}")
+            case NodeKind.Directory:
+                pass
+        if is_same_or_descendant(src_segs, dst_segs):
+            raise FsError(line_no, "cannot move into self")
+        base_name = src_segs[-1]
+        target_path = join_path([*dst_segs, base_name])
+        if base_name in dst_node.children:
+            raise FsError(line_no, f"already exists {target_path}")
+        src_parent = self.find_node(line_no, src_segs[:-1]) or raise
+        del src_parent.children[base_name]
+        dst_node.children[base_name] = src_node
+
+    def rename(mutable self, line_no: int, segs: list[str], new_name: str) raise FsError:
+        if not segs:
+            raise FsError(line_no, "cannot modify root")
+        node = self.find_node(line_no, segs) or raise
+        parent = self.find_node(line_no, segs[:-1]) or raise
+        target_path = join_path([*segs[:-1], new_name])
+        if new_name in parent.children:
+            raise FsError(line_no, f"already exists {target_path}")
+        del parent.children[segs[-1]]
+        node.name = new_name
+        parent.children[new_name] = node
+
+    def render_tree(self, line_no: int, segs: list[str]) -> list[str] raise FsError:
+        start_node = self.find_node(line_no, segs) or raise
+        output: list[str] = []
+        collect_tree(start_node, len(segs) == 0, 0, output)
+        return output
+
+    def find_matches(self, line_no: int, segs: list[str], substr: str) -> list[str] raise FsError:
+        start_node = self.find_node(line_no, segs) or raise
+        matches: list[str] = []
+        collect_find(start_node, segs, substr, matches)
+        if not matches:
+            return ["FIND NONE"]
+        return matches
+
+
+def collect_tree(node: FsNode, is_root: bool, depth: int, mutable out: list[str]):
+    indent = "  " * depth
+    match node.kind:
+        case NodeKind.File:
+            out.append(f"{indent}{node.name} ({node.size})")
+        case NodeKind.Directory:
+            if is_root:
+                out.append(f"/ ({node.total_size()})")
+            else:
+                out.append(f"{indent}{node.name}/ ({node.total_size()})")
+            for _, child in sorted(node.children.items(), key=lambda entry: entry[0]):
+                collect_tree(child, False, depth + 1, out)
+
+
+def collect_find(node: FsNode, segs: list[str], substr: str, mutable out: list[str]):
+    if segs and substr in node.name:
+        out.append(join_path(segs))
+    match node.kind:
+        case NodeKind.File:
+            pass
+        case NodeKind.Directory:
+            for name, child in sorted(node.children.items(), key=lambda entry: entry[0]):
+                collect_find(child, [*segs, name], substr, out)
+
+
+def execute_line(mutable tree: FileTree, line_no: int, tokens: list[str]) -> list[str] raise FsError:
+    cmd = tokens[0]
+    match cmd:
+        case "MKDIR":
+            if len(tokens) != 2:
+                raise FsError(line_no, "invalid arguments")
+            segs = parse_path(tokens[1])
+            if segs is None:
+                raise FsError(line_no, f"invalid path {tokens[1]}")
+            tree.mkdir(line_no, segs) or raise
+            return []
+        case "CREATE":
+            if len(tokens) != 3:
+                raise FsError(line_no, "invalid arguments")
+            segs = parse_path(tokens[1])
+            if segs is None:
+                raise FsError(line_no, f"invalid path {tokens[1]}")
+            size = parse_nonneg_int(tokens[2])
+            if size is None:
+                raise FsError(line_no, "invalid size")
+            tree.create(line_no, segs, size) or raise
+            return []
+        case "RESIZE":
+            if len(tokens) != 3:
+                raise FsError(line_no, "invalid arguments")
+            segs = parse_path(tokens[1])
+            if segs is None:
+                raise FsError(line_no, f"invalid path {tokens[1]}")
+            size = parse_nonneg_int(tokens[2])
+            if size is None:
+                raise FsError(line_no, "invalid size")
+            tree.resize(line_no, segs, size) or raise
+            return []
+        case "RM":
+            if len(tokens) != 2:
+                raise FsError(line_no, "invalid arguments")
+            segs = parse_path(tokens[1])
+            if segs is None:
+                raise FsError(line_no, f"invalid path {tokens[1]}")
+            tree.remove(line_no, segs) or raise
+            return []
+        case "MV":
+            if len(tokens) != 3:
+                raise FsError(line_no, "invalid arguments")
+            src_segs = parse_path(tokens[1])
+            if src_segs is None:
+                raise FsError(line_no, f"invalid path {tokens[1]}")
+            dst_segs = parse_path(tokens[2])
+            if dst_segs is None:
+                raise FsError(line_no, f"invalid path {tokens[2]}")
+            tree.move(line_no, src_segs, dst_segs) or raise
+            return []
+        case "RENAME":
+            if len(tokens) != 3:
+                raise FsError(line_no, "invalid arguments")
+            segs = parse_path(tokens[1])
+            if segs is None:
+                raise FsError(line_no, f"invalid path {tokens[1]}")
+            if not is_valid_segment(tokens[2]):
+                raise FsError(line_no, f"invalid name {tokens[2]}")
+            tree.rename(line_no, segs, tokens[2]) or raise
+            return []
+        case "TREE":
+            if len(tokens) != 2:
+                raise FsError(line_no, "invalid arguments")
+            segs = parse_path(tokens[1])
+            if segs is None:
+                raise FsError(line_no, f"invalid path {tokens[1]}")
+            return tree.render_tree(line_no, segs) or raise
+        case "FIND":
+            if len(tokens) != 3:
+                raise FsError(line_no, "invalid arguments")
+            segs = parse_path(tokens[1])
+            if segs is None:
+                raise FsError(line_no, f"invalid path {tokens[1]}")
+            return tree.find_matches(line_no, segs, tokens[2]) or raise
+        case _:
+            raise FsError(line_no, f"unknown command {cmd}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    tree = FileTree(FsNode("/", NodeKind.Directory))
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        tokens = stripped.split()
+        try:
+            output = execute_line(tree, line_no, tokens)
+            for out_line in output:
+                print(out_line)
+        except FsError as error:
+            print(str(error))

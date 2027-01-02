@@ -1,0 +1,256 @@
+"""Dynamic event rule engine with compiled predicates and actions."""
+
+from std.io import read_stdin
+from std.text import split_once
+
+
+class RuleError(Exception):
+    pass
+
+
+type Predicate = (dict[str, str]) -> bool
+
+
+class EventOutcome:
+    score: int = 0
+    tags: set[str] = set()
+    alerts: list[str] = []
+
+
+enum Action:
+    Alert(entry: str)
+    Tag(tag: str)
+    Score(delta: int)
+
+    def apply(self, mutable outcome: EventOutcome):
+        match self:
+            case Action.Alert(entry):
+                outcome.alerts.append(entry)
+            case Action.Tag(tag):
+                outcome.tags.add(tag)
+            case Action.Score(delta):
+                outcome.score += delta
+
+
+class Rule:
+    name: str
+    priority: int
+    order: int
+    event_type: str
+    predicate: Predicate
+    action: Action
+    enabled: bool = True
+    hits: int = 0
+
+
+def parse_base10_int(text: str) -> int | None:
+    if text == "":
+        return None
+    body = text
+    if text.startswith("+") or text.startswith("-"):
+        body = text[1:]
+    if body == "":
+        return None
+    for ch in body:
+        if ch < "0" or ch > "9":
+            return None
+    raw = body if text.startswith("+") else text
+    try:
+        return int(raw)
+    except ParseError:
+        return None
+
+
+def make_numeric_predicate(field: str, op: str, target: int) -> Predicate:
+    def check(fields: dict[str, str]) -> bool:
+        raw = fields.get(field)
+        if raw is None:
+            return False
+        val = parse_base10_int(raw)
+        if val is None:
+            return False
+        if op == ">":
+            return val > target
+        if op == ">=":
+            return val >= target
+        if op == "<":
+            return val < target
+        return val <= target
+
+    return check
+
+
+def make_string_predicate(field: str, op: str, target: str) -> Predicate:
+    def check(fields: dict[str, str]) -> bool:
+        raw = fields.get(field)
+        if raw is None:
+            return False
+        if op == "==":
+            return raw == target
+        if op == "!=":
+            return raw != target
+        if op == "contains":
+            return target in raw
+        return raw.startswith(target)
+
+    return check
+
+
+def compile_rule(
+    parts: list[str],
+    existing: dict[str, Rule],
+    order: int,
+) -> Rule raise RuleError:
+    if len(parts) != 11 or parts[4] != "WHEN" or parts[8] != "THEN":
+        raise RuleError("invalid syntax")
+
+    name = parts[1]
+    if name in existing:
+        raise RuleError(f"duplicate rule {name}")
+
+    priority = parse_base10_int(parts[2])
+    if priority is None:
+        raise RuleError("invalid integer")
+
+    event_type = parts[3]
+    field = parts[5]
+    op = parts[6]
+    val_str = parts[7]
+    action_kind = parts[9]
+    action_arg = parts[10]
+
+    predicate: Predicate = make_string_predicate(field, "==", val_str)
+    if op == ">" or op == ">=" or op == "<" or op == "<=":
+        target_num = parse_base10_int(val_str)
+        if target_num is None:
+            raise RuleError("invalid integer")
+        predicate = make_numeric_predicate(field, op, target_num)
+    elif op == "==" or op == "!=" or op == "contains" or op == "prefix":
+        predicate = make_string_predicate(field, op, val_str)
+    else:
+        raise RuleError(f"invalid operator {op}")
+
+    action: Action = Action.Tag(action_arg)
+    if action_kind == "ALERT":
+        action = Action.Alert(f"{name}:{action_arg}")
+    elif action_kind == "TAG":
+        action = Action.Tag(action_arg)
+    elif action_kind == "SCORE":
+        delta = parse_base10_int(action_arg)
+        if delta is None:
+            raise RuleError("invalid integer")
+        action = Action.Score(delta)
+    else:
+        raise RuleError(f"invalid action {action_kind}")
+
+    return Rule(name, priority, order, event_type, predicate, action)
+
+
+class RuleEngine:
+    rules: dict[str, Rule] = {}
+    next_order: int = 0
+
+    def add_rule(mutable self, parts: list[str]) raise RuleError:
+        rule = compile_rule(parts, self.rules, self.next_order) or raise
+        rules = self.rules
+        rules[rule.name] = rule
+        self.next_order += 1
+
+    def set_enabled(mutable self, name: str, enabled: bool) raise RuleError:
+        rule = self.rules.get(name)
+        if rule is None:
+            raise RuleError(f"unknown rule {name}")
+        rule.enabled = enabled
+
+    def remove_rule(mutable self, name: str) raise RuleError:
+        if name not in self.rules:
+            raise RuleError(f"unknown rule {name}")
+        rules = self.rules
+        del rules[name]
+
+    def process_event(mutable self, parts: list[str]) raise RuleError:
+        if len(parts) < 3:
+            raise RuleError("invalid syntax")
+        event_id = parts[1]
+        event_type = parts[2]
+
+        fields: dict[str, str] = {}
+        for tok in parts[3:]:
+            pair = split_once(tok, "=")
+            if pair is None:
+                raise RuleError(f"invalid field {tok}")
+            key, val = pair
+            if key == "":
+                raise RuleError(f"invalid field {tok}")
+            fields[key] = val
+
+        candidates = [
+            rule
+            for rule in self.rules.values()
+            if rule.enabled
+            and (rule.event_type == event_type or rule.event_type == "*")
+        ]
+        candidates.sort(key=lambda r: (r.priority, r.order))
+
+        outcome = EventOutcome()
+        for rule in candidates:
+            pred = rule.predicate
+            if pred(fields):
+                rule.hits += 1
+                rule.action.apply(outcome)
+
+        tags_str = ",".join(sorted([t for t in outcome.tags]))
+        alerts_str = ",".join(outcome.alerts)
+        print(
+            f"EVENT {event_id} score={outcome.score} "
+            f"tags=[{tags_str}] alerts=[{alerts_str}]"
+        )
+
+    def print_stats(self):
+        if len(self.rules) == 0:
+            print("STATS NONE")
+            return
+        ordered = sorted([r for r in self.rules.values()], key=lambda r: r.order)
+        for rule in ordered:
+            enabled_str = "true" if rule.enabled else "false"
+            print(f"RULE {rule.name} enabled={enabled_str} hits={rule.hits}")
+
+
+def dispatch(mutable engine: RuleEngine, parts: list[str]) raise RuleError:
+    cmd = parts[0]
+    if cmd == "RULE":
+        engine.add_rule(parts) or raise
+    elif cmd == "DISABLE":
+        if len(parts) != 2:
+            raise RuleError("invalid syntax")
+        engine.set_enabled(parts[1], False) or raise
+    elif cmd == "ENABLE":
+        if len(parts) != 2:
+            raise RuleError("invalid syntax")
+        engine.set_enabled(parts[1], True) or raise
+    elif cmd == "REMOVE":
+        if len(parts) != 2:
+            raise RuleError("invalid syntax")
+        engine.remove_rule(parts[1]) or raise
+    elif cmd == "EVENT":
+        engine.process_event(parts) or raise
+    elif cmd == "STATS":
+        if len(parts) != 1:
+            raise RuleError("invalid syntax")
+        engine.print_stats()
+    else:
+        raise RuleError(f"unknown command {cmd}")
+
+
+def main():
+    text = read_stdin() or stop
+    engine = RuleEngine()
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        stripped = line.lstrip()
+        if stripped == "" or stripped.startswith("#"):
+            continue
+        parts = line.split()
+        try:
+            dispatch(engine, parts)
+        except RuleError as err:
+            print(f"ERROR line {line_no}: {err}")

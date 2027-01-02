@@ -1,0 +1,196 @@
+"""Unicode table layout formatter with wrapping and ASCII box borders."""
+
+from std.io import read_stdin
+
+
+enum Align:
+    Left
+    Right
+    Center
+
+
+class ColumnSpec:
+    title: str
+    align: Align
+    max_width: int
+
+
+class TableError(Exception):
+    message: str
+
+    def __str__(self) -> str:
+        return f"ERROR: {self.message}"
+
+
+class RowError(Exception):
+    line_no: int
+    expected: int
+    actual: int
+
+    def __str__(self) -> str:
+        return f"ERROR line {self.line_no}: expected {self.expected} columns, got {self.actual}"
+
+
+def parse_positive_width(raw: str) -> int | None:
+    if not raw:
+        return None
+    start = 1 if (raw.startswith("-") or raw.startswith("+")) else 0
+    digits = raw[start:]
+    if not digits or not all("0" <= ch <= "9" for ch in digits):
+        return None
+    to_parse = digits if raw.startswith("+") else raw
+    try:
+        value = int(to_parse)
+    except ParseError:
+        return None
+    return value if value >= 1 else None
+
+
+def parse_align(raw: str) -> Align | None:
+    match raw:
+        case "left":
+            return Align.Left
+        case "right":
+            return Align.Right
+        case "center":
+            return Align.Center
+        case _:
+            return None
+
+
+def parse_header(line: str) -> list[ColumnSpec] raise TableError:
+    specs: list[ColumnSpec] = []
+    for col_idx, raw_spec in enumerate(line.split("\t"), start=1):
+        parts = raw_spec.split(":")
+        if len(parts) != 3 or parts[0].strip() == "":
+            raise TableError(f"invalid header spec at column {col_idx}")
+        align = parse_align(parts[1])
+        if align is None:
+            raise TableError(f"invalid alignment at column {col_idx}")
+        width = parse_positive_width(parts[2])
+        if width is None:
+            raise TableError(f"invalid width at column {col_idx}")
+        specs.append(ColumnSpec(parts[0], align, width))
+    return specs
+
+
+def wrap_cell(text: str, max_width: int) -> list[str]:
+    words = [word for word in text.split(" ") if word]
+    if not words:
+        return [""]
+    wrapped: list[str] = []
+    current = ""
+    for word in words:
+        word_len = len(word)
+        if word_len > max_width:
+            if current:
+                wrapped.append(current)
+                current = ""
+            chars = list(word)
+            pos = 0
+            while pos < len(chars):
+                end = min(pos + max_width, len(chars))
+                chunk = "".join(chars[pos:end])
+                if end < len(chars):
+                    wrapped.append(chunk)
+                else:
+                    current = chunk
+                pos = end
+        elif not current:
+            current = word
+        elif len(current) + 1 + word_len <= max_width:
+            current = f"{current} {word}"
+        else:
+            wrapped.append(current)
+            current = word
+    if current:
+        wrapped.append(current)
+    return wrapped
+
+
+def align_text(text: str, width: int, align: Align) -> str:
+    pad = width - len(text)
+    match align:
+        case Align.Left:
+            return text + " " * pad
+        case Align.Right:
+            return " " * pad + text
+        case Align.Center:
+            left_pad = pad // 2
+            right_pad = pad - left_pad
+            return " " * left_pad + text + " " * right_pad
+
+
+def make_border(widths: list[int], ch: str) -> str:
+    segments = [ch * (w + 2) + "+" for w in widths]
+    return "+" + "".join(segments)
+
+
+def print_wrapped_row(row: list[list[str]], widths: list[int], specs: list[ColumnSpec]):
+    height = max(len(cell_lines) for cell_lines in row)
+    for line_idx in range(height):
+        parts: list[str] = []
+        for col_idx in range(len(specs)):
+            cell_lines = row[col_idx]
+            text = cell_lines[line_idx] if line_idx < len(cell_lines) else ""
+            aligned = align_text(text, widths[col_idx], specs[col_idx].align)
+            parts.append(f" {aligned} |")
+        print("|" + "".join(parts))
+
+
+def parse_rows(lines: list[str], expected: int) -> list[list[str]] raise RowError:
+    rows: list[list[str]] = []
+    for line_no, raw_line in enumerate(lines, start=2):
+        cells = raw_line.split("\t")
+        if len(cells) != expected:
+            raise RowError(line_no, expected, len(cells))
+        rows.append(cells)
+    return rows
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    lines = text.splitlines()
+    if not lines:
+        print("ERROR: empty input")
+        return
+
+    try:
+        specs = parse_header(lines[0])
+    except TableError as error:
+        print(str(error))
+        return
+
+    try:
+        raw_rows = parse_rows(lines[1:], len(specs))
+    except RowError as error:
+        print(str(error))
+        return
+
+    wrapped_header = [wrap_cell(spec.title, spec.max_width) for spec in specs]
+    wrapped_rows: list[list[list[str]]] = []
+    for row in raw_rows:
+        wrapped_row = [wrap_cell(row[col_idx], specs[col_idx].max_width) for col_idx in range(len(specs))]
+        wrapped_rows.append(wrapped_row)
+
+    widths: list[int] = []
+    for col_idx in range(len(specs)):
+        col_w = 1
+        for line in wrapped_header[col_idx]:
+            if len(line) > col_w:
+                col_w = len(line)
+        for wrapped_row in wrapped_rows:
+            for line in wrapped_row[col_idx]:
+                if len(line) > col_w:
+                    col_w = len(line)
+        widths.append(col_w)
+
+    thin_border = make_border(widths, "-")
+    header_border = make_border(widths, "=")
+
+    print(thin_border)
+    print_wrapped_row(wrapped_header, widths, specs)
+    print(header_border)
+    for wrapped_row in wrapped_rows:
+        print_wrapped_row(wrapped_row, widths, specs)
+        print(thin_border)

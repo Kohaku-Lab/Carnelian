@@ -1,0 +1,5 @@
+let xs = [1]
+let v = pop(xs)
+# popping empty list on line 4
+let w = pop(xs)
+print(v, w)

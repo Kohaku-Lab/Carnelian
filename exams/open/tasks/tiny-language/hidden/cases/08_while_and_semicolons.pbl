@@ -1,0 +1,15 @@
+let a = 1; let b = 2; let total = (
+    a
+    + b
+    + 3
+);
+let nums = [
+    10,
+    20,
+    30,
+]
+let i = 0; let sum = total
+while i < len(nums) {
+    sum = sum + nums[i]; i = i + 1
+}
+print(sum)

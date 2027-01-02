@@ -1,0 +1,9 @@
+STATS
+RULE not_us 10 evt WHEN country != US THEN TAG foreign
+RULE low_bal 10 evt WHEN balance < 0 THEN SCORE -30
+RULE note_empty 15 evt WHEN note != ok THEN TAG empty_or_other
+RULE le_zero 20 evt WHEN delta <= 0 THEN SCORE -5
+EVENT X1 evt
+EVENT X2 evt country=US balance=abc delta=0 note=
+EVENT X3 evt country=CA balance=-10 delta=-2 note=ok
+STATS

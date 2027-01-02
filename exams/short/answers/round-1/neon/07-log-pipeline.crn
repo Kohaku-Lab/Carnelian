@@ -1,0 +1,306 @@
+"""Composable log transformation pipeline using traits and sub-pipelines."""
+
+from std.io import read_stdin
+
+
+UPPER_ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+LOWER_ALPHA = list("abcdefghijklmnopqrstuvwxyz")
+
+
+class PipelineError(Exception):
+    detail: str
+
+    def __str__(self) -> str:
+        return self.detail
+
+
+def is_ascii_hws(ch: str) -> bool:
+    return ch == " " or ch == "\t"
+
+
+def is_ascii_digit(ch: str) -> bool:
+    return ch >= "0" and ch <= "9"
+
+
+def slice_chars(chars: list[str], start: int, end: int) -> str:
+    return "".join([chars[i] for i in range(start, end)])
+
+
+def lstrip_ascii_hws(text: str) -> str:
+    chars = list(text)
+    pos = 0
+    n = len(chars)
+    while pos < n and is_ascii_hws(chars[pos]):
+        pos += 1
+    return slice_chars(chars, pos, n)
+
+
+def rstrip_ascii_hws(text: str) -> str:
+    chars = list(text)
+    end = len(chars)
+    while end > 0 and is_ascii_hws(chars[end - 1]):
+        end -= 1
+    return slice_chars(chars, 0, end)
+
+
+def strip_ascii_hws(text: str) -> str:
+    return rstrip_ascii_hws(lstrip_ascii_hws(text))
+
+
+def ascii_lower(text: str) -> str:
+    out: list[str] = []
+    for ch in text:
+        idx = UPPER_ALPHA.find(ch)
+        if idx >= 0:
+            out.append(LOWER_ALPHA[idx])
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def parse_base10_int(text: str) -> int | None:
+    chars = list(text)
+    if not chars:
+        return None
+    start = 0
+    if chars[0] == "-" or chars[0] == "+":
+        if len(chars) == 1:
+            return None
+        start = 1
+    for i in range(start, len(chars)):
+        if not is_ascii_digit(chars[i]):
+            return None
+    try:
+        return int(text)
+    except ParseError:
+        return None
+
+
+trait Stage:
+    def apply(self, lines: list[str]) -> list[str]
+
+
+class TrimStage(Stage):
+    def apply(self, lines: list[str]) -> list[str]:
+        return [strip_ascii_hws(line) for line in lines]
+
+
+class LowerStage(Stage):
+    def apply(self, lines: list[str]) -> list[str]:
+        return [ascii_lower(line) for line in lines]
+
+
+class KeepStage(Stage):
+    needle: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line for line in lines if line.find(self.needle) >= 0]
+
+
+class DropStage(Stage):
+    needle: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line for line in lines if line.find(self.needle) < 0]
+
+
+class PrefixStage(Stage):
+    text: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [f"{self.text}{line}" for line in lines]
+
+
+class ReplaceStage(Stage):
+    old: str
+    new: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line.replace(self.old, self.new) for line in lines]
+
+
+class DedupStage(Stage):
+    def apply(self, lines: list[str]) -> list[str]:
+        out: list[str] = []
+        has_prev = False
+        prev = ""
+        for line in lines:
+            if not has_prev or line != prev:
+                out.append(line)
+                prev = line
+                has_prev = True
+        return out
+
+
+class NumberStage(Stage):
+    start: int
+
+    def apply(self, lines: list[str]) -> list[str]:
+        out: list[str] = []
+        num = self.start
+        for line in lines:
+            out.append(f"{num}: {line}")
+            num += 1
+        return out
+
+
+class CompositeStage(Stage):
+    stages: list[any Stage]
+
+    def apply(self, lines: list[str]) -> list[str]:
+        current = lines
+        for stage in self.stages:
+            current = stage.apply(current)
+        return current
+
+
+def parse_stage(after_stage: str, line_no: int) -> any Stage raise PipelineError:
+    spec = lstrip_ascii_hws(after_stage)
+    if spec == "":
+        raise PipelineError(f"ERROR line {line_no}: invalid stage")
+
+    kind_raw, sep, rest = spec.partition(" ")
+    has_rest = sep != ""
+    kind = kind_raw if has_rest else rstrip_ascii_hws(kind_raw)
+
+    match kind:
+        case "trim":
+            if has_rest and strip_ascii_hws(rest) != "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for trim")
+            return TrimStage()
+        case "lower":
+            if has_rest and strip_ascii_hws(rest) != "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for lower")
+            return LowerStage()
+        case "dedup":
+            if has_rest and strip_ascii_hws(rest) != "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for dedup")
+            return DedupStage()
+        case "keep":
+            if not has_rest or rest == "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for keep")
+            return KeepStage(rest)
+        case "drop":
+            if not has_rest or rest == "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for drop")
+            return DropStage(rest)
+        case "prefix":
+            if not has_rest or rest == "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for prefix")
+            return PrefixStage(rest)
+        case "replace":
+            if not has_rest:
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for replace")
+            old_text, arrow, new_text = rest.partition(" => ")
+            if arrow == "" or old_text == "":
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for replace")
+            return ReplaceStage(old_text, new_text)
+        case "number":
+            if not has_rest:
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for number")
+            trimmed = strip_ascii_hws(rest)
+            start = parse_base10_int(trimmed)
+            if start is None:
+                raise PipelineError(f"ERROR line {line_no}: invalid arguments for number")
+            return NumberStage(start)
+        case _:
+            raise PipelineError(f"ERROR line {line_no}: unknown stage {kind}")
+
+
+def split_directive(content: str) -> tuple[str, str]:
+    chars = list(content)
+    pos = 0
+    n = len(chars)
+    while pos < n and not is_ascii_hws(chars[pos]):
+        pos += 1
+    word = slice_chars(chars, 0, pos)
+    rest = slice_chars(chars, pos, n)
+    return (word, rest)
+
+
+def run_pipeline(text: str) -> list[str] raise PipelineError:
+    raw_lines = text.splitlines()
+    sep_idx = -1
+    for i, line in enumerate(raw_lines):
+        if line == "---":
+            sep_idx = i
+            break
+    if sep_idx < 0:
+        raise PipelineError("ERROR: missing separator ---")
+
+    defined: dict[str, any Stage] = {}
+    main_stages: list[any Stage] = []
+    in_define = False
+    define_name = ""
+    define_stages: list[any Stage] = []
+
+    for idx in range(sep_idx):
+        line_no = idx + 1
+        raw_line = raw_lines[idx]
+        if raw_line.strip() == "" or raw_line.strip().startswith("#"):
+            continue
+
+        content = lstrip_ascii_hws(raw_line)
+        directive, after_dir = split_directive(content)
+
+        match directive:
+            case "DEFINE":
+                if in_define:
+                    raise PipelineError(f"ERROR line {line_no}: nested DEFINE not allowed")
+                tokens = after_dir.split()
+                if len(tokens) != 1:
+                    raise PipelineError(f"ERROR line {line_no}: invalid DEFINE")
+                name = tokens[0]
+                if name in defined:
+                    raise PipelineError(f"ERROR line {line_no}: duplicate pipeline {name}")
+                in_define = True
+                define_name = name
+                define_stages = []
+            case "END":
+                if not in_define or after_dir.strip() != "":
+                    raise PipelineError(f"ERROR line {line_no}: unexpected END")
+                defined[define_name] = CompositeStage(define_stages)
+                in_define = False
+                define_name = ""
+                define_stages = []
+            case "USE":
+                tokens = after_dir.split()
+                if len(tokens) != 1:
+                    raise PipelineError(f"ERROR line {line_no}: invalid USE")
+                name = tokens[0]
+                sub = defined.get(name)
+                if sub is None:
+                    raise PipelineError(f"ERROR line {line_no}: unknown pipeline {name}")
+                if in_define:
+                    define_stages.append(sub)
+                else:
+                    main_stages.append(sub)
+            case "STAGE":
+                stage = parse_stage(after_dir, line_no) or raise
+                if in_define:
+                    define_stages.append(stage)
+                else:
+                    main_stages.append(stage)
+            case _:
+                raise PipelineError(f"ERROR line {line_no}: unknown directive {directive}")
+
+    if in_define:
+        raise PipelineError(f"ERROR: unclosed DEFINE {define_name}")
+
+    data_lines: list[str] = [raw_lines[i] for i in range(sep_idx + 1, len(raw_lines))]
+    pipeline = CompositeStage(main_stages)
+    return pipeline.apply(data_lines)
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    try:
+        result = run_pipeline(text)
+    except PipelineError as err:
+        print(str(err))
+        return
+    if not result:
+        print("(empty)")
+    else:
+        for line in result:
+            print(line)

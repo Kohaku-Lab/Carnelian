@@ -1,0 +1,12 @@
+TOTAL ORDERS: 6 (paid=4, refunded=1, cancelled=1)
+GROSS REVENUE: USD 200.00
+REFUNDED: USD 30.00
+NET REVENUE: USD 170.00
+BY REGION
+  north: orders=2 units=6 revenue=USD 100.00 avg=USD 50.00
+  south: orders=1 units=1 revenue=USD 50.00 avg=USD 50.00
+  west: orders=1 units=4 revenue=USD 50.00 avg=USD 50.00
+BY CATEGORY
+  books: orders=2 units=6 revenue=USD 100.00 share=50.00%
+  games: orders=1 units=1 revenue=USD 50.00 share=25.00%
+  music: orders=1 units=4 revenue=USD 50.00 share=25.00%

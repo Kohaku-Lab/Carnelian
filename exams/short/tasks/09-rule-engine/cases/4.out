@@ -1,0 +1,14 @@
+ERROR line 2: duplicate rule ok
+ERROR line 3: invalid integer
+ERROR line 4: invalid operator ~=
+ERROR line 5: invalid integer
+ERROR line 6: invalid action DROP
+ERROR line 7: invalid integer
+ERROR line 8: invalid syntax
+ERROR line 9: unknown rule ghost
+ERROR line 10: unknown rule ghost
+ERROR line 11: unknown rule ghost
+ERROR line 12: invalid field no_equals
+ERROR line 13: invalid field =empty_key
+EVENT E3 score=0 tags=[matched] alerts=[]
+RULE ok enabled=true hits=1

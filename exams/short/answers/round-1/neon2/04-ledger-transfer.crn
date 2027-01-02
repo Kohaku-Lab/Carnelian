@@ -1,0 +1,273 @@
+"""Atomic multi-account financial ledger with hierarchical error reporting."""
+
+from std.io import read_stdin
+
+
+class LedgerError(Exception):
+    pass
+
+
+class AccountError(LedgerError):
+    pass
+
+
+class DuplicateAccount(AccountError):
+    pass
+
+
+class AccountNotFound(AccountError):
+    pass
+
+
+class AccountFrozen(AccountError):
+    pass
+
+
+class TransactionError(LedgerError):
+    pass
+
+
+class InvalidAmount(TransactionError):
+    pass
+
+
+class LimitExceeded(TransactionError):
+    pass
+
+
+class InsufficientFunds(TransactionError):
+    pass
+
+
+class Account:
+    account_id: str
+    balance: int
+    limit: int
+    frozen: bool = False
+
+    def status_label(self) -> str:
+        return "frozen" if self.frozen else "active"
+
+
+enum MutationOp:
+    Open(account_id: str, balance: int, limit: int)
+    Freeze(account_id: str)
+    Unfreeze(account_id: str)
+    Deposit(account_id: str, amount: int)
+    Withdraw(account_id: str, amount: int)
+    Transfer(src: str, dst: str, amount: int)
+
+
+class Ledger:
+    accounts: dict[str, Account] = {}
+    account_errors: int = 0
+    transaction_errors: int = 0
+
+    def open_account(mutable self, account_id: str, balance: int, limit: int) raise LedgerError:
+        if account_id in self.accounts:
+            raise DuplicateAccount(f"account {account_id} already exists")
+        if balance < 0:
+            raise InvalidAmount("initial balance cannot be negative")
+        if limit <= 0:
+            raise InvalidAmount("limit must be positive")
+        self.accounts[account_id] = Account(account_id, balance, limit)
+
+    def freeze(mutable self, account_id: str) raise LedgerError:
+        account = self.accounts.get(account_id)
+        if account is None:
+            raise AccountNotFound(f"account {account_id} not found")
+        account.frozen = True
+
+    def unfreeze(mutable self, account_id: str) raise LedgerError:
+        account = self.accounts.get(account_id)
+        if account is None:
+            raise AccountNotFound(f"account {account_id} not found")
+        account.frozen = False
+
+    def deposit(mutable self, account_id: str, amount: int) raise LedgerError:
+        if amount <= 0:
+            raise InvalidAmount("amount must be positive")
+        account = self.accounts.get(account_id)
+        if account is None:
+            raise AccountNotFound(f"account {account_id} not found")
+        if account.frozen:
+            raise AccountFrozen(f"account {account_id} is frozen")
+        account.balance += amount
+
+    def withdraw(mutable self, account_id: str, amount: int) raise LedgerError:
+        if amount <= 0:
+            raise InvalidAmount("amount must be positive")
+        account = self.accounts.get(account_id)
+        if account is None:
+            raise AccountNotFound(f"account {account_id} not found")
+        if account.frozen:
+            raise AccountFrozen(f"account {account_id} is frozen")
+        if amount > account.limit:
+            raise LimitExceeded(f"amount {amount} exceeds limit {account.limit} for {account_id}")
+        if amount > account.balance:
+            raise InsufficientFunds(f"account {account_id} has {account.balance}, needs {amount}")
+        account.balance -= amount
+
+    def transfer(mutable self, src: str, dst: str, amount: int) raise LedgerError:
+        if amount <= 0:
+            raise InvalidAmount("amount must be positive")
+        if src == dst:
+            raise InvalidAmount("cannot transfer to same account")
+        src_account = self.accounts.get(src)
+        if src_account is None:
+            raise AccountNotFound(f"account {src} not found")
+        dst_account = self.accounts.get(dst)
+        if dst_account is None:
+            raise AccountNotFound(f"account {dst} not found")
+        if src_account.frozen:
+            raise AccountFrozen(f"account {src} is frozen")
+        if dst_account.frozen:
+            raise AccountFrozen(f"account {dst} is frozen")
+        if amount > src_account.limit:
+            raise LimitExceeded(f"amount {amount} exceeds limit {src_account.limit} for {src}")
+        if amount > src_account.balance:
+            raise InsufficientFunds(f"account {src} has {src_account.balance}, needs {amount}")
+        src_account.balance -= amount
+        dst_account.balance += amount
+
+    def balance_line(self, account_id: str) -> str raise AccountNotFound:
+        account = self.accounts.get(account_id)
+        if account is None:
+            raise AccountNotFound(f"account {account_id} not found")
+        return f"BALANCE {account.account_id}: {account.balance} ({account.status_label()})"
+
+    def apply(mutable self, op: MutationOp) raise LedgerError:
+        match op:
+            case MutationOp.Open(account_id, balance, limit):
+                self.open_account(account_id, balance, limit) or raise
+            case MutationOp.Freeze(account_id):
+                self.freeze(account_id) or raise
+            case MutationOp.Unfreeze(account_id):
+                self.unfreeze(account_id) or raise
+            case MutationOp.Deposit(account_id, amount):
+                self.deposit(account_id, amount) or raise
+            case MutationOp.Withdraw(account_id, amount):
+                self.withdraw(account_id, amount) or raise
+            case MutationOp.Transfer(src, dst, amount):
+                self.transfer(src, dst, amount) or raise
+
+    def print_report(self):
+        for account_id in sorted(self.accounts):
+            acc = self.accounts[account_id]
+            print(f"ACCOUNT {acc.account_id}: balance={acc.balance} limit={acc.limit} status={acc.status_label()}")
+        print(f"ERRORS AccountError={self.account_errors} TransactionError={self.transaction_errors}")
+
+
+def parse_mutation(parts: list[str]) -> MutationOp:
+    cmd = parts[0]
+    match cmd:
+        case "OPEN":
+            balance = int(parts[2]) or stop
+            limit = int(parts[3]) or stop
+            return MutationOp.Open(parts[1], balance, limit)
+        case "FREEZE":
+            return MutationOp.Freeze(parts[1])
+        case "UNFREEZE":
+            return MutationOp.Unfreeze(parts[1])
+        case "DEPOSIT":
+            amount = int(parts[2]) or stop
+            return MutationOp.Deposit(parts[1], amount)
+        case "WITHDRAW":
+            amount = int(parts[2]) or stop
+            return MutationOp.Withdraw(parts[1], amount)
+        case _:
+            amount = int(parts[3]) or stop
+            return MutationOp.Transfer(parts[1], parts[2], amount)
+
+
+def run_mutation(mutable ledger: Ledger, op: MutationOp) -> tuple[str, str, str] | None:
+    try:
+        ledger.apply(op)
+    except DuplicateAccount as err:
+        ledger.account_errors += 1
+        return ("AccountError", "DuplicateAccount", str(err))
+    except AccountNotFound as err:
+        ledger.account_errors += 1
+        return ("AccountError", "AccountNotFound", str(err))
+    except AccountFrozen as err:
+        ledger.account_errors += 1
+        return ("AccountError", "AccountFrozen", str(err))
+    except AccountError as err:
+        ledger.account_errors += 1
+        return ("AccountError", "AccountError", str(err))
+    except InvalidAmount as err:
+        ledger.transaction_errors += 1
+        return ("TransactionError", "InvalidAmount", str(err))
+    except LimitExceeded as err:
+        ledger.transaction_errors += 1
+        return ("TransactionError", "LimitExceeded", str(err))
+    except InsufficientFunds as err:
+        ledger.transaction_errors += 1
+        return ("TransactionError", "InsufficientFunds", str(err))
+    except TransactionError as err:
+        ledger.transaction_errors += 1
+        return ("TransactionError", "TransactionError", str(err))
+    except LedgerError as err:
+        return ("LedgerError", "LedgerError", str(err))
+    return None
+
+
+def run_balance(mutable ledger: Ledger, account_id: str) -> str:
+    try:
+        return ledger.balance_line(account_id)
+    except AccountNotFound as err:
+        ledger.account_errors += 1
+        return f"ERROR [AccountError/AccountNotFound]: {str(err)}"
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    ledger = Ledger()
+    in_batch = False
+    batch_failed = False
+    batch_id = ""
+    batch_step = 0
+    snapshot: dict[str, Account] = {}
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        cmd = parts[0]
+
+        if in_batch:
+            if cmd == "COMMIT":
+                if not batch_failed:
+                    print(f"COMMIT {batch_id}: {batch_step} ops")
+                in_batch = False
+                batch_failed = False
+                continue
+            if batch_failed:
+                continue
+            batch_step += 1
+            op = parse_mutation(parts)
+            failure = run_mutation(ledger, op)
+            if failure is not None:
+                category, err_name, message = failure
+                ledger.accounts = snapshot
+                batch_failed = True
+                print(f"ROLLBACK {batch_id} step {batch_step} [{category}/{err_name}]: {message}")
+            continue
+
+        if cmd == "BEGIN":
+            in_batch = True
+            batch_failed = False
+            batch_id = parts[1]
+            batch_step = 0
+            snapshot = clone(ledger.accounts)
+        elif cmd == "BALANCE":
+            print(run_balance(ledger, parts[1]))
+        elif cmd == "REPORT":
+            ledger.print_report()
+        else:
+            op = parse_mutation(parts)
+            failure = run_mutation(ledger, op)
+            if failure is not None:
+                category, err_name, message = failure
+                print(f"ERROR [{category}/{err_name}]: {message}")

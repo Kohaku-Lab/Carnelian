@@ -1,0 +1,135 @@
+from std.collections import Heap
+from std.io import read_stdin
+
+
+class Edge:
+    weight: int
+    blocked: bool = False
+
+
+class Station:
+    closed: bool = False
+    edges: dict[str, Edge] = {}
+
+
+class Network:
+    nodes: dict[str, Station] = {}
+
+    def connect(mutable self, u: str, v: str, weight: int):
+        if weight < 0:
+            print("ERROR: negative weight")
+            return
+        if u not in self.nodes:
+            self.nodes[u] = Station()
+        if v not in self.nodes:
+            self.nodes[v] = Station()
+        station = self.nodes[u]
+        station.edges[v] = Edge(weight)
+
+    def block(mutable self, u: str, v: str, blocked: bool):
+        if u not in self.nodes or v not in self.nodes[u].edges:
+            print(f"ERROR: unknown edge {u} -> {v}")
+            return
+        edge = self.nodes[u].edges[v]
+        edge.blocked = blocked
+
+    def distances(self, src: str) -> dict[str, int]:
+        dist: dict[str, int] = {}
+        if self.nodes[src].closed:
+            return dist
+        dist[src] = 0
+        queue = Heap[tuple[int, str]]()
+        queue.push((0, src))
+        while True:
+            pair = queue.pop()
+            if pair is None:
+                break
+            cost, u = pair
+            if cost != dist[u]:
+                continue
+            for v, edge in self.nodes[u].edges.items():
+                if edge.blocked or self.nodes[v].closed:
+                    continue
+                if edge.weight > 9223372036854775807 - cost:
+                    continue
+                candidate = cost + edge.weight
+                if v not in dist or candidate < dist[v]:
+                    dist[v] = candidate
+                    queue.push((candidate, v))
+        return dist
+
+    def path(self, src: str, dst: str, dist: dict[str, int]) -> list[str]:
+        # Ordered DFS on shortest-path edges. Mark on entry, not on push:
+        # an earlier branch may reach a later sibling via zero-cost edges.
+        stack: list[tuple[str, int]] = [(src, 0)]
+        seen: set[str] = set()
+        route: list[str] = []
+        while stack:
+            u, depth = stack.pop()
+            if u in seen:
+                continue
+            seen.add(u)
+            while len(route) > depth:
+                _ = route.pop()
+            route.append(u)
+            if u == dst:
+                return route
+            station = self.nodes[u]
+            neighbors = sorted(station.edges.keys())
+            for i in range(len(neighbors) - 1, -1, -1):
+                v = neighbors[i]
+                edge = station.edges[v]
+                if edge.blocked or v in seen or v not in dist:
+                    continue
+                if dist[v] - dist[u] == edge.weight:
+                    stack.append((v, depth + 1))
+        return route
+
+    def route(self, src: str, dst: str):
+        if dst not in self.nodes:
+            print(f"ERROR: unknown node {dst}")
+            return
+        dist = self.distances(src)
+        if dst not in dist:
+            print(f"NO ROUTE {src} -> {dst}")
+            return
+        names = " -> ".join(self.path(src, dst, dist))
+        print(f"ROUTE {src} -> {dst}: cost={dist[dst]} path={names}")
+
+    def reachable(self, src: str, budget: int):
+        if budget < 0:
+            print("ERROR: negative budget")
+            return
+        dist = self.distances(src)
+        labels: list[str] = []
+        for name, cost in sorted(dist.items(), key=lambda pair: (pair[1], pair[0])):
+            if name != src and cost <= budget:
+                labels.append(f"{name}({cost})")
+        result = ", ".join(labels) if labels else "NONE"
+        print(f"REACHABLE {src} (<={budget}): {result}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    network = Network()
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or parts[0].startswith("#"):
+            continue
+        cmd = parts[0]
+        u = parts[1]
+        if cmd == "EDGE" and len(parts) == 4:
+            weight = int(parts[3]) or stop
+            network.connect(u, parts[2], weight)
+        elif (cmd == "BLOCK" or cmd == "UNBLOCK") and len(parts) == 3:
+            network.block(u, parts[2], cmd == "BLOCK")
+        elif u not in network.nodes:
+            print(f"ERROR: unknown node {u}")
+        elif cmd == "OPEN" or cmd == "CLOSE":
+            station = network.nodes[u]
+            station.closed = cmd == "CLOSE"
+        elif cmd == "ROUTE" and len(parts) == 3:
+            network.route(u, parts[2])
+        elif cmd == "REACHABLE" and len(parts) == 3:
+            budget = int(parts[2]) or stop
+            network.reachable(u, budget)

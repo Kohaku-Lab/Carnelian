@@ -1,0 +1,146 @@
+"""Runtime values, formatting, and equality for Pebble."""
+
+from .error import PebbleError
+
+
+class PebbleList:
+    """A mutable Pebble list with a unique identity for cycle handling."""
+
+    id: int
+    items: list[Value]
+
+
+class Cell:
+    """A mutable heap cell for captured lexical variables."""
+
+    value: Value
+    initialized: bool = False
+
+
+class ClosureObj:
+    """A runtime closure with a unique identity for == comparison."""
+
+    id: int
+    proto_id: int
+    upvalues: list[Cell]
+
+
+enum Value:
+    Null
+    Bool(v: bool)
+    Int(v: int)
+    Str(v: str)
+    List(v: PebbleList)
+    Closure(v: ClosureObj)
+    Builtin(id: int)
+
+
+def escape_pebble_str(s: str) -> str:
+    """Format a string for display inside a list with Pebble escapes."""
+    parts: list[str] = ['"']
+    for ch in s:
+        if ch == '"':
+            parts.append('\\"')
+        elif ch == "\\":
+            parts.append("\\\\")
+        elif ch == "\n":
+            parts.append("\\n")
+        elif ch == "\t":
+            parts.append("\\t")
+        elif ch == "\r":
+            parts.append("\\r")
+        else:
+            parts.append(ch)
+    parts.append('"')
+    return "".join(parts)
+
+
+def format_value_inner(val: Value, in_list: bool, mutable visiting: set[int]) -> str:
+    match val:
+        case Value.Null:
+            return "null"
+        case Value.Bool(b):
+            return "true" if b else "false"
+        case Value.Int(n):
+            return str(n)
+        case Value.Str(s):
+            if in_list:
+                return escape_pebble_str(s)
+            return s
+        case Value.List(lst):
+            if lst.id in visiting:
+                return "[...]"
+            visiting.add(lst.id)
+            parts = [format_value_inner(item, True, visiting) for item in lst.items]
+            visiting.discard(lst.id)
+            return "[" + ", ".join(parts) + "]"
+        case Value.Closure(_):
+            return "<fn>"
+        case Value.Builtin(_):
+            return "<fn>"
+
+
+def format_value(val: Value) -> str:
+    visiting: set[int] = set()
+    return format_value_inner(val, False, visiting)
+
+
+def values_equal_inner(a: Value, b: Value, depth: int, line: int) -> bool raise PebbleError:
+    match a:
+        case Value.Int(x):
+            match b:
+                case Value.Int(y):
+                    return x == y
+                case _:
+                    return False
+        case Value.Bool(x):
+            match b:
+                case Value.Bool(y):
+                    return x == y
+                case _:
+                    return False
+        case Value.Null:
+            match b:
+                case Value.Null:
+                    return True
+                case _:
+                    return False
+        case Value.Str(x):
+            match b:
+                case Value.Str(y):
+                    return x == y
+                case _:
+                    return False
+        case Value.Closure(x):
+            match b:
+                case Value.Closure(y):
+                    return x.id == y.id
+                case _:
+                    return False
+        case Value.Builtin(x):
+            match b:
+                case Value.Builtin(y):
+                    return x == y
+                case _:
+                    return False
+        case Value.List(x):
+            match b:
+                case Value.List(y):
+                    if x.id == y.id:
+                        return True
+                    if len(x.items) != len(y.items):
+                        return False
+                    if depth > 512:
+                        raise PebbleError(line, "maximum list comparison depth exceeded")
+                    for i in range(len(x.items)):
+                        if not (
+                            values_equal_inner(x.items[i], y.items[i], depth + 1, line) or raise
+                        ):
+                            return False
+                    return True
+                case _:
+                    return False
+
+
+def values_equal(a: Value, b: Value, line: int) -> bool raise PebbleError:
+    return values_equal_inner(a, b, 0, line) or raise

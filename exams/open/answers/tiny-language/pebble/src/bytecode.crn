@@ -1,0 +1,122 @@
+"""Bytecode instructions and compiled program layout for Pebble."""
+
+# Built-in function IDs
+BUILTIN_PRINT = 0
+BUILTIN_LEN = 1
+BUILTIN_PUSH = 2
+BUILTIN_POP = 3
+BUILTIN_STR = 4
+BUILTIN_INT = 5
+BUILTIN_SLICE = 6
+NUM_BUILTINS = 7
+
+
+enum Op:
+    LoadInt
+    LoadStr
+    LoadTrue
+    LoadFalse
+    LoadNull
+    LoadLocal
+    StoreLocal
+    InitCell
+    BoxParam
+    LoadCell
+    DeclCell
+    AssignCell
+    LoadUpval
+    AssignUpval
+    LoadBuiltin
+    AssignBuiltin
+    MakeClosure
+    MakeList
+    Pop
+    Add
+    Sub
+    Mul
+    Div
+    Mod
+    Neg
+    Not
+    Eq
+    Ne
+    Lt
+    Le
+    Gt
+    Ge
+    IndexGet
+    IndexSet
+    Jump
+    JumpIfFalse
+    AndShort
+    OrShort
+    AssertBool
+    Call
+    CallSelf
+    CallBuiltin
+    Return
+    UnboundErr
+    # Super-instructions for hot loops and recursion
+    AddLocalInt
+    IncLocal
+    AddLocalToLocal
+    LtLocalInt
+    LeLocalInt
+    LtLocalLocal
+    LeLocalLocal
+
+
+def builtin_id_of(name: str) -> int:
+    return match name:
+        case "print": BUILTIN_PRINT
+        case "len": BUILTIN_LEN
+        case "push": BUILTIN_PUSH
+        case "pop": BUILTIN_POP
+        case "str": BUILTIN_STR
+        case "int": BUILTIN_INT
+        case "slice": BUILTIN_SLICE
+        case _: -1
+
+
+class CaptureSpec:
+    """Describes how a closure captures one upvalue from its enclosing frame."""
+
+    from_local_cell: bool
+    src_slot: int
+
+
+class FuncProto:
+    """Intermediate per-function bytecode buffer used during compilation."""
+
+    name: str
+    arity: int
+    num_locals: int
+    num_cells: int
+    ops: list[Op] = []
+    arg1: list[int] = []
+    arg2: list[int] = []
+    lines: list[int] = []
+    captures: list[CaptureSpec] = []
+
+    def emit(mutable self, op: Op, a1: int, a2: int, line: int) -> int:
+        idx = len(self.ops)
+        self.ops.append(op)
+        self.arg1.append(a1)
+        self.arg2.append(a2)
+        self.lines.append(line)
+        return idx
+
+
+class CompiledProgram:
+    """Flattened compiled Pebble program ready for fast VM execution."""
+
+    ops: list[Op]
+    arg1: list[int]
+    arg2: list[int]
+    lines: list[int]
+    str_consts: list[str]
+    proto_entry: list[int]
+    proto_arity: list[int]
+    proto_num_locals: list[int]
+    proto_num_cells: list[int]
+    proto_captures: list[list[CaptureSpec]]

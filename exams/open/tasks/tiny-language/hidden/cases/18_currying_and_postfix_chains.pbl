@@ -1,0 +1,14 @@
+fn add3(a) {
+    return fn(b) {
+        return fn(c) {
+            return a + b + c
+        }
+    }
+}
+fn make_matrix() {
+    return [[10, 20], [30, 40]]
+}
+print(add3(1)(20)(300))
+print(make_matrix()[1][0])
+let fns = [fn(x) { return x * 2 }, fn(x) { return x + 5 }]
+print(fns[0](7), fns[1](7))

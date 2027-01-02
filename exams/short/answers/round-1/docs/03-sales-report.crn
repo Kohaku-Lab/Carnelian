@@ -1,0 +1,253 @@
+"""JSON sales report validator and summarizer."""
+
+from std.io import read_stdin
+from std.json import Json, JsonError, parse
+from std.math import isfinite
+
+
+enum OrderStatus:
+    Paid
+    Refunded
+    Cancelled
+
+
+class Order:
+    id: str
+    region: str
+    category: str
+    unit_price: float
+    quantity: int
+    status: OrderStatus
+
+
+class GroupStats:
+    name: str
+    orders: int = 0
+    units: int = 0
+    revenue: float = 0.0
+
+
+def extract_nonempty_str(fields: dict[str, Json], key: str) -> str | None:
+    val = fields.get(key)
+    if val is None:
+        return None
+    match val:
+        case Json.Text(s):
+            if s.strip() == "":
+                return None
+            return s
+        case _:
+            return None
+
+
+def extract_unit_price(fields: dict[str, Json]) -> float | None:
+    val = fields.get("unit_price")
+    if val is None:
+        return None
+    match val:
+        case Json.Int(n):
+            price = float(n)
+            return price if isfinite(price) and price >= 0.0 else None
+        case Json.Float(f):
+            return f if isfinite(f) and f >= 0.0 else None
+        case _:
+            return None
+
+
+def extract_quantity(fields: dict[str, Json]) -> int | None:
+    val = fields.get("quantity")
+    if val is None:
+        return None
+    match val:
+        case Json.Int(q):
+            return q if q >= 1 else None
+        case _:
+            return None
+
+
+def extract_status(fields: dict[str, Json]) -> OrderStatus | None:
+    val = fields.get("status")
+    if val is None:
+        return None
+    match val:
+        case Json.Text(s):
+            if s == "paid":
+                return OrderStatus.Paid
+            if s == "refunded":
+                return OrderStatus.Refunded
+            if s == "cancelled":
+                return OrderStatus.Cancelled
+            return None
+        case _:
+            return None
+
+
+def add_group_order(
+    mutable groups: dict[str, GroupStats],
+    name: str,
+    units: int,
+    revenue: float,
+):
+    stats = groups.get(name)
+    if stats is None:
+        groups[name] = GroupStats(name, 1, units, revenue)
+    else:
+        stats.orders += 1
+        stats.units += units
+        stats.revenue += revenue
+
+
+def print_report(currency: str, orders: list[Order]):
+    total = len(orders)
+    paid_count = 0
+    refunded_count = 0
+    cancelled_count = 0
+    gross = 0.0
+    refunded = 0.0
+    regions: dict[str, GroupStats] = {}
+    categories: dict[str, GroupStats] = {}
+
+    for order in orders:
+        amount = order.unit_price * float(order.quantity)
+        match order.status:
+            case OrderStatus.Paid:
+                paid_count += 1
+                gross += amount
+                add_group_order(regions, order.region, order.quantity, amount)
+                add_group_order(categories, order.category, order.quantity, amount)
+            case OrderStatus.Refunded:
+                refunded_count += 1
+                refunded += amount
+            case OrderStatus.Cancelled:
+                cancelled_count += 1
+
+    net = gross - refunded
+    if net == 0.0:
+        net = 0.0
+
+    print(
+        f"TOTAL ORDERS: {total} (paid={paid_count}, "
+        f"refunded={refunded_count}, cancelled={cancelled_count})"
+    )
+    print(f"GROSS REVENUE: {currency} {gross:.2f}")
+    print(f"REFUNDED: {currency} {refunded:.2f}")
+    print(f"NET REVENUE: {currency} {net:.2f}")
+
+    print("BY REGION")
+    if len(regions) == 0:
+        print("  (none)")
+    else:
+        region_list = sorted([g for g in regions.values()], key=lambda g: g.name)
+        for reg in region_list:
+            avg = reg.revenue / float(reg.orders)
+            print(
+                f"  {reg.name}: orders={reg.orders} units={reg.units} "
+                f"revenue={currency} {reg.revenue:.2f} avg={currency} {avg:.2f}"
+            )
+
+    print("BY CATEGORY")
+    if len(categories) == 0:
+        print("  (none)")
+    else:
+        cat_list = sorted([g for g in categories.values()], key=lambda g: g.name)
+        cat_list.sort(key=lambda g: g.revenue, reverse=True)
+        for cat in cat_list:
+            share = (cat.revenue / gross) * 100.0 if gross > 0.0 else 0.0
+            print(
+                f"  {cat.name}: orders={cat.orders} units={cat.units} "
+                f"revenue={currency} {cat.revenue:.2f} share={share:.2f}%"
+            )
+
+
+def main():
+    text = read_stdin() or stop
+    try:
+        doc = parse(text)
+    except JsonError:
+        print("ERROR: invalid json")
+        return
+
+    root: dict[str, Json] = {}
+    match doc:
+        case Json.Object(fields):
+            root = fields
+        case _:
+            print("ERROR: root must be an object")
+            return
+
+    currency = extract_nonempty_str(root, "currency")
+    if currency is None:
+        print("ERROR: invalid field currency")
+        return
+
+    orders_val = root.get("orders")
+    if orders_val is None:
+        print("ERROR: invalid field orders")
+        return
+
+    raw_orders: list[Json] = []
+    match orders_val:
+        case Json.List(items):
+            raw_orders = items
+        case _:
+            print("ERROR: invalid field orders")
+            return
+
+    errors: list[str] = []
+    seen_ids: set[str] = set()
+    valid_orders: list[Order] = []
+
+    for idx, elem in enumerate(raw_orders):
+        match elem:
+            case Json.Object(fields):
+                order_id = extract_nonempty_str(fields, "id")
+                id_ok = False
+                if order_id is None:
+                    errors.append(f"ERROR order {idx}: invalid id")
+                elif order_id in seen_ids:
+                    errors.append(f"ERROR order {idx}: duplicate id {order_id}")
+                else:
+                    seen_ids.add(order_id)
+                    id_ok = True
+
+                region = extract_nonempty_str(fields, "region")
+                if region is None:
+                    errors.append(f"ERROR order {idx}: invalid region")
+
+                category = extract_nonempty_str(fields, "category")
+                if category is None:
+                    errors.append(f"ERROR order {idx}: invalid category")
+
+                unit_price = extract_unit_price(fields)
+                if unit_price is None:
+                    errors.append(f"ERROR order {idx}: invalid unit_price")
+
+                quantity = extract_quantity(fields)
+                if quantity is None:
+                    errors.append(f"ERROR order {idx}: invalid quantity")
+
+                status = extract_status(fields)
+                if status is None:
+                    errors.append(f"ERROR order {idx}: invalid status")
+
+                if (
+                    id_ok
+                    and order_id is not None
+                    and region is not None
+                    and category is not None
+                    and unit_price is not None
+                    and quantity is not None
+                    and status is not None
+                ):
+                    valid_orders.append(
+                        Order(order_id, region, category, unit_price, quantity, status)
+                    )
+            case _:
+                errors.append(f"ERROR order {idx}: must be an object")
+
+    if len(errors) > 0:
+        for err in errors:
+            print(err)
+        return
+
+    print_report(currency, valid_orders)

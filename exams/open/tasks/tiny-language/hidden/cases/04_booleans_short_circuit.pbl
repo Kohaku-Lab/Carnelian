@@ -1,0 +1,12 @@
+print(not true, not false)
+print(false and (1 / 0 == 0))
+print(true or (1 / 0 == 0))
+print(true and false, false or true, false or false)
+let hits = 0
+fn bump(val) {
+    hits = hits + 1
+    return val
+}
+print(false and bump(true), hits)
+print(true or bump(false), hits)
+print(true and bump(true), hits)

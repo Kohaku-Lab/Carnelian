@@ -1,0 +1,424 @@
+"""Tokenizer, recursive-descent parser, and evaluator for integer formulas."""
+
+from std.io import read_stdin
+from std.math import trunc_div
+
+
+class FormulaError(Exception):
+    line: int
+    col: int
+    message: str
+
+    def __str__(self) -> str:
+        return f"ERROR line {self.line} col {self.col}: {self.message}"
+
+
+enum TokenKind:
+    Int(value: int)
+    Ident(name: str)
+    Plus
+    Minus
+    Star
+    Slash
+    Percent
+    LParen
+    RParen
+    Eof
+
+
+class Token:
+    kind: TokenKind
+    text: str
+    col: int
+
+
+enum UnaryOp:
+    Plus
+    Minus
+
+
+enum BinOp:
+    Add
+    Sub
+    Mul
+    Div
+    Mod
+
+
+enum Expr:
+    Num(value: int)
+    Var(name: str, col: int)
+    Unary(op: UnaryOp, operand: Expr)
+    Binary(op: BinOp, col: int, left: Expr, right: Expr)
+
+
+def is_hws(ch: str) -> bool:
+    return ch == " " or ch == "\t"
+
+
+def is_ascii_digit(ch: str) -> bool:
+    return "0" <= ch <= "9"
+
+
+def is_ident_start(ch: str) -> bool:
+    return ("a" <= ch <= "z") or ("A" <= ch <= "Z") or ch == "_"
+
+
+def is_ident_cont(ch: str) -> bool:
+    return is_ident_start(ch) or is_ascii_digit(ch)
+
+
+def skip_hws(chars: list[str], index: int) -> int:
+    pos = index
+    while pos < len(chars) and is_hws(chars[pos]):
+        pos += 1
+    return pos
+
+
+def is_eof(kind: TokenKind) -> bool:
+    match kind:
+        case TokenKind.Eof:
+            return True
+        case TokenKind.Int(_):
+            return False
+        case TokenKind.Ident(_):
+            return False
+        case TokenKind.Plus:
+            return False
+        case TokenKind.Minus:
+            return False
+        case TokenKind.Star:
+            return False
+        case TokenKind.Slash:
+            return False
+        case TokenKind.Percent:
+            return False
+        case TokenKind.LParen:
+            return False
+        case TokenKind.RParen:
+            return False
+
+
+def is_rparen(kind: TokenKind) -> bool:
+    match kind:
+        case TokenKind.RParen:
+            return True
+        case TokenKind.Int(_):
+            return False
+        case TokenKind.Ident(_):
+            return False
+        case TokenKind.Plus:
+            return False
+        case TokenKind.Minus:
+            return False
+        case TokenKind.Star:
+            return False
+        case TokenKind.Slash:
+            return False
+        case TokenKind.Percent:
+            return False
+        case TokenKind.LParen:
+            return False
+        case TokenKind.Eof:
+            return False
+
+
+def match_add_op(kind: TokenKind) -> BinOp | None:
+    match kind:
+        case TokenKind.Plus:
+            return BinOp.Add
+        case TokenKind.Minus:
+            return BinOp.Sub
+        case TokenKind.Int(_):
+            return None
+        case TokenKind.Ident(_):
+            return None
+        case TokenKind.Star:
+            return None
+        case TokenKind.Slash:
+            return None
+        case TokenKind.Percent:
+            return None
+        case TokenKind.LParen:
+            return None
+        case TokenKind.RParen:
+            return None
+        case TokenKind.Eof:
+            return None
+
+
+def match_mul_op(kind: TokenKind) -> BinOp | None:
+    match kind:
+        case TokenKind.Star:
+            return BinOp.Mul
+        case TokenKind.Slash:
+            return BinOp.Div
+        case TokenKind.Percent:
+            return BinOp.Mod
+        case TokenKind.Int(_):
+            return None
+        case TokenKind.Ident(_):
+            return None
+        case TokenKind.Plus:
+            return None
+        case TokenKind.Minus:
+            return None
+        case TokenKind.LParen:
+            return None
+        case TokenKind.RParen:
+            return None
+        case TokenKind.Eof:
+            return None
+
+
+def match_unary_op(kind: TokenKind) -> UnaryOp | None:
+    match kind:
+        case TokenKind.Plus:
+            return UnaryOp.Plus
+        case TokenKind.Minus:
+            return UnaryOp.Minus
+        case TokenKind.Int(_):
+            return None
+        case TokenKind.Ident(_):
+            return None
+        case TokenKind.Star:
+            return None
+        case TokenKind.Slash:
+            return None
+        case TokenKind.Percent:
+            return None
+        case TokenKind.LParen:
+            return None
+        case TokenKind.RParen:
+            return None
+        case TokenKind.Eof:
+            return None
+
+
+def tokenize_expr(line_no: int, chars: list[str], start: int) -> list[Token] raise FormulaError:
+    tokens: list[Token] = []
+    pos = start
+    n = len(chars)
+    while pos < n:
+        ch = chars[pos]
+        if is_hws(ch):
+            pos += 1
+            continue
+        col = pos + 1
+        if is_ascii_digit(ch):
+            end = pos + 1
+            while end < n and is_ascii_digit(chars[end]):
+                end += 1
+            text = "".join(chars[pos:end])
+            val = int(text) or raise FormulaError(line_no, col, f"invalid integer '{text}'")
+            tokens.append(Token(TokenKind.Int(val), text, col))
+            pos = end
+        elif is_ident_start(ch):
+            end = pos + 1
+            while end < n and is_ident_cont(chars[end]):
+                end += 1
+            text = "".join(chars[pos:end])
+            tokens.append(Token(TokenKind.Ident(text), text, col))
+            pos = end
+        elif ch == "+":
+            tokens.append(Token(TokenKind.Plus, ch, col))
+            pos += 1
+        elif ch == "-":
+            tokens.append(Token(TokenKind.Minus, ch, col))
+            pos += 1
+        elif ch == "*":
+            tokens.append(Token(TokenKind.Star, ch, col))
+            pos += 1
+        elif ch == "/":
+            tokens.append(Token(TokenKind.Slash, ch, col))
+            pos += 1
+        elif ch == "%":
+            tokens.append(Token(TokenKind.Percent, ch, col))
+            pos += 1
+        elif ch == "(":
+            tokens.append(Token(TokenKind.LParen, ch, col))
+            pos += 1
+        elif ch == ")":
+            tokens.append(Token(TokenKind.RParen, ch, col))
+            pos += 1
+        else:
+            raise FormulaError(line_no, col, f"unexpected character '{ch}'")
+    tokens.append(Token(TokenKind.Eof, "", n + 1))
+    return tokens
+
+
+class ExprParser:
+    line_no: int
+    tokens: list[Token]
+    pos: int = 0
+
+    def peek(self) -> Token:
+        return self.tokens[self.pos]
+
+    def advance(mutable self) -> Token:
+        tok = self.tokens[self.pos]
+        if self.pos + 1 < len(self.tokens):
+            self.pos += 1
+        return tok
+
+    def parse(mutable self) -> Expr raise FormulaError:
+        expr = self.parse_expr() or raise
+        curr = self.peek()
+        if not is_eof(curr.kind):
+            raise FormulaError(self.line_no, curr.col, f"unexpected token '{curr.text}'")
+        return expr
+
+    def parse_expr(mutable self) -> Expr raise FormulaError:
+        left = self.parse_term() or raise
+        while True:
+            curr = self.peek()
+            op = match_add_op(curr.kind)
+            if op is None:
+                break
+            _ = self.advance()
+            right = self.parse_term() or raise
+            left = Expr.Binary(op, curr.col, left, right)
+        return left
+
+    def parse_term(mutable self) -> Expr raise FormulaError:
+        left = self.parse_unary() or raise
+        while True:
+            curr = self.peek()
+            op = match_mul_op(curr.kind)
+            if op is None:
+                break
+            _ = self.advance()
+            right = self.parse_unary() or raise
+            left = Expr.Binary(op, curr.col, left, right)
+        return left
+
+    def parse_unary(mutable self) -> Expr raise FormulaError:
+        curr = self.peek()
+        op = match_unary_op(curr.kind)
+        if op is not None:
+            _ = self.advance()
+            operand = self.parse_unary() or raise
+            return Expr.Unary(op, operand)
+        return self.parse_primary() or raise
+
+    def parse_primary(mutable self) -> Expr raise FormulaError:
+        curr = self.peek()
+        match curr.kind:
+            case TokenKind.Int(value):
+                _ = self.advance()
+                return Expr.Num(value)
+            case TokenKind.Ident(name):
+                _ = self.advance()
+                return Expr.Var(name, curr.col)
+            case TokenKind.LParen:
+                _ = self.advance()
+                inner = self.parse_expr() or raise
+                closing = self.peek()
+                if not is_rparen(closing.kind):
+                    raise FormulaError(self.line_no, closing.col, "expected ')'")
+                _ = self.advance()
+                return inner
+            case TokenKind.Plus:
+                raise FormulaError(self.line_no, curr.col, "expected expression")
+            case TokenKind.Minus:
+                raise FormulaError(self.line_no, curr.col, "expected expression")
+            case TokenKind.Star:
+                raise FormulaError(self.line_no, curr.col, "expected expression")
+            case TokenKind.Slash:
+                raise FormulaError(self.line_no, curr.col, "expected expression")
+            case TokenKind.Percent:
+                raise FormulaError(self.line_no, curr.col, "expected expression")
+            case TokenKind.RParen:
+                raise FormulaError(self.line_no, curr.col, "expected expression")
+            case TokenKind.Eof:
+                raise FormulaError(self.line_no, curr.col, "expected expression")
+
+
+def evaluate(line_no: int, expr: Expr, env: dict[str, int]) -> int raise FormulaError:
+    match expr:
+        case Expr.Num(value):
+            return value
+        case Expr.Var(name, col):
+            val = env.get(name)
+            if val is None:
+                raise FormulaError(line_no, col, f"undefined variable '{name}'")
+            return val
+        case Expr.Unary(op, operand):
+            val = evaluate(line_no, operand, env) or raise
+            return match op:
+                case UnaryOp.Plus: val
+                case UnaryOp.Minus: -val
+        case Expr.Binary(op, col, left, right):
+            a = evaluate(line_no, left, env) or raise
+            b = evaluate(line_no, right, env) or raise
+            match op:
+                case BinOp.Add:
+                    return a + b
+                case BinOp.Sub:
+                    return a - b
+                case BinOp.Mul:
+                    return a * b
+                case BinOp.Div:
+                    if b == 0:
+                        raise FormulaError(line_no, col, "division by zero")
+                    return trunc_div(a, b)
+                case BinOp.Mod:
+                    if b == 0:
+                        raise FormulaError(line_no, col, "division by zero")
+                    q = trunc_div(a, b)
+                    return a - q * b
+
+
+def eval_expr_slice(line_no: int, chars: list[str], start: int, env: dict[str, int]) -> int raise FormulaError:
+    tokens = tokenize_expr(line_no, chars, start) or raise
+    parser = ExprParser(line_no, tokens)
+    ast = parser.parse() or raise
+    return evaluate(line_no, ast, env) or raise
+
+
+def process_line(line_no: int, line: str, mutable env: dict[str, int]) -> str | None raise FormulaError:
+    chars = list(line)
+    n = len(chars)
+    start = skip_hws(chars, 0)
+    if start == n or chars[start] == "#":
+        return None
+
+    word_end = start
+    while word_end < n and not is_hws(chars[word_end]):
+        word_end += 1
+    keyword = "".join(chars[start:word_end])
+
+    if keyword == "SET":
+        pos = skip_hws(chars, word_end)
+        if pos == n or not is_ident_start(chars[pos]):
+            raise FormulaError(line_no, pos + 1, "expected identifier")
+        ident_end = pos + 1
+        while ident_end < n and is_ident_cont(chars[ident_end]):
+            ident_end += 1
+        ident = "".join(chars[pos:ident_end])
+
+        eq_pos = skip_hws(chars, ident_end)
+        if eq_pos == n or chars[eq_pos] != "=":
+            raise FormulaError(line_no, eq_pos + 1, "expected '='")
+
+        value = eval_expr_slice(line_no, chars, eq_pos + 1, env) or raise
+        env[ident] = value
+        return f"{ident} = {value}"
+
+    if keyword == "EVAL":
+        value = eval_expr_slice(line_no, chars, word_end, env) or raise
+        return f"{value}"
+
+    raise FormulaError(line_no, start + 1, "unknown statement")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    env: dict[str, int] = {}
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        try:
+            output = process_line(line_no, line, env)
+            if output is not None:
+                print(output)
+        except FormulaError as error:
+            print(str(error))

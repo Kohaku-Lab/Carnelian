@@ -1,0 +1,12 @@
+# Closures and shared mutable state
+fn make_counter(start) {
+    let n = start
+    return fn(step) {
+        n = n + step
+        return n
+    }
+}
+
+let c1 = make_counter(10)
+let c2 = make_counter(0)
+print(c1(1), c1(5), c2(2), c1(0))

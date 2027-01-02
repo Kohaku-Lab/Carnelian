@@ -1,0 +1,166 @@
+from std.io import read_stdin
+from std.sqlite import SqliteError, connect
+
+
+class Project:
+    name: str
+
+
+class TaskKey:
+    code: str
+
+
+class Task:
+    code: str
+    project: str
+    priority: int
+    assignee: str
+    status: str
+    title: str
+
+
+class Summary:
+    name: str
+    opened: int
+    underway: int
+    done: int
+    total: int
+
+
+enum Batch:
+    Outside
+    Running
+    Skipping
+
+
+def priority_of(word: str) -> int:
+    try:
+        return int(word)
+    except ParseError:
+        return 0
+
+
+def list_tasks(project: str, tasks: list[Task]):
+    if not tasks:
+        print(f"LIST {project}: NONE")
+        return
+    print(f"LIST {project}:")
+    for task in tasks:
+        print(f"  {task.code} [P{task.priority}] ({task.status}) {task.assignee}: {task.title}")
+
+
+def assigned_to(name: str, tasks: list[Task]):
+    if not tasks:
+        print(f"ASSIGNEE {name}: NONE")
+        return
+    print(f"ASSIGNEE {name}:")
+    for task in tasks:
+        print(f"  {task.code} ({task.project}) [P{task.priority}] ({task.status}): {task.title}")
+
+
+def summarize(rows: list[Summary]):
+    if not rows:
+        print("SUMMARY: NONE")
+        return
+    print("SUMMARY:")
+    for row in rows:
+        print(f"  {row.name}: open={row.opened} in_progress={row.underway} done={row.done} total={row.total}")
+
+
+def main() raise IoError, SqliteError:
+    text = read_stdin() or raise
+    db = connect(":memory:") or raise
+    _ = db.execute(t"PRAGMA foreign_keys = ON") or raise
+    _ = db.execute(t"CREATE TABLE projects (name TEXT PRIMARY KEY NOT NULL)") or raise
+    _ = db.execute(t"CREATE TABLE tasks (code TEXT PRIMARY KEY NOT NULL, project TEXT NOT NULL REFERENCES projects(name), priority INTEGER NOT NULL CHECK(priority BETWEEN 1 AND 5), assignee TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','in_progress','done')), title TEXT NOT NULL)") or raise
+    batch = Batch.Outside
+    count = 0
+    for number, line in enumerate(text.split("\n"), start=1):
+        parts = line.split()
+        if not parts or parts[0].startswith("#"):
+            continue
+        cmd = parts[0]
+        if batch == Batch.Skipping:
+            if cmd == "END":
+                batch = Batch.Outside
+            continue
+        if cmd == "BATCH" and batch == Batch.Outside:
+            _ = db.execute(t"BEGIN") or raise
+            batch = Batch.Running
+            count = 0
+            continue
+        if cmd == "END" and batch == Batch.Running:
+            _ = db.execute(t"COMMIT") or raise
+            batch = Batch.Outside
+            print(f"BATCH COMMITTED {count}")
+            continue
+
+        # Validate against the live connection so earlier batch writes are visible.
+        reason = ""
+        if cmd == "PROJECT":
+            name = parts[1]
+            existing = db.rows[Project](t"SELECT name FROM projects WHERE name = {name}") or raise
+            if existing:
+                reason = f"duplicate project {name}"
+            else:
+                _ = db.execute(t"INSERT INTO projects(name) VALUES ({name})") or raise
+        elif cmd == "TASK":
+            code = parts[1]
+            project = parts[2]
+            priority = priority_of(parts[3])
+            if priority < 1 or priority > 5:
+                reason = f"invalid priority {parts[3]}"
+            else:
+                projects = db.rows[Project](t"SELECT name FROM projects WHERE name = {project}") or raise
+                if not projects:
+                    reason = f"unknown project {project}"
+                else:
+                    keys = db.rows[TaskKey](t"SELECT code FROM tasks WHERE code = {code}") or raise
+                    if keys:
+                        reason = f"duplicate task {code}"
+                    else:
+                        assignee = parts[4]
+                        title = " ".join(parts[5:])
+                        _ = db.execute(t"INSERT INTO tasks(code, project, priority, assignee, title) VALUES ({code}, {project}, {priority}, {assignee}, {title})") or raise
+        elif cmd == "STATUS" or cmd == "DELETE":
+            code = parts[1]
+            status = parts[2] if cmd == "STATUS" else ""
+            if cmd == "STATUS" and status not in ["open", "in_progress", "done"]:
+                reason = f"invalid status {status}"
+            else:
+                keys = db.rows[TaskKey](t"SELECT code FROM tasks WHERE code = {code}") or raise
+                if not keys:
+                    reason = f"unknown task {code}"
+                elif cmd == "DELETE":
+                    _ = db.execute(t"DELETE FROM tasks WHERE code = {code}") or raise
+                else:
+                    _ = db.execute(t"UPDATE tasks SET status = {status} WHERE code = {code}") or raise
+        elif batch == Batch.Running:
+            reason = f"invalid batch command {cmd}"
+        elif cmd == "LIST":
+            project = parts[1]
+            projects = db.rows[Project](t"SELECT name FROM projects WHERE name = {project}") or raise
+            if not projects:
+                reason = f"unknown project {project}"
+            else:
+                tasks = db.rows[Task](t"SELECT code, project, priority, assignee, status, title FROM tasks WHERE project = {project} ORDER BY priority, code") or raise
+                list_tasks(project, tasks)
+        elif cmd == "ASSIGNEE":
+            name = parts[1]
+            tasks = db.rows[Task](t"SELECT code, project, priority, assignee, status, title FROM tasks WHERE assignee = {name} AND status <> 'done' ORDER BY priority, code") or raise
+            assigned_to(name, tasks)
+        elif cmd == "SUMMARY":
+            rows = db.rows[Summary](t"SELECT p.name AS name, COUNT(CASE WHEN t.status = 'open' THEN 1 END) AS opened, COUNT(CASE WHEN t.status = 'in_progress' THEN 1 END) AS underway, COUNT(CASE WHEN t.status = 'done' THEN 1 END) AS done, COUNT(t.code) AS total FROM projects p LEFT JOIN tasks t ON t.project = p.name GROUP BY p.name ORDER BY p.name") or raise
+            summarize(rows)
+        else:
+            reason = f"unknown command {cmd}"
+
+        if reason:
+            if batch == Batch.Running:
+                _ = db.execute(t"ROLLBACK") or raise
+                batch = Batch.Skipping
+                print(f"BATCH ROLLBACK line {number}: {reason}")
+            else:
+                print(f"ERROR line {number}: {reason}")
+        elif batch == Batch.Running:
+            count += 1

@@ -1,0 +1,162 @@
+"""Warehouse inventory manager reading commands from stdin."""
+
+from std.io import read_stdin
+
+
+class InventoryError(Exception):
+    pass
+
+
+class Item:
+    sku: str
+    stock: int
+    threshold: int
+    reserved: int = 0
+
+    def available(self) -> int:
+        return self.stock - self.reserved
+
+
+enum Command:
+    Add(sku: str, stock: int, threshold: int)
+    Restock(sku: str, qty: int)
+    Reserve(sku: str, qty: int)
+    Release(sku: str, qty: int)
+    Ship(sku: str, qty: int)
+    Status(sku: str)
+    Low
+    Summary
+
+
+class Warehouse:
+    items: dict[str, Item] = {}
+
+    def get_item(self, sku: str) -> Item raise InventoryError:
+        item = self.items.get(sku)
+        if item is None:
+            raise InventoryError(f"unknown sku {sku}")
+        return item
+
+    def execute(mutable self, command: Command) -> list[str] raise InventoryError:
+        match command:
+            case Command.Add(sku, stock, threshold):
+                if sku in self.items:
+                    raise InventoryError(f"duplicate sku {sku}")
+                self.items[sku] = Item(sku, stock, threshold)
+                return []
+            case Command.Restock(sku, qty):
+                item = self.get_item(sku) or raise
+                item.stock += qty
+                return []
+            case Command.Reserve(sku, qty):
+                item = self.get_item(sku) or raise
+                if item.available() < qty:
+                    raise InventoryError(f"insufficient available for {sku}")
+                item.reserved += qty
+                return []
+            case Command.Release(sku, qty):
+                item = self.get_item(sku) or raise
+                if item.reserved < qty:
+                    raise InventoryError(f"insufficient reserved for {sku}")
+                item.reserved -= qty
+                return []
+            case Command.Ship(sku, qty):
+                item = self.get_item(sku) or raise
+                if item.reserved < qty:
+                    raise InventoryError(f"insufficient reserved for {sku}")
+                item.stock -= qty
+                item.reserved -= qty
+                return []
+            case Command.Status(sku):
+                item = self.get_item(sku) or raise
+                return [f"{item.sku}: stock={item.stock} reserved={item.reserved} available={item.available()} threshold={item.threshold}"]
+            case Command.Low:
+                low_items = sorted(
+                    [item for item in self.items.values() if item.available() <= item.threshold],
+                    key=lambda item: item.sku,
+                )
+                if not low_items:
+                    return ["LOW NONE"]
+                return [
+                    f"LOW {item.sku} available={item.available()} threshold={item.threshold}"
+                    for item in low_items
+                ]
+            case Command.Summary:
+                count = len(self.items)
+                total_stock = sum(item.stock for item in self.items.values())
+                total_reserved = sum(item.reserved for item in self.items.values())
+                total_available = sum(item.available() for item in self.items.values())
+                return [f"SUMMARY skus={count} stock={total_stock} reserved={total_reserved} available={total_available}"]
+
+
+def parse_command(parts: list[str]) -> Command raise InventoryError:
+    cmd = parts[0]
+    match cmd:
+        case "ADD":
+            if len(parts) != 4:
+                raise InventoryError(f"invalid arguments for {cmd}")
+            stock = int(parts[2]) or raise InventoryError("invalid integer")
+            threshold = int(parts[3]) or raise InventoryError("invalid integer")
+            if stock < 0 or threshold < 0:
+                raise InventoryError("invalid quantity")
+            return Command.Add(parts[1], stock, threshold)
+        case "RESTOCK":
+            if len(parts) != 3:
+                raise InventoryError(f"invalid arguments for {cmd}")
+            qty = int(parts[2]) or raise InventoryError("invalid integer")
+            if qty <= 0:
+                raise InventoryError("invalid quantity")
+            return Command.Restock(parts[1], qty)
+        case "RESERVE":
+            if len(parts) != 3:
+                raise InventoryError(f"invalid arguments for {cmd}")
+            qty = int(parts[2]) or raise InventoryError("invalid integer")
+            if qty <= 0:
+                raise InventoryError("invalid quantity")
+            return Command.Reserve(parts[1], qty)
+        case "RELEASE":
+            if len(parts) != 3:
+                raise InventoryError(f"invalid arguments for {cmd}")
+            qty = int(parts[2]) or raise InventoryError("invalid integer")
+            if qty <= 0:
+                raise InventoryError("invalid quantity")
+            return Command.Release(parts[1], qty)
+        case "SHIP":
+            if len(parts) != 3:
+                raise InventoryError(f"invalid arguments for {cmd}")
+            qty = int(parts[2]) or raise InventoryError("invalid integer")
+            if qty <= 0:
+                raise InventoryError("invalid quantity")
+            return Command.Ship(parts[1], qty)
+        case "STATUS":
+            if len(parts) != 2:
+                raise InventoryError(f"invalid arguments for {cmd}")
+            return Command.Status(parts[1])
+        case "LOW":
+            if len(parts) != 1:
+                raise InventoryError(f"invalid arguments for {cmd}")
+            return Command.Low
+        case "SUMMARY":
+            if len(parts) != 1:
+                raise InventoryError(f"invalid arguments for {cmd}")
+            return Command.Summary
+        case _:
+            raise InventoryError(f"unknown command {cmd}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    warehouse = Warehouse()
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        try:
+            command = parse_command(parts)
+            lines = warehouse.execute(command)
+        except InventoryError as error:
+            print(f"ERROR line {line_no}: {error.message}")
+            continue
+        for out in lines:
+            print(out)

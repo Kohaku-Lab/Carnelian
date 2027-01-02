@@ -1,0 +1,272 @@
+"""Atomic multi-account financial ledger with hierarchical error reporting."""
+
+from std.io import read_stdin
+
+
+class LedgerError(Exception):
+    pass
+
+
+class AccountError(LedgerError):
+    pass
+
+
+class DuplicateAccount(AccountError):
+    pass
+
+
+class AccountNotFound(AccountError):
+    pass
+
+
+class AccountFrozen(AccountError):
+    pass
+
+
+class TransactionError(LedgerError):
+    pass
+
+
+class InvalidAmount(TransactionError):
+    pass
+
+
+class LimitExceeded(TransactionError):
+    pass
+
+
+class InsufficientFunds(TransactionError):
+    pass
+
+
+class Account:
+    account_id: str
+    balance: int
+    limit: int
+    frozen: bool = False
+
+    def status_str(self) -> str:
+        return "frozen" if self.frozen else "active"
+
+
+enum Op:
+    Open(account_id: str, balance: int, limit: int)
+    Freeze(account_id: str)
+    Unfreeze(account_id: str)
+    Deposit(account_id: str, amount: int)
+    Withdraw(account_id: str, amount: int)
+    Transfer(src_id: str, dst_id: str, amount: int)
+
+
+def account_error_name(error: AccountError) -> str:
+    if isinstance(error, DuplicateAccount):
+        return "DuplicateAccount"
+    if isinstance(error, AccountNotFound):
+        return "AccountNotFound"
+    if isinstance(error, AccountFrozen):
+        return "AccountFrozen"
+    return "AccountError"
+
+
+def transaction_error_name(error: TransactionError) -> str:
+    if isinstance(error, InvalidAmount):
+        return "InvalidAmount"
+    if isinstance(error, LimitExceeded):
+        return "LimitExceeded"
+    if isinstance(error, InsufficientFunds):
+        return "InsufficientFunds"
+    return "TransactionError"
+
+
+def parse_op(parts: list[str]) -> Op raise ValueError:
+    cmd = parts[0]
+    match cmd:
+        case "OPEN":
+            return Op.Open(parts[1], int(parts[2]) or stop, int(parts[3]) or stop)
+        case "FREEZE":
+            return Op.Freeze(parts[1])
+        case "UNFREEZE":
+            return Op.Unfreeze(parts[1])
+        case "DEPOSIT":
+            return Op.Deposit(parts[1], int(parts[2]) or stop)
+        case "WITHDRAW":
+            return Op.Withdraw(parts[1], int(parts[2]) or stop)
+        case "TRANSFER":
+            return Op.Transfer(parts[1], parts[2], int(parts[3]) or stop)
+        case _:
+            raise ValueError(f"unknown op {cmd}")
+
+
+class Ledger:
+    accounts: dict[str, Account] = {}
+    account_errors: int = 0
+    transaction_errors: int = 0
+
+    def apply_op(mutable self, op: Op) raise AccountError, TransactionError:
+        match op:
+            case Op.Open(account_id, balance, limit):
+                if account_id in self.accounts:
+                    raise DuplicateAccount(f"account {account_id} already exists")
+                if balance < 0:
+                    raise InvalidAmount("initial balance cannot be negative")
+                if limit <= 0:
+                    raise InvalidAmount("limit must be positive")
+                self.accounts[account_id] = Account(account_id, balance, limit, False)
+            case Op.Freeze(account_id):
+                acc = self.accounts.get(account_id)
+                if acc is None:
+                    raise AccountNotFound(f"account {account_id} not found")
+                acc.frozen = True
+            case Op.Unfreeze(account_id):
+                acc = self.accounts.get(account_id)
+                if acc is None:
+                    raise AccountNotFound(f"account {account_id} not found")
+                acc.frozen = False
+            case Op.Deposit(account_id, amount):
+                if amount <= 0:
+                    raise InvalidAmount("amount must be positive")
+                acc = self.accounts.get(account_id)
+                if acc is None:
+                    raise AccountNotFound(f"account {account_id} not found")
+                if acc.frozen:
+                    raise AccountFrozen(f"account {account_id} is frozen")
+                acc.balance += amount
+            case Op.Withdraw(account_id, amount):
+                if amount <= 0:
+                    raise InvalidAmount("amount must be positive")
+                acc = self.accounts.get(account_id)
+                if acc is None:
+                    raise AccountNotFound(f"account {account_id} not found")
+                if acc.frozen:
+                    raise AccountFrozen(f"account {account_id} is frozen")
+                if amount > acc.limit:
+                    raise LimitExceeded(
+                        f"amount {amount} exceeds limit {acc.limit} for {account_id}"
+                    )
+                if amount > acc.balance:
+                    raise InsufficientFunds(
+                        f"account {account_id} has {acc.balance}, needs {amount}"
+                    )
+                acc.balance -= amount
+            case Op.Transfer(src_id, dst_id, amount):
+                if amount <= 0:
+                    raise InvalidAmount("amount must be positive")
+                if src_id == dst_id:
+                    raise InvalidAmount("cannot transfer to same account")
+                src = self.accounts.get(src_id)
+                if src is None:
+                    raise AccountNotFound(f"account {src_id} not found")
+                dst = self.accounts.get(dst_id)
+                if dst is None:
+                    raise AccountNotFound(f"account {dst_id} not found")
+                if src.frozen:
+                    raise AccountFrozen(f"account {src_id} is frozen")
+                if dst.frozen:
+                    raise AccountFrozen(f"account {dst_id} is frozen")
+                if amount > src.limit:
+                    raise LimitExceeded(
+                        f"amount {amount} exceeds limit {src.limit} for {src_id}"
+                    )
+                if amount > src.balance:
+                    raise InsufficientFunds(
+                        f"account {src_id} has {src.balance}, needs {amount}"
+                    )
+                src.balance -= amount
+                dst.balance += amount
+
+    def get_balance_line(self, account_id: str) -> str raise AccountError:
+        acc = self.accounts.get(account_id)
+        if acc is None:
+            raise AccountNotFound(f"account {account_id} not found")
+        return f"BALANCE {account_id}: {acc.balance} ({acc.status_str()})"
+
+    def run_standalone_op(mutable self, op: Op):
+        try:
+            self.apply_op(op)
+        except AccountError as error:
+            self.account_errors += 1
+            name = account_error_name(error)
+            print(f"ERROR [AccountError/{name}]: {str(error)}")
+        except TransactionError as error:
+            self.transaction_errors += 1
+            name = transaction_error_name(error)
+            print(f"ERROR [TransactionError/{name}]: {str(error)}")
+
+    def run_balance(mutable self, account_id: str):
+        try:
+            line = self.get_balance_line(account_id)
+            print(line)
+        except AccountError as error:
+            self.account_errors += 1
+            name = account_error_name(error)
+            print(f"ERROR [AccountError/{name}]: {str(error)}")
+
+    def run_batch(mutable self, batch_id: str, ops: list[Op]):
+        snapshot = clone(self.accounts)
+        step = 0
+        for op in ops:
+            step += 1
+            try:
+                self.apply_op(op)
+            except AccountError as error:
+                self.accounts = snapshot
+                self.account_errors += 1
+                name = account_error_name(error)
+                print(
+                    f"ROLLBACK {batch_id} step {step} [AccountError/{name}]: {str(error)}"
+                )
+                return
+            except TransactionError as error:
+                self.accounts = snapshot
+                self.transaction_errors += 1
+                name = transaction_error_name(error)
+                print(
+                    f"ROLLBACK {batch_id} step {step} [TransactionError/{name}]: {str(error)}"
+                )
+                return
+        print(f"COMMIT {batch_id}: {len(ops)} ops")
+
+    def print_report(self):
+        for account_id, acc in sorted(self.accounts.items(), key=lambda entry: entry[0]):
+            print(
+                f"ACCOUNT {account_id}: balance={acc.balance} limit={acc.limit} status={acc.status_str()}"
+            )
+        print(
+            f"ERRORS AccountError={self.account_errors} TransactionError={self.transaction_errors}"
+        )
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    ledger = Ledger()
+    in_batch = False
+    batch_id = ""
+    batch_ops: list[Op] = []
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        cmd = parts[0]
+
+        if in_batch:
+            if cmd == "COMMIT":
+                ledger.run_batch(batch_id, batch_ops)
+                in_batch = False
+                batch_id = ""
+                batch_ops = []
+            else:
+                batch_ops.append(parse_op(parts) or stop)
+            continue
+
+        if cmd == "BEGIN":
+            in_batch = True
+            batch_id = parts[1]
+            batch_ops = []
+        elif cmd == "BALANCE":
+            ledger.run_balance(parts[1])
+        elif cmd == "REPORT":
+            ledger.print_report()
+        else:
+            ledger.run_standalone_op(parse_op(parts) or stop)

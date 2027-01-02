@@ -1,0 +1,149 @@
+"""CLI argument parsing for logpulse."""
+
+from std.cli import CliError, Parser
+from rust.regex import Error as RegexError, Regex
+from .parser import parse_rfc3339
+from .types import (
+    BucketSize,
+    Command,
+    Config,
+    Filters,
+    Level,
+    OutputFormat,
+    UsageError,
+    parse_bucket_size,
+    parse_level,
+    parse_output_format,
+)
+
+
+def _add_shared_options(mutable parser: Parser):
+    parser.option("format", "", "output format: text or json", default="text")
+    parser.option("since", "", "inclusive start UTC timestamp (RFC3339)")
+    parser.option("until", "", "inclusive end UTC timestamp (RFC3339)")
+    parser.option("service", "", "filter by service name (repeatable)", multiple=True)
+    parser.option("min-level", "", "minimum log level: DEBUG|INFO|WARN|ERROR", default="DEBUG")
+    parser.flag("strict", "", "fail with exit code 3 if any malformed lines are found")
+    parser.positional("paths", "log files or directories to scan", required=True, multiple=True)
+
+
+def parse_args(argv: list[str]) -> Config | None raise UsageError:
+    """Parse CLI args. Returns None if help was requested, or raises UsageError."""
+    if not argv:
+        raise UsageError("missing subcommand (expected: summary, errors, timeline, search)")
+
+    subcmd = argv[0]
+    if subcmd == "-h" or subcmd == "--help":
+        print(
+            "usage: logpulse <summary|errors|timeline|search> [OPTIONS] <PATH>...\n"
+            "Run `logpulse <subcommand> --help` for subcommand options."
+        )
+        return None
+
+    if subcmd not in ["summary", "errors", "timeline", "search"]:
+        raise UsageError(f"unknown subcommand: {subcmd}")
+
+    parser = Parser(f"logpulse {subcmd}")
+    _add_shared_options(parser)
+
+    if subcmd == "errors":
+        parser.option("top", "", "maximum number of error groups to show", default="10")
+    elif subcmd == "timeline":
+        parser.option("bucket", "", "time bucket size: minute|hour|day", default="hour")
+    elif subcmd == "search":
+        parser.option("pattern", "", "regex pattern to match against msg", required=True)
+        parser.option("user", "", "exact user filter")
+        parser.option("limit", "", "maximum number of records to show", default="50")
+
+    try:
+        given = parser.parse(argv[1:])
+    except CliError as err:
+        raise UsageError(str(err)) from err
+
+    if given.help_requested:
+        print(parser.help_text())
+        return None
+
+    fmt_str = given.option_or("format", "text")
+    output_format = parse_output_format(fmt_str)
+    if output_format is None:
+        raise UsageError(f"invalid --format value: {fmt_str} (expected text or json)")
+
+    since_ms: int | None = None
+    since_raw = given.option("since")
+    if since_raw is not None:
+        parsed_since = parse_rfc3339(since_raw)
+        if parsed_since is None:
+            raise UsageError(f"invalid --since timestamp: {since_raw}")
+        since_ms = parsed_since[0]
+
+    until_ms: int | None = None
+    until_raw = given.option("until")
+    if until_raw is not None:
+        parsed_until = parse_rfc3339(until_raw)
+        if parsed_until is None:
+            raise UsageError(f"invalid --until timestamp: {until_raw}")
+        until_ms = parsed_until[0]
+
+    min_level_str = given.option_or("min-level", "DEBUG")
+    min_level = parse_level(min_level_str)
+    if min_level is None:
+        raise UsageError(
+            f"invalid --min-level value: {min_level_str} (expected DEBUG, INFO, WARN, or ERROR)"
+        )
+
+    services: set[str] = set()
+    for svc in given.options("service"):
+        services.add(svc)
+
+    strict = given.flag("strict")
+    paths = given.positionals("paths")
+    if not paths:
+        raise UsageError("at least one input path is required")
+
+    filters = Filters(
+        since_ms=since_ms,
+        until_ms=until_ms,
+        services=services,
+        min_level=min_level,
+    )
+
+    command: Command
+    if subcmd == "summary":
+        command = Command.Summary
+    elif subcmd == "errors":
+        top_raw = given.option_or("top", "10")
+        top = int(top_raw) or raise UsageError(f"invalid --top value: {top_raw}")
+        if top <= 0:
+            raise UsageError(f"--top must be a positive integer, got {top}")
+        command = Command.Errors(top)
+    elif subcmd == "timeline":
+        bucket_str = given.option_or("bucket", "hour")
+        bucket = parse_bucket_size(bucket_str)
+        if bucket is None:
+            raise UsageError(
+                f"invalid --bucket value: {bucket_str} (expected minute, hour, or day)"
+            )
+        command = Command.Timeline(bucket)
+    else:
+        pattern = given.option("pattern")
+        if pattern is None:
+            raise UsageError("--pattern is required for search")
+        try:
+            _ = Regex(pattern)
+        except RegexError as err:
+            raise UsageError(f"invalid --pattern regex: {err}") from err
+        user = given.option("user")
+        limit_raw = given.option_or("limit", "50")
+        limit = int(limit_raw) or raise UsageError(f"invalid --limit value: {limit_raw}")
+        if limit <= 0:
+            raise UsageError(f"--limit must be a positive integer, got {limit}")
+        command = Command.Search(pattern, user, limit)
+
+    return Config(
+        command=command,
+        output_format=output_format,
+        filters=filters,
+        strict=strict,
+        paths=paths,
+    )

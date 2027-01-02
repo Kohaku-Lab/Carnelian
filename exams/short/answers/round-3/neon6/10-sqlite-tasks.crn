@@ -1,0 +1,206 @@
+"""In-memory SQLite task tracker with atomic transaction batches."""
+
+from std.io import read_stdin
+from std.sqlite import Database, SqliteError, connect
+
+
+class TaskError(Exception):
+    pass
+
+
+class BatchError(Exception):
+    line_no: int
+    reason: str
+
+
+class NameRow:
+    name: str
+
+
+class TaskRow:
+    code: str
+    project: str
+    priority: int
+    assignee: str
+    status: str
+    title: str
+
+
+class SummaryRow:
+    project: str
+    open_count: int
+    in_progress_count: int
+    done_count: int
+    total_count: int
+
+
+def init_schema(db: Database) raise SqliteError:
+    db.execute(t"CREATE TABLE projects (name TEXT PRIMARY KEY)") or raise
+    db.execute(t"CREATE TABLE tasks (code TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(name), priority INTEGER NOT NULL, assignee TEXT NOT NULL, status TEXT NOT NULL, title TEXT NOT NULL)") or raise
+
+
+def project_exists(db: Database, name: str) -> bool raise SqliteError:
+    rows = db.rows[NameRow](t"SELECT name FROM projects WHERE name = {name}") or raise
+    return len(rows) > 0
+
+
+def task_exists(db: Database, code: str) -> bool raise SqliteError:
+    rows = db.rows[NameRow](t"SELECT code AS name FROM tasks WHERE code = {code}") or raise
+    return len(rows) > 0
+
+
+def apply_mutation(db: Database, parts: list[str], in_batch: bool) raise TaskError, SqliteError:
+    cmd = parts[0]
+    match cmd:
+        case "PROJECT":
+            name = parts[1]
+            exists = project_exists(db, name) or raise
+            if exists:
+                raise TaskError(f"duplicate project {name}")
+            db.execute(t"INSERT INTO projects (name) VALUES ({name})") or raise
+        case "TASK":
+            code = parts[1]
+            project = parts[2]
+            raw_priority = parts[3]
+            assignee = parts[4]
+            title = " ".join(parts[5:])
+            priority = int(raw_priority) fallback 0
+            if priority < 1 or priority > 5:
+                raise TaskError(f"invalid priority {raw_priority}")
+            proj_ok = project_exists(db, project) or raise
+            if not proj_ok:
+                raise TaskError(f"unknown project {project}")
+            code_exists = task_exists(db, code) or raise
+            if code_exists:
+                raise TaskError(f"duplicate task {code}")
+            status = "open"
+            db.execute(t"INSERT INTO tasks (code, project, priority, assignee, status, title) VALUES ({code}, {project}, {priority}, {assignee}, {status}, {title})") or raise
+        case "STATUS":
+            code = parts[1]
+            new_status = parts[2]
+            if new_status != "open" and new_status != "in_progress" and new_status != "done":
+                raise TaskError(f"invalid status {new_status}")
+            code_exists = task_exists(db, code) or raise
+            if not code_exists:
+                raise TaskError(f"unknown task {code}")
+            db.execute(t"UPDATE tasks SET status = {new_status} WHERE code = {code}") or raise
+        case "DELETE":
+            code = parts[1]
+            code_exists = task_exists(db, code) or raise
+            if not code_exists:
+                raise TaskError(f"unknown task {code}")
+            db.execute(t"DELETE FROM tasks WHERE code = {code}") or raise
+        case _:
+            if in_batch:
+                raise TaskError(f"invalid batch command {cmd}")
+            raise TaskError(f"unknown command {cmd}")
+
+
+def run_batch(db: Database, batch_lines: list[tuple[int, list[str]]]) -> int raise BatchError, SqliteError:
+    with (db.transaction() or raise):
+        for line_no, parts in batch_lines:
+            try:
+                apply_mutation(db, parts, True)
+            except TaskError as error:
+                raise BatchError(line_no, error.message)
+            except SqliteError as error:
+                raise error
+    return len(batch_lines)
+
+
+def handle_list(db: Database, project: str) -> list[str] raise TaskError, SqliteError:
+    proj_ok = project_exists(db, project) or raise
+    if not proj_ok:
+        raise TaskError(f"unknown project {project}")
+    rows = db.rows[TaskRow](t"SELECT code, project, priority, assignee, status, title FROM tasks WHERE project = {project} ORDER BY priority ASC, code ASC") or raise
+    if not rows:
+        return [f"LIST {project}: NONE"]
+    out = [f"LIST {project}:"]
+    for task in rows:
+        out.append(f"  {task.code} [P{task.priority}] ({task.status}) {task.assignee}: {task.title}")
+    return out
+
+
+def handle_assignee(db: Database, name: str) -> list[str] raise SqliteError:
+    done_status = "done"
+    rows = db.rows[TaskRow](t"SELECT code, project, priority, assignee, status, title FROM tasks WHERE assignee = {name} AND status != {done_status} ORDER BY priority ASC, code ASC") or raise
+    if not rows:
+        return [f"ASSIGNEE {name}: NONE"]
+    out = [f"ASSIGNEE {name}:"]
+    for task in rows:
+        out.append(f"  {task.code} ({task.project}) [P{task.priority}] ({task.status}): {task.title}")
+    return out
+
+
+def handle_summary(db: Database) -> list[str] raise SqliteError:
+    rows = db.rows[SummaryRow](t"SELECT p.name AS project, COALESCE(SUM(CASE WHEN t.status = 'open' THEN 1 ELSE 0 END), 0) AS open_count, COALESCE(SUM(CASE WHEN t.status = 'in_progress' THEN 1 ELSE 0 END), 0) AS in_progress_count, COALESCE(SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END), 0) AS done_count, COUNT(t.code) AS total_count FROM projects p LEFT JOIN tasks t ON t.project = p.name GROUP BY p.name ORDER BY p.name ASC") or raise
+    if not rows:
+        return ["SUMMARY: NONE"]
+    out = ["SUMMARY:"]
+    for row in rows:
+        out.append(f"  {row.project}: open={row.open_count} in_progress={row.in_progress_count} done={row.done_count} total={row.total_count}")
+    return out
+
+
+def main() raise IoError, SqliteError:
+    text = read_stdin() or raise
+    db = connect(":memory:") or raise
+    init_schema(db) or raise
+
+    raw_lines = text.splitlines()
+    idx = 0
+    total = len(raw_lines)
+    while idx < total:
+        line_no = idx + 1
+        stripped = raw_lines[idx].strip()
+        idx += 1
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        cmd = parts[0]
+
+        if cmd == "BATCH":
+            batch_lines: list[tuple[int, list[str]]] = []
+            while idx < total:
+                b_line_no = idx + 1
+                b_stripped = raw_lines[idx].strip()
+                idx += 1
+                if not b_stripped or b_stripped.startswith("#"):
+                    continue
+                b_parts = b_stripped.split()
+                if b_parts[0] == "END":
+                    break
+                batch_lines.append((b_line_no, b_parts))
+            try:
+                count = run_batch(db, batch_lines)
+            except BatchError as error:
+                print(f"BATCH ROLLBACK line {error.line_no}: {error.reason}")
+                continue
+            except SqliteError as error:
+                raise error
+            print(f"BATCH COMMITTED {count}")
+        elif cmd == "LIST":
+            try:
+                lines = handle_list(db, parts[1])
+            except TaskError as error:
+                print(f"ERROR line {line_no}: {error.message}")
+                continue
+            except SqliteError as error:
+                raise error
+            for out in lines:
+                print(out)
+        elif cmd == "ASSIGNEE":
+            lines = handle_assignee(db, parts[1]) or raise
+            for out in lines:
+                print(out)
+        elif cmd == "SUMMARY":
+            lines = handle_summary(db) or raise
+            for out in lines:
+                print(out)
+        else:
+            try:
+                apply_mutation(db, parts, False)
+            except TaskError as error:
+                print(f"ERROR line {line_no}: {error.message}")
+            except SqliteError as error:
+                raise error

@@ -84,6 +84,7 @@ It fits when you
 - want the speed and the crates of Rust for code that people who write Python can read and change
 - have a Rust project, and parts of it change often
 - have a slow module in a Python project
+- let an AI write code that you want to read, and want checked before it runs
 
 It does not fit when you
 
@@ -374,8 +375,10 @@ A function also has to say when it changes what it is given, and which errors it
 ## Different from Python
 
 - A parameter is read-only unless it says `mutable`.
-- A call that can fail says what happens then: `fallback`, `or raise`, `or stop`, or a `try` around it.
-- An `int` has 64 bits. A result that does not fit stops the program and names the line. `bigint` has no limit.
+- A function that can fail says `raise` in its first line, and a call of it says what happens then: `fallback`, `or raise`,
+  `or stop`, or a `try` around it.
+- An `int` has 64 bits. A result that does not fit stops the program and names the line. `bigint` has no limit, and a project
+  can make it the meaning of `int`.
 - Every value has a type, and a name keeps its type.
 - Python packages cannot be imported. Python imports Carnelian, not the other way round.
 
@@ -391,6 +394,18 @@ A function also has to say when it changes what it is given, and which errors it
 
 Loops over numbers and objects gain most. Work that Python hands to C gains little or nothing.
 [How it was measured](docs/speed.md), and how to do it again.
+
+## For AI agents
+
+An AI knows Python and Rust, but not Carnelian. **Give it [this page](docs/agents.md)**, which has what it would get wrong. It takes
+about 8,500 tokens.
+
+We tested that with ten tasks. Nine AI agents read the page, and could not compile or run anything. Of their 90 first drafts, 77
+compiled and gave the right output for every case: 25, 23 and 29 of 30 in three rounds. We repaired the page and the compiler between
+the rounds. In Python and Rust, which it knows well, one of the models solved all ten.
+
+In the same ten tasks, that model needed 9% to 23% fewer tokens for Carnelian than for Rust.
+[The tasks, all answers and how they were marked](exams/README.md).
 
 ## Where to go on
 

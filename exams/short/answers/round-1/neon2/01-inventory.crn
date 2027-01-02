@@ -1,0 +1,210 @@
+"""Warehouse inventory manager."""
+
+from std.io import read_stdin
+
+
+class InventoryError(Exception):
+    line_no: int
+    reason: str
+
+    def __str__(self) -> str:
+        return f"ERROR line {self.line_no}: {self.reason}"
+
+
+class SkuItem:
+    sku: str
+    stock: int
+    threshold: int
+    reserved: int = 0
+
+    def available(self) -> int:
+        return self.stock - self.reserved
+
+
+enum Command:
+    Add(sku: str, stock: int, threshold: int)
+    Restock(sku: str, qty: int)
+    Reserve(sku: str, qty: int)
+    Release(sku: str, qty: int)
+    Ship(sku: str, qty: int)
+    Status(sku: str)
+    Low
+    Summary
+
+
+class Warehouse:
+    items: dict[str, SkuItem] = {}
+
+    def add(mutable self, line_no: int, sku: str, stock: int, threshold: int) raise InventoryError:
+        if sku in self.items:
+            raise InventoryError(line_no, f"duplicate sku {sku}")
+        self.items[sku] = SkuItem(sku, stock, threshold)
+
+    def restock(mutable self, line_no: int, sku: str, qty: int) raise InventoryError:
+        item = self.items.get(sku)
+        if item is None:
+            raise InventoryError(line_no, f"unknown sku {sku}")
+        item.stock += qty
+
+    def reserve(mutable self, line_no: int, sku: str, qty: int) raise InventoryError:
+        item = self.items.get(sku)
+        if item is None:
+            raise InventoryError(line_no, f"unknown sku {sku}")
+        if item.available() < qty:
+            raise InventoryError(line_no, f"insufficient available for {sku}")
+        item.reserved += qty
+
+    def release(mutable self, line_no: int, sku: str, qty: int) raise InventoryError:
+        item = self.items.get(sku)
+        if item is None:
+            raise InventoryError(line_no, f"unknown sku {sku}")
+        if item.reserved < qty:
+            raise InventoryError(line_no, f"insufficient reserved for {sku}")
+        item.reserved -= qty
+
+    def ship(mutable self, line_no: int, sku: str, qty: int) raise InventoryError:
+        item = self.items.get(sku)
+        if item is None:
+            raise InventoryError(line_no, f"unknown sku {sku}")
+        if item.reserved < qty:
+            raise InventoryError(line_no, f"insufficient reserved for {sku}")
+        item.stock -= qty
+        item.reserved -= qty
+
+    def status(self, line_no: int, sku: str) -> str raise InventoryError:
+        item = self.items.get(sku)
+        if item is None:
+            raise InventoryError(line_no, f"unknown sku {sku}")
+        return f"{item.sku}: stock={item.stock} reserved={item.reserved} available={item.available()} threshold={item.threshold}"
+
+    def low_lines(self) -> list[str]:
+        out: list[str] = []
+        for sku in sorted(self.items):
+            item = self.items[sku]
+            if item.available() <= item.threshold:
+                out.append(f"LOW {item.sku} available={item.available()} threshold={item.threshold}")
+        if not out:
+            return ["LOW NONE"]
+        return out
+
+    def summary_line(self) -> str:
+        total_stock = 0
+        total_reserved = 0
+        total_available = 0
+        for item in self.items.values():
+            total_stock += item.stock
+            total_reserved += item.reserved
+            total_available += item.available()
+        return f"SUMMARY skus={len(self.items)} stock={total_stock} reserved={total_reserved} available={total_available}"
+
+
+def parse_base10_int(line_no: int, raw: str) -> int raise InventoryError:
+    if not raw:
+        raise InventoryError(line_no, "invalid integer")
+    start = 1 if (raw.startswith("-") or raw.startswith("+")) else 0
+    digits = raw[start:]
+    if not digits or not all("0" <= ch <= "9" for ch in digits):
+        raise InventoryError(line_no, "invalid integer")
+    to_parse = digits if raw.startswith("+") else raw
+    try:
+        return int(to_parse)
+    except ParseError:
+        raise InventoryError(line_no, "invalid integer")
+
+
+def parse_command(line_no: int, parts: list[str]) -> Command raise InventoryError:
+    cmd = parts[0]
+    match cmd:
+        case "ADD":
+            if len(parts) != 4:
+                raise InventoryError(line_no, f"invalid arguments for {cmd}")
+            stock = parse_base10_int(line_no, parts[2]) or raise
+            threshold = parse_base10_int(line_no, parts[3]) or raise
+            if stock < 0 or threshold < 0:
+                raise InventoryError(line_no, "invalid quantity")
+            return Command.Add(parts[1], stock, threshold)
+        case "RESTOCK":
+            if len(parts) != 3:
+                raise InventoryError(line_no, f"invalid arguments for {cmd}")
+            qty = parse_base10_int(line_no, parts[2]) or raise
+            if qty <= 0:
+                raise InventoryError(line_no, "invalid quantity")
+            return Command.Restock(parts[1], qty)
+        case "RESERVE":
+            if len(parts) != 3:
+                raise InventoryError(line_no, f"invalid arguments for {cmd}")
+            qty = parse_base10_int(line_no, parts[2]) or raise
+            if qty <= 0:
+                raise InventoryError(line_no, "invalid quantity")
+            return Command.Reserve(parts[1], qty)
+        case "RELEASE":
+            if len(parts) != 3:
+                raise InventoryError(line_no, f"invalid arguments for {cmd}")
+            qty = parse_base10_int(line_no, parts[2]) or raise
+            if qty <= 0:
+                raise InventoryError(line_no, "invalid quantity")
+            return Command.Release(parts[1], qty)
+        case "SHIP":
+            if len(parts) != 3:
+                raise InventoryError(line_no, f"invalid arguments for {cmd}")
+            qty = parse_base10_int(line_no, parts[2]) or raise
+            if qty <= 0:
+                raise InventoryError(line_no, "invalid quantity")
+            return Command.Ship(parts[1], qty)
+        case "STATUS":
+            if len(parts) != 2:
+                raise InventoryError(line_no, f"invalid arguments for {cmd}")
+            return Command.Status(parts[1])
+        case "LOW":
+            if len(parts) != 1:
+                raise InventoryError(line_no, f"invalid arguments for {cmd}")
+            return Command.Low
+        case "SUMMARY":
+            if len(parts) != 1:
+                raise InventoryError(line_no, f"invalid arguments for {cmd}")
+            return Command.Summary
+        case _:
+            raise InventoryError(line_no, f"unknown command {cmd}")
+
+
+def run_line(mutable warehouse: Warehouse, line_no: int, parts: list[str]) -> list[str] raise InventoryError:
+    command = parse_command(line_no, parts) or raise
+    match command:
+        case Command.Add(sku, stock, threshold):
+            warehouse.add(line_no, sku, stock, threshold) or raise
+            return []
+        case Command.Restock(sku, qty):
+            warehouse.restock(line_no, sku, qty) or raise
+            return []
+        case Command.Reserve(sku, qty):
+            warehouse.reserve(line_no, sku, qty) or raise
+            return []
+        case Command.Release(sku, qty):
+            warehouse.release(line_no, sku, qty) or raise
+            return []
+        case Command.Ship(sku, qty):
+            warehouse.ship(line_no, sku, qty) or raise
+            return []
+        case Command.Status(sku):
+            return [warehouse.status(line_no, sku) or raise]
+        case Command.Low:
+            return warehouse.low_lines()
+        case Command.Summary:
+            return [warehouse.summary_line()]
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    warehouse = Warehouse()
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        try:
+            output = run_line(warehouse, line_no, parts)
+        except InventoryError as error:
+            print(str(error))
+            continue
+        for out_line in output:
+            print(out_line)

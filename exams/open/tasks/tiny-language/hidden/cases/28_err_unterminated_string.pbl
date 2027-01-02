@@ -1,0 +1,4 @@
+let ok = "fine"
+# unterminated string on line 3
+let bad = "oops
+print(ok)

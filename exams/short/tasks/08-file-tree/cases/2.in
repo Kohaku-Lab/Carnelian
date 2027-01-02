@@ -1,0 +1,12 @@
+MKDIR /a
+MKDIR /a/b
+MKDIR /a/b/c
+CREATE /a/b/c/data.txt 500
+CREATE /a/b/note.txt 100
+CREATE /a/top.txt 50
+TREE /a/b
+FIND /a/b .txt
+FIND /a/b/note.txt note
+RM /a/b
+TREE /
+FIND / .txt

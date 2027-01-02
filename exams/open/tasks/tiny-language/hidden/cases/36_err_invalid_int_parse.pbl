@@ -1,0 +1,4 @@
+let ok = int("123")
+# invalid integer string on line 3
+let bad = int("12x")
+print(ok, bad)

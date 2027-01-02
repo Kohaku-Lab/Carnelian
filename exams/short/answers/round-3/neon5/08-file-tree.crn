@@ -1,0 +1,255 @@
+"""Mutable virtual file/directory tree manager."""
+
+from std.io import read_stdin
+
+
+class TreeError(Exception):
+    pass
+
+
+enum NodeKind:
+    Dir
+    File
+
+
+class Node:
+    kind: NodeKind
+    size: int = 0
+    children: dict[str, Node] = {}
+
+    def total_size(self) -> int:
+        match self.kind:
+            case NodeKind.File:
+                return self.size
+            case NodeKind.Dir:
+                total = 0
+                for child in self.children.values():
+                    total += child.total_size()
+                return total
+
+
+def is_valid_name(name: str) -> bool:
+    if name == "" or name == "." or name == "..":
+        return False
+    if "/" in name:
+        return False
+    for ch in name:
+        if ch.isspace():
+            return False
+    return True
+
+
+def parse_path(path: str) -> list[str] raise TreeError:
+    if path == "/":
+        return []
+    if not path.startswith("/") or path.endswith("/"):
+        raise TreeError(f"invalid path {path}")
+    segments = path[1:].split("/")
+    for seg in segments:
+        if not is_valid_name(seg):
+            raise TreeError(f"invalid path {path}")
+    return segments
+
+
+def format_path(segments: list[str]) -> str:
+    if not segments:
+        return "/"
+    return "/" + "/".join(segments)
+
+
+def parse_size(text: str) -> int raise TreeError:
+    size = int(text) or raise TreeError("invalid size")
+    if size < 0:
+        raise TreeError("invalid size")
+    return size
+
+
+class FileTree:
+    root: Node
+
+    def resolve_parent_dir(self, parent_segs: list[str]) -> Node raise TreeError:
+        cur = self.root
+        walked: list[str] = []
+        for seg in parent_segs:
+            walked.append(seg)
+            child = cur.children.get(seg)
+            if child is None:
+                raise TreeError(f"not found {format_path(walked)}")
+            match child.kind:
+                case NodeKind.File:
+                    raise TreeError(f"not a directory {format_path(walked)}")
+                case NodeKind.Dir:
+                    cur = child
+        return cur
+
+    def resolve_target(self, segments: list[str], raw_path: str) -> Node raise TreeError:
+        cur = self.root
+        for seg in segments:
+            match cur.kind:
+                case NodeKind.File:
+                    raise TreeError(f"not found {raw_path}")
+                case NodeKind.Dir:
+                    child = cur.children.get(seg)
+                    if child is None:
+                        raise TreeError(f"not found {raw_path}")
+                    cur = child
+        return cur
+
+    def resolve_parent_of_existing(self, segments: list[str]) -> Node:
+        cur = self.root
+        for seg in segments[:-1]:
+            cur = cur.children[seg]
+        return cur
+
+    def print_tree(self, node: Node, name: str | None, depth: int):
+        indent = "  " * depth
+        match node.kind:
+            case NodeKind.File:
+                assert name is not None
+                print(f"{indent}{name} ({node.size})")
+            case NodeKind.Dir:
+                if name is None:
+                    print(f"/ ({node.total_size()})")
+                else:
+                    print(f"{indent}{name}/ ({node.total_size()})")
+                for child_name, child in sorted(node.children.items(), key=lambda entry: entry[0]):
+                    self.print_tree(child, child_name, depth + 1)
+
+    def collect_find(self, node: Node, segments: list[str], substr: str, mutable matches: list[str]):
+        if segments:
+            base = segments[-1]
+            if substr in base:
+                matches.append(format_path(segments))
+        match node.kind:
+            case NodeKind.File:
+                pass
+            case NodeKind.Dir:
+                for child_name, child in sorted(node.children.items(), key=lambda entry: entry[0]):
+                    self.collect_find(child, [*segments, child_name], substr, matches)
+
+    def execute(mutable self, parts: list[str]) raise TreeError:
+        cmd = parts[0]
+        match cmd:
+            case "MKDIR":
+                if len(parts) != 2:
+                    raise TreeError("invalid arguments")
+                segs = parse_path(parts[1]) or raise
+                if not segs:
+                    raise TreeError("cannot modify root")
+                parent = self.resolve_parent_dir(segs[:-1]) or raise
+                name = segs[-1]
+                if name in parent.children:
+                    raise TreeError(f"already exists {parts[1]}")
+                parent.children[name] = Node(NodeKind.Dir)
+
+            case "CREATE":
+                if len(parts) != 3:
+                    raise TreeError("invalid arguments")
+                segs = parse_path(parts[1]) or raise
+                size = parse_size(parts[2]) or raise
+                if not segs:
+                    raise TreeError("cannot modify root")
+                parent = self.resolve_parent_dir(segs[:-1]) or raise
+                name = segs[-1]
+                if name in parent.children:
+                    raise TreeError(f"already exists {parts[1]}")
+                parent.children[name] = Node(NodeKind.File, size)
+
+            case "RESIZE":
+                if len(parts) != 3:
+                    raise TreeError("invalid arguments")
+                segs = parse_path(parts[1]) or raise
+                size = parse_size(parts[2]) or raise
+                target = self.resolve_target(segs, parts[1]) or raise
+                match target.kind:
+                    case NodeKind.Dir:
+                        raise TreeError(f"not a file {parts[1]}")
+                    case NodeKind.File:
+                        target.size = size
+
+            case "RM":
+                if len(parts) != 2:
+                    raise TreeError("invalid arguments")
+                segs = parse_path(parts[1]) or raise
+                if not segs:
+                    raise TreeError("cannot modify root")
+                _ = self.resolve_target(segs, parts[1]) or raise
+                parent = self.resolve_parent_of_existing(segs)
+                del parent.children[segs[-1]]
+
+            case "MV":
+                if len(parts) != 3:
+                    raise TreeError("invalid arguments")
+                src_segs = parse_path(parts[1]) or raise
+                dst_segs = parse_path(parts[2]) or raise
+                if not src_segs:
+                    raise TreeError("cannot modify root")
+                src_node = self.resolve_target(src_segs, parts[1]) or raise
+                dst_node = self.resolve_target(dst_segs, parts[2]) or raise
+                match dst_node.kind:
+                    case NodeKind.File:
+                        raise TreeError(f"not a directory {parts[2]}")
+                    case NodeKind.Dir:
+                        pass
+                if len(dst_segs) >= len(src_segs) and dst_segs[:len(src_segs)] == src_segs:
+                    raise TreeError("cannot move into self")
+                name = src_segs[-1]
+                if name in dst_node.children:
+                    raise TreeError(f"already exists {format_path([*dst_segs, name])}")
+                src_parent = self.resolve_parent_of_existing(src_segs)
+                del src_parent.children[name]
+                dst_node.children[name] = src_node
+
+            case "RENAME":
+                if len(parts) != 3:
+                    raise TreeError("invalid arguments")
+                segs = parse_path(parts[1]) or raise
+                new_name = parts[2]
+                if not is_valid_name(new_name):
+                    raise TreeError(f"invalid name {new_name}")
+                if not segs:
+                    raise TreeError("cannot modify root")
+                node = self.resolve_target(segs, parts[1]) or raise
+                parent = self.resolve_parent_of_existing(segs)
+                if new_name in parent.children:
+                    raise TreeError(f"already exists {format_path([*segs[:-1], new_name])}")
+                del parent.children[segs[-1]]
+                parent.children[new_name] = node
+
+            case "TREE":
+                if len(parts) != 2:
+                    raise TreeError("invalid arguments")
+                segs = parse_path(parts[1]) or raise
+                target = self.resolve_target(segs, parts[1]) or raise
+                name: str | None = segs[-1] if segs else None
+                self.print_tree(target, name, 0)
+
+            case "FIND":
+                if len(parts) != 3:
+                    raise TreeError("invalid arguments")
+                segs = parse_path(parts[1]) or raise
+                target = self.resolve_target(segs, parts[1]) or raise
+                matches: list[str] = []
+                self.collect_find(target, segs, parts[2], matches)
+                if not matches:
+                    print("FIND NONE")
+                else:
+                    for found in matches:
+                        print(found)
+
+            case _:
+                raise TreeError(f"unknown command {cmd}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    tree = FileTree(Node(NodeKind.Dir))
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        try:
+            tree.execute(parts)
+        except TreeError as error:
+            print(f"ERROR line {line_no}: {error.message}")

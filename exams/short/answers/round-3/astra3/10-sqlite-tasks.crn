@@ -1,0 +1,147 @@
+from std.io import read_stdin
+from std.regex import is_match
+from std.sqlite import Database, SqliteError, connect
+
+
+class Command:
+    line: int
+    parts: list[str]
+
+
+class Rejected(Exception):
+    line: int
+    reason: str
+
+
+class Project:
+    name: str
+
+
+class Task:
+    code: str
+    project: str
+    priority: int
+    assignee: str
+    title: str
+    status: str
+
+
+class Summary:
+    name: str
+    pending: int
+    ongoing: int
+    finished: int
+    total: int
+
+
+def project_exists(db: Database, name: str) -> bool raise SqliteError:
+    rows = db.rows[Project](t"SELECT name FROM projects WHERE name = {name}") or raise
+    return len(rows) > 0
+
+
+def task_exists(db: Database, code: str) -> bool raise SqliteError:
+    rows = db.rows[Task](t"SELECT * FROM tasks WHERE code = {code}") or raise
+    return len(rows) > 0
+
+
+def mutate(db: Database, command: Command) raise Rejected, SqliteError:
+    line = command.line
+    parts = command.parts
+    cmd = parts[0]
+    if cmd not in ["PROJECT", "TASK", "STATUS", "DELETE"]:
+        raise Rejected(line, f"invalid batch command {cmd}")
+    code = parts[1]
+    if cmd == "PROJECT":
+        if project_exists(db, code) or raise:
+            raise Rejected(line, f"duplicate project {code}")
+        db.execute(t"INSERT INTO projects(name) VALUES ({code})") or raise
+    elif cmd == "TASK":
+        project = parts[2]
+        priority = int(parts[3]) fallback 0
+        if not 1 <= priority <= 5 or not is_match("^[+]?[0-9]+$", parts[3]):
+            raise Rejected(line, f"invalid priority {parts[3]}")
+        if not (project_exists(db, project) or raise):
+            raise Rejected(line, f"unknown project {project}")
+        if task_exists(db, code) or raise:
+            raise Rejected(line, f"duplicate task {code}")
+        assignee = parts[4]
+        title = " ".join(parts[5:])
+        db.execute(t"INSERT INTO tasks(code, project, priority, assignee, title) VALUES ({code}, {project}, {priority}, {assignee}, {title})") or raise
+    else:
+        if cmd == "STATUS" and parts[2] not in ["open", "in_progress", "done"]:
+            raise Rejected(line, f"invalid status {parts[2]}")
+        if not (task_exists(db, code) or raise):
+            raise Rejected(line, f"unknown task {code}")
+        if cmd == "DELETE":
+            db.execute(t"DELETE FROM tasks WHERE code = {code}") or raise
+        else:
+            status = parts[2]
+            db.execute(t"UPDATE tasks SET status = {status} WHERE code = {code}") or raise
+
+
+def batch(db: Database, commands: list[Command]) raise Rejected, SqliteError:
+    with (db.transaction() or raise):
+        for command in commands:
+            mutate(db, command) or raise
+    print("BATCH COMMITTED", len(commands))
+
+
+def query(db: Database, command: Command) raise Rejected, SqliteError:
+    cmd = command.parts[0]
+    if cmd == "SUMMARY":
+        totals = db.rows[Summary](t"SELECT p.name, count(CASE WHEN t.status = 'open' THEN 1 END) AS pending, count(CASE WHEN t.status = 'in_progress' THEN 1 END) AS ongoing, count(CASE WHEN t.status = 'done' THEN 1 END) AS finished, count(t.code) AS total FROM projects p LEFT JOIN tasks t ON p.name = t.project GROUP BY p.name ORDER BY p.name") or raise
+        print("SUMMARY:" if totals else "SUMMARY: NONE")
+        for row in totals:
+            print(f"  {row.name}: open={row.pending} in_progress={row.ongoing} done={row.finished} total={row.total}")
+        return
+    name = command.parts[1]
+    if cmd == "LIST":
+        if not (project_exists(db, name) or raise):
+            raise Rejected(command.line, f"unknown project {name}")
+        tasks = db.rows[Task](t"SELECT * FROM tasks WHERE project = {name} ORDER BY priority, code") or raise
+    else:
+        tasks = db.rows[Task](t"SELECT * FROM tasks WHERE assignee = {name} AND status != 'done' ORDER BY priority, code") or raise
+    if not tasks:
+        print(f"{cmd} {name}: NONE")
+        return
+    print(f"{cmd} {name}:")
+    for task in tasks:
+        if cmd == "LIST":
+            print(f"  {task.code} [P{task.priority}] ({task.status}) {task.assignee}: {task.title}")
+        else:
+            print(f"  {task.code} ({task.project}) [P{task.priority}] ({task.status}): {task.title}")
+
+
+def main() raise IoError, SqliteError:
+    db = connect(":memory:") or raise
+    db.execute(t"CREATE TABLE projects(name TEXT PRIMARY KEY)") or raise
+    db.execute(t"CREATE TABLE tasks(code TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(name), priority INTEGER NOT NULL, assignee TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open')") or raise
+    text = read_stdin() or raise
+    collecting = False
+    pending: list[Command] = []
+    for number, raw in enumerate(text.split("\n"), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        command = Command(number, parts)
+        cmd = parts[0]
+        try:
+            if collecting:
+                if cmd == "END":
+                    collecting = False
+                    batch(db, pending)
+                else:
+                    pending.append(command)
+            elif cmd == "BATCH":
+                collecting = True
+                pending = []
+            elif cmd in ["LIST", "ASSIGNEE", "SUMMARY"]:
+                query(db, command)
+            else:
+                mutate(db, command)
+        except Rejected as error:
+            prefix = "BATCH ROLLBACK" if cmd == "END" else "ERROR"
+            print(f"{prefix} line {error.line}: {error.reason}")
+        except SqliteError as failure:
+            raise failure

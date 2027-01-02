@@ -1,0 +1,239 @@
+"""Lexer for the Pebble programming language."""
+
+from .error import PebbleError
+from .token import Token, TokenKind
+
+
+def is_ident_start(ch: str) -> bool:
+    code = ord(ch)
+    return (65 <= code <= 90) or (97 <= code <= 122) or code == 95
+
+
+def is_ident_part(ch: str) -> bool:
+    code = ord(ch)
+    return (65 <= code <= 90) or (97 <= code <= 122) or (48 <= code <= 57) or code == 95
+
+
+def is_digit(ch: str) -> bool:
+    code = ord(ch)
+    return 48 <= code <= 57
+
+
+def keyword_kind(word: str) -> TokenKind:
+    return match word:
+        case "let": TokenKind.Let
+        case "fn": TokenKind.Fn
+        case "if": TokenKind.If
+        case "else": TokenKind.Else
+        case "while": TokenKind.While
+        case "return": TokenKind.Return
+        case "true": TokenKind.TrueKw
+        case "false": TokenKind.FalseKw
+        case "null": TokenKind.NullKw
+        case "and": TokenKind.And
+        case "or": TokenKind.Or
+        case "not": TokenKind.Not
+        case _: TokenKind.Ident
+
+
+def tokenize(source: str) -> list[Token] raise PebbleError:
+    """Tokenize Pebble source code into a list of tokens ending with Eof."""
+    chars = list(source)
+    n = len(chars)
+    pos = 0
+    line = 1
+    tokens: list[Token] = []
+    # Delimiter stack: 0 = '(', 1 = '[', 2 = '{'.
+    # Newlines are suppressed when innermost delimiter is '(' or '['.
+    delims: list[int] = []
+
+    while pos < n:
+        ch = chars[pos]
+
+        # Spaces and tabs
+        if ch == " " or ch == "\t":
+            pos += 1
+            continue
+
+        # Carriage return (handle \r\n as single newline, ignore lone \r)
+        if ch == "\r":
+            pos += 1
+            continue
+
+        # Newline
+        if ch == "\n":
+            nl_line = line
+            line += 1
+            pos += 1
+            if not delims or delims[-1] == 2:
+                tokens.append(Token(TokenKind.Newline, "\n", nl_line))
+            continue
+
+        # Line comment
+        if ch == "#":
+            pos += 1
+            while pos < n and chars[pos] != "\n":
+                pos += 1
+            continue
+
+        # String literal
+        if ch == '"':
+            start_line = line
+            pos += 1
+            parts: list[str] = []
+            closed = False
+            while pos < n:
+                c = chars[pos]
+                if c == '"':
+                    pos += 1
+                    closed = True
+                    break
+                if c == "\n" or c == "\r":
+                    raise PebbleError(start_line, "unterminated string literal")
+                if c == "\\":
+                    pos += 1
+                    if pos >= n:
+                        raise PebbleError(start_line, "unterminated string literal")
+                    esc = chars[pos]
+                    if esc == "n":
+                        parts.append("\n")
+                    elif esc == "t":
+                        parts.append("\t")
+                    elif esc == "r":
+                        parts.append("\r")
+                    elif esc == '"':
+                        parts.append('"')
+                    elif esc == "\\":
+                        parts.append("\\")
+                    else:
+                        raise PebbleError(start_line, f"invalid escape sequence '\\{esc}'")
+                    pos += 1
+                else:
+                    parts.append(c)
+                    pos += 1
+            if not closed:
+                raise PebbleError(start_line, "unterminated string literal")
+            tokens.append(Token(TokenKind.StrLit, "".join(parts), start_line))
+            continue
+
+        # Integer literal
+        if is_digit(ch):
+            start = pos
+            while pos < n and is_digit(chars[pos]):
+                pos += 1
+            text = "".join(chars[start:pos])
+            tokens.append(Token(TokenKind.IntLit, text, line))
+            continue
+
+        # Identifier or keyword
+        if is_ident_start(ch):
+            start = pos
+            while pos < n and is_ident_part(chars[pos]):
+                pos += 1
+            word = "".join(chars[start:pos])
+            tokens.append(Token(keyword_kind(word), word, line))
+            continue
+
+        # Two-character operators
+        if ch == "=":
+            if pos + 1 < n and chars[pos + 1] == "=":
+                tokens.append(Token(TokenKind.EqEq, "==", line))
+                pos += 2
+            else:
+                tokens.append(Token(TokenKind.Eq, "=", line))
+                pos += 1
+            continue
+
+        if ch == "!":
+            if pos + 1 < n and chars[pos + 1] == "=":
+                tokens.append(Token(TokenKind.BangEq, "!=", line))
+                pos += 2
+            else:
+                raise PebbleError(line, "unexpected character '!'")
+            continue
+
+        if ch == "<":
+            if pos + 1 < n and chars[pos + 1] == "=":
+                tokens.append(Token(TokenKind.LtEq, "<=", line))
+                pos += 2
+            else:
+                tokens.append(Token(TokenKind.Lt, "<", line))
+                pos += 1
+            continue
+
+        if ch == ">":
+            if pos + 1 < n and chars[pos + 1] == "=":
+                tokens.append(Token(TokenKind.GtEq, ">=", line))
+                pos += 2
+            else:
+                tokens.append(Token(TokenKind.Gt, ">", line))
+                pos += 1
+            continue
+
+        # Single-character operators and delimiters
+        if ch == "+":
+            tokens.append(Token(TokenKind.Plus, "+", line))
+            pos += 1
+            continue
+        if ch == "-":
+            tokens.append(Token(TokenKind.Minus, "-", line))
+            pos += 1
+            continue
+        if ch == "*":
+            tokens.append(Token(TokenKind.Star, "*", line))
+            pos += 1
+            continue
+        if ch == "/":
+            tokens.append(Token(TokenKind.Slash, "/", line))
+            pos += 1
+            continue
+        if ch == "%":
+            tokens.append(Token(TokenKind.Percent, "%", line))
+            pos += 1
+            continue
+        if ch == "(":
+            delims.append(0)
+            tokens.append(Token(TokenKind.LParen, "(", line))
+            pos += 1
+            continue
+        if ch == ")":
+            if delims and delims[-1] == 0:
+                _ = delims.pop()
+            tokens.append(Token(TokenKind.RParen, ")", line))
+            pos += 1
+            continue
+        if ch == "[":
+            delims.append(1)
+            tokens.append(Token(TokenKind.LBracket, "[", line))
+            pos += 1
+            continue
+        if ch == "]":
+            if delims and delims[-1] == 1:
+                _ = delims.pop()
+            tokens.append(Token(TokenKind.RBracket, "]", line))
+            pos += 1
+            continue
+        if ch == "{":
+            delims.append(2)
+            tokens.append(Token(TokenKind.LBrace, "{", line))
+            pos += 1
+            continue
+        if ch == "}":
+            if delims and delims[-1] == 2:
+                _ = delims.pop()
+            tokens.append(Token(TokenKind.RBrace, "}", line))
+            pos += 1
+            continue
+        if ch == ",":
+            tokens.append(Token(TokenKind.Comma, ",", line))
+            pos += 1
+            continue
+        if ch == ";":
+            tokens.append(Token(TokenKind.Semicolon, ";", line))
+            pos += 1
+            continue
+
+        raise PebbleError(line, f"unexpected character '{ch}'")
+
+    tokens.append(Token(TokenKind.Eof, "", line))
+    return tokens

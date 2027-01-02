@@ -1,0 +1,6 @@
+LOW ALPHA available=10 threshold=10
+BETA: stock=5 reserved=0 available=5 threshold=5
+LOW ALPHA available=10 threshold=10
+LOW BETA available=5 threshold=5
+LOW NONE
+SUMMARY skus=3 stock=51 reserved=0 available=51

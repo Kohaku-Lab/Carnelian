@@ -1,0 +1,246 @@
+"""Directed weighted transit network route finder with closures and tie-breaking."""
+
+from std.collections import Heap
+from std.io import read_stdin
+
+
+class Edge:
+    weight: int
+    blocked: bool = False
+
+
+class TransitNetwork:
+    open_nodes: dict[str, bool] = {}
+    adj: dict[str, dict[str, Edge]] = {}
+
+    def is_open(self, node: str) -> bool:
+        state = self.open_nodes.get(node)
+        return state is not None and state
+
+    def add_edge(mutable self, src: str, dst: str, weight: int) -> str | None:
+        if weight < 0:
+            return "ERROR: negative weight"
+        if src not in self.open_nodes:
+            self.open_nodes[src] = True
+        if dst not in self.open_nodes:
+            self.open_nodes[dst] = True
+        out = self.adj.get(src)
+        if out is None:
+            fresh: dict[str, Edge] = {dst: Edge(weight, False)}
+            self.adj[src] = fresh
+        else:
+            out[dst] = Edge(weight, False)
+        return None
+
+    def set_node_open(mutable self, node: str, is_open: bool) -> str | None:
+        if node not in self.open_nodes:
+            return f"ERROR: unknown node {node}"
+        self.open_nodes[node] = is_open
+        return None
+
+    def set_edge_blocked(mutable self, src: str, dst: str, blocked: bool) -> str | None:
+        out = self.adj.get(src)
+        if out is None:
+            return f"ERROR: unknown edge {src} -> {dst}"
+        edge = out.get(dst)
+        if edge is None:
+            return f"ERROR: unknown edge {src} -> {dst}"
+        edge.blocked = blocked
+        return None
+
+    def backward_distances(self, dst: str) -> dict[str, int]:
+        rev: dict[str, list[tuple[str, int]]] = {}
+        for u, out in self.adj.items():
+            if not self.is_open(u):
+                continue
+            for v, edge in out.items():
+                if edge.blocked or not self.is_open(v):
+                    continue
+                rev.setdefault(v, []).append((u, edge.weight))
+
+        dist: dict[str, int] = {dst: 0}
+        heap = Heap[tuple[int, str]]()
+        heap.push((0, dst))
+        while True:
+            entry = heap.pop()
+            if entry is None:
+                break
+            cost, node = entry
+            best = dist.get(node)
+            if best is not None and cost > best:
+                continue
+            incoming = rev.get(node)
+            if incoming is None:
+                continue
+            for prev_node, weight in incoming:
+                new_cost = cost + weight
+                prev_best = dist.get(prev_node)
+                if prev_best is None or new_cost < prev_best:
+                    dist[prev_node] = new_cost
+                    heap.push((new_cost, prev_node))
+        return dist
+
+    def can_complete_zero_step(
+        self,
+        start: str,
+        dst: str,
+        rem: int,
+        visited: set[str],
+        dist_to_dst: dict[str, int],
+    ) -> bool:
+        stack: list[str] = [start]
+        seen: set[str] = {start}
+        while stack:
+            u = stack.pop()
+            if u == dst and rem == 0:
+                return True
+            out = self.adj.get(u)
+            if out is None:
+                continue
+            for nxt, edge in out.items():
+                if edge.blocked or not self.is_open(nxt):
+                    continue
+                d_nxt = dist_to_dst.get(nxt)
+                if d_nxt is None:
+                    continue
+                if edge.weight > 0:
+                    if edge.weight + d_nxt == rem:
+                        return True
+                else:
+                    if d_nxt == rem and nxt not in visited and nxt not in seen:
+                        seen.add(nxt)
+                        stack.append(nxt)
+        return False
+
+    def route(self, src: str, dst: str) -> str:
+        if src not in self.open_nodes:
+            return f"ERROR: unknown node {src}"
+        if dst not in self.open_nodes:
+            return f"ERROR: unknown node {dst}"
+        if not self.is_open(src) or not self.is_open(dst):
+            return f"NO ROUTE {src} -> {dst}"
+        if src == dst:
+            return f"ROUTE {src} -> {dst}: cost=0 path={src}"
+
+        dist_to_dst = self.backward_distances(dst)
+        total_cost = dist_to_dst.get(src)
+        if total_cost is None:
+            return f"NO ROUTE {src} -> {dst}"
+
+        path: list[str] = [src]
+        visited: set[str] = {src}
+        curr = src
+        rem = total_cost
+
+        while curr != dst:
+            out = self.adj.get(curr)
+            assert out is not None
+            candidates: list[tuple[str, int]] = []
+            for nxt, edge in out.items():
+                if edge.blocked or not self.is_open(nxt) or nxt in visited:
+                    continue
+                d_nxt = dist_to_dst.get(nxt)
+                if d_nxt is not None and edge.weight + d_nxt == rem:
+                    candidates.append((nxt, edge.weight))
+            candidates.sort(key=lambda item: item[0])
+
+            chosen_node = ""
+            chosen_weight = 0
+            found = False
+            for cand_node, cand_weight in candidates:
+                if cand_weight > 0 or self.can_complete_zero_step(
+                    cand_node, dst, rem, visited, dist_to_dst
+                ):
+                    chosen_node = cand_node
+                    chosen_weight = cand_weight
+                    found = True
+                    break
+            assert found
+            path.append(chosen_node)
+            visited.add(chosen_node)
+            curr = chosen_node
+            rem -= chosen_weight
+
+        joined = " -> ".join(path)
+        return f"ROUTE {src} -> {dst}: cost={total_cost} path={joined}"
+
+    def reachable(self, src: str, max_cost: int) -> str:
+        if src not in self.open_nodes:
+            return f"ERROR: unknown node {src}"
+        if max_cost < 0:
+            return "ERROR: negative budget"
+        if not self.is_open(src):
+            return f"REACHABLE {src} (<={max_cost}): NONE"
+
+        dist: dict[str, int] = {src: 0}
+        heap = Heap[tuple[int, str]]()
+        heap.push((0, src))
+        while True:
+            entry = heap.pop()
+            if entry is None:
+                break
+            cost, node = entry
+            best = dist.get(node)
+            if best is not None and cost > best:
+                continue
+            out = self.adj.get(node)
+            if out is None:
+                continue
+            for nxt, edge in out.items():
+                if edge.blocked or not self.is_open(nxt):
+                    continue
+                new_cost = cost + edge.weight
+                if new_cost > max_cost:
+                    continue
+                nxt_best = dist.get(nxt)
+                if nxt_best is None or new_cost < nxt_best:
+                    dist[nxt] = new_cost
+                    heap.push((new_cost, nxt))
+
+        found: list[tuple[int, str]] = []
+        for node, cost in dist.items():
+            if node != src and cost <= max_cost:
+                found.append((cost, node))
+        if not found:
+            return f"REACHABLE {src} (<={max_cost}): NONE"
+        found.sort(key=lambda item: (item[0], item[1]))
+        summary = ", ".join([f"{node}({cost})" for cost, node in found])
+        return f"REACHABLE {src} (<={max_cost}): {summary}"
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    network = TransitNetwork()
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        cmd = parts[0]
+        match cmd:
+            case "EDGE":
+                err = network.add_edge(parts[1], parts[2], int(parts[3]) or stop)
+                if err is not None:
+                    print(err)
+            case "CLOSE":
+                err = network.set_node_open(parts[1], False)
+                if err is not None:
+                    print(err)
+            case "OPEN":
+                err = network.set_node_open(parts[1], True)
+                if err is not None:
+                    print(err)
+            case "BLOCK":
+                err = network.set_edge_blocked(parts[1], parts[2], True)
+                if err is not None:
+                    print(err)
+            case "UNBLOCK":
+                err = network.set_edge_blocked(parts[1], parts[2], False)
+                if err is not None:
+                    print(err)
+            case "ROUTE":
+                print(network.route(parts[1], parts[2]))
+            case "REACHABLE":
+                print(network.reachable(parts[1], int(parts[2]) or stop))
+            case _:
+                assert False

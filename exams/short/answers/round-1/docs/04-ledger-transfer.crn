@@ -1,0 +1,262 @@
+"""Atomic multi-account ledger and transfer system."""
+
+from std.io import read_stdin
+
+
+class LedgerError(Exception):
+    error_name: str
+    detail: str
+
+
+class AccountError(LedgerError):
+    pass
+
+
+class DuplicateAccount(AccountError):
+    pass
+
+
+class AccountNotFound(AccountError):
+    pass
+
+
+class AccountFrozen(AccountError):
+    pass
+
+
+class TransactionError(LedgerError):
+    pass
+
+
+class InvalidAmount(TransactionError):
+    pass
+
+
+class LimitExceeded(TransactionError):
+    pass
+
+
+class InsufficientFunds(TransactionError):
+    pass
+
+
+class Account:
+    id: str
+    balance: int
+    limit: int
+    frozen: bool = False
+
+    def status_text(self) -> str:
+        return "frozen" if self.frozen else "active"
+
+
+def apply_mutation(mutable accounts: dict[str, Account], parts: list[str]) raise LedgerError:
+    cmd = parts[0]
+    if cmd == "OPEN":
+        acc_id = parts[1]
+        balance = int(parts[2]) or stop
+        limit = int(parts[3]) or stop
+        if acc_id in accounts:
+            raise DuplicateAccount("DuplicateAccount", f"account {acc_id} already exists")
+        if balance < 0:
+            raise InvalidAmount("InvalidAmount", "initial balance cannot be negative")
+        if limit <= 0:
+            raise InvalidAmount("InvalidAmount", "limit must be positive")
+        accounts[acc_id] = Account(acc_id, balance, limit)
+        return
+
+    if cmd == "FREEZE":
+        acc_id = parts[1]
+        acc = accounts.get(acc_id)
+        if acc is None:
+            raise AccountNotFound("AccountNotFound", f"account {acc_id} not found")
+        acc.frozen = True
+        return
+
+    if cmd == "UNFREEZE":
+        acc_id = parts[1]
+        acc = accounts.get(acc_id)
+        if acc is None:
+            raise AccountNotFound("AccountNotFound", f"account {acc_id} not found")
+        acc.frozen = False
+        return
+
+    if cmd == "DEPOSIT":
+        acc_id = parts[1]
+        amount = int(parts[2]) or stop
+        if amount <= 0:
+            raise InvalidAmount("InvalidAmount", "amount must be positive")
+        acc = accounts.get(acc_id)
+        if acc is None:
+            raise AccountNotFound("AccountNotFound", f"account {acc_id} not found")
+        if acc.frozen:
+            raise AccountFrozen("AccountFrozen", f"account {acc_id} is frozen")
+        acc.balance += amount
+        return
+
+    if cmd == "WITHDRAW":
+        acc_id = parts[1]
+        amount = int(parts[2]) or stop
+        if amount <= 0:
+            raise InvalidAmount("InvalidAmount", "amount must be positive")
+        acc = accounts.get(acc_id)
+        if acc is None:
+            raise AccountNotFound("AccountNotFound", f"account {acc_id} not found")
+        if acc.frozen:
+            raise AccountFrozen("AccountFrozen", f"account {acc_id} is frozen")
+        if amount > acc.limit:
+            raise LimitExceeded(
+                "LimitExceeded",
+                f"amount {amount} exceeds limit {acc.limit} for {acc_id}",
+            )
+        if amount > acc.balance:
+            raise InsufficientFunds(
+                "InsufficientFunds",
+                f"account {acc_id} has {acc.balance}, needs {amount}",
+            )
+        acc.balance -= amount
+        return
+
+    if cmd == "TRANSFER":
+        src_id = parts[1]
+        dst_id = parts[2]
+        amount = int(parts[3]) or stop
+        if amount <= 0:
+            raise InvalidAmount("InvalidAmount", "amount must be positive")
+        if src_id == dst_id:
+            raise InvalidAmount("InvalidAmount", "cannot transfer to same account")
+        src_acc = accounts.get(src_id)
+        if src_acc is None:
+            raise AccountNotFound("AccountNotFound", f"account {src_id} not found")
+        dst_acc = accounts.get(dst_id)
+        if dst_acc is None:
+            raise AccountNotFound("AccountNotFound", f"account {dst_id} not found")
+        if src_acc.frozen:
+            raise AccountFrozen("AccountFrozen", f"account {src_id} is frozen")
+        if dst_acc.frozen:
+            raise AccountFrozen("AccountFrozen", f"account {dst_id} is frozen")
+        if amount > src_acc.limit:
+            raise LimitExceeded(
+                "LimitExceeded",
+                f"amount {amount} exceeds limit {src_acc.limit} for {src_id}",
+            )
+        if amount > src_acc.balance:
+            raise InsufficientFunds(
+                "InsufficientFunds",
+                f"account {src_id} has {src_acc.balance}, needs {amount}",
+            )
+        src_acc.balance -= amount
+        dst_acc.balance += amount
+        return
+
+
+def query_balance(accounts: dict[str, Account], acc_id: str) -> str raise LedgerError:
+    acc = accounts.get(acc_id)
+    if acc is None:
+        raise AccountNotFound("AccountNotFound", f"account {acc_id} not found")
+    return f"BALANCE {acc.id}: {acc.balance} ({acc.status_text()})"
+
+
+def main():
+    text = read_stdin() or stop
+    accounts: dict[str, Account] = {}
+    account_errors = 0
+    transaction_errors = 0
+
+    in_batch = False
+    batch_id = ""
+    batch_step = 0
+    batch_failed = False
+    staging: dict[str, Account] = {}
+
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped == "" or stripped.startswith("#"):
+            continue
+        parts = line.split()
+        cmd = parts[0]
+
+        if in_batch:
+            if cmd == "COMMIT":
+                if not batch_failed:
+                    accounts = staging
+                    print(f"COMMIT {batch_id}: {batch_step} ops")
+                in_batch = False
+                batch_id = ""
+                batch_step = 0
+                batch_failed = False
+                staging = {}
+                continue
+
+            if batch_failed:
+                continue
+
+            batch_step += 1
+            try:
+                apply_mutation(staging, parts)
+            except AccountError as err:
+                account_errors += 1
+                batch_failed = True
+                print(
+                    f"ROLLBACK {batch_id} step {batch_step} "
+                    f"[AccountError/{err.error_name}]: {err.detail}"
+                )
+            except TransactionError as err:
+                transaction_errors += 1
+                batch_failed = True
+                print(
+                    f"ROLLBACK {batch_id} step {batch_step} "
+                    f"[TransactionError/{err.error_name}]: {err.detail}"
+                )
+            except LedgerError as err:
+                batch_failed = True
+                print(
+                    f"ROLLBACK {batch_id} step {batch_step} "
+                    f"[LedgerError/{err.error_name}]: {err.detail}"
+                )
+            continue
+
+        if cmd == "BEGIN":
+            in_batch = True
+            batch_id = parts[1]
+            batch_step = 0
+            batch_failed = False
+            staging = clone(accounts)
+            continue
+
+        if cmd == "REPORT":
+            for acc_id in sorted(list(accounts)):
+                acc = accounts[acc_id]
+                print(
+                    f"ACCOUNT {acc.id}: balance={acc.balance} "
+                    f"limit={acc.limit} status={acc.status_text()}"
+                )
+            print(
+                f"ERRORS AccountError={account_errors} "
+                f"TransactionError={transaction_errors}"
+            )
+            continue
+
+        if cmd == "BALANCE":
+            try:
+                print(query_balance(accounts, parts[1]))
+            except AccountError as err:
+                account_errors += 1
+                print(f"ERROR [AccountError/{err.error_name}]: {err.detail}")
+            except TransactionError as err:
+                transaction_errors += 1
+                print(f"ERROR [TransactionError/{err.error_name}]: {err.detail}")
+            except LedgerError as err:
+                print(f"ERROR [LedgerError/{err.error_name}]: {err.detail}")
+            continue
+
+        try:
+            apply_mutation(accounts, parts)
+        except AccountError as err:
+            account_errors += 1
+            print(f"ERROR [AccountError/{err.error_name}]: {err.detail}")
+        except TransactionError as err:
+            transaction_errors += 1
+            print(f"ERROR [TransactionError/{err.error_name}]: {err.detail}")
+        except LedgerError as err:
+            print(f"ERROR [LedgerError/{err.error_name}]: {err.detail}")

@@ -1,0 +1,155 @@
+"""Core data types, enums, and configuration for logpulse."""
+
+
+class UsageError(Exception):
+    """Invalid CLI arguments or option values (exit code 2)."""
+
+    pass
+
+
+class InputError(Exception):
+    """Missing or unreadable input path (exit code 1)."""
+
+    pass
+
+
+class StrictError(Exception):
+    """Malformed lines found under --strict mode (exit code 3)."""
+
+    pass
+
+
+enum Level:
+    Debug
+    Info
+    Warn
+    Error
+
+
+def parse_level(text: str) -> Level | None:
+    return match text:
+        case "DEBUG": Level.Debug
+        case "INFO": Level.Info
+        case "WARN": Level.Warn
+        case "ERROR": Level.Error
+        case _: None
+
+
+def level_rank(level: Level) -> int:
+    return match level:
+        case Level.Debug: 0
+        case Level.Info: 1
+        case Level.Warn: 2
+        case Level.Error: 3
+
+
+def level_name(level: Level) -> str:
+    return match level:
+        case Level.Debug: "DEBUG"
+        case Level.Info: "INFO"
+        case Level.Warn: "WARN"
+        case Level.Error: "ERROR"
+
+
+enum OutputFormat:
+    Text
+    Json
+
+
+def parse_output_format(text: str) -> OutputFormat | None:
+    return match text:
+        case "text": OutputFormat.Text
+        case "json": OutputFormat.Json
+        case _: None
+
+
+enum BucketSize:
+    Minute
+    Hour
+    Day
+
+
+def parse_bucket_size(text: str) -> BucketSize | None:
+    return match text:
+        case "minute": BucketSize.Minute
+        case "hour": BucketSize.Hour
+        case "day": BucketSize.Day
+        case _: None
+
+
+def bucket_name(size: BucketSize) -> str:
+    return match size:
+        case BucketSize.Minute: "minute"
+        case BucketSize.Hour: "hour"
+        case BucketSize.Day: "day"
+
+
+def bucket_key(ts_str: str, size: BucketSize) -> str:
+    return match size:
+        case BucketSize.Minute: ts_str[:16] + ":00Z"
+        case BucketSize.Hour: ts_str[:13] + ":00:00Z"
+        case BucketSize.Day: ts_str[:10]
+
+
+enum Command:
+    Summary
+    Errors(top: int)
+    Timeline(bucket: BucketSize)
+    Search(pattern: str, user: str | None, limit: int)
+
+
+class Filters:
+    since_ms: int | None
+    until_ms: int | None
+    services: set[str]
+    min_level: Level
+
+    def matches(self, record: LogRecord) -> bool:
+        if level_rank(record.level) < level_rank(self.min_level):
+            return False
+        since = self.since_ms
+        if since is not None and record.ts_ms < since:
+            return False
+        until = self.until_ms
+        if until is not None and record.ts_ms > until:
+            return False
+        if self.services and record.service not in self.services:
+            return False
+        return True
+
+
+class Config:
+    command: Command
+    output_format: OutputFormat
+    filters: Filters
+    strict: bool
+    paths: list[str]
+
+
+class LogRecord:
+    ts_ms: int
+    ts_str: str
+    level: Level
+    service: str
+    req: str
+    user: str
+    status: int
+    latency_ms: int
+    msg: str
+    source_line: int
+    file_index: int
+
+
+class ScanResult:
+    files_scanned: int = 0
+    valid_lines: int = 0
+    malformed_lines: int = 0
+    first_malformed_path: str | None = None
+    first_malformed_line: int = 0
+    records: list[LogRecord] = []
+
+    def record_malformed(mutable self, path: str, line_num: int):
+        self.malformed_lines += 1
+        if self.first_malformed_path is None:
+            self.first_malformed_path = path
+            self.first_malformed_line = line_num

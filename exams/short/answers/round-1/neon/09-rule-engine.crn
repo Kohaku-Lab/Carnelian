@@ -1,0 +1,306 @@
+"""Dynamic event rule engine with priority evaluation and hit tracking."""
+
+from std.io import read_stdin
+
+
+class EngineError(Exception):
+    detail: str
+
+    def __str__(self) -> str:
+        return self.detail
+
+
+enum Condition:
+    Gt(field: str, target: int)
+    Ge(field: str, target: int)
+    Lt(field: str, target: int)
+    Le(field: str, target: int)
+    Eq(field: str, target: str)
+    Ne(field: str, target: str)
+    Contains(field: str, target: str)
+    Prefix(field: str, target: str)
+
+
+enum Action:
+    Alert(rule_name: str, label: str)
+    Tag(tag: str)
+    Score(delta: int)
+
+
+class Rule:
+    name: str
+    priority: int
+    order: int
+    event_type: str
+    condition: Condition
+    action: Action
+    enabled: bool = True
+    hits: int = 0
+
+
+class EventOutcome:
+    score: int
+    tags: set[str]
+    alerts: list[str]
+
+
+def is_ascii_digit(ch: str) -> bool:
+    return ch >= "0" and ch <= "9"
+
+
+def try_parse_int(text: str) -> int | None:
+    chars = list(text)
+    if not chars:
+        return None
+    start = 0
+    if chars[0] == "-" or chars[0] == "+":
+        if len(chars) == 1:
+            return None
+        start = 1
+    for i in range(start, len(chars)):
+        if not is_ascii_digit(chars[i]):
+            return None
+    try:
+        return int(text)
+    except ParseError:
+        return None
+
+
+def parse_int_or_err(text: str) -> int raise EngineError:
+    val = try_parse_int(text)
+    if val is None:
+        raise EngineError("invalid integer")
+    return val
+
+
+def eval_condition(cond: Condition, fields: dict[str, str]) -> bool:
+    match cond:
+        case Condition.Gt(field, target):
+            raw = fields.get(field)
+            if raw is None:
+                return False
+            num = try_parse_int(raw)
+            if num is None:
+                return False
+            return num > target
+        case Condition.Ge(field, target):
+            raw = fields.get(field)
+            if raw is None:
+                return False
+            num = try_parse_int(raw)
+            if num is None:
+                return False
+            return num >= target
+        case Condition.Lt(field, target):
+            raw = fields.get(field)
+            if raw is None:
+                return False
+            num = try_parse_int(raw)
+            if num is None:
+                return False
+            return num < target
+        case Condition.Le(field, target):
+            raw = fields.get(field)
+            if raw is None:
+                return False
+            num = try_parse_int(raw)
+            if num is None:
+                return False
+            return num <= target
+        case Condition.Eq(field, target):
+            raw = fields.get(field)
+            if raw is None:
+                return False
+            return raw == target
+        case Condition.Ne(field, target):
+            raw = fields.get(field)
+            if raw is None:
+                return False
+            return raw != target
+        case Condition.Contains(field, target):
+            raw = fields.get(field)
+            if raw is None:
+                return False
+            return raw.find(target) >= 0
+        case Condition.Prefix(field, target):
+            raw = fields.get(field)
+            if raw is None:
+                return False
+            return raw.startswith(target)
+
+
+def apply_action(action: Action, mutable outcome: EventOutcome):
+    match action:
+        case Action.Alert(rule_name, label):
+            outcome.alerts.append(f"{rule_name}:{label}")
+        case Action.Tag(tag):
+            outcome.tags.add(tag)
+        case Action.Score(delta):
+            outcome.score += delta
+
+
+def build_condition(field: str, op: str, raw_val: str) -> Condition raise EngineError:
+    match op:
+        case ">":
+            num = parse_int_or_err(raw_val) or raise
+            return Condition.Gt(field, num)
+        case ">=":
+            num = parse_int_or_err(raw_val) or raise
+            return Condition.Ge(field, num)
+        case "<":
+            num = parse_int_or_err(raw_val) or raise
+            return Condition.Lt(field, num)
+        case "<=":
+            num = parse_int_or_err(raw_val) or raise
+            return Condition.Le(field, num)
+        case "==":
+            return Condition.Eq(field, raw_val)
+        case "!=":
+            return Condition.Ne(field, raw_val)
+        case "contains":
+            return Condition.Contains(field, raw_val)
+        case "prefix":
+            return Condition.Prefix(field, raw_val)
+        case _:
+            raise EngineError(f"invalid operator {op}")
+
+
+def build_action(rule_name: str, action_kind: str, arg: str) -> Action raise EngineError:
+    match action_kind:
+        case "ALERT":
+            return Action.Alert(rule_name, arg)
+        case "TAG":
+            return Action.Tag(arg)
+        case "SCORE":
+            delta = parse_int_or_err(arg) or raise
+            return Action.Score(delta)
+        case _:
+            raise EngineError(f"invalid action {action_kind}")
+
+
+class RuleEngine:
+    rules: dict[str, Rule] = {}
+    next_order: int = 0
+
+    def add_rule(mutable self, tokens: list[str]) raise EngineError:
+        if len(tokens) != 11 or tokens[4] != "WHEN" or tokens[8] != "THEN":
+            raise EngineError("invalid syntax")
+        name = tokens[1]
+        if name in self.rules:
+            raise EngineError(f"duplicate rule {name}")
+        priority = parse_int_or_err(tokens[2]) or raise
+        event_type = tokens[3]
+        condition = build_condition(tokens[5], tokens[6], tokens[7]) or raise
+        action = build_action(name, tokens[9], tokens[10]) or raise
+        order = self.next_order
+        self.next_order += 1
+        self.rules[name] = Rule(name, priority, order, event_type, condition, action, True, 0)
+
+    def set_enabled(mutable self, tokens: list[str], enabled: bool) raise EngineError:
+        if len(tokens) != 2:
+            raise EngineError("invalid syntax")
+        name = tokens[1]
+        rule = self.rules.get(name)
+        if rule is None:
+            raise EngineError(f"unknown rule {name}")
+        rule.enabled = enabled
+
+    def remove_rule(mutable self, tokens: list[str]) raise EngineError:
+        if len(tokens) != 2:
+            raise EngineError("invalid syntax")
+        name = tokens[1]
+        if name not in self.rules:
+            raise EngineError(f"unknown rule {name}")
+        kept: dict[str, Rule] = {}
+        for k, v in self.rules.items():
+            if k != name:
+                kept[k] = v
+        self.rules = kept
+
+    def handle_event(mutable self, tokens: list[str]) -> str raise EngineError:
+        if len(tokens) < 3:
+            raise EngineError("invalid syntax")
+        event_id = tokens[1]
+        event_type = tokens[2]
+        fields: dict[str, str] = {}
+        for i in range(3, len(tokens)):
+            tok = tokens[i]
+            key, eq, val = tok.partition("=")
+            if eq == "" or key == "":
+                raise EngineError(f"invalid field {tok}")
+            fields[key] = val
+
+        candidates: list[Rule] = [
+            rule
+            for rule in self.rules.values()
+            if rule.enabled and (rule.event_type == "*" or rule.event_type == event_type)
+        ]
+        ordered = sorted(candidates, key=lambda r: (r.priority, r.order))
+
+        init_tags: set[str] = set()
+        init_alerts: list[str] = []
+        outcome = EventOutcome(0, init_tags, init_alerts)
+        for rule in ordered:
+            if eval_condition(rule.condition, fields):
+                rule.hits += 1
+                apply_action(rule.action, outcome)
+
+        sorted_tags = sorted(list(outcome.tags))
+        tags_str = ",".join(sorted_tags)
+        alerts_str = ",".join(outcome.alerts)
+        return f"EVENT {event_id} score={outcome.score} tags=[{tags_str}] alerts=[{alerts_str}]"
+
+    def stats_lines(self, tokens: list[str]) -> list[str] raise EngineError:
+        if len(tokens) != 1:
+            raise EngineError("invalid syntax")
+        if not self.rules:
+            return ["STATS NONE"]
+        ordered = sorted(list(self.rules.values()), key=lambda r: r.order)
+        lines: list[str] = []
+        for rule in ordered:
+            flag = "true" if rule.enabled else "false"
+            lines.append(f"RULE {rule.name} enabled={flag} hits={rule.hits}")
+        return lines
+
+
+def execute_line(mutable engine: RuleEngine, tokens: list[str]) -> list[str] raise EngineError:
+    cmd = tokens[0]
+    match cmd:
+        case "RULE":
+            engine.add_rule(tokens) or raise
+            return []
+        case "DISABLE":
+            engine.set_enabled(tokens, False) or raise
+            return []
+        case "ENABLE":
+            engine.set_enabled(tokens, True) or raise
+            return []
+        case "REMOVE":
+            engine.remove_rule(tokens) or raise
+            return []
+        case "EVENT":
+            line = engine.handle_event(tokens) or raise
+            return [line]
+        case "STATS":
+            return engine.stats_lines(tokens) or raise
+        case _:
+            raise EngineError(f"unknown command {cmd}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    engine = RuleEngine()
+    for line_no, raw_line in enumerate(text.splitlines(), start=1):
+        trimmed = raw_line.strip()
+        if not trimmed or trimmed.startswith("#"):
+            continue
+        tokens = raw_line.split()
+        if not tokens:
+            continue
+        try:
+            output = execute_line(engine, tokens)
+        except EngineError as err:
+            print(f"ERROR line {line_no}: {str(err)}")
+            continue
+        for out_line in output:
+            print(out_line)

@@ -1,0 +1,17 @@
+ERROR line 2: duplicate sku WIDGET
+ERROR line 3: invalid quantity
+ERROR line 4: invalid quantity
+ERROR line 5: invalid integer
+ERROR line 6: invalid arguments for ADD
+ERROR line 7: invalid quantity
+ERROR line 8: invalid quantity
+ERROR line 9: invalid integer
+ERROR line 10: unknown sku MISSING
+ERROR line 11: insufficient available for WIDGET
+ERROR line 13: insufficient reserved for WIDGET
+ERROR line 14: insufficient reserved for WIDGET
+ERROR line 16: unknown sku MISSING
+ERROR line 17: unknown command DELETE
+ERROR line 18: invalid arguments for LOW
+WIDGET: stock=6 reserved=2 available=4 threshold=5
+SUMMARY skus=1 stock=6 reserved=2 available=4

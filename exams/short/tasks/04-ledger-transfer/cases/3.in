@@ -1,0 +1,12 @@
+OPEN vault 0 100
+BEGIN empty-batch
+COMMIT
+DEPOSIT vault 100
+OPEN sink 0 50
+TRANSFER vault sink 100
+BALANCE vault
+BALANCE sink
+FREEZE sink
+UNFREEZE sink
+WITHDRAW sink 50
+REPORT

@@ -34,6 +34,7 @@ flowchart LR
 | call Carnelian from Node.js, a browser or C | [Other languages](rust/other-languages.md) |
 | call a Rust crate | [Rust crates](rust/crates.md), and [when a crate does not fit](rust/when-stuck.md) |
 | read JSON, call a web API or use SQLite | [The standard library](library/README.md) |
+| let an AI write Carnelian | [For AI agents](agents.md), one page for it to read |
 | see whole programs | [Examples](../examples/README.md) |
 | know the exact syntax | [Grammar](language/grammar.md) |
 | change the compiler | [Contributing](../CONTRIBUTING.md), then [inside the compiler](internals/README.md) |
