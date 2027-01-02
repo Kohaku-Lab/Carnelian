@@ -30,7 +30,7 @@ impl Checker {
             Called { path: RustName::Future, name: "await", of: Some(of), known: Chosen::new() };
         let written = Written { call: inner, args: &[], brackets: None, wanted };
         let before = self.awaiting.replace(inner.span);
-        let made = self.ordinary_call(called, &wait_signature(output), written);
+        let made = self.ordinary_call(called, &wait_signature(output), written, None);
         self.awaiting = before;
         made
     }

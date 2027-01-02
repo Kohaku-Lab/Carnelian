@@ -74,11 +74,11 @@ impl Checker {
                 known.map_or(shape.clone(), |(_, shape)| shape.clone())
             }
 
-            Shape::OpenRef(name)
-                if chosen.get(name) == Some(&Type::Str) && is_unsized(signature, name) =>
-            {
-                Shape::Text
-            }
+            Shape::OpenRef(name) if is_unsized(signature, name) => match chosen.get(name) {
+                Some(Type::Str) => Shape::Text,
+                Some(Type::Bytes) => Shape::Bytes,
+                _ => with_types(shape, chosen),
+            },
             shape => with_types(shape, chosen),
         });
         let shapes: Vec<_> = shapes.collect();

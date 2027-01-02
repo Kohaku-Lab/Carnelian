@@ -148,9 +148,8 @@ impl Plain<'_> {
             }
         }
 
-        let snapshot = matches!(shape, Shape::TypeRef(..))
-            && ty.foreign().is_some_and(|one| one.is_clone && !one.borrows);
-        if (matches!(ty, Type::Str | Type::Bytes) || matches!(shape, Shape::Items(_)) || snapshot)
+        let detached = ty.foreign().map_or_else(|| !ty.can_change(), |t| t.is_clone && !t.borrows);
+        if (detached || matches!(shape, Shape::Items(_)))
             && borrowed(shape, ty)
             && !matches!(self.comes, From::Inside(_))
         {
@@ -206,7 +205,7 @@ impl Plain<'_> {
         }
         match from_rust(shape) {
             Conversion::Rust(rust) | Conversion::Slice { rust, .. } => self.converted(rust, value),
-            Conversion::Reference(inner) if ty.is_plain() => {
+            Conversion::Reference(inner) if ty.is_plain() || inner.converted() => {
                 self.incoming(inner, ty, value.deref())
             }
             Conversion::Reference(_) | Conversion::Iterator(_) => value,
@@ -264,7 +263,7 @@ impl Plain<'_> {
 /// Whether the converted value is still a reference rather than data containing references.
 fn borrowed(shape: &Shape, ty: &Type) -> bool {
     match shape {
-        Shape::Seen(_) => !ty.is_plain(),
+        Shape::Seen(inner) => !ty.is_plain() && !inner.converted(),
         Shape::Text
         | Shape::Bytes
         | Shape::TypeRef(..)

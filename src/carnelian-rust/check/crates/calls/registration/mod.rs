@@ -33,6 +33,6 @@ impl Checker {
         if let Some(checked) = self.handler_call(&called, signature, written) {
             return checked;
         }
-        self.ordinary_call(called, signature, written)
+        self.ordinary_call(called, signature, written, None)
     }
 }

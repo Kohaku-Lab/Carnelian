@@ -45,6 +45,34 @@ impl Evidence<'_> {
 }
 
 impl Checker {
+    /// An untyped integer literal can take the unique Rust width allowed by its bound.
+    fn integer_input(&self, sig: &Signature, known: &mut Chosen, written: Written) {
+        let [(param, Shape::Open(id))] = sig.params.as_slice() else { return };
+        let [arg] = written.args else { return };
+        if known.contains_key(id)
+            || written.brackets.is_some()
+            || arg.name.as_ref().is_some_and(|n| n.text != *param)
+        {
+            return;
+        }
+        let literal = match &arg.value.kind {
+            tree::ExprKind::Unary(tree::Unary::Negative, inner) => &inner.kind,
+            kind => kind,
+        };
+
+        let Some(bound) = sig.open.iter().find(|one| one.name == *id) else { return };
+        let default = self.numbers.integer();
+        if !matches!(literal, tree::ExprKind::Int(_))
+            || self.given_as(&default, &bound.traits).is_some()
+        {
+            return;
+        }
+        let Some(Shape::Int(width)) = self.given_as(&Type::Int, &bound.traits) else { return };
+        if let Some(size) = crate::types::Size::named(&width) {
+            known.insert(id.clone(), Type::Sized(size));
+        }
+    }
+
     /// The first argument determines the projected types before the callback bodies are checked.
     pub(in crate::check::crates) fn project_inputs(
         &self,
@@ -52,6 +80,7 @@ impl Checker {
         known: &mut Chosen,
         written: Written,
     ) -> Result<(), String> {
+        self.integer_input(sig, known, written);
         let Some(owner) =
             sig.open.iter().find(|p| p.equalities.iter().any(|eq| projected(&eq.shape)))
         else {

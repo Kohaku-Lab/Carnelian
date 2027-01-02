@@ -4,10 +4,12 @@
 //! says how it is made.
 
 mod callbacks;
+mod indexing;
 mod primitives;
 mod reader;
 mod writer;
 
+pub(super) use indexing::standard;
 pub use primitives::{primitive, PointerBytes, Primitive};
 pub use reader::read;
 pub use writer::write;

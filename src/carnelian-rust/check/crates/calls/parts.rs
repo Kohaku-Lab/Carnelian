@@ -1,9 +1,10 @@
 //! Indexed values and borrowed parts of Rust objects.
 
 use crate::check::checker::Checker;
-use crate::check::crates::traits::{fits, with_types, DEEP};
+use crate::check::crates::calls::{Called, Written};
+use crate::check::crates::traits::{fits, shape_of, DEEP};
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::imports::{Receiver, Shape};
+use crate::imports::{Impl, Receiver, Shape, Signature};
 use crate::program::{Expr, ExprKind, RustCall, RustName};
 use crate::syntax::tree;
 use crate::types::{Chosen, Type};
@@ -12,107 +13,120 @@ use crate::types::{Chosen, Type};
 const INDEX: &str = "std::ops::Index";
 
 impl Checker {
-    /// Whether a foreign subscript returned a detached value rather than a writable place.
+    /// Whether a subscript calls the shared indexing trait rather than naming a writable place.
     pub fn read_only_index(call: &RustCall) -> bool {
         matches!(&call.name,RustName::OfTrait(path,method) if path==INDEX && method=="index")
     }
 
-    /// A foreign index operation reads a copyable value or an independent string.
+    /// A Rust subscript calls `Index::index` with one positional argument.
     pub fn foreign_index(&mut self, of: Expr, at: &tree::Expr) -> (ExprKind, Type) {
-        let key = self.value(at);
-        if key.ty == Type::Broken {
-            return self.broken();
+        let mut options = Vec::new();
+        let rules = self.all_apis().flat_map(|api| &api.impls);
+        for rule in rules.filter(|rule| rule.of == INDEX) {
+            if let Some(option) = self.index_method(rule, &of.ty) {
+                if !options.contains(&option) {
+                    options.push(option);
+                }
+            }
         }
-        if of.ty.foreign().is_some_and(|one| one.borrows && !one.is_clone) {
-            let message =
-                format!("this {} is borrowed and cannot be copied before reading the key", of.ty);
-            self.wrong_type(of.span, message, "use the original object", "owner[key]".into());
-            return self.broken();
-        }
 
-        let Some((input, output)) = self.index_shapes(&of.ty, &key.ty) else {
-            let message = format!("cannot read an item of {} using {} as the key", of.ty, key.ty);
-            self.wrong(Kind::Type, at.span, message);
-            return self.broken();
-        };
-
-        let (gives, ty) = match output {
-            Shape::OwnText => (Shape::Text, Type::Str),
-            Shape::Int(_) => (Shape::Seen(Box::new(output)), Type::Int),
-            Shape::Float => (Shape::Seen(Box::new(output)), Type::Float),
-            Shape::Bool => (Shape::Seen(Box::new(output)), Type::Bool),
-
-            _ => {
-                self.wrong(
-                    Kind::Type,
-                    at.span,
-                    "this indexed value cannot be copied; read it in a Rust function",
-                );
+        let mut checked = None;
+        if options.len() != 1 {
+            let (ty, input) = self.index_input(at);
+            if ty == Type::Broken {
                 return self.broken();
             }
-        };
 
-        self.read_index(of, key, input, gives, ty)
+            self.pick_index(&mut options, &ty);
+            if options.len() != 1 {
+                let message = format!("cannot read an item of {} using {ty} as the key", of.ty);
+                self.wrong(Kind::Type, at.span, message);
+                return self.broken();
+            }
+            checked = input;
+        }
+
+        let (signature, known) = options.remove(0);
+        let path = RustName::OfTrait(INDEX.into(), "index".into());
+        let called = Called { name: "index", of: Some(of), known, path };
+        let args = [tree::Arg { name: None, value: at.clone() }];
+        let written = Written { args: &args, brackets: None, wanted: None, call: at };
+        self.ordinary_call(called, &Ok(signature), written, checked)
     }
 
-    /// A shared trait operation whose result is copied before the next expression.
-    fn read_index(
-        &self,
-        of: Expr,
-        key: Expr,
-        input: Shape,
-        gives: Shape,
-        ty: Type,
-    ) -> (ExprKind, Type) {
-        let call = RustCall {
-            name: RustName::OfTrait(INDEX.into(), "index".into()),
-            receiver: Some(Receiver::Looks),
-            of: Some(of),
-            args: vec![key],
-            takes: vec![input],
-            gives,
-            raises: false,
-            types: vec![],
-
-            looks_into: vec![],
-            temporary: None,
-            borrows: vec![],
-            is_async: false,
-            must_use: None,
-        };
-        (ExprKind::Rust(Box::new(call)), ty)
-    }
-
-    /// A unique Index implementation for the actual receiver and key type.
-    fn index_shapes(&self, of: &Type, key: &Type) -> Option<(Shape, Shape)> {
-        if !self.has_copy(key) {
+    /// The shared method described by an implementation of `Index<Key, Output = Item>`.
+    fn index_method(&self, rule: &Impl, of: &Type) -> Option<(Signature, Chosen)> {
+        let mut known = Chosen::new();
+        if !fits(&rule.target, of, &mut known) {
             return None;
         }
-        let mut found = None;
-        for rule in self.all_apis().flat_map(|api| &api.impls).filter(|r| r.of == INDEX) {
-            let mut choices = Chosen::new();
-            if !fits(&rule.target, of, &mut choices)
-                || self.resolve_bounds(&rule.open, &mut choices, DEEP).is_err()
-                || !self.meets(&rule.open, &choices, DEEP)
-            {
-                continue;
-            }
+        let key = rule.item.clone()?;
+        let output = rule.associated.get("Output")?.clone();
+        let lent = output.clone().lent()?;
+        let gives = if lent.is_reference() { lent } else { Shape::Seen(Box::new(output)) };
 
-            let Some(input) = &rule.item else { continue };
-            let input = with_types(input, &choices);
-            if input.has(&|part| matches!(part, Shape::Open(_))) || !fits(&input, key, &mut choices)
-            {
-                continue;
-            }
+        let mut method = Signature::direct(Some(Receiver::Looks), gives);
+        method.params.push(("key".into(), key));
+        method.open = rule.open.clone();
+        method.lends_itself = self.type_of_shape(&method.gives, &known)?.foreign().is_some();
+        let bounds: Vec<_> =
+            method.open.iter().filter(|one| known.contains_key(&one.name)).cloned().collect();
+        self.resolve_bounds(&bounds, &mut known, DEEP).ok()?;
+        self.meets(&bounds, &known, DEEP).then_some((method, known))
+    }
 
-            let output = with_types(rule.associated.get("Output")?, &choices);
-            let types = (input, output);
-            if found.as_ref().is_some_and(|other| other != &types) {
-                return None;
+    /// A literal supplies its numeric kind for selection and takes its width from the method.
+    fn index_input(&mut self, at: &tree::Expr) -> (Type, Option<Expr>) {
+        let literal = match &at.kind {
+            tree::ExprKind::Unary(tree::Unary::Negative, inner) => &inner.kind,
+            kind => kind,
+        };
+
+        match literal {
+            tree::ExprKind::Int(_) => (self.numbers.integer(), None),
+            tree::ExprKind::Float(_) => (self.numbers.floating(), None),
+            _ => {
+                let key = self.value(at);
+                (key.ty.clone(), Some(crate::check::values::widened(key)))
             }
-            found = Some(types);
         }
-        found
+    }
+
+    /// An overloaded index prefers the exact Rust key over an argument conversion.
+    fn pick_index(&self, options: &mut Vec<(Signature, Chosen)>, key: &Type) {
+        let exact = shape_of(key);
+        if options.iter().any(|(sig, _)| sig.params[0].1 == exact) {
+            options.retain(|(sig, _)| sig.params[0].1 == exact);
+        } else {
+            let key = key.widened();
+            options.retain(|(sig, known)| {
+                let wanted = self.type_of_shape(&sig.params[0].1, known);
+                wanted.is_some_and(|ty| ty.takes(key) || ty.is_number() && key.is_number())
+            });
+        }
+    }
+
+    /// A call on a borrowed value leaves its source in place while evaluating arguments.
+    pub(in crate::check::crates) fn check_borrowed_receiver(&mut self, call: &RustCall) {
+        let Some(of) = &call.of else { return };
+        if call.receiver != Some(Receiver::Looks)
+            || call.args.is_empty()
+            || !of.ty.foreign().is_some_and(|t| t.borrows)
+        {
+            return;
+        }
+
+        let owners = self.owners(of);
+        let changes = |place: &Expr| {
+            of.is_touched_by(place) || place.root().is_some_and(|var| owners.contains(&var))
+        };
+        for arg in &call.args {
+            if arg.changed_places().into_iter().any(changes) {
+                let why = "this changes the object while it is borrowed for this call";
+                let wrong = Diagnostic::new(Kind::Type, arg.span, why);
+                self.found.push(wrong.or("do the change before borrowing", "first = ..."));
+            }
+        }
     }
 
     /// Checks that a line does nothing with such a part but call its methods. `value` is what the line does, or

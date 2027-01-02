@@ -113,6 +113,7 @@ impl Checker {
             return;
         }
 
+        self.check_borrowed_receiver(call);
         self.check_transfers(call, span.end);
         for (shape, arg) in call.takes.iter().zip(&call.args) {
             if matches!(shape, Shape::OpenMut(_)) && !arg.ty.can_change() && arg.ty != Type::Broken

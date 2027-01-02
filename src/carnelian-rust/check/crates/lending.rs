@@ -250,12 +250,14 @@ impl Checker {
 
     /// Checks a value that a function gives back. One that nobody can copy has to be its own.
     pub fn hands_back(&mut self, value: &Expr) {
-        let Some(name) = self.never_copied(&value.ty) else {
-            return;
-        };
-        let Some(root) = value.root().filter(|_| value.is_place()) else {
-            return;
-        };
+        let Some(name) = self.never_copied(&value.ty) else { return };
+        if value.ty.foreign().is_some_and(|t| t.borrows)
+            && !self.gives.foreign().is_some_and(|t| t.borrows)
+        {
+            return self.ends_here(&name, value.span);
+        }
+
+        let Some(root) = value.root().filter(|_| value.is_place()) else { return };
         self.handed_on.insert(value.span.start);
         if !self.is_own_name(value, root) {
             return self.not_its_own(&name, value.span);

@@ -14,12 +14,13 @@ use crate::syntax::{tree, write_value};
 use crate::types::{Chosen, Foreign, Type};
 
 impl Checker {
-    /// A call that converts the parameters and result using the crate signature.
+    /// A crate call, possibly with an input already checked to select its signature.
     pub(super) fn ordinary_call(
         &mut self,
         mut called: Called,
         signature: &Callable,
         written: Written,
+        checked: Option<Expr>,
     ) -> (ExprKind, Type) {
         let (signature, head) = match self.call_head(&mut called, signature, written) {
             Ok(made) => made,
@@ -32,12 +33,13 @@ impl Checker {
         };
 
         let span = written.call.span;
-        let choice = self.rust_choice(&called, &signature, &head, written);
+        let mut choice = self.rust_choice(&called, &signature, &head, written);
+        choice.input = checked.map(Box::new);
         let key = (None, called.name.to_owned());
-        let Given { args, waiting, head: chosen, types, .. } =
-            self.arguments(&key, &head, choice, written.args, span);
-        let names = head.generics.iter().map(|one| one.name.clone());
-        let mut known = unmarked(&names.zip(types).collect());
+        let given = self.arguments(&key, &head, choice, written.args, span);
+        let Given { args, waiting, head: chosen, types, .. } = given;
+        let mut known =
+            unmarked(&head.generics.iter().map(|p| p.name.clone()).zip(types).collect());
         known.extend(called.known.clone());
 
         let takes = self.shapes_given(&signature, &known, &args, called.name, span);
@@ -109,18 +111,16 @@ impl Checker {
         called: &Called,
         args: &[Expr],
     ) -> (Vec<crate::program::VarId>, Option<Span>) {
-        if sig.raises.is_none() && snapshot(sig, ty) {
-            return (Vec::new(), None);
-        }
-        if ty.foreign_in(|one| one.borrows).is_some() || sig.lends_itself || !sig.lends.is_empty() {
+        let borrowed =
+            sig.lends_itself || !sig.lends.is_empty() || ty.foreign_in(|one| one.borrows).is_some();
+        if borrowed && (sig.raises.is_some() || !snapshot(sig, ty)) {
             self.looked_into(sig, called.of.as_ref(), args)
         } else {
             (Vec::new(), None)
         }
     }
 
-    /// The open types of a call, as far as the brackets and the result tell them. In the brackets stand those
-    /// that no argument tells.
+    /// The open types inferred from explicit type arguments and the expected result.
     fn rust_choice(
         &mut self,
         called: &Called,

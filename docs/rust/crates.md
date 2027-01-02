@@ -91,6 +91,14 @@ A `regex::Match` refers to the searched text. Keep that text in scope while usin
 gives text you can return or store. Rust's `found.start()` counts UTF-8 bytes; Carnelian string indexes count
 characters. For matches with character offsets, use [std.regex](../library/text.md#stdregex).
 
+Read a value that implements Rust's `Index` with `object[key]`. For example, inside
+`for hit in mark.captures_iter(text):`, `hit[1]` gives the first capture and `hit["name"]`
+gives the capture named `name`. Use `hit.get(1)` if that capture might be absent.
+
+Indexing reads the object once, then the key once, just like a method taking `&self`.
+The object need not be copyable. If computing the key changes the object you borrowed,
+compute the key before taking the borrow. You cannot assign to an indexed Rust value.
+
 Use `for id in group.get_args():` for an `impl Iterator` result. A value implementing
 `IntoIterator` also works directly in a loop. For fallible items, `for entry in WalkDir(".") or stop:`
 checks each result before the loop body. `for row in reader.records() or raise:` reads one CSV
