@@ -72,7 +72,7 @@ pub type StateRef = crn::Ref<State>;
 
 impl State {
     pub fn new(value: i64, port: u16) -> Self {
-        let step: i8 = crn::fit::<i8>(3, 29);
+        let step: i8 = state_default_step();
         let mut limit: Option<u64> = None;
         let bits: u64 = crn::fit::<u64>(value, 35);
         let ratio: f32 = crn::fit_float(1.5, 36);
@@ -133,6 +133,10 @@ pub fn room_for(count: u64, small: u8, below: i32) -> String {
         return "all".to_owned();
     }
     (if 300 != small as i64 { "more" } else { "never" }).to_owned()
+}
+
+pub fn state_default_step() -> i8 {
+    crn::fit::<i8>(3, 29)
 }
 
 mod crn {
