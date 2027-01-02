@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use crate::form::cases::with_word;
 use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::types::rust::{places, words};
 
 /// Lets something change every block, the ones below it first. The value at the end of one is its last line.
 pub fn each_block(lines: &mut Vec<Stmt>, change: &mut dyn FnMut(&mut Vec<Stmt>)) {
@@ -51,11 +52,15 @@ pub fn given(lines: &mut Vec<Stmt>) -> HashSet<String> {
                     found.insert(name.clone());
                 }
 
-                StmtKind::For { pattern, .. } => found.extend(words(pattern)),
+                StmtKind::For { pattern, .. } => {
+                    found.extend(words(pattern).map(str::to_owned));
+                }
 
                 StmtKind::Match { arms, takes, .. } => {
-                    found.extend(arms.iter().flat_map(|arm| words(&arm.pattern)));
-                    found.extend(takes.iter().flat_map(|takes| words(takes)));
+                    let all = arms.iter().flat_map(|arm| words(&arm.pattern));
+                    found.extend(all.map(str::to_owned));
+                    let all = takes.iter().flat_map(|takes| words(takes));
+                    found.extend(all.map(str::to_owned));
                 }
 
                 StmtKind::If { condition: Expr::IsSome { name, .. }, .. }
@@ -64,7 +69,7 @@ pub fn given(lines: &mut Vec<Stmt>) -> HashSet<String> {
                 }
 
                 StmtKind::If { condition: Expr::IsLet { pattern, .. }, .. } => {
-                    found.extend(words(pattern));
+                    found.extend(words(pattern).map(str::to_owned));
                 }
                 StmtKind::LetList { parts, .. } => found.extend(parts.iter().cloned()),
                 _ => {}
@@ -72,12 +77,6 @@ pub fn given(lines: &mut Vec<Stmt>) -> HashSet<String> {
         }
     });
     found
-}
-
-/// The words of a pattern.
-fn words(text: &str) -> Vec<String> {
-    let all = text.split(|one: char| !one.is_alphanumeric() && one != '_');
-    all.filter(|word| !word.is_empty()).map(str::to_owned).collect()
 }
 
 /// Binding sites include the local handles that a closure captures in a block expression.
@@ -142,16 +141,15 @@ pub fn rename(lines: &mut [Stmt], from: &str, to: &str) {
 pub fn times(lines: &[Stmt], name: &str) -> usize {
     // What a debug text puts around a word is no part of one.
     let text = format!("{lines:?}");
-    let is_word = |one: char| one.is_alphanumeric() || one == '_';
-    let all = text.match_indices(name);
 
-    all.filter(|(at, _)| {
+    let all = places(&text, name);
+    all.filter(|at| {
         let before = &text[..*at];
         // A field or a method may have the name of a variable.
         let is_let = before.ends_with("mutable: false, name: \"")
             || before.ends_with("mutable: true, name: \"");
         let is_member = before.ends_with(", name: \"") && !is_let;
-        !is_member && !before.ends_with(is_word) && !text[at + name.len()..].starts_with(is_word)
+        !is_member
     })
     .count()
 }

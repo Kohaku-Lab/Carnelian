@@ -3,6 +3,7 @@
 use crate::form::inline::{holds, put_in, said_in, takes_any};
 use crate::form::questions::Known;
 use crate::form::rust::{Arm, Expr, Stmt, StmtKind};
+use crate::types::rust::is_part;
 
 /// Asks with `?` in these lines, where the caller gets the error.
 pub fn asking(lines: &mut Vec<Stmt>, known: &Known) {
@@ -103,7 +104,6 @@ fn asked(line: &StmtKind, next: &StmtKind, known: &Known) -> Option<StmtKind> {
 /// The line that gives a value to what `takes` it, such as `let name = `.
 fn given(takes: &str, value: Expr) -> Option<StmtKind> {
     let place = takes.trim().strip_suffix('=')?.trim();
-    let is_part = |one: char| one.is_alphanumeric() || one == '_' || one == '#';
     let is_name = |text: &str| text.chars().all(is_part);
 
     let Some(name) = place.strip_prefix("let ") else {

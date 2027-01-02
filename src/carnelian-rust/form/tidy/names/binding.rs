@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use crate::form::cases::{said_once_in, with_word};
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::form::tidy::going::rename;
+use crate::types::rust::{bare, is_part, words};
 
 /// A name, and what is known about the thing that has it.
 pub struct Given<'a> {
@@ -186,10 +187,7 @@ fn in_pattern(
     body: &mut [Stmt],
     choose: &mut Choose,
 ) {
-    let words = |text: &str| {
-        let all = text.split(|one: char| !one.is_alphanumeric() && one != '_');
-        all.filter(|word| !word.is_empty()).map(str::to_owned).collect::<HashSet<String>>()
-    };
+    let words = |text: &str| words(text).map(str::to_owned).collect::<HashSet<String>>();
 
     let mut all: Vec<String> = words(pattern).into_iter().collect();
     all.sort();
@@ -198,7 +196,7 @@ fn in_pattern(
         beside.remove(&old);
         let head = pattern.split(&format!(": {old}")).next().unwrap_or_default().to_owned();
         let is_field = head.len() < pattern.len() && pattern.contains('{');
-        let field = head.rsplit(|one: char| !one.is_alphanumeric() && one != '_').next();
+        let field = head.rsplit(|one| !is_part(one)).next().map(bare);
 
         let given = Given {
             value: value.filter(|_| !pattern.contains([',', '{'])),

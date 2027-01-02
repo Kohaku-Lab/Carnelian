@@ -1,8 +1,9 @@
-//! Rust identifier rules shared across checking, lowering, and module layout.
+//! How a name of the program is written in Rust.
 
 use std::collections::HashSet;
 
 use crate::stdlib::ROOT;
+use crate::types::rust::words::bare;
 use crate::types::short;
 
 /// What kind of Rust item a user name stands for.
@@ -176,11 +177,6 @@ pub fn has_upper(text: &str) -> bool {
 pub fn is_lower_type(text: &str) -> bool {
     let bare = bare(text).trim_matches('_');
     bare.contains('_') || bare.chars().next().is_some_and(|first| !first.is_uppercase())
-}
-
-/// A name without the mark that lets it be a word of Rust.
-fn bare(text: &str) -> &str {
-    text.strip_prefix("r#").unwrap_or(text)
 }
 
 /// A name of a variable, function or module as Rust writes them: `run_a` for `run_A`.

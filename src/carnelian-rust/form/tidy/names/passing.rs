@@ -6,6 +6,7 @@ use crate::form::inline::{does, holds, may_stop, put_in, stays_changing, Does};
 use crate::form::plain::Places;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::form::tidy::going::{each_block, given, rename, times};
+use crate::types::rust::words;
 
 /// Leaves out such names in the lines of a function. `temporary` are the names that no program says.
 pub fn names(lines: &mut Vec<Stmt>, temporary: &HashSet<String>, places: Places) {
@@ -238,6 +239,6 @@ pub fn opens_own(value: &Expr, own: &HashSet<String>) -> bool {
 /// Whether a value says one of these names.
 fn times_in(value: &Expr, own: &HashSet<String>) -> bool {
     let text = format!("{value:?}");
-    let is_word = |one: char| !one.is_alphanumeric() && one != '_';
-    text.split(is_word).any(|word| own.contains(word))
+    let is_said = words(&text).any(|word| own.contains(word));
+    is_said
 }

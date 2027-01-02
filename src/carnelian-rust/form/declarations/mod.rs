@@ -1,6 +1,7 @@
 //! A checked module's declarations. The body writer sees the finished signature of every function.
 
 mod classes;
+mod decorators;
 mod dependencies;
 mod errors;
 mod file;

@@ -24,34 +24,6 @@ impl File<'_> {
         made
     }
 
-    /// The decorators above a function, and what converts between their errors and its own.
-    fn decorators(
-        &self,
-        one: &program::Function,
-        params: &[rust::Param],
-        error: Option<&str>,
-    ) -> Vec<String> {
-        one.decorators.iter().map(|(name, failure)| {
-            let (Some(local), Some(other)) = (error, failure) else { return name.clone() };
-            if local == other || !name.contains("::") {
-                return name.clone();
-            }
-            let local_ty = callback(params, result(one, error).as_deref());
-            let remote_ty = callback(params, result(one, Some(other)).as_deref());
-            let args = (0..params.len()).map(|i| format!("a{i}")).collect::<Vec<_>>().join(", ");
-
-            let history = self.program.needs.parse_history;
-            let forward = self.errors.adapter(&one.name, other, false, history);
-            let backward = self.errors.adapter(&one.name, other, true, history);
-            format!("(|work: &{local_ty}| -> {local_ty} {{\n\
-                let work = work.clone();\n\
-                let input: {remote_ty} = std::rc::Rc::new(move |{args}| work({args}).map_err({forward}));\n\
-                let output = {name}(&input);\n\
-                std::rc::Rc::new(move |{args}| output({args}).map_err({backward}))\n\
-            }})")
-        }).collect()
-    }
-
     /// The version of an async function that a group can cancel.
     pub fn cancellable(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
         let mut made = self.head(one, class);
@@ -187,7 +159,7 @@ impl File<'_> {
 }
 
 /// The type held by the wrapper of a decorated function.
-fn callback(params: &[rust::Param], gives: Option<&str>) -> String {
+pub(super) fn callback(params: &[rust::Param], gives: Option<&str>) -> String {
     let args = params.iter().map(|p| p.ty.as_str()).collect::<Vec<_>>().join(", ");
     let result = gives.map_or(String::new(), |ty| format!(" -> {ty}"));
     format!("std::rc::Rc<dyn Fn({args}){result}>")
@@ -245,7 +217,7 @@ pub fn given(one: &program::Function) -> String {
 }
 
 /// The result, with the error type of this particular function.
-fn result(one: &program::Function, error: Option<&str>) -> Option<String> {
+pub(super) fn result(one: &program::Function, error: Option<&str>) -> Option<String> {
     let value = if one.name == INIT { "Self".to_owned() } else { given(one) };
 
     match error {

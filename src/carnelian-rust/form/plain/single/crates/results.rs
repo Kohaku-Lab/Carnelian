@@ -7,6 +7,7 @@ use crate::form::plain::Plain;
 use crate::form::rust::Expr;
 use crate::homes::{From, Home};
 use crate::imports::Shape;
+use crate::layout::{parse_error_of, type_name};
 use crate::program::Iteration;
 use crate::steps::{Line, Slot};
 use crate::types::{Signature, Type};
@@ -59,7 +60,7 @@ impl Plain<'_> {
         let variant = |set: &str, error: &str| {
             let case = self.errors.cases(set).iter().find(|(one, _)| one == error);
             match case {
-                Some((_, name)) => format!("{set}::{name}"),
+                Some((_, name)) => format!("{}::{name}", type_name(set)),
                 None => String::new(),
             }
         };
@@ -71,8 +72,7 @@ impl Plain<'_> {
             let dest = variant(target, above);
 
             let value = if error == "ParseError" {
-                let module = target.rsplit_once("::").map_or("crn", |(path, _)| path);
-                format!("{module}::ParseError::from(value)")
+                format!("{}::from(value)", parse_error_of(target))
             } else if above != error {
                 format!("{}::from(value)", self.errors.type_of(self.program, above))
             } else {

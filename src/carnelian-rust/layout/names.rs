@@ -5,12 +5,26 @@ use crate::homes::Home;
 use crate::layout::types::{class_name, qualified};
 use crate::layout::PARTS;
 use crate::program::Program;
-use crate::types::rust::{rust_ident, RustKind};
+use crate::types::rust::{module_path, rust_ident, RustKind};
 use crate::types::{short, ClassName, Type};
 
 /// A function or local variable.
 pub fn name(text: &str) -> String {
     rust_ident(text, RustKind::Function)
+}
+
+/// A function with the path of its file, such as `super::tools::twice`.
+pub fn function_path(text: &str) -> String {
+    match text.rsplit_once("::") {
+        Some((file, last)) => format!("{}::{}", module_path(file), name(last)),
+        None => name(text),
+    }
+}
+
+/// The error for a text that cannot be read, of the file that something with this path is in.
+pub fn parse_error_of(text: &str) -> String {
+    let file = text.rsplit_once("::").map(|(file, _)| module_path(file));
+    format!("{}::ParseError", file.as_deref().unwrap_or("crn"))
 }
 
 /// The name of a method in a Rust implementation.
@@ -46,7 +60,7 @@ pub fn variant_name(text: &str) -> String {
 pub fn const_name(text: &str) -> String {
     let name = rust_ident(short(text), RustKind::Const);
     match text.rsplit_once("::") {
-        Some((path, _)) => format!("{path}::{name}"),
+        Some((path, _)) => format!("{}::{name}", module_path(path)),
         None => name,
     }
 }

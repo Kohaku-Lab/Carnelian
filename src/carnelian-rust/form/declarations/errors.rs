@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use crate::check::{moved, INIT};
 use crate::form::rust::ErrorSet;
 use crate::homes::name_of;
-use crate::layout::{data_name, type_name};
+use crate::layout::{data_name, parse_error_of, type_name};
 use crate::program::{is_public, Function, Program, Raised};
 use crate::types::rust::{choose, error_name, RustKind};
 use crate::types::{short, Type};
@@ -133,12 +133,9 @@ impl Errors {
     pub fn adapter(&self, name: &str, other: &str, back: bool, history: bool) -> String {
         let here = &self.entries[name];
         let there = self.entries.get(other);
-        let (from, to) = if back { (other, here.ty.as_str()) } else { (here.ty.as_str(), other) };
-        let parse = if back {
-            "crn::ParseError".to_owned()
-        } else {
-            format!("{}::ParseError", other.rsplit_once("::").map_or("crn", |(path, _)| path))
-        };
+        let (own, far) = (here.ty.clone(), type_name(other));
+        let (from, to) = if back { (far, own) } else { (own, far) };
+        let parse = parse_error_of(if back { "" } else { other });
         let parsed = crate::form::rust::Module::parse_error(&parse, "value", history);
         let Some(there) = there else { return format!("|value| {parsed}") };
 
@@ -239,7 +236,7 @@ pub fn imported_errors(
     entries: BTreeMap<String, Raised>,
 ) -> impl Iterator<Item = (String, Raised)> + '_ {
     entries.into_iter().map(move |(name, mut raised)| {
-        raised.ty = moved(path, &raised.ty);
+        raised.ty = type_name(&moved(path, &raised.ty));
         for (ty, _) in &mut raised.cases {
             *ty = moved(path, ty);
         }

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use crate::form::inline::values::does::{is_opening, itself, parts, Does, When};
 use crate::form::inline::values::said::count_value;
 use crate::form::rust::Expr;
+use crate::types::rust::words;
 
 /// Whether a value may change a variable that another one names.
 pub fn changes_any(value: &Expr, other: &Expr) -> bool {
@@ -38,8 +39,7 @@ fn taken_along(value: &Expr) -> Vec<String> {
         return value.parts().into_iter().flatten().flat_map(taken_along).collect();
     }
     let text = format!("{value:?}");
-    let words = text.split(|one: char| !one.is_alphanumeric() && one != '_');
-    words.map(str::to_owned).collect()
+    words(&text).map(str::to_owned).collect()
 }
 
 /// Whether a value may take away a variable that another one names. A small value is only copied, but
