@@ -11,7 +11,7 @@ use crate::form::tidy::names::called::nouns::single;
 use crate::form::tidy::names::called::purpose::{purpose, role};
 use crate::form::tidy::names::called::said::said;
 use crate::program::Program;
-use crate::types::rust::{choose, RustKind};
+use crate::types::rust::{choose, has_upper, snake_name, RustKind};
 
 /// Gives each value without a name in the program one that says what it is.
 pub fn called(lines: &mut [Stmt], plain: &Plain) {
@@ -32,7 +32,10 @@ fn name_for(given: &Given, scope: &mut [Stmt], program: &Program) -> String {
         !taken.contains(&name) && choose(&name, RustKind::Local, &HashSet::new()) == name
     };
 
-    let all = names_for(given, scope, program);
+    let all = names_for(given, scope, program).into_iter();
+    let all = all.map(|name| if has_upper(&name) { snake_name(&name) } else { name });
+    let all: Vec<String> = all.collect();
+
     let found = match all.iter().find(|name| is_free(name)) {
         Some(name) => name.clone(),
         None => {

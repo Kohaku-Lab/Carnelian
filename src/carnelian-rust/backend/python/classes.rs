@@ -6,7 +6,7 @@ use crate::backend::python::pickling::{self, Known};
 use crate::backend::python::template::filled;
 use crate::backend::rust::{doc, Rust};
 use crate::form::rust::{PyClass, PyConst, PyParam};
-use crate::layout::is_lower_type;
+use crate::layout::{allow_names, allow_type};
 
 /// How an object is shared between Python and Rust.
 const SHARED: &str = include_str!("sources/classes/shared.rs");
@@ -19,7 +19,7 @@ pub fn class(out: &mut Rust, one: &PyClass, known: &Known) {
     let name = &one.name;
 
     // The object.
-    let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
+    let allow = allow_type(name);
     let value = match one.is_handed {
         true => handed::holds(one),
         false => format!("super::{}", one.exact.as_ref().unwrap_or(name)),
@@ -93,6 +93,7 @@ fn make(out: &mut Rust, one: &PyClass) {
     out.line(2, "#[new]", origin);
     out.line(2, &signature(&fields, None), origin);
     let result = if prepare.is_empty() { "Self" } else { "pyo3::PyResult<Self>" };
+    out.attribute(2, allow_names(fields.iter().map(|field| field.name.as_str())), origin);
     out.line(2, &format!("fn new({params}) -> {result} {{"), origin);
     prepare.iter().for_each(|line| out.line(3, line, origin));
 
@@ -110,11 +111,7 @@ fn make(out: &mut Rust, one: &PyClass) {
 fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
     let (python, name) = (field.python(), &field.name);
 
-    let allow = if python.bytes().any(|b| b.is_ascii_uppercase()) {
-        "#[allow(non_snake_case)]\n"
-    } else {
-        ""
-    };
+    let allow = allow_names([python]);
 
     if field.way.is_placed() {
         return handed::property(out, field, class, allow);

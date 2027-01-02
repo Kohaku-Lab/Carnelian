@@ -7,7 +7,9 @@ mod names;
 mod types;
 mod wrapping;
 
-pub use crate::types::rust::{copy_name, has_upper, is_lower_type};
+pub use crate::types::rust::{
+    allow_names, allow_type, copy_name, has_upper, is_lower_type, snake_name,
+};
 pub use abilities::{abilities, goes_between_threads, Abilities};
 pub use constants::{initialization, Initialization};
 pub use family::{compared_as, field_path, parts_above};

@@ -4,6 +4,7 @@ use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::{closure_head, head, of_nothing, value};
 use crate::form::rust::Expr::{Block, Unit};
 use crate::form::rust::{Arm, Expr, Stmt, StmtKind};
+use crate::layout::{allow_type, is_lower_type};
 use crate::source::Span;
 
 /// The most characters in a line with an iterator that is collected.
@@ -219,6 +220,16 @@ fn arm(out: &mut Rust, deep: usize, one: &Arm, span: Span) {
     out.line(deep, "}", Some(span));
 }
 
+/// The declaration of a type that is one of several.
+fn one_of(name: &str, cases: &[(String, String)], is_read: bool) -> String {
+    let mark = if is_read { "" } else { "#[allow(dead_code)]\n" };
+    let other = cases.iter().map(|(case, _)| case.as_str()).find(|case| is_lower_type(case));
+    let allow = allow_type(other.unwrap_or(name));
+
+    let cases = cases.iter().map(|(case, ty)| format!("    {case}({ty}),\n"));
+    format!("{mark}{allow}enum {name} {{\n{}}}", cases.collect::<String>())
+}
+
 /// The text of a line that has no others inside it.
 fn simple(line: &StmtKind) -> String {
     match line {
@@ -227,11 +238,7 @@ fn simple(line: &StmtKind) -> String {
         StmtKind::Break => "break;".to_owned(),
         StmtKind::Continue => "continue;".to_owned(),
         StmtKind::ContinueAt(label) => format!("continue '{label};"),
-        StmtKind::OneOf { name, cases, is_read } => {
-            let mark = if *is_read { "" } else { "#[allow(dead_code)]\n" };
-            let cases = cases.iter().map(|(case, ty)| format!("    {case}({ty}),\n"));
-            format!("{mark}enum {name} {{\n{}}}", cases.collect::<String>())
-        }
+        StmtKind::OneOf { name, cases, is_read } => one_of(name, cases, *is_read),
 
         StmtKind::Rust(text) | StmtKind::RustInText(text) => text.clone(),
         StmtKind::Last(last) => value(last, 0),

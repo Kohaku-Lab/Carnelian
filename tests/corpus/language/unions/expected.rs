@@ -17,6 +17,7 @@ impl From<String> for Id {
         Self::Str(value)
     }
 }
+#[allow(unused_imports)]
 pub use self::Id as IntOrStr;
 
 #[derive(Eq, Clone, Debug, PartialEq)]

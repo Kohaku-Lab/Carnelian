@@ -10,6 +10,7 @@ use crate::backend::python::functions::special::{
 use crate::backend::python::handed;
 use crate::backend::rust::{doc, Rust};
 use crate::form::rust::{PyFunction, PyParam};
+use crate::layout::allow_names;
 use crate::program::MethodKind;
 use crate::types::Type;
 
@@ -186,8 +187,10 @@ fn head(one: &PyFunction, is_method: bool) -> String {
         (None, true) => one.gives_rust.as_str(),
         (None, false) => "pyo3::Py<pyo3::PyAny>",
     };
-    let word = if is_special(one) { "" } else { "call_" };
-    format!("fn {word}{}({}) -> pyo3::PyResult<{gives}> {{", one.name, params.join(", "))
+    let name = if is_special(one) { &one.name } else { &one.wrapper };
+    let names = one.params.iter().map(|param| param.name.as_str()).chain([name.as_str()]);
+    let allow = allow_names(names);
+    format!("{allow}fn {name}({}) -> pyo3::PyResult<{gives}> {{", params.join(", "))
 }
 
 /// A name that no parameter has.

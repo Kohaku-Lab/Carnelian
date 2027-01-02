@@ -4,6 +4,7 @@ use crate::form::inline::put_in;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::form::updates::finding::Update;
+use crate::layout::{has_upper, snake_name};
 use crate::steps::{Does, Line, Link, Place, Step};
 
 impl Plain<'_> {
@@ -53,6 +54,7 @@ impl Plain<'_> {
             target.method("push_str", vec![suffix])
         } else {
             let name = match place.path.as_slice() {
+                [Link::Field(field)] if has_upper(field) => self.names.fresh(&snake_name(field)),
                 [Link::Field(field)] => self.names.fresh(field),
                 _ => self.names.fresh("entry"),
             };

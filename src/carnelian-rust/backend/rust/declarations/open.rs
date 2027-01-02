@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::functions::{function, head, public};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Abilities, Added, Contract, Function, Module, Struct};
-use crate::layout::{is_lower_type, PARTS};
+use crate::layout::{allow_type, is_lower_type, PARTS};
 use crate::source::Span;
 
 /// Writes a trait.
@@ -66,6 +66,7 @@ pub fn added(out: &mut Rust, one: &Added) {
 
     if one.is_own {
         out.line(0, &format!("\n/// What this file adds to `{}`.", one.of), origin);
+        out.attribute(0, allow_type(&one.name), origin);
         out.line(0, &format!("trait {} {{", one.name), origin);
         for method in &one.methods {
             if method.has_upper {

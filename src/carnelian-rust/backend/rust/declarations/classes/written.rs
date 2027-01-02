@@ -7,7 +7,7 @@ use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::form::rust::{Const, Function, Struct};
-use crate::layout::{has_upper, is_lower_type};
+use crate::layout::{allow_names, has_upper, is_lower_type};
 
 /// Writes a struct and its `new`.
 pub fn class(out: &mut Rust, one: &Struct) {
@@ -228,6 +228,8 @@ pub(super) fn from_fields(out: &mut Rust, one: &Struct, made: impl Fn(&[String])
         out.line(1, "#[allow(private_interfaces)]", origin);
     }
     let args = args.collect::<Vec<_>>().join(", ");
+    let names = one.fields.iter().map(|field| field.local.as_str());
+    out.attribute(1, allow_names(names), origin);
     out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
     out.line(2, &made(&fields), origin);
     out.line(1, "}", origin);

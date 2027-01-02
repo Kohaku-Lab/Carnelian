@@ -76,6 +76,9 @@ fn maker_of_data(out: &mut Rust, one: &Struct, maker: &Function) {
     let call = format!("{}::new({})", one.name, names.join(", "));
     let mut signature = maker.clone();
     signature.body.clear();
+    if maker.has_upper {
+        out.line(1, "#[allow(non_snake_case)]", origin);
+    }
     out.line(1, &format!("{} {{", head(&signature)), origin);
 
     let take = |object: &str| {

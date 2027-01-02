@@ -13,6 +13,7 @@ use crate::program::{self, is_public, Param};
 use crate::source::Span;
 use crate::types::rust::{choose, RustKind};
 use crate::types::{in_file, short, Type, TypeParam};
+use std::collections::HashSet;
 
 impl File<'_> {
     /// An object and its methods. Error classes are values without a handle.
@@ -168,7 +169,7 @@ impl File<'_> {
         let mut words = Words::new(self.program, &mut self.helpers);
         for (part, field) in parts.iter().zip(fields) {
             let value = if foreign && !field.public {
-                Expr::Name(format!("*self.__crn_field_{}()", field.written))
+                Expr::Name(format!("*self.{}()", field.reader))
             } else {
                 let name = if prefix.is_empty() { &field.local } else { &field.path };
                 Expr::Name(format!("{prefix}{name}"))
@@ -182,9 +183,15 @@ impl File<'_> {
     pub(super) fn fields(&self, parts: &[Param], span: Span, of: Option<&str>) -> Vec<rust::Field> {
         let mut taken =
             self.program.consts.iter().map(|one| layout::const_name(&one.name)).collect();
+        let mut readers = HashSet::new();
         parts
             .iter()
             .map(|part| {
+                let mut reader = format!("__crn_field_{}", layout::snake_name(&part.name));
+                while !is_public(&part.name) && !readers.insert(reader.clone()) {
+                    reader.push('_');
+                }
+
                 let local = choose(&part.name, RustKind::Local, &taken);
                 taken.insert(local.clone());
 
@@ -194,6 +201,7 @@ impl File<'_> {
                     path: layout::field_name(&part.name),
                     local,
                     written: part.name.clone(),
+                    reader,
 
                     ty: if of.is_some_and(|name| layout::boxed(name, &part.ty)) {
                         format!("Box<{}>", layout::field(part))

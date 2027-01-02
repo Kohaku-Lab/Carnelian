@@ -3,6 +3,7 @@
 use crate::backend::python::functions::{self, given, signature};
 use crate::backend::rust::Rust;
 use crate::form::rust::PyClass;
+use crate::layout::allow_names;
 
 /// The name of the function that fills a new exception, which is the one at this place.
 pub fn filler(at: usize) -> String {
@@ -18,16 +19,18 @@ pub fn fills(out: &mut Rust, at: usize, error: &PyClass) {
     let signature = signature(&error.fields, Some("self"));
     let signature = signature.replacen("signature = (", "signature = (__self, /, ", 1);
 
+    let allow = allow_names(error.fields.iter().map(|field| field.name.as_str()));
     let head = format!(
         "
 #[pyo3::pyfunction]
 #[pyo3(name = {:?})]
 {signature}
 /// Fills an exception that Python makes.
-fn {}(__self: &pyo3::Bound<'_, pyo3::PyAny>, {params}) -> pyo3::PyResult<()> {{",
+{allow}fn {}(__self: &pyo3::Bound<'_, pyo3::PyAny>, {params}) -> pyo3::PyResult<()> {{",
         error.python,
         filler(at)
     );
+
     out.line(1, &head, origin);
     prepare.iter().for_each(|line| out.line(2, line, origin));
 

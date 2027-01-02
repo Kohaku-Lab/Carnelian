@@ -107,8 +107,8 @@ fn fields_shown(out: &mut Rust, one: &Struct, is_foreign: bool, deep: usize) {
             Some(expr) => line(&format!("crn::Repr::write(&{}, out);", value(expr, 0))),
             None if is_foreign && !field.public => {
                 let borrow = if one.is_shared { "&*" } else { "" };
-                let name = &field.written;
-                line(&format!("crn::Repr::write({borrow}self.__crn_field_{name}(), out);"));
+                let name = &field.reader;
+                line(&format!("crn::Repr::write({borrow}self.{name}(), out);"));
             }
 
             None if one.is_shared => {
@@ -154,7 +154,7 @@ fn readers(out: &mut Rust, one: &Struct) {
     line(0, &format!("\n{allow}impl{holds} {}{args} {{", one.name));
     for field in private {
         line(1, "#[doc(hidden)]");
-        let reader = format!("pub fn __crn_field_{}(&self)", field.written);
+        let reader = format!("pub fn {}(&self)", field.reader);
 
         if one.is_shared {
             line(1, &format!("{reader} -> std::cell::Ref<'_, {}> {{", field.ty));

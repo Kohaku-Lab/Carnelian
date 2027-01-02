@@ -35,6 +35,13 @@ pub struct Rust {
 const MARK: char = '\u{1}';
 
 impl Rust {
+    /// Adds an attribute above what comes next, if there is one.
+    pub fn attribute(&mut self, deep: usize, text: &str, origin: Option<Span>) {
+        if !text.is_empty() {
+            self.line(deep, text.trim_end(), origin);
+        }
+    }
+
     /// Adds a text that stands `deep` steps from the left edge. It may have several lines, and one that says itself
     /// where it comes from keeps that.
     pub fn line(&mut self, deep: usize, text: &str, origin: Option<Span>) {

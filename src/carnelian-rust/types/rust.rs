@@ -164,15 +164,62 @@ pub fn module_path(before: &str) -> String {
     parts.collect::<Vec<_>>().join("::")
 }
 
-/// Whether a Rust identifier contains an uppercase ASCII letter.
+/// Whether a name of a variable, function or module is not one as Rust writes them: it has a capital letter, or two `_`
+/// inside.
 pub fn has_upper(text: &str) -> bool {
-    text.trim_start_matches("r#").bytes().any(|byte| byte.is_ascii_uppercase())
+    let bare = bare(text);
+    bare.chars().any(char::is_uppercase) || bare.trim_matches('_').contains("__")
 }
 
-/// Whether a Rust type, trait, or variant identifier does not start with an uppercase ASCII letter.
+/// Whether a name of a type, trait or variant is not one as Rust writes them: it begins with a small letter, or has `_`
+/// inside.
 pub fn is_lower_type(text: &str) -> bool {
-    let bare = text.trim_start_matches("r#").trim_start_matches('_');
-    bare.bytes().next().is_some_and(|byte| !byte.is_ascii_uppercase())
+    let bare = bare(text).trim_matches('_');
+    bare.contains('_') || bare.chars().next().is_some_and(|first| !first.is_uppercase())
+}
+
+/// A name without the mark that lets it be a word of Rust.
+fn bare(text: &str) -> &str {
+    text.strip_prefix("r#").unwrap_or(text)
+}
+
+/// A name of a variable, function or module as Rust writes them: `run_a` for `run_A`.
+pub fn snake_name(text: &str) -> String {
+    let words = bare(text).split('_').filter(|word| !word.is_empty());
+    words.map(str::to_lowercase).collect::<Vec<_>>().join("_")
+}
+
+/// A name of a type as Rust writes them: `BadOne` for `bad_one`.
+pub fn camel_name(text: &str) -> String {
+    let words = bare(text).split('_').map(|word| {
+        let mut letters = word.chars();
+        let first = letters.next().into_iter().flat_map(char::to_uppercase);
+        first.chain(letters).collect::<String>()
+    });
+    words.collect()
+}
+
+/// What stands above a function, or before a module, with these names of its own.
+pub fn allow_names<'a>(names: impl IntoIterator<Item = &'a str>) -> &'static str {
+    if names.into_iter().any(has_upper) {
+        "#[allow(non_snake_case)]\n"
+    } else {
+        ""
+    }
+}
+
+/// What stands above a type with this name.
+pub fn allow_type(name: &str) -> &'static str {
+    if is_lower_type(name) {
+        "#[allow(non_camel_case_types)]\n"
+    } else {
+        ""
+    }
+}
+
+/// `pub mod name`, which says so where the name is not one as Rust writes them.
+pub fn module_item(name: &str) -> String {
+    format!("{}pub mod {name}", allow_names([name]).replace('\n', " "))
 }
 
 /// The method that copies any value with the trait `name`: `apart_any_gate` for `AnyGate`.

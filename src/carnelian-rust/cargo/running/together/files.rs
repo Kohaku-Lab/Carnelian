@@ -23,6 +23,7 @@ use crate::homes;
 use crate::layout::module_name as rust_module;
 use crate::program::{Causes, Needs, Program};
 use crate::source::SourceFile;
+use crate::types::rust::module_item;
 
 /// The shared definitions and requests of a project's files.
 #[derive(Default)]
@@ -230,7 +231,7 @@ pub fn together(first: (&Path, &Rust), others: &[(PathBuf, Rust)]) -> io::Result
 /// Writes a module for each file of a folder, and for each folder in it.
 fn write(folder: &Folder, text: &mut String, map: &mut Map) {
     for (own, (path, rust)) in &folder.files {
-        *text += &format!("pub mod {own} {{\n{}", rust.text);
+        *text += &format!("{} {{\n{}", module_item(own), rust.text);
         map.skip();
         map.add(&shown(path), rust);
         if let Some(inner) = folder.folders.get(own.trim_start_matches("r#")) {
@@ -244,7 +245,7 @@ fn write(folder: &Folder, text: &mut String, map: &mut Map) {
         if folder.files.contains_key(&rust_module(part)) {
             continue;
         }
-        *text += &format!("pub mod {} {{\n", rust_module(part));
+        *text += &format!("{} {{\n", module_item(&rust_module(part)));
         map.skip();
         write(inner, text, map);
         *text += "}\n";

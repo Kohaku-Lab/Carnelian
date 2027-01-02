@@ -12,6 +12,7 @@ use crate::cargo::files::{module_name, renew};
 use crate::cargo::messages::Map;
 use crate::cargo::{settle, Checked, Crates, Shared};
 use crate::source::SourceFile;
+use crate::types::rust::module_item;
 
 pub use text::{has_trait, stand_in};
 
@@ -86,7 +87,7 @@ fn write(
             None => stand_in(&file),
         };
 
-        text += &format!("pub mod {} {{\n{rust}{}}}\n", module_name(&path)?, nested(&path));
+        text += &format!("{} {{\n{rust}{}}}\n", module_item(&module_name(&path)?), nested(&path));
     }
 
     if is_root {
