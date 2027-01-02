@@ -89,7 +89,8 @@ It fits when you
 It does not fit when you
 
 - need something stable today
-- want to run existing Python code as it is, or to import Python packages from it: Carnelian is a language of its own
+- want to run a whole Python program as it is, or to import Python packages from it: Carnelian is a language of its own. Single
+  functions [can stay in Python](#one-function-of-a-python-file)
 - need control over every allocation. Then write Rust, and call it from Carnelian
 
 [What it cannot do yet](docs/start/limits.md) is a page of its own.
@@ -206,6 +207,32 @@ lines, and an error arrives as an `Error` with its message. The wrappers are
 [explained with complete examples](docs/rust/other-languages.md).
 
 [In a Cargo project](docs/rust/cargo-project.md) · [For Python](docs/python/README.md)
+
+## One function of a Python file
+
+A slow calculation does not have to move to a `.crn` file. Put `@carnelian.compile` above it:
+
+```py
+import carnelian
+
+
+@carnelian.compile
+def count_primes(limit: int) -> int:
+    found = 0
+    for n in range(2, limit):
+        if all(n % d != 0 for d in range(2, int(n**0.5) + 1)):
+            found += 1
+    return found
+
+
+print(count_primes(1000))  # 168
+```
+
+The function runs in Python while it is compiled in the background, and the result is kept for the next start. What cannot be
+compiled, or could give another answer than Python, stays in Python, and `count_primes.compile_info()` says why.
+
+Of twelve calculations that we measured, eight ran 4 to 34 times as fast, two nearly twice as fast, and two stay in Python. It
+pays off when the loop is inside the function. [When to use it, and what it costs](docs/python/compile.md)
 
 ## Rust crates
 
