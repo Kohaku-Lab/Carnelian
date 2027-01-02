@@ -2,6 +2,7 @@
 
 mod comparing;
 mod identity;
+mod widths;
 mod words;
 
 use crate::check::checker::Checker;

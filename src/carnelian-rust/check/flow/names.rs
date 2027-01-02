@@ -32,7 +32,7 @@ impl Checker {
         value: Expr,
         body: impl FnOnce(&mut Self, Expr) -> Expr,
     ) -> (ExprKind, Type) {
-        if matches!(value.kind, ExprKind::Local(_) | ExprKind::Int(_))
+        if matches!(value.kind, ExprKind::Local(_) | ExprKind::Int(_) | ExprKind::Limit(_))
             || value.ty == Type::None && matches!(value.kind, ExprKind::Nothing)
         {
             let body = body(self, value);

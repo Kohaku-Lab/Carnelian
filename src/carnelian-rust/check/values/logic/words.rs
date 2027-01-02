@@ -1,7 +1,8 @@
 //! What is true: conditions, comparisons and choices.
 
+use super::widths::number;
 use crate::check::checker::Checker;
-use crate::check::values::calls::{says_no_type, widened};
+use crate::check::values::calls::widened;
 use crate::check::values::fitting::known;
 use crate::diagnostics::Kind;
 use crate::program::{Comparison, Expr, ExprKind, Logic};
@@ -211,14 +212,14 @@ impl Checker {
         rest: &[(Comparison, tree::Expr)],
         span: Span,
     ) -> (ExprKind, Type) {
-        let mut others: Vec<(Comparison, Expr)> = Vec::new();
+        let mut values = Vec::with_capacity(rest.len() + 1);
         let wanted = match (&first.kind, rest.first()) {
             (tree::ExprKind::List(items), Some((op, right)))
                 if items.is_empty() && !matches!(op, Comparison::In | Comparison::NotIn) =>
             {
                 let next = self.value(right);
                 let ty = next.ty.clone();
-                others.push((*op, next));
+                values.push(Some(next));
                 Some(ty)
             }
 
@@ -228,27 +229,26 @@ impl Checker {
             _ => None,
         };
 
-        let first = self.value_as(first, wanted.as_ref());
+        values.insert(0, (!number(first)).then(|| self.value_as(first, wanted.as_ref())));
         let mut range = None;
-        for (op, value) in &rest[others.len()..] {
-            if others.len() + 1 == rest.len() && matches!(op, Comparison::In | Comparison::NotIn) {
+        for (op, value) in &rest[values.len() - 1..] {
+            let membership = matches!(op, Comparison::In | Comparison::NotIn);
+            if values.len() == rest.len() && membership {
                 if let Some(args) = self.coordinates(value) {
                     range = Some((args, *op == Comparison::NotIn));
                     break;
                 }
             }
 
-            // One that holds nothing is as good as what stands before it.
-            let before = others.last().map_or(&first, |(_, one)| one).ty.clone();
-            let is_many = matches!(before, Type::List(_) | Type::Set(_) | Type::Dict(..));
-            let union_list = matches!(op, Comparison::Equal | Comparison::Differs)
-                && matches!(&before, Type::List(item) if item.bare().union().is_some());
-            let wanted = (union_list || is_many && says_no_type(value)).then_some(before);
-            others.push((*op, self.value_as(value, wanted.as_ref())));
+            let before = values.last().and_then(Option::as_ref);
+            values.push((!number(value)).then(|| self.comparison_operand(before, *op, value)));
         }
 
-        let kind = self.chain(first, others.into_iter(), range, span);
-        (kind, Type::Bool)
+        self.comparison_numbers(first, rest, &mut values);
+        let mut values = values.into_iter().map(|item| item.expect("checked comparison operand"));
+        let first = values.next().expect("a comparison has a left operand");
+        let others = rest.iter().map(|(op, _)| *op).zip(values).collect::<Vec<_>>();
+        (self.chain(first, others.into_iter(), range, span), Type::Bool)
     }
 
     /// The type of a list beside a literal, without evaluating either side early.

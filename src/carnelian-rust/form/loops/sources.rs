@@ -180,7 +180,7 @@ impl Sources {
                     && !matches!(ty(place.root), Type::Class(..))
             }
 
-            Step::Make { what: Make::Int(_) | Make::Float(_), .. } => true,
+            Step::Make { what: Make::Int(_) | Make::Limit(_) | Make::Float(_), .. } => true,
             Step::Make { what: Make::Tuple(parts), .. } => parts
                 .iter()
                 .all(|i| matches!(ty(*i), Type::Str | Type::Int | Type::Float | Type::Bool)),

@@ -144,6 +144,7 @@ impl Places {
             Make::Failed
             | Make::Exception
             | Make::Int(_)
+            | Make::Limit(_)
             | Make::BigInt(..)
             | Make::Float(_)
             | Make::Bool(_)

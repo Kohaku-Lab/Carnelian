@@ -3,7 +3,16 @@
 use crate::form::rust::Expr;
 use crate::layout;
 use crate::program::{self, ExprKind, Program};
-use crate::types::Type;
+use crate::types::{Limit, Type};
+
+/// A limit is a constant of the operand's storage type, even outside the range of i64.
+pub(super) fn limit(ty: &Type, end: Limit) -> Expr {
+    let name = match end {
+        Limit::Min => "MIN",
+        Limit::Max => "MAX",
+    };
+    Expr::Name(format!("{}::{name}", layout::stored(ty)))
+}
 
 /// The Rust of a value for which `is_static_value` holds. Texts and bytes are borrowed for good.
 pub fn fixed(program: &Program, value: &program::Expr) -> Option<Expr> {
@@ -13,6 +22,7 @@ pub fn fixed(program: &Program, value: &program::Expr) -> Option<Expr> {
 
     Some(match &value.kind {
         ExprKind::Int(number) => Expr::Int(*number),
+        ExprKind::Limit(end) => limit(&value.ty, *end),
         ExprKind::Float(number) => Expr::Float(*number),
         ExprKind::Bool(is_so) => Expr::Bool(*is_so),
         ExprKind::Text(text) => Expr::Text(text.clone()),

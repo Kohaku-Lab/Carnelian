@@ -12,7 +12,7 @@ mod own;
 mod ty;
 
 pub use foreign::Foreign;
-pub use named::{is_of_project, ClassName, Named, Size};
+pub use named::{is_of_project, ClassName, Limit, Named, Size};
 pub use names::{in_file, said, short};
 pub use numbers::{Floats, Integers, Numbers};
 pub use open::{Can, Chosen, Signature, Taken, TypeParam};

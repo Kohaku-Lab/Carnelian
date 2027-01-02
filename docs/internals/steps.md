@@ -58,6 +58,11 @@ change, so don't parse it in a program.
 | `Batch` | the same for each item of a comprehension |
 | `Rust` | lines of a `rust:` block, as they were written |
 
+In a comparison, `Make::Limit(Min)` and `Make::Limit(Max)` stand for the endpoints of the integer type of the slot.
+For example, the upper bound of a `u64` does not fit in `Make::Int`, which holds an `i64`. A `usize` has a known
+lower bound but its upper bound depends on the compilation target. A pattern uses `Case::Int`, not a comparison
+operand, and keeps its literal value.
+
 A `Place` is a slot and the links from there: a field, a part of a tuple, an item, a key. The number or the key of a link
 is a slot too, so a place does not change while something else is worked out.
 

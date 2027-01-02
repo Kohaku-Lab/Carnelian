@@ -174,6 +174,16 @@ Use `&`, `|`, `^`, `<<` and `>>` on integers: `flags & 0b100` selects one bit.
 A sized number specifies storage: `u8`, `u16`, `u32`, `u64`, `usize`, `i8`, `i16`, `i32`, `i64`, `f32` or `f64`.
 Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before storing the result.
 
+When you compare a number with a literal of the same kind, the literal takes the number's precision.
+For `x: f32 = 0.1`, `x == 0.1`, `0.1 == x`, `x in [0.1]` and `case 0.1:` all use the same rounded value.
+For a `bigint`, either side of `==` can be an integer literal larger than 64 bits. A literal between
+two comparisons takes their common precision only when both neighbors agree. An out-of-range integer
+is not truncated to make a comparison fit: a `u8` is always less than `300`.
+
+This applies to a literal, including its sign, not to a name or a calculation. With the default
+64-bit `float`, `wide: float = 0.1` differs from `x` above, and `x - 0.1` is not zero. A list that
+has already been built keeps the precision of its elements.
+
 Arithmetic on values of one storage width can go back into that width. For example:
 
 ```python

@@ -89,6 +89,10 @@ impl Checker {
         if !is_needed || value.is_steady() || value.ty == Type::Broken || value.ty == Type::None {
             return value;
         }
+        // Keep the original precision available to the pattern even when `as` needs a temporary.
+        if let ExprKind::Widened(inner) = value.kind {
+            return crate::check::values::widened(self.waits(*inner, lines));
+        }
         self.waits(value, lines)
     }
 

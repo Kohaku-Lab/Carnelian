@@ -137,6 +137,7 @@ pub enum Make {
     Failed,
     Exception,
     Int(i64),
+    Limit(crate::types::Limit),
     /// The digits and the base of a number beyond the range of int.
     BigInt(String, u32),
     Float(f64),
