@@ -1,7 +1,8 @@
 //! `if`, `elif` and `else`.
 
 use crate::check::checker::Checker;
-use crate::check::flow::given_everywhere;
+use crate::check::flow::{given_everywhere, Given};
+use crate::check::values::given_in;
 use crate::program::{Role, Stmt, StmtKind};
 use crate::syntax::tree;
 use crate::types::Type;
@@ -18,15 +19,25 @@ impl Checker {
         if !otherwise.is_empty() {
             let bodies = branches.iter().map(|(_, body)| body.as_slice());
             let all: Vec<&[tree::Stmt]> = bodies.chain([otherwise]).collect();
-            for (text, name) in given_everywhere(&all, &|one| self.exits(one)) {
-                let is_held = self.is_only_held(text, name.span.start, None);
-                if !self.names.contains_key(text) && !is_held {
-                    lines.push(self.declare(&name));
-                }
-            }
+            let bound = || all.iter().flat_map(|body| given_in(body)).collect();
+            let given = given_everywhere(&all, &|one| self.exits_behind(one, bound));
+            lines = self.declare_all(given, None);
         }
 
         lines.extend(self.branch(branches, otherwise));
+        lines
+    }
+
+    /// The names that every way through a line gives a value, as far as they are new. What a `with` holds until `end`
+    /// has its own.
+    pub fn declare_all(&mut self, given: Given, end: Option<usize>) -> Vec<StmtKind> {
+        let mut lines = Vec::new();
+        for (text, name) in given {
+            let is_held = self.is_only_held(text, name.span.start, end);
+            if !self.names.contains_key(text) && !is_held {
+                lines.push(self.declare(&name));
+            }
+        }
         lines
     }
 

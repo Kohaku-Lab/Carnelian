@@ -210,6 +210,11 @@ impl Stmt {
         }
     }
 
+    /// Whether this stands behind a call that never comes back.
+    pub fn exits(&self) -> bool {
+        matches!(self.kind, StmtKind::Exited)
+    }
+
     /// Whether the line after this one is never reached.
     pub fn ends_block(&self) -> bool {
         let ends = |lines: &[Stmt]| lines.iter().any(Stmt::ends_block);

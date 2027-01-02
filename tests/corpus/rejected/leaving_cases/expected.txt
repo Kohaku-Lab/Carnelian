@@ -30,3 +30,33 @@ main.crn:32:21: name: there is no type `Never`
    |
 32 | def says_never() -> Never:
    |                     ^^^^^
+
+main.crn:37:18: type: every case leaves, so this has no value to give
+   |
+37 |     return match n:
+   |                  ^
+   = begin the line with `match`: match n:
+
+main.crn:43:9: type: `exit_now` never comes back, so it has no value
+   |
+43 |     x = exit_now(1)
+   |         ^^^^^^^^^^^
+   = put it on a line of its own: exit_now(1)
+
+main.crn:44:11: type: `exit_now` never comes back, so it has no value
+   |
+44 |     print(exit_now(2))
+   |           ^^^^^^^^^^^
+   = put it on a line of its own: exit_now(2)
+
+main.crn:51:24: type: `x` is int | None, and this is None
+   |
+51 |         case exit_now: exit_now(10)
+   |                        ^^^^^^^^^^^^
+   = use another name, or give the wider type: x: int | None | None = ...
+
+main.crn:61:12: type: `text` has a value only on some of the ways that lead here
+   |
+61 |     return text
+   |            ^^^^
+   = give it one before: text = ...

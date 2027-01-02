@@ -138,7 +138,7 @@ impl Checker {
         let rescues = std::mem::take(&mut self.rescues);
         let tries = std::mem::take(&mut self.tries);
         let before = self.found.len();
-        let expr = self.value(synth);
+        let expr = self.last_value(synth);
         self.rescues = rescues;
         self.tries = tries;
 

@@ -3,6 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::failing::Written;
 use crate::check::flow::{given_by, Readers};
+use crate::check::values::given_in;
 use crate::diagnostics::Kind;
 use crate::program::{Stmt, StmtKind};
 use crate::source::Span;
@@ -66,9 +67,11 @@ impl Checker {
             tree::StmtKind::Continue => self.exit(StmtKind::Continue, "continue", line.span),
             tree::StmtKind::Yield(value) => vec![self.yield_item(value, line.span)],
             tree::StmtKind::Return(value) => {
-                let line = self.returned(value.as_ref(), line.span);
-                self.leaves(0);
-                vec![line]
+                let lines = self.returned(value.as_ref(), line.span);
+                if !matches!(lines.last(), Some(StmtKind::Exited)) {
+                    self.leaves(0);
+                }
+                lines
             }
 
             tree::StmtKind::Raise { error, cause } => {
@@ -107,13 +110,10 @@ impl Checker {
             }
 
             tree::StmtKind::Try { body, handlers, otherwise, finally } => {
-                let mut lines = Vec::new();
-                for (text, name) in given_by(line, &|one| self.exits(one)) {
-                    let is_held = self.is_only_held(text, name.span.start, Some(line.span.end));
-                    if !self.names.contains_key(text) && !is_held {
-                        lines.push(self.declare(&name));
-                    }
-                }
+                let bound = || given_in(std::slice::from_ref(line));
+                let given = given_by(line, &|one| self.exits_behind(one, bound));
+                let mut lines = self.declare_all(given, Some(line.span.end));
+
                 lines.push(self.trying(&Written { body, handlers, otherwise, finally }));
                 self.closes(finally, line.span.end);
                 lines
@@ -124,9 +124,7 @@ impl Checker {
                 vec![]
             }
             tree::StmtKind::Match { subject, arms, taker } => {
-                let arms = self.leaving_arms(taker.as_deref(), arms);
-                self.takes_something(taker.as_deref(), &arms, subject);
-                self.matched(subject, &arms, line.span)
+                self.matched(subject, arms, taker.as_deref(), line.span)
             }
             _ => unreachable!("only lines with others below them come here"),
         }

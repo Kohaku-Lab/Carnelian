@@ -205,6 +205,8 @@ pub struct Checker {
     pub other_arms: Vec<std::ops::Range<usize>>,
     pub line: usize,
     pub discarded: Option<Span>,
+    /// The call that may never come back, as nothing takes its value.
+    pub alone: Option<Span>,
     pub walked_call: Option<Span>,
     /// Every name that the function looks at.
     pub mentions: Vec<Mention>,

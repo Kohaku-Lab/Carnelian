@@ -16,7 +16,7 @@ pub fn cases(subject: &Expr, arms: &[Arm], taker: Option<&StmtKind>, deep: usize
             arm.guard.as_ref().map_or(String::new(), |one| format!(" if {}", value(one, 0)));
         let head = format!("{space}    case {}{guard}:", case(&arm.case));
 
-        out += &match taker.zip(arm.body.first()).and_then(|(taker, line)| line.given_to(taker)) {
+        out += &match arm.given() {
             Some(given) => format!("{head} {}\n", value(given, 0)),
             None => format!("{head}\n{}", block(&arm.body, deep + 2)),
         };

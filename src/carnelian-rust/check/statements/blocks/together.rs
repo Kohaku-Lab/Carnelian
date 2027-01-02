@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::check::checker::Checker;
 use crate::check::flow::{given_by, mentions};
+use crate::check::values::given_in;
 use crate::diagnostics::Kind;
 use crate::program::StmtKind;
 use crate::source::Span;
@@ -99,7 +100,9 @@ impl Checker {
                 return false;
             }
 
-            for (word, name) in given_by(line, &|one| self.exits(one)) {
+            let bound = || given_in(std::slice::from_ref(line));
+
+            for (word, name) in given_by(line, &|one| self.exits_behind(one, bound)) {
                 if self.discarded_name(word) {
                     continue;
                 }

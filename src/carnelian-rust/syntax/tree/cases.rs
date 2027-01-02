@@ -1,7 +1,7 @@
 //! What stands behind `case`.
 
 use crate::source::Span;
-use crate::syntax::tree::{Expr, Name, Stmt};
+use crate::syntax::tree::{Expr, Name, Stmt, StmtKind};
 
 /// One `case` of a `match`, with the lines that belong to it.
 #[derive(Clone, Debug)]
@@ -10,6 +10,21 @@ pub struct Arm {
     /// What has to hold besides, behind `if`.
     pub guard: Option<Expr>,
     pub body: Vec<Stmt>,
+    /// Whether a value stands there, of which the body is the line that takes it.
+    pub gives: bool,
+}
+
+impl Arm {
+    /// The value that stands there, if it is one.
+    pub fn given(&self) -> Option<&Expr> {
+        let [line] = self.body.as_slice() else { return None };
+        match &line.kind {
+            _ if !self.gives => None,
+            StmtKind::Return(given) => given.as_ref(),
+            StmtKind::Assign { value, .. } | StmtKind::Put { value, .. } => Some(value),
+            _ => None,
+        }
+    }
 }
 
 /// What a value is compared with, and where that stands.

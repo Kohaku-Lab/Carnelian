@@ -31,3 +31,31 @@ def hidden_by_a_name(n: int) -> str:
 
 def says_never() -> Never:
     exit_now(1)
+
+
+def each_returns(n: int) -> int:
+    return match n:
+        case 1: return 1
+        case _: return 2
+
+
+def has_no_value(n: int):
+    x = exit_now(1)
+    print(exit_now(2))
+
+
+def gives_nothing(act: ((int) -> None) | None) -> int | None:
+    x: int | None = 99
+    x = match act:
+        case None: 1
+        case exit_now: exit_now(10)
+    return x
+
+
+def called_below_another(n: int) -> str:
+    if n == 1:
+        text = "one"
+    else:
+        exit_now = lambda n: print(n)
+        exit_now(3)
+    return text

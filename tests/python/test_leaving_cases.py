@@ -183,3 +183,116 @@ def test_what_rust_says_never_comes_back_ends_a_block(tmp_path: Path, plain: str
     path = tmp_path / "main.crn"
     path.write_text(source.replace("LEAVE", "exit"), encoding="utf-8")
     assert run(path, plain) == ("10 a 2 1 1 1\n1\n", 6)
+
+
+SHADOWED = """
+class Made:
+    size: int = 7
+
+    def __init__(self, n: int):
+        if n == 1:
+            self.size = 1
+        else:
+            LEAVE = lambda m: print("made", m)
+            LEAVE(n)
+
+
+class Box:
+    size: int
+
+    def LEAVE(self, n: int) -> int:
+        return shown(n) + self.size
+
+
+def shown(n: int) -> int:
+    print("ran", n)
+    return n * 10
+
+
+def pattern(act: ((int) -> int) | None) -> int:
+    value = 99
+    value = match act:
+        case None: 1
+        case LEAVE: LEAVE(2)
+    return value
+
+
+def returned(act: ((int) -> int) | None) -> int:
+    return match act:
+        case None: 1
+        case LEAVE if len("ab") == 2: LEAVE(3)
+        case _: 2
+
+
+def parameter(LEAVE: (int) -> int, n: int) -> int:
+    held = Box(5)
+    held.size = match n:
+        case 1: 1
+        case 2: held.LEAVE(n)
+        case _: LEAVE(n)
+    return held.size
+
+
+def inside(n: int) -> int:
+    def LEAVE(n: int) -> int:
+        return shown(n)
+
+    items = [0]
+    items[0] = match n:
+        case 1: 1
+        case _: LEAVE(n)
+    return items[0]
+
+
+def main():
+    print(Made(1).size, Made(2).size)
+    print(pattern(None), pattern(shown), returned(None), returned(shown))
+    print(parameter(shown, 1), parameter(shown, 2), parameter(shown, 3), inside(1), inside(4))
+
+
+def stops():
+    return LEAVE(7)
+"""
+
+
+@MODES
+@pytest.mark.parametrize(
+    ("head", "name"),
+    [("from std.env import exit_now", "exit_now"), ("from rust.std.process import exit", "exit")],
+    ids=["library", "rust"],
+)
+def test_another_thing_by_that_name_comes_back(tmp_path: Path, head: str, name: str, plain: str):
+    """A name of a case, a parameter, a method or one's own function hides the imported one."""
+    source = f"{head}\n\n{SHADOWED}"
+    path = tmp_path / "main.crn"
+    path.write_text(source.replace("LEAVE", name), encoding="utf-8")
+    lines = ["made 2", "1 7", "ran 2", "ran 3", "1 20 1 30"]
+    lines += ["ran 2", "ran 3", "ran 4", "1 25 30 1 40"]
+    assert run(path, plain) == ("\n".join(lines) + "\n", 0)
+
+
+@MODES
+@pytest.mark.parametrize("gives", ["", " -> int"])
+def test_a_function_may_return_what_never_comes_back(tmp_path: Path, gives: str, plain: str):
+    """It ends there, and closes nothing on the way."""
+    path = tmp_path / "main.crn"
+    path.write_text(
+        f"from std.env import exit_now\n\n\ndef stops(){gives}:\n"
+        "    try:\n        return exit_now(4)\n"
+        "    finally:\n        print('not printed')\n\n\ndef main():\n    stops()\n",
+        encoding="utf-8",
+    )
+    assert run(path, plain) == ("", 4)
+
+
+def test_the_layout_keeps_what_a_case_says(tmp_path: Path):
+    """A case that returns is no case with that value."""
+    text = (
+        "def f(n: int) -> int:\n    return match n:\n        case 1: return 1\n"
+        "        case 2:\n            return 2\n        case _: 3\n"
+    )
+    path = tmp_path / "main.crn"
+    path.write_text(text, encoding="utf-8")
+    command = [sys.executable, "-m", "carnelian", "format", str(path)]
+    subprocess.run(command, capture_output=True, check=True)
+    assert path.read_text(encoding="utf-8") == text

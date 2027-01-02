@@ -7,6 +7,7 @@
 use crate::check::checker::Checker;
 use crate::check::declarations::shaped::rewrite::rewritten;
 use crate::check::flow::given_everywhere;
+use crate::check::values::given_in;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::source::Span;
 use crate::syntax::tree::{
@@ -204,7 +205,11 @@ fn given(lines: &mut [Stmt], fields: &[Param], wrong: &mut Vec<Diagnostic>) {
 
 /// Lets a field with a default begin with that, unless the lines give it a value on every way.
 fn with_defaults(checker: &Checker, method: &mut Function, fields: &[Param]) {
-    let given = given_everywhere(&[&method.body], &|one| checker.exits(one));
+    let bound = || {
+        let params = method.params.iter().map(|param| param.name.text.clone());
+        params.chain(given_in(&method.body)).collect()
+    };
+    let given = given_everywhere(&[&method.body], &|one| checker.exits_behind(one, bound));
     let is_open =
         |field: &&Param| !given.contains_key(format!("self.{}", field.name.text).as_str());
 

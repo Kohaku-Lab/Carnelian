@@ -10,21 +10,6 @@ pub struct Stmt {
     pub span: Span,
 }
 
-impl Stmt {
-    /// The value that this line gives to what takes that of a `match`, as `taker` does. Another line leaves.
-    pub fn given_to(&self, taker: &StmtKind) -> Option<&Expr> {
-        if std::mem::discriminant(taker) != std::mem::discriminant(&self.kind) {
-            return None;
-        }
-
-        match &self.kind {
-            StmtKind::Return(given) => given.as_ref(),
-            StmtKind::Assign { value, .. } | StmtKind::Put { value, .. } => Some(value),
-            _ => None,
-        }
-    }
-}
-
 /// What a line does.
 #[derive(Clone, Debug)]
 pub enum StmtKind {
