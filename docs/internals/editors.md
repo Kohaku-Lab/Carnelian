@@ -16,6 +16,11 @@ one. Lines count from 0 and
 columns in units of UTF-16, as the protocol has it (`serve/places.rs`). If the compiler panics, the file keeps the mistakes it
 had, and the server goes on.
 
+For an unhandled error the preferred edit can change both the call and the enclosing function header. Apply all edits
+of one action to the same source version, then check the whole file again: the caller may now need its own `or raise`
+or already have a handler. A missing parameter type has a placeholder such as `box: ...`, not a quick fix. A query for
+all repairs must include the last line through its last UTF-16 code unit.
+
 A file is laid out as `carnelian format` does it, from what is in the editor. One with a mistake stays as it is.
 
 `tests/python/test_serve.py` talks to the real command.

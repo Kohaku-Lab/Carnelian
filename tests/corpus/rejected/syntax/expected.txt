@@ -30,7 +30,7 @@ main.crn:8:18: syntax: the parameter `a` has no type
   |
 8 | def missing_type(a, b: int) -> int:
   |                  ^
-  = say what it is: a: int
+  = say what it is: a: ...
 
 main.crn:12:33: syntax: `:` is missing at the end of the line
    |

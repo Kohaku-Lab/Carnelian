@@ -170,6 +170,68 @@ def test_the_message_has_the_repairs(editor: Editor):
     assert one["message"].split("\n")[1] == "pass it on to the caller: read_text(path) or raise"
 
 
+def test_whole_file_error_edits_reach_the_handler(editor: Editor):
+    """Apply one preferred action at a time, including a raise on the very last line."""
+    text = """class Problem(Exception):
+    pass
+
+
+def main():
+    try:
+        middle()
+    except Problem:
+        print("caught")
+
+
+def middle() -> None:
+    Worker(3).leaf()
+
+
+class Worker:
+    n: int
+
+    def leaf(self) -> None:
+        raise Problem("🌲")"""
+    editor.open("main.crn", text)
+    uri = editor.address("main.crn")
+    for header in ("def leaf(self)", "def middle()"):
+        [errors] = editor.wrong("main.crn")
+        lines = text.split("\n")
+        end = {"line": len(lines) - 1, "character": len(lines[-1].encode("utf-16-le")) // 2}
+        result = editor.ask(
+            "textDocument/codeAction",
+            textDocument={"uri": uri},
+            range={"start": {"line": 0, "character": 0}, "end": end},
+            context={"diagnostics": errors},
+        )["result"]
+        [fix] = [action for action in result if action["isPreferred"]]
+        changes = fix["edit"]["changes"][uri]
+        for edit in reversed(changes):
+            start, stop = (edit["range"][k] for k in ("start", "end"))
+            assert start == stop
+            row, column = start["line"], start["character"]
+            lines[row] = lines[row][:column] + edit["newText"] + lines[row][column:]
+        text = "\n".join(lines)
+        assert f"{header} -> None raise Problem:" in text
+        editor.write("main.crn", text)
+    assert "    Worker(3).leaf() or raise" in text and "def main():" in text
+    assert editor.wrong("main.crn") == [[]]
+
+
+def test_missing_type_is_not_an_edit(editor: Editor):
+    """Unknown parameter types cannot be filled by guessing int."""
+    editor.open("main.crn", "def area(box):\n    pass\n")
+    [[error]] = editor.wrong("main.crn")
+    assert "say what it is: box: ..." in error["message"]
+    result = editor.ask(
+        "textDocument/codeAction",
+        textDocument={"uri": editor.address("main.crn")},
+        range=error["range"],
+        context={"diagnostics": [error]},
+    )
+    assert not result["result"]
+
+
 def repaired(editor: Editor, program: str) -> dict[str, tuple[str, bool]]:
     """What the file is after each edit for its only mistake, and whether it is the one to take."""
     uri = editor.address("main.crn")
@@ -222,6 +284,20 @@ WAITS = """async def g() -> int raise IoError:
 @pytest.mark.parametrize(
     ("means", "program", "expected", "keeps"),
     [
+        (
+            "say so in its first line",
+            "def pick() -> yield (str) -> bool:\n"
+            "    raise ValueError('bad')\n    yield lambda s: s == 'a'\n",
+            "def pick() -> yield ((str) -> bool) raise ValueError:\n"
+            "    raise ValueError('bad')\n    yield lambda s: s == 'a'\n",
+            True,
+        ),
+        (
+            "say so in its first line",
+            "def pick() -> (str) -> bool:\n    raise ValueError('unknown')\n",
+            "def pick() -> ((str) -> bool) raise ValueError:\n    raise ValueError('unknown')\n",
+            True,
+        ),
         (
             "say so in the first line",
             "def sort(xs: list[int]):\n    xs.sort()\n",

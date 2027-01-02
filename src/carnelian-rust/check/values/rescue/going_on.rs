@@ -5,7 +5,7 @@ use crate::check::special::example;
 use crate::diagnostics::{Diagnostic, Edit, Kind};
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
-use crate::syntax::tree::{self, Name};
+use crate::syntax::tree::{self, Name, TypeForm};
 use crate::syntax::{lex, write_value, Kind as Token, Token as Piece};
 use crate::types::builtins::ERRORS;
 use crate::types::{said, Type};
@@ -19,8 +19,9 @@ type Changes = Vec<(Span, String)>;
 impl Checker {
     /// Says that nothing is said about a call that may fail.
     pub(super) fn not_handled(&mut self, call: &Expr, raises: &[String], written: &str) {
-        let message =
-            format!("this may raise {}, and nothing says what happens then", list(raises));
+        let names = raises.iter().map(|name| format!("`{}`", said(name))).collect::<Vec<_>>();
+        let names = names.join(" or ");
+        let message = format!("this may raise {names}, and nothing says what happens then");
 
         let (tokens, _) = lex(&self.own_source.text);
         let before = &tokens[..tokens.partition_point(|one| one.span.end <= call.span.start)];
@@ -169,7 +170,11 @@ impl Checker {
             stay.map(|one| &*one.text).chain(errors.iter().map(|one| said(one))).collect();
 
         let Some(first) = line.raises.first() else {
-            return Some(vec![(line.end, format!(" raise {}", all.join(", ")))]);
+            let add = format!(" raise {}", all.join(", "));
+            return Some(match line.callback {
+                Some(start) => vec![(start, "(".into()), (line.end, format!("){add}"))],
+                None => vec![(line.end, add)],
+            });
         };
         Some(vec![(Span::new(first.span.start, line.end.end), all.join(", "))])
     }
@@ -273,9 +278,9 @@ fn is_line(one: &Token) -> bool {
 /// The first line of a function that somebody can write more errors into.
 #[derive(Clone, Debug)]
 pub struct FirstLine {
-    /// The errors that stand there.
     raises: Vec<Name>,
-    /// The place behind the last of it, before the `:`.
+    /// Where to open a group if an added `raise` would belong to the callback.
+    callback: Option<Span>,
     end: Span,
 }
 
@@ -284,13 +289,12 @@ impl FirstLine {
     pub fn of(function: &tree::Function, is_test: bool) -> Option<Self> {
         let is_free = function.contract.is_none() && !function.is_copy && !function.is_added;
         let is_special = function.name.text.starts_with("__") && function.name.text != "__init__";
-        (is_free && !is_special && !is_test)
-            .then(|| Self { raises: function.raises.clone(), end: function.end })
+        let callback = function.gives.as_ref().and_then(|ty| {
+            let ty = if ty.yields() { ty.args.first()? } else { ty };
+            let open = matches!(ty.form, TypeForm::Function { grouped: false, .. });
+            open.then(|| Span::new(ty.name.span.start, ty.name.span.start))
+        });
+        let (end, raises) = (function.end, &function.raises);
+        (is_free && !is_special && !is_test).then(|| Self { raises: raises.clone(), end, callback })
     }
-}
-
-/// Names in words.
-fn list(names: &[String]) -> String {
-    let names: Vec<String> = names.iter().map(|name| format!("`{}`", said(name))).collect();
-    names.join(" or ")
 }

@@ -24,7 +24,7 @@ main.crn:23:12: syntax: the part `radius` has no type
    |
 23 |     Circle(radius)
    |            ^^^^^^
-   = say what it is: radius: int
+   = say what it is: radius: ...
 
 main.crn:24:6: syntax: the line should end here, and goes on with `:`
    |

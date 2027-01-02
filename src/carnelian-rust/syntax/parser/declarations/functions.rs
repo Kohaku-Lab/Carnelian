@@ -282,7 +282,7 @@ impl Parser {
         if !self.eat_mark(":") {
             let message = format!("{what} `{}` has no type", name.text);
             let wrong = Diagnostic::new(Wrong::Syntax, name.span, message);
-            return self.fail(wrong.or("say what it is", format!("{}: int", name.text)));
+            return self.fail(wrong.or("say what it is", format!("{}: ...", name.text)));
         }
         let ty = self.parameter_type()?;
 
