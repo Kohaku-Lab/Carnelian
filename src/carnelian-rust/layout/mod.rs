@@ -8,7 +8,8 @@ mod types;
 mod wrapping;
 
 pub use crate::types::rust::{
-    allow_names, allow_type, copy_name, has_upper, is_lower_type, snake_name,
+    allow_names, allow_type, copy_name, has_lower_param, has_upper, implementing, is_lower_type,
+    snake_name,
 };
 pub use abilities::{abilities, goes_between_threads, Abilities};
 pub use constants::{initialization, Initialization};

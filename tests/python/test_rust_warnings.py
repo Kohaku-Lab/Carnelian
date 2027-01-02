@@ -257,6 +257,133 @@ ERRORS = [
     ("bad_one", "BadOne"),
     ("Bad_Error", "bad__error"),
 ]
+OPEN = """trait Bad_Speaker:
+    def speak(self) -> str
+
+
+class Dog(Bad_Speaker):
+    name: str
+
+    def speak(self) -> str:
+        return self.name
+
+
+class Counted[kind: Key, V_a]:
+    rows: dict[kind, V_a]
+    name: str = "t"
+
+    def size(self) -> int:
+        return len(self.rows)
+
+
+class Plain[T_a]:
+    item: T_a
+    _kept: T_a
+
+
+class Node[T_a]:
+    item: T_a
+    next: Node[T_a] | None = None
+
+
+class Acting[T_a]:
+    item: T_a
+    act: (int) -> int
+
+
+class Shown[T_a]:
+    item: T_a
+
+    def __repr__(self) -> str:
+        return "shown"
+
+
+class Said[T_a]:
+    item: T_a
+
+    def __str__(self) -> str:
+        return "said"
+
+
+class Equal[T_a]:
+    item: T_a
+    size: int
+
+    def __eq__(self, other: Equal[T_a]) -> bool:
+        return self.size == other.size
+
+
+class Holder[T_a]:
+    inner: own Shown[T_a]
+    many: own list[own Plain[T_a]] = []
+
+    def put(mutable self, item: T_a):
+        self.many.append(Plain(item, item))
+
+
+class Pair[kind, V_a]:
+    key: kind
+    value: V_a
+
+    def swapped(self) -> Pair[V_a, kind]:
+        return Pair(self.value, self.key)
+
+
+def same[T_a](item: T_a) -> T_a:
+    return item
+
+
+def copied[T_a](items: list[T_a]) -> list[T_a]:
+    return clone(items)
+
+
+def main():
+    plain = Plain(1, 2)
+    print(plain, clone(plain), plain == clone(plain))
+    node = Node(1, Node(2))
+    print(node, clone(node) == node)
+    print(clone(Acting(1, lambda x: x + 1)).act(2))
+    print(Shown(1), clone(Shown("a")), Said(1), clone(Said(2)).item)
+    print(clone(Equal(1, 1)) == Equal(2, 1))
+    holder: Holder[int] = Holder(Shown(1))
+    holder.put(3)
+    print(holder, len(clone(holder).many))
+    print(Pair(1, "a").swapped(), clone(Pair(1, [2])), same(4), copied([5]))
+    table = Counted({"a": 1})
+    print(table.size(), clone(table).size(), table == clone(table), table)
+    speakers: list[any Bad_Speaker] = [Dog("d")]
+    print(clone(speakers)[0].speak())
+"""
+ORDER = """class Sized[T]:
+    item: T
+    size: int
+
+    def __lt__(self, other: Sized[T]) -> bool:
+        return self.size < other.size
+
+
+class Ranked[T]:
+    item: T
+    rank: int
+
+    def __eq__(self, other: Ranked[T]) -> bool:
+        return self.rank == other.rank
+
+    def __lt__(self, other: Ranked[T]) -> bool:
+        return self.rank < other.rank
+
+    def __hash__(self) -> int:
+        return self.rank
+
+    def __le__(self, other: Ranked[T]) -> bool:
+        return self.rank <= other.rank
+
+
+def main():
+    print(Sized("a", 1) < Sized("b", 2), Sized(1, 3) > Sized(2, 2))
+    print(Ranked("a", 1) < Ranked("b", 2), Ranked([1], 3) <= Ranked([2], 2))
+    print(Ranked(1, 1) == Ranked(2, 1))
+"""
 STORED = """class Box[T]:
     item: T
 
@@ -324,10 +451,37 @@ def test_python_finds_them_by_these_names(tmp_path: Path):
         (MADE, ["3"]),
         (TEXT, ["hello", "struct foo {", "pub fn Foo() {", "world"]),
         (AWAITED, ["yes", "m"]),
+        (
+            OPEN,
+            [
+                "Plain(item=1, _kept=2) Plain(item=1, _kept=2) True",
+                "Node(item=1, next=Node(item=2, next=None)) True",
+                "3",
+                "shown shown said 2",
+                "True",
+                "Holder(inner=shown, many=[Plain(item=3, _kept=3)]) 1",
+                "Pair(key='a', value=1) Pair(key=1, value=[2]) 4 [5]",
+                "1 1 True Counted(rows={'a': 1}, name='t')",
+                "d",
+            ],
+        ),
+        (ORDER, ["True True", "True False", "True"]),
         (STORED, ["99 b"]),
         (BELOW, ["Base(x=1) 2 True"]),
     ],
-    ids=["together", "bits", "cases", "types", "made", "text", "awaited", "stored", "below"],
+    ids=[
+        "together",
+        "bits",
+        "cases",
+        "types",
+        "made",
+        "text",
+        "awaited",
+        "open",
+        "order",
+        "stored",
+        "below",
+    ],
 )
 def test_values_have_no_more_than_they_need(tmp_path: Path, source: str, lines: list[str]):
     """Brackets stay where the order needs them."""
@@ -394,3 +548,27 @@ def test_a_function_has_a_name_that_nothing_else_has(tmp_path: Path, call_foo: s
     use = "import carnelian\n\ncarnelian.allow_imports()\nimport alike\n\n"
     use += f"print(alike.Foo(), alike.{name}.__name__)\n"
     assert used(tmp_path, use) == [f"1 {name}"]
+
+
+@pytest.mark.parametrize("below", ["", "    next: Row[t_a] | None = None\n"], ids=["flat", "round"])
+def test_an_open_class_says_any_of_how_it_is_compared(tmp_path: Path, below: str):
+    """Each of `==`, `<` and a hash alone, and all of them together."""
+    methods = [
+        "    def __eq__(self, other: Row[t_a]) -> bool:\n        return self.rank == other.rank\n",
+        "    def __lt__(self, other: Row[t_a]) -> bool:\n        return self.rank < other.rank\n",
+        "    def __hash__(self) -> int:\n        return self.rank\n",
+    ]
+    files = {}
+    for which in range(8):
+        said = [text for at, text in enumerate(methods) if which >> at & 1]
+        source = f"class Row[t_a]:\n    item: t_a\n    rank: int\n{below}\n" + "\n".join(said)
+        less = "Row(1, 1) < Row(1, 2)" if which & 2 else "True"
+        source += f"\n\ndef told{which}() -> str:\n"
+        source += f"    return str(Row(1, 2) == Row(3, 2)) + str({less})\n"
+        files[f"row{which}"] = source.replace("Row", f"Row{which}")
+
+    takes = "".join(f"from .row{which} import told{which}\n" for which in range(8))
+    calls = ", ".join(f"told{which}()" for which in range(8))
+    files["main"] = f"{takes}\n\ndef main():\n    print({calls})\n"
+    own = ["TrueTrue" if which & 1 else "FalseTrue" for which in range(8)]
+    assert printed(tmp_path, files) == [" ".join(own)]

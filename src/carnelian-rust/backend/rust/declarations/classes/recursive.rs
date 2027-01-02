@@ -2,6 +2,7 @@
 
 use crate::backend::rust::text::Rust;
 use crate::form::rust::Struct;
+use crate::layout::implementing;
 
 /// Writes the operations on recursive data that need an explicit work list.
 pub fn impls(out: &mut Rust, one: &Struct) {
@@ -26,7 +27,8 @@ fn head(out: &mut Rust, one: &Struct) {
     let generics = one.abilities.equal_bounds.clone().unwrap_or_else(derived);
     let args = &one.abilities.args;
 
-    out.line(0, &format!("\nimpl{generics} PartialEq for {}{args} {{", one.data), Some(one.span));
+    let of = format!("PartialEq for {}{args} {{", one.data);
+    out.line(0, &format!("\n{}", implementing(&generics, &of)), Some(one.span));
     out.line(1, "fn eq(&self, other: &Self) -> bool {", Some(one.span));
 }
 
@@ -45,7 +47,8 @@ fn drop_data(out: &mut Rust, one: &Struct) {
     let take = if one.owns_parts { "crn::own::alone" } else { "crn::alone" };
     let mut line = |deep, text: &str| out.line(deep, text, Some(one.span));
 
-    line(0, &format!("\nimpl{holds} Drop for {}{args} {{", one.data));
+    let of = format!("Drop for {}{args} {{", one.data);
+    line(0, &format!("\n{}", implementing(holds, &of)));
     line(1, "fn drop(&mut self) {");
 
     if one.is_open {

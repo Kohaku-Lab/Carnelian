@@ -222,6 +222,32 @@ pub fn module_item(name: &str) -> String {
     format!("{}pub mod {name}", allow_names([name]).replace('\n', " "))
 }
 
+/// `impl<T: Clone> what`, which says so where a type parameter is not named as Rust writes them. Every `impl` of a type
+/// with parameters begins here.
+pub fn implementing(generics: &str, what: &str) -> String {
+    let allow = if has_lower_param(generics) { "#[allow(non_camel_case_types)]\n" } else { "" };
+    format!("{allow}impl{generics} {what}")
+}
+
+/// Whether one of the parameters in `<T, K: Clone>` is not named as Rust writes them.
+pub fn has_lower_param(generics: &str) -> bool {
+    let Some(inner) = generics.strip_prefix('<').and_then(|rest| rest.strip_suffix('>')) else {
+        return false;
+    };
+
+    let mut deep = 0;
+    let parts = inner.split(|letter: char| {
+        match letter {
+            '<' | '(' | '[' => deep += 1,
+            '>' | ')' | ']' => deep -= 1,
+            _ => {}
+        }
+        letter == ',' && deep == 0
+    });
+    let names = parts.map(|part| part.split(':').next().unwrap_or(part).trim());
+    names.filter(|name| !name.starts_with('\'')).any(is_lower_type)
+}
+
 /// The method that copies any value with the trait `name`: `apart_any_gate` for `AnyGate`.
 pub fn copy_name(name: &str) -> String {
     let mut text = String::from("apart");
