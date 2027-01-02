@@ -137,6 +137,8 @@ pub enum Way {
     Stop,
     /// Nowhere: nothing ever comes here.
     Never,
+    /// Nowhere: the call before it never comes back, as Rust knows, too.
+    Ended,
 }
 
 /// Something new.

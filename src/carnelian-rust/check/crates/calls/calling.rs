@@ -1,6 +1,7 @@
 //! A call of a function of a crate: its arguments, its types and its result.
 
 use crate::check::checker::{Checker, Head};
+use crate::check::crates::calls::parts::gives_part;
 use crate::check::crates::calls::{Called, Written};
 use crate::check::crates::generics::{marked, unmarked};
 use crate::check::crates::traits::{with_types, DEEP};
@@ -68,6 +69,7 @@ impl Checker {
             temporary,
             is_async: signature.is_async,
             must_use: signature.must_use.clone(),
+            exits: signature.exits,
         };
 
         self.check_effects(&kind, span, &chosen.gives);
@@ -255,11 +257,6 @@ pub fn only_lent(gives: &Shape, ty: &Type) -> Type {
 fn snapshot(signature: &Signature, gives: &Type) -> bool {
     matches!(signature.gives, Shape::TypeRef(..))
         && gives.foreign().is_some_and(|ty| ty.is_clone && !ty.borrows)
-}
-
-/// Whether a value is a part of something, to be changed on this line.
-fn gives_part(value: &Expr) -> bool {
-    matches!(&value.kind, ExprKind::Rust(call) if call.gives_part())
 }
 
 /// Whether a crate made this value just now, for nobody else.

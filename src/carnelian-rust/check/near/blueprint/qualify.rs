@@ -149,7 +149,7 @@ impl Qualify<'_> {
             StmtKind::Together(body) => self.block(body),
 
             StmtKind::If { branches, otherwise } => self.choice(branches, otherwise),
-            StmtKind::Match { subject, arms, is_value: _ } => self.found(subject, arms),
+            StmtKind::Match { subject, arms, taker: _ } => self.found(subject, arms),
             StmtKind::Try { body, handlers, otherwise, finally } => {
                 self.attempt([body, otherwise], handlers);
                 self.block(finally);

@@ -35,11 +35,13 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     let params = params.collect::<Result<Vec<(String, Shape)>, String>>()?;
 
     let (is_async, output) = awaited(doc, inner, &mut scope);
-    if output.get("primitive").text() == "never" {
-        return Err("it exits instead of returning a value".to_owned());
+    let exits = output.get("primitive").text() == "never";
+    if exits && is_async {
+        return Err("waiting for it never ends".to_owned());
     }
+
     let (value, raises, error_args) = failure(doc, &output, &scope)?;
-    let gives = given(doc, &value, &scope)?;
+    let gives = if exits { Shape::Nothing } else { given(doc, &value, &scope)? };
     is_of_receiver(&gives, receiver)?;
 
     let owner = block.map(|one| one.declaration);
@@ -62,6 +64,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
         error_args,
         lends,
         lends_itself,
+        exits,
     }
     .checked_loans()
 }

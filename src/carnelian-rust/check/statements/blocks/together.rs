@@ -99,7 +99,7 @@ impl Checker {
                 return false;
             }
 
-            for (word, name) in given_by(line) {
+            for (word, name) in given_by(line, &|one| self.exits(one)) {
                 if self.discarded_name(word) {
                     continue;
                 }

@@ -52,6 +52,7 @@ pub(super) fn tuple(doc: Doc, of: &RustType, inner: &Json) -> Option<Box<Signatu
         receiver: None,
         is_async: false,
         must_use: None,
+        exits: false,
         open: scope.open,
         generics: of.open.clone(),
         params,

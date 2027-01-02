@@ -162,7 +162,7 @@ pub fn visit_stmt(line: &mut Stmt, visit: &mut impl VisitMut) {
         StmtKind::Try { body, handlers, otherwise, finally } => {
             visit_try(body, handlers, otherwise, finally, visit);
         }
-        StmtKind::Match { subject, arms, is_value: _ } => visit_match(subject, arms, visit),
+        StmtKind::Match { subject, arms, taker: _ } => visit_match(subject, arms, visit),
     }
     visit.leave_stmt(line);
 }

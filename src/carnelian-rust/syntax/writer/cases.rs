@@ -1,15 +1,14 @@
 //! `match` and its cases.
 
-use crate::syntax::tree::{Arm, Case, CaseKind, CasePart, Expr, Name, Stmt, StmtKind};
+use crate::syntax::tree::{Arm, Case, CaseKind, CasePart, Expr, Name, StmtKind};
 use crate::syntax::writer::declarations::type_name;
 use crate::syntax::writer::statements::block;
 use crate::syntax::writer::values::{bare, value};
 
 /// A `match` that stands `deep` steps from the left edge.
-pub fn cases(subject: &Expr, arms: &[Arm], is_value: bool, deep: usize) -> String {
+pub fn cases(subject: &Expr, arms: &[Arm], taker: Option<&StmtKind>, deep: usize) -> String {
     let space = "    ".repeat(deep);
-    let takes = arms.first().filter(|_| is_value).and_then(|arm| arm.body.first());
-    let takes = takes.map_or(String::new(), taker);
+    let takes = taker.map_or(String::new(), before);
 
     let mut out = format!("{space}{takes}match {}:\n", bare(subject));
     for arm in arms {
@@ -17,7 +16,7 @@ pub fn cases(subject: &Expr, arms: &[Arm], is_value: bool, deep: usize) -> Strin
             arm.guard.as_ref().map_or(String::new(), |one| format!(" if {}", value(one, 0)));
         let head = format!("{space}    case {}{guard}:", case(&arm.case));
 
-        out += &match arm.body.first().filter(|_| is_value).and_then(given) {
+        out += &match taker.zip(arm.body.first()).and_then(|(taker, line)| line.given_to(taker)) {
             Some(given) => format!("{head} {}\n", value(given, 0)),
             None => format!("{head}\n{}", block(&arm.body, deep + 2)),
         };
@@ -26,8 +25,8 @@ pub fn cases(subject: &Expr, arms: &[Arm], is_value: bool, deep: usize) -> Strin
 }
 
 /// What stands before a `match` that gives a value.
-fn taker(line: &Stmt) -> String {
-    match &line.kind {
+fn before(taker: &StmtKind) -> String {
+    match taker {
         StmtKind::Return(_) => "return ".to_owned(),
         StmtKind::Assign { name, ty, .. } => {
             let ty = ty.as_ref().map_or(String::new(), |ty| format!(": {}", type_name(ty)));
@@ -35,15 +34,6 @@ fn taker(line: &Stmt) -> String {
         }
         StmtKind::Put { place, .. } => format!("{} = ", value(place, 0)),
         _ => String::new(),
-    }
-}
-
-/// The value that such a line takes.
-fn given(line: &Stmt) -> Option<&Expr> {
-    match &line.kind {
-        StmtKind::Return(given) => given.as_ref(),
-        StmtKind::Assign { value, .. } | StmtKind::Put { value, .. } => Some(value),
-        _ => None,
     }
 }
 

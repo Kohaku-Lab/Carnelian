@@ -82,7 +82,8 @@ inner-params = open { "," open } [ "," inner-star ] | inner-star ;
 inner-star = "**" NAME [ ":" type ] | "*" ( NAME [ ":" type ] | "," open ) { "," open } [ "," "**" NAME [ ":" type ] ] ;
 open      = [ "mutable" ] NAME [ "=" value ] | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
-found     = "case" cases [ "if" value ] ":" value NEWLINE ;
+found     = "case" cases [ "if" value ] ":" ( outcome | NEWLINE INDENT outcome DEDENT ) ;
+outcome   = ( value | "raise" [ value [ "from" value ] ] | "return" [ values ] | "continue" | "break" ) NEWLINE ;
 empty     = "pass" | "..." ;
 line      = empty | "break" | "continue" | "return" [ values ] | "yield" ( values | "from" value )
           | "raise" [ value [ "from" value ] ]

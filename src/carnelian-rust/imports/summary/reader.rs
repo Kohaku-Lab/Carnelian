@@ -221,6 +221,7 @@ fn signature(words: &mut SplitWhitespace) -> Option<Signature> {
 
     let lends = many(words, |words| words.next()?.parse().ok())?;
     let lends_itself = words.next()? == "lends";
+    let exits = words.clone().next() == Some("exits") && words.next().is_some();
     let must_use = (words.next() == Some("must")).then(|| rest(words.clone()));
 
     Some(Signature {
@@ -236,6 +237,7 @@ fn signature(words: &mut SplitWhitespace) -> Option<Signature> {
         error_args,
         lends,
         lends_itself,
+        exits,
     })
 }
 

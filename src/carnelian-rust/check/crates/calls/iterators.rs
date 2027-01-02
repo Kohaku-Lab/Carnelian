@@ -194,6 +194,7 @@ fn range(ty: Type, args: Vec<Expr>, span: Span) -> Expr {
         temporary: None,
         is_async: false,
         must_use: None,
+        exits: false,
     };
 
     Expr { kind: ExprKind::Rust(Box::new(call)), ty, span }

@@ -108,7 +108,7 @@ impl Checker {
 
             tree::StmtKind::Try { body, handlers, otherwise, finally } => {
                 let mut lines = Vec::new();
-                for (text, name) in given_by(line) {
+                for (text, name) in given_by(line, &|one| self.exits(one)) {
                     let is_held = self.is_only_held(text, name.span.start, Some(line.span.end));
                     if !self.names.contains_key(text) && !is_held {
                         lines.push(self.declare(&name));
@@ -123,7 +123,11 @@ impl Checker {
                 self.wrong(Kind::Syntax, line.span, "`with` is not there yet");
                 vec![]
             }
-            tree::StmtKind::Match { subject, arms, .. } => self.matched(subject, arms, line.span),
+            tree::StmtKind::Match { subject, arms, taker } => {
+                let arms = self.leaving_arms(taker.as_deref(), arms);
+                self.takes_something(taker.as_deref(), &arms, subject);
+                self.matched(subject, &arms, line.span)
+            }
             _ => unreachable!("only lines with others below them come here"),
         }
     }

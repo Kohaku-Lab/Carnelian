@@ -76,7 +76,8 @@ impl<'a> Plain<'a> {
             let start = local.len();
             match &line.step {
                 Step::Leave { to, .. } if local.contains(to) => continue,
-                Step::Leave { to: Way::Caller | Way::Never | Way::Stop, .. } => continue,
+                Step::Leave { to: Way::Caller | Way::Stop, .. } => continue,
+                Step::Leave { to: Way::Never | Way::Ended, .. } => continue,
                 Step::Leave { to: Way::Failed(Exit::Caller), with: Some(s) }
                     if self.errors_in(*s).len() == 1 =>
                 {

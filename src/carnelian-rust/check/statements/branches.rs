@@ -18,7 +18,7 @@ impl Checker {
         if !otherwise.is_empty() {
             let bodies = branches.iter().map(|(_, body)| body.as_slice());
             let all: Vec<&[tree::Stmt]> = bodies.chain([otherwise]).collect();
-            for (text, name) in given_everywhere(&all) {
+            for (text, name) in given_everywhere(&all, &|one| self.exits(one)) {
                 let is_held = self.is_only_held(text, name.span.start, None);
                 if !self.names.contains_key(text) && !is_held {
                     lines.push(self.declare(&name));

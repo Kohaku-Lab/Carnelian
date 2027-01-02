@@ -51,8 +51,26 @@ and `case 16:` match the same integer. A single `case 0:` still needs a case for
 
 Alternatives bind the same names with the same types. `case (b"a" | b"b", n):` binds `n` for either tag.
 A bound name refers to the matched value. Changing a list through that name changes the original list.
-A `match` can also return a value: write `return match delivery:` or `place = match delivery:` and put an
-expression after each case, such as `case Delivery.Pickup: "counter"`.
+
+### A `match` with a value
+
+Write `return match delivery:` or `place = match delivery:`. Each case then gives one value, or leaves:
+
+```python
+def days(delivery: Delivery) -> int raise ValueError:
+    count = match delivery:
+        case Delivery.Pickup: 0
+        case Delivery.Ship(""): raise ValueError("address needed")
+        case Delivery.Ship(address):
+            len(address)
+    return count + 1
+```
+
+The value may stand on the line below its case. It is one line; put longer work in a function. A case leaves with
+`raise`, `return`, `continue`, `break` or a call that never comes back, such as `exit_now(2)`. The cases that leave do
+not change the type of the value, and at least one case has to give one.
+
+`raise` and the others are lines, not values: they cannot stand in `a if b else ...` or behind `or`.
 
 ## Class patterns
 
