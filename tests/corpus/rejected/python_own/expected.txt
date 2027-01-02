@@ -39,3 +39,15 @@ main.crn:46:18: type: Python would not see what changes inside of `players`
 46 | def told(mutable players: list[own Player]):
    |                  ^^^^^^^
    = give the new one back: -> list[own Player]:
+
+main.crn:51:14: type: Python cannot reach yet what stands right inside of `who`
+   |
+51 |     who: own Player
+   |              ^^^^^^
+   = have a pointer there: Player
+
+main.crn:53:15: type: Python cannot reach yet what stands right inside of `rows`
+   |
+53 |     rows: own list[own Player]
+   |               ^^^^
+   = have a pointer there: own list[Player]

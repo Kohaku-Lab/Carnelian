@@ -1,6 +1,6 @@
 """Where Python finds no way to what stands right inside of something else."""
 
-export Spot, Player, Team, Shape, listed, counted, given, many, told to python
+export Lost, Spot, Player, Team, Shape, listed, counted, given, many, told to python
 
 
 class Spot:
@@ -45,3 +45,9 @@ def many(players: list[own Player] | None) -> int:
 
 def told(mutable players: list[own Player]):
     players.clear()
+
+
+class Lost(Exception):
+    who: own Player
+    others: own list[Player]
+    rows: own list[own Player]

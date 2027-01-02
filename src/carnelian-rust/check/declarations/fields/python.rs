@@ -16,8 +16,13 @@ impl Checker {
         }
     }
 
-    /// Refuses a field that has such a thing where Python finds no way to it.
-    pub fn field_for_python(&mut self, field: &Param, span: Span) {
+    /// Refuses a field that has such a thing where Python finds no way to it. Python has a copy of what an error
+    /// holds.
+    pub fn field_for_python(&mut self, field: &Param, is_of_error: bool, span: Span) {
+        if is_of_error {
+            return self.variant_for_python(field, span);
+        }
+
         let is_reached = match field.ty.bare() {
             Type::Own(inner) => !field.boxed && has_fixed_keys(inner) && reaches(inner),
             ty => !ty.holds_own_parts(),
@@ -35,7 +40,7 @@ impl Checker {
         self.out_of_reach(&field.name, &field.ty, span);
     }
 
-    /// Refuses the same in what a variant of an enum holds. Python has a copy of that.
+    /// Refuses the same in what a variant of an enum or an error holds. Python has a copy of that.
     pub fn variant_for_python(&mut self, field: &Param, span: Span) {
         let is_object = matches!(field.ty.bare(), Type::Own(of) if is_object(of.bare()));
         if is_object || field.ty.holds_own_parts() {

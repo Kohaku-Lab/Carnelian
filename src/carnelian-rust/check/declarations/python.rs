@@ -82,7 +82,7 @@ impl Checker {
             let is_given = head.makes.is_none() && (head.is_error || !param.is_hidden());
             if is_public(&param.name) || is_given {
                 self.goes_to_python(&param.ty, field.ty.name.span);
-                self.field_for_python(param, field.ty.name.span);
+                self.field_for_python(param, head.is_error, field.ty.name.span);
             }
             if is_given && !head.is_error {
                 self.python_param_name(&field.name);

@@ -41,6 +41,7 @@ of Carnelian. Please [report it](../../CONTRIBUTING.md#report-a-problem).
 | call an `async def` | export an ordinary function |
 | pass an array to a method | export a function that takes it |
 | see a change of a list, a dict or a set that may be `None`, as in `mutable xs: list[int] \| None` | return the changed one |
+| get an exported error with an `own` object as a field | leave out `own` there |
 | call the methods of an error, except for its `__str__` | give the error fields |
 | change what `str(error)` gives: it is made when the error is raised | raise another one |
 | see the parameters of an exported error with `inspect.signature` or `help`: it says `(*args, **named)` | look in the `.pyi` file |
