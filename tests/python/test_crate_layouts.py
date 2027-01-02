@@ -2,10 +2,9 @@
 
 import os
 import subprocess
-import sys
 from pathlib import Path
 
-from crates import LIBRARY, cargo_build, environment, to_rust
+from crates import LIBRARY, cargo_build, to_rust
 
 MANIFEST = f"""[package]
 name = "crate-layouts"
@@ -23,6 +22,7 @@ tokio = {{ version = "1", features = ["io-util"] }}
 """
 
 PROGRAM = """from rust.clap import ArgGroup, Command
+from rust.clap.error import Error
 from rust.chrono import Days, NaiveDate
 from rust.tokio.io import ReadBuf
 from rust.rayon.slice import ChunksExact
@@ -49,6 +49,11 @@ def options():
     date = NaiveDate.from_ymd_opt(2024, 2, 28)
     assert date is not None
     _ = date.checked_add_days(Days(1))
+
+
+def fail(error: Error):
+    error.exit()
+    print("still here")
 """
 
 CALLER = """mod observed;
@@ -66,12 +71,16 @@ fn main() {
     };
     assert_eq!(&**saved.borrow(), &[4, 5]);
     observed::options();
+
+    let error = clap::Error::raw(clap::error::ErrorKind::InvalidValue, "wrong tools");
+    observed::fail(&std::rc::Rc::new(std::cell::RefCell::new(error)));
+    println!("still here");
 }
 """
 
 
 def test_direct_rust_results_and_borrowed_arguments(tmp_path: Path):
-    """The buffer changes twice, and the returned slice survives its original owner."""
+    """The buffer changes twice, the returned slice survives its owner, and an exit ends it all."""
     src = tmp_path / "src"
     src.mkdir()
     (tmp_path / "Cargo.toml").write_text(MANIFEST, encoding="utf-8")
@@ -80,16 +89,7 @@ def test_direct_rust_results_and_borrowed_arguments(tmp_path: Path):
     source.write_text(PROGRAM, encoding="utf-8")
     (src / "observed.rs").write_text(to_rust(source), encoding="utf-8")
     binary = cargo_build(tmp_path) / ("crate-layouts.exe" if os.name == "nt" else "crate-layouts")
-    assert subprocess.check_output([binary], encoding="utf-8").strip() == "tools"
 
-    source.write_text(
-        "from rust.clap.error import Error\n\ndef fail(error: Error):\n    error.exit()\n",
-        encoding="utf-8",
-    )
-    result = subprocess.run(
-        [sys.executable, "-m", "carnelian", "check", str(source)],
-        env=environment(),
-        capture_output=True,
-        encoding="utf-8",
-    )
-    assert result.returncode == 1 and "exits instead of returning" in result.stderr
+    result = subprocess.run([binary], capture_output=True, encoding="utf-8")
+    assert (result.returncode, result.stdout.strip()) == (2, "tools")
+    assert "wrong tools" in result.stderr
