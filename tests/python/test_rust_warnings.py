@@ -257,6 +257,17 @@ ERRORS = [
     ("bad_one", "BadOne"),
     ("Bad_Error", "bad__error"),
 ]
+STORED = """class Box[T]:
+    item: T
+
+
+def main():
+    box = Box(1)
+    box.item = 99
+    words = Box("a")
+    words.item = "b"
+    print(box.item, words.item)
+"""
 BELOW = """from std.regex import Regex
 
 
@@ -313,9 +324,10 @@ def test_python_finds_them_by_these_names(tmp_path: Path):
         (MADE, ["3"]),
         (TEXT, ["hello", "struct foo {", "pub fn Foo() {", "world"]),
         (AWAITED, ["yes", "m"]),
+        (STORED, ["99 b"]),
         (BELOW, ["Base(x=1) 2 True"]),
     ],
-    ids=["together", "bits", "cases", "types", "made", "text", "awaited", "below"],
+    ids=["together", "bits", "cases", "types", "made", "text", "awaited", "stored", "below"],
 )
 def test_values_have_no_more_than_they_need(tmp_path: Path, source: str, lines: list[str]):
     """Brackets stay where the order needs them."""
