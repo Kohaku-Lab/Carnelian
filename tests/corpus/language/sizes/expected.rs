@@ -101,7 +101,7 @@ pub fn main() {
     println!("{} {} {} {}", crn::float_text(below), crn::float_text(value), crn::float_text(other_value), crn::float_text(other_value_));
     let whole: f64 = WHOLE as f64;
     let holds: bool = SUM == ((TENTH as f64) + (WHOLE as f64));
-    println!("{} {} {} {}", crn::float_text(whole), crn::float_text(SUM), crn::bool_text(holds), crn::bool_text((MOST as f64) > 3.3e38));
+    println!("{} {} {} {}", crn::float_text(whole), crn::float_text(SUM), crn::bool_text(holds), crn::bool_text(MOST > crn::fit_float(3.3e38, 52)));
     for state in [StateRef::from(State::new(7_i64, 80_u16)), StateRef::from(State::new(1_i64, 443_u16))].iter() {
         let state = state.borrow();
         let bits: u64 = state.bits;
@@ -119,7 +119,7 @@ pub fn room_for(count: u64, small: u8, below: i32) -> String {
     if count < 128_u64 || 5_u64 == count {
         return "one byte".to_owned();
     }
-    let holds: bool = count > 0_u64 && (small as i64) <= 255;
+    let holds: bool = count > u64::MIN && small <= u8::MAX;
     let holds: bool = holds && small > 254_u8;
     if holds && -1_i32 > below {
         return "all".to_owned();

@@ -12,6 +12,22 @@ impl Const {
 }
 
 impl Expr {
+    /// Whether evaluating this expression can suspend its enclosing function.
+    pub fn waits(&self) -> bool {
+        let mut waits = false;
+        self.walk(&mut |one| {
+            waits |= match &one.kind {
+                ExprKind::Call { is_async, .. } | ExprKind::CallMethod { is_async, .. } => {
+                    *is_async
+                }
+                ExprKind::CallStatic(call) => call.is_async,
+                ExprKind::Rust(call) => call.is_async,
+                _ => false,
+            };
+        });
+        waits
+    }
+
     /// A stored `None` is a value, unlike a call that returns nothing.
     pub fn stored_none(&self) -> bool {
         if self.ty != Type::None {
@@ -35,7 +51,9 @@ impl Expr {
         match &self.kind {
             ExprKind::Const(one) => !one.lazy,
             ExprKind::ClassConst { lazy, .. } => !lazy,
+
             ExprKind::Int(_)
+            | ExprKind::Limit(_)
             | ExprKind::Float(_)
             | ExprKind::Bool(_)
             | ExprKind::Text(_)
@@ -79,6 +97,7 @@ impl Expr {
     pub fn may_act_or_stop(&self) -> bool {
         let is_quiet = match &self.kind {
             ExprKind::Int(_)
+            | ExprKind::Limit(_)
             | ExprKind::BigInt(..)
             | ExprKind::Float(_)
             | ExprKind::Bool(_)

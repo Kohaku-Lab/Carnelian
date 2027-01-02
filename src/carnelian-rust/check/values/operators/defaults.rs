@@ -188,7 +188,7 @@ impl Checker {
 }
 
 /// The source type before the implicit read into a machine register.
-fn stored_type(value: &Expr) -> &Type {
+pub(in crate::check) fn stored_type(value: &Expr) -> &Type {
     match &value.kind {
         ExprKind::Widened(inner) => &inner.ty,
         _ => &value.ty,

@@ -123,6 +123,13 @@ impl Type {
     }
 }
 
+/// An endpoint of the range of a fixed-width integer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Limit {
+    Min,
+    Max,
+}
+
 /// How much room a number has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Size {
@@ -170,18 +177,39 @@ impl Size {
         matches!(self, Size::F32 | Size::F64)
     }
 
+    /// Inclusive integer limits. The target, not this compiler, sets the upper limit of usize.
+    fn bounds(self) -> Option<(i128, Option<i128>)> {
+        let fixed = |lo: i128, hi: i128| Some((lo, Some(hi)));
+        match self {
+            Size::I8 => fixed(i8::MIN.into(), i8::MAX.into()),
+            Size::I16 => fixed(i16::MIN.into(), i16::MAX.into()),
+            Size::I32 => fixed(i32::MIN.into(), i32::MAX.into()),
+            Size::I64 => fixed(i64::MIN.into(), i64::MAX.into()),
+
+            Size::U8 => fixed(0, u8::MAX.into()),
+            Size::U16 => fixed(0, u16::MAX.into()),
+            Size::U32 => fixed(0, u32::MAX.into()),
+            Size::U64 => fixed(0, u64::MAX.into()),
+            Size::Usize => Some((0, None)),
+            Size::F32 | Size::F64 => None,
+        }
+    }
+
+    /// Which end of the range this literal names, if either.
+    pub fn limit(self, number: i128) -> Option<Limit> {
+        let (low, high) = self.bounds()?;
+        if low == number {
+            Some(Limit::Min)
+        } else {
+            (high == Some(number)).then_some(Limit::Max)
+        }
+    }
+
     /// Whether an int of the language that is written out fits into it.
     pub fn holds(self, number: i64) -> bool {
-        match self {
-            Size::I8 => i8::try_from(number).is_ok(),
-            Size::I16 => i16::try_from(number).is_ok(),
-            Size::I32 => i32::try_from(number).is_ok(),
-            Size::U8 => u8::try_from(number).is_ok(),
-            Size::U16 => u16::try_from(number).is_ok(),
-            Size::U32 => u32::try_from(number).is_ok(),
-            Size::U64 | Size::Usize => number >= 0,
-            Size::I64 | Size::F32 | Size::F64 => true,
-        }
+        let Some((low, high)) = self.bounds() else { return true };
+        let n = i128::from(number);
+        low <= n && high.is_none_or(|max| n <= max)
     }
 
     /// Whether a float that is written out fits into it.

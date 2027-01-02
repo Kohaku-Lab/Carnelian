@@ -13,7 +13,7 @@ pub fn number_of(digits: &str) -> Option<i64> {
 }
 
 /// The digits and base of an integer literal in a bigint position.
-fn parts(digits: &str) -> (std::borrow::Cow<'_, str>, u32) {
+pub(super) fn parts(digits: &str) -> (std::borrow::Cow<'_, str>, u32) {
     let (sign, rest) = digits.strip_prefix('-').map_or(("", digits), |rest| ("-", rest));
     let radix = match rest.get(..2) {
         Some("0x" | "0X") => 16,

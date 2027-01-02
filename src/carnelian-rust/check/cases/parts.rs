@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::check::cases::lists::written;
 use crate::check::checker::Checker;
+use crate::check::values::stored_type;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Case, Expr, ExprKind, VarId};
 use crate::syntax::tree::{self, CaseKind};
@@ -13,6 +14,8 @@ use crate::types::Type;
 pub struct Found {
     /// The value that is compared, if it has a name.
     pub from: Option<Expr>,
+    /// The declared precision of a number before the implicit widening on read.
+    precision: Option<crate::types::Size>,
     /// The names that the case has given so far.
     names: BTreeMap<String, VarId>,
     /// The names that another side of a `|` gave, which this one has to give too.
@@ -34,6 +37,10 @@ impl Found {
     pub fn new(subject: &Expr) -> Self {
         Found {
             from: subject.root().is_some().then(|| subject.clone()),
+            precision: match stored_type(subject) {
+                Type::Sized(size) => Some(*size),
+                _ => None,
+            },
             names: BTreeMap::new(),
             other: None,
             is_whole: true,
@@ -83,6 +90,11 @@ impl Checker {
             (CaseKind::Name(name), _) => Case::Name(self.found_name(name, ty, found)),
             (_, Type::Maybe(inner)) => Case::Some(Box::new(self.case(case, inner, found))),
 
+            (CaseKind::Value(value), _) if is_whole => {
+                let narrowed = found.precision.map(Type::Sized);
+                let whole = narrowed.as_ref().unwrap_or(ty);
+                self.written_case(value, found.from.as_ref().map_or(whole, stored_type))
+            }
             _ => self.case_inside(case, ty, found),
         }
     }
@@ -196,19 +208,13 @@ impl Checker {
 
     /// A value that is written out.
     fn written_case(&mut self, value: &tree::Expr, ty: &Type) -> Case {
-        // A floating literal is the right operand of equality, not a write into the subject.
-        let float = match &value.kind {
-            tree::ExprKind::Unary(_, inner) => matches!(inner.kind, tree::ExprKind::Float(_)),
-            kind => matches!(kind, tree::ExprKind::Float(_)),
-        };
-
-        let made = if float && *ty.widened() == Type::Float {
-            self.value(value)
-        } else {
+        let number =
+            if *ty.widened() == Type::Float { self.number_beside(value, ty) } else { None };
+        let made = number.unwrap_or_else(|| {
             self.expected(value, ty, |given| {
                 format!("this case is for {given}, and the value is {ty}")
             })
-        };
+        });
         written(&made).unwrap_or_else(|| Case::Compared { value: Box::new(made), key: None })
     }
 

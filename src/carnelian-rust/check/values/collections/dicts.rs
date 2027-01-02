@@ -109,23 +109,33 @@ impl Checker {
         wanted: Option<&Type>,
         span: Span,
     ) -> (ExprKind, Type) {
-        let wanted = match wanted {
-            Some(Type::Dict(key, value)) => Some(((**key).clone(), (**value).clone())),
-            _ => None,
+        let (key, value) = match wanted {
+            Some(Type::Dict(key, value)) => (Some(key.as_ref()), Some(value.as_ref())),
+            _ => (None, None),
         };
+        self.dictionary(entries, key, value, span)
+    }
 
-        let inner = wanted.as_ref().map(|(_, value)| value);
+    /// A membership test can supply a key type without changing the types of any values.
+    pub(in crate::check::values) fn dictionary(
+        &mut self,
+        entries: &[(tree::Expr, tree::Expr)],
+        key_type: Option<&Type>,
+        value_type: Option<&Type>,
+        span: Span,
+    ) -> (ExprKind, Type) {
         let (mut keys, mut values) = (Vec::new(), Vec::new());
         for (key, value) in entries {
-            keys.push(self.element_value(key, wanted.as_ref().map(|(key, _)| key)));
-            values.push(self.element_value(value, inner));
+            keys.push(self.element_value(key, key_type));
+            values.push(self.element_value(value, value_type));
         }
 
         if self.missing_value(&keys, "dict") || self.missing_value(&values, "dict") {
             return self.broken();
         }
-        let first = self.common(&keys).zip(self.common(&values));
-        let Some((key, value)) = wanted.or(first) else {
+        let key = key_type.cloned().or_else(|| self.common(&keys));
+        let value = value_type.cloned().or_else(|| self.common(&values));
+        let Some((key, value)) = key.zip(value) else {
             let message = "nothing says what this dict holds".to_owned();
             let write = "d: dict[str, int] = {}".to_owned();
             self.wrong_type(span, message, "say it with the name", write);

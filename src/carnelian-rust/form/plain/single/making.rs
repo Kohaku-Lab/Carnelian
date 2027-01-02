@@ -1,6 +1,6 @@
 //! New things.
 
-use crate::form::fixed::variant;
+use crate::form::fixed::{limit, variant};
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Why};
 use crate::homes::{From, Home};
@@ -57,6 +57,7 @@ impl Plain<'_> {
             Make::Failed => self.exit_failed(),
             Make::Exception => self.exit_error(),
             Make::Int(number) => integer(*number, ty),
+            Make::Limit(end) => limit(ty, *end),
             Make::BigInt(digits, base) => {
                 let args = vec![Expr::Text(digits.clone()), Expr::Int(i64::from(*base))];
                 Expr::Call { function: "carnelian_std::bigint::literal".to_owned(), args }

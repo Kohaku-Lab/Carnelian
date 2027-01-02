@@ -7,6 +7,11 @@ use crate::types::builtins::{Function, Method};
 use crate::types::{Size, Type};
 
 impl Writer {
+    /// An int in a slot.
+    pub fn int(&mut self, value: i64) -> Slot {
+        self.make(Make::Int(value), Type::Int)
+    }
+
     /// A fixed array of strings can compare their slices without keeping a copy.
     pub(super) fn choices(&mut self, of: &Expr, item: &Expr) -> Vec<Slot> {
         let [group, key] = self.as_written(of, item);
@@ -200,7 +205,8 @@ impl Writer {
 }
 
 /// A checked integer that fits its destination needs no conversion step. A `usize` must also
-/// fit when the generated program is built for a 32-bit target.
+/// fit when the generated program is built for a 32-bit target. A `Limit` already has its
+/// storage width, so it passes through without a `Narrowed` wrapper.
 pub(super) fn literal_kind(value: &Expr) -> &ExprKind {
     if let (Type::Sized(size), ExprKind::Narrowed(inner)) = (&value.ty, &value.kind) {
         if let ExprKind::Int(n) = inner.kind {

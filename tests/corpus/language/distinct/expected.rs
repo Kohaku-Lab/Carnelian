@@ -207,8 +207,8 @@ pub fn main() {
         carnelian_std::Set::from([number]).contains(&item),
         "main.crn:54: assert EventNo(5) in {{number}}",
     );
-    let left: f64 = Level(crn::fit_float(1.5, 55)).0 as f64;
-    let right: f64 = 1.5;
+    let left: f32 = Level(crn::fit_float(1.5, 55)).0;
+    let right: f32 = crn::fit_float(1.5, 55);
     assert!(
         left == right,
         "main.crn:55: assert float(Level(1.5)) == 1.5\n  left = {}, right = {}",
@@ -488,6 +488,12 @@ mod crn {
     impl Repr for f64 {
         fn write(&self, out: &mut String) {
             *out += &float_text(*self);
+        }
+    }
+
+    impl Repr for f32 {
+        fn write(&self, out: &mut String) {
+            *out += &float_text(f64::from(*self));
         }
     }
 

@@ -203,6 +203,7 @@ impl Writer {
     fn literal(&self, kind: &ExprKind) -> Option<Make> {
         Some(match kind {
             ExprKind::Int(number) => Make::Int(*number),
+            ExprKind::Limit(end) => Make::Limit(*end),
             ExprKind::BigInt(digits, base) => Make::BigInt(digits.clone(), *base),
             ExprKind::Float(number) => Make::Float(*number),
             ExprKind::Bool(value) => Make::Bool(*value),
@@ -279,11 +280,6 @@ impl Writer {
     /// A bool in a slot.
     pub fn bool(&mut self, value: bool) -> Slot {
         self.make(Make::Bool(value), Type::Bool)
-    }
-
-    /// An int in a slot.
-    pub fn int(&mut self, value: i64) -> Slot {
-        self.make(Make::Int(value), Type::Int)
     }
 
     /// What comes out when two slots are compared.

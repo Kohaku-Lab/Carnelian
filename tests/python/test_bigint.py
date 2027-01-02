@@ -150,9 +150,9 @@ def test_identical_integer_values_are_redundant(tmp_path: Path, first: str, seco
     assert error.count("the cases above take everything") == 1, error
 
 
-@pytest.mark.parametrize("width,expected", [("f32", "True"), ("f64", "False")])
-def test_literal_uses_the_precision_of_equality(tmp_path: Path, width: str, expected: str):
-    """A comparison to 0.1 does not assign the literal to the subject's declared type."""
+@pytest.mark.parametrize("width", ["f32", "f64"])
+def test_literal_uses_the_precision_of_equality(tmp_path: Path, width: str):
+    """The literal in either comparison uses the subject's width, not the project default."""
     text = """def probe(n: f32) -> bool:
     match n:
         case 0.1:
@@ -166,7 +166,7 @@ def main():
     print(n == 0.1, probe(n))
 """
     code, out, error = run(tmp_path, text, "", "--float", width)
-    assert code == 0 and out == f"{expected} {expected}\n", error
+    assert code == 0 and out == "True True\n", error
 
 
 def test_nested_integer_patterns(tmp_path: Path):
