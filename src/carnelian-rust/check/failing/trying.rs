@@ -5,7 +5,7 @@ use crate::check::failing::handling::EVERY;
 use crate::check::failing::{Catching, Caught};
 use crate::check::flow::State;
 use crate::diagnostics::Kind;
-use crate::program::{Exit, ExprKind, Handler, Rescue, Source, Stmt, StmtKind, Try};
+use crate::program::{ExprKind, Handler, Source, Stmt, StmtKind, Try};
 use crate::source::Span;
 use crate::syntax::tree;
 
@@ -43,6 +43,7 @@ impl Checker {
             has_finally,
 
             came: Vec::new(),
+            passing: Vec::new(),
             forwarded: Vec::new(),
             concrete: Vec::new(),
             exits: Vec::new(),
@@ -89,10 +90,40 @@ impl Checker {
             ends.push(end);
         }
 
+        for (error, span) in std::mem::take(&mut self.tries[at].passing) {
+            handlers.push(self.pass_unmatched(error, span, &came, &caught));
+        }
         let finally = self.at_last(at, one.finally, ends);
         self.check_pauses(&body, &handlers, &finally);
         self.given_twice(&start, number, &body, &handlers, &finally);
         StmtKind::Try(Box::new(Try { number, body, handlers, finally }))
+    }
+
+    /// A remaining alternative passes the original error to the next enclosing destination.
+    fn pass_unmatched(
+        &mut self,
+        name: String,
+        span: Span,
+        came: &[String],
+        start: &State,
+    ) -> Handler {
+        let errors = vec![name];
+        let mut concrete = self.shared_payloads(came, &errors);
+        let open = !concrete.is_empty();
+        if !open {
+            concrete = self.handler_payloads(&errors);
+        }
+
+        let (body, _) = self.way(start, |checker| {
+            checker.forward_failure(&errors[0], span);
+            let exit = checker.error_exit(&errors, span, true);
+            if open {
+                checker.destination(exit, &errors, true, span);
+            }
+            let kind = StmtKind::Again { errors: errors.clone(), exit };
+            vec![Stmt { kind, span }]
+        });
+        Handler { errors, concrete, is_one: true, var: None, body }
     }
 
     /// Checks the `finally` of a `try` whose body or handlers have a `yield`.
@@ -129,33 +160,6 @@ impl Checker {
     pub fn producer_walk(&mut self, source: &Source, body: &[Stmt]) {
         if self.yields.is_some() && suspended(body).is_some() {
             self.close_source(source);
-        }
-    }
-
-    /// Sends on the errors of closing each source of a walk.
-    fn close_source(&mut self, source: &Source) {
-        match source {
-            Source::Iter { of, fails: Some(f), .. } => {
-                self.close_errors(f.exit, &f.errors, &f.how, of.span);
-            }
-            Source::Enumerate { of, .. } => self.close_source(of),
-            Source::Applied(one) => self.close_source(&one.each.source),
-            Source::Zip(parts, _) => parts.iter().for_each(|one| self.close_source(one)),
-            _ => {}
-        }
-    }
-
-    /// Sends on errors of closing that no handler in the cleanup catches.
-    fn close_errors(&mut self, exit: Exit, raises: &[String], how: &Rescue, span: Span) {
-        let Exit::Try(number) = exit else { return };
-        if !self.tries.iter().any(|one| one.number == number) {
-            return;
-        }
-
-        match how {
-            Rescue::Pass => raises.iter().for_each(|error| self.goes_on(error, span)),
-            Rescue::Other(error) => self.goes_on(&error.name, span),
-            Rescue::Stop => {}
         }
     }
 

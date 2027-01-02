@@ -228,7 +228,7 @@ impl Checker {
 
         let Some(mut error) = error else { return StmtKind::Pass };
         let replace = matches!(cause, Cause::Given(_) | Cause::Clear);
-        let exit = self.sent_error(&mut error, replace);
+        let exit = self.sent_error(&mut error, replace, false);
         if replace && error.value.ty.error_family().is_none() {
             if let Some(rust) = self.rust_cause_target(&error.value.ty) {
                 self.no_cause(&rust, written, span);

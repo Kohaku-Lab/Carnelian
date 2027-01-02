@@ -3,6 +3,7 @@ main.crn:19:16: error: `Missing` is caught below, and `Closed` is not
 19 |         return find(name)
    |                ^^^^^^^^^^
    = say what happens then: except Closed:
+   = pass the other on:     find(name) or raise
 
 main.crn:27:12: error: nothing in this `try` raises `ParseError`
    |

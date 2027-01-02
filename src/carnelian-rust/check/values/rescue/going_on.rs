@@ -24,17 +24,7 @@ impl Checker {
         let message = format!("this may raise {names}, and nothing says what happens then");
 
         let (tokens, _) = lex(&self.own_source.text);
-        let before = &tokens[..tokens.partition_point(|one| one.span.end <= call.span.start)];
-        let after = &tokens[tokens.partition_point(|one| one.span.start < call.span.end)..];
-
-        // The error of an async function comes from the whole `await` expression.
-        let (before, span, text) = match before.split_last() {
-            Some((wait, rest)) if is_word(wait, "await") && awaited_call(call) => {
-                (rest, Span::new(wait.span.start, call.span.end), format!("await {written}"))
-            }
-            _ => (before, call.span, written.to_owned()),
-        };
-        let alone = stands_alone(before, after.first().map(|one| &one.kind));
+        let (before, after, span, text, alone) = super::passing::site(&tokens, call, written);
         let write = |how: &str| suggestion(before, after, &text, how);
 
         // The first line has to say what goes on.
@@ -200,7 +190,7 @@ fn missing_value(value: &tree::Expr, left: &str, how: &tree::Rescue) -> String {
 }
 
 /// Show a complete `with` line for one named resource, and just the expression for one of several.
-fn suggestion(before: &[Piece], after: &[Piece], written: &str, how: &str) -> String {
+pub(super) fn suggestion(before: &[Piece], after: &[Piece], written: &str, how: &str) -> String {
     let with = matches!(before.last().map(|one| &one.kind), Some(Token::Word(w)) if w == "with");
     let named = matches!(after.first().map(|one| &one.kind), Some(Token::Word(w)) if w == "as");
     let value = format!("{written} {how}");
@@ -216,7 +206,7 @@ fn suggestion(before: &[Piece], after: &[Piece], written: &str, how: &str) -> St
 }
 
 /// `or raise` and the like behind a call, with brackets around both where other words stand beside them.
-fn behind(span: Span, how: &str, alone: bool) -> Changes {
+pub(super) fn behind(span: Span, how: &str, alone: bool) -> Changes {
     let end = Span::new(span.end, span.end);
     if alone {
         return vec![(end, format!(" {how}"))];
@@ -226,7 +216,7 @@ fn behind(span: Span, how: &str, alone: bool) -> Changes {
 }
 
 /// Whether nothing beside a value would be taken together with the `or` behind it.
-fn stands_alone(before: &[Piece], after: Option<&Token>) -> bool {
+pub(super) fn stands_alone(before: &[Piece], after: Option<&Token>) -> bool {
     let is_end = match after {
         Some(Token::Mark(mark)) => [")", ",", "]", "}", ":", ";"].contains(mark),
         Some(Token::FormatClose { .. }) | None => true,
@@ -256,7 +246,7 @@ fn walks(before: &[Piece]) -> bool {
 }
 
 /// Whether this call itself is awaited, not its receiver, its arguments or a later call.
-fn awaited_call(call: &Expr) -> bool {
+pub(super) fn awaited_call(call: &Expr) -> bool {
     match &call.kind {
         ExprKind::Call { is_async, .. } | ExprKind::CallMethod { is_async, .. } => *is_async,
         ExprKind::CallStatic(one) => one.is_async,
@@ -266,7 +256,7 @@ fn awaited_call(call: &Expr) -> bool {
 }
 
 /// Whether a piece is this word.
-fn is_word(one: &Piece, word: &str) -> bool {
+pub(super) fn is_word(one: &Piece, word: &str) -> bool {
     matches!(&one.kind, Token::Word(own) if own == word)
 }
 

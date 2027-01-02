@@ -43,6 +43,7 @@ main.crn:64:16: error: `ConfigError` does not cover every `AppError`
 64 |         return load(n)
    |                ^^^^^^^
    = say what happens to the others: except AppError:
+   = pass the other on:              load(n) or raise
 
 main.crn:90:15: type: this function may raise `AppError`, which the expected function type does not allow
    |

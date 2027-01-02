@@ -1792,6 +1792,16 @@
       "output": "same"
     },
     {
+      "id": "Try.pass_unmatched",
+      "node": "Try",
+      "field": "handlers",
+      "shape": "handle one alternative and propagate the rest",
+      "code": "class A(Exception):\n    pass\n\nclass B(Exception):\n    pass\n\ndef work(n: int) raise A, B:\n    if n == 1:\n        raise A(\"a\")\n    raise B(\"b\")\n\ndef outer(n: int) raise B:\n    try:\n        work(n) or raise\n    except A as e:\n        print(e)\n\ndef main():\n    try:\n        outer(1)\n        outer(2)\n    except B as e:\n        print(e)\n",
+      "py_code": "class A(Exception):\n    pass\n\nclass B(Exception):\n    pass\n\ndef work(n: int):\n    if n == 1:\n        raise A(\"a\")\n    raise B(\"b\")\n\ndef outer(n: int):\n    try:\n        work(n)\n    except A as e:\n        print(e)\n\ndef main():\n    try:\n        outer(1)\n        outer(2)\n    except B as e:\n        print(e)\n",
+      "verdict": "accept",
+      "output": "same"
+    },
+    {
       "id": "Try.except_tuple",
       "node": "ExceptHandler",
       "field": "type",

@@ -2,6 +2,7 @@
 
 mod fallback;
 mod going_on;
+mod passing;
 mod sources;
 
 pub use going_on::FirstLine;
@@ -121,7 +122,10 @@ impl Checker {
         };
 
         let (how, exit) = match how {
-            tree::Rescue::Pass => (Rescue::Pass, self.exit_for(raises, source.span)),
+            tree::Rescue::Pass => {
+                let explicit = matches!(source.kind, tree::ExprKind::Rescue { .. });
+                (Rescue::Pass, self.error_exit(raises, source.span, explicit))
+            }
             how => self.rescue_action(how),
         };
         Some(Failing { errors: raises.to_vec(), how, exit })
@@ -163,16 +167,21 @@ impl Checker {
         };
 
         if matches!(how, Rescue::Pass) {
-            exit = self.pass_call(raises, call.span, written);
+            exit = self.pass_call(raises, call, written);
         }
 
         Some(Failing { errors: raises.to_vec(), how, exit })
     }
 
     /// Passes the errors of a call on, or notes them until the type of the callback is known.
-    fn pass_call(&mut self, raises: &[String], span: Span, written: &str) -> Exit {
+    fn pass_call(&mut self, raises: &[String], value: &Expr, written: &str) -> Exit {
+        let span = value.span;
         let first = self.found.len();
-        let exit = self.exit_for(raises, span);
+        let explicit = !self.rescues.is_empty();
+        let exit = self.error_exit(raises, span, explicit);
+        if !explicit && matches!(exit, Exit::Try(_)) && self.found.len() > first {
+            self.suggest_pass(value, written);
+        }
 
         if let (Some(site), Exit::Caller) = (self.callback_site, exit) {
             let is_said = |error: &&String| self.raises.iter().any(|one| self.covers(one, error));
@@ -274,7 +283,7 @@ impl Checker {
         let Some(mut value) = self.error_value(error, "raise") else {
             return (Rescue::Stop, Exit::Caller);
         };
-        let exit = self.sent_error(&mut value, false);
+        let exit = self.sent_error(&mut value, false, true);
         (Rescue::Other(Box::new(value)), exit)
     }
 }
