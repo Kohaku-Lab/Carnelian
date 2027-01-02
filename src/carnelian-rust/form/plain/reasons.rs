@@ -31,6 +31,9 @@ impl Plain<'_> {
             );
         }
 
+        if self.is_constant(slot) {
+            return Why::Constant;
+        }
         if matches!(self.homes.kinds[slot], Home::View(_) | Home::Change(_)) {
             return self.why_part(slot);
         }
@@ -78,6 +81,15 @@ impl Plain<'_> {
             return Why::ItemOf(None);
         }
         Why::Kept
+    }
+
+    /// Whether a slot is a name for a constant at the top of the file.
+    fn is_constant(&self, slot: Slot) -> bool {
+        let is_made = |line: &Line| {
+            let Step::Make { into, what: Make::Const { .. } } = &line.step else { return None };
+            (*into == slot).then_some(())
+        };
+        first(&self.body.lines, &is_made).is_some()
     }
 
     /// Whether what a slot has is written in the program, whichever way the lines go. To have that as a text is
