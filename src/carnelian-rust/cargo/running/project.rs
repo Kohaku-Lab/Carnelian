@@ -3,7 +3,7 @@
 use std::collections::hash_map::DefaultHasher;
 use std::fs::File;
 use std::hash::{Hash, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs, io};
 
@@ -64,6 +64,20 @@ impl Project {
         let file = File::create(self.folder.join("lock"))?;
         file.lock()?;
         Ok(file)
+    }
+
+    /// Under the project lock, move aside only the library whose loading failed. A second
+    /// caller may already have replaced it with a good one while this caller was waiting.
+    pub fn quarantine(path: &Path, rejected: (u64, u128)) -> io::Result<()> {
+        let file = match fs::metadata(path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            other => other?,
+        };
+        let modified = file.modified()?.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        if rejected == (file.len(), modified.as_nanos()) {
+            fs::rename(path, path.with_extension("bad"))?;
+        }
+        Ok(())
     }
 
     /// Writes the files of the project: the Rust of the program, and `around` that calls it. `needs` are the lines about

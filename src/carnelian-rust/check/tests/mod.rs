@@ -1,3 +1,7 @@
+//! Checks of the accepted language and the diagnostics for rejected programs.
+
+mod python;
+
 use super::{check, Near};
 use crate::imports::Apis;
 use crate::source::SourceFile;

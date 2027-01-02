@@ -1,5 +1,7 @@
 //! The extension module `carnelian._rs`. `src/carnelian/_rs.pyi` declares the same names.
 
+mod dispatch;
+
 use std::io;
 use std::path::PathBuf;
 
@@ -32,10 +34,25 @@ fn extension(
     Ok((text(made.library), made.name, parts))
 }
 
+/// Build one translated function group without importing from the caller's project.
+#[pyfunction(signature = (source, python, rejected=None))]
+fn specialization(
+    py: Python<'_>,
+    source: String,
+    python: Option<String>,
+    rejected: Option<(u64, u128)>,
+) -> PyResult<(String, String)> {
+    let made = py.detach(|| carnelian::cargo::specialization(&source, python.as_deref(), rejected));
+    let made = made.map_err(PyImportError::new_err)?;
+    Ok((made.library.to_string_lossy().into_owned(), made.name))
+}
+
 /// The names Python sees.
 #[pymodule]
 fn _rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("VERSION", carnelian::VERSION)?;
+    m.add_class::<dispatch::Dispatch>()?;
     m.add_function(wrap_pyfunction!(run, m)?)?;
-    m.add_function(wrap_pyfunction!(extension, m)?)
+    m.add_function(wrap_pyfunction!(extension, m)?)?;
+    m.add_function(wrap_pyfunction!(specialization, m)?)
 }

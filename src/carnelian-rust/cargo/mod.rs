@@ -21,4 +21,4 @@ pub(crate) use files::formatted;
 pub(crate) use near::path_from;
 pub use near::{Found, Offered};
 pub(crate) use running::{executable, settle, Checked, Shared};
-pub use running::{extension, start, Extension, Makes, NoStart};
+pub use running::{extension, specialization, start, Extension, Makes, NoStart};

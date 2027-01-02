@@ -1,0 +1,103 @@
+binary	different	float and int	float or int	int in bytes	int not in bytes
+binary	same	bool != bool	bool < bool	bool <= bool	bool == bool	bool > bool	bool >= bool	bool and bool
+binary	same	bool or bool	bytes != bytes	bytes * int	bytes + bytes	bytes < bytes	bytes <= bytes	bytes == bytes
+binary	same	bytes > bytes	bytes >= bytes	bytes and bytes	bytes or bytes	dict[int, int] != dict[int, int]
+binary	same	dict[int, int] == dict[int, int]	dict[int, int] and dict[int, int]
+binary	same	dict[int, int] is dict[int, int]	dict[int, int] is not dict[int, int]
+binary	same	dict[int, int] or dict[int, int]	dict[int, int] | dict[int, int]	float != float	float != int
+binary	same	float * float	float * int	float + float	float + int	float - float	float - int	float < float
+binary	same	float < int	float <= float	float <= int	float == float	float == int	float > float	float > int
+binary	same	float >= float	float >= int	float and float	float or float	int != float	int != int
+binary	same	int != int | None	int & int	int * bytes	int * float	int * int	int * list[int]	int * str
+binary	same	int + float	int + int	int - float	int - int	int < float	int < int	int <= float	int <= int
+binary	same	int == float	int == int	int == int | None	int > float	int > int	int >= float	int >= int	int ^ int
+binary	same	int and int	int in dict[int, int]	int in list[int]	int in set[int]	int in tuple[int, int]
+binary	same	int not in dict[int, int]	int not in list[int]	int not in set[int]	int not in tuple[int, int]
+binary	same	int or int	int | None != int	int | None != int | None	int | None == int	int | None == int | None
+binary	same	int | None and None	int | None and int	int | None and int | None	int | None is None
+binary	same	int | None is not None	int | None or None	int | None or int	int | None or int | None	int | int
+binary	same	list[int] != list[int]	list[int] * int	list[int] + list[int]	list[int] < list[int]
+binary	same	list[int] <= list[int]	list[int] == list[int]	list[int] > list[int]	list[int] >= list[int]
+binary	same	list[int] and list[int]	list[int] is list[int]	list[int] is not list[int]	list[int] or list[int]
+binary	same	set[int] != set[int]	set[int] & set[int]	set[int] - set[int]	set[int] < set[int]
+binary	same	set[int] <= set[int]	set[int] == set[int]	set[int] > set[int]	set[int] >= set[int]
+binary	same	set[int] ^ set[int]	set[int] and set[int]	set[int] is not set[int]	set[int] is set[int]
+binary	same	set[int] or set[int]	set[int] | set[int]	str != str	str * int	str + str	str < str	str <= str
+binary	same	str == str	str > str	str >= str	str and str	str in str	str not in str	str or str
+binary	same	tuple[int, int] != tuple[int, int]	tuple[int, int] + tuple[int, int]
+binary	same	tuple[int, int] < tuple[int, int]	tuple[int, int] <= tuple[int, int]
+binary	same	tuple[int, int] == tuple[int, int]	tuple[int, int] > tuple[int, int]
+binary	same	tuple[int, int] >= tuple[int, int]
+binary	stop	float % float	float % int	float ** float	float ** int	float / float	float / int	float // float
+binary	stop	float // int	int % float	int % int	int ** float	int ** int	int / float	int / int	int // float
+binary	stop	int // int	int << int	int >> int
+arguments	different	min(a,b)	max(a,b)	min(a,b,c)	max(a,b,c)
+arguments	different	min(xs,default=b)	max(xs,default=b)	sum(xs,b)	sum(xs,start=b)
+arguments	different	d.get(key,b)	d.setdefault(key,b)	d.pop(key,b)
+arguments	stop	pow(a,b)	pow(a,b,c)	divmod(a,b)	round(a,b)
+arguments	stop	list(range(a,b))	list(range(a,b,c))	list(enumerate(xs,b))
+arguments	stop	math.log(a,b)	math.pow(a,b)	math.gcd(a,b)	math.lcm(a,b)
+arguments	same	math.atan2(a,b)	math.copysign(a,b)	math.hypot(a,b)	math.isclose(a,b)
+arguments	stop	math.isclose(a,b,rel_tol=c)	math.isclose(a,b,abs_tol=c)
+builtin	different	hash	int	list	max	min	repr	sorted	str	sum
+builtin	same	abs	all	any	bin	bool	dict	divmod	enumerate	filter	float	hex	isinstance	len	map	oct	pow	range
+builtin	same	reversed	set	zip
+builtin	stop	bigint	bytes	chr	clone	input	ord	print	read_bytes	read_text	round	write_bytes	write_text
+comprehension	same	dict.filter	dict.filtered-nested	dict.nested	dict.single	generator.filter
+comprehension	same	generator.filtered-nested	generator.nested	generator.single	list.filter
+comprehension	same	list.filtered-nested	list.nested	list.single	set.filter	set.filtered-nested	set.nested
+comprehension	same	set.single
+constant	same	dict	list	set	tuple
+delete	same	list[int][:]	list[int][:i]	list[int][i:]	list[int][i:i]
+delete	stop	list[int][::i]	list[int][:i:i]	list[int][i::i]	list[int][i:i:i]
+index	same	tuple[int, int][0]
+index	stop	bytes[0]	bytes[i]	dict[int, int][0]	dict[int, int][i]	list[int][0]	list[int][i]	str[0]	str[i]
+iterate	different	dict[int, int]	set[int]
+iterate	same	bytes	list[int]	str	tuple[int, int]
+math	same	E	PI	TAU	atan	atan2	cbrt	copysign	degrees	gcd	hypot	inf	isclose	isfinite	isinf	isnan	lcm	nan
+math	same	radians	tanh
+math	stop	acos	asin	ceil	clamp	cos	cosh	exp	exp2	factorial	floor	log	log10	log2	log_base	pow	round_to	sin
+math	stop	sinh	sqrt	tan	trunc	trunc_div
+method	different	list.sort	set.pop	str.capitalize	str.casefold	str.isalnum	str.isalpha	str.isdigit
+method	different	str.islower	str.isspace	str.isupper	str.lower	str.lstrip	str.rsplit	str.rstrip	str.split
+method	different	str.splitlines	str.strip	str.swapcase	str.title	str.upper
+method	same	bytes.count	bytes.endswith	bytes.find	bytes.hex	bytes.isdigit	bytes.isspace	bytes.join
+method	same	bytes.lower	bytes.lstrip	bytes.partition	bytes.removeprefix	bytes.removesuffix	bytes.replace
+method	same	bytes.rfind	bytes.rstrip	bytes.split	bytes.splitlines	bytes.startswith	bytes.strip	bytes.upper
+method	same	dict.clear	dict.copy	dict.fromkeys	dict.get	dict.items	dict.keys	dict.setdefault	dict.update
+method	same	dict.values	float.is_integer	int.bit_count	int.bit_length	list.append	list.clear	list.copy
+method	same	list.count	list.extend	list.insert	list.reverse	set.add	set.clear	set.copy	set.difference
+method	same	set.difference_update	set.discard	set.intersection	set.intersection_update	set.isdisjoint
+method	same	set.issubset	set.issuperset	set.symmetric_difference	set.symmetric_difference_update	set.union
+method	same	set.update	str.center	str.count	str.encode	str.endswith	str.expandtabs	str.find	str.isascii
+method	same	str.join	str.ljust	str.partition	str.removeprefix	str.removesuffix	str.replace	str.rfind
+method	same	str.rjust	str.rpartition	str.startswith	str.zfill	tuple.count
+method	stop	bytes.decode	bytes.index	bytes.rindex	dict.pop	dict.popitem	list.index	list.pop	list.remove
+method	stop	set.remove	str.chars	str.index	str.rindex	tuple.index
+optional	same	bool	bytes	dict[int, int]	float	int	list[int]	set[int]	str	tuple[int, int]
+range	same	i, n	i, n, -1	i, n, -2	i, n, 1	i, n, 2	n
+range	stop	i, n, k
+slice	same	bytes[:]	bytes[:i]	bytes[i:]	bytes[i:i]	list[int][:]	list[int][:i]	list[int][i:]	list[int][i:i]
+slice	same	str[:]	str[:i]	str[i:]	str[i:i]	tuple[int, int][0:1:2]	tuple[int, int][0:1]	tuple[int, int][0::2]
+slice	same	tuple[int, int][0:]	tuple[int, int][:1:2]	tuple[int, int][:1]	tuple[int, int][::2]
+slice	same	tuple[int, int][:]
+slice	stop	bytes[::i]	bytes[:i:i]	bytes[i::i]	bytes[i:i:i]	list[int][::i]	list[int][:i:i]	list[int][i::i]
+slice	stop	list[int][i:i:i]	str[::i]	str[:i:i]	str[i::i]	str[i:i:i]
+star	same	tuple[int, int]
+star	stop	list[int]
+unary	same	+ float	+ int	- float	- int	not bool	not bytes	not dict[int, int]	not float	not int	not int | None
+unary	same	not list[int]	not set[int]	not str	~ int
+unpack	same	tuple[int, int]
+unpack	stop	list[int]
+update	same	bytes *= int	bytes += bytes	dict[int, int] |= dict[int, int]	float *= float	float *= int
+update	same	float += float	float += int	float -= float	float -= int	int &= int	int *= int	int += int
+update	same	int -= int	int ^= int	int |= int	list[int] *= int	list[int] += bytes	list[int] += dict[int, int]
+update	same	list[int] += list[int]	list[int] += set[int]	list[int] += tuple[int, int]	set[int] |= set[int]
+update	same	str *= int	str += str
+update	stop	float %= float	float %= int	float **= float	float **= int	float //= float	float //= int
+update	stop	float /= float	float /= int	int %= int	int **= int	int //= int	int <<= int	int >>= int
+write	same	list[int][:]
+write	stop	list[int][::i]	list[int][:i:i]	list[int][:i]	list[int][i::i]	list[int][i:]	list[int][i:i:i]
+write	stop	list[int][i:i]
+syntax	different	Lambda.loop_capture	JoinedStr
+syntax	stop	Try	Raise	BinOp.Pow.neg_exp

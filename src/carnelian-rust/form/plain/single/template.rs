@@ -21,6 +21,14 @@ impl Plain<'_> {
         self.names_helpers(contract.rust);
         let mut parts: Vec<Result<String, Expr>> = Vec::new();
         let mut rest = contract.rust;
+        let guarded;
+        if self.places.file.python {
+            guarded = match does {
+                Does::TotalFloat => Some(versioned("{0}.0", rest)),
+                _ => self.python_test(does, args).map(|test| guarded_value(does, &test, rest)),
+            };
+            rest = guarded.as_deref().unwrap_or(rest);
+        }
 
         while let Some((before, behind)) = split(rest) {
             let (hole, after) = behind;
@@ -57,7 +65,85 @@ impl Plain<'_> {
             Does::Part(crate::types::builtins::Method::IsAlnum)
                 if self.sources.letters.contains(&of) =>
             {
-                Some(self.name(of).method("is_alphanumeric", vec![]))
+                let letter = self.name(of);
+                let result = letter.clone().method("is_alphanumeric", vec![]);
+                if !self.places.file.python {
+                    return Some(result);
+                }
+
+                Some(Expr::Written(vec![
+                    Ok("(assert!(".into()),
+                    Err(letter),
+                    Ok(".is_ascii()), ".into()),
+                    Err(result),
+                    Ok(").1".into()),
+                ]))
+            }
+            _ => None,
+        }
+    }
+
+    /// CPython's lowest configurable decimal limit is 640 digits. 2^2126 is below 10^640.
+    /// Check every field before formatting, including values created inside a helper.
+    fn python_test(&self, does: &Does, args: &[Slot]) -> Option<String> {
+        use crate::types::builtins::Function as F;
+        if !matches!(does, Does::Builtin(F::Str | F::Repr) | Does::Format(_)) {
+            return self.python_guard(does, args).map(str::to_owned);
+        }
+
+        let mut checks = Vec::new();
+        for (i, &slot) in args.iter().enumerate() {
+            let ty = &self.body.slots[slot].ty;
+            if *ty == Type::BigInt {
+                checks.push(format!("{{{i}}}.bits() <= 2126"));
+            } else if ty.has(&|t| matches!(t, Type::BigInt | Type::Set(_))) {
+                return Some("false".into());
+            }
+        }
+        (!checks.is_empty()).then(|| checks.join(" && "))
+    }
+
+    /// Arguments have already been evaluated into slots. Guard before a dangerous allocation
+    /// or an operation for which both runtimes can return different answers.
+    fn python_guard(&self, does: &Does, args: &[Slot]) -> Option<&'static str> {
+        use crate::syntax::tree::Op;
+        use crate::types::builtins::{Function as F, Method as M};
+        let first = &self.body.slots[*args.first()?].ty;
+        let floats = matches!(first, Type::List(t) if **t == Type::Float);
+
+        match does {
+            // Comprehension temporaries include list(range(...)); named lists grow normally.
+            Does::Part(M::Append) if self.body.slots[args[0]].name.is_none() => {
+                Some("{0}.len() < 1048576")
+            }
+            Does::Repeat => Some("{0}.len().saturating_mul(({1}).max(0) as usize) <= 1048576"),
+            Does::Compute(Op::Left | Op::Power) if *first == Type::BigInt => Some("{1} <= 1048576"),
+            Does::Part(M::Center | M::Ljust | M::Rjust | M::Zfill) => Some("{1} <= 1048576"),
+            Does::Part(M::ExpandTabs) if args.len() > 1 => {
+                Some("{0}.len().saturating_mul(({1}).max(0) as usize) <= 1048576")
+            }
+
+            Does::Builtin(F::Int | F::BigInt) if *first == Type::Str => Some("{0}.len() <= 640"),
+            Does::Builtin(F::Min | F::Max) if *first == Type::Float => {
+                Some("{candidates}.iter().all(|n| !n.is_nan())")
+            }
+            Does::Builtin(F::Min | F::Max | F::Sorted) | Does::Best { .. } if floats => {
+                Some("{0}.iter().all(|n| !n.is_nan())")
+            }
+            Does::Builtin(F::Sum) if floats => Some("!{0}.is_empty()"),
+
+            Does::Part(
+                M::Capitalize | M::Casefold | M::Swapcase | M::Title | M::Lower | M::Upper,
+            ) if *first == Type::Str => Some("{0}.is_ascii()"),
+
+            Does::Part(
+                M::IsAlnum | M::IsAlpha | M::IsDigit | M::IsLower | M::IsSpace | M::IsUpper,
+            ) if *first == Type::Str => Some("{0}.is_ascii()"),
+
+            Does::Part(M::SplitLines | M::Strip | M::Lstrip | M::Rstrip | M::Split | M::Rsplit)
+                if *first == Type::Str =>
+            {
+                Some("{0}.is_ascii()")
             }
             _ => None,
         }
@@ -168,6 +254,21 @@ impl Plain<'_> {
             }
         }
     }
+}
+
+/// Only floating sums have a guard. Before 3.12 Python added these from left to right.
+fn guarded_value(does: &Does, test: &str, value: &str) -> String {
+    if matches!(does, Does::Builtin(crate::types::builtins::Function::Sum)) {
+        let simple = "{0}.iter().fold(0.0_f64, |sum, x| sum + x)";
+        return format!("(assert!({test}), {}).1", versioned(simple, value));
+    }
+    format!("(assert!({test}), {value}).1")
+}
+
+/// CPython started compensating sums of floats in 3.12, with or without a float seed.
+fn versioned(simple: &str, corrected: &str) -> String {
+    let older = "pyo3::Python::attach(|py| py.version_info().minor < 12)";
+    format!("std::convert::identity(if {older} {{ {simple} }} else {{ {corrected} }})")
 }
 
 /// The text before the next hole, what is in the hole, and the text behind it. A brace of Rust stands twice, or
