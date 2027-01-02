@@ -242,6 +242,9 @@ impl Plain<'_> {
 
     /// Data behind a pointer where the language stores an object, not a reference to a temporary.
     fn in_storage(&mut self, shape: &Shape, ty: &Type, value: Expr) -> Expr {
+        if matches!(ty, Type::Own(_)) {
+            return value;
+        }
         let data = self.incoming(shape, ty, value);
         let data = if borrowed(shape, ty) {
             if ty.foreign().is_some_and(|one| !one.is_clone) {

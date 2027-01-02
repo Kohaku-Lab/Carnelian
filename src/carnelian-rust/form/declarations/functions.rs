@@ -108,7 +108,7 @@ impl File<'_> {
             name,
             written: match class {
                 Some(class) => format!("{}.{}", short(class), one.name),
-                None => one.name.clone(),
+                None => one.worker_of.as_ref().unwrap_or(&one.name).clone(),
             },
 
             generics: self.bounds(one, class),

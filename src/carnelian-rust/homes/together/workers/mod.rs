@@ -3,7 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 mod forward;
+mod handles;
 mod loans;
+mod paths;
+mod results;
+mod stores;
+mod trees;
 
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::{Lends, Reach, Summaries};
@@ -49,6 +54,7 @@ pub fn specialize(
     }
     let mut workers = Entries::default();
     workers.collect(program, reach, &loans);
+    workers.results(program, reach, bodies, summaries);
 
     for (one, (_, body)) in program.functions_mut().zip(bodies) {
         workers.readers(one);

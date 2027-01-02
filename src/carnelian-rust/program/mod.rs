@@ -37,6 +37,26 @@ pub use variables::{Role, VarId, Variable};
 
 pub use crate::contracts::Iteration;
 
+/// A private calling convention for a specific call, covering both directions of the handoff.
+#[derive(Clone, Debug)]
+pub struct WorkerCall {
+    pub site: Span,
+    pub original: String,
+    pub entry: String,
+    pub views: Vec<usize>,
+    pub payload: Option<crate::types::Type>,
+}
+
+/// One slot in a worker's result, or a local projection into it.
+#[derive(Clone, Debug)]
+pub struct Packed {
+    pub ty: crate::types::Type,
+    pub projected: bool,
+    pub position: Option<usize>,
+    /// A path checked before the arguments and borrowed for writing only after them.
+    pub late: bool,
+}
+
 /// The implicit `__exit__` call that observes the way out of a scope.
 pub const ON_EXIT: &str = "with.exit";
 

@@ -36,6 +36,14 @@ impl Deciding<'_> {
         if kept.kind == Holds::Reading {
             return Kind::View(Layer::Data);
         }
+        if kept.kind == Holds::Projected {
+            return if self.changes_it(slot, &mut Vec::new()) {
+                Kind::Change(Layer::Data)
+            } else {
+                Kind::View(Layer::Data)
+            };
+        }
+
         if kept.kind != Holds::Value || kept.is_own {
             return Kind::Own;
         }
@@ -110,6 +118,19 @@ impl Deciding<'_> {
             return false;
         }
         seen.push(slot);
+
+        if self.body.slots[slot].kind == Holds::Projected {
+            for line in &self.lines {
+                if let Step::Name { into, place } = &line.step {
+                    if place.root == slot
+                        && self.body.slots[*into].kind == Holds::Projected
+                        && self.changes_it(*into, seen)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
 
         let mut wants = self.uses.iter().flat_map(|uses| &uses.wants);
         wants.any(|(one, want)| {

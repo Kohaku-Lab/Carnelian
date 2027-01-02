@@ -32,6 +32,8 @@ pub struct Function {
     pub is_spare: bool,
     /// The original method name when this is an internal copy made for a `super()` call.
     pub above_of: Option<String>,
+    /// The source function whose parameters a private worker represents.
+    pub worker_of: Option<String>,
     /// The trait of the program that a method is for.
     pub contract: Option<String>,
     /// Whether this method is an instance method, `@staticmethod`, or `@classmethod`.
@@ -39,8 +41,12 @@ pub struct Function {
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
     pub params: Vec<Param>,
-    /// Calls on borrowed data, by source range and original target, with the private entry and its borrowed inputs.
-    pub worker_calls: Vec<(Span, String, String, Vec<usize>)>,
+    /// Calls whose private entry borrows inputs, hands back a complete result, or both.
+    pub worker_calls: Vec<crate::program::WorkerCall>,
+    /// The parts built without local handles in a private worker.
+    pub packed: BTreeMap<usize, crate::program::Packed>,
+    /// Parts built by inline jobs in this body.
+    pub inline_parts: BTreeMap<usize, crate::program::Packed>,
     /// The fields of the classes here that have their things themselves, without a pointer.
     pub own_fields: Arc<BTreeSet<(String, String)>>,
     /// The classes of the program that others are a kind of, once all files are known.
