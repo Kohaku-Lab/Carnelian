@@ -27,6 +27,7 @@ include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
 
 Rust can now call `crate::rank` just as if the source were `rank.rs`. For a subdirectory like `src/text/`, use
 `include!(concat!(env!("OUT_DIR"), "/text/carnelian.rs"));` in its `mod.rs`.
+Where one file uses two folders, include both of them: they may share types, which stand in one of them.
 
 Call `carnelian_tracebacks::install();` at the start of `main` so stops in `.crn` code print Carnelian tracebacks while pure Rust panics keep Rust's own hook.
 

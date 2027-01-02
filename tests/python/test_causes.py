@@ -764,6 +764,91 @@ def test_folders_share_nothing_with_one_that_is_not_there(included: list[str]):
         apart.number("x")
 
 
+# Both need the same file below, and no file needs both.
+ABOVE_BASE = "from ..common.base import LIMIT\n" + READS.replace(
+    "return parse_json[int](s) or raise", "return (parse_json[int](s) or raise) + LIMIT"
+)
+SHUTS = """
+
+class Shut(Exception):
+    pass
+
+
+class Gate:
+    def __enter__(self) -> Gate:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None) raise Shut:
+        raise Shut("shut")
+
+
+def closed() raise Shut, JsonError:
+    with Gate():
+        _ = parse_json[int]("{") or raise
+"""
+
+
+@pytest.mark.parametrize("closes", [False, True])
+def test_a_file_that_two_folders_need_does_not_join_them(closes: bool):
+    """Only one of the two is there."""
+    folder = TARGET / f"apart_below_{closes}".lower()
+    shutil.rmtree(folder, ignore_errors=True)
+    reads = ABOVE_BASE + (SHUTS if closes else "")
+    files = {"common/base": "LIMIT = 10\n", "first/one": reads, "second/two": reads}
+    library = INCLUDED.replace("NAME", "common") + INCLUDED.replace("NAME", "second")
+    in_cargo(folder, files, library, "second::two")
+    apart = load_extension(folder, folder.name)
+    assert (apart.number("3"), apart.name("x")) == (13, "x")
+
+
+GIVES = """from std.json import JsonError, parse_json
+
+
+def gives(s: str) -> int | str raise JsonError:
+    if s == "":
+        return "empty"
+    return parse_json[int](s) or raise
+
+
+def takes(one: int | str, error: JsonError | None) -> str:
+    if isinstance(one, int):
+        return "number"
+    return one
+"""
+# Each of these brings two of the folders together.
+JOINS = """from std.json import JsonError
+from ..LEFT.it import gives
+from ..RIGHT.it import takes
+
+export LEFT_RIGHT to python
+
+
+def LEFT_RIGHT(s: str) -> str:
+    try:
+        return takes(gives(s), None)
+    except JsonError as e:
+        return takes("wrong", e)
+"""
+
+
+@pytest.mark.parametrize("pairs", [["a_b"], ["a_b", "b_c", "a_c"]], ids="-".join)
+def test_folders_that_meet_have_the_same_types(pairs: list[str]):
+    """Two meet where one file needs both, and a third one meets each of them elsewhere."""
+    folder = TARGET / f"joined_{len(pairs)}"
+    shutil.rmtree(folder, ignore_errors=True)
+    files = {f"{one}/it": GIVES for one in "abc"}
+    for pair in pairs:
+        left, right = pair.split("_")
+        files[f"{pair}/top"] = JOINS.replace("LEFT", left).replace("RIGHT", right)
+    library = "".join(INCLUDED.replace("NAME", name.split("/")[0]) for name in files)
+    in_cargo(folder, files, library, *[f"{pair}::top" for pair in pairs])
+
+    joined = load_extension(folder, folder.name)
+    for pair in pairs:
+        call = getattr(joined, pair)
+        assert [call(""), call("3"), call("x")] == ["empty", "number", "wrong"]
+
+
 def shown_in(folders: list[str]) -> list[str]:
     """The modules of these folders that Python gets."""
     return [{"first": "first::one", "second": "second::two"}[one] for one in folders]

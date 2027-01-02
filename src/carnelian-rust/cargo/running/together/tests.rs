@@ -139,6 +139,28 @@ fn what_files_share_stands_where_each_of_them_finds_it() {
 }
 
 #[test]
+fn only_who_uses_two_files_brings_them_together() {
+    let joined = |user: &str| {
+        let files = ["p/a/one.crn", "p/b/two.crn", "p/c/base.crn", "p/d/top.crn"];
+        let uses = files.iter().map(|one| {
+            let used: &[&str] = match *one {
+                "p/a/one.crn" | "p/b/two.crn" => &["p/c/base.crn"],
+                one if one == user => &["p/a/one.crn", "p/b/two.crn"],
+                _ => &[],
+            };
+            (norm_path(Path::new(one)), used.iter().map(|one| norm_path(Path::new(one))).collect())
+        });
+        Places::of(uses.collect(), &in_folders(files.iter().map(Path::new)))
+    };
+
+    let both = ["p/a/one.crn", "p/b/two.crn"];
+    assert_eq!(owner(&joined(""), "p/b/two.crn", &both), "two");
+    assert_eq!(owner(&joined("p/d/top.crn"), "p/b/two.crn", &both), "one");
+    let all = [both[0], both[1], "p/c/base.crn"];
+    assert_eq!(owner(&joined("p/d/top.crn"), "p/b/two.crn", &all), "base");
+}
+
+#[test]
 fn a_folder_comes_along_with_the_file_of_its_name_and_never_the_other_way() {
     let files = ["p/top.crn", "p/a.crn", "p/a/b.crn", "p/a/b/c.crn", "p/far/d.crn", "p/far/e.crn"];
     assert_eq!(with(&files, "p/top.crn"), ["c", "b", "a", "top"]);

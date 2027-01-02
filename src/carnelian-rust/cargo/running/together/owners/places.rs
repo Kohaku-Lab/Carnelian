@@ -28,18 +28,17 @@ impl Places {
         self.certain.keys().cloned().collect()
     }
 
-    /// Where something stands for the file at `here`, which is one of its `users`: where all of them find it that
-    /// can meet each other, if there is such a file.
+    /// Where something stands for the file at `here`, which is one of its `users`. Two of them meet where one file
+    /// needs both, and then have the same. It stands where all that meet find it, or else in the first of them: the
+    /// file that needs both brings that along.
     pub fn owner(&self, here: &Path, users: &BTreeSet<PathBuf>) -> Option<PathBuf> {
         if self.certain.is_empty() {
             return None;
         }
 
-        // Who uses two files brings them together.
         let near = |file: &PathBuf| {
-            let users = self.certain.iter().filter(|(_, all)| all.contains(file));
-            let users = users.map(|(user, _)| user.clone());
-            users.chain(self.certain.get(file).into_iter().flatten().cloned()).collect()
+            let together = self.certain.values().filter(|all| all.contains(file));
+            together.flatten().filter(|one| users.contains(*one)).cloned().collect()
         };
         let met = reached(here, &near);
         let users: Vec<&PathBuf> = users.iter().filter(|user| met.contains(*user)).collect();

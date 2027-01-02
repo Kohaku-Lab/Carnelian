@@ -79,6 +79,8 @@ mean that they take every type that Rust lets them take. [Each crate by itself](
 
 [When a crate does not fit](../rust/when-stuck.md) shows the ways around.
 
+In a project of Cargo, where one file uses two folders, `lib.rs` has to include both. With only one of them it may not compile.
+
 ## Threads
 
 A `together` comprehension cannot capture a local container or object from outside the comprehension.
