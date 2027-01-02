@@ -680,8 +680,9 @@ def test_generated_rust_compiles_without_warnings(name: str):
     checked = run("cargo", "check", *targets, at=project)
     assert checked.returncode == 0, checked.stderr
     if run("cargo", "clippy", "--version", at=ROOT).returncode == 0:
-        checks = ["-Dclippy::correctness", "-Dclippy::suspicious"]
-        ran = run("cargo", "clippy", *targets, "--no-deps", "--", *checks, at=project, RUSTFLAGS="")
+        # With other `RUSTFLAGS` all crates would be built again, so the rest is allowed here.
+        checks = ["-Aclippy::all", "-Dclippy::correctness", "-Dclippy::suspicious"]
+        ran = run("cargo", "clippy", *targets, "--no-deps", "--", *checks, at=project)
         assert ran.returncode == 0, ran.stderr
 
 
