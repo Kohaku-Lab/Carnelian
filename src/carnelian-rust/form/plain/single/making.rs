@@ -183,6 +183,7 @@ impl Plain<'_> {
 
         match (is_lazy, ty) {
             (false, _) if ty.is_plain() => place,
+            (false, Type::Str) if matches!(self.homes.kinds[into], Home::View(_)) => place,
             (false, _) if is_text => {
                 place.method(if *ty == Type::Str { "to_owned" } else { "to_vec" }, vec![])
             }

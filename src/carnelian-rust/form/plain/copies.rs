@@ -21,6 +21,7 @@ pub struct Told {
     /// For each function of a crate and each method with a dot before it, whether it gives a text of its own.
     pub texts: HashMap<String, bool>,
     pub scans: Vec<Scan>,
+    pub indexed: Vec<Span>,
 }
 
 /// What a copy looks like in the lines that a function has at the end.

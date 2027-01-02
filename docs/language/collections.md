@@ -22,6 +22,12 @@ When an operation reads a sequence once, a tuple works like a list literal with 
 
 `n in range(start, stop, step)` tests bounds and step alignment without visiting the range. `reversed` can read a list, tuple, text, bytes, dict or stepped range backwards. Dict keys follow reverse insertion order. For a set or a one-way iterator, write `reversed(list(items))` to save the items first. Membership in an iterator consumes it through the first match or to the end.
 
+A text slice such as `text[start:end]` counts Unicode characters, not bytes. A combining mark
+counts separately. When a loop repeatedly slices the same fixed text, Carnelian can check once
+whether it is ASCII. ASCII needs no index. For other text, the first slice builds a table of byte
+positions, one `usize` per character (8 bytes on a 64-bit machine). `carnelian explain` points
+to loops that can build this table. A loop that never takes the slice does not build it.
+
 A tuple is not a list. Pass `list(t)` to a function that asks for `list[T]` or `view list[T]`.
 `len(pair)` counts the fields. A tuple expression still evaluates each field once in source order.
 When the number of items is known only at run time, keep them in a list.

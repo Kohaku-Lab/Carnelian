@@ -263,6 +263,8 @@ pub enum Helper {
     /// Slices characters from a text.
     TextSlice,
     TextSliceStep,
+    /// A text and the positions of its characters for repeated slices.
+    TextSlices,
     /// An integer sum as the terms arrive.
     Total,
     /// A compensated sum as the terms arrive.
@@ -290,11 +292,4 @@ pub enum Helper {
     Among,
     Seen,
     SeenKey,
-}
-
-impl Helper {
-    /// Whether it takes a value of any type, where others take a slice.
-    pub fn takes_any(self) -> bool {
-        matches!(self, Helper::Repr | Helper::Hash | Helper::HashOwn | Helper::Check)
-    }
 }

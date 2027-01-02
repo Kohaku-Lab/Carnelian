@@ -124,6 +124,9 @@ impl Nicer {
             labels(lines);
         }
 
+        if self.loops {
+            crate::form::loops::slices(lines, known, plain);
+        }
         if self.called {
             called(lines, plain);
         }

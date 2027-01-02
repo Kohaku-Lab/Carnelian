@@ -181,16 +181,16 @@ impl Uses {
             }
         }
 
-        let parts = what.parts().into_iter();
         let raw = matches!(what, Make::Variant { .. }) && body.slots[into].ty.foreign().is_some();
         let once = matches!(what, Make::Closure { once: true, .. });
         let how = if raw || once { Use::Take } else { Use::Keep };
         let how = if body.slots[into].kind == Kind::TextChoices { Use::Look } else { how };
-        self.wants.extend(parts.map(|part| (part, Want::Use(how))));
+        self.wants.extend(what.parts().into_iter().map(|part| (part, Want::Use(how))));
 
+        let text = body.slots[into].ty == Type::Str;
         let from = match what {
+            Make::Const { lazy: false, .. } if text => From::Inside(vec![]),
             Make::Const { .. } => From::Anyone,
-            // It stands in the program for good, and everybody only looks at it there.
             Make::Text(_) | Make::Written(_) | Make::Bytes(_) => From::Inside(Vec::new()),
             _ => From::New,
         };
