@@ -4,6 +4,7 @@ import functools
 import inspect
 import threading
 import warnings
+import weakref
 from concurrent.futures import Future
 from dataclasses import dataclass
 from types import FunctionType
@@ -39,6 +40,8 @@ class Route:
     python: int = 0
     native: int = 0
     target: object = None
+    pending: Future | None = None
+    request: Request | None = None
     fast: Dispatch | None = None
     checks: tuple = ()
     reason: Reason | None = None
@@ -57,15 +60,32 @@ class Route:
         }
 
 
+class BrokenLibrary(Exception):
+    """The file that failed to load, identified before opening it."""
+
+
+_entries = weakref.WeakSet()
+
+
+def reset_entries():
+    """No parent thread can complete an observation, build or load in this child."""
+    for entry in list(_entries):
+        entry.lock = threading.RLock()
+        entry.routes = {}
+        entry.fast = None
+        entry.fallback = 0
+        entry.reasons = {}
+
+
 class CompileWarning(RuntimeWarning):
     """A function or signature left in Python."""
 
 
-def select(fn: FunctionType, submit):
+def select(fn: FunctionType, submit, *, load=None):
     """Wrap one Python function. The builder returns a future, never runs the call itself."""
     if type(fn) is not FunctionType:
         raise TypeError("compile expects a Python function")
-    entry = Entry(fn, submit)
+    entry = Entry(fn, submit, load)
     # Python 3.14's __annotations__ may execute the source of an annotation.
     assigned = tuple(k for k in functools.WRAPPER_ASSIGNMENTS if k != "__annotations__")
 
@@ -77,15 +97,18 @@ def select(fn: FunctionType, submit):
 
     wrapper.compile_info = entry.info
     entry.prepare(wrapper, loading=True)
+    if load is not None:
+        _entries.add(entry)
     return wrapper
 
 
 class Entry:
     """Select a route before execution. Neither route catches exceptions from the other."""
 
-    def __init__(self, fn, submit):
+    def __init__(self, fn, submit, load):
         self.fn = fn
         self.submit = submit
+        self.load = load
         self.lock = threading.RLock()
         self.routes = {}
         self.reasons = {}
@@ -133,6 +156,8 @@ class Entry:
     def info(self):
         """Return a detached snapshot, without argument values or references to builders."""
         with self.lock:
+            for key, route in tuple(self.routes.items()):
+                self.finish(route, key)
             return {
                 "filename": self.filename,
                 "python_calls": self.fallback + sum(r.python for r in self.routes.values()),
@@ -180,6 +205,9 @@ class Entry:
         route = self.routes.get(key)
         if route is None:
             route = self.routes[key] = Route()
+        elif self.finish(route, key):
+            # Loading an extension can run Python hooks. Recheck bindings and all arguments.
+            return self.choose(args, kwargs)
         if route.checks and not all(check.accepts(values) for check in route.checks):
             self.note(Reason(self.line, "provide inputs matching the compiled bounds"))
             return None
@@ -232,11 +260,44 @@ class Entry:
                 route, Reason(self.line, "check the compiler installation and build settings")
             )
         else:
-            pending.add_done_callback(lambda future: self.publish(route, key, future))
+            if self.load is None:
+                pending.add_done_callback(lambda future: self.publish(route, key, future))
+            else:
+                # The background worker never gets this function, its namespace or its arguments.
+                with self.lock:
+                    route.pending = pending
+                    route.request = request
+
+    def finish(self, route, key):
+        """Only a caller holding the entry lock may load a completed background build."""
+        pending = route.pending
+        if pending is None or not pending.done() or not self.guard.valid():
+            return False
+        route.pending = None
+        self.publish(route, key, pending)
+        return True
 
     def publish(self, route, key, future: Future):
         try:
             target = future.result()
+            if self.load is not None:
+                if type(target) is Reason:
+                    self.refuse(route, target)
+                    return
+                try:
+                    target = self.load(target)
+                except BrokenLibrary as error:
+                    if target.repaired:
+                        raise Unsupported(
+                            "cannot load the rebuilt extension; check the Python installation"
+                        ) from None
+                    route.pending = self.submit(
+                        route.request, failed=future, rejected=error.args[0]
+                    )
+                    return
+                if not self.guard.valid():
+                    route.pending = future
+                    return
             checks = ()
             if type(target) is Conditional:
                 checks, target = target.checks, target.target
@@ -250,6 +311,9 @@ class Entry:
             )
         else:
             with self.lock:
+                if self.routes.get(key) is not route:
+                    return
+                route.request = None
                 route.target = target
                 route.state = "ready"
                 route.checks = checks
@@ -274,6 +338,7 @@ class Entry:
 
     def refuse(self, route, reason):
         with self.lock:
+            route.request = None
             route.state = "python"
             route.reason = Reason(reason.line or self.line, reason.message)
             self.note(route.reason)

@@ -5,6 +5,7 @@ Use Carnelian for one module and keep the rest of your application in Python. St
 
 | Page | What is there |
 |---|---|
+| [Compile a Python calculation](compile.md) | `@carnelian.compile` on a Python function, without a `.crn` file |
 | [Numeric arrays](arrays.md) | NumPy and other buffers, without a copy |
 | [Standard values and unions](values.md) | dates, decimals, UUIDs, JSON |
 | [What an object owns](objects.md) | `own` in a class that Python has |

@@ -43,9 +43,9 @@ def location(filename, failure):
     return FunctionType(frame, {})
 
 
-def boundary(module, filename, failures):
+def boundary(module, filename, failures, entry_name="run_entry"):
     """Map only the closed module's own tagged error, not arbitrary exceptions from PyO3."""
-    target = module.run_entry
+    target = getattr(module, entry_name)
     if not failures:
         return target
     fault = module.CallFault

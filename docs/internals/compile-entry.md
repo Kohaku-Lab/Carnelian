@@ -1,9 +1,7 @@
 # Calling an existing Python function
 
-`carnelian.compiling.select` is an internal entry point. Its builder gets a `Request` containing
-only the source, names of the definitions involved and concrete types. It returns a future for a
-callable. `carnelian.compiling.native.submit` is the synchronous builder for this internal API.
-There is no public decorator.
+[`@carnelian.compile`](../python/compile.md) uses `carnelian.compiling.select` to specialize
+an existing top-level Python function.
 
 The wrapper keeps `__wrapped__` and follows the original signature. It checks the code, defaults,
 helpers, constants and builtins before dispatch. It reads type spellings from the source without
@@ -18,6 +16,22 @@ before publishing a target. Once selected, a target returns or raises without a 
 `compile_info()` reports counts, reasons and per-signature state without showing argument values.
 A rejected signature stays in Python. Warnings identify the source location and a suggested
 change, once per distinct reason at that location for this wrapper.
+
+## Background work and reuse
+
+`carnelian.compiling.select` observes a signature. Only a frozen request with source text,
+reachable names and concrete types goes to the worker. It builds an extension and returns its
+path, entry name and checks. The caller verifies the original bindings before loading and again
+before publishing the callable. Python arguments and live functions never become build inputs.
+The synchronous `carnelian.compiling.native.submit` entry exercises the same translation in tests.
+
+Concurrent requests for one key share a build. Its generated export name includes a digest of
+the source and dependencies, signature, numeric semantics, translator version, Python ABI and
+target. The extension cache stamps the generated Rust, manifest and runtime. A daemon thread
+checks that stamp without starting a child. On a miss it sends just the translated module to a
+separate process that checks again under the project lock and publishes the library atomically.
+That process can finish even if the Python application exits. A new process still observes the
+first call and checks its own bindings, even on a disk cache hit.
 
 ## Before and after the native boundary
 

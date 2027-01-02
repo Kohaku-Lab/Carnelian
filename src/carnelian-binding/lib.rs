@@ -35,9 +35,14 @@ fn extension(
 }
 
 /// Build one translated function group without importing from the caller's project.
-#[pyfunction]
-fn specialization(py: Python<'_>, source: String, python: String) -> PyResult<(String, String)> {
-    let made = py.detach(|| carnelian::cargo::specialization(&source, &python));
+#[pyfunction(signature = (source, python, rejected=None))]
+fn specialization(
+    py: Python<'_>,
+    source: String,
+    python: Option<String>,
+    rejected: Option<(u64, u128)>,
+) -> PyResult<(String, String)> {
+    let made = py.detach(|| carnelian::cargo::specialization(&source, python.as_deref(), rejected));
     let made = made.map_err(PyImportError::new_err)?;
     Ok((made.library.to_string_lossy().into_owned(), made.name))
 }

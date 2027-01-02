@@ -52,7 +52,7 @@ def literal(value, line):
     return Value(f"({text})" if text.startswith("-") else text, ty, number=number)
 
 
-def translate(request):
+def translate(request, entry_name="run_entry"):
     source = request.source
     tree = ast.parse(source.text, source.filename)
     constants = {}
@@ -65,14 +65,14 @@ def translate(request):
             if isinstance(target, ast.Name) and target.id in source.constants:
                 constants[target.id] = literal(ast.literal_eval(stmt.value), stmt.lineno)
     group = Group(definitions, constants)
-    entry = group.function(source.name, request.arguments, "run_entry")
+    entry = group.function(source.name, request.arguments, entry_name)
     if entry.ty != request.result:
         raise Unsupported(
             "return a consistent type from every branch", definitions[source.name].lineno
         )
-    pieces = ["export run_entry to python"]
+    pieces = [f"export {entry_name} to python"]
     if group.operations.failures:
-        pieces = ["export CallFault, run_entry to python", FAULT, *group.operations.helpers]
+        pieces = [f"export CallFault, {entry_name} to python", FAULT, *group.operations.helpers]
     pieces.extend(group.bodies)
     return (
         "\n\n\n".join(pieces) + "\n",

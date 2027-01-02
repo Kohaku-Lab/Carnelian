@@ -533,7 +533,7 @@ LANGUAGE_PAGES = [
 ]
 ABSTRACTION_PAGES = ["objects", "abstractions"]
 RUST_PAGES = ["README", "crates", "cargo-project", "types", "async"]
-PYTHON_PAGES = ["README", "arrays", "values", "objects", "pickle", "wheels", "threads"]
+PYTHON_PAGES = ["README", "compile", "arrays", "values", "objects", "pickle", "wheels", "threads"]
 LIBRARY_PAGES = ["README", "data", "text", "numbers", "system", "time"]
 
 
@@ -703,6 +703,20 @@ def test_the_call_that_can_fail(folder: Path):
         said.append(carnelian("run", "count.crn", folder=folder).stdout)
     assert said[:2] == ["there is no count.txt\n", "12\n"]
     assert said[2].startswith("count.txt holds no number: ")
+
+
+def test_python_compiles_the_calculation_in_the_guide(folder: Path):
+    (example,) = readme_blocks("py", "docs/python/compile.md")
+    script = folder / "squares.py"
+    check = """
+from carnelian.compiling import background
+(job,) = background._jobs.values()
+job.result(timeout=180)
+assert squares(5) == 30
+assert squares.compile_info()["native_calls"] == 1
+"""
+    script.write_text(example + check, encoding="utf-8")
+    subprocess.run([sys.executable, "-B", str(script)], check=True, timeout=240)
 
 
 def test_python_uses_the_shop_of_the_readme(folder: Path, monkeypatch: pytest.MonkeyPatch):

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -49,11 +49,17 @@ pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Exten
         return Err(format!("{name} has nothing for Python; a line such as {write} says what"));
     }
 
-    build(made, &crates, python).map_err(|why| format!("cannot build {name}: {why}"))?
+    build(made, &crates, Some(python), true, None)
+        .map_err(|why| format!("cannot build {name}: {why}"))?
 }
 
 /// A closed group of translated Python functions, with no discovery of sibling modules or crates.
-pub fn specialization(source: &str, python: &str) -> Result<Extension, String> {
+/// Without a Python executable, only compute the cache location; do not run Cargo.
+pub fn specialization(
+    source: &str,
+    python: Option<&str>,
+    rejected: Option<(u64, u128)>,
+) -> Result<Extension, String> {
     let path = std::env::temp_dir().join("carnelian-run").join("specialization.crn");
     let file = crate::source::SourceFile::new(path.to_string_lossy(), source);
     let (tokens, _) = crate::syntax::lex(source);
@@ -74,7 +80,7 @@ pub fn specialization(source: &str, python: &str) -> Result<Extension, String> {
     }
     let rust = crate::rust(&module, &file);
     let made = Made { path, rust, is_open: true, doc: module.doc };
-    build(vec![made], &crates, python).map_err(|why| why.to_string())?
+    build(vec![made], &crates, python, false, rejected).map_err(|why| why.to_string())?
 }
 
 /// The Rust of all files that belong together. One that this file does not need may be wrong, and is `left_out` with
@@ -185,8 +191,14 @@ fn lowered(one: &Linked, mut ready: Checked, shared: &mut Shared) -> Result<Made
     Ok(Made { path: one.path.clone(), rust, is_open, doc: module.doc })
 }
 
-/// Builds the Rust of files, unless the same was built before.
-fn build(made: Vec<Made>, crates: &Crates, python: &str) -> io::Result<Result<Extension, String>> {
+/// Locates the extension and, with an interpreter, builds the Rust on a cache miss.
+fn build(
+    made: Vec<Made>,
+    crates: &Crates,
+    python: Option<&str>,
+    symbols: bool,
+    rejected: Option<(u64, u128)>,
+) -> io::Result<Result<Extension, String>> {
     let open = made.iter().filter(|one| one.is_open).enumerate();
     let parts: Vec<Part> = open
         .map(|(at, one)| Part {
@@ -210,16 +222,19 @@ fn build(made: Vec<Made>, crates: &Crates, python: &str) -> io::Result<Result<Ex
         .beside("modules")
         .join(format!("{}_{stamp:016x}", project.name))
         .join(format!("{}.{ending}", project.name));
-    if !library.exists() {
+    if let Some(file) = rejected {
+        Project::quarantine(&library, file)?;
+    }
+    if let Some(python) = python.filter(|_| !library.is_file()) {
         let names: Vec<_> = paths.iter().filter_map(|path| path.file_name()).collect();
         let names: Vec<_> = names.iter().map(|name| name.to_string_lossy()).collect();
-        eprintln!("carnelian: compiling {}", names.join(", "));
+        let _ = writeln!(io::stderr(), "carnelian: compiling {}", names.join(", "));
 
         let built = match project.build(python)? {
             Ok(built) => built,
             Err((said, _)) => return Ok(Err(format!("its Rust does not compile:\n\n{said}"))),
         };
-        put(&built, &library)?;
+        put(&built, &library, symbols)?;
     }
     drop(lock);
     let parts = parts.into_iter().map(|part| (part.path, part.name)).collect();
@@ -227,7 +242,7 @@ fn build(made: Vec<Made>, crates: &Crates, python: &str) -> io::Result<Result<Ex
 }
 
 /// Puts a library where Python loads it from. It is there as a whole or not at all.
-fn put(built: &Path, library: &Path) -> io::Result<()> {
+fn put(built: &Path, library: &Path, symbols: bool) -> io::Result<()> {
     let slot = library.parent().unwrap_or(Path::new(""));
     let root = slot.parent().unwrap_or(Path::new(""));
     fs::create_dir_all(slot)?;
@@ -250,7 +265,7 @@ fn put(built: &Path, library: &Path) -> io::Result<()> {
     }
 
     let pdb = built.with_extension("pdb");
-    if pdb.is_file() {
+    if symbols && pdb.is_file() {
         let _ = fs::copy(&pdb, library.with_extension("pdb"));
     }
 
