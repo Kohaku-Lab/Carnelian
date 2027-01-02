@@ -28,7 +28,7 @@ impl Parser {
 
         let arms = self.lines(|parser| {
             let (case, guard) = parser.case_line()?;
-            Ok(Arm { case, guard, body: parser.block("`case`")? })
+            Ok(Arm { case, guard, body: parser.block("`case`")?, gives: false })
         });
         Ok(StmtKind::Match { subject, arms, taker: None })
     }
@@ -41,15 +41,16 @@ impl Parser {
 
         let arms = self.lines(|parser| {
             let (case, guard) = parser.case_line()?;
-            Ok(Arm { case, guard, body: vec![parser.outcome(&takes)?] })
+            let (line, gives) = parser.outcome(&takes)?;
+            Ok(Arm { case, guard, body: vec![line], gives })
         });
 
         let nothing = Expr { kind: ExprKind::None, span: subject.span };
         Ok(StmtKind::Match { subject, arms, taker: Some(Box::new(takes(nothing))) })
     }
 
-    /// Reads what one case gives, or how it leaves, behind its `:` or alone on the line below.
-    fn outcome(&mut self, takes: &impl Fn(Expr) -> StmtKind) -> Parsed<Stmt> {
+    /// Reads what one case gives, or how it leaves, behind its `:` or alone on the line below. Says whether it gives.
+    fn outcome(&mut self, takes: &impl Fn(Expr) -> StmtKind) -> Parsed<(Stmt, bool)> {
         self.need(":", "after the case")?;
         if self.here().kind != Kind::Newline {
             return self.value_or_way(takes);
@@ -72,7 +73,7 @@ impl Parser {
     }
 
     /// Reads the one line below a case.
-    fn only_line(&mut self, takes: &impl Fn(Expr) -> StmtKind) -> Parsed<Stmt> {
+    fn only_line(&mut self, takes: &impl Fn(Expr) -> StmtKind) -> Parsed<(Stmt, bool)> {
         self.step();
         let line = self.value_or_way(takes)?;
         if self.eat(&Kind::Dedent) {
@@ -85,15 +86,15 @@ impl Parser {
     }
 
     /// Reads a value up to the end of the line, or a line that goes away from here.
-    fn value_or_way(&mut self, takes: &impl Fn(Expr) -> StmtKind) -> Parsed<Stmt> {
+    fn value_or_way(&mut self, takes: &impl Fn(Expr) -> StmtKind) -> Parsed<(Stmt, bool)> {
         if ["raise", "return", "continue", "break"].iter().any(|word| self.is_word(word)) {
-            return self.line();
+            return Ok((self.line()?, false));
         }
 
         let value = self.value()?;
         self.end_line()?;
         let span = value.span;
-        Ok(Stmt { kind: takes(value), span })
+        Ok((Stmt { kind: takes(value), span }, true))
     }
 
     /// Reads `case ... if ...`, up to its `:`.

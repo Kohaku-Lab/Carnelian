@@ -1,30 +1,17 @@
 //! Cases that are wrong.
 
-use std::mem::discriminant;
-
 use crate::check::cases::parts::Found;
 use crate::check::checker::Checker;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Case, Role};
+use crate::program::{Case, ExprKind, Role};
 use crate::source::Span;
 use crate::syntax::tree::{self, CaseKind};
 use crate::syntax::write_value;
 use crate::types::Type;
 
 impl Checker {
-    /// Checks that some case of a `match` has a value for what takes it.
-    pub fn takes_something(
-        &mut self,
-        taker: Option<&tree::StmtKind>,
-        arms: &[tree::Arm],
-        subject: &tree::Expr,
-    ) {
-        let Some(taker) = taker else { return };
-        let gives = |line: &tree::Stmt| discriminant(&line.kind) == discriminant(taker);
-        if arms.is_empty() || arms.iter().any(|arm| arm.body.iter().any(gives)) {
-            return;
-        }
-
+    /// Says that no case of a `match` has a value for what takes it.
+    pub fn takes_nothing(&mut self, taker: &tree::StmtKind, subject: &tree::Expr) {
         let message = "every case leaves, so this has no value to give";
         let wrong = Diagnostic::new(Kind::Type, subject.span, message);
         let write = format!("match {}:", write_value(subject));
@@ -32,9 +19,14 @@ impl Checker {
 
         // The name is known below, so that this is said once.
         if let tree::StmtKind::Assign { name, .. } = taker {
-            if self.meaning(&name.text).is_none() {
+            if !self.names.contains_key(&name.text) {
                 let var = self.variable(&name.text, Type::Broken, Role::Local, name.span);
                 self.name_var(name, var);
+            }
+            if let Some(ExprKind::Local(var)) =
+                self.names.get(&name.text).map(|one| &one.place.kind)
+            {
+                self.state.unset.remove(var);
             }
         }
     }

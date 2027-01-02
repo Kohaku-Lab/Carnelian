@@ -52,7 +52,7 @@ impl Checker {
         }
         if lambda.params.is_empty() && wanted.is_none() {
             return self.closure(&[], &[], span, |checker| {
-                let value = checker.value(&lambda.value);
+                let value = checker.last_value(&lambda.value);
                 let gives = value.ty.clone();
                 (Vec::new(), Some(value), gives)
             });
@@ -85,7 +85,7 @@ impl Checker {
                 .gives
                 .has(&|ty| matches!(ty, Type::Param(one) if !checker.open.contains_key(&one.name)));
             let value = match is_open || wanted.gives == Type::None {
-                true => checker.value(&lambda.value),
+                true => checker.last_value(&lambda.value),
 
                 false => checker.expected(&lambda.value, &wanted.gives, |given| {
                     format!("this gives {given}, and {} is needed", wanted.gives)

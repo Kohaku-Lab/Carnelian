@@ -1,12 +1,11 @@
 //! Calls that never come back.
 
-use std::borrow::Cow;
-
 use crate::check::checker::Checker;
 use crate::check::crates::Taken;
 use crate::program;
 use crate::stdlib::is_own;
-use crate::syntax::tree::{Arm, Expr, ExprKind, Function, StmtKind};
+use crate::syntax::tree::{Arm, Expr, ExprKind, Function, Stmt, StmtKind};
+use crate::syntax::write_value;
 
 impl Checker {
     /// Whether a function of the library says with `-> Never` that no call of it comes back.
@@ -42,7 +41,12 @@ impl Checker {
 
     /// The same of a call that was read.
     pub fn never_comes_back(&self, value: &program::Expr) -> bool {
-        match &value.kind {
+        self.leaves_for_good(&value.kind)
+    }
+
+    /// Whether what was made of a call never comes back.
+    fn leaves_for_good(&self, made: &program::ExprKind) -> bool {
+        match made {
             program::ExprKind::Call { function, .. } => {
                 self.heads.get(function).is_some_and(|head| head.exits)
             }
@@ -50,6 +54,14 @@ impl Checker {
             program::ExprKind::Hold { body, .. } => self.never_comes_back(body),
             _ => false,
         }
+    }
+
+    /// The value at the end of a function, which may be such a call.
+    pub fn last_value(&mut self, written: &Expr) -> program::Expr {
+        let outer = self.alone.replace(written.span);
+        let value = self.value(written);
+        self.alone = outer;
+        value
     }
 
     /// The lines of a function that ends with such a call, which is then no value of it.
@@ -63,24 +75,41 @@ impl Checker {
         lines.map(|kind| program::Stmt { kind, span }).to_vec()
     }
 
-    /// The cases of a `match` that gives a value. One that only calls something that never comes back has no value for
-    /// what takes the others, and leaves.
-    pub fn leaving_arms<'a>(&self, taker: Option<&StmtKind>, arms: &'a [Arm]) -> Cow<'a, [Arm]> {
-        let call = |arm: &Arm| {
-            let [line] = arm.body.as_slice() else { return None };
-            let value = taker.and_then(|taker| line.given_to(taker))?;
-            self.exits(value).then(|| value.clone())
-        };
-        if !arms.iter().any(|arm| call(arm).is_some()) {
-            return Cow::Borrowed(arms);
-        }
-
-        let mut arms = arms.to_vec();
-        for arm in &mut arms {
-            if let Some(value) = call(arm) {
-                arm.body[0].kind = StmtKind::Value(value);
+    /// The lines of a case. In a `match` that gives a value, one that only calls something that never comes back has
+    /// no value for what takes the others, and leaves.
+    pub fn lines_of_case(&mut self, arm: &Arm) -> Vec<program::Stmt> {
+        match arm.given().filter(|value| self.exits(value)) {
+            Some(call) => {
+                let kind = StmtKind::Value(call.clone());
+                self.block(&[Stmt { kind, span: call.span }])
             }
+            None => self.block(&arm.body),
         }
-        Cow::Owned(arms)
     }
+
+    /// The same question about a line that is not reached yet. The lines up to it may give the name another meaning.
+    pub fn exits_behind(&self, line: &Expr, bound: impl FnOnce() -> Vec<String>) -> bool {
+        let ExprKind::Call { callee, .. } = &line.kind else { return false };
+        let name = match &callee.kind {
+            ExprKind::Attribute { of, .. } => of.name(),
+            _ => callee.name(),
+        };
+        self.exits(line) && !name.is_some_and(|name| bound().iter().any(|one| one == name))
+    }
+
+    /// Says that such a call stands where a value is needed.
+    pub fn is_no_value(&mut self, call: &Expr, made: &program::ExprKind) -> bool {
+        let is_missing = self.alone != Some(call.span) && self.leaves_for_good(made);
+        if is_missing {
+            let written = write_value(call);
+            let message = format!("`{}` never comes back, so it has no value", called(&written));
+            self.wrong_type(call.span, message, "put it on a line of its own", written);
+        }
+        is_missing
+    }
+}
+
+/// What a written call names, without its arguments.
+fn called(written: &str) -> &str {
+    written.split('(').next().unwrap_or(written)
 }

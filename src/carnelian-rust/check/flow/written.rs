@@ -76,7 +76,7 @@ fn entered_by(line: &Stmt) -> Option<&Name> {
 type Exits<'a> = &'a dyn Fn(&Expr) -> bool;
 
 /// Names, each with where it gets its first value.
-type Given<'a> = BTreeMap<&'a str, Name>;
+pub type Given<'a> = BTreeMap<&'a str, Name>;
 
 /// The names that have a value after these branches, whichever of them was taken.
 pub fn given_everywhere<'a>(branches: &[&'a [Stmt]], exits: Exits) -> Given<'a> {
