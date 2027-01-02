@@ -20,7 +20,7 @@ pub const PARTS: &str = "carnelian_std::own::At";
 pub use names::{
     anywhere, by_object, case_name, const_name, data_name, data_of, exact_name, field_name,
     function_path, handle_name, kind_name, method_name, module_name, name, owner_name,
-    variant_name,
+    parse_error_of, variant_name,
 };
 pub use types::{
     argument, cells, class_name, data, parameter, rust, stored, thread_callback, type_name,

@@ -7,6 +7,7 @@ use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, StmtKind};
 use crate::homes::name_of;
 use crate::layout::case_name;
+use crate::layout::parse_error_of;
 use crate::program::{Exit, Function};
 use crate::steps::{Does, Kind, Line, Slot};
 use crate::types::{Signature, Type};
@@ -54,9 +55,9 @@ impl Raises {
         let parse_in = signature
             .failure
             .as_deref()
-            .and_then(|ty| ty.rsplit_once("::"))
-            .filter(|(path, _)| *path != "crn" && signature.raises.iter().any(|s| s == PARSE))
-            .map(|(path, _)| path.to_owned());
+            .filter(|ty| ty.contains("::") && signature.raises.iter().any(|one| one == PARSE))
+            .map(parse_error_of)
+            .filter(|ty| ty != "crn::ParseError");
         let is_any = !signature.raises.is_empty();
         Self { is_any, several, only: only(&signature.raises), parse_in }
     }
@@ -163,10 +164,9 @@ impl Plain<'_> {
 
             Exit::Caller => {
                 let value = match &self.raises.parse_in {
-                    Some(path) if error == PARSE => {
-                        let ty = format!("{path}::ParseError");
+                    Some(ty) if error == PARSE => {
                         let history = self.program.needs.parse_history;
-                        let parsed = crate::form::rust::Module::parse_error(&ty, "parsed", history);
+                        let parsed = crate::form::rust::Module::parse_error(ty, "parsed", history);
                         Expr::Written(vec![
                             Ok("{ let parsed = ".into()),
                             Err(value),

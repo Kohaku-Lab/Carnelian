@@ -21,6 +21,12 @@ pub fn function_path(text: &str) -> String {
     }
 }
 
+/// The error for a text that cannot be read, of the file that something with this path is in.
+pub fn parse_error_of(text: &str) -> String {
+    let file = text.rsplit_once("::").map(|(file, _)| module_path(file));
+    format!("{}::ParseError", file.as_deref().unwrap_or("crn"))
+}
+
 /// The name of a method in a Rust implementation.
 pub fn method_name(text: &str) -> String {
     if text == check::INIT {
@@ -54,7 +60,7 @@ pub fn variant_name(text: &str) -> String {
 pub fn const_name(text: &str) -> String {
     let name = rust_ident(short(text), RustKind::Const);
     match text.rsplit_once("::") {
-        Some((path, _)) => format!("{path}::{name}"),
+        Some((path, _)) => format!("{}::{name}", module_path(path)),
         None => name,
     }
 }

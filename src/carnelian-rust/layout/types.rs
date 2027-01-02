@@ -164,7 +164,7 @@ fn fixed(ty: &Type) -> String {
         Type::Iterator(one) => {
             let item = stored(&one.gives);
             match &one.failure {
-                Some(error) => format!("carnelian_std::Iterating<{item}, {error}>"),
+                Some(error) => format!("carnelian_std::Iterating<{item}, {}>", type_name(error)),
                 None => format!("carnelian_std::PlainIter<{item}>"),
             }
         }

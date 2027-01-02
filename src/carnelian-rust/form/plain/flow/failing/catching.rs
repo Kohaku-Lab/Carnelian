@@ -7,6 +7,7 @@ use crate::form::plain::variables::How;
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, Helper, Stmt, StmtKind};
 use crate::imports::UNIT_ERROR;
+use crate::layout::parse_error_of;
 use crate::steps::{ends, Caught, Does, Line, Slot, Step, Way};
 use crate::types::Type;
 
@@ -82,11 +83,11 @@ impl<'a> Plain<'a> {
 
     /// Whether a function is of another file. Its `ParseError` is one of this file from here on.
     fn parses_there(&mut self, function: &str) -> bool {
-        let Some((path, _)) = function.rsplit_once("::") else { return false };
-        if path == "crn" {
+        let there = parse_error_of(function);
+        if there == "crn::ParseError" {
             return false;
         }
-        self.parses.insert(format!("{path}::{PARSE}"));
+        self.parses.insert(there);
         self.needs(Helper::ParseError);
         true
     }

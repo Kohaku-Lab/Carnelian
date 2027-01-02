@@ -3,6 +3,7 @@
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, Helper, StmtKind};
 use crate::imports::UNIT_ERROR;
+use crate::layout::parse_error_of;
 use crate::steps::{Line, Slot, Step, Way};
 
 /// Calls that may fail during one row, excluding handlers and nested workers.
@@ -47,8 +48,7 @@ impl<'a> Plain<'a> {
             return None;
         }
         let name = self.raised(line, does)?;
-        let (path, _) = name.rsplit_once("::")?;
-        (path != "crn").then(|| format!("{path}::ParseError"))
+        Some(parse_error_of(&name)).filter(|there| there != "crn::ParseError")
     }
 
     /// The error type of a row: the one of its only call, or an enum with a case for each.
