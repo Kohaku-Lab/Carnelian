@@ -64,6 +64,9 @@ can treat two references to the same NaN as a match in a list, even though `nan 
 false. With NaNs, list membership (`in`), `count`, `index` and list equality (`==`) can
 therefore give different results. Keep the calculation in Python if that matters.
 
+A function of `math`, such as `hypot`, can differ from Python in the last digit of a float. Python
+itself does not promise that digit, and it varies between systems.
+
 Lists, dictionaries and tuples containing mutable objects must retain their identity and
 sharing. Calls where this cannot be proved stay in Python.
 
