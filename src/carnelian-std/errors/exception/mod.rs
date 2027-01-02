@@ -7,6 +7,11 @@ use std::fmt::{self, Debug, Display};
 use std::marker::PhantomData;
 use std::rc::Rc;
 
+mod chain;
+mod delivery;
+#[cfg(test)]
+mod tests;
+
 /// A concrete error that can be borrowed or recovered by type.
 trait Payload: Any + Error {}
 impl<E: 'static + Error> Payload for E {}
@@ -28,7 +33,8 @@ type Earlier = Result<Rc<dyn Error>, std::sync::Arc<dyn Error + Send + Sync>>;
 #[derive(Clone)]
 enum Cause {
     Original,
-    Given(Option<Rc<dyn Error>>),
+    Given(chain::Link),
+    Concrete(Rc<dyn delivery::Transport>),
 }
 
 /// The built-in family of an error, independent of the particular type it carries.
@@ -161,7 +167,8 @@ impl<K: Family> Thrown<K> {
         let value = self.recover()?;
         Ok(match cause {
             Cause::Original => value,
-            Cause::Given(one) => set(value, one),
+            Cause::Given(mut one) => set(value, one.0.take()),
+            Cause::Concrete(one) => set(value, Some(one)),
         })
     }
 
@@ -205,7 +212,7 @@ impl<K: Family> Thrown<K> {
     /// The same error with a replacement cause, including `from None`.
     #[doc(hidden)]
     pub fn __set_cause(mut self, cause: Option<Rc<dyn Error>>) -> Self {
-        Rc::make_mut(&mut self.0).cause = Cause::Given(cause);
+        Rc::make_mut(&mut self.0).cause = Cause::Given(chain::Link(cause));
         self
     }
 }
@@ -232,7 +239,8 @@ impl<K: Family> Error for Thrown<K> {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match &self.0.cause {
             Cause::Original => self.error().source(),
-            Cause::Given(one) => one.as_deref(),
+            Cause::Given(one) => one.0.as_deref(),
+            Cause::Concrete(one) => Some(one.as_ref()),
         }
     }
 }

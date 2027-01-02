@@ -104,13 +104,17 @@ impl<'a> Plain<'a> {
 
         for ((job, call), name) in jobs.iter().zip(calls).zip(names) {
             let location = Expr::Text(self.places.said(job.span));
+            let delivered = self.delivered(job);
+            let call = if delivered { self.send_error(job, call) } else { call };
             let closure = Expr::Closure { params: vec![], value: Box::new(call) };
             let args = vec![Expr::name(&scope), location, closure];
             let start = Expr::name(&gate).method("start", args);
             let handle = name.trim_start_matches("mut ");
             let kind = held(handle.to_owned(), start);
             body.push(Stmt { kind, span: job.span });
-            tuple.push(Expr::name(handle).method("join", vec![]));
+
+            let result = Expr::name(handle).method("join", vec![]);
+            tuple.push(if delivered { self.receive_error(result) } else { result });
         }
 
         let open = Expr::name(&gate).method("open", vec![]);

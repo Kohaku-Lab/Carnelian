@@ -275,7 +275,7 @@ fn offered(file: &SourceFile, import: &Import, crates: &mut Crates) -> Result<Of
             let mut library = std::mem::take(&mut program.library);
             let lends = program.lends.clone();
             let views = program.views.clone();
-            let causes = program.causes.clone();
+            let causes = program.causes.offered(&other);
             let raised = form::declarations::Errors::new(&program).entries;
 
             if let Some(key) = crates.files.standard() {

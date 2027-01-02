@@ -1,5 +1,10 @@
 //! Error fields and possible cause chains that must stay on one thread.
 
+mod delivery;
+mod origins;
+mod summaries;
+
+use crate::diagnostics::{Diagnostic, Kind as Problem};
 use crate::homes::Reach;
 use crate::program::{Causes, Program};
 use crate::steps::{Body, Does, Kind, Line, Step};
@@ -35,6 +40,7 @@ pub fn causes(program: &mut Program, reach: &Reach, bodies: &[(String, Body)]) {
         edges(causes, body, &body.lines);
     }
     family_causes(program);
+    delivery::prepare(program, reach, bodies);
     let causes = &mut program.causes;
     for kept in causes.edges.values().flatten() {
         if !causes.edges.contains_key(kept) && !causes.portable.contains(kept) {
@@ -115,15 +121,38 @@ fn edges(causes: &mut Causes, body: &Body, lines: &[Line]) {
 }
 
 /// What is said of a job whose error may hold something that stays on one thread.
-pub(super) fn blocked(program: &Program, body: &Body, step: &Step) -> Option<String> {
-    let Step::Try { error, .. } = step else { return None };
+pub(super) fn blocked(program: &Program, body: &Body, line: &Line) -> Option<Diagnostic> {
+    let Step::Try { does, error, .. } = &line.step else { return None };
     let Kind::Error(errors) = &body.slots[*error].kind else { return None };
+    if errors.len() > 1 && errors.iter().any(|e| crate::types::builtins::family(e).is_some()) {
+        let message = "a worker here can declare only one kind of error";
+        let fix =
+            "write just `raise` instead of listing the error types in the worker's declaration";
+        return Some(Diagnostic::new(Problem::Type, line.span, message).or("instead", fix));
+    }
+
+    if let (Some(name), [kind]) = (does.name(), errors.as_slice()) {
+        if program.causes.delivery.contains_key(&name) {
+            return None;
+        }
+        if crate::types::builtins::family(kind).is_some() {
+            let failed = program.causes.escapes.get(&name).and_then(|e| e.problem.as_ref());
+            if let Some(why) = failed {
+                let site = program.causes.refused.get(&name).copied().unwrap_or(line.span);
+                let issue = Diagnostic::new(Problem::Type, site, why.clone());
+                let fix =
+                    "catch the error in the job and raise a fresh error with independent data";
+                return Some(issue.or("instead", fix));
+            }
+        }
+    }
+
     for error in errors {
         let causes = &program.causes;
         if let Some(name) = crate::types::builtins::family(error) {
-            return Some(format!(
-                "`{name}` cannot cross threads; handle `{name}` inside the function"
-            ));
+            let reason =
+                format!("`{name}` cannot cross threads; handle `{name}` inside the function");
+            return Some(Diagnostic::new(Problem::Type, line.span, reason));
         }
         let reason = match causes.local.get(error) {
             Some(path) => path,
@@ -131,9 +160,8 @@ pub(super) fn blocked(program: &Program, body: &Body, step: &Step) -> Option<Str
             None => error,
         };
 
-        return Some(format!(
-            "`{reason}` cannot cross threads; handle `{error}` inside the function"
-        ));
+        let text = format!("`{reason}` cannot cross threads; handle `{error}` inside the function");
+        return Some(Diagnostic::new(Problem::Type, line.span, text));
     }
     None
 }

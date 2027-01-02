@@ -23,8 +23,8 @@ pub use cases::{Arm, Case};
 pub use crates::{FileCall, RustCall, RustName};
 pub use declarations::{
     handed, is_public, placed, Added, Ask, Asks, Captured, Causes, CellView, Class, Const, Default,
-    Enum, Function, KnownErrors, Lacking, Library, More, Moved, MovedAt, Needs, Param, Program,
-    Raised, Says, Trait, Variant, Views,
+    Enum, Escapes, Function, KnownErrors, Lacking, Library, More, Moved, MovedAt, Needs, Param,
+    Program, Raised, Says, Trait, Variant, Views,
 };
 pub use detaching::{containers, is_container, Detaching, Reason};
 pub use kept::{Keeps, Kept, Lent};

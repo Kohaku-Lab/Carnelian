@@ -75,8 +75,8 @@ pub fn check(
                     continue;
                 }
 
-                if let Some(text) = causes::blocked(program, body, &job.step) {
-                    out.push(Diagnostic::new(Kind::Type, job.span, text));
+                if let Some(issue) = causes::blocked(program, body, job) {
+                    out.push(issue);
                 }
                 if let Some(text) = inputs(program, reach, body, does, args) {
                     out.push(Diagnostic::new(Kind::Type, job.span, text));

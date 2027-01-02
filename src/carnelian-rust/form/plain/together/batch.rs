@@ -22,7 +22,7 @@ impl<'a> Plain<'a> {
         let mut lines = Vec::new();
         let mut sites = Vec::new();
         sources(work, &mut sites);
-        let error = self.row_errors(&sites, &mut lines);
+        let error = self.row_errors(&sites, &mut lines, *waits);
         let item = self.row(work, emit, *waits, &error);
         (self.span, self.number) = (line.span, line.number);
 
@@ -30,8 +30,15 @@ impl<'a> Plain<'a> {
             self.async_batch(line, input, pattern, item, &mut lines)
         } else {
             let worker = self.worker(pattern, item, *into, &error);
+            let delivered = matches!(sites.as_slice(), [one] if self.delivered(one));
             let where_at = Expr::Text(self.places.said(line.span));
-            self.help(Helper::Workers, vec![input, worker, where_at])
+            let result = self.help(Helper::Workers, vec![input, worker, where_at]);
+
+            if delivered {
+                self.receive_error(result)
+            } else {
+                result
+            }
         };
 
         match sites.as_slice() {
@@ -40,7 +47,7 @@ impl<'a> Plain<'a> {
                 lines.push(self.fill(*into, value));
             }
             [one] => lines.extend(self.batch_result(one, *into, all)),
-            _ => lines.push(self.several_rows(&sites, *into, all)),
+            _ => lines.push(self.several_rows(&sites, *into, all, *waits)),
         }
         lines
     }
@@ -114,7 +121,8 @@ impl<'a> Plain<'a> {
     }
 
     /// What a row gives: its item, or the error of one of its calls.
-    pub fn row_result(&mut self, into: Option<usize>, call: Expr) -> Vec<StmtKind> {
+    pub fn row_result(&mut self, line: &Line, into: Option<usize>, call: Expr) -> Vec<StmtKind> {
+        let call = if self.jobs.cooperative { call } else { self.send_error(line, call) };
         let call = match self.jobs.tags.get(&self.number) {
             Some(tag) => call.method("map_err", vec![Expr::name(tag)]),
             None => call,

@@ -43,15 +43,19 @@ pub(super) fn blocked(
         }
     }
 
+    if !waits {
+        let mut failures = Vec::new();
+        crate::steps::row_failures(work, &mut failures);
+        for job in failures {
+            if let Some(issue) = super::causes::blocked(program, body, job) {
+                return Some(issue);
+            }
+        }
+    }
+
     let mut internal: BTreeSet<_> = params.iter().copied().collect();
     internal.insert(*into);
     for job in work {
-        if !waits {
-            if let Some(text) = super::causes::blocked(program, body, &job.step) {
-                return Some(Diagnostic::new(Kind::Type, job.span, text));
-            }
-        }
-
         let uses = Uses::of(body, &job.step);
         for (at, (i, want)) in uses.wants.into_iter().enumerate() {
             let slot = &body.slots[i];

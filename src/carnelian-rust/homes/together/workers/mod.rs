@@ -18,6 +18,21 @@ use crate::steps::{Body, Does, Make, Step};
 use crate::types::Type;
 use loans::Loans;
 
+/// Fields that carry no shared objects of their own.
+pub(super) fn value_field(ty: &Type) -> bool {
+    paths::scalar(ty)
+}
+
+/// Whether a worker can move the data handed to a concrete error constructor.
+pub(super) fn error_fields(
+    program: &Program,
+    reach: &Reach,
+    body: &Body,
+    line: &crate::steps::Line,
+) -> Result<(), Option<usize>> {
+    trees::fields(program, body, reach, line)
+}
+
 /// Do not duplicate any analysis for ordinary sequential code.
 pub fn has_jobs(bodies: &[(String, Body)]) -> bool {
     let job = |step: &Step| {

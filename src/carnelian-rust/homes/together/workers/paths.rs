@@ -4,10 +4,25 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::contracts::{Gives, Runs, Use};
 use crate::homes::operation;
-use crate::homes::together::workers::trees::Members;
 use crate::program::{Packed, Program};
+use crate::source::Span;
 use crate::steps::{Body, Does, Line, Link, Make, Slot, Step, Way};
 use crate::types::Type;
+
+/// The expression that prevents a handoff, with the reason and a way to avoid it.
+pub(super) struct Conflict {
+    pub span: Span,
+    pub reason: String,
+    pub repair: &'static str,
+}
+
+/// The parts of a result and the paths used to fill them.
+#[derive(Default)]
+pub(super) struct Members {
+    pub owned: BTreeSet<Slot>,
+    pub projected: BTreeMap<Slot, Option<usize>>,
+    pub late: BTreeSet<Slot>,
+}
 
 impl Members {
     /// Owned slots and borrowed positions, in the representation the worker uses.
@@ -29,6 +44,24 @@ impl Members {
         }
         Some(parts)
     }
+}
+
+/// The ways back to the caller, excluding the returns of other functions.
+pub(super) fn exits(lines: &[Line]) -> Vec<(Slot, Span)> {
+    let mut todo = vec![lines];
+    let mut values = Vec::new();
+
+    while let Some(block) = todo.pop() {
+        for line in block {
+            if let Step::Leave { to: Way::Caller, with: Some(slot) } = line.step {
+                values.push((slot, line.span));
+            }
+            if !matches!(line.step, Step::Make { what: Make::Closure { .. }, .. }) {
+                todo.extend(line.step.below());
+            }
+        }
+    }
+    values
 }
 
 /// Values with no path to an object that could be kept elsewhere.

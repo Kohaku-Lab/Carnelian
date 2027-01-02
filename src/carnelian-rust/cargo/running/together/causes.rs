@@ -27,6 +27,12 @@ pub fn note(all: &mut Causes, program: &Program, here: &Path) {
 /// Gives a file the errors of the whole project that stay on one thread.
 pub fn share(all: &mut Causes, program: &mut Program, here: &Path) {
     all.settle();
+    for (function, sites) in &program.causes.assignments {
+        if all.needed.contains(&key(here, function)) {
+            program.causes.concrete.extend(sites);
+        }
+    }
+
     program.needs.recorded |= all.records();
     if all.local.is_empty() {
         return;

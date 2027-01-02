@@ -127,7 +127,8 @@ impl Plain<'_> {
             true => cause.method(kept, vec![]),
             false => Expr::call(pointer, cause),
         };
-        self.given(line, 0).method("because", vec![cause])
+        let typed = self.program.causes.concrete.contains(&line.span.start);
+        self.given(line, 0).method(if typed { "__because" } else { "because" }, vec![cause])
     }
 
     /// Whether a slot has an error that may be one of a class below.

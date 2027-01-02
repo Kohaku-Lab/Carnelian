@@ -9,7 +9,7 @@ mod needs;
 mod rounds;
 
 pub use asks::{Ask, Asks, Lacking};
-pub use causes::{Causes, KnownErrors, Raised};
+pub use causes::{Causes, Escapes, KnownErrors, Raised};
 pub use functions::{Captured, Default, Function, Param};
 
 use std::collections::{BTreeMap, BTreeSet};
