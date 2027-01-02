@@ -1,0 +1,210 @@
+"""Dynamic event rule engine with compiled predicates, actions, and hit tracking."""
+
+from std.io import read_stdin
+
+
+class RuleError(Exception):
+    pass
+
+
+class EventResult:
+    score: int = 0
+    tags: set[str] = set()
+    alerts: list[str] = []
+
+    def add_score(mutable self, delta: int):
+        self.score += delta
+
+    def add_tag(mutable self, tag: str):
+        self.tags.add(tag)
+
+    def add_alert(mutable self, entry: str):
+        self.alerts.append(entry)
+
+
+class Rule:
+    name: str
+    priority: int
+    order: int
+    event_type: str
+    predicate: (dict[str, str]) -> bool
+    action: (mutable EventResult) -> None
+    enabled: bool = True
+    hits: int = 0
+
+
+def parse_field_int(fields: dict[str, str], field: str) -> int | None:
+    raw = fields.get(field)
+    if raw is None:
+        return None
+    try:
+        return int(raw)
+    except ParseError:
+        return None
+
+
+def compile_predicate(field: str, op: str, raw_value: str) -> ((dict[str, str]) -> bool) raise RuleError:
+    match op:
+        case "==":
+            def eq_pred(fields: dict[str, str]) -> bool:
+                val = fields.get(field)
+                return val is not None and val == raw_value
+            return eq_pred
+        case "!=":
+            def ne_pred(fields: dict[str, str]) -> bool:
+                val = fields.get(field)
+                return val is not None and val != raw_value
+            return ne_pred
+        case "contains":
+            def contains_pred(fields: dict[str, str]) -> bool:
+                val = fields.get(field)
+                return val is not None and (raw_value in val)
+            return contains_pred
+        case "prefix":
+            def prefix_pred(fields: dict[str, str]) -> bool:
+                val = fields.get(field)
+                return val is not None and val.startswith(raw_value)
+            return prefix_pred
+        case ">":
+            target = int(raw_value) or raise RuleError("invalid integer")
+            def gt_pred(fields: dict[str, str]) -> bool:
+                num = parse_field_int(fields, field)
+                return num is not None and num > target
+            return gt_pred
+        case ">=":
+            target = int(raw_value) or raise RuleError("invalid integer")
+            def ge_pred(fields: dict[str, str]) -> bool:
+                num = parse_field_int(fields, field)
+                return num is not None and num >= target
+            return ge_pred
+        case "<":
+            target = int(raw_value) or raise RuleError("invalid integer")
+            def lt_pred(fields: dict[str, str]) -> bool:
+                num = parse_field_int(fields, field)
+                return num is not None and num < target
+            return lt_pred
+        case "<=":
+            target = int(raw_value) or raise RuleError("invalid integer")
+            def le_pred(fields: dict[str, str]) -> bool:
+                num = parse_field_int(fields, field)
+                return num is not None and num <= target
+            return le_pred
+        case _:
+            raise RuleError(f"invalid operator {op}")
+
+
+def compile_action(rule_name: str, action_kind: str, arg: str) -> ((mutable EventResult) -> None) raise RuleError:
+    match action_kind:
+        case "ALERT":
+            entry = f"{rule_name}:{arg}"
+            return lambda mutable result: result.add_alert(entry)
+        case "TAG":
+            return lambda mutable result: result.add_tag(arg)
+        case "SCORE":
+            delta = int(arg) or raise RuleError("invalid integer")
+            return lambda mutable result: result.add_score(delta)
+        case _:
+            raise RuleError(f"invalid action {action_kind}")
+
+
+class RuleEngine:
+    rules: dict[str, Rule] = {}
+    next_order: int = 0
+
+    def execute(mutable self, tokens: list[str]) raise RuleError:
+        cmd = tokens[0]
+        match cmd:
+            case "RULE":
+                if len(tokens) != 11 or tokens[4] != "WHEN" or tokens[8] != "THEN":
+                    raise RuleError("invalid syntax")
+                name = tokens[1]
+                if name in self.rules:
+                    raise RuleError(f"duplicate rule {name}")
+                priority = int(tokens[2]) or raise RuleError("invalid integer")
+                event_type = tokens[3]
+                predicate = compile_predicate(tokens[5], tokens[6], tokens[7]) or raise
+                action = compile_action(name, tokens[9], tokens[10]) or raise
+                rule = Rule(name, priority, self.next_order, event_type, predicate, action)
+                self.next_order += 1
+                self.rules[name] = rule
+
+            case "DISABLE":
+                if len(tokens) != 2:
+                    raise RuleError("invalid syntax")
+                rule = self.rules.get(tokens[1])
+                if rule is None:
+                    raise RuleError(f"unknown rule {tokens[1]}")
+                rule.enabled = False
+
+            case "ENABLE":
+                if len(tokens) != 2:
+                    raise RuleError("invalid syntax")
+                rule = self.rules.get(tokens[1])
+                if rule is None:
+                    raise RuleError(f"unknown rule {tokens[1]}")
+                rule.enabled = True
+
+            case "REMOVE":
+                if len(tokens) != 2:
+                    raise RuleError("invalid syntax")
+                name = tokens[1]
+                if name not in self.rules:
+                    raise RuleError(f"unknown rule {name}")
+                del self.rules[name]
+
+            case "EVENT":
+                if len(tokens) < 3:
+                    raise RuleError("invalid syntax")
+                event_id = tokens[1]
+                event_type = tokens[2]
+                fields: dict[str, str] = {}
+                for raw_tok in tokens[3:]:
+                    key, sep, value = raw_tok.partition("=")
+                    if sep == "" or key == "":
+                        raise RuleError(f"invalid field {raw_tok}")
+                    fields[key] = value
+
+                candidates = [
+                    rule
+                    for rule in self.rules.values()
+                    if rule.enabled and (rule.event_type == "*" or rule.event_type == event_type)
+                ]
+                candidates.sort(key=lambda rule: (rule.priority, rule.order))
+
+                result = EventResult()
+                for rule in candidates:
+                    if rule.predicate(fields):
+                        rule.hits += 1
+                        rule.action(result)
+
+                tags_str = ",".join(sorted(result.tags))
+                alerts_str = ",".join(result.alerts)
+                print(f"EVENT {event_id} score={result.score} tags=[{tags_str}] alerts=[{alerts_str}]")
+
+            case "STATS":
+                if len(tokens) != 1:
+                    raise RuleError("invalid syntax")
+                if not self.rules:
+                    print("STATS NONE")
+                    return
+                ordered = sorted(self.rules.values(), key=lambda rule: rule.order)
+                for rule in ordered:
+                    enabled_str = "true" if rule.enabled else "false"
+                    print(f"RULE {rule.name} enabled={enabled_str} hits={rule.hits}")
+
+            case _:
+                raise RuleError(f"unknown command {cmd}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    engine = RuleEngine()
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        tokens = stripped.split()
+        try:
+            engine.execute(tokens)
+        except RuleError as error:
+            print(f"ERROR line {line_no}: {error.message}")

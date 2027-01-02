@@ -1,0 +1,162 @@
+from std.io import read_stdin
+
+
+class LedgerError(Exception):
+    pass
+
+
+class AccountError(LedgerError):
+    pass
+
+
+class DuplicateAccount(AccountError):
+    pass
+
+
+class AccountNotFound(AccountError):
+    pass
+
+
+class AccountFrozen(AccountError):
+    pass
+
+
+class TransactionError(LedgerError):
+    pass
+
+
+class InvalidAmount(TransactionError):
+    pass
+
+
+class LimitExceeded(TransactionError):
+    pass
+
+
+class InsufficientFunds(TransactionError):
+    pass
+
+
+class Account:
+    balance: int
+    limit: int
+    frozen: bool = False
+
+    def status(self) -> str:
+        return "frozen" if self.frozen else "active"
+
+
+def execute(mutable accounts: dict[str, Account], parts: list[str]) raise LedgerError:
+    cmd = parts[0]
+    src = parts[1]
+    if cmd == "OPEN":
+        if src in accounts:
+            raise DuplicateAccount(f"account {src} already exists")
+        balance = int(parts[2]) or stop
+        limit = int(parts[3]) or stop
+        if balance < 0:
+            raise InvalidAmount("initial balance cannot be negative")
+        if limit <= 0:
+            raise InvalidAmount("limit must be positive")
+        accounts[src] = Account(balance, limit)
+        return
+
+    if cmd in ["FREEZE", "UNFREEZE", "BALANCE"]:
+        if src not in accounts:
+            raise AccountNotFound(f"account {src} not found")
+        current = accounts[src]
+        if cmd == "BALANCE":
+            print(f"BALANCE {src}: {current.balance} ({current.status()})")
+        else:
+            current.frozen = cmd == "FREEZE"
+        return
+
+    amount = int(parts[-1]) or stop
+    if amount <= 0:
+        raise InvalidAmount("amount must be positive")
+    names = parts[1:-1]
+    if cmd == "TRANSFER" and src == parts[2]:
+        raise InvalidAmount("cannot transfer to same account")
+    for name in names:
+        if name not in accounts:
+            raise AccountNotFound(f"account {name} not found")
+    for name in names:
+        if accounts[name].frozen:
+            raise AccountFrozen(f"account {name} is frozen")
+    account = accounts[src]
+    if cmd == "DEPOSIT":
+        account.balance += amount
+        return
+    if amount > account.limit:
+        raise LimitExceeded(f"amount {amount} exceeds limit {account.limit} for {src}")
+    if amount > account.balance:
+        raise InsufficientFunds(f"account {src} has {account.balance}, needs {amount}")
+    account.balance -= amount
+    if cmd == "TRANSFER":
+        accounts[parts[2]].balance += amount
+
+
+def main() raise IoError:
+    accounts: dict[str, Account] = {}
+    snapshot: dict[str, Account] = {}
+    account_errors = 0
+    transaction_errors = 0
+    batch = ""
+    step = 0
+    failed = False
+    text = read_stdin() or raise
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        cmd = parts[0]
+        if cmd == "COMMIT":
+            if not failed:
+                print(f"COMMIT {batch}: {step} ops")
+            batch = ""
+            snapshot = {}
+            failed = False
+            continue
+        if failed:
+            continue
+        if cmd == "BEGIN":
+            batch = parts[1]
+            snapshot = clone(accounts)
+            step = 0
+            continue
+        if cmd == "REPORT":
+            for key in sorted(accounts):
+                item = accounts[key]
+                print(f"ACCOUNT {key}: balance={item.balance} limit={item.limit} status={item.status()}")
+            print(f"ERRORS AccountError={account_errors} TransactionError={transaction_errors}")
+            continue
+        if batch:
+            step += 1
+        try:
+            execute(accounts, parts)
+        except LedgerError as error:
+            prefix = "ERROR"
+            if batch:
+                accounts = snapshot
+                failed = True
+                prefix = f"ROLLBACK {batch} step {step}"
+            if isinstance(error, AccountError):
+                account_errors += 1
+                category = "AccountError"
+            else:
+                transaction_errors += 1
+                category = "TransactionError"
+            if isinstance(error, DuplicateAccount):
+                kind = "DuplicateAccount"
+            elif isinstance(error, AccountNotFound):
+                kind = "AccountNotFound"
+            elif isinstance(error, AccountFrozen):
+                kind = "AccountFrozen"
+            elif isinstance(error, InvalidAmount):
+                kind = "InvalidAmount"
+            elif isinstance(error, LimitExceeded):
+                kind = "LimitExceeded"
+            else:
+                kind = "InsufficientFunds"
+            print(f"{prefix} [{category}/{kind}]: {error.message}")

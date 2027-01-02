@@ -1,0 +1,13 @@
+"""Error types for the Pebble interpreter."""
+
+
+class PebbleError(Exception):
+    """A syntax, compile, or runtime error in a Pebble program."""
+
+    line: int
+    message: str
+
+    def __str__(self) -> str:
+        if self.line > 0:
+            return f"line {self.line}: {self.message}"
+        return self.message

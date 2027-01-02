@@ -1,0 +1,92 @@
+from std.collections import Heap
+from std.io import read_stdin
+
+
+class Edge:
+    weight: int
+    blocked: bool = False
+
+
+class Station:
+    closed: bool = False
+    outgoing: dict[str, Edge] = {}
+
+
+def search(graph: dict[str, Station], src: str, dst: str, budget: int):
+    queue = Heap[tuple[int, list[str]]]()
+    if not graph[src].closed:
+        queue.push((0, [src]))
+    settled: set[str] = set()
+    reached: list[tuple[int, str]] = []
+    while True:
+        entry = queue.pop()
+        if entry is None:
+            break
+        cost, path = entry
+        node = path[-1]
+        if node in settled:
+            continue
+        settled.add(node)
+        if node == dst:
+            route = " -> ".join(path)
+            print(f"ROUTE {src} -> {dst}: cost={cost} path={route}")
+            return
+        if node != src:
+            reached.append((cost, node))
+        for neighbor, edge in graph[node].outgoing.items():
+            if edge.blocked or graph[neighbor].closed or neighbor in settled:
+                continue
+            total = cost + edge.weight
+            if dst or total <= budget:
+                # Only route queries need the full path to break ties.
+                tail = path + [neighbor] if dst else [neighbor]
+                queue.push((total, tail))
+    if dst:
+        print(f"NO ROUTE {src} -> {dst}")
+    else:
+        result = ", ".join(f"{name}({distance})" for distance, name in sorted(reached))
+        print(f"REACHABLE {src} (<={budget}):", result if result else "NONE")
+
+
+def main() raise IoError:
+    graph: dict[str, Station] = {}
+    text = read_stdin() or raise
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        cmd, u = parts[0], parts[1]
+        if cmd == "EDGE":
+            v = parts[2]
+            weight = int(parts[3]) or stop
+            if weight < 0:
+                print("ERROR: negative weight")
+                continue
+            _ = graph.setdefault(v, Station())
+            source = graph.setdefault(u, Station())
+            source.outgoing[v] = Edge(weight)
+        elif cmd in ["BLOCK", "UNBLOCK"]:
+            v = parts[2]
+            if u not in graph or v not in graph[u].outgoing:
+                print(f"ERROR: unknown edge {u} -> {v}")
+            else:
+                graph[u].outgoing[v].blocked = cmd == "BLOCK"
+        elif u not in graph:
+            print("ERROR: unknown node", u)
+        elif cmd in ["OPEN", "CLOSE"]:
+            graph[u].closed = cmd == "CLOSE"
+        elif cmd == "ROUTE":
+            v = parts[2]
+            if v not in graph:
+                print("ERROR: unknown node", v)
+            elif graph[v].closed:
+                print(f"NO ROUTE {u} -> {v}")
+            else:
+                search(graph, u, v, 0)
+        elif cmd == "REACHABLE":
+            budget = int(parts[2]) or stop
+            if budget < 0:
+                print("ERROR: negative budget")
+            else:
+                search(graph, u, "", budget)

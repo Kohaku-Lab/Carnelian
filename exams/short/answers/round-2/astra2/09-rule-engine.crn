@@ -1,0 +1,162 @@
+from std.io import read_stdin
+
+
+class CommandError(Exception):
+    reason: str
+
+
+enum Action:
+    Alert(text: str)
+    Tag(name: str)
+    Score(delta: int)
+
+
+def action_for(name: str, kind: str, arg: str) -> Action raise CommandError:
+    if kind == "ALERT":
+        return Action.Alert(f"{name}:{arg}")
+    if kind == "TAG":
+        return Action.Tag(arg)
+    if kind == "SCORE":
+        delta = int(arg) or raise CommandError("invalid integer")
+        return Action.Score(delta)
+    raise CommandError(f"invalid action {kind}")
+
+
+def predicate(op: str, value: str) -> ((str) -> bool) raise CommandError:
+    if op == "==":
+        return lambda text: text == value
+    if op == "!=":
+        return lambda text: text != value
+    if op == "contains":
+        return lambda text: value in text
+    if op == "prefix":
+        return lambda text: text.startswith(value)
+    if op not in ("<", "<=", ">", ">="):
+        raise CommandError(f"invalid operator {op}")
+    limit = int(value) or raise CommandError("invalid integer")
+
+    def compare(text: str) -> bool:
+        try:
+            number = int(text)
+        except ParseError:
+            return False
+        return match op:
+            case "<": number < limit
+            case "<=": number <= limit
+            case ">": number > limit
+            case _: number >= limit
+
+    return compare
+
+
+class Rule:
+    name: str
+    priority: int
+    order: int
+    event_type: str
+    field: str
+    test: (str) -> bool
+    action: Action
+    enabled: bool = True
+    hits: int = 0
+
+    def matches(self, event_type: str, fields: dict[str, str]) -> bool:
+        if not self.enabled or (self.event_type != "*" and self.event_type != event_type):
+            return False
+        return self.field in fields and self.test(fields[self.field])
+
+
+class Result:
+    score: int = 0
+    alerts: list[str] = []
+    tags: set[str] = set()
+
+    def apply(mutable self, action: Action):
+        match action:
+            case Action.Alert(text):
+                self.alerts.append(text)
+            case Action.Tag(name):
+                self.tags.add(name)
+            case Action.Score(delta):
+                self.score += delta
+
+    def show(self, event_id: str):
+        tags = ",".join(sorted(self.tags))
+        alerts = ",".join(self.alerts)
+        print(f"EVENT {event_id} score={self.score} tags=[{tags}] alerts=[{alerts}]")
+
+
+class Engine:
+    rules: dict[str, Rule] = {}
+    next_order: int = 0
+
+    def register(mutable self, words: list[str]) raise CommandError:
+        if len(words) != 11 or words[4] != "WHEN" or words[8] != "THEN":
+            raise CommandError("invalid syntax")
+        name = words[1]
+        if name in self.rules:
+            raise CommandError(f"duplicate rule {name}")
+        priority = int(words[2]) or raise CommandError("invalid integer")
+        test = predicate(words[6], words[7]) or raise
+        action = action_for(name, words[9], words[10]) or raise
+        self.rules[name] = Rule(name, priority, self.next_order, words[3], words[5], test, action)
+        self.next_order += 1
+
+    def fire(mutable self, words: list[str]) raise CommandError:
+        if len(words) < 3:
+            raise CommandError("invalid syntax")
+        fields: dict[str, str] = {}
+        for token in words[3:]:
+            key, separator, value = token.partition("=")
+            if not separator or not key:
+                raise CommandError(f"invalid field {token}")
+            fields[key] = value
+        result = Result()
+        matches = [rule for rule in self.rules.values() if rule.matches(words[2], fields)]
+        for rule in sorted(matches, key=lambda entry: (entry.priority, entry.order)):
+            rule.hits += 1
+            result.apply(rule.action)
+        result.show(words[1])
+
+    def stats(self):
+        if not self.rules:
+            print("STATS NONE")
+        for rule in self.rules.values():
+            state = "true" if rule.enabled else "false"
+            print(f"RULE {rule.name} enabled={state} hits={rule.hits}")
+
+    def run(mutable self, words: list[str]) raise CommandError:
+        cmd = words[0]
+        if cmd == "RULE":
+            self.register(words) or raise
+        elif cmd == "EVENT":
+            self.fire(words) or raise
+        elif cmd == "STATS":
+            if len(words) != 1:
+                raise CommandError("invalid syntax")
+            self.stats()
+        elif cmd in ("DISABLE", "ENABLE", "REMOVE"):
+            if len(words) != 2:
+                raise CommandError("invalid syntax")
+            name = words[1]
+            if name not in self.rules:
+                raise CommandError(f"unknown rule {name}")
+            if cmd == "REMOVE":
+                del self.rules[name]
+            else:
+                self.rules[name].enabled = cmd == "ENABLE"
+        else:
+            raise CommandError(f"unknown command {cmd}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    engine = Engine()
+    for number, line in enumerate(text.split("\n"), start=1):
+        words = line.split()
+        if not words or words[0].startswith("#"):
+            continue
+        try:
+            engine.run(words)
+        except CommandError as error:
+            print(f"ERROR line {number}: {error.reason}")

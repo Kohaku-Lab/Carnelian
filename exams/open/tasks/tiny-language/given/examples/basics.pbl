@@ -1,0 +1,16 @@
+# Lists, strings, recursion, and formatting
+fn fib(n) {
+    if n <= 1 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+let out = []
+let i = 0
+while i < 8 {
+    push(out, fib(i))
+    i = i + 1
+}
+print("fibs:", out)
+print("mixed:", [1, "hi \"pebble\"", true, null])

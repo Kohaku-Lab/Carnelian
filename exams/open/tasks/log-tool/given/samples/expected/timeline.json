@@ -1,0 +1,22 @@
+{
+  "command": "timeline",
+  "bucket_size": "hour",
+  "buckets": [
+    {
+      "bucket": "2026-03-15T08:00:00Z",
+      "count": 4,
+      "error_count": 2,
+      "status_5xx": 2,
+      "avg_latency_ms": 535.0,
+      "max_latency_ms": 1240
+    },
+    {
+      "bucket": "2026-03-15T09:00:00Z",
+      "count": 5,
+      "error_count": 1,
+      "status_5xx": 1,
+      "avg_latency_ms": 89.4,
+      "max_latency_ms": 310
+    }
+  ]
+}

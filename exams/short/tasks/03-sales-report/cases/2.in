@@ -1,0 +1,9 @@
+{
+  "currency": "EUR",
+  "orders": [
+    {"id": "E1", "region": "東京", "category": "zeta", "unit_price": 25, "quantity": 2, "status": "paid"},
+    {"id": "E2", "region": "café", "category": "alpha", "unit_price": 10, "quantity": 5, "status": "paid"},
+    {"id": "E3", "region": "東京", "category": "beta", "unit_price": 100, "quantity": 1, "status": "paid"},
+    {"id": "E4", "region": "café", "category": "alpha", "unit_price": 40, "quantity": 1, "status": "refunded"}
+  ]
+}

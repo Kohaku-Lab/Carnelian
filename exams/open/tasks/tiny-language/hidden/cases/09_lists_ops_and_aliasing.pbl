@@ -1,0 +1,10 @@
+let a = [1, 2]
+let b = a
+push(a, 3)
+b[0] = 99
+print(a, b)
+let c = a + [4, 5]
+push(c, 6)
+print(a, c)
+print(pop(c), c)
+print(slice(c, 1, 4))

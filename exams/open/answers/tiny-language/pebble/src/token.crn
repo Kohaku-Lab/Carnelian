@@ -1,0 +1,56 @@
+"""Token definitions for the Pebble lexer."""
+
+
+enum TokenKind:
+    # Literals and identifiers
+    IntLit
+    StrLit
+    Ident
+
+    # Keywords
+    Let
+    Fn
+    If
+    Else
+    While
+    Return
+    TrueKw
+    FalseKw
+    NullKw
+    And
+    Or
+    Not
+
+    # Operators
+    Plus
+    Minus
+    Star
+    Slash
+    Percent
+    Eq
+    EqEq
+    BangEq
+    Lt
+    LtEq
+    Gt
+    GtEq
+
+    # Delimiters and separators
+    LParen
+    RParen
+    LBracket
+    RBracket
+    LBrace
+    RBrace
+    Comma
+    Semicolon
+    Newline
+    Eof
+
+
+class Token:
+    """A single lexical token with its 1-based source line."""
+
+    kind: TokenKind
+    text: str
+    line: int

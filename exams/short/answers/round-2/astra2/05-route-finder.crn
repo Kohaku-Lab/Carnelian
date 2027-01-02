@@ -1,0 +1,144 @@
+from std.collections import Heap
+from std.io import read_stdin
+
+
+class NetworkError(Exception):
+    reason: str
+
+
+class Edge:
+    weight: int
+    blocked: bool = False
+
+
+class Station:
+    closed: bool = False
+    outgoing: dict[str, Edge] = {}
+
+
+class Network:
+    stations: dict[str, Station] = {}
+
+    def station(self, name: str) -> Station raise NetworkError:
+        if name not in self.stations:
+            raise NetworkError(f"unknown node {name}")
+        return self.stations[name]
+
+    def connect(mutable self, src: str, dst: str, weight: int) raise NetworkError:
+        if weight < 0:
+            raise NetworkError("negative weight")
+        start = self.stations.setdefault(src, Station())
+        _ = self.stations.setdefault(dst, Station())
+        start.outgoing[dst] = Edge(weight)
+
+    def block(mutable self, src: str, dst: str, blocked: bool) raise NetworkError:
+        if src not in self.stations or dst not in self.stations[src].outgoing:
+            raise NetworkError(f"unknown edge {src} -> {dst}")
+        edge = self.stations[src].outgoing[dst]
+        edge.blocked = blocked
+
+    def costs(self, src: str) -> dict[str, int]:
+        best: dict[str, int] = {}
+        if self.stations[src].closed:
+            return best
+        best[src] = 0
+        queue = Heap[tuple[int, str]]()
+        queue.push((0, src))
+        while True:
+            item = queue.pop()
+            if item is None:
+                break
+            cost, node = item
+            if cost != best[node]:
+                continue
+            for neighbor, edge in self.stations[node].outgoing.items():
+                if edge.blocked or self.stations[neighbor].closed:
+                    continue
+                if neighbor in best and best[neighbor] <= cost:
+                    continue
+                candidate = cost + edge.weight
+                if neighbor not in best or candidate < best[neighbor]:
+                    best[neighbor] = candidate
+                    queue.push((candidate, neighbor))
+        return best
+
+    def path(self, src: str, dst: str, costs: dict[str, int]) -> list[str]:
+        # DFS follows only shortest prefixes, smallest neighbor first. Mark on
+        # pop, not push, so a smaller prefix can reach a pending sibling first.
+        stack = [(src, src)]
+        parent: dict[str, str] = {}
+        while stack:
+            node, previous = stack.pop()
+            if node in parent:
+                continue
+            parent[node] = previous
+            if node == dst:
+                break
+            edges = self.stations[node].outgoing
+            for neighbor in sorted(edges, reverse=True):
+                edge = edges[neighbor]
+                if edge.blocked or neighbor in parent or neighbor not in costs:
+                    continue
+                if costs[neighbor] - costs[node] == edge.weight:
+                    stack.append((neighbor, node))
+        route = [dst]
+        while route[-1] != src:
+            route.append(parent[route[-1]])
+        route.reverse()
+        return route
+
+    def route(self, src: str, dst: str) raise NetworkError:
+        start = self.station(src) or raise
+        end = self.station(dst) or raise
+        if start.closed or end.closed:
+            print(f"NO ROUTE {src} -> {dst}")
+            return
+        best = self.costs(src)
+        if dst not in best:
+            print(f"NO ROUTE {src} -> {dst}")
+            return
+        path = " -> ".join(self.path(src, dst, best))
+        print(f"ROUTE {src} -> {dst}: cost={best[dst]} path={path}")
+
+    def reachable(self, src: str, budget: int) raise NetworkError:
+        _ = self.station(src) or raise
+        if budget < 0:
+            raise NetworkError("negative budget")
+        best = self.costs(src)
+        hits = [(cost, name) for name, cost in best.items() if name != src and cost <= budget]
+        labels = [f"{name}({cost})" for cost, name in sorted(hits)]
+        result = ", ".join(labels) if labels else "NONE"
+        print(f"REACHABLE {src} (<={budget}): {result}")
+
+    def run(mutable self, words: list[str]) raise NetworkError:
+        if len(words) < 2:
+            return
+        cmd = words[0]
+        src = words[1]
+        if cmd == "OPEN" or cmd == "CLOSE":
+            station = self.station(src) or raise
+            station.closed = cmd == "CLOSE"
+        elif cmd == "EDGE" and len(words) == 4:
+            weight = int(words[3]) or raise NetworkError("invalid weight")
+            self.connect(src, words[2], weight) or raise
+        elif len(words) == 3:
+            if cmd == "BLOCK" or cmd == "UNBLOCK":
+                self.block(src, words[2], cmd == "BLOCK") or raise
+            elif cmd == "ROUTE":
+                self.route(src, words[2]) or raise
+            elif cmd == "REACHABLE":
+                budget = int(words[2]) or raise NetworkError("invalid budget")
+                self.reachable(src, budget) or raise
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    network = Network()
+    for line in text.split("\n"):
+        words = line.split()
+        if not words or words[0].startswith("#"):
+            continue
+        try:
+            network.run(words)
+        except NetworkError as error:
+            print(f"ERROR: {error.reason}")

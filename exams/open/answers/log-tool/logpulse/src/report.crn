@@ -1,0 +1,394 @@
+"""Report builders and formatters (text and JSON) for all logpulse subcommands."""
+
+from std.json import to_json
+from rust.regex import Error as RegexError, Regex
+from .parser import escape_msg
+from .types import (
+    BucketSize,
+    Command,
+    Config,
+    Level,
+    LogRecord,
+    OutputFormat,
+    ScanResult,
+    UsageError,
+    bucket_key,
+    bucket_name,
+    level_name,
+)
+
+
+class ServiceStats:
+    service: str
+    count: int
+    error_count: int
+    status_5xx: int
+    avg_latency_ms: float
+    p95_latency_ms: int
+    max_latency_ms: int
+
+
+class SummaryReport:
+    command: str
+    files_scanned: int
+    valid_lines: int
+    matched_lines: int
+    malformed_lines: int
+    by_level: dict[str, int]
+    services: list[ServiceStats]
+
+
+class ErrorGroup:
+    service: str
+    status: int
+    msg: str
+    count: int
+    first_seen: str
+    last_seen: str
+
+
+class _ErrorAccum:
+    service: str
+    status: int
+    msg: str
+    count: int
+    first_seen_ms: int
+    first_seen_str: str
+    last_seen_ms: int
+    last_seen_str: str
+
+
+class ErrorsReport:
+    command: str
+    total_error_records: int
+    unique_groups: int
+    groups: list[ErrorGroup]
+
+
+class TimelineBucket:
+    bucket: str
+    count: int
+    error_count: int
+    status_5xx: int
+    avg_latency_ms: float
+    max_latency_ms: int
+
+
+class _BucketAccum:
+    count: int = 0
+    error_count: int = 0
+    status_5xx: int = 0
+    total_latency: int = 0
+    max_latency: int = 0
+
+
+class TimelineReport:
+    command: str
+    bucket_size: str
+    buckets: list[TimelineBucket]
+
+
+class SearchRecord:
+    timestamp: str
+    level: str
+    service: str
+    req: str
+    user: str
+    status: int
+    latency_ms: int
+    msg: str
+
+
+class SearchReport:
+    command: str
+    total_matched: int
+    records: list[SearchRecord]
+
+
+class _ServiceAccum:
+    count: int = 0
+    error_count: int = 0
+    status_5xx: int = 0
+    total_latency: int = 0
+    max_latency: int = 0
+    latencies: list[int] = []
+
+
+def _is_error_level(level: Level) -> bool:
+    return match level:
+        case Level.Error: True
+        case Level.Debug | Level.Info | Level.Warn: False
+
+
+def _p95_nearest_rank(mutable latencies: list[int]) -> int:
+    latencies.sort()
+    n = len(latencies)
+    idx = (19 * n + 19) // 20 - 1
+    return latencies[idx]
+
+
+def _render_summary(scan: ScanResult, output_format: OutputFormat) -> str:
+    by_level: dict[str, int] = {
+        "DEBUG": 0,
+        "INFO": 0,
+        "WARN": 0,
+        "ERROR": 0,
+    }
+    by_service: dict[str, _ServiceAccum] = {}
+
+    for rec in scan.records:
+        lvl = level_name(rec.level)
+        by_level[lvl] = by_level[lvl] + 1
+        acc = by_service.setdefault(rec.service, _ServiceAccum())
+        acc.count += 1
+        if _is_error_level(rec.level):
+            acc.error_count += 1
+        if 500 <= rec.status <= 599:
+            acc.status_5xx += 1
+        acc.total_latency += rec.latency_ms
+        if rec.latency_ms > acc.max_latency:
+            acc.max_latency = rec.latency_ms
+        acc.latencies.append(rec.latency_ms)
+
+    services: list[ServiceStats] = []
+    for svc in sorted(by_service.keys()):
+        acc = by_service[svc]
+        avg = round(acc.total_latency / acc.count, 2)
+        p95 = _p95_nearest_rank(acc.latencies)
+        services.append(
+            ServiceStats(
+                service=svc,
+                count=acc.count,
+                error_count=acc.error_count,
+                status_5xx=acc.status_5xx,
+                avg_latency_ms=avg,
+                p95_latency_ms=p95,
+                max_latency_ms=acc.max_latency,
+            )
+        )
+
+    report = SummaryReport(
+        command="summary",
+        files_scanned=scan.files_scanned,
+        valid_lines=scan.valid_lines,
+        matched_lines=len(scan.records),
+        malformed_lines=scan.malformed_lines,
+        by_level=by_level,
+        services=services,
+    )
+
+    match output_format:
+        case OutputFormat.Json:
+            return to_json(report, indent=2)
+        case OutputFormat.Text:
+            lines = [
+                "SUMMARY",
+                f"files_scanned: {report.files_scanned}",
+                f"valid_lines: {report.valid_lines}",
+                f"matched_lines: {report.matched_lines}",
+                f"malformed_lines: {report.malformed_lines}",
+                (
+                    f"levels: DEBUG={by_level['DEBUG']} INFO={by_level['INFO']} "
+                    f"WARN={by_level['WARN']} ERROR={by_level['ERROR']}"
+                ),
+                "services:",
+            ]
+            for stat in services:
+                lines.append(
+                    f"  {stat.service} count={stat.count} error={stat.error_count} "
+                    f"s5xx={stat.status_5xx} avg={stat.avg_latency_ms:.2f}ms "
+                    f"p95={stat.p95_latency_ms}ms max={stat.max_latency_ms}ms"
+                )
+            return "\n".join(lines)
+
+
+def _render_errors(scan: ScanResult, top: int, output_format: OutputFormat) -> str:
+    total_error_records = 0
+    accums: dict[tuple[str, int, str], _ErrorAccum] = {}
+
+    for rec in scan.records:
+        if not (_is_error_level(rec.level) or rec.status >= 500):
+            continue
+        total_error_records += 1
+        key = (rec.service, rec.status, rec.msg)
+        existing = accums.get(key)
+        if existing is None:
+            accums[key] = _ErrorAccum(
+                service=rec.service,
+                status=rec.status,
+                msg=rec.msg,
+                count=1,
+                first_seen_ms=rec.ts_ms,
+                first_seen_str=rec.ts_str,
+                last_seen_ms=rec.ts_ms,
+                last_seen_str=rec.ts_str,
+            )
+        else:
+            existing.count += 1
+            if rec.ts_ms < existing.first_seen_ms:
+                existing.first_seen_ms = rec.ts_ms
+                existing.first_seen_str = rec.ts_str
+            if rec.ts_ms > existing.last_seen_ms:
+                existing.last_seen_ms = rec.ts_ms
+                existing.last_seen_str = rec.ts_str
+
+    ordered = sorted(
+        accums.values(),
+        key=lambda g: (-g.count, -g.last_seen_ms, g.service, g.status, g.msg),
+    )
+    unique_groups = len(ordered)
+    groups: list[ErrorGroup] = []
+    for item in ordered[:top]:
+        groups.append(
+            ErrorGroup(
+                service=item.service,
+                status=item.status,
+                msg=item.msg,
+                count=item.count,
+                first_seen=item.first_seen_str,
+                last_seen=item.last_seen_str,
+            )
+        )
+
+    report = ErrorsReport(
+        command="errors",
+        total_error_records=total_error_records,
+        unique_groups=unique_groups,
+        groups=groups,
+    )
+
+    match output_format:
+        case OutputFormat.Json:
+            return to_json(report, indent=2)
+        case OutputFormat.Text:
+            lines = [f"ERRORS (total={total_error_records} unique={unique_groups})"]
+            for idx, group in enumerate(groups, start=1):
+                escaped = escape_msg(group.msg)
+                lines.append(
+                    f"{idx}. count={group.count} service={group.service} "
+                    f"status={group.status} first={group.first_seen} "
+                    f"last={group.last_seen} msg=\"{escaped}\""
+                )
+            return "\n".join(lines)
+
+
+def _render_timeline(scan: ScanResult, bucket: BucketSize, output_format: OutputFormat) -> str:
+    by_bucket: dict[str, _BucketAccum] = {}
+
+    for rec in scan.records:
+        key = bucket_key(rec.ts_str, bucket)
+        acc = by_bucket.setdefault(key, _BucketAccum())
+        acc.count += 1
+        if _is_error_level(rec.level):
+            acc.error_count += 1
+        if 500 <= rec.status <= 599:
+            acc.status_5xx += 1
+        acc.total_latency += rec.latency_ms
+        if rec.latency_ms > acc.max_latency:
+            acc.max_latency = rec.latency_ms
+
+    buckets: list[TimelineBucket] = []
+    for bkey in sorted(by_bucket.keys()):
+        acc = by_bucket[bkey]
+        avg = round(acc.total_latency / acc.count, 2)
+        buckets.append(
+            TimelineBucket(
+                bucket=bkey,
+                count=acc.count,
+                error_count=acc.error_count,
+                status_5xx=acc.status_5xx,
+                avg_latency_ms=avg,
+                max_latency_ms=acc.max_latency,
+            )
+        )
+
+    bname = bucket_name(bucket)
+    report = TimelineReport(
+        command="timeline",
+        bucket_size=bname,
+        buckets=buckets,
+    )
+
+    match output_format:
+        case OutputFormat.Json:
+            return to_json(report, indent=2)
+        case OutputFormat.Text:
+            lines = [f"TIMELINE (bucket={bname})"]
+            for entry in buckets:
+                lines.append(
+                    f"{entry.bucket} count={entry.count} error={entry.error_count} "
+                    f"s5xx={entry.status_5xx} avg={entry.avg_latency_ms:.2f}ms "
+                    f"max={entry.max_latency_ms}ms"
+                )
+            return "\n".join(lines)
+
+
+def _render_search(
+    scan: ScanResult,
+    pattern: str,
+    user: str | None,
+    limit: int,
+    output_format: OutputFormat,
+) -> str raise UsageError:
+    try:
+        regex = Regex(pattern)
+    except RegexError as err:
+        raise UsageError(f"invalid --pattern regex: {err}") from err
+
+    matched: list[LogRecord] = []
+    for rec in scan.records:
+        if user is not None and rec.user != user:
+            continue
+        if regex.is_match(rec.msg):
+            matched.append(rec)
+
+    matched.sort(key=lambda r: (r.ts_ms, r.service, r.req, r.source_line, r.file_index))
+    total_matched = len(matched)
+    shown = matched[:limit]
+
+    records: list[SearchRecord] = []
+    for rec in shown:
+        records.append(
+            SearchRecord(
+                timestamp=rec.ts_str,
+                level=level_name(rec.level),
+                service=rec.service,
+                req=rec.req,
+                user=rec.user,
+                status=rec.status,
+                latency_ms=rec.latency_ms,
+                msg=rec.msg,
+            )
+        )
+
+    report = SearchReport(
+        command="search",
+        total_matched=total_matched,
+        records=records,
+    )
+
+    match output_format:
+        case OutputFormat.Json:
+            return to_json(report, indent=2)
+        case OutputFormat.Text:
+            lines = [f"SEARCH (matched={total_matched} shown={len(records)})"]
+            for rec in records:
+                escaped = escape_msg(rec.msg)
+                lines.append(
+                    f"{rec.timestamp} [{rec.level}] {rec.service} req={rec.req} "
+                    f"user={rec.user} status={rec.status} latency={rec.latency_ms}ms "
+                    f'msg="{escaped}"'
+                )
+            return "\n".join(lines)
+
+
+def render_report(config: Config, scan: ScanResult) -> str raise UsageError:
+    match config.command:
+        case Command.Summary:
+            return _render_summary(scan, config.output_format)
+        case Command.Errors(top):
+            return _render_errors(scan, top, config.output_format)
+        case Command.Timeline(bucket):
+            return _render_timeline(scan, bucket, config.output_format)
+        case Command.Search(pattern, user, limit):
+            return _render_search(scan, pattern, user, limit, config.output_format) or raise

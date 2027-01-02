@@ -1,0 +1,300 @@
+"""In-memory SQLite task tracker with transactional batches and reporting."""
+
+from std.io import read_stdin
+from std.sqlite import SqliteError, connect
+
+
+class ExistsRow:
+    found: int
+
+
+class ProjectTaskRow:
+    code: str
+    priority: int
+    status: str
+    assignee: str
+    title: str
+
+
+class AssigneeTaskRow:
+    code: str
+    project: str
+    priority: int
+    status: str
+    title: str
+
+
+class SummaryRow:
+    name: str
+    open_count: int
+    in_progress_count: int
+    done_count: int
+    total_count: int
+
+
+enum Command:
+    Project(name: str)
+    Task(code: str, project: str, priority_raw: str, assignee: str, title: str)
+    Status(code: str, new_status: str)
+    Delete(code: str)
+    Batch
+    End
+    ListProject(project: str)
+    Assignee(name: str)
+    Summary
+    Unknown(name: str)
+
+
+def is_ascii_digit(ch: str) -> bool:
+    return ch >= "0" and ch <= "9"
+
+
+def parse_priority(raw: str) -> int | None:
+    chars = list(raw)
+    if not chars:
+        return None
+    start = 0
+    if chars[0] == "-" or chars[0] == "+":
+        if len(chars) == 1:
+            return None
+        start = 1
+    for i in range(start, len(chars)):
+        if not is_ascii_digit(chars[i]):
+            return None
+    try:
+        val = int(raw)
+    except ParseError:
+        return None
+    if val >= 1 and val <= 5:
+        return val
+    return None
+
+
+def is_valid_status(status: str) -> bool:
+    return status == "open" or status == "in_progress" or status == "done"
+
+
+def parse_command(parts: list[str]) -> Command:
+    cmd = parts[0]
+    match cmd:
+        case "PROJECT":
+            if len(parts) < 2:
+                return Command.Unknown(cmd)
+            return Command.Project(parts[1])
+        case "TASK":
+            if len(parts) < 6:
+                return Command.Unknown(cmd)
+            title_parts = [parts[i] for i in range(5, len(parts))]
+            title = " ".join(title_parts)
+            return Command.Task(parts[1], parts[2], parts[3], parts[4], title)
+        case "STATUS":
+            if len(parts) < 3:
+                return Command.Unknown(cmd)
+            return Command.Status(parts[1], parts[2])
+        case "DELETE":
+            if len(parts) < 2:
+                return Command.Unknown(cmd)
+            return Command.Delete(parts[1])
+        case "BATCH":
+            return Command.Batch
+        case "END":
+            return Command.End
+        case "LIST":
+            if len(parts) < 2:
+                return Command.Unknown(cmd)
+            return Command.ListProject(parts[1])
+        case "ASSIGNEE":
+            if len(parts) < 2:
+                return Command.Unknown(cmd)
+            return Command.Assignee(parts[1])
+        case "SUMMARY":
+            return Command.Summary
+        case _:
+            return Command.Unknown(cmd)
+
+
+def is_batch_allowed(cmd: Command) -> bool:
+    return match cmd:
+        case Command.Project(_): True
+        case Command.Task(_, _, _, _, _): True
+        case Command.Status(_, _): True
+        case Command.Delete(_): True
+        case Command.Batch: False
+        case Command.End: False
+        case Command.ListProject(_): False
+        case Command.Assignee(_): False
+        case Command.Summary: False
+        case Command.Unknown(_): False
+
+
+def is_end_command(cmd: Command) -> bool:
+    return match cmd:
+        case Command.End: True
+        case Command.Project(_): False
+        case Command.Task(_, _, _, _, _): False
+        case Command.Status(_, _): False
+        case Command.Delete(_): False
+        case Command.Batch: False
+        case Command.ListProject(_): False
+        case Command.Assignee(_): False
+        case Command.Summary: False
+        case Command.Unknown(_): False
+
+
+def main() raise IoError, SqliteError:
+    text = read_stdin() or raise
+    db = connect(":memory:") or raise
+
+    db.execute(t"PRAGMA foreign_keys = ON") or raise
+    db.execute(t"CREATE TABLE projects (name TEXT PRIMARY KEY)") or raise
+    db.execute(
+        t"CREATE TABLE tasks (code TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(name), priority INTEGER NOT NULL, assignee TEXT NOT NULL, status TEXT NOT NULL, title TEXT NOT NULL)"
+    ) or raise
+
+    in_batch = False
+    batch_failed = False
+    batch_count = 0
+
+    for line_no, raw_line in enumerate(text.splitlines(), start=1):
+        trimmed = raw_line.strip()
+        if not trimmed or trimmed.startswith("#"):
+            continue
+        parts = raw_line.split()
+        if not parts:
+            continue
+        raw_cmd = parts[0]
+        cmd = parse_command(parts)
+
+        if in_batch:
+            if is_end_command(cmd):
+                if not batch_failed:
+                    db.execute(t"COMMIT") or raise
+                    print(f"BATCH COMMITTED {batch_count}")
+                in_batch = False
+                batch_failed = False
+                batch_count = 0
+                continue
+            if batch_failed:
+                continue
+            if not is_batch_allowed(cmd):
+                db.execute(t"ROLLBACK") or raise
+                batch_failed = True
+                print(f"BATCH ROLLBACK line {line_no}: invalid batch command {raw_cmd}")
+                continue
+
+        error_reason: str | None = None
+
+        match cmd:
+            case Command.Batch:
+                db.execute(t"BEGIN") or raise
+                in_batch = True
+                batch_failed = False
+                batch_count = 0
+                continue
+            case Command.End:
+                continue
+            case Command.Project(name):
+                existing = db.rows[ExistsRow](
+                    t"SELECT 1 AS found FROM projects WHERE name = {name} LIMIT 1"
+                ) or raise
+                if existing:
+                    error_reason = f"duplicate project {name}"
+                else:
+                    db.execute(t"INSERT INTO projects (name) VALUES ({name})") or raise
+            case Command.Task(code, project, priority_raw, assignee, title):
+                priority = parse_priority(priority_raw)
+                if priority is None:
+                    error_reason = f"invalid priority {priority_raw}"
+                else:
+                    proj_rows = db.rows[ExistsRow](
+                        t"SELECT 1 AS found FROM projects WHERE name = {project} LIMIT 1"
+                    ) or raise
+                    if not proj_rows:
+                        error_reason = f"unknown project {project}"
+                    else:
+                        task_rows = db.rows[ExistsRow](
+                            t"SELECT 1 AS found FROM tasks WHERE code = {code} LIMIT 1"
+                        ) or raise
+                        if task_rows:
+                            error_reason = f"duplicate task {code}"
+                        else:
+                            open_status = "open"
+                            db.execute(
+                                t"INSERT INTO tasks (code, project, priority, assignee, status, title) VALUES ({code}, {project}, {priority}, {assignee}, {open_status}, {title})"
+                            ) or raise
+            case Command.Status(code, new_status):
+                if not is_valid_status(new_status):
+                    error_reason = f"invalid status {new_status}"
+                else:
+                    task_rows = db.rows[ExistsRow](
+                        t"SELECT 1 AS found FROM tasks WHERE code = {code} LIMIT 1"
+                    ) or raise
+                    if not task_rows:
+                        error_reason = f"unknown task {code}"
+                    else:
+                        db.execute(
+                            t"UPDATE tasks SET status = {new_status} WHERE code = {code}"
+                        ) or raise
+            case Command.Delete(code):
+                task_rows = db.rows[ExistsRow](
+                    t"SELECT 1 AS found FROM tasks WHERE code = {code} LIMIT 1"
+                ) or raise
+                if not task_rows:
+                    error_reason = f"unknown task {code}"
+                else:
+                    db.execute(t"DELETE FROM tasks WHERE code = {code}") or raise
+            case Command.ListProject(project):
+                proj_rows = db.rows[ExistsRow](
+                    t"SELECT 1 AS found FROM projects WHERE name = {project} LIMIT 1"
+                ) or raise
+                if not proj_rows:
+                    print(f"ERROR line {line_no}: unknown project {project}")
+                else:
+                    rows = db.rows[ProjectTaskRow](
+                        t"SELECT code, priority, status, assignee, title FROM tasks WHERE project = {project} ORDER BY priority ASC, code ASC"
+                    ) or raise
+                    if not rows:
+                        print(f"LIST {project}: NONE")
+                    else:
+                        print(f"LIST {project}:")
+                        for row in rows:
+                            print(
+                                f"  {row.code} [P{row.priority}] ({row.status}) {row.assignee}: {row.title}"
+                            )
+            case Command.Assignee(name):
+                done_status = "done"
+                rows = db.rows[AssigneeTaskRow](
+                    t"SELECT code, project, priority, status, title FROM tasks WHERE assignee = {name} AND status != {done_status} ORDER BY priority ASC, code ASC"
+                ) or raise
+                if not rows:
+                    print(f"ASSIGNEE {name}: NONE")
+                else:
+                    print(f"ASSIGNEE {name}:")
+                    for row in rows:
+                        print(
+                            f"  {row.code} ({row.project}) [P{row.priority}] ({row.status}): {row.title}"
+                        )
+            case Command.Summary:
+                rows = db.rows[SummaryRow](
+                    t"SELECT p.name AS name, COALESCE(SUM(CASE WHEN t.status = 'open' THEN 1 ELSE 0 END), 0) AS open_count, COALESCE(SUM(CASE WHEN t.status = 'in_progress' THEN 1 ELSE 0 END), 0) AS in_progress_count, COALESCE(SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END), 0) AS done_count, COUNT(t.code) AS total_count FROM projects p LEFT JOIN tasks t ON t.project = p.name GROUP BY p.name ORDER BY p.name ASC"
+                ) or raise
+                if not rows:
+                    print("SUMMARY: NONE")
+                else:
+                    print("SUMMARY:")
+                    for row in rows:
+                        print(
+                            f"  {row.name}: open={row.open_count} in_progress={row.in_progress_count} done={row.done_count} total={row.total_count}"
+                        )
+            case Command.Unknown(name):
+                print(f"ERROR line {line_no}: unknown command {name}")
+
+        if in_batch:
+            if error_reason is not None:
+                db.execute(t"ROLLBACK") or raise
+                batch_failed = True
+                print(f"BATCH ROLLBACK line {line_no}: {error_reason}")
+            else:
+                batch_count += 1
+        elif error_reason is not None:
+            print(f"ERROR line {line_no}: {error_reason}")

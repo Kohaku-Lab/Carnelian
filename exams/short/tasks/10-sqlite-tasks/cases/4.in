@@ -1,0 +1,17 @@
+PROJECT api
+PROJECT api
+TASK T-1 api 0 alice Bad low priority
+TASK T-2 api 6 alice Bad high priority
+TASK T-3 api high alice Non-int priority
+TASK T-4 ghost 2 alice Missing project
+TASK T-5 api 2 alice Valid task
+TASK T-5 api 3 bob Duplicate task code
+STATUS T-5 archived
+STATUS T-99 done
+DELETE T-99
+BATCH
+  TASK T-6 api 1 bob Inside bad batch
+  LIST api
+END
+LIST api
+SUMMARY

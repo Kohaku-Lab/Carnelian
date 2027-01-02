@@ -1,0 +1,10 @@
+fn make_counter(start) {
+    let n = start
+    return fn(delta) {
+        n = n + delta
+        return n
+    }
+}
+let a = make_counter(5)
+let b = make_counter(100)
+print(a(1), a(2), b(-10), a(3), b(-5))

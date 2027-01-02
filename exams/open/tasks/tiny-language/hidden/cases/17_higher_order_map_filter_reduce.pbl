@@ -1,0 +1,37 @@
+fn map(xs, f) {
+    let out = []
+    let i = 0
+    while i < len(xs) {
+        push(out, f(xs[i]))
+        i = i + 1
+    }
+    return out
+}
+fn filter(xs, pred) {
+    let out = []
+    let i = 0
+    while i < len(xs) {
+        if pred(xs[i]) { push(out, xs[i]) }
+        i = i + 1
+    }
+    return out
+}
+fn reduce(xs, init, f) {
+    let acc = init
+    let i = 0
+    while i < len(xs) {
+        acc = f(acc, xs[i])
+        i = i + 1
+    }
+    return acc
+}
+fn compose(f, g) {
+    return fn(x) { return f(g(x)) }
+}
+
+let nums = [1, 2, 3, 4, 5, 6]
+let evens = filter(nums, fn(x) { return x % 2 == 0 })
+let transform = compose(fn(x) { return x + 1 }, fn(x) { return x * x })
+let mapped = map(evens, transform)
+let total = reduce(mapped, 0, fn(a, b) { return a + b })
+print(evens, mapped, total)

@@ -1,0 +1,11 @@
+ERROR order 0: must be an object
+ERROR order 2: duplicate id D1
+ERROR order 2: invalid region
+ERROR order 2: invalid category
+ERROR order 2: invalid unit_price
+ERROR order 2: invalid quantity
+ERROR order 2: invalid status
+ERROR order 3: invalid id
+ERROR order 3: invalid unit_price
+ERROR order 3: invalid quantity
+ERROR order 4: invalid quantity

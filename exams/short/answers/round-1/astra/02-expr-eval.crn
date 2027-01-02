@@ -1,0 +1,193 @@
+from std.io import read_stdin
+
+
+class Problem(Exception):
+    col: int
+    reason: str
+
+
+class Token:
+    text: str
+    col: int
+
+
+enum Expr:
+    Number(value: int)
+    Variable(name: str, col: int)
+    Negative(child: Expr)
+    Binary(op: str, col: int, left: Expr, right: Expr)
+
+
+def letter(ch: str) -> bool:
+    return ch in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+
+
+def digit(ch: str) -> bool:
+    return ch in "0123456789"
+
+
+def skip_space(chars: list[str], start: int) -> int:
+    i = start
+    while i < len(chars) and chars[i] in " \t":
+        i += 1
+    return i
+
+
+def name_end(chars: list[str], start: int) -> int:
+    i = start + 1
+    while i < len(chars) and (letter(chars[i]) or digit(chars[i])):
+        i += 1
+    return i
+
+
+def tokenize(chars: list[str], start: int) -> list[Token] raise Problem:
+    tokens: list[Token] = []
+    i = skip_space(chars, start)
+    while i < len(chars):
+        first = i
+        ch = chars[i]
+        if letter(ch):
+            i = name_end(chars, i)
+        elif digit(ch):
+            while i < len(chars) and digit(chars[i]):
+                i += 1
+        elif ch in "+-*/%()":
+            i += 1
+        else:
+            raise Problem(i + 1, f"unexpected character '{ch}'")
+        tokens.append(Token("".join(chars[first:i]), first + 1))
+        i = skip_space(chars, i)
+    # A permanent end token carries the column even after trailing spaces.
+    tokens.append(Token("", len(chars) + 1))
+    return tokens
+
+
+class Parser:
+    tokens: list[Token]
+    pos: int = 0
+
+    def peek(self) -> Token:
+        return self.tokens[self.pos]
+
+    def unary(mutable self) -> Expr raise Problem:
+        token = self.peek()
+        word = token.text
+        if not word:
+            raise Problem(token.col, "expected expression")
+        self.pos += 1
+        if word == "+":
+            return self.unary() or raise
+        if word == "-":
+            child = self.unary() or raise
+            return Expr.Negative(child)
+        if word == "(":
+            inner = self.expression() or raise
+            close = self.peek()
+            if close.text != ")":
+                raise Problem(close.col, "expected ')'")
+            self.pos += 1
+            return inner
+        if digit(word[0]):
+            value = int(word) or raise Problem(token.col, "expected expression")
+            return Expr.Number(value)
+        if letter(word[0]):
+            return Expr.Variable(word, token.col)
+        raise Problem(token.col, "expected expression")
+
+    def term(mutable self) -> Expr raise Problem:
+        left = self.unary() or raise
+        op = self.peek()
+        while op.text == "*" or op.text == "/" or op.text == "%":
+            self.pos += 1
+            right = self.unary() or raise
+            left = Expr.Binary(op.text, op.col, left, right)
+            op = self.peek()
+        return left
+
+    def expression(mutable self) -> Expr raise Problem:
+        left = self.term() or raise
+        op = self.peek()
+        while op.text == "+" or op.text == "-":
+            self.pos += 1
+            right = self.term() or raise
+            left = Expr.Binary(op.text, op.col, left, right)
+            op = self.peek()
+        return left
+
+
+def trunc_div(a: int, b: int) -> int:
+    rust:
+        a / b
+
+
+def evaluate(expr: Expr, env: dict[str, int]) -> int raise Problem:
+    match expr:
+        case Expr.Number(value):
+            return value
+        case Expr.Variable(name, col):
+            if name not in env:
+                raise Problem(col, f"undefined variable '{name}'")
+            return env[name]
+        case Expr.Negative(child):
+            n = evaluate(child, env) or raise
+            return -n
+        case Expr.Binary(op, col, left, right):
+            a = evaluate(left, env) or raise
+            b = evaluate(right, env) or raise
+            if op == "+":
+                return a + b
+            if op == "-":
+                return a - b
+            if op == "*":
+                return a * b
+            if b == 0:
+                raise Problem(col, "division by zero")
+            q = trunc_div(a, b)
+            return q if op == "/" else a - q * b
+
+
+def statement(line: str, mutable env: dict[str, int]) raise Problem:
+    chars = list(line)
+    first = skip_space(chars, 0)
+    if first == len(chars) or chars[first] == "#":
+        return
+    i = first
+    while i < len(chars) and chars[i] not in " \t":
+        i += 1
+    keyword = "".join(chars[first:i])
+    name = ""
+    if keyword == "SET":
+        start = skip_space(chars, i)
+        if start == len(chars) or not letter(chars[start]):
+            raise Problem(start + 1, "expected identifier")
+        end = name_end(chars, start)
+        name = "".join(chars[start:end])
+        i = skip_space(chars, end)
+        if i == len(chars) or chars[i] != "=":
+            raise Problem(i + 1, "expected '='")
+        i += 1
+    elif keyword != "EVAL":
+        raise Problem(first + 1, "unknown statement")
+
+    tokens = tokenize(chars, i) or raise
+    parser = Parser(tokens)
+    expr = parser.expression() or raise
+    extra = parser.peek()
+    if extra.text:
+        raise Problem(extra.col, f"unexpected token '{extra.text}'")
+    result = evaluate(expr, env) or raise
+    if keyword == "SET":
+        env[name] = result
+        print(f"{name} = {result}")
+    else:
+        print(result)
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    env: dict[str, int] = {}
+    for number, line in enumerate(text.split("\n"), start=1):
+        try:
+            statement(line, env)
+        except Problem as error:
+            print(f"ERROR line {number} col {error.col}: {error.reason}")

@@ -1,0 +1,10 @@
+SUMMARY
+files_scanned: 2
+valid_lines: 9
+matched_lines: 9
+malformed_lines: 3
+levels: DEBUG=1 INFO=3 WARN=2 ERROR=3
+services:
+  auth count=4 error=1 s5xx=0 avg=16.75ms p95=28ms max=28ms
+  billing count=3 error=2 s5xx=3 avg=803.33ms p95=1240ms max=1240ms
+  search count=2 error=0 s5xx=0 avg=55.00ms p95=65ms max=65ms

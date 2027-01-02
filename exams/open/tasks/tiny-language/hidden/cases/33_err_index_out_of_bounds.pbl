@@ -1,0 +1,4 @@
+let xs = [10, 20, 30]
+# negative index not allowed on line 3
+let bad = xs[-1]
+print(bad)

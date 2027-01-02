@@ -1,0 +1,7 @@
+print(1 == 1, 1 == true, 0 == false, null == false, null == null)
+print([1, [2, "a"]] == [1, [2, "a"]], [1, 2] == [1, 3])
+print([1, "2"] == [1, 2], [1, 2] != [1, 3])
+fn f() { return 1 }
+fn g() { return 1 }
+let h = f
+print(f == h, f == g, f != g)

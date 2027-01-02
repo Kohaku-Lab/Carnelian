@@ -1,0 +1,6 @@
+STAGE trim
+STAGE keep CRITICAL
+STAGE number 1
+---
+info: ok
+warn: slow

@@ -1,0 +1,6 @@
+let big = 1000000000000000
+print(big + big, big * 9)
+let max64 = int("9223372036854775807")
+let min64 = int("-9223372036854775808")
+print(max64, min64)
+print(max64 - 7, min64 + 8)

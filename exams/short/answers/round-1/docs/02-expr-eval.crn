@@ -1,0 +1,324 @@
+"""Formula expression tokenizer, recursive-descent parser, and evaluator."""
+
+from std.io import read_stdin
+
+
+class EvalError(Exception):
+    line: int
+    col: int
+    message: str
+
+
+enum TokenKind:
+    Int(value: int)
+    Ident(name: str)
+    Plus
+    Minus
+    Star
+    Slash
+    Percent
+    LParen
+    RParen
+    Eof
+
+
+class Token:
+    kind: TokenKind
+    text: str
+    col: int
+
+
+enum UnaryOp:
+    Pos
+    Neg
+
+
+enum BinOp:
+    Add
+    Sub
+    Mul
+    Div
+    Mod
+
+
+enum Expr:
+    Num(value: int)
+    Var(name: str, col: int)
+    Unary(op: UnaryOp, operand: Expr)
+    Binary(op: BinOp, left: Expr, right: Expr, col: int)
+
+
+def is_horiz_ws(ch: str) -> bool:
+    return ch == " " or ch == "\t"
+
+
+def is_ascii_digit(ch: str) -> bool:
+    return ch >= "0" and ch <= "9"
+
+
+def is_ident_start(ch: str) -> bool:
+    return (
+        (ch >= "A" and ch <= "Z")
+        or (ch >= "a" and ch <= "z")
+        or ch == "_"
+    )
+
+
+def is_ident_part(ch: str) -> bool:
+    return is_ident_start(ch) or is_ascii_digit(ch)
+
+
+def skip_horiz_ws(chars: list[str], pos: int) -> int:
+    n = len(chars)
+    while pos < n and is_horiz_ws(chars[pos]):
+        pos += 1
+    return pos
+
+
+def tokenize_expr(chars: list[str], start: int, line_no: int) -> list[Token] raise EvalError:
+    tokens: list[Token] = []
+    n = len(chars)
+    i = start
+    while i < n:
+        ch = chars[i]
+        if is_horiz_ws(ch):
+            i += 1
+            continue
+        col = i + 1
+        if ch == "+":
+            tokens.append(Token(TokenKind.Plus, "+", col))
+            i += 1
+        elif ch == "-":
+            tokens.append(Token(TokenKind.Minus, "-", col))
+            i += 1
+        elif ch == "*":
+            tokens.append(Token(TokenKind.Star, "*", col))
+            i += 1
+        elif ch == "/":
+            tokens.append(Token(TokenKind.Slash, "/", col))
+            i += 1
+        elif ch == "%":
+            tokens.append(Token(TokenKind.Percent, "%", col))
+            i += 1
+        elif ch == "(":
+            tokens.append(Token(TokenKind.LParen, "(", col))
+            i += 1
+        elif ch == ")":
+            tokens.append(Token(TokenKind.RParen, ")", col))
+            i += 1
+        elif is_ascii_digit(ch):
+            j = i
+            while j < n and is_ascii_digit(chars[j]):
+                j += 1
+            raw = "".join(chars[i:j])
+            val = int(raw) or raise EvalError(line_no, col, f"unexpected character '{ch}'")
+            tokens.append(Token(TokenKind.Int(val), raw, col))
+            i = j
+        elif is_ident_start(ch):
+            j = i
+            while j < n and is_ident_part(chars[j]):
+                j += 1
+            name = "".join(chars[i:j])
+            tokens.append(Token(TokenKind.Ident(name), name, col))
+            i = j
+        else:
+            raise EvalError(line_no, col, f"unexpected character '{ch}'")
+    tokens.append(Token(TokenKind.Eof, "", n + 1))
+    return tokens
+
+
+class Parser:
+    tokens: list[Token]
+    line_no: int
+    pos: int = 0
+
+    def peek(self) -> Token:
+        return self.tokens[self.pos]
+
+    def advance(mutable self) -> Token:
+        tok = self.tokens[self.pos]
+        self.pos += 1
+        return tok
+
+    def parse_all(mutable self) -> Expr raise EvalError:
+        expr = self.parse_expr() or raise
+        cur = self.peek()
+        match cur.kind:
+            case TokenKind.Eof:
+                return expr
+            case _:
+                raise EvalError(self.line_no, cur.col, f"unexpected token '{cur.text}'")
+
+    def parse_expr(mutable self) -> Expr raise EvalError:
+        left = self.parse_term() or raise
+        while True:
+            tok = self.peek()
+            match tok.kind:
+                case TokenKind.Plus:
+                    _ = self.advance()
+                    right = self.parse_term() or raise
+                    left = Expr.Binary(BinOp.Add, left, right, tok.col)
+                case TokenKind.Minus:
+                    _ = self.advance()
+                    right = self.parse_term() or raise
+                    left = Expr.Binary(BinOp.Sub, left, right, tok.col)
+                case _:
+                    break
+        return left
+
+    def parse_term(mutable self) -> Expr raise EvalError:
+        left = self.parse_unary() or raise
+        while True:
+            tok = self.peek()
+            match tok.kind:
+                case TokenKind.Star:
+                    _ = self.advance()
+                    right = self.parse_unary() or raise
+                    left = Expr.Binary(BinOp.Mul, left, right, tok.col)
+                case TokenKind.Slash:
+                    _ = self.advance()
+                    right = self.parse_unary() or raise
+                    left = Expr.Binary(BinOp.Div, left, right, tok.col)
+                case TokenKind.Percent:
+                    _ = self.advance()
+                    right = self.parse_unary() or raise
+                    left = Expr.Binary(BinOp.Mod, left, right, tok.col)
+                case _:
+                    break
+        return left
+
+    def parse_unary(mutable self) -> Expr raise EvalError:
+        tok = self.peek()
+        match tok.kind:
+            case TokenKind.Plus:
+                _ = self.advance()
+                operand = self.parse_unary() or raise
+                return Expr.Unary(UnaryOp.Pos, operand)
+            case TokenKind.Minus:
+                _ = self.advance()
+                operand = self.parse_unary() or raise
+                return Expr.Unary(UnaryOp.Neg, operand)
+            case _:
+                return self.parse_primary() or raise
+
+    def parse_primary(mutable self) -> Expr raise EvalError:
+        tok = self.peek()
+        match tok.kind:
+            case TokenKind.Int(value):
+                _ = self.advance()
+                return Expr.Num(value)
+            case TokenKind.Ident(name):
+                _ = self.advance()
+                return Expr.Var(name, tok.col)
+            case TokenKind.LParen:
+                _ = self.advance()
+                inner = self.parse_expr() or raise
+                closing = self.peek()
+                match closing.kind:
+                    case TokenKind.RParen:
+                        _ = self.advance()
+                        return inner
+                    case _:
+                        raise EvalError(self.line_no, closing.col, "expected ')'")
+            case _:
+                raise EvalError(self.line_no, tok.col, "expected expression")
+
+
+def trunc_div(a: int, b: int) -> int:
+    q = a // b
+    r = a % b
+    if r != 0 and ((a < 0) != (b < 0)):
+        return q + 1
+    return q
+
+
+def eval_expr(expr: Expr, env: dict[str, int], line_no: int) -> int raise EvalError:
+    match expr:
+        case Expr.Num(value):
+            return value
+        case Expr.Var(name, col):
+            val = env.get(name)
+            if val is None:
+                raise EvalError(line_no, col, f"undefined variable '{name}'")
+            return val
+        case Expr.Unary(op, operand):
+            v = eval_expr(operand, env, line_no) or raise
+            match op:
+                case UnaryOp.Pos:
+                    return v
+                case UnaryOp.Neg:
+                    return -v
+        case Expr.Binary(op, left, right, col):
+            lv = eval_expr(left, env, line_no) or raise
+            rv = eval_expr(right, env, line_no) or raise
+            match op:
+                case BinOp.Add:
+                    return lv + rv
+                case BinOp.Sub:
+                    return lv - rv
+                case BinOp.Mul:
+                    return lv * rv
+                case BinOp.Div:
+                    if rv == 0:
+                        raise EvalError(line_no, col, "division by zero")
+                    return trunc_div(lv, rv)
+                case BinOp.Mod:
+                    if rv == 0:
+                        raise EvalError(line_no, col, "division by zero")
+                    q = trunc_div(lv, rv)
+                    return lv - q * rv
+
+
+def process_line(line: str, line_no: int, mutable env: dict[str, int]) raise EvalError:
+    chars = [ch for ch in line]
+    n = len(chars)
+    i = skip_horiz_ws(chars, 0)
+    if i >= n or chars[i] == "#":
+        return
+
+    word_start = i
+    while i < n and not is_horiz_ws(chars[i]):
+        i += 1
+    keyword = "".join(chars[word_start:i])
+
+    if keyword == "EVAL":
+        tokens = tokenize_expr(chars, i, line_no) or raise
+        parser = Parser(tokens, line_no)
+        ast = parser.parse_all() or raise
+        result = eval_expr(ast, env, line_no) or raise
+        print(result)
+        return
+
+    if keyword == "SET":
+        i = skip_horiz_ws(chars, i)
+        if i >= n or not is_ident_start(chars[i]):
+            raise EvalError(line_no, i + 1, "expected identifier")
+        ident_start = i
+        while i < n and is_ident_part(chars[i]):
+            i += 1
+        ident = "".join(chars[ident_start:i])
+
+        i = skip_horiz_ws(chars, i)
+        if i >= n or chars[i] != "=":
+            raise EvalError(line_no, i + 1, "expected '='")
+        i += 1
+
+        tokens = tokenize_expr(chars, i, line_no) or raise
+        parser = Parser(tokens, line_no)
+        ast = parser.parse_all() or raise
+        result = eval_expr(ast, env, line_no) or raise
+        env[ident] = result
+        print(f"{ident} = {result}")
+        return
+
+    raise EvalError(line_no, word_start + 1, "unknown statement")
+
+
+def main():
+    text = read_stdin() or stop
+    env: dict[str, int] = {}
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        try:
+            process_line(line, line_no, env)
+        except EvalError as err:
+            print(f"ERROR line {err.line} col {err.col}: {err.message}")

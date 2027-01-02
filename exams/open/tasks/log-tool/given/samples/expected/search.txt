@@ -1,0 +1,4 @@
+SEARCH (matched=3 shown=3)
+2026-03-15T08:10:05.500Z [ERROR] billing req=r002 user=bob status=503 latency=1240ms msg="upstream \"stripe\" timeout"
+2026-03-15T08:45:10.123Z [ERROR] billing req=r004 user=bob status=503 latency=860ms msg="upstream \"stripe\" timeout"
+2026-03-15T09:25:00.000Z [ERROR] auth req=r008 user=eve status=401 latency=9ms msg="invalid signature"

@@ -1,0 +1,8 @@
+STATS NONE
+EVENT X1 score=0 tags=[] alerts=[]
+EVENT X2 score=-5 tags=[empty_or_other] alerts=[]
+EVENT X3 score=-35 tags=[foreign] alerts=[]
+RULE not_us enabled=true hits=1
+RULE low_bal enabled=true hits=1
+RULE note_empty enabled=true hits=1
+RULE le_zero enabled=true hits=2

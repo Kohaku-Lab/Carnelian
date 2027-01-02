@@ -1,0 +1,10 @@
+RULE r1 10 order WHEN qty >= 5 THEN ALERT bulk
+RULE r2 10 order WHEN qty >= 5 THEN ALERT second
+EVENT O1 order qty=1 qty=10
+DISABLE r1
+EVENT O2 order qty=10
+ENABLE r1
+REMOVE r1
+RULE r1 10 order WHEN qty >= 5 THEN ALERT reborn
+EVENT O3 order qty=10
+STATS

@@ -1,0 +1,13 @@
+BATCH COMMITTED 3
+SUMMARY:
+  core: open=0 in_progress=1 done=0 total=1
+  mobile: open=1 in_progress=0 done=0 total=1
+BATCH ROLLBACK line 14: unknown task NO-SUCH
+LIST core:
+  C-1 [P2] (in_progress) alice: Initial setup
+LIST mobile:
+  M-1 [P1] (open) bob: Bootstrap iOS app
+ERROR line 19: unknown project temp_proj
+SUMMARY:
+  core: open=0 in_progress=1 done=0 total=1
+  mobile: open=1 in_progress=0 done=0 total=1

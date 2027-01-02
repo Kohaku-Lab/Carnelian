@@ -1,0 +1,100 @@
+"""File discovery and raw-byte log scanning for logpulse."""
+
+from std.fs import exists, is_dir, is_file, list_tree
+from .parser import parse_log_line
+from .types import Filters, InputError, ScanResult
+
+
+def discover_files(input_paths: list[str]) -> list[str] raise InputError:
+    """Resolve input files and recursively discover *.log files in directories."""
+    files: list[str] = []
+    for path in input_paths:
+        if not exists(path):
+            raise InputError(f"input path does not exist: {path}")
+        if is_dir(path):
+            try:
+                tree = list_tree(path)
+            except IoError as err:
+                raise InputError(f"cannot read directory {path}: {err}") from err
+            found = [p for p in tree if is_file(p) and p.endswith(".log")]
+            found.sort(key=lambda p: p.replace("\\", "/"))
+            for p in found:
+                files.append(p)
+        elif is_file(path):
+            files.append(path)
+        else:
+            raise InputError(f"input path is not a regular file or directory: {path}")
+    return files
+
+
+def _is_raw_blank_or_comment(raw: bytes) -> bool:
+    for b in raw:
+        if b == 32 or b == 9 or b == 13 or b == 11 or b == 12:
+            continue
+        return b == 35
+    return True
+
+
+def _process_raw_line(
+    raw: bytes,
+    path: str,
+    line_num: int,
+    file_index: int,
+    filters: Filters,
+    mutable result: ScanResult,
+):
+    if _is_raw_blank_or_comment(raw):
+        return
+    try:
+        line = raw.decode()
+    except ParseError:
+        result.record_malformed(path, line_num)
+        return
+
+    stripped = line.lstrip()
+    if not stripped or stripped.startswith("#"):
+        return
+
+    record = parse_log_line(line, line_num, file_index)
+    if record is None:
+        result.record_malformed(path, line_num)
+        return
+
+    result.valid_lines += 1
+    if filters.matches(record):
+        result.records.append(record)
+
+
+def scan_paths(input_paths: list[str], filters: Filters) -> ScanResult raise InputError:
+    """Discover and scan all input files, applying shared filters."""
+    files = discover_files(input_paths) or raise
+    result = ScanResult()
+    result.files_scanned = len(files)
+
+    for file_index, path in enumerate(files):
+        try:
+            data = read_bytes(path)
+        except IoError as err:
+            raise InputError(f"cannot read file {path}: {err}") from err
+
+        n = len(data)
+        start = 0
+        line_num = 0
+        i = 0
+        while i < n:
+            if data[i] == 10:
+                line_num += 1
+                end = i
+                if end > start and data[end - 1] == 13:
+                    end -= 1
+                _process_raw_line(data[start:end], path, line_num, file_index, filters, result)
+                start = i + 1
+            i += 1
+        if start < n:
+            line_num += 1
+            end = n
+            if end > start and data[end - 1] == 13:
+                end -= 1
+            _process_raw_line(data[start:end], path, line_num, file_index, filters, result)
+
+    return result

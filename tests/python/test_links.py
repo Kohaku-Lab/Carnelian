@@ -7,6 +7,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 OWN = ["README.md", "CONTRIBUTING.md", "SECURITY.md", "CLAUDE.md", "editors/vscode/README.md"]
+OWN += ["exams/README.md"]
 PAGES = sorted({*(ROOT / name for name in OWN), *ROOT.glob("docs/**/*.md")})
 PAGES += sorted(ROOT.glob("examples/**/README.md"))
 

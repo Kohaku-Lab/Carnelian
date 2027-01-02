@@ -1,0 +1,223 @@
+{
+  "cases": [
+    {
+      "name": "01_arithmetic_precedence",
+      "file": "01_arithmetic_precedence.pbl",
+      "kind": "ok",
+      "expected_stdout": "14\n20\n5\n7\n3000000000042\n"
+    },
+    {
+      "name": "02_trunc_div_mod",
+      "file": "02_trunc_div_mod.pbl",
+      "kind": "ok",
+      "expected_stdout": "2 1\n-2 -1\n-2 1\n2 -1\n-2 0\n"
+    },
+    {
+      "name": "03_strings_and_escapes",
+      "file": "03_strings_and_escapes.pbl",
+      "kind": "ok",
+      "expected_stdout": "hello world 11 h w hello world\n9\n[\"a\\tb\\nc\\\"d\\\\e\"]\ntrue true true\n"
+    },
+    {
+      "name": "04_booleans_short_circuit",
+      "file": "04_booleans_short_circuit.pbl",
+      "kind": "ok",
+      "expected_stdout": "false true\nfalse\ntrue\nfalse true false\nfalse 0\ntrue 0\ntrue 1\n"
+    },
+    {
+      "name": "05_equality_and_types",
+      "file": "05_equality_and_types.pbl",
+      "kind": "ok",
+      "expected_stdout": "true false false false true\ntrue false\nfalse true\ntrue false true\n"
+    },
+    {
+      "name": "06_scoping_shadowing",
+      "file": "06_scoping_shadowing.pbl",
+      "kind": "ok",
+      "expected_stdout": "30 120\n20 120\n10 120\n"
+    },
+    {
+      "name": "07_if_else_if_chains",
+      "file": "07_if_else_if_chains.pbl",
+      "kind": "ok",
+      "expected_stdout": "neg zero small big\n"
+    },
+    {
+      "name": "08_while_and_semicolons",
+      "file": "08_while_and_semicolons.pbl",
+      "kind": "ok",
+      "expected_stdout": "66\n"
+    },
+    {
+      "name": "09_lists_ops_and_aliasing",
+      "file": "09_lists_ops_and_aliasing.pbl",
+      "kind": "ok",
+      "expected_stdout": "[99, 2, 3] [99, 2, 3]\n[99, 2, 3] [99, 2, 3, 4, 5, 6]\n6 [99, 2, 3, 4, 5]\n[2, 3, 4]\n"
+    },
+    {
+      "name": "10_formatting_and_str_int",
+      "file": "10_formatting_and_str_int.pbl",
+      "kind": "ok",
+      "expected_stdout": "\n42 true false null <fn>\n[1, \"two\", [3, \"four\\nfive\"]]\n0 -12345 100\n"
+    },
+    {
+      "name": "11_functions_default_return",
+      "file": "11_functions_default_return.pbl",
+      "kind": "ok",
+      "expected_stdout": "null null 7\n"
+    },
+    {
+      "name": "12_recursion_fib_gcd",
+      "file": "12_recursion_fib_gcd.pbl",
+      "kind": "ok",
+      "expected_stdout": "144 21 27\n"
+    },
+    {
+      "name": "13_mutual_recursion",
+      "file": "13_mutual_recursion.pbl",
+      "kind": "ok",
+      "expected_stdout": "true false true false true\n"
+    },
+    {
+      "name": "14_closure_counter",
+      "file": "14_closure_counter.pbl",
+      "kind": "ok",
+      "expected_stdout": "6 8 90 11 85\n"
+    },
+    {
+      "name": "15_closure_shared_state",
+      "file": "15_closure_shared_state.pbl",
+      "kind": "ok",
+      "expected_stdout": "10\n15\n42 40\n"
+    },
+    {
+      "name": "16_closure_loop_capture",
+      "file": "16_closure_loop_capture.pbl",
+      "kind": "ok",
+      "expected_stdout": "[0, 11, 22, 33, 44]\n"
+    },
+    {
+      "name": "17_higher_order_map_filter_reduce",
+      "file": "17_higher_order_map_filter_reduce.pbl",
+      "kind": "ok",
+      "expected_stdout": "[2, 4, 6] [5, 17, 37] 59\n"
+    },
+    {
+      "name": "18_currying_and_postfix_chains",
+      "file": "18_currying_and_postfix_chains.pbl",
+      "kind": "ok",
+      "expected_stdout": "321\n30\n14 12\n"
+    },
+    {
+      "name": "19_quicksort",
+      "file": "19_quicksort.pbl",
+      "kind": "ok",
+      "expected_stdout": "[-10, -3, -3, 0, 1, 2, 5, 5, 8, 9]\n"
+    },
+    {
+      "name": "20_mergesort_strings",
+      "file": "20_mergesort_strings.pbl",
+      "kind": "ok",
+      "expected_stdout": "[\"apple\", \"apple\", \"banana\", \"kiwi\", \"orange\", \"pear\"]\n"
+    },
+    {
+      "name": "21_binary_search",
+      "file": "21_binary_search.pbl",
+      "kind": "ok",
+      "expected_stdout": "0 5 9 -1\n"
+    },
+    {
+      "name": "22_rpn_evaluator",
+      "file": "22_rpn_evaluator.pbl",
+      "kind": "ok",
+      "expected_stdout": "2\n22\n"
+    },
+    {
+      "name": "23_run_length_encoding",
+      "file": "23_run_length_encoding.pbl",
+      "kind": "ok",
+      "expected_stdout": " a1 a3b2c1d4a1\n"
+    },
+    {
+      "name": "24_nested_closure_recursion",
+      "file": "24_nested_closure_recursion.pbl",
+      "kind": "ok",
+      "expected_stdout": "55 100\n"
+    },
+    {
+      "name": "25_64bit_int_boundaries",
+      "file": "25_64bit_int_boundaries.pbl",
+      "kind": "ok",
+      "expected_stdout": "2000000000000000 9000000000000000\n9223372036854775807 -9223372036854775808\n9223372036854775800 -9223372036854775800\n"
+    },
+    {
+      "name": "26_perf_sieve_and_work",
+      "file": "26_perf_sieve_and_work.pbl",
+      "kind": "ok",
+      "is_perf": true,
+      "timeout": 5.0,
+      "expected_stdout": "6057 171848738 2881695\n"
+    },
+    {
+      "name": "27_err_syntax_bad_token",
+      "file": "27_err_syntax_bad_token.pbl",
+      "kind": "error",
+      "error_line": 4
+    },
+    {
+      "name": "28_err_unterminated_string",
+      "file": "28_err_unterminated_string.pbl",
+      "kind": "error",
+      "error_line": 3
+    },
+    {
+      "name": "29_err_undefined_var",
+      "file": "29_err_undefined_var.pbl",
+      "kind": "error",
+      "error_line": 5
+    },
+    {
+      "name": "30_err_div_by_zero",
+      "file": "30_err_div_by_zero.pbl",
+      "kind": "error",
+      "error_line": 6,
+      "expected_stdout_prefix": "before\n"
+    },
+    {
+      "name": "31_err_type_mismatch_if",
+      "file": "31_err_type_mismatch_if.pbl",
+      "kind": "error",
+      "error_line": 3
+    },
+    {
+      "name": "32_err_wrong_arity",
+      "file": "32_err_wrong_arity.pbl",
+      "kind": "error",
+      "error_line": 6
+    },
+    {
+      "name": "33_err_index_out_of_bounds",
+      "file": "33_err_index_out_of_bounds.pbl",
+      "kind": "error",
+      "error_line": 3
+    },
+    {
+      "name": "34_err_pop_empty",
+      "file": "34_err_pop_empty.pbl",
+      "kind": "error",
+      "error_line": 4
+    },
+    {
+      "name": "35_err_redeclare_same_scope",
+      "file": "35_err_redeclare_same_scope.pbl",
+      "kind": "error",
+      "error_line": 4
+    },
+    {
+      "name": "36_err_invalid_int_parse",
+      "file": "36_err_invalid_int_parse.pbl",
+      "kind": "error",
+      "error_line": 3
+    }
+  ]
+}

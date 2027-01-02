@@ -1,0 +1,10 @@
+fn no_ret(x) {
+    let y = x + 1
+}
+fn bare_ret(flag) {
+    if flag {
+        return
+    }
+    return 7
+}
+print(no_ret(5), bare_ret(true), bare_ret(false))

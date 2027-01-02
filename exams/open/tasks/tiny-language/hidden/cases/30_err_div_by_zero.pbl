@@ -1,0 +1,7 @@
+print("before")
+let a = 10
+let b = 5
+let c = b - 5
+# divide by zero on line 6
+let d = a / c
+print(d)

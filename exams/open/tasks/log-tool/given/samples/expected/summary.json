@@ -1,0 +1,42 @@
+{
+  "command": "summary",
+  "files_scanned": 2,
+  "valid_lines": 9,
+  "matched_lines": 9,
+  "malformed_lines": 3,
+  "by_level": {
+    "DEBUG": 1,
+    "INFO": 3,
+    "WARN": 2,
+    "ERROR": 3
+  },
+  "services": [
+    {
+      "service": "auth",
+      "count": 4,
+      "error_count": 1,
+      "status_5xx": 0,
+      "avg_latency_ms": 16.75,
+      "p95_latency_ms": 28,
+      "max_latency_ms": 28
+    },
+    {
+      "service": "billing",
+      "count": 3,
+      "error_count": 2,
+      "status_5xx": 3,
+      "avg_latency_ms": 803.33,
+      "p95_latency_ms": 1240,
+      "max_latency_ms": 1240
+    },
+    {
+      "service": "search",
+      "count": 2,
+      "error_count": 0,
+      "status_5xx": 0,
+      "avg_latency_ms": 55.0,
+      "p95_latency_ms": 65,
+      "max_latency_ms": 65
+    }
+  ]
+}

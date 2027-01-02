@@ -1,0 +1,11 @@
+SET a = -7
+SET b = 2
+EVAL a / b
+EVAL a % b
+EVAL 7 / -2
+EVAL 7 % -2
+EVAL -7 / -2
+EVAL -7 % -2
+EVAL --5 + +-3 * -(2 + 1)
+EVAL 100 / 3 / 2
+EVAL 10 - 3 - 2 - 1

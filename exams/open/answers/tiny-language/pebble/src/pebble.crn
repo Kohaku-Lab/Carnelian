@@ -1,0 +1,36 @@
+"""CLI entry point for the Pebble programming language interpreter."""
+
+from std.env import args, exit_now
+from std.io import eprint
+
+from .compiler import compile_program
+from .error import PebbleError
+from .lexer import tokenize
+from .parser import parse_tokens
+from .vm import run_program
+
+
+def run_source(source: str) raise PebbleError:
+    tokens = tokenize(source) or raise
+    stmts = parse_tokens(tokens) or raise
+    program = compile_program(stmts) or raise
+    run_program(program) or raise
+
+
+def main():
+    cli_args = args()
+    if len(cli_args) != 1:
+        eprint("usage: pebble <file.pbl>")
+        exit_now(1)
+    path = cli_args[0]
+    try:
+        source = read_text(path)
+    except IoError as err:
+        eprint(f"error reading '{path}': {err}")
+        exit_now(1)
+        return
+    try:
+        run_source(source)
+    except PebbleError as err:
+        eprint(str(err))
+        exit_now(1)

@@ -1,0 +1,172 @@
+from std.io import read_stdin
+from std.sqlite import Database, SqliteError, connect
+
+
+class Rejected(Exception):
+    number: int
+    reason: str
+
+
+class Statement:
+    number: int
+    words: list[str]
+
+
+class KeyRow:
+    name: str
+
+
+class Task:
+    code: str
+    project: str
+    priority: int
+    assignee: str
+    status: str
+    title: str
+
+
+class Counts:
+    project: str
+    pending: int
+    active: int
+    done: int
+    total: int
+
+
+def has_project(db: Database, name: str) -> bool raise SqliteError:
+    found = db.rows[KeyRow](t"SELECT name FROM projects WHERE name = {name}") or raise
+    return len(found) > 0
+
+
+def has_task(db: Database, code: str) -> bool raise SqliteError:
+    found = db.rows[KeyRow](t"SELECT code AS name FROM tasks WHERE code = {code}") or raise
+    return len(found) > 0
+
+
+def require_project(db: Database, number: int, name: str) raise Rejected, SqliteError:
+    exists = has_project(db, name) or raise
+    if not exists:
+        raise Rejected(number, f"unknown project {name}")
+
+
+def mutate(db: Database, statement: Statement) raise Rejected, SqliteError:
+    words = statement.words
+    number = statement.number
+    cmd = words[0]
+    if cmd == "PROJECT" and len(words) == 2:
+        name = words[1]
+        duplicate = has_project(db, name) or raise
+        if duplicate:
+            raise Rejected(number, f"duplicate project {name}")
+        db.execute(t"INSERT INTO projects(name) VALUES ({name})") or raise
+    elif cmd == "TASK" and len(words) >= 6:
+        code = words[1]
+        project = words[2]
+        priority = int(words[3]) fallback 0
+        if not 1 <= priority <= 5:
+            raise Rejected(number, f"invalid priority {words[3]}")
+        require_project(db, number, project) or raise
+        taken = has_task(db, code) or raise
+        if taken:
+            raise Rejected(number, f"duplicate task {code}")
+        assignee = words[4]
+        title = " ".join(words[5:])
+        db.execute(t"INSERT INTO tasks(code, project, priority, assignee, title) VALUES ({code}, {project}, {priority}, {assignee}, {title})") or raise
+    elif (cmd == "STATUS" and len(words) == 3) or (cmd == "DELETE" and len(words) == 2):
+        key = words[1]
+        if cmd == "STATUS" and words[2] not in ("open", "in_progress", "done"):
+            raise Rejected(number, f"invalid status {words[2]}")
+        exists = has_task(db, key) or raise
+        if not exists:
+            raise Rejected(number, f"unknown task {key}")
+        if cmd == "STATUS":
+            status = words[2]
+            db.execute(t"UPDATE tasks SET status = {status} WHERE code = {key}") or raise
+        else:
+            db.execute(t"DELETE FROM tasks WHERE code = {key}") or raise
+    else:
+        raise Rejected(number, f"invalid batch command {cmd}")
+
+
+def commit_batch(db: Database, statements: list[Statement]) raise Rejected, SqliteError:
+    with (db.transaction() or raise):
+        for statement in statements:
+            mutate(db, statement) or raise
+    print(f"BATCH COMMITTED {len(statements)}")
+
+
+def list_project(db: Database, number: int, project: str) raise Rejected, SqliteError:
+    require_project(db, number, project) or raise
+    tasks = db.rows[Task](t"SELECT code, project, priority, assignee, status, title FROM tasks WHERE project = {project} ORDER BY priority, code") or raise
+    if not tasks:
+        print(f"LIST {project}: NONE")
+        return
+    print(f"LIST {project}:")
+    for task in tasks:
+        print(f"  {task.code} [P{task.priority}] ({task.status}) {task.assignee}: {task.title}")
+
+
+def list_assignee(db: Database, name: str) raise SqliteError:
+    tasks = db.rows[Task](t"SELECT code, project, priority, assignee, status, title FROM tasks WHERE assignee = {name} AND status != 'done' ORDER BY priority, code") or raise
+    if not tasks:
+        print(f"ASSIGNEE {name}: NONE")
+        return
+    print(f"ASSIGNEE {name}:")
+    for task in tasks:
+        print(f"  {task.code} ({task.project}) [P{task.priority}] ({task.status}): {task.title}")
+
+
+def summary(db: Database) raise SqliteError:
+    totals = db.rows[Counts](t"SELECT p.name AS project, COUNT(CASE WHEN t.status = 'open' THEN 1 END) AS pending, COUNT(CASE WHEN t.status = 'in_progress' THEN 1 END) AS active, COUNT(CASE WHEN t.status = 'done' THEN 1 END) AS done, COUNT(t.code) AS total FROM projects p LEFT JOIN tasks t ON t.project = p.name GROUP BY p.name ORDER BY p.name") or raise
+    if not totals:
+        print("SUMMARY: NONE")
+        return
+    print("SUMMARY:")
+    for row in totals:
+        print(f"  {row.project}: open={row.pending} in_progress={row.active} done={row.done} total={row.total}")
+
+
+def standalone(db: Database, statement: Statement) raise Rejected, SqliteError:
+    words = statement.words
+    if words[0] == "LIST" and len(words) == 2:
+        list_project(db, statement.number, words[1]) or raise
+    elif words[0] == "ASSIGNEE" and len(words) == 2:
+        list_assignee(db, words[1]) or raise
+    elif words[0] == "SUMMARY":
+        summary(db) or raise
+    else:
+        mutate(db, statement) or raise
+
+
+def main() raise IoError, SqliteError:
+    text = read_stdin() or raise
+    db = connect(":memory:") or raise
+    db.execute(t"CREATE TABLE projects(name TEXT PRIMARY KEY)") or raise
+    db.execute(t"CREATE TABLE tasks(code TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(name), priority INTEGER NOT NULL, assignee TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', title TEXT NOT NULL)") or raise
+    batch: list[Statement] = []
+    collecting = False
+    for number, line in enumerate(text.split("\n"), start=1):
+        words = line.split()
+        if not words or words[0].startswith("#"):
+            continue
+        if collecting:
+            if words[0] != "END":
+                batch.append(Statement(number, words))
+                continue
+            try:
+                commit_batch(db, batch)
+            except Rejected as failure:
+                print(f"BATCH ROLLBACK line {failure.number}: {failure.reason}")
+            except SqliteError as sql_error:
+                raise sql_error
+            collecting = False
+            batch = []
+        elif words[0] == "BATCH":
+            collecting = True
+        else:
+            try:
+                standalone(db, Statement(number, words))
+            except Rejected as error:
+                print(f"ERROR line {error.number}: {error.reason}")
+            except SqliteError as problem:
+                raise problem

@@ -1,0 +1,134 @@
+from std.io import read_stdin
+
+
+class TableError(Exception):
+    detail: str
+
+
+enum Alignment:
+    Left
+    Right
+    Center
+
+
+class Column:
+    title: str
+    align: Alignment
+    limit: int
+    width: int = 1
+
+    def pad(self, text: str) -> str:
+        gap = self.width - len(text)
+        match self.align:
+            case Alignment.Left:
+                return text + " " * gap
+            case Alignment.Right:
+                return " " * gap + text
+            case Alignment.Center:
+                left = gap // 2
+                return " " * left + text + " " * (gap - left)
+
+
+def column_spec(spec: str, index: int) -> Column raise TableError:
+    parts = spec.split(":")
+    if len(parts) != 3 or not parts[0].strip():
+        raise TableError(f"ERROR: invalid header spec at column {index}")
+    align = Alignment.Left
+    if parts[1] == "right":
+        align = Alignment.Right
+    elif parts[1] == "center":
+        align = Alignment.Center
+    elif parts[1] != "left":
+        raise TableError(f"ERROR: invalid alignment at column {index}")
+    invalid = f"ERROR: invalid width at column {index}"
+    limit = int(parts[2]) or raise TableError(invalid)
+    if limit < 1:
+        raise TableError(invalid)
+    return Column(parts[0], align, limit)
+
+
+def wrap(text: str, limit: int) -> list[str]:
+    lines: list[str] = []
+    current = ""
+    for word in text.split(" "):
+        if not word:
+            continue
+        if current and len(current) + 1 + len(word) <= limit:
+            current += " " + word
+            continue
+        if current:
+            lines.append(current)
+        if len(word) <= limit:
+            current = word
+        else:
+            chars = list(word)
+            start = 0
+            while start + limit < len(chars):
+                lines.append("".join(chars[start:start + limit]))
+                start += limit
+            current = "".join(chars[start:])
+    lines.append(current)
+    return lines
+
+
+class Row:
+    cells: list[list[str]] = []
+    height: int = 1
+
+    def render(self, columns: list[Column]):
+        for i in range(self.height):
+            fields: list[str] = []
+            for j, col in enumerate(columns):
+                lines = self.cells[j]
+                value = lines[i] if i < len(lines) else ""
+                fields.append(col.pad(value))
+            print("| " + " | ".join(fields) + " |")
+
+
+def layout(values: list[str], mutable columns: list[Column]) -> Row:
+    row = Row()
+    for j, col in enumerate(columns):
+        lines = wrap(values[j], col.limit)
+        row.cells.append(lines)
+        row.height = max(row.height, len(lines))
+        for line in lines:
+            col.width = max(col.width, len(line))
+    return row
+
+
+def border(columns: list[Column], ch: str) -> str:
+    pieces = [ch * (col.width + 2) for col in columns]
+    return "+" + "+".join(pieces) + "+"
+
+
+def table(text: str) raise TableError:
+    lines = text.splitlines()
+    if not lines:
+        raise TableError("ERROR: empty input")
+    columns: list[Column] = []
+    for index, spec in enumerate(lines[0].split("\t"), start=1):
+        col = column_spec(spec, index) or raise
+        columns.append(col)
+    titles = [column.title for column in columns]
+    header = layout(titles, columns)
+    rows: list[Row] = []
+    for number, line in enumerate(lines[1:], start=2):
+        values = line.split("\t")
+        if len(values) != len(columns):
+            raise TableError(f"ERROR line {number}: expected {len(columns)} columns, got {len(values)}")
+        rows.append(layout(values, columns))
+    rule = border(columns, "-")
+    print(rule)
+    header.render(columns)
+    print(border(columns, "="))
+    for row in rows:
+        row.render(columns)
+        print(rule)
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    try:
+        table(text)
+    except TableError as error:
+        print(error.detail)

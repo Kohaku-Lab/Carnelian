@@ -1,0 +1,11 @@
+b/ (600)
+  c/ (500)
+    data.txt (500)
+  note.txt (100)
+/a/b/c/data.txt
+/a/b/note.txt
+/a/b/note.txt
+/ (50)
+  a/ (50)
+    top.txt (50)
+/a/top.txt

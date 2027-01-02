@@ -1,0 +1,18 @@
+fn make_power_summer(exp) {
+    fn pow(base, e) {
+        if e == 0 { return 1 }
+        return base * pow(base, e - 1)
+    }
+    return fn(n) {
+        let s = 0
+        let i = 1
+        while i <= n {
+            s = s + pow(i, exp)
+            i = i + 1
+        }
+        return s
+    }
+}
+let sum_sq = make_power_summer(2)
+let sum_cube = make_power_summer(3)
+print(sum_sq(5), sum_cube(4))

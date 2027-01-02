@@ -1,0 +1,160 @@
+from std.io import read_stdin
+from std.regex import is_match
+
+
+trait Stage:
+    def apply(self, lines: list[str]) -> list[str]
+
+
+class Pipeline(Stage):
+    stages: list[any Stage] = []
+
+    def apply(self, lines: list[str]) -> list[str]:
+        result = lines
+        for stage in self.stages:
+            result = stage.apply(result)
+        return result
+
+
+class Trim(Stage):
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line.strip(" \t") for line in lines]
+
+
+class Lower(Stage):
+    def apply(self, lines: list[str]) -> list[str]:
+        return ["".join(ch.lower() if "A" <= ch <= "Z" else ch for ch in line) for line in lines]
+
+
+class Filter(Stage):
+    needle: str
+    keep: bool
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line for line in lines if (self.needle in line) == self.keep]
+
+
+class Prefix(Stage):
+    text: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [self.text + line for line in lines]
+
+
+class Replace(Stage):
+    old: str
+    new: str
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line.replace(self.old, self.new) for line in lines]
+
+
+class Dedup(Stage):
+    def apply(self, lines: list[str]) -> list[str]:
+        return [line for i, line in enumerate(lines) if i == 0 or line != lines[i - 1]]
+
+
+class Number(Stage):
+    start: int
+
+    def apply(self, lines: list[str]) -> list[str]:
+        return [f"{self.start + i}: {line}" for i, line in enumerate(lines)]
+
+
+def parse_stage(spec: str) -> any Stage raise ValueError:
+    if not spec:
+        raise ValueError("invalid stage")
+    kind, space, rest = spec.partition(" ")
+    if not space:
+        kind = kind.rstrip("\t")
+    invalid = f"invalid arguments for {kind}"
+    if kind in ["trim", "lower", "dedup"]:
+        if rest.strip(" \t"):
+            raise ValueError(invalid)
+        if kind == "trim":
+            return Trim()
+        if kind == "lower":
+            return Lower()
+        return Dedup()
+    if kind not in ["keep", "drop", "prefix", "replace", "number"]:
+        raise ValueError(f"unknown stage {kind}")
+    if not rest:
+        raise ValueError(invalid)
+    if kind == "prefix":
+        return Prefix(rest)
+    if kind == "replace":
+        old, separator, new = rest.partition(" => ")
+        if not separator or not old:
+            raise ValueError(invalid)
+        return Replace(old, new)
+    if kind == "number":
+        value = rest.strip(" \t")
+        if not is_match("^[+-]?[0-9]+$", value):
+            raise ValueError(invalid)
+        start = int(value) or raise ValueError(invalid)
+        return Number(start)
+    return Filter(rest, kind == "keep")
+
+
+class Config:
+    root: Pipeline = Pipeline()
+    block: Pipeline = Pipeline()
+    active: str = ""
+    defined: dict[str, Pipeline] = {}
+
+    def read(mutable self, line: str) raise ValueError:
+        words = line.split()
+        cmd = words[0]
+        target = self.block if self.active else self.root
+        if cmd == "DEFINE":
+            if self.active:
+                raise ValueError("nested DEFINE not allowed")
+            if len(words) != 2:
+                raise ValueError("invalid DEFINE")
+            if words[1] in self.defined:
+                raise ValueError(f"duplicate pipeline {words[1]}")
+            self.active = words[1]
+            self.block = Pipeline()
+        elif cmd == "END":
+            if not self.active or len(words) != 1:
+                raise ValueError("unexpected END")
+            self.defined[self.active] = self.block
+            self.active = ""
+        elif cmd == "USE":
+            if len(words) != 2:
+                raise ValueError("invalid USE")
+            if words[1] not in self.defined:
+                raise ValueError(f"unknown pipeline {words[1]}")
+            target.stages.append(self.defined[words[1]])
+        elif cmd == "STAGE":
+            stage = parse_stage(line[5:].lstrip(" \t")) or raise
+            target.stages.append(stage)
+        else:
+            raise ValueError(f"unknown directive {cmd}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    lines = text.removesuffix("\n").split("\n")
+    if "---" not in lines:
+        print("ERROR: missing separator ---")
+        return
+    boundary = lines.index("---")
+    config = Config()
+    for number, raw in enumerate(lines[:boundary], start=1):
+        line = raw.lstrip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            config.read(line)
+        except ValueError as error:
+            print(f"ERROR line {number}: {error.message}")
+            return
+    if config.active:
+        print("ERROR: unclosed DEFINE", config.active)
+        return
+    result = config.root.apply(lines[boundary + 1:])
+    if not result:
+        print("(empty)")
+    for output in result:
+        print(output)

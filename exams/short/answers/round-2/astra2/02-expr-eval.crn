@@ -1,0 +1,186 @@
+from std.io import read_stdin
+from std.math import trunc_div
+
+
+class FormulaError(Exception):
+    column: int
+    reason: str
+
+
+class Token:
+    text: str
+    column: int
+
+
+def starts_name(ch: str) -> bool:
+    return ch == "_" or "A" <= ch <= "Z" or "a" <= ch <= "z"
+
+
+class Scanner:
+    chars: list[str]
+    pos: int = 0
+
+    def spaces(mutable self):
+        while self.pos < len(self.chars) and self.chars[self.pos] in " \t":
+            self.pos += 1
+
+    def identifier(mutable self) -> str raise FormulaError:
+        start = self.pos
+        if start == len(self.chars) or not starts_name(self.chars[start]):
+            raise FormulaError(start + 1, "expected identifier")
+        while self.pos < len(self.chars):
+            ch = self.chars[self.pos]
+            if not starts_name(ch) and not "0" <= ch <= "9":
+                break
+            self.pos += 1
+        return "".join(self.chars[start:self.pos])
+
+    def header(mutable self) -> str raise FormulaError:
+        self.spaces()
+        start = self.pos
+        while self.pos < len(self.chars) and self.chars[self.pos] not in " \t":
+            self.pos += 1
+        word = "".join(self.chars[start:self.pos])
+        if word == "EVAL":
+            return ""
+        if word != "SET":
+            raise FormulaError(start + 1, "unknown statement")
+        self.spaces()
+        name = self.identifier() or raise
+        self.spaces()
+        if self.pos == len(self.chars) or self.chars[self.pos] != "=":
+            raise FormulaError(self.pos + 1, "expected '='")
+        self.pos += 1
+        return name
+
+    def tokens(mutable self) -> list[Token] raise FormulaError:
+        result: list[Token] = []
+        self.spaces()
+        while self.pos < len(self.chars):
+            start = self.pos
+            ch = self.chars[start]
+            if starts_name(ch):
+                name = self.identifier() or raise
+                result.append(Token(name, start + 1))
+            elif "0" <= ch <= "9":
+                while self.pos < len(self.chars) and "0" <= self.chars[self.pos] <= "9":
+                    self.pos += 1
+                result.append(Token("".join(self.chars[start:self.pos]), start + 1))
+            elif ch in "+-*/%()":
+                result.append(Token(ch, start + 1))
+                self.pos += 1
+            else:
+                raise FormulaError(start + 1, f"unexpected character '{ch}'")
+            self.spaces()
+        # No production consumes the end marker.
+        result.append(Token("", self.pos + 1))
+        return result
+
+
+enum Expr:
+    Number(value: int)
+    Variable(name: str, column: int)
+    Negate(child: Expr)
+    Binary(op: str, column: int, left: Expr, right: Expr)
+
+
+PRECEDENCE = {"+": 1, "-": 1, "*": 2, "/": 2, "%": 2}
+
+
+class Parser:
+    tokens: list[Token]
+    pos: int = 0
+
+    def peek(self) -> Token:
+        return self.tokens[self.pos]
+
+    def unary(mutable self) -> Expr raise FormulaError:
+        token = self.peek()
+        word = token.text
+        if not word:
+            raise FormulaError(token.column, "expected expression")
+        self.pos += 1
+        if word == "-":
+            return Expr.Negate(self.unary() or raise)
+        if word == "+":
+            return self.unary() or raise
+        if word == "(":
+            inner = self.expression(1) or raise
+            closing = self.peek()
+            if closing.text != ")":
+                raise FormulaError(closing.column, "expected ')'")
+            self.pos += 1
+            return inner
+        if starts_name(word[0]):
+            return Expr.Variable(word, token.column)
+        if word.isdigit():
+            value = int(word) or raise FormulaError(token.column, "expected expression")
+            return Expr.Number(value)
+        raise FormulaError(token.column, "expected expression")
+
+    def expression(mutable self, minimum: int) -> Expr raise FormulaError:
+        left = self.unary() or raise
+        while PRECEDENCE.get(self.peek().text, 0) >= minimum:
+            op = self.peek()
+            self.pos += 1
+            right = self.expression(PRECEDENCE[op.text] + 1) or raise
+            left = Expr.Binary(op.text, op.column, left, right)
+        return left
+
+    def parse(mutable self) -> Expr raise FormulaError:
+        tree = self.expression(1) or raise
+        extra = self.peek()
+        if extra.text:
+            raise FormulaError(extra.column, f"unexpected token '{extra.text}'")
+        return tree
+
+
+def evaluate(expr: Expr, values: dict[str, int]) -> int raise FormulaError:
+    match expr:
+        case Expr.Number(value):
+            return value
+        case Expr.Variable(name, column):
+            if name not in values:
+                raise FormulaError(column, f"undefined variable '{name}'")
+            return values[name]
+        case Expr.Negate(child):
+            return -(evaluate(child, values) or raise)
+        case Expr.Binary(op, column, left, right):
+            a = evaluate(left, values) or raise
+            b = evaluate(right, values) or raise
+            if op == "+":
+                return a + b
+            if op == "-":
+                return a - b
+            if op == "*":
+                return a * b
+            if b == 0:
+                raise FormulaError(column, "division by zero")
+            quotient = trunc_div(a, b)
+            return quotient if op == "/" else a - quotient * b
+
+
+def execute(line: str, mutable values: dict[str, int]) raise FormulaError:
+    scanner = Scanner(list(line))
+    name = scanner.header() or raise
+    tokens = scanner.tokens() or raise
+    parser = Parser(tokens)
+    tree = parser.parse() or raise
+    value = evaluate(tree, values) or raise
+    if name:
+        values[name] = value
+        print(f"{name} = {value}")
+    else:
+        print(value)
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    values: dict[str, int] = {}
+    for number, line in enumerate(text.split("\n"), start=1):
+        if not line.strip(" \t") or line.lstrip().startswith("#"):
+            continue
+        try:
+            execute(line, values)
+        except FormulaError as error:
+            print(f"ERROR line {number} col {error.column}: {error.reason}")

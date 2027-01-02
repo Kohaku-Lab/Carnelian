@@ -1,0 +1,6 @@
+ROUTE X -> X: cost=0 path=X
+ROUTE X -> Z: cost=0 path=X -> Y -> Z
+REACHABLE X (<=0): Y(0), Z(0)
+NO ROUTE X -> Z
+REACHABLE X (<=10): NONE
+NO ROUTE X -> Z

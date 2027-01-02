@@ -1,0 +1,163 @@
+"""Directed weighted transit network route finder."""
+
+from std.collections import Heap
+from std.io import read_stdin
+
+
+class Edge:
+    weight: int
+    blocked: bool = False
+
+
+class TransitNetwork:
+    node_open: dict[str, bool] = {}
+    adj: dict[str, dict[str, Edge]] = {}
+
+    def add_edge(mutable self, u: str, v: str, weight: int):
+        if weight < 0:
+            print("ERROR: negative weight")
+            return
+        if u not in self.node_open:
+            self.node_open[u] = True
+        if v not in self.node_open:
+            self.node_open[v] = True
+        out = self.adj.get(u)
+        if out is None:
+            new_out: dict[str, Edge] = {v: Edge(weight, False)}
+            self.adj[u] = new_out
+        else:
+            out[v] = Edge(weight, False)
+
+    def set_node_state(mutable self, node: str, is_open: bool):
+        if node not in self.node_open:
+            print(f"ERROR: unknown node {node}")
+            return
+        self.node_open[node] = is_open
+
+    def set_edge_blocked(mutable self, u: str, v: str, blocked: bool):
+        out = self.adj.get(u)
+        if out is None:
+            print(f"ERROR: unknown edge {u} -> {v}")
+            return
+        edge = out.get(v)
+        if edge is None:
+            print(f"ERROR: unknown edge {u} -> {v}")
+            return
+        edge.blocked = blocked
+
+    def route(self, src: str, dst: str):
+        if src not in self.node_open:
+            print(f"ERROR: unknown node {src}")
+            return
+        if dst not in self.node_open:
+            print(f"ERROR: unknown node {dst}")
+            return
+        if not self.node_open[src] or not self.node_open[dst]:
+            print(f"NO ROUTE {src} -> {dst}")
+            return
+
+        heap = Heap[tuple[int, list[str]]]()
+        heap.push((0, [src]))
+        settled: set[str] = set()
+
+        while True:
+            entry = heap.pop()
+            if entry is None:
+                break
+            cost, path = entry
+            u = path[-1]
+            if u in settled:
+                continue
+            settled.add(u)
+            if u == dst:
+                path_str = " -> ".join(path)
+                print(f"ROUTE {src} -> {dst}: cost={cost} path={path_str}")
+                return
+            out = self.adj.get(u)
+            if out is None:
+                continue
+            for v, edge in out.items():
+                if edge.blocked or v in settled:
+                    continue
+                if not self.node_open[v]:
+                    continue
+                heap.push((cost + edge.weight, [*path, v]))
+
+        print(f"NO ROUTE {src} -> {dst}")
+
+    def reachable(self, src: str, max_cost: int):
+        if src not in self.node_open:
+            print(f"ERROR: unknown node {src}")
+            return
+        if max_cost < 0:
+            print("ERROR: negative budget")
+            return
+        if not self.node_open[src]:
+            print(f"REACHABLE {src} (<={max_cost}): NONE")
+            return
+
+        heap = Heap[tuple[int, str]]()
+        heap.push((0, src))
+        settled: set[str] = set()
+        found: list[tuple[int, str]] = []
+
+        while True:
+            entry = heap.pop()
+            if entry is None:
+                break
+            cost, u = entry
+            if u in settled:
+                continue
+            settled.add(u)
+            if u != src:
+                found.append((cost, u))
+            out = self.adj.get(u)
+            if out is None:
+                continue
+            for v, edge in out.items():
+                if edge.blocked or v in settled:
+                    continue
+                if not self.node_open[v]:
+                    continue
+                next_cost = cost + edge.weight
+                if next_cost <= max_cost:
+                    heap.push((next_cost, v))
+
+        if not found:
+            print(f"REACHABLE {src} (<={max_cost}): NONE")
+            return
+
+        found.sort()
+        formatted = ", ".join([f"{node}({cost})" for cost, node in found])
+        print(f"REACHABLE {src} (<={max_cost}): {formatted}")
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    network = TransitNetwork()
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        cmd = parts[0]
+        match cmd:
+            case "EDGE":
+                weight = int(parts[3]) or stop
+                network.add_edge(parts[1], parts[2], weight)
+            case "CLOSE":
+                network.set_node_state(parts[1], False)
+            case "OPEN":
+                network.set_node_state(parts[1], True)
+            case "BLOCK":
+                network.set_edge_blocked(parts[1], parts[2], True)
+            case "UNBLOCK":
+                network.set_edge_blocked(parts[1], parts[2], False)
+            case "ROUTE":
+                network.route(parts[1], parts[2])
+            case "REACHABLE":
+                max_cost = int(parts[2]) or stop
+                network.reachable(parts[1], max_cost)
+            case _:
+                pass

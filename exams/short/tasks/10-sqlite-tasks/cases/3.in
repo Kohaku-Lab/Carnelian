@@ -1,0 +1,10 @@
+SUMMARY
+ASSIGNEE nobody
+PROJECT solo
+TASK S-1 solo 5 dana Only task
+DELETE S-1
+LIST solo
+TASK S-1 solo 1 dana Recreated task
+STATUS S-1 done
+ASSIGNEE dana
+SUMMARY

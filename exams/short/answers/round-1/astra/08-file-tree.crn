@@ -1,0 +1,161 @@
+from std.io import read_stdin
+
+
+class TreeError(Exception):
+    reason: str
+
+
+enum Kind:
+    Directory
+    File
+
+
+class Node:
+    kind: Kind
+    size: int = 0
+    children: dict[str, Node] = {}
+
+
+def valid_name(name: str) -> bool:
+    return name != "" and name != "." and name != ".." and "/" not in name
+
+
+def segments(path: str) -> list[str] raise TreeError:
+    if path == "/":
+        return []
+    if not path.startswith("/"):
+        raise TreeError(f"invalid path {path}")
+    names = path[1:].split("/")
+    for name in names:
+        if not valid_name(name):
+            raise TreeError(f"invalid path {path}")
+    return names
+
+
+def child_path(parent: str, name: str) -> str:
+    return "/" + name if parent == "/" else parent + "/" + name
+
+
+def resolve(root: Node, names: list[str]) -> Node raise TreeError:
+    node = root
+    path = "/"
+    for name in names:
+        if node.kind != Kind.Directory:
+            raise TreeError(f"not a directory {path}")
+        path = child_path(path, name)
+        if name not in node.children:
+            raise TreeError(f"not found {path}")
+        node = node.children[name]
+    return node
+
+
+def render(node: Node, name: str, indent: str, mutable lines: list[str]) -> int:
+    # Reserve the parent's position before walking its children for the total.
+    index = len(lines)
+    lines.append("")
+    total = node.size
+    label = name
+    if node.kind == Kind.Directory:
+        label += "/"
+        for child in sorted(node.children.keys()):
+            total += render(node.children[child], child, indent + "  ", lines)
+    lines[index] = f"{indent}{label} ({total})"
+    return total
+
+
+def find_names(node: Node, name: str, path: str, needle: str, mutable hits: list[str]):
+    if path != "/" and needle in name:
+        hits.append(path)
+    for child in sorted(node.children.keys()):
+        find_names(node.children[child], child, child_path(path, child), needle, hits)
+
+
+def execute(mutable root: Node, args: list[str]) raise TreeError:
+    cmd = args[0]
+    sizes = {"MKDIR": 2, "CREATE": 3, "RESIZE": 3, "RM": 2, "MV": 3, "RENAME": 3, "TREE": 2, "FIND": 3}
+    if cmd not in sizes:
+        raise TreeError(f"unknown command {cmd}")
+    if len(args) != sizes[cmd]:
+        raise TreeError("invalid arguments")
+    path = args[1]
+    names = segments(path) or raise
+    extra = args[2] if len(args) == 3 else ""
+    destination: list[str] = []
+    if cmd == "MV":
+        destination = segments(extra) or raise
+    if cmd == "RENAME" and not valid_name(extra):
+        raise TreeError(f"invalid name {extra}")
+    size = 0
+    if cmd == "CREATE" or cmd == "RESIZE":
+        size = int(extra) or raise TreeError("invalid size")
+        if size < 0:
+            raise TreeError("invalid size")
+    if not names and cmd != "TREE" and cmd != "FIND" and cmd != "RESIZE":
+        raise TreeError("cannot modify root")
+
+    name = names[len(names) - 1] if names else ""
+    if cmd == "TREE" or cmd == "FIND" or cmd == "RESIZE":
+        node = resolve(root, names) or raise
+        if cmd == "RESIZE":
+            if node.kind != Kind.File:
+                raise TreeError(f"not a file {path}")
+            node.size = size
+            return
+        lines: list[str] = []
+        if cmd == "TREE":
+            _ = render(node, name, "", lines)
+        else:
+            find_names(node, name, path, extra, lines)
+            if not lines:
+                print("FIND NONE")
+        for line in lines:
+            print(line)
+        return
+
+    ancestors = names[:len(names) - 1]
+    parent = resolve(root, ancestors) or raise
+    parent_path = "/" + "/".join(ancestors)
+    if parent.kind != Kind.Directory:
+        raise TreeError(f"not a directory {parent_path}")
+    if cmd == "MKDIR" or cmd == "CREATE":
+        if name in parent.children:
+            raise TreeError(f"already exists {path}")
+        kind = Kind.Directory if cmd == "MKDIR" else Kind.File
+        parent.children[name] = Node(kind, size)
+        return
+    if name not in parent.children:
+        raise TreeError(f"not found {path}")
+    if cmd == "RM":
+        _ = parent.children.pop(name)
+        return
+
+    # A rename and a move differ only in how the new parent and key are chosen.
+    target = parent
+    target_dir = parent_path
+    key = extra
+    if cmd == "MV":
+        target = resolve(root, destination) or raise
+        if target.kind != Kind.Directory:
+            raise TreeError(f"not a directory {extra}")
+        if extra == path or extra.startswith(path + "/"):
+            raise TreeError("cannot move into self")
+        target_dir = extra
+        key = name
+    if key in target.children:
+        raise TreeError(f"already exists {child_path(target_dir, key)}")
+    moved = parent.children[name]
+    _ = parent.children.pop(name)
+    target.children[key] = moved
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    root = Node(Kind.Directory)
+    for number, line in enumerate(text.split("\n"), start=1):
+        args = line.split()
+        if not args or args[0].startswith("#"):
+            continue
+        try:
+            execute(root, args)
+        except TreeError as error:
+            print(f"ERROR line {number}: {error.reason}")

@@ -1,0 +1,15 @@
+PROJECT backend
+PROJECT frontend
+PROJECT empty_proj
+TASK BE-2 backend 2 alice Add rate limiter
+TASK BE-1 backend 1 bob Fix auth token expiry
+TASK BE-3 backend 1 alice Write migration script
+TASK FE-1 frontend 3 alice Build settings page
+STATUS BE-1 in_progress
+STATUS FE-1 done
+LIST backend
+LIST frontend
+LIST empty_proj
+ASSIGNEE alice
+ASSIGNEE bob
+SUMMARY

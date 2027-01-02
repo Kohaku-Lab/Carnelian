@@ -1,0 +1,736 @@
+"""Two-pass lexical scope analyzer and bytecode compiler for Pebble."""
+
+from .ast import BinOp, Expr, IfBranch, Stmt, UnaryOp
+from .bytecode import (
+    CaptureSpec,
+    CompiledProgram,
+    FuncProto,
+    NUM_BUILTINS,
+    Op,
+    builtin_id_of,
+)
+from .error import PebbleError
+
+I64_MIN = -9223372036854775807 - 1
+
+
+class Binding:
+    """A single declared variable binding in a specific block and function."""
+
+    id: int
+    name: str
+    owner_fn: int
+    is_param: bool
+    param_idx: int = -1
+    is_captured: bool = False
+    is_reassigned: bool = False
+    slot: int = -1
+
+
+class BlockScope:
+    """Lexical block scope used during analysis."""
+
+    fn_id: int
+    all_bindings: dict[str, int] = {}
+    declared_so_far: dict[str, int] = {}
+
+
+class FnInfo:
+    """Per-function compilation metadata built across pass 1 and pass 2."""
+
+    fn_id: int
+    name: str
+    arity: int
+    params: list[str]
+    decl_binding_id: int = -1
+    param_binding_ids: list[int] = []
+    num_locals: int = 0
+    num_cells: int = 0
+    upval_bindings: list[int] = []
+    upval_index_by_binding: dict[int, int] = {}
+    captures: list[CaptureSpec] = []
+
+
+class Compiler:
+    bindings: list[Binding] = []
+    fns: list[FnInfo] = []
+    protos: list[FuncProto] = []
+    str_consts: list[str] = []
+    str_const_map: dict[str, int] = {}
+    block_bindings: list[list[int]] = []
+    block_cursor: int = 0
+    fn_cursor: int = 0
+    builtin_mutated: list[bool] = []
+    ident_targets: list[int] = []
+    ident_cursor: int = 0
+    decl_binding_ids: list[int] = []
+    decl_cursor: int = 0
+
+    def add_str(mutable self, text: str) -> int:
+        existing = self.str_const_map.get(text)
+        if existing is not None:
+            return existing
+        idx = len(self.str_consts)
+        self.str_consts.append(text)
+        self.str_const_map[text] = idx
+        return idx
+
+    def new_binding(mutable self, name: str, owner_fn: int, is_param: bool, param_idx: int) -> int:
+        bid = len(self.bindings)
+        self.bindings.append(Binding(bid, name, owner_fn, is_param, param_idx))
+        return bid
+
+    def new_fn(mutable self, name: str, params: list[str], decl_bid: int = -1) -> int:
+        fid = len(self.fns)
+        info = FnInfo(fid, name, len(params), params, decl_bid)
+        info.num_locals = len(params)
+        self.fns.append(info)
+        return fid
+
+    def resolve_name(
+        mutable self,
+        name: str,
+        scopes: list[BlockScope],
+        current_fn: int,
+        is_assign: bool,
+    ) -> int:
+        """Resolve an identifier against active scopes, marking captures as needed."""
+        i = len(scopes) - 1
+        while i >= 0:
+            scope = scopes[i]
+            if scope.fn_id == current_fn:
+                bid = scope.declared_so_far.get(name)
+                if bid is not None:
+                    if is_assign:
+                        self.bindings[bid].is_reassigned = True
+                    return bid
+            else:
+                bid = scope.all_bindings.get(name)
+                if bid is not None:
+                    self.bindings[bid].is_captured = True
+                    if is_assign:
+                        self.bindings[bid].is_reassigned = True
+                    return bid
+            i -= 1
+
+        builtin_id = builtin_id_of(name)
+        if builtin_id >= 0:
+            if is_assign:
+                self.builtin_mutated[builtin_id] = True
+            return -(builtin_id + 1)
+        return -999
+
+    def collect_block_decls(
+        mutable self,
+        stmts: view list[Stmt],
+        owner_fn: int,
+        mutable scope: BlockScope,
+        mutable b_ids: list[int],
+    ) raise PebbleError:
+        """Pre-scan direct declarations in a block and detect duplicate declarations."""
+        for stmt in stmts:
+            match stmt:
+                case Stmt.Let(name, _, line):
+                    if name in scope.all_bindings:
+                        raise PebbleError(line, f"variable '{name}' already declared in this block")
+                    bid = self.new_binding(name, owner_fn, False, -1)
+                    scope.all_bindings[name] = bid
+                    b_ids.append(bid)
+                case Stmt.FnDecl(name, _, _, line):
+                    if name in scope.all_bindings:
+                        raise PebbleError(line, f"variable '{name}' already declared in this block")
+                    bid = self.new_binding(name, owner_fn, False, -1)
+                    scope.all_bindings[name] = bid
+                    b_ids.append(bid)
+                case _:
+                    pass
+
+    def analyze_block(
+        mutable self,
+        stmts: view list[Stmt],
+        mutable scopes: list[BlockScope],
+        current_fn: int,
+        mutable existing_scope: BlockScope | None,
+    ) raise PebbleError:
+        b_ids: list[int] = []
+        scope = existing_scope if existing_scope is not None else BlockScope(current_fn)
+        self.collect_block_decls(stmts, current_fn, scope, b_ids) or raise
+        self.block_bindings.append(b_ids)
+        if existing_scope is None:
+            scopes.append(scope)
+
+        for stmt in stmts:
+            self.analyze_stmt(stmt, scopes, current_fn, scope) or raise
+
+        if existing_scope is None:
+            _ = scopes.pop()
+
+    def analyze_stmt(
+        mutable self,
+        stmt: Stmt,
+        mutable scopes: list[BlockScope],
+        current_fn: int,
+        mutable current_block: BlockScope,
+    ) raise PebbleError:
+        match stmt:
+            case Stmt.Let(name, value, _):
+                bid = current_block.all_bindings[name]
+                self.decl_binding_ids.append(bid)
+                self.analyze_expr(value, scopes, current_fn) or raise
+                current_block.declared_so_far[name] = bid
+            case Stmt.Assign(name, value, _):
+                self.analyze_expr(value, scopes, current_fn) or raise
+                target = self.resolve_name(name, scopes, current_fn, True)
+                self.ident_targets.append(target)
+            case Stmt.IndexAssign(target, index, value, _):
+                self.analyze_expr(target, scopes, current_fn) or raise
+                self.analyze_expr(index, scopes, current_fn) or raise
+                self.analyze_expr(value, scopes, current_fn) or raise
+            case Stmt.FnDecl(name, params, body, _):
+                bid = current_block.all_bindings[name]
+                self.decl_binding_ids.append(bid)
+                current_block.declared_so_far[name] = bid
+                self.analyze_function(name, params, body, scopes, bid) or raise
+            case Stmt.If(branches, else_body, _):
+                for br in branches:
+                    self.analyze_expr(br.cond, scopes, current_fn) or raise
+                    self.analyze_block(br.body, scopes, current_fn, None) or raise
+                if else_body is not None:
+                    self.analyze_block(else_body, scopes, current_fn, None) or raise
+            case Stmt.While(cond, body, _):
+                self.analyze_expr(cond, scopes, current_fn) or raise
+                self.analyze_block(body, scopes, current_fn, None) or raise
+            case Stmt.Return(val, _):
+                if val is not None:
+                    self.analyze_expr(val, scopes, current_fn) or raise
+            case Stmt.ExprStmt(expr, _):
+                self.analyze_expr(expr, scopes, current_fn) or raise
+
+    def analyze_function(
+        mutable self,
+        name: str,
+        params: list[str],
+        body: list[Stmt],
+        mutable scopes: list[BlockScope],
+        decl_bid: int,
+    ) raise PebbleError:
+        fid = self.new_fn(name, params, decl_bid)
+        fn_scope = BlockScope(fid)
+        for i, p in enumerate(params):
+            bid = self.new_binding(p, fid, True, i)
+            fn_scope.all_bindings[p] = bid
+            fn_scope.declared_so_far[p] = bid
+            self.fns[fid].param_binding_ids.append(bid)
+        scopes.append(fn_scope)
+        self.analyze_block(body, scopes, fid, fn_scope) or raise
+        _ = scopes.pop()
+
+    def analyze_expr(
+        mutable self,
+        expr: Expr,
+        mutable scopes: list[BlockScope],
+        current_fn: int,
+    ) raise PebbleError:
+        match expr:
+            case Expr.IntLit(_, _) | Expr.StrLit(_, _) | Expr.BoolLit(_, _) | Expr.NullLit(_):
+                pass
+            case Expr.Ident(name, _):
+                target = self.resolve_name(name, scopes, current_fn, False)
+                self.ident_targets.append(target)
+            case Expr.ListLit(items, _):
+                for item in items:
+                    self.analyze_expr(item, scopes, current_fn) or raise
+            case Expr.Unary(_, operand, _):
+                self.analyze_expr(operand, scopes, current_fn) or raise
+            case Expr.Binary(_, left, right, _):
+                self.analyze_expr(left, scopes, current_fn) or raise
+                self.analyze_expr(right, scopes, current_fn) or raise
+            case Expr.Call(callee, args, _):
+                self.analyze_expr(callee, scopes, current_fn) or raise
+                for arg in args:
+                    self.analyze_expr(arg, scopes, current_fn) or raise
+            case Expr.Index(target, index, _):
+                self.analyze_expr(target, scopes, current_fn) or raise
+                self.analyze_expr(index, scopes, current_fn) or raise
+            case Expr.FnExpr(params, body, _):
+                self.analyze_function("<fn>", params, body, scopes, -1) or raise
+
+    def assign_slots(mutable self):
+        """Assign local stack slots or cell slots to every binding."""
+        for b in self.bindings:
+            info = self.fns[b.owner_fn]
+            if b.is_captured:
+                b.slot = info.num_cells
+                info.num_cells += 1
+            elif b.is_param:
+                b.slot = b.param_idx
+            else:
+                b.slot = info.num_locals
+                info.num_locals += 1
+
+    def ensure_upvalue(mutable self, fn_stack: list[int], target_bid: int) -> int:
+        """Ensure target_bid is captured all the way down fn_stack; return upvalue index in innermost fn."""
+        owner_fn = self.bindings[target_bid].owner_fn
+        owner_idx = -1
+        for i in range(len(fn_stack)):
+            if fn_stack[i] == owner_fn:
+                owner_idx = i
+                break
+        assert owner_idx >= 0
+
+        src_is_local = True
+        src_slot = self.bindings[target_bid].slot
+        cur_upval_idx = -1
+        for i in range(owner_idx + 1, len(fn_stack)):
+            fid = fn_stack[i]
+            info = self.fns[fid]
+            existing = info.upval_index_by_binding.get(target_bid)
+            if existing is not None:
+                cur_upval_idx = existing
+            else:
+                cur_upval_idx = len(info.upval_bindings)
+                info.upval_bindings.append(target_bid)
+                info.upval_index_by_binding[target_bid] = cur_upval_idx
+                info.captures.append(CaptureSpec(src_is_local, src_slot))
+            src_is_local = False
+            src_slot = cur_upval_idx
+        return cur_upval_idx
+
+    def local_slot_of(self, target: int, current_fn: int) -> int:
+        """Return stack slot if target is an uncaptured local of current_fn, else -1."""
+        if target < 0:
+            return -1
+        b = self.bindings[target]
+        if b.owner_fn == current_fn and not b.is_captured:
+            return b.slot
+        return -1
+
+    def emit_block(
+        mutable self,
+        stmts: view list[Stmt],
+        mutable proto: FuncProto,
+        mutable fn_stack: list[int],
+    ):
+        b_ids = self.block_bindings[self.block_cursor]
+        self.block_cursor += 1
+
+        for bid in b_ids:
+            b = self.bindings[bid]
+            if b.is_captured:
+                _ = proto.emit(Op.InitCell, b.slot, 0, 0)
+
+        for stmt in stmts:
+            self.emit_stmt(stmt, proto, fn_stack)
+
+    def try_emit_fast_assign(
+        mutable self,
+        value: Expr,
+        line: int,
+        mutable proto: FuncProto,
+        current_fn: int,
+    ) -> bool:
+        """Try to fuse `x = x + imm`, `x = x - imm`, or `x = x + y` for uncaptured locals."""
+        match value:
+            case Expr.Binary(op, left, right, op_line):
+                match left:
+                    case Expr.Ident(_, _):
+                        left_target = self.ident_targets[self.ident_cursor]
+                        left_slot = self.local_slot_of(left_target, current_fn)
+                        if left_slot < 0:
+                            return False
+                        match right:
+                            case Expr.IntLit(imm, _):
+                                dst_target = self.ident_targets[self.ident_cursor + 1]
+                                if dst_target == left_target:
+                                    if op == BinOp.Add:
+                                        self.ident_cursor += 2
+                                        _ = proto.emit(Op.IncLocal, left_slot, imm, op_line)
+                                        return True
+                                    if op == BinOp.Sub and imm != I64_MIN:
+                                        self.ident_cursor += 2
+                                        _ = proto.emit(Op.IncLocal, left_slot, -imm, op_line)
+                                        return True
+                            case Expr.Ident(_, _):
+                                if op == BinOp.Add:
+                                    right_target = self.ident_targets[self.ident_cursor + 1]
+                                    right_slot = self.local_slot_of(right_target, current_fn)
+                                    dst_target = self.ident_targets[self.ident_cursor + 2]
+                                    if right_slot >= 0 and dst_target == left_target:
+                                        self.ident_cursor += 3
+                                        _ = proto.emit(
+                                            Op.AddLocalToLocal,
+                                            left_slot,
+                                            right_slot,
+                                            op_line,
+                                        )
+                                        return True
+                            case _:
+                                pass
+                    case _:
+                        pass
+            case _:
+                pass
+        return False
+
+    def emit_stmt(
+        mutable self,
+        stmt: Stmt,
+        mutable proto: FuncProto,
+        mutable fn_stack: list[int],
+    ):
+        current_fn = fn_stack[-1]
+        match stmt:
+            case Stmt.Let(_, value, line):
+                bid = self.decl_binding_ids[self.decl_cursor]
+                self.decl_cursor += 1
+                self.emit_expr(value, proto, fn_stack)
+                b = self.bindings[bid]
+                if b.is_captured:
+                    _ = proto.emit(Op.DeclCell, b.slot, 0, line)
+                else:
+                    _ = proto.emit(Op.StoreLocal, b.slot, 0, line)
+            case Stmt.Assign(name, value, line):
+                if self.try_emit_fast_assign(value, line, proto, current_fn):
+                    return
+                self.emit_expr(value, proto, fn_stack)
+                target = self.ident_targets[self.ident_cursor]
+                self.ident_cursor += 1
+                if target >= 0:
+                    b = self.bindings[target]
+                    if b.owner_fn == current_fn:
+                        if b.is_captured:
+                            name_idx = self.add_str(name)
+                            _ = proto.emit(Op.AssignCell, b.slot, name_idx, line)
+                        else:
+                            _ = proto.emit(Op.StoreLocal, b.slot, 0, line)
+                    else:
+                        up_idx = self.ensure_upvalue(fn_stack, target)
+                        name_idx = self.add_str(name)
+                        _ = proto.emit(Op.AssignUpval, up_idx, name_idx, line)
+                elif target == -999:
+                    name_idx = self.add_str(name)
+                    _ = proto.emit(Op.UnboundErr, name_idx, 0, line)
+                else:
+                    builtin_id = -(target + 1)
+                    _ = proto.emit(Op.AssignBuiltin, builtin_id, 0, line)
+            case Stmt.IndexAssign(target, index, value, line):
+                self.emit_expr(target, proto, fn_stack)
+                self.emit_expr(index, proto, fn_stack)
+                self.emit_expr(value, proto, fn_stack)
+                _ = proto.emit(Op.IndexSet, 0, 0, line)
+            case Stmt.FnDecl(_, _, body, line):
+                bid = self.decl_binding_ids[self.decl_cursor]
+                self.decl_cursor += 1
+                child_fid = self.emit_function(body, fn_stack, line)
+                _ = proto.emit(Op.MakeClosure, child_fid, 0, line)
+                b = self.bindings[bid]
+                if b.is_captured:
+                    _ = proto.emit(Op.DeclCell, b.slot, 0, line)
+                else:
+                    _ = proto.emit(Op.StoreLocal, b.slot, 0, line)
+            case Stmt.If(branches, else_body, _):
+                end_jumps: list[int] = []
+                for br in branches:
+                    self.emit_expr(br.cond, proto, fn_stack)
+                    jfalse = proto.emit(Op.JumpIfFalse, 0, 0, br.line)
+                    self.emit_block(br.body, proto, fn_stack)
+                    end_jumps.append(proto.emit(Op.Jump, 0, 0, br.line))
+                    proto.arg1[jfalse] = len(proto.ops)
+                if else_body is not None:
+                    self.emit_block(else_body, proto, fn_stack)
+                end_ip = len(proto.ops)
+                for j in end_jumps:
+                    proto.arg1[j] = end_ip
+            case Stmt.While(cond, body, line):
+                loop_start = len(proto.ops)
+                self.emit_expr(cond, proto, fn_stack)
+                jexit = proto.emit(Op.JumpIfFalse, 0, 0, line)
+                self.emit_block(body, proto, fn_stack)
+                _ = proto.emit(Op.Jump, loop_start, 0, line)
+                proto.arg1[jexit] = len(proto.ops)
+            case Stmt.Return(val, line):
+                if val is not None:
+                    self.emit_expr(val, proto, fn_stack)
+                else:
+                    _ = proto.emit(Op.LoadNull, 0, 0, line)
+                _ = proto.emit(Op.Return, 0, 0, line)
+            case Stmt.ExprStmt(expr, line):
+                self.emit_expr(expr, proto, fn_stack)
+                _ = proto.emit(Op.Pop, 0, 0, line)
+
+    def emit_function(
+        mutable self,
+        body: list[Stmt],
+        mutable fn_stack: list[int],
+        line: int,
+    ) -> int:
+        fid = self.fn_cursor
+        self.fn_cursor += 1
+        info = self.fns[fid]
+        proto = self.protos[fid]
+
+        for bid in info.param_binding_ids:
+            b = self.bindings[bid]
+            if b.is_captured:
+                _ = proto.emit(Op.BoxParam, b.param_idx, b.slot, line)
+
+        fn_stack.append(fid)
+        self.emit_block(body, proto, fn_stack)
+        _ = fn_stack.pop()
+
+        _ = proto.emit(Op.LoadNull, 0, 0, line)
+        _ = proto.emit(Op.Return, 0, 0, line)
+        proto.captures = info.captures
+        return fid
+
+    def try_emit_fast_binary(
+        mutable self,
+        op: BinOp,
+        left: Expr,
+        right: Expr,
+        line: int,
+        mutable proto: FuncProto,
+        current_fn: int,
+    ) -> bool:
+        """Fuse common local-int and local-local binary expressions into single super-instructions."""
+        match left:
+            case Expr.Ident(_, _):
+                left_target = self.ident_targets[self.ident_cursor]
+                left_slot = self.local_slot_of(left_target, current_fn)
+                if left_slot < 0:
+                    return False
+                match right:
+                    case Expr.IntLit(imm, _):
+                        if op == BinOp.Add:
+                            self.ident_cursor += 1
+                            _ = proto.emit(Op.AddLocalInt, left_slot, imm, line)
+                            return True
+                        if op == BinOp.Sub and imm != I64_MIN:
+                            self.ident_cursor += 1
+                            _ = proto.emit(Op.AddLocalInt, left_slot, -imm, line)
+                            return True
+                        if op == BinOp.Lt:
+                            self.ident_cursor += 1
+                            _ = proto.emit(Op.LtLocalInt, left_slot, imm, line)
+                            return True
+                        if op == BinOp.Le:
+                            self.ident_cursor += 1
+                            _ = proto.emit(Op.LeLocalInt, left_slot, imm, line)
+                            return True
+                    case Expr.Ident(_, _):
+                        if op == BinOp.Lt or op == BinOp.Le:
+                            right_target = self.ident_targets[self.ident_cursor + 1]
+                            right_slot = self.local_slot_of(right_target, current_fn)
+                            if right_slot >= 0:
+                                self.ident_cursor += 2
+                                _ = proto.emit(
+                                    Op.LtLocalLocal if op == BinOp.Lt else Op.LeLocalLocal,
+                                    left_slot,
+                                    right_slot,
+                                    line,
+                                )
+                                return True
+                    case _:
+                        pass
+            case _:
+                pass
+        return False
+
+    def emit_expr(
+        mutable self,
+        expr: Expr,
+        mutable proto: FuncProto,
+        mutable fn_stack: list[int],
+    ):
+        current_fn = fn_stack[-1]
+        match expr:
+            case Expr.IntLit(val, line):
+                _ = proto.emit(Op.LoadInt, val, 0, line)
+            case Expr.StrLit(val, line):
+                idx = self.add_str(val)
+                _ = proto.emit(Op.LoadStr, idx, 0, line)
+            case Expr.BoolLit(val, line):
+                _ = proto.emit(Op.LoadTrue if val else Op.LoadFalse, 0, 0, line)
+            case Expr.NullLit(line):
+                _ = proto.emit(Op.LoadNull, 0, 0, line)
+            case Expr.Ident(name, line):
+                target = self.ident_targets[self.ident_cursor]
+                self.ident_cursor += 1
+                if target >= 0:
+                    b = self.bindings[target]
+                    if b.owner_fn == current_fn:
+                        if b.is_captured:
+                            name_idx = self.add_str(name)
+                            _ = proto.emit(Op.LoadCell, b.slot, name_idx, line)
+                        else:
+                            _ = proto.emit(Op.LoadLocal, b.slot, 0, line)
+                    else:
+                        up_idx = self.ensure_upvalue(fn_stack, target)
+                        name_idx = self.add_str(name)
+                        _ = proto.emit(Op.LoadUpval, up_idx, name_idx, line)
+                elif target == -999:
+                    name_idx = self.add_str(name)
+                    _ = proto.emit(Op.UnboundErr, name_idx, 0, line)
+                else:
+                    builtin_id = -(target + 1)
+                    _ = proto.emit(Op.LoadBuiltin, builtin_id, 0, line)
+            case Expr.ListLit(items, line):
+                for item in items:
+                    self.emit_expr(item, proto, fn_stack)
+                _ = proto.emit(Op.MakeList, len(items), 0, line)
+            case Expr.Unary(op, operand, line):
+                self.emit_expr(operand, proto, fn_stack)
+                match op:
+                    case UnaryOp.Neg:
+                        _ = proto.emit(Op.Neg, 0, 0, line)
+                    case UnaryOp.Not:
+                        _ = proto.emit(Op.Not, 0, 0, line)
+            case Expr.Binary(op, left, right, line):
+                match op:
+                    case BinOp.And:
+                        self.emit_expr(left, proto, fn_stack)
+                        jshort = proto.emit(Op.AndShort, 0, 0, line)
+                        self.emit_expr(right, proto, fn_stack)
+                        _ = proto.emit(Op.AssertBool, 0, 0, line)
+                        proto.arg1[jshort] = len(proto.ops)
+                    case BinOp.Or:
+                        self.emit_expr(left, proto, fn_stack)
+                        jshort = proto.emit(Op.OrShort, 0, 0, line)
+                        self.emit_expr(right, proto, fn_stack)
+                        _ = proto.emit(Op.AssertBool, 0, 0, line)
+                        proto.arg1[jshort] = len(proto.ops)
+                    case _:
+                        if self.try_emit_fast_binary(op, left, right, line, proto, current_fn):
+                            return
+                        self.emit_expr(left, proto, fn_stack)
+                        self.emit_expr(right, proto, fn_stack)
+                        opcode = match op:
+                            case BinOp.Add: Op.Add
+                            case BinOp.Sub: Op.Sub
+                            case BinOp.Mul: Op.Mul
+                            case BinOp.Div: Op.Div
+                            case BinOp.Mod: Op.Mod
+                            case BinOp.Eq: Op.Eq
+                            case BinOp.Ne: Op.Ne
+                            case BinOp.Lt: Op.Lt
+                            case BinOp.Le: Op.Le
+                            case BinOp.Gt: Op.Gt
+                            case BinOp.Ge: Op.Ge
+                            case BinOp.And: Op.AndShort
+                            case BinOp.Or: Op.OrShort
+                        _ = proto.emit(opcode, 0, 0, line)
+            case Expr.Call(callee, args, line):
+                fast_builtin = -1
+                fast_self = False
+                match callee:
+                    case Expr.Ident(_, _):
+                        peek_target = self.ident_targets[self.ident_cursor]
+                        if peek_target < 0 and peek_target != -999:
+                            bid = -(peek_target + 1)
+                            if not self.builtin_mutated[bid]:
+                                fast_builtin = bid
+                        elif peek_target >= 0:
+                            cur_info = self.fns[current_fn]
+                            if (
+                                cur_info.decl_binding_id == peek_target
+                                and not self.bindings[peek_target].is_reassigned
+                                and len(args) == cur_info.arity
+                            ):
+                                fast_self = True
+                    case _:
+                        pass
+                if fast_builtin >= 0:
+                    self.ident_cursor += 1
+                    for arg in args:
+                        self.emit_expr(arg, proto, fn_stack)
+                    _ = proto.emit(Op.CallBuiltin, fast_builtin, len(args), line)
+                elif fast_self:
+                    self.ident_cursor += 1
+                    for arg in args:
+                        self.emit_expr(arg, proto, fn_stack)
+                    _ = proto.emit(Op.CallSelf, current_fn, len(args), line)
+                else:
+                    self.emit_expr(callee, proto, fn_stack)
+                    for arg in args:
+                        self.emit_expr(arg, proto, fn_stack)
+                    _ = proto.emit(Op.Call, len(args), 0, line)
+            case Expr.Index(target, index, line):
+                self.emit_expr(target, proto, fn_stack)
+                self.emit_expr(index, proto, fn_stack)
+                _ = proto.emit(Op.IndexGet, 0, 0, line)
+            case Expr.FnExpr(_, body, line):
+                child_fid = self.emit_function(body, fn_stack, line)
+                _ = proto.emit(Op.MakeClosure, child_fid, 0, line)
+
+
+def is_jump_op(op: Op) -> bool:
+    match op:
+        case Op.Jump | Op.JumpIfFalse | Op.AndShort | Op.OrShort:
+            return True
+        case _:
+            return False
+
+
+def compile_program(stmts: own list[Stmt]) -> CompiledProgram raise PebbleError:
+    compiler = Compiler()
+    compiler.builtin_mutated = [False] * NUM_BUILTINS
+
+    # Pass 1: scope analysis & capture detection
+    main_fid = compiler.new_fn("<main>", [], -1)
+    scopes: list[BlockScope] = []
+    compiler.analyze_block(stmts, scopes, main_fid, None) or raise
+
+    # Assign stack / cell slots for every function
+    compiler.assign_slots()
+
+    for info in compiler.fns:
+        compiler.protos.append(FuncProto(info.name, info.arity, info.num_locals, info.num_cells))
+
+    # Pass 2: bytecode emission
+    compiler.fn_cursor = 1
+    main_proto = compiler.protos[0]
+    fn_stack: list[int] = [0]
+    compiler.emit_block(stmts, main_proto, fn_stack)
+    _ = main_proto.emit(Op.LoadNull, 0, 0, 1)
+    _ = main_proto.emit(Op.Return, 0, 0, 1)
+
+    # Flatten all functions into single contiguous instruction arrays for zero-overhead dispatch
+    all_ops: list[Op] = []
+    all_arg1: list[int] = []
+    all_arg2: list[int] = []
+    all_lines: list[int] = []
+    proto_entry: list[int] = []
+    proto_arity: list[int] = []
+    proto_num_locals: list[int] = []
+    proto_num_cells: list[int] = []
+    proto_captures: list[list[CaptureSpec]] = []
+
+    for proto in compiler.protos:
+        base_ip = len(all_ops)
+        proto_entry.append(base_ip)
+        proto_arity.append(proto.arity)
+        proto_num_locals.append(proto.num_locals)
+        proto_num_cells.append(proto.num_cells)
+        proto_captures.append(proto.captures)
+        for i in range(len(proto.ops)):
+            op = proto.ops[i]
+            a1 = proto.arg1[i]
+            if is_jump_op(op):
+                a1 = a1 + base_ip
+            all_ops.append(op)
+            all_arg1.append(a1)
+            all_arg2.append(proto.arg2[i])
+            all_lines.append(proto.lines[i])
+
+    return CompiledProgram(
+        all_ops,
+        all_arg1,
+        all_arg2,
+        all_lines,
+        compiler.str_consts,
+        proto_entry,
+        proto_arity,
+        proto_num_locals,
+        proto_num_cells,
+        proto_captures,
+    )

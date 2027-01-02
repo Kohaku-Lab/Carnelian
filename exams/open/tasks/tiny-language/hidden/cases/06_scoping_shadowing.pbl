@@ -1,0 +1,12 @@
+let x = 10
+let y = 100
+if true {
+    let x = 20
+    y = y + x
+    if true {
+        let x = 30
+        print(x, y)
+    }
+    print(x, y)
+}
+print(x, y)

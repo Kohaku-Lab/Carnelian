@@ -1,0 +1,4 @@
+# Example runtime error (expected non-zero exit and "line 4" on stderr)
+let xs = [10, 20]
+let idx = 5
+print(xs[idx])

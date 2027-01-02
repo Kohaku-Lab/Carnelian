@@ -1,0 +1,7 @@
+TREE /
+FIND / a
+MKDIR /box
+CREATE /box/empty.bin 0
+TREE /
+MV /box/empty.bin /
+TREE /

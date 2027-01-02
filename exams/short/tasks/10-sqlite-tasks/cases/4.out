@@ -1,0 +1,14 @@
+ERROR line 2: duplicate project api
+ERROR line 3: invalid priority 0
+ERROR line 4: invalid priority 6
+ERROR line 5: invalid priority high
+ERROR line 6: unknown project ghost
+ERROR line 8: duplicate task T-5
+ERROR line 9: invalid status archived
+ERROR line 10: unknown task T-99
+ERROR line 11: unknown task T-99
+BATCH ROLLBACK line 14: invalid batch command LIST
+LIST api:
+  T-5 [P2] (open) alice: Valid task
+SUMMARY:
+  api: open=1 in_progress=0 done=0 total=1

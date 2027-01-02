@@ -1,0 +1,259 @@
+"""JSON sales report validator and summarizer."""
+
+from std.io import read_stdin
+from std.json import Json, JsonError, parse
+from std.math import isfinite
+
+
+enum OrderStatus:
+    Paid
+    Refunded
+    Cancelled
+
+
+class Order:
+    id: str
+    region: str
+    category: str
+    unit_price: float
+    quantity: int
+    status: OrderStatus
+
+    def total(self) -> float:
+        return self.unit_price * self.quantity
+
+
+class GroupStats:
+    orders: int = 0
+    units: int = 0
+    revenue: float = 0.0
+
+    def add(mutable self, units: int, revenue: float):
+        self.orders += 1
+        self.units += units
+        self.revenue += revenue
+
+
+def as_nonempty_str(value: Json | None) -> str | None:
+    if value is None:
+        return None
+    match value:
+        case Json.Text(text):
+            if text.strip() == "":
+                return None
+            return text
+        case Json.Null | Json.Bool(_) | Json.Int(_) | Json.Float(_) | Json.List(_) | Json.Object(_):
+            return None
+
+
+def as_valid_price(value: Json | None) -> float | None:
+    if value is None:
+        return None
+    match value:
+        case Json.Int(n):
+            if n < 0:
+                return None
+            return float(n)
+        case Json.Float(f):
+            if not isfinite(f) or f < 0.0:
+                return None
+            return f
+        case Json.Null | Json.Bool(_) | Json.Text(_) | Json.List(_) | Json.Object(_):
+            return None
+
+
+def as_valid_quantity(value: Json | None) -> int | None:
+    if value is None:
+        return None
+    match value:
+        case Json.Int(n):
+            if n < 1:
+                return None
+            return n
+        case Json.Float(_) | Json.Null | Json.Bool(_) | Json.Text(_) | Json.List(_) | Json.Object(_):
+            return None
+
+
+def as_valid_status(value: Json | None) -> OrderStatus | None:
+    if value is None:
+        return None
+    match value:
+        case Json.Text(text):
+            match text:
+                case "paid":
+                    return OrderStatus.Paid
+                case "refunded":
+                    return OrderStatus.Refunded
+                case "cancelled":
+                    return OrderStatus.Cancelled
+                case _:
+                    return None
+        case Json.Null | Json.Bool(_) | Json.Int(_) | Json.Float(_) | Json.List(_) | Json.Object(_):
+            return None
+
+
+def validate_single_order(
+    idx: int,
+    fields: dict[str, Json],
+    mutable seen_ids: set[str],
+    mutable errors: list[str],
+) -> Order | None:
+    order_id = as_nonempty_str(fields.get("id"))
+    id_ok = False
+    if order_id is None:
+        errors.append(f"ERROR order {idx}: invalid id")
+    elif order_id in seen_ids:
+        errors.append(f"ERROR order {idx}: duplicate id {order_id}")
+    else:
+        seen_ids.add(order_id)
+        id_ok = True
+
+    region = as_nonempty_str(fields.get("region"))
+    if region is None:
+        errors.append(f"ERROR order {idx}: invalid region")
+
+    category = as_nonempty_str(fields.get("category"))
+    if category is None:
+        errors.append(f"ERROR order {idx}: invalid category")
+
+    unit_price = as_valid_price(fields.get("unit_price"))
+    if unit_price is None:
+        errors.append(f"ERROR order {idx}: invalid unit_price")
+
+    quantity = as_valid_quantity(fields.get("quantity"))
+    if quantity is None:
+        errors.append(f"ERROR order {idx}: invalid quantity")
+
+    status = as_valid_status(fields.get("status"))
+    if status is None:
+        errors.append(f"ERROR order {idx}: invalid status")
+
+    if not id_ok or order_id is None:
+        return None
+    if region is None:
+        return None
+    if category is None:
+        return None
+    if unit_price is None:
+        return None
+    if quantity is None:
+        return None
+    if status is None:
+        return None
+    return Order(order_id, region, category, unit_price, quantity, status)
+
+
+def validate_orders(raw_orders: list[Json]) -> tuple[list[Order], list[str]]:
+    orders: list[Order] = []
+    errors: list[str] = []
+    seen_ids: set[str] = set()
+
+    for idx, elem in enumerate(raw_orders):
+        match elem:
+            case Json.Object(fields):
+                order = validate_single_order(idx, fields, seen_ids, errors)
+                if order is not None:
+                    orders.append(order)
+            case Json.Null | Json.Bool(_) | Json.Int(_) | Json.Float(_) | Json.Text(_) | Json.List(_):
+                errors.append(f"ERROR order {idx}: must be an object")
+
+    return (orders, errors)
+
+
+def print_report(currency: str, orders: list[Order]):
+    paid_count = 0
+    refunded_count = 0
+    cancelled_count = 0
+    gross = 0.0
+    refunded = 0.0
+    by_region: dict[str, GroupStats] = {}
+    by_category: dict[str, GroupStats] = {}
+
+    for order in orders:
+        amount = order.total()
+        match order.status:
+            case OrderStatus.Paid:
+                paid_count += 1
+                gross += amount
+                reg_stats = by_region.get(order.region)
+                if reg_stats is None:
+                    new_reg = GroupStats()
+                    new_reg.add(order.quantity, amount)
+                    by_region[order.region] = new_reg
+                else:
+                    reg_stats.add(order.quantity, amount)
+
+                cat_stats = by_category.get(order.category)
+                if cat_stats is None:
+                    new_cat = GroupStats()
+                    new_cat.add(order.quantity, amount)
+                    by_category[order.category] = new_cat
+                else:
+                    cat_stats.add(order.quantity, amount)
+            case OrderStatus.Refunded:
+                refunded_count += 1
+                refunded += amount
+            case OrderStatus.Cancelled:
+                cancelled_count += 1
+
+    net = gross - refunded
+    print(
+        f"TOTAL ORDERS: {len(orders)} (paid={paid_count}, refunded={refunded_count}, cancelled={cancelled_count})"
+    )
+    print(f"GROSS REVENUE: {currency} {gross:.2f}")
+    print(f"REFUNDED: {currency} {refunded:.2f}")
+    print(f"NET REVENUE: {currency} {net:.2f}")
+
+    print("BY REGION")
+    if not by_region:
+        print("  (none)")
+    else:
+        for region, stats in sorted(by_region.items(), key=lambda entry: entry[0]):
+            avg = stats.revenue / float(stats.orders)
+            print(
+                f"  {region}: orders={stats.orders} units={stats.units} revenue={currency} {stats.revenue:.2f} avg={currency} {avg:.2f}"
+            )
+
+    print("BY CATEGORY")
+    if not by_category:
+        print("  (none)")
+    else:
+        for category, stats in sorted(
+            by_category.items(), key=lambda entry: (-entry[1].revenue, entry[0])
+        ):
+            share = (stats.revenue / gross) * 100.0 if gross > 0.0 else 0.0
+            print(
+                f"  {category}: orders={stats.orders} units={stats.units} revenue={currency} {stats.revenue:.2f} share={share:.2f}%"
+            )
+
+
+def main() raise IoError:
+    text = read_stdin() or raise
+    try:
+        doc = parse(text)
+    except JsonError:
+        print("ERROR: invalid json")
+        return
+
+    match doc:
+        case Json.Object(root):
+            currency = as_nonempty_str(root.get("currency"))
+            if currency is None:
+                print("ERROR: invalid field currency")
+                return
+            orders_val = root.get("orders")
+            if orders_val is None:
+                print("ERROR: invalid field orders")
+                return
+            match orders_val:
+                case Json.List(raw_orders):
+                    orders, errors = validate_orders(raw_orders)
+                    if errors:
+                        for err in errors:
+                            print(err)
+                        return
+                    print_report(currency, orders)
+                case Json.Null | Json.Bool(_) | Json.Int(_) | Json.Float(_) | Json.Text(_) | Json.Object(_):
+                    print("ERROR: invalid field orders")
+        case Json.Null | Json.Bool(_) | Json.Int(_) | Json.Float(_) | Json.Text(_) | Json.List(_):
+            print("ERROR: root must be an object")

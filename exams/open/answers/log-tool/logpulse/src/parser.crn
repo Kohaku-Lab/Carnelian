@@ -1,0 +1,352 @@
+"""RFC3339 timestamp parser, log line parser, and message escaping helpers."""
+
+from std.datetime import Date, DateTime
+from .types import Level, LogRecord, parse_level
+
+EPOCH_ORDINAL = 719163  # Date(1970, 1, 1).to_ordinal()
+
+
+def _is_ascii_digit_byte(b: int) -> bool:
+    return 48 <= b <= 57
+
+
+def _is_ascii_digit(ch: str) -> bool:
+    return "0" <= ch <= "9"
+
+
+def _is_ascii_lower(ch: str) -> bool:
+    return "a" <= ch <= "z"
+
+
+def _is_ascii_upper(ch: str) -> bool:
+    return "A" <= ch <= "Z"
+
+
+def _parse_uint_bytes(raw: bytes, start: int, end: int) -> int | None:
+    if start >= end:
+        return None
+    val = 0
+    for i in range(start, end):
+        b = raw[i]
+        if not _is_ascii_digit_byte(b):
+            return None
+        val = val * 10 + (b - 48)
+    return val
+
+
+def _parse_uint_str(text: str) -> int | None:
+    if not text:
+        return None
+    for ch in text:
+        if not _is_ascii_digit(ch):
+            return None
+    return int(text) fallback None
+
+
+def _days_in_month(year: int, month: int) -> int:
+    if month in [1, 3, 5, 7, 8, 10, 12]:
+        return 31
+    if month in [4, 6, 9, 11]:
+        return 30
+    is_leap = (year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)
+    return 29 if is_leap else 28
+
+
+def parse_rfc3339(text: str) -> tuple[int, str] | None:
+    """Parse strict RFC3339/ISO-8601 timestamp with mandatory TZ.
+
+    Truncates fractional seconds to 3 digits and normalizes to UTC
+    `YYYY-MM-DDTHH:MM:SS.mmmZ`, returning `(utc_epoch_ms, normalized_str)`.
+    """
+    raw = text.encode()
+    n = len(raw)
+    if n < 20:
+        return None
+    # '-' == 45, 'T' == 84, 't' == 116, ':' == 58
+    if raw[4] != 45 or raw[7] != 45:
+        return None
+    if raw[10] != 84 and raw[10] != 116:
+        return None
+    if raw[13] != 58 or raw[16] != 58:
+        return None
+
+    year = _parse_uint_bytes(raw, 0, 4)
+    month = _parse_uint_bytes(raw, 5, 7)
+    day = _parse_uint_bytes(raw, 8, 10)
+    hour = _parse_uint_bytes(raw, 11, 13)
+    minute = _parse_uint_bytes(raw, 14, 16)
+    second = _parse_uint_bytes(raw, 17, 19)
+    if (
+        year is None
+        or month is None
+        or day is None
+        or hour is None
+        or minute is None
+        or second is None
+    ):
+        return None
+
+    if year < 1 or year > 9999:
+        return None
+    if month < 1 or month > 12:
+        return None
+    if day < 1 or day > _days_in_month(year, month):
+        return None
+    if hour > 23 or minute > 59 or second > 59:
+        return None
+
+    idx = 19
+    ms = 0
+    # '.' == 46
+    if idx < n and raw[idx] == 46:
+        idx += 1
+        frac_start = idx
+        while idx < n and _is_ascii_digit_byte(raw[idx]):
+            digit_pos = idx - frac_start
+            d = raw[idx] - 48
+            if digit_pos == 0:
+                ms += d * 100
+            elif digit_pos == 1:
+                ms += d * 10
+            elif digit_pos == 2:
+                ms += d
+            idx += 1
+        if idx == frac_start:
+            return None
+
+    if idx >= n:
+        return None
+
+    tz_b = raw[idx]
+    offset_minutes = 0
+    # 'Z' == 90, 'z' == 122, '+' == 43, '-' == 45
+    if tz_b == 90 or tz_b == 122:
+        if idx + 1 != n:
+            return None
+        offset_minutes = 0
+    elif tz_b == 43 or tz_b == 45:
+        if idx + 6 != n:
+            return None
+        if raw[idx + 3] != 58:
+            return None
+        tz_h = _parse_uint_bytes(raw, idx + 1, idx + 3)
+        tz_m = _parse_uint_bytes(raw, idx + 4, idx + 6)
+        if tz_h is None or tz_m is None:
+            return None
+        if tz_h > 23 or tz_m > 59:
+            return None
+        offset_minutes = tz_h * 60 + tz_m
+        if tz_b == 45:
+            offset_minutes = -offset_minutes
+    else:
+        return None
+
+    # Guard year 0001 / 9999 underflow/overflow when shifting to UTC.
+    if year == 1 and month == 1 and day == 1 and offset_minutes > 0:
+        if hour * 60 + minute < offset_minutes:
+            return None
+    if year == 9999 and month == 12 and day == 31 and offset_minutes < 0:
+        if (23 - hour) * 60 + (59 - minute) < -offset_minutes:
+            return None
+
+    dt = DateTime(year, month, day, hour, minute, second, 0, offset_minutes)
+    utc = dt.to_offset(0)
+    days = utc.date().to_ordinal() - EPOCH_ORDINAL
+    ts_sec = days * 86400 + utc.hour * 3600 + utc.minute * 60 + utc.second
+    ts_ms = ts_sec * 1000 + ms
+    ts_str = (
+        f"{utc.year:04d}-{utc.month:02d}-{utc.day:02d}"
+        f"T{utc.hour:02d}:{utc.minute:02d}:{utc.second:02d}.{ms:03d}Z"
+    )
+    return (ts_ms, ts_str)
+
+
+def _is_valid_service(text: str) -> bool:
+    if not text:
+        return False
+    first = True
+    for ch in text:
+        if first:
+            if not (_is_ascii_lower(ch) or _is_ascii_digit(ch)):
+                return False
+            first = False
+        else:
+            if not (_is_ascii_lower(ch) or _is_ascii_digit(ch) or ch == "_" or ch == "-"):
+                return False
+    return True
+
+
+def _is_valid_req(text: str) -> bool:
+    if not text:
+        return False
+    for ch in text:
+        if not (
+            _is_ascii_lower(ch)
+            or _is_ascii_upper(ch)
+            or _is_ascii_digit(ch)
+            or ch == "_"
+            or ch == "-"
+        ):
+            return False
+    return True
+
+
+def _is_valid_user(text: str) -> bool:
+    if not text:
+        return False
+    for ch in text:
+        if ch.isspace():
+            return False
+    return True
+
+
+def _unescape_msg(raw_msg_field: str) -> str | None:
+    if not raw_msg_field.startswith('msg="'):
+        return None
+    if "\\" not in raw_msg_field:
+        if (
+            len(raw_msg_field) >= 6
+            and raw_msg_field.endswith('"')
+            and raw_msg_field.count('"') == 2
+        ):
+            return raw_msg_field[5:-1]
+        return None
+
+    chars = list(raw_msg_field)
+    n = len(chars)
+    if n < 6:
+        return None
+    out: list[str] = []
+    i = 5
+    while i < n:
+        ch = chars[i]
+        if ch == "\\":
+            if i + 1 >= n:
+                return None
+            nxt = chars[i + 1]
+            if nxt == '"' or nxt == "\\":
+                out.append(nxt)
+                i += 2
+            else:
+                return None
+        elif ch == '"':
+            if i != n - 1:
+                return None
+            return "".join(out)
+        else:
+            out.append(ch)
+            i += 1
+    return None
+
+
+def escape_msg(msg: str) -> str:
+    """Escape `\\` and `\"` for log/text output inside double quotes."""
+    return msg.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def parse_log_line(line: str, line_num: int, file_index: int) -> LogRecord | None:
+    """Parse a single decoded log line, or return None if malformed."""
+    parts = line.split(" ", 7)
+    if len(parts) != 8:
+        return None
+
+    ts_tok = parts[0]
+    level_tok = parts[1]
+    service_tok = parts[2]
+    req_tok = parts[3]
+    user_tok = parts[4]
+    status_tok = parts[5]
+    latency_tok = parts[6]
+    msg_tok = parts[7]
+
+    ts_parsed = parse_rfc3339(ts_tok)
+    if ts_parsed is None:
+        return None
+    ts_ms, ts_str = ts_parsed
+
+    if len(level_tok) < 3 or not level_tok.startswith("[") or not level_tok.endswith("]"):
+        return None
+    level = parse_level(level_tok[1:-1])
+    if level is None:
+        return None
+
+    if not _is_valid_service(service_tok):
+        return None
+
+    if not req_tok.startswith("req="):
+        return None
+    req = req_tok[4:]
+    if not _is_valid_req(req):
+        return None
+
+    if not user_tok.startswith("user="):
+        return None
+    user = user_tok[5:]
+    if not _is_valid_user(user):
+        return None
+
+    if not status_tok.startswith("status="):
+        return None
+    status = _parse_uint_str(status_tok[7:])
+    if status is None or status < 100 or status > 599:
+        return None
+
+    if not latency_tok.startswith("latency=") or not latency_tok.endswith("ms"):
+        return None
+    latency_str = latency_tok[8:-2]
+    latency_ms = _parse_uint_str(latency_str)
+    if latency_ms is None or latency_ms < 0 or latency_ms > 3600000:
+        return None
+
+    msg = _unescape_msg(msg_tok)
+    if msg is None:
+        return None
+
+    return LogRecord(
+        ts_ms=ts_ms,
+        ts_str=ts_str,
+        level=level,
+        service=service_tok,
+        req=req,
+        user=user,
+        status=status,
+        latency_ms=latency_ms,
+        msg=msg,
+        source_line=line_num,
+        file_index=file_index,
+    )
+
+
+def test_parser():
+    assert Date(1970, 1, 1).to_ordinal() == EPOCH_ORDINAL
+    a = parse_rfc3339("2026-03-15T16:10:05.5+08:00")
+    assert a is not None
+    assert a[1] == "2026-03-15T08:10:05.500Z"
+
+    b = parse_rfc3339("2026-03-15T08:45:10.123999Z")
+    assert b is not None
+    assert b[1] == "2026-03-15T08:45:10.123Z"
+
+    assert parse_rfc3339("2026-02-30T10:00:00Z") is None
+    assert parse_rfc3339("2026-03-15T10:00:00+24:00") is None
+    assert parse_rfc3339("2026-03-15T10:00:00") is None
+
+    line = (
+        "2026-03-15T08:10:00Z [ERROR] billing req=r01 user=bob "
+        'status=503 latency=120ms msg="upstream \\"stripe\\" a\\\\b"'
+    )
+    rec = parse_log_line(line, 1, 0)
+    assert rec is not None
+    assert rec.level == Level.Error
+    assert rec.msg == 'upstream "stripe" a\\b'
+    assert escape_msg(rec.msg) == 'upstream \\"stripe\\" a\\\\b'
+
+    assert parse_log_line(line + " ", 2, 0) is None
+    assert (
+        parse_log_line(
+            '2026-03-15T08:10:00Z [INFO] auth req=r1 user=u status=200 latency=1ms msg="bad\\n"',
+            3,
+            0,
+        )
+        is None
+    )
