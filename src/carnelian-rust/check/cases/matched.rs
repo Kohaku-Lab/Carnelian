@@ -111,7 +111,7 @@ impl Checker {
         start: &State,
         span: Span,
     ) -> (Arm, Option<State>, bool) {
-        let (mut made, mut is_wrong) = ((Case::Any, None), false);
+        let (mut made, mut is_wrong) = ((Case::Invalid, None), false);
         let is_past_none = covers_none(before);
 
         let (body, end) = self.way(start, |checker| {

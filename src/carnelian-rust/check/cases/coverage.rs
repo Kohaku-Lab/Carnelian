@@ -61,11 +61,17 @@ pub fn is_reached(before: Vec<&Case>, case: &Case, ty: &Type, variants: &Variant
 
     let mut rows: Vec<Row> = before.into_iter().map(|case| vec![case]).collect();
     sides.into_iter().all(|side| {
-        let is_new =
-            missing(rows.clone(), vec![side], std::slice::from_ref(ty), variants).is_some();
+        let is_new = unknown(side)
+            || missing(rows.clone(), vec![side], std::slice::from_ref(ty), variants).is_some();
         rows.push(vec![side]);
         is_new
     })
+}
+
+/// A comparison with no known result can neither prove coverage nor be diagnosed as redundant.
+fn unknown(case: &Case) -> bool {
+    matches!(case, Case::Compared { key: None, .. } | Case::Invalid)
+        || case.children().into_iter().any(unknown)
 }
 
 /// Values of these types, one for each, that `want` takes and no row does.
@@ -190,6 +196,7 @@ fn each_side<'a>(case: &'a Case, see: &mut impl FnMut(&'a Case)) {
 /// A number or a text of a case, as it is written.
 fn written(case: &Case) -> Option<String> {
     match case {
+        Case::Compared { key, .. } => key.clone(),
         Case::Int(number) => Some(number.to_string()),
         Case::Float(number) => Some(format!("{:?}", number + 0.0)),
         Case::Text(text) => Some(format!("{text:?}")),

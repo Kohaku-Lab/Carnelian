@@ -42,6 +42,6 @@ impl Checker {
             }
         }
 
-        Case::Any
+        Case::Invalid
     }
 }

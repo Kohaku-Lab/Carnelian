@@ -196,13 +196,20 @@ impl Checker {
 
     /// A value that is written out.
     fn written_case(&mut self, value: &tree::Expr, ty: &Type) -> Case {
-        let made = self.expected(value, ty, |given| {
-            format!("this case is for {given}, and the value is {ty}")
-        });
-        match written(&made) {
-            Some(case) => case,
-            None => Case::Any,
-        }
+        // A floating literal is the right operand of equality, not a write into the subject.
+        let float = match &value.kind {
+            tree::ExprKind::Unary(_, inner) => matches!(inner.kind, tree::ExprKind::Float(_)),
+            kind => matches!(kind, tree::ExprKind::Float(_)),
+        };
+
+        let made = if float && *ty.widened() == Type::Float {
+            self.value(value)
+        } else {
+            self.expected(value, ty, |given| {
+                format!("this case is for {given}, and the value is {ty}")
+            })
+        };
+        written(&made).unwrap_or_else(|| Case::Compared { value: Box::new(made), key: None })
     }
 
     /// One of several cases, which all give the same names.

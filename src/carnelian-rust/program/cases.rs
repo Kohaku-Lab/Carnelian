@@ -18,6 +18,13 @@ pub enum Case {
     Any,
     /// Any value, which the variable then has.
     Name(VarId),
+    /// An invalid pattern during error recovery. It covers no value.
+    Invalid,
+    /// A typed literal with its comparison value and, when known, its exact coverage key.
+    Compared {
+        value: Box<Expr>,
+        key: Option<String>,
+    },
     Int(i64),
     Float(f64),
     Bool(bool),
@@ -94,6 +101,7 @@ impl Case {
     /// Whether a string or byte literal needs a test instead of a Rust pattern.
     pub fn needs_test(&self, is_outside: bool) -> bool {
         match self {
+            Case::Compared { .. } | Case::Invalid => true,
             Case::Text(_) | Case::Bytes(_) => !is_outside,
             Case::Object { .. }
             | Case::List { .. }
