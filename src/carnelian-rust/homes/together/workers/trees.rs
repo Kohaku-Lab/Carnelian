@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::contracts::{Gives, Use};
 use crate::homes::together::local;
-use crate::homes::together::workers::paths::{action, Action};
+use crate::homes::together::workers::paths::{action, independent_items, observes, scalar, Action};
 use crate::homes::together::workers::stores::Stores;
 use crate::homes::{operation, Reach, Summary};
 use crate::program::Program;
 use crate::source::Span;
-use crate::steps::{Body, Does, Line, Make, Slot, Step, Way};
+use crate::steps::{Body, Line, Make, Slot, Step, Way};
 
 /// The expression that prevents a handoff, with the reason and a way to avoid it.
 pub(super) struct Conflict {
@@ -53,11 +53,12 @@ pub(super) fn independent(
     }
     proof.projections();
     proof.private()?;
-    proof.members.late = stores.delayed(&proof.members.projected).map_err(|line| Conflict {
-        span: line.span,
-        reason: "this use can change the object before the update".into(),
-        repair: "finish changing it before the update, or run the calls in order",
-    })?;
+    proof.members.late =
+        stores.delayed(body, &proof.members.projected).map_err(|line| Conflict {
+            span: line.span,
+            reason: "this use can change the object before the update".into(),
+            repair: "finish changing it before the update, or run the calls in order",
+        })?;
 
     let shared = summary.is_some_and(|one| {
         let kept = |slot| one.keeps.values().any(|owner| owner.endpoints.contains(slot));
@@ -137,6 +138,7 @@ impl Origins<'_> {
         self.members.owned.extend(route);
         let initial = match action(&line.step) {
             Action::Fresh(parts) => parts,
+            Action::Operation if independent_items(self.body, &line.step) => Vec::new(),
             Action::Forward(_)
             | Action::Project(..)
             | Action::Return
@@ -278,22 +280,20 @@ impl Origins<'_> {
         else {
             return Ok(false);
         };
-        if matches!(does, Does::Count | Does::Builtin(crate::types::builtins::Function::Len)) {
-            return Ok(true);
-        }
-
         let Some(row) = operation(self.body, does, args, *into) else { return Ok(false) };
-        if row.shares
-            || !row.borrows.is_empty()
-            || !matches!(row.gives, Gives::Value | Gives::Nothing)
-        {
+        if !row.borrows.is_empty() {
             return Ok(false);
         }
 
+        let plain = into.is_some_and(|s| scalar(&self.body.slots[s].ty))
+            || independent_items(self.body, &line.step);
+        let value = !row.shares && matches!(row.gives, Gives::Value | Gives::Nothing);
         Ok(args.iter().enumerate().all(|(at, &slot)| {
+            let ty = &self.body.slots[slot].ty;
             !self.member(slot)
                 || row.use_of(at) == Use::Look
-                    && local(self.reach, &self.body.slots[slot].ty, true).is_none()
+                    && (value && local(self.reach, ty, true).is_none()
+                        || plain && observes(ty, row.runs))
         }))
     }
 }

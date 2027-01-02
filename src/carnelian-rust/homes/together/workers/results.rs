@@ -269,16 +269,16 @@ impl Returns<'_> {
         path.push(ty.clone());
         let mut part = |ty: &Type| {
             let data = self.data(ty, path)?;
-            Some(if local(self.reach, ty, false).is_none() {
-                data
-            } else {
-                Type::Own(Box::new(data))
-            })
+            let direct = local(self.reach, ty, false).is_none();
+            Some(if direct { data } else { Type::Own(Box::new(data)) })
         };
 
         let data = match ty {
             Type::Tuple(parts) => Type::Tuple(parts.iter().map(part).collect::<Option<_>>()?),
             Type::List(item) => Type::List(Box::new(part(item)?)),
+            Type::Dict(key, item) if local(self.reach, key, false).is_none() => {
+                Type::Dict(key.clone(), Box::new(part(item)?))
+            }
 
             Type::Class(name, args) if args.is_empty() => {
                 let mut classes = self.program.classes.iter().chain(&self.program.others);

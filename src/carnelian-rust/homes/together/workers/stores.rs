@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::contracts::{Gives, Use};
-use crate::homes::together::workers::paths::{action, Action, Paths};
+use crate::homes::together::workers::paths::{action, flat, scalar, Action, Paths};
 use crate::homes::{operation, Graph, Uses};
 use crate::program::Program;
 use crate::steps::{Body, Line, Link, Slot, Step};
@@ -17,15 +17,20 @@ pub(super) struct Change {
 /// A change that neither publishes items elsewhere nor lends any of them to its caller.
 fn change(body: &Body, step: &Step) -> Option<Change> {
     if let Step::Put { place, from } = step {
-        let [Link::Key(key)] = place.path.as_slice() else { return None };
-        return Some(Change { target: place.root, kept: vec![*key, *from] });
+        let kept = match place.path.as_slice() {
+            [Link::Key(key)] => vec![*key, *from],
+            [Link::Item(_)] if scalar(&body.slots[*from].ty) => Vec::new(),
+            _ => return None,
+        };
+        return Some(Change { target: place.root, kept });
     }
 
     let (Step::Call { does, args, into } | Step::Try { does, args, into, .. }) = step else {
         return None;
     };
     let row = operation(body, does, args, *into)?;
-    if row.shares || !row.borrows.is_empty() || !matches!(row.gives, Gives::Nothing) {
+    let shared = row.shares && !args.first().is_some_and(|s| flat(&body.slots[*s].ty));
+    if shared || !row.borrows.is_empty() || !matches!(row.gives, Gives::Nothing) {
         return None;
     }
 
@@ -176,6 +181,7 @@ impl<'a> Stores<'a> {
     /// The projections whose owners are read while the arguments are being evaluated.
     pub fn delayed(
         &self,
+        body: &Body,
         projected: &BTreeMap<Slot, Option<usize>>,
     ) -> Result<BTreeSet<Slot>, &'a Line> {
         let mut delayed = BTreeSet::new();
@@ -208,7 +214,8 @@ impl<'a> Stores<'a> {
                         continue;
                     }
 
-                    if self.changes.contains_key(&n) || route.contains(&slot) {
+                    let reads = matches!(&step.step, Step::Name { into, .. } if scalar(&body.slots[*into].ty));
+                    if self.changes.contains_key(&n) || route.contains(&slot) && !reads {
                         return Err(step);
                     }
                     delayed.insert(change.target);

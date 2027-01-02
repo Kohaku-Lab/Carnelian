@@ -528,3 +528,102 @@ def main():
     changed = code.replace("rows[5].append(rows[9][0])", "rows[0].append(rows.pop()[0])")
     status, _, why = run(tmp_path, changed)
     assert status == 1 and "cannot hand its result" in why and "rows.pop()" in why, why
+
+
+def test_grid_updates(tmp_path: Path):
+    """A fresh repeated row is independent on each iteration, but a repeated list is not."""
+    code = """def grid(n: int) -> list[list[int]]:
+    rows = [[0] * n for i in range(n)]
+    for i in range(1, n):
+        for j in range(n):
+            rows[i][j] = rows[i - 1][j] + 1
+        rows[i][i] += rows[i][0]
+    return rows
+
+
+def main():
+    print([grid(n) together for n in [2, 3]])
+"""
+    assert run(tmp_path, code) == (0, "[[[0, 0], [1, 2]], [[0, 0, 0], [1, 2, 1], [2, 3, 4]]]\n", "")
+    shared = code.replace("[[0] * n for i in range(n)]", "[[0] * n] * n")
+    status, _, why = run(tmp_path, shared)
+    assert status == 1 and "every item would be one and the same" in why, why
+
+
+def test_update_grouped_values(tmp_path: Path):
+    """Dictionary values are local lists, in first-key order, also on an independent thread."""
+    code = """from rust.std.thread import spawn
+
+
+def group(n: int) -> dict[str, list[int]]:
+    groups: dict[str, list[int]] = {}
+    for i in range(n):
+        key = "z" if i % 2 == 0 else "a"
+        if key not in groups:
+            groups[key] = []
+        groups[key].append(i)
+        groups[key][0] += 1
+    return groups
+
+
+def counts() -> dict[str, int]:
+    found: dict[str, int] = {}
+    for key in ["z", "a", "z"]:
+        found[key] = found.get(key, 0) + 1
+    return found
+
+
+def main():
+    job = spawn(lambda: group(3))
+    together:
+        a = counts()
+        b = group(0)
+    groups = job.join() or stop
+    groups["z"].append(9)
+    print(groups, a, b)
+"""
+    assert run(tmp_path, code) == (0, "{'z': [2, 2, 9], 'a': [2]} {'z': 2, 'a': 1} {}\n", "")
+
+
+def test_repeat_and_extend_values(tmp_path: Path):
+    """Tuples with text, numbers and booleans do not retain any part of a result."""
+    code = """def make(n: int) -> dict[str, list[tuple[str, int, bool]]]:
+    rows = {"first": [("a", 1, False)] * n, "second": [("b", 2, True)]}
+    rows["first"].extend([rows["second"][0]])
+    return rows
+
+
+def main():
+    together:
+        a = make(1)
+        b = make(0)
+    print(a["first"], b["first"])
+"""
+    expected = "[('a', 1, False), ('b', 2, True)] [('b', 2, True)]\n"
+    assert run(tmp_path, code) == (0, expected, "")
+
+
+@pytest.mark.parametrize(
+    "ty, result",
+    [
+        ("dict[str, list[int]]", '{"a": xs, "b": xs}'),
+        ("list[tuple[str, list[int]]]", '[("a", xs)] * n'),
+        ("list[list[int]]", "[xs for i in range(n)]"),
+    ],
+)
+def test_scalar_collection_is_not_a_scalar(tmp_path: Path, ty: str, result: str):
+    """A list keeps its own identity even if all of its items are numbers."""
+    code = f"""def make(n: int) -> {ty}:
+    xs = [0] * n
+    return {result}
+
+
+def main():
+    together:
+        a = make(2)
+        b = make(3)
+    print(a, b)
+"""
+    status, _, why = run(tmp_path, code)
+    reason = "every item would be one and the same" if "* n" in result else "cannot hand its result"
+    assert status == 1 and reason in why, why

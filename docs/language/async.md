@@ -84,6 +84,11 @@ to it. A new name does not make a new object: after `rows = items`, use `rows` r
 To add one record per iteration, make it inside the loop. The receiving thread gives the parts
 their local handles without copying the data.
 
+A job can build a grid with `rows = [[0] * width for i in range(height)]`, update its cells,
+and return `rows`. Repeating `0` shares no objects. Repeating a row with `[[0] * width] * height`
+would put the same list in every position. The same distinction applies to dictionary values:
+`groups[key] = []` makes a fresh list that the job can fill with `groups[key].append(i)`.
+
 If two parts refer to the same object, as in `[task, task]`, make two separate objects in the
 job or call the function in a loop instead. Use a loop also when the compiler cannot establish
 where every part of the result came from.

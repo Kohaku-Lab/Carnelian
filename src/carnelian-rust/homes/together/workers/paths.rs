@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::contracts::{Gives, Runs, Use};
+use crate::homes::operation;
 use crate::homes::together::workers::trees::Members;
 use crate::program::{Packed, Program};
 use crate::steps::{Body, Does, Line, Link, Make, Slot, Step, Way};
@@ -27,6 +29,48 @@ impl Members {
         }
         Some(parts)
     }
+}
+
+/// Values with no path to an object that could be kept elsewhere.
+pub(super) fn scalar(ty: &Type) -> bool {
+    match ty.bare() {
+        Type::Tuple(parts) => parts.iter().all(scalar),
+        Type::Maybe(item) => scalar(item),
+        other => matches!(
+            other.widened(),
+            Type::Int | Type::BigInt | Type::Float | Type::Str | Type::Bool | Type::Bytes
+        ),
+    }
+}
+
+/// A collection whose contents carry no identity across an operation.
+pub(super) fn flat(ty: &Type) -> bool {
+    match ty.bare() {
+        Type::List(item) | Type::Set(item) => scalar(item),
+        Type::Dict(key, value) => scalar(key) && scalar(value),
+        _ => false,
+    }
+}
+
+/// An observation that cannot invoke a method on a packed record.
+pub(super) fn observes(ty: &Type, runs: &[Runs]) -> bool {
+    if flat(ty) || ty.is_container() && runs.is_empty() {
+        return true;
+    }
+    matches!(ty.bare(), Type::Dict(key, _) if scalar(key)) && runs == [Runs::Equals, Runs::Hashes]
+}
+
+/// A new container sharing only values is independent of its sources.
+pub(super) fn independent_items(body: &Body, step: &Step) -> bool {
+    let Step::Call { does, args, into: Some(into) } = step else { return false };
+    if !flat(&body.slots[*into].ty) {
+        return false;
+    }
+
+    let Some(row) = operation(body, does, args, Some(*into)) else { return false };
+    row.gives == Gives::Shared
+        && row.borrows.is_empty()
+        && row.uses.iter().all(|how| *how == Use::Look)
 }
 
 /// The part that a step plays in a tree of returned objects.

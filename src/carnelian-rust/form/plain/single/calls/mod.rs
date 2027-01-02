@@ -199,6 +199,17 @@ impl Plain<'_> {
                     .method("collect::<Vec<_>>", vec![])
             }
 
+            (Type::Dict(k, item), Type::Dict(key, to)) if k == key && item != to => {
+                let put = self.received(item, to, Expr::name("item"));
+                let pair = Expr::Tuple(vec![Expr::name("key"), put]);
+                let add =
+                    Expr::Closure { params: vec!["(key, item)".into()], value: Box::new(pair) };
+                value
+                    .method("into_iter", vec![])
+                    .method("map", vec![add])
+                    .method("collect::<carnelian_std::Dict<_, _>>", vec![])
+            }
+
             (Type::Tuple(items), Type::Class(name, _)) => {
                 let mut classes = self.program.classes.iter().chain(&self.program.others);
                 let Some(class) = classes.find(|c| c.name.path == name.path) else { return value };
