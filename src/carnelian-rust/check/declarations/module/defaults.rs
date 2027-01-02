@@ -8,17 +8,18 @@ use crate::syntax::tree::{
     Expr, ExprKind, Function, Generic, Item, Name, Param, Rescue, Stmt, StmtKind, TypeForm,
     TypeName,
 };
-use crate::types::Type;
+use crate::types::{Numbers, Type};
 
 impl Checker {
     /// Names each computed default in the file that declares it.
     pub(super) fn defaults(&mut self, items: &mut Vec<Item>) {
         let mut names: HashSet<_> = items.iter().map(|one| one.name().text.clone()).collect();
         let mut made = Vec::new();
+        let numbers = self.numbers;
         let mut add = |owner: &str, params: &[Param], open: &[Generic]| {
             for param in params {
                 let Some(value) = &param.default else { continue };
-                let direct = simple(value, &param.ty);
+                let direct = simple(value, &param.ty, numbers);
                 if direct || self.defaults.contains_key(&value.span.start) {
                     continue;
                 }
@@ -108,12 +109,12 @@ fn named(owner: &str, param: &str) -> String {
 }
 
 /// Only scalar literals of that very type and empty outer containers need no steps to build their contents.
-fn simple(value: &Expr, ty: &TypeName) -> bool {
+fn simple(value: &Expr, ty: &TypeName, numbers: Numbers) -> bool {
     // No type with brackets takes a scalar, which is said where the field is read.
     let is_scalar = match ty.form {
         TypeForm::LeftOut => true,
         TypeForm::Named => {
-            let scalar = Type::named(&ty.name.text);
+            let scalar = numbers.named(&ty.name.text);
             !ty.args.is_empty() || scalar.is_some_and(|ty| !matches!(ty, Type::Sized(_)))
         }
         _ => false,

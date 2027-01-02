@@ -78,3 +78,57 @@ def test_what_is_left_out_has_its_default(
         f"one = defaults.Made()\nprint({SHOWN})\nprint(defaults.take(), defaults.Made('x').union)\n"
     )
     assert used(tmp_path, use) == [str(EXPECTED), "9 x"]
+
+
+SETTINGS = """[package]
+name = "numbers"
+version = "0.1.0"
+edition = "2021"
+
+[package.metadata.carnelian]
+"""
+NUMBERS = """export Made, Bad, half to python
+
+
+class Made:
+FIELDS
+
+class Bad(Exception):
+FIELDS
+
+def half(n: int = 5, x: float = 0.5) -> float:
+    return x + float(n)
+""".replace(
+    "FIELDS",
+    """    whole: int = 5
+    maybe: int | None = -8
+    part: float = 0.5
+    even: float = 2
+    maybe_part: float | None = 2
+    listed: list[int] = []
+    named: dict[str, int] = {}
+""",
+)
+USE_NUMBERS = """import carnelian
+
+carnelian.allow_imports()
+import numbers_here as here
+
+for one in here.Made(), here.Bad():
+    print(one.whole, one.maybe, one.part, one.even, one.maybe_part, one.listed, one.named)
+print(here.half())
+"""
+
+
+@pytest.mark.parametrize("plain", ["", "all"], ids=["tidy", "plain"])
+@pytest.mark.parametrize("setting", ['int = "i32"', 'int = "bigint"', 'float = "f32"'])
+def test_defaults_are_numbers_of_the_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, setting: str, plain: str
+):
+    """The project says how wide `int` and `float` are."""
+    monkeypatch.setenv("RUSTFLAGS", "-Dwarnings")
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    write(tmp_path, {"numbers_here": NUMBERS})
+    (tmp_path / "Cargo.toml").write_text(f"{SETTINGS}{setting}\n", encoding="utf-8")
+    made = "5 -8 0.5 2.0 2.0 [] {}"
+    assert used(tmp_path, USE_NUMBERS) == [made, made, "5.5"]
