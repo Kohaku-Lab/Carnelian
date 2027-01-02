@@ -1,15 +1,13 @@
-//! The modules that define shared unions and record conversions.
+//! What other files ask of a class, or of one in the standard library.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::cargo::running::together::paths::{norm_path, relative, resolve_near};
-use crate::form::rust::Module;
+use crate::cargo::running::together::paths::{norm_path, resolve_near};
 use crate::program::Program;
 use crate::source::SourceFile;
 use crate::stdlib::ROOT;
-use crate::types::Named;
 
 /// Cross-file class requests mapped to their defining local file or standard module.
 #[derive(Default)]
@@ -102,48 +100,4 @@ impl ClassRequests {
             pick(&mut Arc::make_mut(entry).0).extend(extra.iter().cloned());
         }
     }
-}
-
-/// The defining file of each union, keyed by the types of its members.
-#[derive(Default)]
-pub struct Owners(BTreeMap<Vec<(PathBuf, String)>, PathBuf>);
-
-impl Owners {
-    /// Picks the first file in path order.
-    pub fn note(&mut self, program: &Program, here: &Path) {
-        for union in program.enums.iter().filter_map(|one| one.ty.union()) {
-            let here = norm_path(here);
-            let owner = self.0.entry(key(union, &here)).or_insert_with(|| here.clone());
-            if here < *owner {
-                *owner = here;
-            }
-        }
-    }
-
-    /// Re-exports each union whose definition belongs to another module.
-    pub fn share(&self, program: &Program, module: &mut Module, here: &Path) {
-        let here = norm_path(here);
-        for (one, made) in program.enums.iter().zip(&mut module.enums) {
-            if let (Some(union), Some(output)) = (one.ty.union(), &mut made.union) {
-                let owner = &self.0[&key(union, &here)];
-                if *owner != here {
-                    output.from = Some(relative(&here, owner));
-                }
-            }
-        }
-    }
-}
-
-/// Each member's defining file and name, independent of import paths.
-fn key(union: &Named, here: &Path) -> Vec<(PathBuf, String)> {
-    union
-        .members
-        .iter()
-        .map(|member| match member.key() {
-            None => (PathBuf::new(), member.to_string()),
-            Some(name) => {
-                resolve_near(here, name).unwrap_or_else(|| (here.to_owned(), name.to_owned()))
-            }
-        })
-        .collect()
 }

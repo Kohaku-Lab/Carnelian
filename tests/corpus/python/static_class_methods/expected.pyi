@@ -5,6 +5,7 @@ class BadUser(Exception):
     """The user name is invalid."""
 
     message: str
+    def __init__(self, message: str = "") -> None: ...
 
 class Color:
     """A color with factory helpers."""

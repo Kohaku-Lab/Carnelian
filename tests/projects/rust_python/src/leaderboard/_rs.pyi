@@ -3,6 +3,7 @@ from collections.abc import Sequence
 
 class NoPlayers(Exception):
     message: str
+    def __init__(self, message: str = "") -> None: ...
 
 class Player:
     """Somebody who plays for a team."""

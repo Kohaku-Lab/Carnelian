@@ -6,7 +6,7 @@ use crate::program::{is_public, Mode, Param};
 use crate::source::Span;
 use crate::stdlib::{python_exception, ROOT};
 use crate::syntax::tree::{Class, Const, Enum, Function, Item, Name, Trait};
-use crate::types::{is_of_project, short, Size, Type};
+use crate::types::{builtins::family, is_of_project, short, Size, Type};
 
 /// What every exception of Python has.
 const EXCEPTION: [&str; 3] = ["add_note", "args", "with_traceback"];
@@ -82,7 +82,7 @@ impl Checker {
             let is_given = head.makes.is_none() && (head.is_error || !param.is_hidden());
             if is_public(&param.name) || is_given {
                 self.goes_to_python(&param.ty, field.ty.name.span);
-                self.field_for_python(param, field.ty.name.span);
+                self.field_for_python(param, head.is_error, field.ty.name.span);
             }
             if is_given && !head.is_error {
                 self.python_param_name(&field.name);
@@ -164,8 +164,8 @@ impl Checker {
     fn function_for_python(&mut self, function: &Function, head: &Head) {
         if function.is_async {
             let message = "Python cannot call an exported async function".to_owned();
-            let help = "export a synchronous function";
-            self.wrong_type(function.name.span, message, help, "def".to_owned());
+            let (span, help) = (function.name.span, "export a synchronous function");
+            self.wrong_type(span, message, help, "def".to_owned());
         }
 
         for (written, param) in function.params.iter().zip(&head.params) {
@@ -189,13 +189,13 @@ impl Checker {
 
         for error in &function.raises {
             let full = self.full(&error.text);
-            if python_exception(&full).is_none() && self.errors.contains(&full) {
+            if python_exception(&full).or(family(&full)).is_none() && self.errors.contains(&full) {
                 self.is_marked(&full, error.span);
             }
             if self.is_taken_error(&error.text) {
                 let message = format!("Python has nothing for the error `{}`", error.text);
-                let write = "or raise SomeError(...)".to_owned();
-                self.wrong_type(error.span, message, "raise one of your own", write);
+                let (help, write) = ("raise one of your own", "or raise SomeError(...)");
+                self.wrong_type(error.span, message, help, write.to_owned());
             }
         }
     }

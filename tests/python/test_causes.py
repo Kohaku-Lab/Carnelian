@@ -363,6 +363,101 @@ def test_an_error_before_one_of_the_system_keeps_its_class(tmp_path: Path):
     assert used(tmp_path, USE_HIGH) == ["FileNotFoundError ValueError"]
 
 
+# The error under way is one of the library, and one of the program takes its place.
+READ = r"""from std.csv import CsvError, parse_csv
+from std.json import JsonError, parse_json
+
+export Gone, run to python
+
+
+class Gone(Exception):
+    pass
+
+
+class Gate:
+    def __enter__(self) -> Gate:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None) raise Gone:
+        raise Gone("closed")
+
+
+class Row:
+    n: int
+
+
+def run(is_csv: bool) raise Gone, JsonError, CsvError:
+    with Gate():
+        if is_csv:
+            _ = parse_csv[Row]("n\nx") or raise
+        _ = parse_json[int]("{") or raise
+"""
+
+USE_READ = """import carnelian
+
+carnelian.allow_imports()
+import read
+
+for is_csv in (True, False):
+    try:
+        read.run(is_csv)
+    except read.Gone as error:
+        print(type(error.__context__).__name__, bool(str(error.__context__)))
+"""
+
+
+def test_an_error_of_the_library_is_kept_while_something_closes(tmp_path: Path):
+    """Each module of the library has errors of its own."""
+    write(tmp_path, {"read": READ})
+    assert used(tmp_path, USE_READ) == ["ValueError True", "ValueError True"]
+
+
+# Each error is caused by the one before it. Nothing calls itself here.
+LONG = """export Link, long to python
+
+
+class Link(Exception):
+    n: int
+
+
+def wrap(cause: Link, n: int) raise Link:
+    raise Link(n) from cause
+
+
+def long(n: int) raise Link:
+    last = Link(0)
+    for i in range(1, n):
+        try:
+            wrap(last, i)
+        except Link as e:
+            last = e
+    raise last
+"""
+
+USE_LONG = """import carnelian
+
+carnelian.allow_imports()
+import chain
+
+try:
+    chain.long(10000)
+except chain.Link as error:
+    one, seen = error, []
+    while one is not None:
+        seen.append(one.n)
+        one = one.__cause__
+    print(seen == list(range(9999, -1, -1)))
+    del error
+print("goes on")
+"""
+
+
+def test_a_long_chain_of_causes_does_not_end_python(tmp_path: Path):
+    """All of it is there, in order."""
+    write(tmp_path, {"chain": LONG})
+    assert used(tmp_path, USE_LONG) == ["True", "goes on"]
+
+
 GATE = """from .base import Bad
 
 
@@ -606,7 +701,7 @@ def cause(call: Callable, *given: object) -> BaseException | None:
 @pytest.mark.parametrize("is_ejected", [False, True], ids=["built", "ejected"])
 @pytest.mark.parametrize("comes_along", [True, False])
 def test_a_project_of_cargo_keeps_the_class_of_a_cause(comes_along: bool, is_ejected: bool):
-    """`deep.crn` brings its folder along. One that only the project includes has plain causes."""
+    """`deep.crn` brings its folder along. Without it the imports lead to what is in there."""
     folder = TARGET / f"causes_{comes_along}_{is_ejected}".lower()
     shutil.rmtree(folder, ignore_errors=True)
     files = FILES | ({"deep": "LIMIT = 3\n"} if comes_along else {})
@@ -622,7 +717,7 @@ def test_a_project_of_cargo_keeps_the_class_of_a_cause(comes_along: bool, is_eje
     causes = load_extension(folder, folder.name)
     assert type(cause(causes.one, "x")) is ValueError
     found = cause(causes.three, 1)
-    assert type(found) is (causes.Below if comes_along else Exception)
+    assert type(found) is causes.Below
     assert str(found) == "Below(n=2, k='b')"
 
 
@@ -635,6 +730,145 @@ def test_a_folder_does_not_ask_the_one_above():
     causes = load_extension(folder, folder.name)
     with pytest.raises(causes.Below, match="k='b'"):
         causes.fails(1)
+
+
+# Both folders have this, and with it a module of the library and a union.
+READS = """from std.json import JsonError, parse_json
+
+export number, name to python
+
+
+def number(s: str) -> int raise JsonError:
+    return parse_json[int](s) or raise
+
+
+def name(one: int | str) -> str:
+    if isinstance(one, int):
+        return "number"
+    return one
+"""
+INCLUDED = 'pub mod NAME {\ninclude!(concat!(env!("OUT_DIR"), "/NAME/carnelian.rs"));\n}\n'
+
+
+@pytest.mark.parametrize("included", [["first"], ["second"], ["first", "second"]], ids="_".join)
+def test_folders_share_nothing_with_one_that_is_not_there(included: list[str]):
+    """Each can be included without the other one, and both at once."""
+    folder = TARGET / f"apart_{'_'.join(included)}"
+    shutil.rmtree(folder, ignore_errors=True)
+    library = "".join(INCLUDED.replace("NAME", one) for one in included)
+    in_cargo(folder, {"first/one": READS, "second/two": READS}, library, *shown_in(included))
+
+    apart = load_extension(folder, folder.name)
+    assert (apart.number("3"), apart.name(1), apart.name("x")) == (3, "number", "x")
+    with pytest.raises(ValueError):
+        apart.number("x")
+
+
+# Both need the same file below, and no file needs both.
+ABOVE_BASE = "from ..common.base import LIMIT\n" + READS.replace(
+    "return parse_json[int](s) or raise", "return (parse_json[int](s) or raise) + LIMIT"
+)
+SHUTS = """
+
+class Shut(Exception):
+    pass
+
+
+class Gate:
+    def __enter__(self) -> Gate:
+        return self
+
+    def __exit__(mutable self, failed: bool, error: Exception | None) raise Shut:
+        raise Shut("shut")
+
+
+def closed() raise Shut, JsonError:
+    with Gate():
+        _ = parse_json[int]("{") or raise
+"""
+
+
+@pytest.mark.parametrize("closes", [False, True])
+def test_a_file_that_two_folders_need_does_not_join_them(closes: bool):
+    """Only one of the two is there."""
+    folder = TARGET / f"apart_below_{closes}".lower()
+    shutil.rmtree(folder, ignore_errors=True)
+    reads = ABOVE_BASE + (SHUTS if closes else "")
+    files = {"common/base": "LIMIT = 10\n", "first/one": reads, "second/two": reads}
+    library = INCLUDED.replace("NAME", "common") + INCLUDED.replace("NAME", "second")
+    in_cargo(folder, files, library, "second::two")
+    apart = load_extension(folder, folder.name)
+    assert (apart.number("3"), apart.name("x")) == (13, "x")
+
+
+@pytest.mark.parametrize("plain", ["", "all"], ids=["tidy", "plain"])
+@pytest.mark.parametrize("closes", [False, True])
+def test_folders_inside_of_one_that_is_not_there_do_not_meet(
+    monkeypatch: pytest.MonkeyPatch, closes: bool, plain: str
+):
+    """No file of them takes anything from another one."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    folder = TARGET / f"inner_{closes}_{plain}".lower()
+    shutil.rmtree(folder, ignore_errors=True)
+    reads = READS + (SHUTS if closes else "")
+    files = {"a/x": "X = 1\n", "a/y": "Y = 1\n", "a/x/one": reads, "a/y/two": reads}
+    library = INCLUDED.replace("NAME", "y", 1).replace("NAME", "a/y")
+    in_cargo(folder, files, library, "y::two")
+    inner = load_extension(folder, folder.name)
+    assert (inner.number("3"), inner.name("x")) == (3, "x")
+
+
+GIVES = """from std.json import JsonError, parse_json
+
+
+def gives(s: str) -> int | str raise JsonError:
+    if s == "":
+        return "empty"
+    return parse_json[int](s) or raise
+
+
+def takes(one: int | str, error: JsonError | None) -> str:
+    if isinstance(one, int):
+        return "number"
+    return one
+"""
+# Each of these brings two of the folders together.
+JOINS = """from std.json import JsonError
+from ..LEFT.it import gives
+from ..RIGHT.it import takes
+
+export LEFT_RIGHT to python
+
+
+def LEFT_RIGHT(s: str) -> str:
+    try:
+        return takes(gives(s), None)
+    except JsonError as e:
+        return takes("wrong", e)
+"""
+
+
+@pytest.mark.parametrize("pairs", [["a_b"], ["a_b", "b_c", "a_c"]], ids="-".join)
+def test_folders_that_meet_have_the_same_types(pairs: list[str]):
+    """Two meet where one file needs both, and a third one meets each of them elsewhere."""
+    folder = TARGET / f"joined_{len(pairs)}"
+    shutil.rmtree(folder, ignore_errors=True)
+    files = {f"{one}/it": GIVES for one in "abc"}
+    for pair in pairs:
+        left, right = pair.split("_")
+        files[f"{pair}/top"] = JOINS.replace("LEFT", left).replace("RIGHT", right)
+    library = "".join(INCLUDED.replace("NAME", name.split("/")[0]) for name in files)
+    in_cargo(folder, files, library, *[f"{pair}::top" for pair in pairs])
+
+    joined = load_extension(folder, folder.name)
+    for pair in pairs:
+        call = getattr(joined, pair)
+        assert [call(""), call("3"), call("x")] == ["empty", "number", "wrong"]
+
+
+def shown_in(folders: list[str]) -> list[str]:
+    """The modules of these folders that Python gets."""
+    return [{"first": "first::one", "second": "second::two"}[one] for one in folders]
 
 
 def test_a_folder_that_nobody_includes_is_not_asked():

@@ -6,13 +6,16 @@ class ConfigError(Exception):
     """The config is wrong."""
 
     message: str
+    def __init__(self, message: str = "") -> None: ...
 
 class Missing(Exception):
     name: str
     line: int
+    def __init__(self, name: str, line: int) -> None: ...
 
 class Option(Exception):
     message: str
+    def __init__(self, message: str = "") -> None: ...
 
 class User:
     """Somebody with \"points\".

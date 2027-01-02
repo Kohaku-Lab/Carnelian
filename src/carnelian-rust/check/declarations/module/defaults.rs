@@ -5,18 +5,21 @@ use std::collections::HashSet;
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::syntax::tree::{
-    Expr, ExprKind, Function, Generic, Item, Name, Param, Rescue, Stmt, StmtKind, TypeName,
+    Expr, ExprKind, Function, Generic, Item, Name, Param, Rescue, Stmt, StmtKind, TypeForm,
+    TypeName,
 };
+use crate::types::{Numbers, Type};
 
 impl Checker {
     /// Names each computed default in the file that declares it.
     pub(super) fn defaults(&mut self, items: &mut Vec<Item>) {
         let mut names: HashSet<_> = items.iter().map(|one| one.name().text.clone()).collect();
         let mut made = Vec::new();
+        let numbers = self.numbers;
         let mut add = |owner: &str, params: &[Param], open: &[Generic]| {
             for param in params {
                 let Some(value) = &param.default else { continue };
-                let direct = simple(value, &param.ty);
+                let direct = simple(value, &param.ty, numbers);
                 if direct || self.defaults.contains_key(&value.span.start) {
                     continue;
                 }
@@ -25,7 +28,7 @@ impl Checker {
                     continue;
                 }
 
-                let mut text = format!("{owner}_default_{}", param.name.text).to_lowercase();
+                let mut text = named(owner, &param.name.text);
                 while self.taken.contains_key(&text) || !names.insert(text.clone()) {
                     text.push('_');
                 }
@@ -97,16 +100,36 @@ impl Checker {
     }
 }
 
-/// Only scalar literals and empty outer containers need no steps to build their contents.
-fn simple(value: &Expr, ty: &TypeName) -> bool {
+/// What the function for the default of `param` is called, as Rust names a function.
+fn named(owner: &str, param: &str) -> String {
+    let text = format!("{owner}_default_{param}").to_lowercase();
+    let start = text.len() - text.trim_start_matches('_').len();
+    let words = text[start..].split('_').filter(|word| !word.is_empty());
+    format!("{}{}", &text[..start], words.collect::<Vec<_>>().join("_"))
+}
+
+/// Only scalar literals of that very type and empty outer containers need no steps to build their contents.
+fn simple(value: &Expr, ty: &TypeName, numbers: Numbers) -> bool {
+    // No type with brackets takes a scalar, which is said where the field is read.
+    let is_scalar = match ty.form {
+        TypeForm::LeftOut => true,
+        TypeForm::Named => {
+            let scalar = numbers.named(&ty.name.text);
+            !ty.args.is_empty() || scalar.is_some_and(|ty| !matches!(ty, Type::Sized(_)))
+        }
+        _ => false,
+    };
+
     match &value.kind {
+        ExprKind::None => true,
         ExprKind::Int(_)
         | ExprKind::Float(_)
         | ExprKind::Text(_)
         | ExprKind::Bytes(_)
-        | ExprKind::Bool(_)
-        | ExprKind::None => true,
-        ExprKind::Unary(_, one) => matches!(one.kind, ExprKind::Int(_) | ExprKind::Float(_)),
+        | ExprKind::Bool(_) => is_scalar,
+        ExprKind::Unary(_, one) => {
+            is_scalar && matches!(one.kind, ExprKind::Int(_) | ExprKind::Float(_))
+        }
 
         _ if ty.or_none => false,
         ExprKind::List(items) | ExprKind::Set(items) => items.is_empty(),

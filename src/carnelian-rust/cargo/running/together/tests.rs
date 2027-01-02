@@ -2,6 +2,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::cargo::running::together::exceptions::in_folders;
+use crate::cargo::running::together::owners::Places;
+use crate::cargo::running::together::paths::norm_path;
 use crate::cargo::{Crates, Shared};
 use crate::program::Program;
 use crate::source::SourceFile;
@@ -108,6 +110,71 @@ fn with(files: &[&str], one: &str) -> Vec<String> {
 
     let names = near.iter().map(|file| file.file_stem().unwrap().to_string_lossy().into_owned());
     names.collect()
+}
+
+/// Where the file `here` finds what these `users` share, by its name.
+fn owner(places: &Places, here: &str, users: &[&str]) -> String {
+    let users = users.iter().map(|one| norm_path(Path::new(one))).collect();
+    let found = places.owner(&norm_path(Path::new(here)), &users).expect("the files are known");
+    found.file_stem().unwrap().to_string_lossy().into_owned()
+}
+
+#[test]
+fn what_files_share_stands_where_each_of_them_finds_it() {
+    let files = ["p/a/one.crn", "p/a/two.crn", "p/b/far.crn", "p/c/user.crn"];
+    let uses = files.iter().map(|one| {
+        let used = (*one == "p/c/user.crn").then(|| norm_path(Path::new("p/a/two.crn")));
+        (norm_path(Path::new(one)), used.into_iter().collect())
+    });
+    let places = Places::of(uses.collect(), &in_folders(files.iter().map(Path::new)));
+
+    // Files that have nothing to do with each other each keep their own, in one folder, too.
+    assert_eq!(owner(&places, "p/b/far.crn", &["p/a/one.crn", "p/b/far.crn"]), "far");
+    assert_eq!(owner(&places, "p/a/one.crn", &["p/a/one.crn", "p/b/far.crn"]), "one");
+    assert_eq!(owner(&places, "p/a/two.crn", &["p/a/one.crn", "p/a/two.crn"]), "two");
+
+    // Who uses a file finds what is there, and not the other way.
+    assert_eq!(owner(&places, "p/c/user.crn", &["p/a/two.crn", "p/c/user.crn"]), "two");
+    assert_eq!(owner(&places, "p/a/two.crn", &["p/a/two.crn", "p/c/user.crn"]), "two");
+}
+
+#[test]
+fn only_who_uses_two_files_brings_them_together() {
+    let joined = |user: &str| {
+        let files = ["p/a/one.crn", "p/b/two.crn", "p/c/base.crn", "p/d/top.crn"];
+        let uses = files.iter().map(|one| {
+            let used: &[&str] = match *one {
+                "p/a/one.crn" | "p/b/two.crn" => &["p/c/base.crn"],
+                one if one == user => &["p/a/one.crn", "p/b/two.crn"],
+                _ => &[],
+            };
+            (norm_path(Path::new(one)), used.iter().map(|one| norm_path(Path::new(one))).collect())
+        });
+        Places::of(uses.collect(), &in_folders(files.iter().map(Path::new)))
+    };
+
+    let both = ["p/a/one.crn", "p/b/two.crn"];
+    assert_eq!(owner(&joined(""), "p/b/two.crn", &both), "two");
+    assert_eq!(owner(&joined("p/d/top.crn"), "p/b/two.crn", &both), "one");
+    let all = [both[0], both[1], "p/c/base.crn"];
+    assert_eq!(owner(&joined("p/d/top.crn"), "p/b/two.crn", &all), "base");
+}
+
+#[test]
+fn folders_inside_of_one_do_not_meet_there() {
+    let files = ["p/a/x.crn", "p/a/y.crn", "p/a/x/one.crn", "p/a/y/two.crn"];
+    let uses = files.iter().map(|one| (norm_path(Path::new(one)), Default::default()));
+    let places = Places::of(uses.collect(), &in_folders(files.iter().map(Path::new)));
+
+    let both = ["p/a/x/one.crn", "p/a/y/two.crn"];
+    assert_eq!(owner(&places, "p/a/y/two.crn", &both), "two");
+
+    // Nothing leads from one of them to the other, and something does from the folder around it.
+    let path = |here: &str, there: &str| {
+        places.path(&norm_path(Path::new(here)), &norm_path(Path::new(there)))
+    };
+    assert!(path("p/a/y/two.crn", "p/a/x/one.crn").is_err());
+    assert_eq!(path("p/a/x.crn", "p/a/y/two.crn").unwrap(), "super::y::two");
 }
 
 #[test]

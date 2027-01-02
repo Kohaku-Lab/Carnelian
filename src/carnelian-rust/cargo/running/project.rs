@@ -69,7 +69,9 @@ impl Project {
     /// Writes the files of the project: the Rust of the program, and `around` that calls it. `needs` are the lines about
     /// the crates that it uses. Gives a number that is another one when something in them is.
     pub fn write(&self, all: &Together, around: &str, needs: &str) -> io::Result<u64> {
-        let manifest = self.manifest(&library::dependencies(&self.folder, &all.text, needs)?);
+        let is_for_python = self.makes == Makes::Extension;
+        let needs = library::dependencies(&self.folder, &all.text, needs, is_for_python)?;
+        let manifest = self.manifest(&needs);
         let first = if self.makes == Makes::Extension { "src/lib.rs" } else { "src/main.rs" };
 
         // On macOS the names of Python are found when it loads the library.
@@ -150,7 +152,7 @@ impl Project {
     /// The `Cargo.toml`, with these lines about crates.
     fn manifest(&self, needs: &str) -> String {
         let (parts, crates) = match self.makes {
-            Makes::Program | Makes::Release => ("", ""),
+            Makes::Program | Makes::Release => (PROGRAM, ""),
             Makes::Extension => (LIBRARY, PYO3),
         };
 
@@ -176,6 +178,11 @@ debug = 'line-tables-only'
     }
 }
 
+/// What a program has there. A file may have a part for Python, which is left out.
+const PROGRAM: &str = "
+[features]
+python = []
+";
 /// What a library for Python has in its `Cargo.toml`.
 const LIBRARY: &str = "
 [lib]

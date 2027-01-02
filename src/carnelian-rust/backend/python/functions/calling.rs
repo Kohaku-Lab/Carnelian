@@ -57,7 +57,7 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     // The result.
     let py = free(one, "py");
     if !one.raises.is_empty() {
-        ran = format!("{ran}?.map_err(|error| raised({py}, &error))");
+        ran = format!("{ran}?.map_err(|error| __raised({py}, &error, true))");
     }
 
     ran = over(one, ran, &py);

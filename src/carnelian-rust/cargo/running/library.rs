@@ -10,10 +10,20 @@ use crate::cargo::library::Library;
 
 include!(concat!(env!("OUT_DIR"), "/library_files.rs"));
 
-/// All dependencies of the program, including the features of `carnelian-std` that it uses.
-pub fn dependencies(folder: &Path, rust: &str, needs: &str) -> io::Result<String> {
+/// All dependencies of the program, including the features of `carnelian-std` that it uses. Only what `is_for_python`
+/// has the part for Python.
+pub fn dependencies(
+    folder: &Path,
+    rust: &str,
+    needs: &str,
+    is_for_python: bool,
+) -> io::Result<String> {
     let mut library = Library::default();
     library.add(rust);
+    if !is_for_python {
+        library.features.remove("python");
+    }
+
     let runtime;
     let needs = if library.runtime {
         runtime = with_runtime(needs);

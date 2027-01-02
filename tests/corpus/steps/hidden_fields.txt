@@ -8,13 +8,13 @@ main
 make t3 = Text("a")
 call t4 = bag_default_items()
 make t5 = {}
-call t6 = bag_default__rows()
+call t6 = bag_default_rows()
 call t7 = new Bag(t3, t4, t5, t6)
 name one = t7
 make t8 = Text("b")
 call t9 = bag_default_items()
 make t10 = {}
-call t11 = bag_default__rows()
+call t11 = bag_default_rows()
 call t12 = new Bag(t8, t9, t10, t11)
 name other = t12
 make t13 = Text("x")
@@ -40,7 +40,7 @@ make t28 = Text("c")
 make t29 = Int(9)
 make t30 = [t29]
 make t31 = {}
-call t32 = bag_default__rows()
+call t32 = bag_default_rows()
 call t33 = new Bag(t28, t30, t31, t32)
 name t34 = t33.items
 call Builtin(Print)(t34)
@@ -55,7 +55,7 @@ bag_default_items
 call t0 = two()
 leave to the caller with t0
 
-bag_default__rows
+bag_default_rows
 call t0 = two()
 leave to the caller with t0
 

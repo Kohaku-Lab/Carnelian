@@ -60,9 +60,6 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     helpers::write(&mut out, module, name, module.has_foreign_copied(&file.name), families);
 
     super::library::write(&mut out, &module.library);
-    if module.needs.contexts && module.library.contains_key("sqlite") {
-        crate::backend::rust::errors::connection(&mut out, "__crn_std::sqlite::SqliteError", None);
-    }
     super::detached::write(&mut out, module.detached.as_deref(), file);
     remap_origins(&mut out, module, file);
     out

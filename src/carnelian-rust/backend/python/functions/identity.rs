@@ -32,7 +32,7 @@ pub fn tracks(one: &PyFunction) -> bool {
 /// Whether the module contains any such calls or fields.
 pub fn needed(one: &Binding) -> bool {
     one.all_functions().any(tracks)
-        || one.classes.iter().any(|class| many(&class.fields))
+        || one.classes.iter().chain(&one.errors).any(|class| many(&class.fields))
         || one.enums.iter().flat_map(|e| &e.variants).any(|v| many(&v.fields))
 }
 

@@ -34,7 +34,7 @@ pub fn made(out: &mut Rust, one: &PyFunction) {
     let check = if one.raises.is_empty() {
         String::new()
     } else {
-        format!(".map_err(|error| raised({py}, &error))?")
+        format!(".map_err(|error| __raised({py}, &error, true))?")
     };
     out.line(3, &format!("let value = {result}?{check};"), origin);
     let made = "Ok(Self::wrap(value))";

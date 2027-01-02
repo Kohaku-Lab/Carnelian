@@ -7,8 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::cargo::running::together::paths::{norm_path, relative};
-use crate::program::{KnownErrors, Program};
+use crate::program::{Class, KnownErrors, Program};
 use crate::stdlib::python_exception;
+use crate::types::builtins::family;
 
 /// For each file the ones that are always compiled with it.
 pub type Together = BTreeMap<PathBuf, BTreeSet<PathBuf>>;
@@ -21,8 +22,8 @@ pub struct Exceptions {
 }
 
 impl Exceptions {
-    /// Notes whether a file has an error that Python has, or gives one of the language or its library as a cause
-    /// or as one before another.
+    /// Notes whether a file has an error that Python has, or gives one of the language or its library as a cause,
+    /// as one before another, or in the place of any error.
     pub fn note(&mut self, program: &Program, here: &Path) {
         let has_own = program.classes.iter().any(|one| one.is_error && one.is_python);
 
@@ -30,12 +31,12 @@ impl Exceptions {
         let is_known = |name: &String| name != "IoError" && python_exception(name).is_some();
         let gives = program.causes.edges.values().flatten().chain(&program.causes.before_io);
         let gives = gives.into_iter().any(is_known);
-        if has_own || gives {
+        if has_own || gives || opens(program) {
             self.knows.insert(norm_path(here));
         }
     }
 
-    /// Lets files ask each other. All of them are noted already.
+    /// Lets files ask each other.
     pub fn compile(&mut self, together: Together) {
         self.together = together;
     }
@@ -58,6 +59,14 @@ impl Exceptions {
             is_asked: self.knows.contains(&here) && self.together.iter().any(asks),
         };
     }
+}
+
+/// Whether errors of the library may leave a file as any error.
+fn opens(program: &Program) -> bool {
+    let methods = program.classes.iter().flat_map(|class| &class.methods);
+    let mut raises = program.functions.iter().chain(methods).flat_map(|one| &one.raises);
+    let has_library = |class: &Class| class.is_error && python_exception(&class.name).is_some();
+    raises.any(|error| family(error).is_some()) && program.others.iter().any(has_library)
 }
 
 /// Files that are all written to one file of Rust.

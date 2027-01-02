@@ -3,6 +3,7 @@ from collections.abc import Iterator, Sequence, Set
 
 class Wrong(Exception):
     message: str
+    def __init__(self, message: str) -> None: ...
 
 class Shelf:
     """Holds words, each once."""
