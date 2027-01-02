@@ -5,6 +5,7 @@ use crate::form::rust::{Expr, Helper, StmtKind};
 use crate::homes::{Held, Home, Layer};
 use crate::layout;
 use crate::steps::{Line, Link, Place, Slot};
+use crate::types::Chosen;
 use crate::types::Type;
 
 impl Plain<'_> {
@@ -262,30 +263,33 @@ impl Plain<'_> {
         }
         let name = self.names.fresh("old");
         let held = StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(old) };
-        let release = self.release_old(self.stored_part(root, link), link, Expr::Name(name));
+        let release =
+            self.release_old(self.stored_part(root, link).as_ref(), link, Expr::Name(name));
         vec![held, StmtKind::Value(release)]
     }
 
     /// Whether a destructor or a producer may run when a place is replaced.
     fn lets_go(&self, root: Slot, link: &Link) -> bool {
         self.stored_part(root, link)
-            .is_none_or(|ty| ty.has_own_parts() || self.reach.runs_at_its_end(ty))
+            .is_none_or(|ty| ty.has_own_parts() || self.reach.runs_at_its_end(&ty))
     }
 
     /// The type of a value at one position inside a slot.
-    fn stored_part(&self, root: Slot, link: &Link) -> Option<&Type> {
+    fn stored_part(&self, root: Slot, link: &Link) -> Option<Type> {
         match (self.body.slots[root].ty.bare(), link) {
             (Type::List(item), Link::Item(_)) | (Type::Dict(_, item), Link::Key(_)) => {
-                Some(&**item)
+                Some((**item).clone())
             }
-            (Type::Tuple(parts), Link::Part(at)) => parts.get(*at),
+            (Type::Tuple(parts), Link::Part(at)) => parts.get(*at).cloned(),
 
-            (Type::Class(name, _), Link::Field(field)) => {
+            (Type::Class(name, args), Link::Field(field)) => {
                 let mut all = self.program.classes.iter().chain(&self.program.others);
                 let class = all.find(|one| one.name == *name);
-                class
-                    .and_then(|one| one.fields.iter().find(|one| one.name == *field))
-                    .map(|one| &one.ty)
+                let class = class?;
+                let params = class.generics.iter().map(|param| param.name.clone());
+                let chosen: Chosen = params.zip(args.iter().cloned()).collect();
+                let field = class.fields.iter().find(|one| one.name == *field)?;
+                Some(field.ty.with(&chosen))
             }
             _ => None,
         }

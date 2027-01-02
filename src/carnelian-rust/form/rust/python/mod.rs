@@ -58,6 +58,8 @@ pub struct PyClass {
     pub name: String,
     /// The Rust struct that holds the fields.
     pub data: String,
+    /// What PyO3 makes for an error, which has its name only where Rust writes it so.
+    pub exception: String,
     /// The handle for an object of this very class, where others are a kind of it.
     pub exact: Option<String>,
     /// The exception above an error, by its path in Rust and its name in Python.
@@ -144,6 +146,8 @@ pub struct PyNear {
 pub struct PyFunction {
     /// Its name in Python.
     pub name: String,
+    /// The Rust function that Python calls.
+    pub wrapper: String,
     pub rust: String,
     /// The text that says what it does.
     pub doc: Option<String>,

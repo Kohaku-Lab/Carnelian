@@ -5,6 +5,7 @@ use std::path::{Component, Path, PathBuf};
 use std::{fs, io};
 
 use crate::cargo::files::{below, module_name};
+use crate::types::rust::module_item;
 
 /// The start of the line that takes in the Rust of a folder.
 const INCLUDE: &str = "include!(";
@@ -103,12 +104,12 @@ fn declaration(file: &Path, program: &Path) -> io::Result<String> {
     let is_root = ["lib", "main", "mod"].iter().any(|root| stem == *root);
     let looks_in = folder.map(|folder| if is_root { folder.into() } else { folder.join(stem) });
     if looks_in.as_deref() == program.parent() {
-        return Ok(format!("pub mod {name};"));
+        return Ok(format!("{};", module_item(&name)));
     }
 
     let made = program.with_file_name(format!("{}.rs", name.trim_start_matches("r#")));
     let path = from(folder.unwrap_or(Path::new("")), &made);
-    Ok(format!("#[path = \"{path}\"]\npub mod {name};"))
+    Ok(format!("#[path = \"{path}\"]\n{};", module_item(&name)))
 }
 
 /// The way from a folder to a file.

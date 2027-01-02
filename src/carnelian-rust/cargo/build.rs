@@ -11,6 +11,7 @@ use crate::cargo::stand_ins;
 use crate::cargo::{settle, Checked, Shared};
 use crate::diagnostics::{render, Diagnostic};
 use crate::source::SourceFile;
+use crate::types::rust::module_item;
 
 /// The name of the file that a folder with `.crn` files gets.
 const MADE: &str = "carnelian.rs";
@@ -193,7 +194,7 @@ fn write_modules(
         let rust = crate::rust(&module, &file);
         shared.library.add(&rust.text);
         let inner = nested(&path);
-        text += &format!("pub mod {} {{\n{}{inner}}}\n", module_name(&path)?, rust.text);
+        text += &format!("{} {{\n{}{inner}}}\n", module_item(&module_name(&path)?), rust.text);
         map.skip();
         map.add(&fs::canonicalize(&path)?.display().to_string(), &rust);
         if !inner.is_empty() {

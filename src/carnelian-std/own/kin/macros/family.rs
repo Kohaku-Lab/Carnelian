@@ -36,7 +36,7 @@ macro_rules! family {
     ) => {
         $(#[$doc])*
         #[doc(hidden)]
-        #[allow(private_interfaces, private_bounds, non_snake_case)]
+        #[allow(private_interfaces, private_bounds, non_snake_case, non_camel_case_types)]
         $vis trait $kind: $crate::own::kin::Member + $crate::own::kin::Within<$data> $(+ $above)* {
             $(fn $name $(<$life>)? (self: std::rc::Rc<Self> $(, $arg: $ty)*) $(-> $out)?;)*
             $($(fn $wait<$a>(self: std::rc::Rc<Self> $(, $wait_arg: $wait_ty)*)
@@ -47,6 +47,7 @@ macro_rules! family {
         }
 
         /// A handle to an object of the class or of one below it.
+        #[allow(non_camel_case_types)]
         $vis type $handle = crn::Kin<dyn $kind, $data>;
 
         $crate::family! {
@@ -62,12 +63,14 @@ macro_rules! family {
             $($crate::family! { @waits $handle $upper; $($asked_wait)* })?
         )*
 
-        $(impl $of for $handle {
+        $(#[allow(non_snake_case)]
+        impl $of for $handle {
             $(fn $also $(<$also_life>)? (&self $(, $also_arg: $also_ty)*) $(-> $also_out)? {
                 $kind::$also($crate::own::kin::ask(self) $(, $also_arg)*)
             })*
         })*
-        $(impl $wait_of for $handle {
+        $(#[allow(non_snake_case)]
+        impl $wait_of for $handle {
             $(async fn $both<$both_life>(&self $(, $both_arg: $both_ty)*) -> $both_out {
                 $kind::$both($crate::own::kin::ask(self) $(, $both_arg)*).await
             })*
@@ -113,7 +116,7 @@ macro_rules! family {
         $show:vis fn $name:ident $(<$life:lifetime>)? (&self $(, $arg:ident: $ty:ty)*)
         $(-> $out:ty)? $(= $value:expr)?;
     )*) => {
-        #[allow(dead_code)]
+        #[allow(dead_code, non_snake_case)]
         impl $handle {
             $($crate::family! {
                 @ask $handle $kind; $show fn $name $(<$life>)? (&self $(, $arg: $ty)*) $(-> $out)? $(= $value)?;
@@ -133,7 +136,7 @@ macro_rules! family {
     (@waits $handle:ident $kind:path; $(
         $show:vis fn $name:ident <$life:lifetime> (&self $(, $arg:ident: $ty:ty)*) -> $out:ty $(= $value:expr)?;
     )*) => {
-        #[allow(dead_code)]
+        #[allow(dead_code, non_snake_case)]
         impl $handle {
             $($crate::family! {
                 @wait $handle $kind; $show fn $name<$life>(&self $(, $arg: $ty)*) -> $out $(= $value)?;

@@ -1,7 +1,8 @@
 //! Python classes, variants and functions visible from a checked file.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
+use crate::backend::python::enums::class_of;
 use crate::backend::python::exports::names::{constants, imported, scalars, traits};
 use crate::backend::python::handed;
 use crate::form::declarations::Errors;
@@ -13,6 +14,7 @@ use crate::layout;
 use crate::program::{is_public, Class, Enum, Function, Program};
 use crate::source::SourceFile;
 use crate::stdlib::python_exception;
+use crate::types::rust::{camel_name, is_lower_type, snake_name};
 use crate::types::{short, Type};
 
 /// A Rust module with its Python exports, if any.
@@ -69,7 +71,37 @@ pub fn exports(
     };
 
     binding.distinct = scalars(&binding);
+    named(&mut binding);
     Some(binding)
+}
+
+/// Names what PyO3 makes of the errors and functions. It puts nothing above them, so that each has a name as Rust writes
+/// them, which nothing else in the module `python` has.
+fn named(binding: &mut Binding) {
+    let classes = binding.classes.iter().chain(&binding.errors).map(|one| one.name.clone());
+    let functions = binding.functions.iter().map(|one| one.name.clone());
+    let enums = binding.enums.iter().map(|one| one.name.clone());
+    let mut taken: HashSet<String> = classes.chain(functions).chain(enums).collect();
+    for one in &binding.enums {
+        taken.extend(one.variants.iter().map(|variant| class_of(one, variant)));
+    }
+
+    // It declares `new_err<A>` beside an exception.
+    for one in binding.errors.iter_mut() {
+        if one.name == "A" || is_lower_type(&one.name) {
+            one.exception = format!("Crn{}", camel_name(&one.name));
+            while !taken.insert(one.exception.clone()) {
+                one.exception.push('X');
+            }
+        }
+    }
+
+    for one in &mut binding.functions {
+        one.wrapper = format!("call_{}", snake_name(&one.name));
+        while !taken.insert(one.wrapper.clone()) {
+            one.wrapper.push('_');
+        }
+    }
 }
 
 /// Whether something stands right inside of the objects of a class that Python has.
@@ -159,11 +191,13 @@ impl Interface<'_> {
 
         let is_open = self.program.parents.contains(&one.name.path);
         PyClass {
+            exception: name.clone(),
             name,
             data: layout::data_name(&one.name),
             exact: is_open.then(|| layout::exact_name(&one.name)),
             base: self.exception_above(one),
             is_open_error: self.program.open_errors.contains(&one.name.path),
+
             python: one.name.path.clone(),
             doc: one.doc.clone(),
             consts,

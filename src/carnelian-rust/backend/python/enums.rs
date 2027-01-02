@@ -7,6 +7,7 @@ use crate::backend::python::pickling::{self, Known};
 use crate::backend::python::template::{body, deeper, filled};
 use crate::backend::rust::{doc, Rust};
 use crate::form::rust::{PyEnum, PyVariant};
+use crate::layout::{allow_names, allow_type};
 
 /// What the class of every enum has.
 const EVERY: &str = include_str!("sources/enums/every.rs");
@@ -31,7 +32,8 @@ pub fn enumeration(out: &mut Rust, one: &PyEnum, known: &Known) {
     let mark = format!("#[pyo3::pyclass(name = {:?}, subclass, frozen)]", one.python);
     out.line(1, &mark, origin);
     let field = format!("pub(crate) value: super::{name}");
-    let holder = format!("pub struct {name} {{\n    {field},\n}}\n");
+    let allow = allow_type(name);
+    let holder = format!("{allow}pub struct {name} {{\n    {field},\n}}\n");
     out.line(1, &holder, origin);
 
     // Its methods in Python.
@@ -155,6 +157,7 @@ fn initializer(one: &PyEnum, variant: &PyVariant, class: &str) -> String {
         ("ENUM", one.name.as_str()),
         ("VARIANT", variant.name.as_str()),
         ("SIGNATURE", &signature(&variant.fields, None)),
+        ("ALLOW", allow_names(variant.fields.iter().map(|field| field.name.as_str()))),
         ("PARAMS", &params),
         ("VALUES", &values.collect::<Vec<String>>().join(", ")),
         ("NAMES", &names),

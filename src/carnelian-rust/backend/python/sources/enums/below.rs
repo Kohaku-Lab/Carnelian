@@ -6,7 +6,7 @@ impl {CLASS} {
     #[new]
     {SIGNATURE}
     /// A value of this variant.
-    fn new({PARAMS}) -> {RESULT} {
+    {ALLOW}fn new({PARAMS}) -> {RESULT} {
         {PREPARE}let value = super::{ENUM}::{VARIANT} { {VALUES} };
         {CHECK}{MAKE}
     }

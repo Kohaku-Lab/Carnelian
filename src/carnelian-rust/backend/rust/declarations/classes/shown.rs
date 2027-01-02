@@ -1,9 +1,9 @@
 //! Classes as text.
 
-use crate::backend::rust::declarations::classes::written::has_lower_type_param;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::form::rust::Struct;
+use crate::layout::implementing;
 use crate::source::Span;
 
 /// Writes how an object is written as text, which is how the program makes it.
@@ -33,7 +33,8 @@ fn says_in_place(out: &mut Rust, one: &Struct) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
 
-    line(0, &format!("\nimpl{generics} crn::Repr for {}{args} {{", one.data));
+    let of = format!("crn::Repr for {}{args} {{", one.data);
+    line(0, &format!("\n{}", implementing(generics, &of)));
     line(1, "fn write(&self, out: &mut String) {");
     line(2, "*out += &Self::repr(&carnelian_std::own::Lent::new(self));");
     line(1, "}");
@@ -51,8 +52,8 @@ fn write_repr(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, 
 
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     let generics = generics.replace(": Clone", ": Clone + crn::Repr");
-    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
-    line(0, &format!("\n{allow}impl{generics} crn::Repr for {}{args} {{", one.name));
+    let of = format!("crn::Repr for {}{args} {{", one.name);
+    line(0, &format!("\n{}", implementing(&generics, &of)));
     line(1, "fn write(&self, out: &mut String) {");
     if one.abilities.says_repr {
         line(2, "*out += &self.repr();");
@@ -107,8 +108,8 @@ fn fields_shown(out: &mut Rust, one: &Struct, is_foreign: bool, deep: usize) {
             Some(expr) => line(&format!("crn::Repr::write(&{}, out);", value(expr, 0))),
             None if is_foreign && !field.public => {
                 let borrow = if one.is_shared { "&*" } else { "" };
-                let name = &field.written;
-                line(&format!("crn::Repr::write({borrow}self.__crn_field_{name}(), out);"));
+                let name = &field.reader;
+                line(&format!("crn::Repr::write({borrow}self.{name}(), out);"));
             }
 
             None if one.is_shared => {
@@ -150,11 +151,11 @@ fn readers(out: &mut Rust, one: &Struct) {
         return;
     }
 
-    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
-    line(0, &format!("\n{allow}impl{holds} {}{args} {{", one.name));
+    let of = format!("{}{args} {{", one.name);
+    line(0, &format!("\n{}", implementing(holds, &of)));
     for field in private {
         line(1, "#[doc(hidden)]");
-        let reader = format!("pub fn __crn_field_{}(&self)", field.written);
+        let reader = format!("pub fn {}(&self)", field.reader);
 
         if one.is_shared {
             line(1, &format!("{reader} -> std::cell::Ref<'_, {}> {{", field.ty));
@@ -176,7 +177,7 @@ pub fn debug(out: &mut Rust, can: &[String], (generics, name): (&str, String), s
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(span));
     let short = name.split('<').next().unwrap_or_default();
     line(0, "");
-    line(0, &format!("impl{generics} std::fmt::Debug for {name} {{"));
+    line(0, &implementing(generics, &format!("std::fmt::Debug for {name} {{")));
     line(1, "fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {");
     line(2, &format!("out.write_str({short:?})"));
     line(1, "}");

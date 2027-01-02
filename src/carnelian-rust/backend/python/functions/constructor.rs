@@ -8,6 +8,7 @@ use crate::backend::python::functions::params::callable;
 use crate::backend::python::handed;
 use crate::backend::rust::Rust;
 use crate::form::rust::PyFunction;
+use crate::layout::allow_names;
 
 /// Writes how Python makes an object where the class has an `__init__`.
 pub fn made(out: &mut Rust, one: &PyFunction) {
@@ -21,6 +22,7 @@ pub fn made(out: &mut Rust, one: &PyFunction) {
 
     out.line(2, "#[new]", origin);
     out.line(2, &callable(one, None), origin);
+    out.attribute(2, allow_names(one.params.iter().map(|param| param.name.as_str())), origin);
     out.line(2, &format!("fn new({}) -> pyo3::PyResult<Self> {{", params.join(", ")), origin);
 
     let (mut before, after) = around(one);

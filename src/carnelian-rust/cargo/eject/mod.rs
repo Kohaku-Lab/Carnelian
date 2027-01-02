@@ -14,6 +14,7 @@ use crate::cargo::files::{below, formatted, module_name};
 use crate::cargo::{settle, Checked, Shared};
 use crate::diagnostics::render;
 use crate::source::SourceFile;
+use crate::types::rust::module_item;
 
 /// A file as it will be.
 struct Change {
@@ -152,7 +153,7 @@ fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, Str
         if folder.is_dir() {
             for child in below(&folder, "crn")? {
                 if child.parent() == Some(&folder) {
-                    rust += &format!("\npub mod {};\n", module_name(&child)?);
+                    rust += &format!("\n{};\n", module_item(&module_name(&child)?));
                 }
             }
         }

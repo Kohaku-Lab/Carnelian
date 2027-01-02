@@ -1,21 +1,17 @@
 //! A class's Rust data and the handle shared by its callers.
 
-use crate::backend::rust::declarations::classes::written::{
-    default_new, from_fields, has_lower_type_param,
-};
+use crate::backend::rust::declarations::classes::written::{default_new, from_fields};
 use crate::backend::rust::declarations::functions::{function, head};
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Function, Struct};
-use crate::layout::has_upper;
+use crate::layout::{has_upper, implementing};
 
 /// The data constructor uses a handle when the initializer calls methods on `self`.
 pub fn data(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
-    if has_lower_type_param(args) {
-        out.line(0, "#[allow(non_camel_case_types)]", origin);
-    }
-    out.line(0, &format!("impl{generics} {}{args} {{", one.data), origin);
+    let of = format!("{}{args} {{", one.data);
+    out.line(0, &implementing(generics, &of), origin);
 
     match &one.maker {
         Some(maker) if one.makes_data => function(out, 1, maker),
@@ -76,6 +72,9 @@ fn maker_of_data(out: &mut Rust, one: &Struct, maker: &Function) {
     let call = format!("{}::new({})", one.name, names.join(", "));
     let mut signature = maker.clone();
     signature.body.clear();
+    if maker.has_upper {
+        out.line(1, "#[allow(non_snake_case)]", origin);
+    }
     out.line(1, &format!("{} {{", head(&signature)), origin);
 
     let take = |object: &str| {
