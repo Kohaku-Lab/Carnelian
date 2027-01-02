@@ -73,7 +73,8 @@ impl Checker {
 
     /// Adds the classes and enums whose objects are asked when a value of `ty` is.
     fn asked_in(&self, ty: &Type, ask: Ask, seen: &mut BTreeSet<String>) {
-        match ty.held() {
+        let ty = ty.held();
+        match ty {
             Type::Maybe(item) | Type::List(item) | Type::Set(item) | Type::Distinct(_, item) => {
                 self.asked_in(item, ask, seen);
             }
@@ -133,8 +134,9 @@ impl Checker {
             for field in &class.fields {
                 self.asks(&field.ty, Ask::Shown, class.span);
                 self.asks(&field.ty, Ask::Compared, class.span);
-                self.asks(&field.ty, Ask::Copied, class.span);
             }
+            let ty = Type::Class(class.name.clone(), Vec::new());
+            self.asks(&ty, Ask::Copied, class.span);
         }
         self.note_copies(program);
 
