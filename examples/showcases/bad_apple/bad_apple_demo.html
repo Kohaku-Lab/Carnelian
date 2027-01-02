@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bad Apple // Carnelian Terminal</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: #000;
+      color: #fff;
+      font: 14px/1.4 "DejaVu Sans Mono", "SFMono-Regular", Consolas, monospace;
+    }
+    .terminal {
+      width: min(1120px, 94vw);
+      padding: 0;
+      border: 1px solid #fff;
+      background: #000;
+    }
+    .bar, .status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 38px;
+      padding: 0 18px;
+      border-bottom: 1px solid #fff;
+      letter-spacing: .04em;
+    }
+    .status { border-top: 1px solid #fff; border-bottom: 0; font-size: 12px; }
+    .bar b { font-weight: 400; }
+    video {
+      display: block;
+      width: 100%;
+      max-height: 72vh;
+      background: #000;
+      image-rendering: pixelated;
+    }
+    .launch {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #000d;
+    }
+    button {
+      padding: 13px 20px;
+      border: 1px solid #fff;
+      color: #fff;
+      background: #000;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover { color: #000; background: #fff; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <section class="terminal" aria-label="Bad Apple terminal video">
+    <header class="bar"><b>BAD APPLE // CARNELIAN TERMINAL</b><span>03:39</span></header>
+    <video id="movie" preload="metadata" controls playsinline src="bad_apple_terminal.mp4"></video>
+    <footer class="status"><span>carnelian run main.crn --play</span><span>black / white silhouette sequence</span></footer>
+  </section>
+  <div class="launch" id="launch"><button id="start">▶ &nbsp; PLAY FULL BAD APPLE</button></div>
+  <script>
+    const movie = document.getElementById('movie');
+    document.getElementById('start').addEventListener('click', async () => {
+      document.getElementById('launch').classList.add('hidden');
+      await movie.play();
+    });
+  </script>
+</body>
+</html>

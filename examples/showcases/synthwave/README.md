@@ -31,3 +31,14 @@ carnelian run korobeiniki.crn --fade
 
 Each run writes `korobeiniki.wav` (mono, 16-bit PCM at 44,100 Hz) with pre-rolled
 filter and dotted-eighth delay tails so the loop wraps cleanly without a seam click.
+
+## Bad Apple!! (Full-Length Arrangement)
+
+[bad_apple.crn](bad_apple.crn) and [bad_apple_score.crn](bad_apple_score.crn) build
+a full-length (126 bars, 3:39 at 138 BPM) synthwave arrangement of *Bad Apple!!*
+on top of the same oscillator, effect, and WAV modules:
+
+```sh
+carnelian run --release bad_apple.crn
+carnelian run --release bad_apple.crn --bpm 138 --output bad_apple.wav
+```
