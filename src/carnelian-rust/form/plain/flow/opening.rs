@@ -87,6 +87,9 @@ impl<'a> Plain<'a> {
     /// A reference to the value, so that its parts are references too.
     fn subject(&mut self, line: &Line) -> Expr {
         let (slot, _) = self.homes.held[line.number][0];
+        if self.body.slots[slot].kind == crate::steps::Kind::Character {
+            return self.name(slot);
+        }
         let is_itself =
             self.body.slots[slot].ty.is_plain() && self.homes.kinds[slot] == Home::Value;
         let given = self.given(line, 0);

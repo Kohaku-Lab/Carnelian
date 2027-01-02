@@ -204,19 +204,26 @@ impl Writer {
     }
 }
 
-/// A checked integer that fits its destination needs no conversion step. A `usize` must also
-/// fit when the generated program is built for a 32-bit target. A `Limit` already has its
-/// storage width, so it passes through without a `Narrowed` wrapper.
+/// A checked literal that fits its destination needs no conversion step. A `usize` must also
+/// fit on a 32-bit target. A `Limit` already has its storage width.
 pub(super) fn literal_kind(value: &Expr) -> &ExprKind {
-    if let (Type::Sized(size), ExprKind::Narrowed(inner)) = (&value.ty, &value.kind) {
-        if let ExprKind::Int(n) = inner.kind {
+    let (Type::Sized(size), ExprKind::Narrowed(inner)) = (&value.ty, &value.kind) else {
+        return &value.kind;
+    };
+    let fits = match inner.kind {
+        ExprKind::Int(n) => {
             let portable = *size != Size::Usize || u32::try_from(n).is_ok();
-            if !size.is_float() && size.holds(n) && portable {
-                return &inner.kind;
-            }
+            !size.is_float() && size.holds(n) && portable
         }
+        ExprKind::Float(n) => *size == Size::F32 && n.is_finite() && size.holds_float(n),
+        _ => false,
+    };
+
+    if fits {
+        &inner.kind
+    } else {
+        &value.kind
     }
-    &value.kind
 }
 
 /// The items of a list that is written out.

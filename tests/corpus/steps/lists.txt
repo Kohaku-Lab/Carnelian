@@ -105,37 +105,30 @@ name t66 = xs
 make t67 = Int(0)
 name t68 = t67
 make t69 = Text("abc")
-call t70 = Items(t69)
+call walk70 = Walk(t69)
 make t71 = Int(0)
 name t72 = t71
-make t73 = Int(0)
-name t74 = t73
 loop 3:
-  call t75 = Count(t66)
-  call t76 = Compare(Less)(t68, t75)
-  if not t76:
+  call t73 = Count(t66)
+  call t74 = Compare(Less)(t68, t73)
+  if not t74:
     leave behind 3
-  name t77 = t66[t68]
-  make t78 = Int(1)
-  call t79 = Compute(Add)(t68, t78)
-  put t68 = t79
-  call t80 = Count(t70)
-  call t81 = Compare(Less)(t72, t80)
-  if not t81:
+  name t75 = t66[t68]
+  make t76 = Int(1)
+  call t77 = Compute(Add)(t68, t76)
+  put t68 = t77
+  call t78 = Next(walk70)
+  open t78 as Some(t79), or
     leave behind 3
-  name t82 = t70[t72]
+  name t80 = t72
+  make t81 = Int(1)
+  call t82 = Compute(Add)(t72, t81)
+  put t72 = t82
+  name i = t80
+  name x#11 = t75
+  name y = t79
   make t83 = Int(1)
-  call t84 = Compute(Add)(t72, t83)
-  put t72 = t84
-  name t85 = t74
-  make t86 = Int(1)
-  call t87 = Compute(Add)(t74, t86)
-  put t74 = t87
-  name i = t85
-  name x#11 = t77
-  name y = t82
-  make t88 = Int(1)
-  call t89 = Compare(Equal)(i, t88)
-  if t89:
+  call t84 = Compare(Equal)(i, t83)
+  if t84:
     leave again 3
   call Builtin(Print)(i, x#11, y)

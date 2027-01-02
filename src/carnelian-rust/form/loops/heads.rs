@@ -138,7 +138,13 @@ pub fn is_end(label: Option<&str>, lines: &[Stmt]) -> bool {
 fn gives(lines: &mut Vec<Stmt>, at: usize) {
     // What stays open for the whole loop may stand between the two.
     let opens = lines[..at].iter().rev().take_while(|line| is_opening(&line.kind)).count();
-    let Some(from) = at.checked_sub(opens + 1) else { return };
+
+    let counter = matches!(
+        lines[at - 1].kind,
+        StmtKind::Let { mutable: true, value: Some(Expr::Int(_)), .. }
+    );
+    let Some(from) = at.checked_sub(opens + 1 + usize::from(counter)) else { return };
+
     let StmtKind::Let { mutable: true, name, value: Some(all), .. } = &lines[from].kind else {
         return;
     };

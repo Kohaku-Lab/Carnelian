@@ -43,6 +43,13 @@ pub struct Kept {
     pub lent_by: Option<LentBy>,
 }
 
+impl Kept {
+    /// A cursor that holds a borrow of a text for the entire walk.
+    pub fn walks_text(&self) -> bool {
+        self.kind == Kind::Walk && self.ty == Type::Str
+    }
+}
+
 /// What a slot can hold.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -57,6 +64,8 @@ pub enum Kind {
     Error(Vec<String>),
     /// Something that gives one item after the other.
     Walk,
+    /// The next character, a slice of the original text until somebody keeps it.
+    Character,
     /// The temporary option that transfers a pointer out of a consuming cursor.
     Yielded,
     /// A view borrowed from a handle shared between workers.

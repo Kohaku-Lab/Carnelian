@@ -185,6 +185,7 @@ const TABLE: &[Row] = &[
     (Helper::TextRindex, include_str!("sources/texts/search/text_rindex.rs")),
     (Helper::TextSlice, include_str!("sources/texts/slice/text_slice.rs")),
     (Helper::TextSliceStep, include_str!("sources/texts/slice/text_slice_step.rs")),
+    (Helper::TextSlices, include_str!("sources/texts/slice/text_slices.rs")),
     (Helper::Title, include_str!("sources/texts/case/title.rs")),
     (Helper::Total, include_str!("sources/reductions/total.rs")),
     (Helper::TotalFloats, include_str!("sources/reductions/total_floats.rs")),

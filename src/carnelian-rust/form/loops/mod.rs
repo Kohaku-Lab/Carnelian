@@ -11,11 +11,13 @@ mod changing;
 mod consuming;
 mod gathering;
 mod heads;
+mod slices;
 mod sources;
 mod steps;
 mod walking;
 
 pub use gathering::gathering;
 pub use heads::heads;
+pub use slices::slices;
 pub use sources::{Source, Sources};
 pub use walking::{once, walking};

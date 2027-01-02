@@ -16,6 +16,10 @@ impl Plain<'_> {
             }
         }
 
+        if kept.kind == Kind::Value && self.sources.letters.contains(&slot) {
+            return Some("char".to_owned());
+        }
+
         let is_said = match (&kept.ty, self.homes.kinds[slot]) {
             _ if self.cells.contains_key(&slot) => false,
             _ if kept.kind != Kind::Value => false,

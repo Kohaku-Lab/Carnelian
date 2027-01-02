@@ -33,6 +33,7 @@ struct Whole<'a> {
     copies: RefCell<Vec<rust::Copy>>,
     clones: Cell<usize>,
     scans: RefCell<Vec<rust::Scan>>,
+    indexed: RefCell<Vec<crate::source::Span>>,
     /// Whether a function goes to things that stand right inside of others.
     names_parts: Cell<bool>,
 }
@@ -90,6 +91,10 @@ pub fn module_with_defaults(
     whole.readers.install(&mut module);
     module.missing = whole.missing.take();
     module.jobs.clone_from(&program.jobs);
+    let cost =
+        "repeated text slices: first non-ASCII slice builds an index (one usize per character)";
+    module.jobs.extend(whole.indexed.take().into_iter().map(|span| (span, cost.into())));
+
     let adapters = program.all_functions().flat_map(|(f, _)| &f.vars).filter(|v| v.adapter);
     for var in adapters {
         let span = crate::source::Span::new(var.site, var.site);
@@ -139,6 +144,7 @@ impl<'a> Whole<'a> {
             copies: RefCell::default(),
             clones: Cell::new(0),
             scans: RefCell::default(),
+            indexed: RefCell::default(),
             nicer: Nicer::chosen(),
             names_parts: Cell::new(false),
         }
@@ -210,6 +216,7 @@ impl<'a> Whole<'a> {
         let copies = std::mem::take(&mut plain.told.copies);
         self.copies.borrow_mut().extend(still_there(copies, made, self.places));
         self.scans.borrow_mut().append(&mut plain.told.scans);
+        self.indexed.borrow_mut().append(&mut plain.told.indexed);
         self.clones.set(self.clones.get() + plain.told.clones);
     }
 

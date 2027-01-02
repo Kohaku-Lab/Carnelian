@@ -181,6 +181,7 @@ const NAMES: &[(Helper, &str)] = &[
     (Helper::TextRindex, "text_rindex"),
     (Helper::TextSlice, "text_slice"),
     (Helper::TextSliceStep, "text_slice_step"),
+    (Helper::TextSlices, "TextSlices"),
     (Helper::Title, "title"),
     (Helper::Total, "total"),
     (Helper::TotalFloats, "total_floats"),

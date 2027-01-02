@@ -24,7 +24,7 @@ impl Writer {
                 self.start_list(list, item_of(&of.ty), false)
             }
 
-            Source::Chars(of) => self.start_items(of, Type::Str),
+            Source::Chars(of) => self.letters(of, false),
             Source::Bytes(of, ty) => self.start_items(of, ty.clone()),
             Source::Set(_) | Source::Keys(_) | Source::Values(_) | Source::Items(_) => {
                 self.start_entries(source, false)
@@ -127,6 +127,7 @@ impl Writer {
     fn start_back<'a>(&mut self, of: &'a Source) -> Walk<'a> {
         match of {
             Source::Range { .. } => return self.start_range(of, true),
+            Source::Chars(text) => return self.letters(text, true),
             Source::Keys(_) | Source::Values(_) | Source::Items(_) => {
                 return self.start_entries(of, true)
             }
@@ -172,6 +173,16 @@ impl Writer {
         let does = if back { Does::WalkBack } else { Does::Walk };
         self.push(Step::Call { into: Some(walk), does, args: vec![of] });
         Walk::Entries { of, walk, seen, item }
+    }
+
+    /// One cursor over the original text, even if its name changes during the walk.
+    fn letters<'a>(&mut self, text: &Expr, back: bool) -> Walk<'a> {
+        let slot = self.value(text);
+        let of = self.still(slot);
+        let walk = self.slot_of(Type::Str, Kind::Walk, true);
+        let does = if back { Does::WalkBack } else { Does::Walk };
+        self.push(Step::Call { into: Some(walk), does, args: vec![of] });
+        Walk::Next { walk, item: Type::Str, shape: None, fails: None }
     }
 
     /// What is in something that never changes.
