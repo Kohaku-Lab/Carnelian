@@ -46,6 +46,9 @@ def destination(delivery: Delivery) -> str:
 | `Point(x=a, y=2)` | take `x` as `a` when `y` equals `2` |
 | `Box(point=Point(a, b))` | bind the two fields of a nested object in declaration order |
 
+An integer pattern compares the value, even for `bigint` or a literal beyond 64 bits. For example, `case 0x10:`
+and `case 16:` match the same integer. A single `case 0:` still needs a case for the other integers.
+
 Alternatives bind the same names with the same types. `case (b"a" | b"b", n):` binds `n` for either tag.
 A bound name refers to the matched value. Changing a list through that name changes the original list.
 A `match` can also return a value: write `return match delivery:` or `place = match delivery:` and put an

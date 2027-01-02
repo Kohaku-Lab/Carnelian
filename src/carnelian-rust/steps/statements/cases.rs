@@ -49,6 +49,8 @@ impl Writer {
     fn case(&mut self, case: &Case, on: Slot, other: Way) {
         match case {
             Case::Any => {}
+            Case::Invalid => self.leave(other, None),
+            Case::Compared { value, .. } => self.same_value(value, on, other),
             Case::Name(var) => self.name(*var, on),
             Case::As(inner, var) => {
                 self.case(inner, on, other);
@@ -94,6 +96,13 @@ impl Writer {
                 self.first_of(all, other, |writer, case, other| writer.case(case, on, other));
             }
         }
+    }
+
+    /// Test the checked literal, including any conversion required by the subject's type.
+    fn same_value(&mut self, value: &Expr, on: Slot, other: Way) {
+        let like = self.value(value);
+        let is_it = self.compared(Comparison::Equal, on, like);
+        self.unless(is_it, other);
     }
 
     /// Goes `other` unless the value is this one.

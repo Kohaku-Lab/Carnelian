@@ -71,7 +71,7 @@ impl Checker {
 
         let all: Vec<_> = parts.iter().map(|one| one.case.clone()).collect();
         let Case::Tuple(parts) = self.tuple_case(case, &all, &types, found) else {
-            return Some(Case::Any);
+            return Some(Case::Invalid);
         };
         Some(Case::Wrapped { path: of.path.clone(), name: name.text.clone(), types, parts })
     }
@@ -124,6 +124,7 @@ impl Checker {
 
                 self.case(one, part.ty.held(), found)
             }
+            // An omitted field is an implicit wildcard.
             None => Case::Any,
         });
 
