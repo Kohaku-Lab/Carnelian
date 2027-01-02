@@ -1,5 +1,6 @@
 """Spelling numbers and quoted values, and applying unary operators to them."""
 
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -99,6 +100,67 @@ def main():
     code, output, error = run(tmp_path, text)
     assert code != 0 and output == "3\n" and "main.crn:2: 256 does not fit here" in error
     assert "crn::fit::<u8>" in to_rust(tmp_path / "main.crn")
+
+
+def test_single_precision_literals_keep_the_checked_bits(tmp_path: Path):
+    """Halfway cases round differently if the digits go through a stored f64 first."""
+    text = """def show(x: f32):
+    print(x)
+
+
+def main():
+    show(0.1)
+    show(-0.0)
+    show(-1e-50)
+    show(1.401298464324817e-45)
+    show(3.4028234663852886e38)
+    show(1.0000000596046448)
+    show(1.0000001788139343)
+"""
+    code, out, error = run(tmp_path, text)
+    assert code == 0, error
+    bits = [struct.pack(">f", float(value)).hex() for value in out.splitlines()]
+    assert bits == [
+        "3dcccccd",
+        "80000000",
+        "80000000",
+        "00000001",
+        "7f7fffff",
+        "3f800001",
+        "3f800001",
+    ]
+    rust = to_rust(tmp_path / "main.crn")
+    assert "0.1_f32" in rust and "-0.0_f32" in rust and "1.0000001_f32" in rust
+    assert "fit_float" not in rust
+
+
+def test_single_precision_conversion_keeps_the_intermediate_double(tmp_path: Path):
+    """The same decimals round to opposite sides after the explicit f64 intermediate."""
+    text = """def show(x: f64):
+    print(f32(x))
+
+
+def main():
+    show(1.0000000596046448)
+    show(1.0000001788139343)
+    show(1e39)
+"""
+    code, out, error = run(tmp_path, text)
+    assert code != 0 and "main.crn:2:" in error and "does not fit into f32" in error
+    assert [struct.pack(">f", float(x)).hex() for x in out.splitlines()] == ["3f800000", "3f800002"]
+    assert "crn::fit_float(" in to_rust(tmp_path / "main.crn")
+
+
+def test_single_precision_literals_outside_their_range(tmp_path: Path):
+    """Finite overflow and an unrepresentable exponent are rejected before emission."""
+    text = """def main():
+    a: f32 = 1e39
+    b: f32 = 1e500
+    print(a, b)
+"""
+    code, _, error = run(tmp_path, text)
+    assert code == 1 and "1e39 does not fit into f32" in error, error
+    assert "this does not fit into float" in error
 
 
 def test_dot_before_a_name(tmp_path: Path):

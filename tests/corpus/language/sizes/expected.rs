@@ -67,7 +67,7 @@ impl State {
         let step: i8 = state_default_step();
         let mut limit: Option<u64> = None;
         let bits: u64 = crn::fit::<u64>(value, 35);
-        let ratio: f32 = crn::fit_float(1.5, 36);
+        let ratio: f32 = 1.5_f32;
         let port_: u16 = port;
         let parts: Vec<u8> = vec![1_u8, 2_u8];
         if value > 3 {
@@ -84,7 +84,7 @@ impl StateRef {
 }
 
 pub fn tenth() -> f32 {
-    let here: f32 = crn::fit_float(-0.1, 44);
+    let here: f32 = -0.1_f32;
     -here
 }
 
@@ -101,7 +101,7 @@ pub fn main() {
     println!("{} {} {} {}", crn::float_text(below), crn::float_text(value), crn::float_text(other_value), crn::float_text(other_value_));
     let whole: f64 = WHOLE as f64;
     let holds: bool = SUM == ((TENTH as f64) + (WHOLE as f64));
-    println!("{} {} {} {}", crn::float_text(whole), crn::float_text(SUM), crn::bool_text(holds), crn::bool_text(MOST > crn::fit_float(3.3e38, 52)));
+    println!("{} {} {} {}", crn::float_text(whole), crn::float_text(SUM), crn::bool_text(holds), crn::bool_text(MOST > 3.3e38_f32));
     for state in [StateRef::from(State::new(7_i64, 80_u16)), StateRef::from(State::new(1_i64, 443_u16))].iter() {
         let state = state.borrow();
         let bits: u64 = state.bits;
@@ -199,15 +199,6 @@ mod crn {
             Ok(number) => number,
             Err(_) => panic!("main.crn:{line}: {number} does not fit here"),
         }
-    }
-
-    /// A finite number must stay finite when stored in thirty-two bits.
-    pub fn fit_float(number: f64, line: u32) -> f32 {
-        let stored = number as f32;
-        if number.is_finite() && !stored.is_finite() {
-            panic!("main.crn:{line}: {number} does not fit into f32");
-        }
-        stored
     }
 
     /// The shortest text that is read as the same float again.

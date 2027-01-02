@@ -7,13 +7,25 @@ use crate::homes::{From, Home};
 use crate::layout;
 use crate::program::{is_public, Class, Program};
 use crate::steps::{Line, Make, Slot};
-use crate::types::{is_of_project, Type};
+use crate::types::{is_of_project, Size, Type};
 
 /// A literal keeps its integer width even after inlining into a generic call or receiver.
 fn integer(n: i64, ty: &Type) -> Expr {
     let Type::Sized(size) = ty else { return Expr::Int(n) };
-    let value = Expr::Name(format!("{}_{}", n.unsigned_abs(), size.name()));
-    if n < 0 {
+    signed(format!("{}_{}", n.unsigned_abs(), size.name()), n < 0)
+}
+
+/// Format the rounded value, not its source digits. The sign includes negative zero.
+fn floating(n: f64, ty: &Type) -> Expr {
+    let Type::Sized(Size::F32) = ty else { return Expr::Float(n) };
+    let rounded = n as f32;
+    signed(format!("{:?}_f32", rounded.abs()), rounded.is_sign_negative())
+}
+
+/// A minus is an operator so the Rust writer can group a method receiver correctly.
+fn signed(digits: String, negative: bool) -> Expr {
+    let value = Expr::Name(digits);
+    if negative {
         Expr::Negate(Box::new(value))
     } else {
         value
@@ -62,7 +74,7 @@ impl Plain<'_> {
                 let args = vec![Expr::Text(digits.clone()), Expr::Int(i64::from(*base))];
                 Expr::Call { function: "carnelian_std::bigint::literal".to_owned(), args }
             }
-            Make::Float(number) => Expr::Float(*number),
+            Make::Float(number) => floating(*number, ty),
             Make::Bool(value) => Expr::Bool(*value),
             Make::Nothing if *ty == Type::None => Expr::Unit,
             Make::Nothing => Expr::name("None"),
