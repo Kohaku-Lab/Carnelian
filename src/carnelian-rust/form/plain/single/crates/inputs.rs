@@ -98,17 +98,16 @@ impl Plain<'_> {
                 .method("next", vec![])
                 .method("expect", vec![Expr::Text("a checked character".into())]),
 
-            Conversion::Reference(inner) if ty.is_plain() => {
+            Conversion::Reference(inner)
+                if ty.is_plain() || matches!(inner, Shape::OwnText | Shape::OwnBytes) =>
+            {
                 self.outgoing(inner, ty, value).borrow()
             }
             Conversion::Reference(_) | Conversion::Iterator(_) => value,
 
             Conversion::Slice { item, .. } => {
-                if let Type::List(element) = ty {
-                    if has_handle(element) || item.converted() {
-                        return self
-                            .no_rust("borrowing a Rust slice with a different element type");
-                    }
+                if matches!(ty, Type::List(element) if has_handle(element) || item.converted()) {
+                    return self.no_rust("borrowing a Rust slice with a different element type");
                 }
                 value
             }

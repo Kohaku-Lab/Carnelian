@@ -16,6 +16,11 @@ pub(in crate::imports::rustdoc) fn definitions(
     path: &str,
 ) -> BTreeMap<String, Shape> {
     let mut values = crate::imports::rustdoc::associated::definitions(doc, one, scope, path);
+    if path == "std::ops::Index" {
+        if let Some(output) = indexed_slice(doc, one) {
+            values.insert("Output".into(), output);
+        }
+    }
     let Some(Shape::OpenRef(name)) = &scope.me else { return values };
     let Some(bound) = scope.open.iter().find(|p| p.name == *name) else { return values };
     if !bound.traits.iter().any(|p| p == path) {
@@ -37,6 +42,17 @@ pub(in crate::imports::rustdoc) fn definitions(
         }
     }
     values
+}
+
+/// Unsized output of `Index`: an indexed string or byte slice is always borrowed.
+fn indexed_slice(doc: Doc, one: &Json) -> Option<Shape> {
+    let mut items = one.get("items").items().iter().filter_map(|id| doc.item(id));
+    let (_, output) = items.find(|(_, item)| item.get("name").text() == "Output")?;
+    let ty = output.get("inner").get("assoc_type").get("type");
+    if ty.get("primitive").text() == "str" {
+        return Some(Shape::Text);
+    }
+    (ty.get("slice").get("primitive").text() == "u8").then_some(Shape::Bytes)
 }
 
 /// A checked signature or a signature with repeated projections of its first argument named once.

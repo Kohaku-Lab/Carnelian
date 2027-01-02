@@ -65,7 +65,7 @@ impl Checker {
 
         let path = RustName::OfTrait(path.into(), name.text.clone());
         let called = Called { path, name: method, of: Some(of.clone()), known: Chosen::new() };
-        let mut result = self.ordinary_call(called, &Ok(sig), how);
+        let mut result = self.ordinary_call(called, &Ok(sig), how, None);
         self.adapter_loans(&mut result, method);
         Some(result)
     }

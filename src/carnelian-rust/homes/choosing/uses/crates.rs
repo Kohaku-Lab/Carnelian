@@ -55,7 +55,11 @@ impl Uses {
                 From::Holding(sources.collect())
             }
             Shape::Path | Shape::EitherBytes | Shape::EitherText => From::New,
-            Shape::TypeRef(..) if call.looks_into.is_empty() && !call.raises => From::New,
+            Shape::TypeRef(..)
+                if call.looks_into.is_empty() && call.temporary.is_none() && !call.raises =>
+            {
+                From::New
+            }
             _ => From::Inside(sources.collect()),
         }
     }

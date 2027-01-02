@@ -258,7 +258,7 @@ impl Api {
     /// What Rust brings along. It never takes anything back, so a newer Rust has all of it too.
     pub fn standard() -> &'static Api {
         static API: OnceLock<Api> = OnceLock::new();
-        API.get_or_init(|| summary::read(summary::STANDARD))
+        API.get_or_init(summary::standard)
     }
 
     /// Opaque runtime handles for the embedded SQLite module alone.

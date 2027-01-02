@@ -250,7 +250,8 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
 
     let inputs = |name: &str| {
         let has = |one: &Shape| matches!(one, Shape::Open(of) | Shape::OpenRef(of) if of == name);
-        target.has(&has) || (binary && item.as_ref().is_some_and(|rhs| rhs.has(&has)))
+        let input = binary || path == "std::ops::Index";
+        target.has(&has) || (input && item.as_ref().is_some_and(|rhs| rhs.has(&has)))
     };
     let associated = super::defaults::definitions(doc, one, &scope, &path);
     let open = scope.open.iter().filter(|p| inputs(&p.name) || scope.defines(&p.name));
