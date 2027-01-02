@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::program::Variable;
+use crate::program::{Variable, WorkerCall};
 use crate::source::Span;
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Kind, Slot, Step};
@@ -14,7 +14,7 @@ pub struct Sharing {
     starts: BTreeMap<usize, Vec<Slot>>,
     ends: BTreeMap<usize, Vec<Slot>>,
     owners: BTreeMap<Slot, Slot>,
-    pub(crate) calls: Vec<(Span, String, String, Vec<usize>)>,
+    pub(crate) calls: Vec<WorkerCall>,
 }
 
 impl Sharing {
@@ -26,14 +26,14 @@ impl Sharing {
         let (Step::Call { does, .. } | Step::Try { does, .. }) = step else { return };
         let Some(target) = does.name() else { return };
 
-        for (site, original, name, views) in &self.calls {
-            if span != *site || target != *original {
+        for call in &self.calls {
+            if span != call.site || target != call.original {
                 continue;
             }
 
             *does = Does::Function {
-                name: name.clone(),
-                views: views.clone(),
+                name: call.entry.clone(),
+                views: call.views.clone(),
                 changes: does.changes().to_vec(),
                 types: vec![],
                 open: vec![],

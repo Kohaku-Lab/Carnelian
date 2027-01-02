@@ -29,8 +29,9 @@ pub(super) fn blocked(
 ) -> Option<Diagnostic> {
     let Step::Batch { input, params, work, into, waits } = &line.step else { return None };
     let forbidden = |ty| {
-        let text =
-            format!("`{ty}` cannot cross threads; use `together` on numbers or text instead");
+        let text = format!(
+            "`{ty}` cannot cross threads; make independent data inside each job or use a loop"
+        );
         Diagnostic::new(Kind::Type, line.span, text)
     };
 

@@ -158,6 +158,13 @@ impl Plain<'_> {
                 {
                     return self.shared_option(ty, given);
                 }
+
+                if let Some(dest) = into {
+                    let target = &self.body.slots[dest].ty;
+                    if target != ty {
+                        return self.received(ty, target, given);
+                    }
+                }
                 self.held_by_all(ty, given)
             }
 
@@ -175,6 +182,44 @@ impl Plain<'_> {
             Does::Looks(true) => self.changed(of),
             Does::Looks(false) => self.looked_at(of),
             _ => self.no_rust("this way to hand something over"),
+        }
+    }
+
+    /// The local representation of data handed back by a worker.
+    fn received(&self, data: &Type, target: &Type, value: Expr) -> Expr {
+        match (data, target) {
+            (Type::Own(item), Type::Own(to)) => self.received(item, to, value),
+            (Type::Own(item), _) => self.shared_option(target, self.received(item, target, value)),
+            (Type::List(item), Type::List(to)) if item != to => {
+                let put = self.received(item, to, Expr::name("item"));
+                let add = Expr::Closure { params: vec!["item".into()], value: Box::new(put) };
+                value
+                    .method("into_iter", vec![])
+                    .method("map", vec![add])
+                    .method("collect::<Vec<_>>", vec![])
+            }
+
+            (Type::Tuple(items), Type::Class(name, _)) => {
+                let mut classes = self.program.classes.iter().chain(&self.program.others);
+                let Some(class) = classes.find(|c| c.name.path == name.path) else { return value };
+                let args =
+                    items.iter().zip(&class.fields).enumerate().map(|(at, (inner, field))| {
+                        let part =
+                            Expr::Field { of: Box::new(value.clone()), name: at.to_string() };
+                        self.received(inner, &field.ty, part)
+                    });
+                let function = format!("{}::new", layout::data_name(name));
+                Expr::Call { function, args: args.collect() }
+            }
+
+            (Type::Tuple(items), Type::Tuple(parts)) if items != parts => {
+                let values = items.iter().zip(parts).enumerate().map(|(at, (inner, to))| {
+                    let part = Expr::Field { of: Box::new(value.clone()), name: at.to_string() };
+                    self.received(inner, to, part)
+                });
+                Expr::Tuple(values.collect())
+            }
+            _ => value,
         }
     }
 

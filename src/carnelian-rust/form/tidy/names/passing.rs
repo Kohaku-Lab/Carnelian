@@ -50,8 +50,9 @@ fn takes_over(lines: &mut Vec<Stmt>, at: usize, temporary: &HashSet<String>) -> 
 
     let ty = first.clone().or(ty);
     lines.remove(at);
-    rename(&mut lines[begins..at], &from, &name);
-    if let StmtKind::Let { mutable: kept, ty: known, .. } = &mut lines[begins].kind {
+    rename(&mut lines[begins + 1..at], &from, &name);
+    if let StmtKind::Let { mutable: kept, ty: known, name: bound, .. } = &mut lines[begins].kind {
+        *bound = name;
         *kept |= mutable;
         *known = ty;
     }

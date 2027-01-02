@@ -72,6 +72,10 @@ pub enum Kind {
     Reading,
     /// A record that moved to a worker with its data rather than a local handle.
     WorkerRecord,
+    /// A value moved into a worker's result, even when a local name stands for it.
+    Packed,
+    /// A temporary borrow of a component of a worker's private result.
+    Projected,
 }
 
 /// A step, and the part of the program that it comes from.

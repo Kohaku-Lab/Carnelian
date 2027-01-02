@@ -41,7 +41,7 @@ fn local(reach: &Reach, ty: &Type, direct: bool) -> Option<Type> {
 
         if !seen.contains(&ty) {
             let items = reach.exactly(&ty);
-            let inside = value && matches!(ty, Type::Maybe(_));
+            let inside = value && matches!(ty.held(), Type::Maybe(_));
             todo.extend(items.into_iter().map(|part| (part, inside)));
             seen.push(ty);
         }
@@ -117,10 +117,12 @@ fn inputs(
 
         let value = does.views().contains(&at) || slot.is_own;
         let Some(bad) = local(reach, &slot.ty, value) else { continue };
+
         let repair = if matches!(does, Does::Method { .. }) && at == 0 {
             "call this method before starting the workers, or pass just the data it needs".into()
         } else if !value && local(reach, &slot.ty, true).is_none() {
             let function = program.functions.iter().find(|one| one.name == name);
+            let name = function.and_then(|one| one.worker_of.as_deref()).unwrap_or(name);
             let param = function.and_then(|one| one.params.get(at));
             let arg = param.map_or("value", |one| one.name.as_str());
             format!("in `{name}`, write `{arg}: view {}`", slot.ty)

@@ -5,8 +5,7 @@ use crate::form::rust::{Expr, Helper, StmtKind};
 use crate::homes::{Held, Home, Layer};
 use crate::layout;
 use crate::steps::{Line, Link, Place, Slot};
-use crate::types::Chosen;
-use crate::types::Type;
+use crate::types::{Chosen, Type};
 
 impl Plain<'_> {
     /// Lets a slot be what is at a place.
@@ -107,7 +106,10 @@ impl Plain<'_> {
                 let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
                 self.name(root).method("as_mut", vec![]).method("unwrap_or_else", vec![otherwise])
             }
-            Link::Part(_) => self.no_rust("a name for such a part"),
+            Link::Part(at) => {
+                let of = Box::new(self.inside_changed(root));
+                Expr::BorrowMut(Box::new(Expr::Field { of, name: at.to_string() }))
+            }
         }
     }
 
@@ -177,7 +179,8 @@ impl Plain<'_> {
                 let (of, name) = (Box::new(of), self.field(root, name));
                 Expr::Field { of, name }.borrow()
             }
-            _ => self.no_rust("a name for such a part"),
+            Link::Part(at) => Expr::Field { of: Box::new(of), name: at.to_string() }.borrow(),
+            Link::Known => self.no_rust("a name for such a part"),
         }
     }
 

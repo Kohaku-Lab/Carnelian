@@ -4,7 +4,7 @@ use crate::homes::together::local;
 use crate::homes::together::workers::loans::Loans;
 use crate::homes::together::workers::Entries;
 use crate::homes::{name_of, Graph, Reach};
-use crate::program::{Expr, ExprKind, Function, Mode, Param, Passing, Program, Role};
+use crate::program::{Expr, ExprKind, Function, Mode, Param, Passing, Program, Role, WorkerCall};
 use crate::steps::{Body, Does, Kind, Step};
 use crate::types::Type;
 
@@ -21,7 +21,6 @@ fn candidate(f: &Function, reach: &Reach) -> bool {
         && f.lent.is_none()
         && !f.is_python
         && !f.is_test
-        && !crate::homes::is_object(&f.gives)
         && f.params.iter().any(|p| !p.is_view && p.mode != Mode::Take && usable(&p.ty))
 }
 
@@ -44,7 +43,7 @@ impl Entries {
             });
             if eligible {
                 self.functions.insert(key, original);
-            } else {
+            } else if !crate::homes::is_object(&original.gives) {
                 self.unavailable.insert(key);
             }
         }
@@ -53,6 +52,12 @@ impl Entries {
     /// Reserve the entry before following any calls, including a recursive call to itself.
     pub(super) fn request(&mut self, key: &str) -> bool {
         let Some(original) = self.functions.get(key) else { return false };
+        if crate::homes::is_object(&original.gives)
+            || self.made.get(key).is_some_and(|made| made.gives_own != original.gives_own)
+        {
+            return false;
+        }
+
         self.made.entry(key.to_owned()).or_insert_with(|| {
             self.pending.push(key.to_owned());
             make(original, key, &mut self.names)
@@ -103,7 +108,13 @@ impl Entries {
             let entry = &self.made[&key];
             let params = entry.params.iter().enumerate();
             let views = params.filter_map(|(at, p)| p.is_view.then_some(at)).collect();
-            f.worker_calls.push((line.span, key, entry.name.clone(), views));
+            f.worker_calls.push(WorkerCall {
+                site: line.span,
+                original: key,
+                entry: entry.name.clone(),
+                views,
+                payload: None,
+            });
         }
     }
 
@@ -115,7 +126,7 @@ impl Entries {
             return;
         };
         let function = format!("{class}.{name}");
-        if !self.functions.contains_key(&function) {
+        if !self.functions.contains_key(&function) || crate::homes::is_object(&value.ty) {
             return;
         }
         args.insert(0, of.as_ref().clone());
@@ -145,6 +156,7 @@ pub(super) fn make(
     }
 
     worker.is_local = true;
+    worker.worker_of = Some(key.to_owned());
     for (param, var) in worker.params.iter_mut().zip(&mut worker.vars) {
         if param.mode != Mode::Take && matches!(param.ty, Type::List(_) | Type::Class(..)) {
             param.is_view = true;
