@@ -69,9 +69,18 @@ impl Flow<'_> {
             here.also(&self.of(arg));
         }
 
-        let given = |(owner, ty): (&Owner, &Type)| self.given(summary, owner, ty, args);
-        owned.itself.iter().for_each(|one| here.joins(&given(one)));
-        owned.inside.iter().for_each(|one| here.takes_in(&given(one)));
+        for (owner, ty) in owned.itself.iter() {
+            here.joins(&self.given(summary, owner, ty, args));
+        }
+
+        for (owner, ty, source) in owned.inside.sources() {
+            let mut value = self.given(summary, owner, ty, args);
+            if let Some(source) = source {
+                value.itself.record(source, self.reach);
+                value.inside.record(source, self.reach);
+            }
+            here.takes_in(&value);
+        }
         here
     }
 

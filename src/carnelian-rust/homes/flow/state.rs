@@ -2,7 +2,7 @@
 
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::flow::Flow;
-use crate::homes::owners::{Owned, Owner};
+use crate::homes::owners::{Owned, Owner, Stored};
 use crate::homes::refused;
 use crate::program::Mode;
 use crate::steps::{Does, Line, Link, Place, Slot, Step};
@@ -104,6 +104,32 @@ impl Flow<'_> {
     /// Whose the value of a slot may be.
     pub fn of(&self, slot: Slot) -> Owned {
         self.state.as_ref().map(|all| all[slot].clone()).unwrap_or_default()
+    }
+
+    /// The same value with a possible copy site for an ownership diagnostic.
+    pub fn storing(&self, slot: Slot) -> Owned {
+        let mut owned = self.of(slot);
+        let input = &self.body.slots[slot];
+        let Some(name) = &input.name else { return owned };
+        if input.ty.can_change() && owned.itself.iter().next().is_some() {
+            let stored = Stored { name: name.clone(), at: self.span, ty: input.ty.clone() };
+            owned.itself.record(&std::sync::Arc::new(stored), self.reach);
+        }
+        owned
+    }
+
+    /// No copy advice for handles or open types whose independence is not known here.
+    fn can_suggest_copy(&self, ty: &Type) -> bool {
+        !self.reach.within(ty).iter().any(|part| {
+            matches!(
+                part,
+                Type::Rust(_)
+                    | Type::Iterator(_)
+                    | Type::Function(_)
+                    | Type::Param(_)
+                    | Type::Any(..)
+            )
+        })
     }
 
     /// Whose the value at a place may be.
@@ -262,7 +288,9 @@ impl Flow<'_> {
                     continue;
                 }
             }
-            self.found.push(refused::changed(self.body, owner, slot, self.span));
+            let stored = shares.source(owner, ty).filter(|_| self.can_suggest_copy(ty));
+            let source = self.file.zip(stored);
+            self.found.push(refused::changed(self.body, owner, slot, self.span, ty, source));
         }
     }
 }

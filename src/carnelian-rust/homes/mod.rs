@@ -112,9 +112,9 @@ pub fn check(
 
     cancellable(&bodies, &mut program.needs);
     side_by_side(program, &reach, &bodies, &mut unsupported);
-    let mut found = changed(&bodies, &reach, &summaries);
+    let mut found = changed(&bodies, &reach, &summaries, file);
     if !found.is_empty() {
-        because(&mut found, far, &bodies, &above, &reach);
+        because(&mut found, far, &bodies, &above, &reach, file);
     }
 
     // No word in the first line would let an enum change.
@@ -133,8 +133,20 @@ pub fn check(
 }
 
 /// What the functions change without saying so, by what is known of those that they call.
-fn changed(bodies: &[(String, Body)], reach: &Reach, summaries: &Summaries) -> Vec<Diagnostic> {
-    bodies.iter().flat_map(|(_, body)| Flow::new(body, reach, summaries).go().1).collect()
+fn changed(
+    bodies: &[(String, Body)],
+    reach: &Reach,
+    summaries: &Summaries,
+    file: &SourceFile,
+) -> Vec<Diagnostic> {
+    bodies
+        .iter()
+        .flat_map(|(_, body)| {
+            let mut flow = Flow::new(body, reach, summaries);
+            flow.file = Some(file);
+            flow.go().1
+        })
+        .collect()
 }
 
 /// Adds to each of these the method because of which it is wrong, where that runs in place of the one that is called.
@@ -144,6 +156,7 @@ fn because(
     bodies: &[(String, Body)],
     above: &Above,
     reach: &Reach,
+    file: &SourceFile,
 ) {
     let with = |above: &Above| settled(far, bodies, above, &Below::default(), reach);
     let alone = with(&Vec::new());
@@ -152,10 +165,10 @@ fn because(
         return;
     }
 
-    let before = changed(bodies, reach, &alone);
+    let before = changed(bodies, reach, &alone, file);
     for one in more {
         let name = one.0.clone();
-        let now = changed(bodies, reach, &with(&vec![one]));
+        let now = changed(bodies, reach, &with(&vec![one]), file);
         for wrong in found.iter_mut().filter(|one| now.contains(one) && !before.contains(one)) {
             wrong.message += &format!(". `{name}` gives it, and may run here");
         }

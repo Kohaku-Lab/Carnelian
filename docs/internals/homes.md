@@ -137,6 +137,11 @@ which place will move is known only while the function runs.
 The first variables of a function are its parameters, in their order: a summary names a parameter by that number, and
 a caller its argument.
 
+Two names can share a value without either object containing the other. `flow/state.rs` reports the type of
+what could change. When a named value goes into an object or collection, `owners.rs` can keep the source of
+that insertion alongside its owner and type. This is a hint for a copy, not part of equality or a reason to
+accept or refuse the program. A file that imports a summary cannot use another file's offsets for this hint.
+
 A `view list[Player]` that somebody calls with a `list[own Player]` takes both (`lent/cells/`). Its items are plain
 borrows, so `fitting.rs` asks whether these would last, and whether a line needs to know what the items are. The call
 then says which line that is.

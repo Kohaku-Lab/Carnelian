@@ -5,7 +5,7 @@ main.crn:6:5: type: `numbers` belongs to the caller, who would see the change
   = say so in the first line: mutable numbers: list[int]
   = change one of your own:   own = clone(numbers)
 
-main.crn:12:5: type: `items` may be in `bag`, which belongs to the caller, who would see the change
+main.crn:12:5: type: `items` and `bag` may share a value of type `list[int]`; changing it would also affect the caller's `bag`
    |
 12 |     items.sort()
    |     ^^^^^^^^^^^^

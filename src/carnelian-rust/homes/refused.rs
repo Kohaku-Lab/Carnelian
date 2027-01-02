@@ -1,8 +1,8 @@
 //! What is said where a word does not hold.
 
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::homes::owners::Owner;
-use crate::source::Span;
+use crate::homes::owners::{Owner, Stored};
+use crate::source::{SourceFile, Span};
 use crate::steps::{Body, Kept, Slot};
 use crate::types::Type;
 
@@ -66,8 +66,26 @@ fn said_first(wrong: Diagnostic, body: &Body, given: &Kept, name: &str) -> Diagn
     wrong.or("say so in the first line", says).same(site, "mutable ")
 }
 
+/// A source name that is actually written on the indicated line, not a generated temporary.
+fn copy_site<'a>((file, source): (&SourceFile, &'a Stored)) -> Option<(usize, &'a str)> {
+    let text = file.text.get(source.at.start..source.at.end)?;
+    let name = source.name.as_str();
+    let mut matches = text.lines().enumerate().filter(|(_, line)| {
+        line.split(|c: char| c != '_' && !c.is_alphanumeric()).any(|word| word == name)
+    });
+    let (offset, _) = matches.next()?;
+    matches.next().is_none().then(|| (file.place(source.at.start).line + offset, name))
+}
+
 /// Something changes that somebody else has, and the first line of the function does not say so.
-pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic {
+pub fn changed(
+    body: &Body,
+    owner: &Owner,
+    slot: Slot,
+    span: Span,
+    ty: &Type,
+    source: Option<(&SourceFile, &Stored)>,
+) -> Diagnostic {
     let own = |name: &str| ("change one of your own", format!("own = clone({name})"));
 
     let param = match owner {
@@ -93,13 +111,17 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
     let changed = alias.filter(|_| slot != param && !held);
     let message = match changed {
         Some(changed) if changed != name => {
-            format!("`{changed}` may be in `{name}`, which belongs to the caller, who would see the change")
+            format!("`{changed}` and `{name}` may share a value of type `{ty}`; changing it would also affect the caller's `{name}`")
         }
         _ => format!("`{name}` belongs to the caller, who would see the change"),
     };
 
     let span = if held { Span::new(given.site, given.site + name.len()) } else { span };
     let wrong = Diagnostic::new(Kind::Type, span, message);
+    if let Some((line, input)) = source.and_then(copy_site).filter(|_| changed.is_some()) {
+        return wrong.or(format!("store a copy on line {line}"), format!("clone({input})"));
+    }
+
     let wrong = said_first(wrong, body, given, name);
     if held
         || body.slots[slot].ty.has(&Type::atomic_state)

@@ -1,9 +1,11 @@
 //! Whose a value may be.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::check::{moved, moved_type};
 use crate::homes::reach::Reach;
+use crate::source::Span;
 use crate::steps::Slot;
 use crate::types::Type;
 
@@ -20,26 +22,76 @@ pub enum Owner {
 
 /// Objects that others have: for each owner the types of those, by how a program writes them.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Shares(BTreeMap<(Owner, String), Type>);
+pub struct Shares(BTreeMap<(Owner, String), Share>);
+
+/// A possible source for a diagnostic within this file, not part of the ownership decision.
+#[derive(Clone, Debug)]
+pub struct Stored {
+    pub name: String,
+    pub at: Span,
+    pub ty: Type,
+}
+
+/// Where a share came from must never affect the set of accepted programs or convergence.
+#[derive(Clone, Debug)]
+struct Share {
+    ty: Type,
+    stored: Option<Arc<Stored>>,
+}
+
+impl PartialEq for Share {
+    fn eq(&self, other: &Self) -> bool {
+        self.ty == other.ty
+    }
+}
 
 impl Shares {
     /// One object of a type.
     fn one(owner: &Owner, ty: &Type) -> Self {
         let ty = ty.bare().clone();
-        Self(BTreeMap::from([((owner.clone(), ty.to_string()), ty)]))
+        let key = (owner.clone(), ty.to_string());
+        Self(BTreeMap::from([(key, Share { ty, stored: None })]))
     }
 
     /// Each owner with a type of what it has.
     pub fn iter(&self) -> impl Iterator<Item = (&Owner, &Type)> {
-        self.0.iter().map(|((owner, _), ty)| (owner, ty))
+        self.0.iter().map(|((owner, _), share)| (owner, &share.ty))
+    }
+
+    /// The named input of an insertion, including one inside a larger argument.
+    pub fn sources(&self) -> impl Iterator<Item = (&Owner, &Type, Option<&Arc<Stored>>)> {
+        self.0.iter().map(|((owner, _), share)| (owner, &share.ty, share.stored.as_ref()))
+    }
+
+    /// A call can change a type held inside the actual argument rather than the argument itself.
+    pub fn source(&self, owner: &Owner, ty: &Type) -> Option<&Stored> {
+        self.0.iter().find_map(|((who, _), share)| {
+            let source = share.stored.as_deref()?;
+            (who == owner && source.ty == *ty).then_some(source)
+        })
+    }
+
+    /// Carry a witness only for the object that was put in, not for unrelated contents.
+    pub fn record(&mut self, source: &Arc<Stored>, reach: &Reach) {
+        for share in self.0.values_mut() {
+            if share.ty == source.ty || reach.holds(&share.ty, &source.ty) {
+                share.stored.get_or_insert_with(|| source.clone());
+            }
+        }
     }
 
     /// These and those.
     pub fn joins(&mut self, other: &Shares) {
-        self.0.extend(other.0.iter().map(|(key, ty)| (key.clone(), ty.clone())));
+        for (key, share) in &other.0 {
+            let mut joined = share.clone();
+            if joined.stored.is_none() {
+                joined.stored = self.0.get(key).and_then(|old| old.stored.clone());
+            }
+            self.0.insert(key.clone(), joined);
+        }
     }
 
-    /// The same, as a file sees it from which `path` leads to this one.
+    /// As another file sees these shares. Offsets in this file cannot identify a line there.
     fn seen_by(&self, path: &str) -> Self {
         let mut seen = Self::default();
         for (owner, ty) in self.iter() {
@@ -61,7 +113,7 @@ impl Shares {
 
     /// Only those that `keeps` says yes to.
     fn only(mut self, keeps: impl Fn(&Type) -> bool) -> Self {
-        self.0.retain(|_, ty| keeps(ty));
+        self.0.retain(|_, share| keeps(&share.ty));
         self
     }
 }
@@ -146,9 +198,15 @@ impl Owned {
     /// The same for a value of the type `ty`: only what that type can be, and can hold.
     pub fn of_type(self, ty: &Type, reach: &Reach) -> Self {
         let mut itself = Shares::default();
-        for (owner, _) in self.itself.only(|from| reach.holds(from, ty)).iter() {
-            itself.joins(&Shares::one(owner, ty));
+        let sources = self.itself.only(|from| reach.holds(from, ty));
+        for (owner, _, stored) in sources.sources() {
+            let mut one = Shares::one(owner, ty);
+            if let Some(stored) = stored {
+                one.record(stored, reach);
+            }
+            itself.joins(&one);
         }
+
         Self {
             itself,
             inside: self.inside.only(|from| reach.meets_inside(from, ty)),

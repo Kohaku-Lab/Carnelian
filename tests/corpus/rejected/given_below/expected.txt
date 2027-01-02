@@ -1,4 +1,4 @@
-main.crn:18:5: type: `xs` may be in `a`, which belongs to the caller, who would see the change. `Dog.tags` gives it, and may run here
+main.crn:18:5: type: `xs` and `a` may share a value of type `list[str]`; changing it would also affect the caller's `a`. `Dog.tags` gives it, and may run here
    |
 18 |     xs.append("q")
    |     ^^^^^^^^^^^^^^
