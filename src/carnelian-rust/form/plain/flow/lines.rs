@@ -17,6 +17,7 @@ impl<'a> Plain<'a> {
 
     /// The lines of a block or a part of it followed by more statements.
     pub(in crate::form::plain) fn in_block(&mut self, lines: &'a [Line], whole: bool) -> Vec<Stmt> {
+        let inherited = self.open.len();
         let mut out = Vec::new();
 
         for (at, line) in lines.iter().enumerate() {
@@ -50,8 +51,9 @@ impl<'a> Plain<'a> {
                 }
             }
 
-            // Nothing comes to the lines behind this one.
+            // The exit drops this block's borrows. Only enclosing names survive in sibling blocks.
             if ends(std::slice::from_ref(line)) {
+                self.open.truncate(inherited);
                 break;
             }
 
