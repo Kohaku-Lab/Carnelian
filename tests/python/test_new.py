@@ -9,7 +9,7 @@ import tempfile
 import venv
 from pathlib import Path
 
-from crates import TARGET, environment
+from crates import TARGET, environment, into_target
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -25,7 +25,7 @@ def run(
         else:
             env[key] = value
     return subprocess.run(
-        [str(part) for part in command],
+        into_target([str(part) for part in command]),
         cwd=at,
         env=env,
         capture_output=True,

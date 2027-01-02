@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from crates import TARGET, environment
+from crates import TARGET, environment, into_target
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ROOT / "tests" / "projects"
@@ -26,7 +26,7 @@ def folder(request: pytest.FixtureRequest) -> Path:
 def run(*command: str | Path, at: Path, **more: str) -> subprocess.CompletedProcess:
     """Runs a command in a folder, with some more variables around it."""
     return subprocess.run(
-        [str(part) for part in command],
+        into_target([str(part) for part in command]),
         cwd=at,
         env=environment() | more,
         capture_output=True,
@@ -743,7 +743,7 @@ def test_what_a_program_writes_comes_through_as_it_is(folder: Path):
     (project / "src/main.rs").write_text(WRITES, encoding="utf-8")
 
     command = [sys.executable, "-m", "carnelian", "cargo", "run", "-q"]
-    ran = subprocess.run(command, cwd=project, env=environment(), capture_output=True)
+    ran = subprocess.run(into_target(command), cwd=project, env=environment(), capture_output=True)
     assert ran.returncode == 7, ran.stderr
     assert ran.stdout == b'{"reason":"sold out"}\nA\xff\nB'
 

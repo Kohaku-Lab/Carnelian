@@ -14,6 +14,7 @@ from crates import (
     TARGET,
     build_extension,
     environment,
+    into_target,
     load_extension,
     renew,
     to_rust,
@@ -946,7 +947,7 @@ def test_a_project_of_cargo_says_which_file_is_wrong(tmp_path: Path):
     folder = tmp_path / "causes"
     more = {"widgets": WIDGETS, "buttons": BUTTONS, "page": PAGE}
     in_cargo(folder, FILES | more, TOP_TOO + DEEP_TOO, "base")
-    command = ["cargo", "build", "--quiet", "--features", "python"]
+    command = into_target(["cargo", "build", "--quiet", "--features", "python"])
     built = subprocess.run(
         command, cwd=folder, env=environment(), capture_output=True, encoding="utf-8", check=False
     )

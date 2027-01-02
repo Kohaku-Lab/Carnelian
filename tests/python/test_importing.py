@@ -111,8 +111,7 @@ def test_a_file_is_built_when_it_changed_and_only_then(folder: Path):
     assert out == "42" and "compiling" in err
 
 
-def test_a_module_that_only_raises_io_errors(folder: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("RUSTFLAGS", "-D warnings")
+def test_a_module_that_only_raises_io_errors(folder: Path):
     source = """export read to python
 
 def read(path: str) -> str raise IoError:

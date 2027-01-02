@@ -27,6 +27,7 @@ from crates import (
     build_group,
     cargo_build,
     environment,
+    into_target,
     renew,
     standalone,
     to_rust,
@@ -366,8 +367,6 @@ rusqlite = {{ version = "0.44", features = ["bundled"] }}
 serde = {{ version = "1", features = ["derive"] }}
 serde_json = "1"
 tokio = {{ version = "1", features = ["rt-multi-thread", "fs"] }}
-[profile.dev]
-debug = false
 """
 
 
@@ -642,7 +641,10 @@ def test_the_documentation_runs(folder: Path):
     renew(src / "main.rs", "\n".join(heads) + GUIDE_MAIN)
     binary = cargo_build(project, "--bin", "guide") / "guide"
     subprocess.run(
-        ["cargo", "test", "--quiet", "--lib"], cwd=project, env=environment(), check=True
+        into_target(["cargo", "test", "--quiet", "--lib"]),
+        cwd=project,
+        env=environment(),
+        check=True,
     )
     subprocess.run(["git", "init", "-q"], cwd=folder, check=True)
     (folder / "port").write_bytes(b"8080\n")

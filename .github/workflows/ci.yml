@@ -85,7 +85,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
-      # What one process compiled, another one takes from here: each test builds in a folder of its own.
+      # What one process compiled, another one takes from here: each process builds in a folder of its own.
       RUSTC_WRAPPER: sccache
       SCCACHE_DIR: ${{ github.workspace }}/.sccache
       # All that is kept has to fit into the 10 GB of a repository, or the systems throw each other's out.
@@ -118,9 +118,9 @@ jobs:
         with:
           path: .sccache
           # Kept once for each choice of crates and each way to share the tests out.
-          key: sccache2-${{ runner.os }}-${{ matrix.part }}-${{ hashFiles('Cargo.lock', 'tests/python/seconds.json') }}
+          key: sccache3-${{ runner.os }}-${{ matrix.part }}-${{ hashFiles('Cargo.lock', 'tests/python/seconds.json') }}
           restore-keys: |
-            sccache2-${{ runner.os }}-${{ matrix.part }}-
+            sccache3-${{ runner.os }}-${{ matrix.part }}-
       # What the compiler found out about a version of a crate does not change.
       - uses: actions/cache@v6
         with:

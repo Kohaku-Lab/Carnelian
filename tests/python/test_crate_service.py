@@ -14,9 +14,9 @@ from test_crate_workers import PROJECTS, binaries, refused
 
 @pytest.fixture
 def service(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A local copy using Cargo's cache for the active platform."""
+    """A local copy, built without the network once cargo has its crates."""
     folder = shutil.copytree(PROJECTS / "delivery_clock", tmp_path / "delivery_clock")
-    subprocess.run(["cargo", "build", "--quiet"], cwd=folder, check=True)
+    subprocess.run(["cargo", "fetch", "--quiet"], cwd=folder, check=True)
     monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
     return folder
 

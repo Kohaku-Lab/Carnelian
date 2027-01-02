@@ -43,7 +43,20 @@ def place() -> Path:
     return Path(tempfile.gettempdir()) / "carnelian-tests"
 
 
+def alike():
+    """Has every build of this process ask for the same: with other settings a crate is built again.
+
+    A warning is an error. The lines stay known, for the text of a program that stops.
+    """
+    flags = "-Dwarnings"
+    if sys.platform == "darwin":
+        # An extension module finds Python when Python loads it. `maturin` says the same.
+        flags += " -Clink-arg=-undefined -Clink-arg=dynamic_lookup"
+    os.environ.update(RUSTFLAGS=flags, CARGO_PROFILE_DEV_DEBUG="line-tables-only")
+
+
 TARGET = place()
+alike()
 ROOT = Path(__file__).resolve().parents[2]
 LIBRARY = (ROOT / "src" / "carnelian-std").as_posix()
 
@@ -59,9 +72,6 @@ edition = "2021"
 carnelian-std = {{ path = "{LIBRARY}", features = ["own"] }}
 regex = "1"
 tokio = {{ version = "1", features = ["rt", "time", "net"] }}
-
-[profile.dev]
-debug = false
 """
 
 
@@ -135,23 +145,29 @@ def build_group(name: str, programs: dict[str, str]) -> Path:
 
 
 def environment() -> dict[str, str]:
-    """What cargo is told in every test. With other flags it would build the same crates again."""
-    flags = "-Dwarnings"
-    if sys.platform == "darwin":
-        # An extension module finds Python when Python loads it. `maturin` says the same.
-        flags += " -Clink-arg=-undefined -Clink-arg=dynamic_lookup"
-    return os.environ | {
-        "RUSTFLAGS": flags,
-        "CARGO_TARGET_DIR": str(TARGET / "target"),
-        "PYO3_PYTHON": sys.executable,
-        "CARGO_TERM_COLOR": "never",
-    }
+    """What cargo is told in every test."""
+    return os.environ | {"PYO3_PYTHON": sys.executable, "CARGO_TERM_COLOR": "never"}
+
+
+def into_target(command: list[str]) -> list[str]:
+    """Has cargo and maturin put what they compile into the one folder. Another command stays.
+
+    As the variable `CARGO_TARGET_DIR` it would differ between processes, and `sccache` would take
+    what another one compiled for something else.
+    """
+    tools = [at for at, word in enumerate(command[:-1]) if word in {"cargo", "maturin"}]
+    after = tools[0] + 2 if tools else 0
+    if not tools or command[after - 1] not in {"build", "check", "clippy", "run", "test"}:
+        return command
+    if "--version" in command:
+        return command
+    return [*command[:after], "--target-dir", str(TARGET / "target"), *command[after:]]
 
 
 def cargo_build(folder: Path, *options: str) -> Path:
     """Builds a project and gives the folder of what it made. A warning is an error."""
     built = subprocess.run(
-        ["cargo", "build", "--quiet", *options],
+        into_target(["cargo", "build", "--quiet", *options]),
         cwd=folder,
         env=environment(),
         capture_output=True,
