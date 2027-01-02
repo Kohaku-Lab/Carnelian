@@ -13,7 +13,72 @@ pub struct Effects {
     pub unseen: bool,
 }
 
+/// Standard functions that touch no object beyond their arguments. They may still stop.
+pub(super) const SCALAR_MATH: &[&str] = &[
+    "_infinity",
+    "_nan",
+    "isnan",
+    "isinf",
+    "isfinite",
+    "floor",
+    "_floor",
+    "ceil",
+    "_ceil",
+    "trunc",
+    "trunc_div",
+    "round_to",
+    "copysign",
+    "clamp",
+    "isclose",
+    "_made",
+    "sqrt",
+    "_sqrt",
+    "cbrt",
+    "pow",
+    "exp",
+    "_exp",
+    "exp2",
+    "log",
+    "_log",
+    "log2",
+    "_log2",
+    "log10",
+    "_log10",
+    "log_base",
+    "hypot",
+    "_hypot",
+    "sin",
+    "_sin",
+    "cos",
+    "_cos",
+    "tan",
+    "_tan",
+    "asin",
+    "_asin",
+    "acos",
+    "_acos",
+    "atan",
+    "atan2",
+    "sinh",
+    "_sinh",
+    "cosh",
+    "_cosh",
+    "tanh",
+    "degrees",
+    "radians",
+    "gcd",
+    "lcm",
+    "factorial",
+];
+
 impl Effects {
+    /// Whether the resolved function needs no other effects added to its direct argument uses.
+    pub(crate) fn arguments_only(name: &str) -> bool {
+        name.strip_prefix(crate::stdlib::ROOT)
+            .and_then(|path| path.strip_prefix("::math::"))
+            .is_some_and(|function| SCALAR_MATH.contains(&function))
+    }
+
     /// Add another function's effects and say whether any were new.
     pub fn joins(&mut self, other: &Self) -> bool {
         let mut more = other.unseen && !self.unseen;

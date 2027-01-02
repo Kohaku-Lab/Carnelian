@@ -114,6 +114,11 @@ The range goes from the borrow to the last use of all that depends on it, and ar
 (does not change while this loop runs), `edits` (this write can share a borrow with that read) and `guests` (only lent, and
 still knows of the names for its parts), and `in_enums` (stands right in an enum).
 
+A list can stay `quiet` even when a loop changes fields of the objects in it. The list still holds the same handles
+in the same order. `contracts/inferred.rs` lists the resolved names in `std.math` that touch nothing outside their
+arguments. They may still stop. A call without a known effect, or a write to a slot of the list, prevents a shared
+walk even if the length stays the same.
+
 What stands right in an enum never changes, so a copy is as good as a borrow there, where a borrow does not last.
 `lent/fixed.rs` refuses every change of such a thing, under every name.
 

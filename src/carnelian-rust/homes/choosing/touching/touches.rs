@@ -66,7 +66,7 @@ fn runs(body: &Body, step: &Step, uses: &Uses, reach: &Reach) -> (Effects, Optio
             // Fields that are left out get what their class says, which may be the value of any call.
             effects.unseen |= matches!(does, Does::New { left_out, .. } if !left_out.is_empty());
             effects.unseen |= matches!(does, Does::Await(_));
-            calls = name(does);
+            calls = name(does).filter(|function| !Effects::arguments_only(function));
         }
 
         // It is worked out where it is read first, by lines that stand somewhere else.

@@ -34,6 +34,29 @@ fn every_method_has_a_row() {
 }
 
 #[test]
+fn scalar_effects_cover_the_math_module_only_by_its_resolved_names() {
+    let source = crate::stdlib::source("math").unwrap();
+    let (module, wrong) = crate::syntax::parse(&source);
+    assert!(wrong.is_empty());
+    let names = module.items.iter().filter_map(|item| match item {
+        crate::syntax::tree::Item::Function(f) => Some(f.name.text.as_str()),
+        _ => None,
+    });
+    let mut actual: Vec<_> = names.collect();
+    let mut expected = super::inferred::SCALAR_MATH.to_vec();
+    actual.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(actual, expected);
+
+    for name in actual {
+        assert!(Effects::arguments_only(&format!("__crn_std::math::{name}")));
+        assert!(!Effects::arguments_only(name));
+    }
+    assert!(!Effects::arguments_only("__crn_std::math::unknown"));
+    assert!(!Effects::arguments_only("other::math::hypot"));
+}
+
+#[test]
 fn effects_cross_files_and_cycles_but_never_go_back_to_a_callee() {
     let a = Effects { looks: vec![Type::Str, Type::Str], ..Effects::default() };
     let b = Effects { changes: vec![Type::Str], ..Effects::default() };
