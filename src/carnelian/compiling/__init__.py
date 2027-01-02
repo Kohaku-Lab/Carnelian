@@ -1,0 +1,235 @@
+"""Internal entry selection for a Python function and its verified specializations."""
+
+import functools
+import inspect
+import threading
+import warnings
+from concurrent.futures import Future
+from dataclasses import dataclass
+from types import FunctionType
+
+from .source import ForwardReference, Guard, Source
+from .values import Reason, Shape, Unsupported, shape
+
+
+@dataclass(frozen=True)
+class Request:
+    """Only source text and immutable evidence cross the build boundary."""
+
+    source: Source
+    arguments: tuple[Shape, ...]
+    result: Shape
+
+
+@dataclass
+class Route:
+    """One specialization. A published target must have independently proved the request."""
+
+    state: str = "cold"
+    python: int = 0
+    native: int = 0
+    target: object = None
+    reason: Reason | None = None
+
+    def report(self):
+        return {
+            "state": self.state,
+            "python_calls": self.python,
+            "native_calls": self.native,
+            "reason": self.reason.message if self.reason else None,
+            "line": self.reason.line if self.reason else None,
+        }
+
+
+class CompileWarning(RuntimeWarning):
+    """A function or signature left in Python."""
+
+
+def select(fn: FunctionType, submit):
+    """Wrap one Python function. The builder returns a future, never runs the call itself."""
+    if type(fn) is not FunctionType:
+        raise TypeError("compile expects a Python function")
+    entry = Entry(fn, submit)
+    # Python 3.14's __annotations__ may execute the source of an annotation.
+    assigned = tuple(k for k in functools.WRAPPER_ASSIGNMENTS if k != "__annotations__")
+
+    @functools.wraps(fn, assigned=assigned)
+    def wrapper(*args, **kwargs):
+        return entry.call(args, kwargs)
+
+    wrapper.compile_info = entry.info
+    entry.prepare(wrapper, loading=True)
+    return wrapper
+
+
+class Entry:
+    """Select a route before execution. Neither route catches exceptions from the other."""
+
+    def __init__(self, fn, submit):
+        self.fn = fn
+        self.submit = submit
+        self.lock = threading.RLock()
+        self.routes = {}
+        self.reasons = {}
+        self.fallback = 0
+        self.filename = fn.__code__.co_filename
+        self.line = fn.__code__.co_firstlineno
+        self.guard = None
+        self.deferred = None
+
+    def prepare(self, wrapper, *, loading=False):
+        self.deferred = None
+        try:
+            guard = Guard(self.fn, wrapper, loading=loading)
+            # Construct the binder without consulting function attributes like __signature__.
+            code = self.fn.__code__
+            binder = FunctionType(code, {}, code.co_name, self.fn.__defaults__)
+            binder.__kwdefaults__ = self.fn.__kwdefaults__
+            self.signature = inspect.signature(binder)
+            self.arity = code.co_argcount if not code.co_kwonlyargcount else -1
+            self.guard = guard
+        except ForwardReference:
+            self.deferred = wrapper
+        except Unsupported as error:
+            self.note(error.reason)
+        except (
+            OSError,
+            SyntaxError,
+            UnicodeError,
+            ValueError,
+            TypeError,
+            RecursionError,
+            LookupError,
+        ):
+            self.note(Reason(self.line, "save the original function in a readable Python file"))
+
+    def note(self, reason):
+        line = reason.line or self.line
+        key = Reason(line, reason.message)
+        if key not in self.reasons:
+            self.reasons[key] = None
+            message = f"{self.fn.__name__} stays in Python: {reason.message}"
+            warnings.warn_explicit(message, CompileWarning, self.filename, line)
+
+    def info(self):
+        """Return a detached snapshot, without argument values or references to builders."""
+        with self.lock:
+            return {
+                "filename": self.filename,
+                "python_calls": self.fallback + sum(r.python for r in self.routes.values()),
+                "native_calls": sum(r.native for r in self.routes.values()),
+                "reasons": tuple((r.line, r.message) for r in self.reasons),
+                "signatures": {
+                    str(tuple(map(str, key))): route.report() for key, route in self.routes.items()
+                },
+            }
+
+    def arguments(self, args, kwargs):
+        if not kwargs and len(args) == self.arity:
+            return args
+        bound = self.signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        return tuple(bound.arguments.values())
+
+    def choose(self, args, kwargs):
+        """None leaves argument binding and all errors to the original callable."""
+        if self.deferred is not None:
+            self.prepare(self.deferred)
+        if self.guard is None:
+            return None
+        if kwargs and any(type(key) is not str for key in kwargs):
+            self.note(Reason(self.line, "pass plain strings as keyword names"))
+            return None
+        if not self.guard.valid():
+            self.note(
+                Reason(self.line, "restore the original function, defaults and global bindings")
+            )
+            return None
+        try:
+            values = self.arguments(args, kwargs)
+            seen = set()
+            hints = self.guard.hints
+            key = tuple(shape(v, hint, seen) for v, hint in zip(values, hints, strict=True))
+        except Unsupported as error:
+            self.note(error.reason)
+            return None
+        except TypeError:
+            return None
+        except (RecursionError, RuntimeError):
+            self.note(Reason(self.line, "pass a stable, shallow container"))
+            return None
+        route = self.routes.get(key)
+        if route is None:
+            route = self.routes[key] = Route()
+        return route, key, values
+
+    def call(self, args, kwargs):
+        with self.lock:
+            choice = self.choose(args, kwargs)
+            if choice is None:
+                self.fallback += 1
+            else:
+                route, key, values = choice
+                if route.state == "ready":
+                    route.native += 1
+                    target = route.target
+                else:
+                    target = None
+                    route.python += 1
+                    cold = route.state == "cold"
+                    if cold:
+                        route.state = "observing"
+
+        if choice is None:
+            return self.fn(*args, **kwargs)
+        if target is not None:
+            return target(*values)
+        if not cold:
+            return self.fn(*args, **kwargs)
+        try:
+            result = self.fn(*args, **kwargs)
+        except BaseException:
+            with self.lock:
+                route.state = "cold"
+            raise
+        self.observe(route, key, result)
+        return result
+
+    def observe(self, route, key, result):
+        """One successful observation can request a proof, never replace one."""
+        try:
+            result_type = shape(result, self.guard.result, set())
+            request = Request(self.guard.source, key, result_type)
+            with self.lock:
+                route.state = "building"
+            pending = self.submit(request)
+        except Unsupported as error:
+            self.refuse(route, error.reason)
+        except Exception:
+            self.refuse(
+                route, Reason(self.line, "check the compiler installation and build settings")
+            )
+        else:
+            pending.add_done_callback(lambda future: self.publish(route, future))
+
+    def publish(self, route, future: Future):
+        try:
+            target = future.result()
+            if not callable(target):
+                raise Unsupported("provide a callable compiled entry point")
+        except Unsupported as error:
+            self.refuse(route, error.reason)
+        except Exception:
+            self.refuse(
+                route, Reason(self.line, "check the compiler installation and build settings")
+            )
+        else:
+            with self.lock:
+                route.target = target
+                route.state = "ready"
+
+    def refuse(self, route, reason):
+        with self.lock:
+            route.state = "python"
+            route.reason = Reason(reason.line or self.line, reason.message)
+            self.note(route.reason)
